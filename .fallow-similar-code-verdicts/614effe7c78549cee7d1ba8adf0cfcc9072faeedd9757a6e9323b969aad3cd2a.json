@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:614effe7c78549cee7d1ba8adf0cfcc9072faeedd9757a6e9323b969aad3cd2a",
+  "review_key": "similar-code:review:v1:e7d19b7b302608e6de025de5cef4f7f84caf0d3c8cfe991f568d73357820b161",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupNeverChangesImportOrOrganization compares a Group's importId and organizationId across two touched GroupStates; Import.AnImportNeverChangesOrganization compares an import's organizationId across two staged ImportStates. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51c60907d12f38bf600d799f813c011d6eaeb61b036fecb7a5f3b10104a0cc66",
+  "review_key": "similar-code:review:v1:8e4667a8e79380e6bf8808ef3d0e590a988dba0c17ca77e3e61556b8c356e05c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarGroupContent (sidebar.tsx) renders `sidebar-group-content` as <div> with \"w-full text-sm\"; SidebarHeader (sidebar.tsx) renders `sidebar-header` as <div> with \"flex flex-col gap-2 p-2\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

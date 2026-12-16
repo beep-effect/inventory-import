@@ -26,7 +26,7 @@ import type { StagedRow } from "@inventory/catalog-contract/Staging/values/Stage
 export const maxChunkChars = 1_500_000
 
 /**
- * An upload that started this long ago and never finished is deleted by the next upload of its organization.
+ * An upload that began this long ago and is still unfinished ends: its record expires and its pieces are deleted.
  *
  * @category constants
  */

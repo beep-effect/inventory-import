@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e413075e897d5622af1f4befe47899a79b7c18f6e6c7acc29e1afd89a6845a53",
+  "review_key": "similar-code:review:v1:35942acd339001242e9cb2e4ec42995f67e93bd8fbc8c57ca9444efa3663cf3d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardTrigger (hover-card.tsx) renders `hover-card-trigger` as <HoverCardPrimitive.Trigger>; SheetTrigger (sheet.tsx) renders `sheet-trigger` as <SheetPrimitive.Trigger>. The same Trigger wrapper over two different primitives (HoverCardPrimitive.Trigger, SheetPrimitive.Trigger), kept as shadcn ships them."
+}

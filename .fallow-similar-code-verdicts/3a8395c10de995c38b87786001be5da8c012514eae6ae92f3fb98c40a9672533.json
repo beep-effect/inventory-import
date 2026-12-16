@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a8395c10de995c38b87786001be5da8c012514eae6ae92f3fb98c40a9672533",
+  "review_key": "similar-code:review:v1:87e2a25701cb06f03abf43bb189f3436c12e59c4bffda8830fbf11fef6864e83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lineOf maps the Activity a handler made onto the activity table's column names for the D1 write; storedOf maps a BatchLine of the catalog twin's ImportBatches onto the kernel's ImportLine, reading the fact's tag as the action. Opposite directions over different records: one writes the trail, the other reads the model's lines in memory."
+}

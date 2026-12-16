@@ -1,0 +1,111 @@
+import { assert, describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+import { parse } from "yaml"
+
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { RawEdit, computeEdits } from "../src/internal/diff.ts"
+import { deepEqual } from "../src/internal/equal.ts"
+import type { BlockFoldedLayout } from "../src/internal/fold.ts"
+import {
+  foldRenderedScalar,
+  foldScalarLine,
+  renderBlockFolded,
+  renderBlockLiteral,
+  renderSingleQuotedMultiline
+} from "../src/internal/fold.ts"
+import { RequoteScalarInput, requoteScalarText } from "../src/internal/requote.ts"
+
+const blockRenders: ReadonlyArray<(s: string, layout: BlockFoldedLayout) => O.Option<string>> = [
+  renderBlockLiteral,
+  renderBlockFolded
+]
+
+describe("plain data-first rendering helpers", () => {
+  it("renders block scalars with omitted optional arguments and oracle defaults", () => {
+    assertSome(renderBlockLiteral("hello", { indent: "  " }), "|-\n  hello")
+    assertSome(renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep" }), "|\n  hello")
+    assertSome(
+      renderBlockLiteral("hello\n", { indent: "  ", explicitChomp: "keep", preserveKeep: true }),
+      "|+\n  hello"
+    )
+    assertSome(renderBlockLiteral("hello", { indent: "  ", explicitIndent: 2 }), "|2-\n  hello")
+    assertSome(renderBlockFolded("hello", { indent: "  " }), ">-\n  hello")
+    assertSome(renderBlockFolded("hello\n", { indent: "  ", explicitChomp: "keep" }), ">+\n  hello")
+    assertSome(renderBlockFolded("hello", { indent: "  ", explicitIndent: 2 }), ">2-\n  hello")
+  })
+
+  it("retains the other six direct helper contracts", () => {
+    assert.strictEqual(foldScalarLine("one two three", "  ", 8, 2), "one\n  two\n  three")
+    assert.strictEqual(foldRenderedScalar("|\n  one two three", "  ", 8), "|\n  one two three")
+    assertSome(renderSingleQuotedMultiline("one\ntwo", "  "), "'one\n\n  two'")
+    assert.deepStrictEqual(computeEdits("a: 1\n", "a: 2\n"), [RawEdit.make({ offset: 3, length: 1, content: "2" })])
+    assert.isTrue(deepEqual({ a: [1, Number.NaN] }, { a: [1, Number.NaN] }))
+    assert.isFalse(deepEqual([], {}))
+    assert.isFalse(deepEqual(1, "1"))
+    assertSome(
+      requoteScalarText(
+        "'hello'",
+        RequoteScalarInput.make({ value: "hello", style: "single-quoted", offset: 0, length: 7 }),
+        '"',
+        "Escaping"
+      ),
+      '"hello"'
+    )
+  })
+})
+
+describe("folded scalar more-indented transitions", () => {
+  for (const value of [" a\nb", "\ta\nb", "a\n b\nc", " a\n\nb", "a\nb", "a\n\nb", " a\nb\n", " a\nb\n\n"]) {
+    it(`round-trips ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)} through an independent parser`, () => {
+      const rendered = O.getOrThrow(renderBlockFolded(value, { indent: "  " }))
+      assert.strictEqual(parse(`${rendered}\n`), value)
+    })
+  }
+  it("emits no compensation blank after a more-indented line", () => {
+    assert.strictEqual(
+      O.getOrThrow(renderBlockFolded(" a\nb", { indent: "  " })),
+      ">2-\n   a\n  b",
+      'verified against af7566a9: upstream emits ">2-\\n   a\\n\\n  b" for " a\\nb", which the independent yaml parser resolves to " a\\n\\nb"; YAML 1.2 already preserves a break following a more-indented line, so no blank is needed'
+    )
+  })
+})
+
+describe("block and single-quoted representability regressions", () => {
+  it("preserves every nonempty newline-only body with omitted chomp arguments", () => {
+    for (const render of blockRenders) {
+      for (const value of ["\n", "\n\n", "\n\n\n"]) {
+        const rendered = O.getOrThrow(render(value, { indent: "  " }))
+        assert.strictEqual(parse(`${rendered}\n`), value)
+      }
+    }
+  })
+  it("rejects whitespace that single-quoted flow folding would discard", () => {
+    for (const value of ["a \nb", "a\t\nb", "a\n b", "a\n\tb", "a \n\nb"]) {
+      assertNone(renderSingleQuotedMultiline(value, "  "))
+    }
+    assert.strictEqual(
+      parse(`${O.getOrThrow(renderSingleQuotedMultiline("a\nb ", "  "))}\n`),
+      "a\nb ",
+      "whitespace on the last content line survives when no interior break follows it"
+    )
+  })
+  it("rejects out-of-range required indicators and preserves every valid width", () => {
+    for (const render of blockRenders) {
+      for (const indent of ["", "          "]) {
+        assertNone(render(" x", { indent }))
+        assertNone(render("\n\nx", { indent }))
+      }
+      for (let width = 1; width <= 9; width++) {
+        assert.strictEqual(parse(`${O.getOrThrow(render(" x", { indent: Str.repeat(width)(" ") }))}\n`), " x")
+      }
+    }
+    assertNone(renderBlockLiteral("x", { indent: "", preserveKeep: false, explicitIndent: 0 }))
+    assertNone(renderBlockFolded("x", { indent: "          ", explicitIndent: 10 }))
+  })
+})

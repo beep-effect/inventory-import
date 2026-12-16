@@ -5,7 +5,6 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
@@ -22,8 +21,7 @@ import type { FileMoved } from "@inventory/client/File.browser"
 import { sayError } from "@inventory/client/SayError.rules"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-// Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
-// public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.
+// Exercises the browser reader with sample files and externally generated workbooks containing fictional stock.
 import { readBytes } from "../support/fixture.ts"
 
 const bytesOf = (path: string): Uint8Array<ArrayBuffer> => readBytes(new URL(`../${path}`, import.meta.url))
@@ -257,7 +255,7 @@ describe("Workbook", () => {
         sheet: O.none(),
         file: fixture("sheets.xlsx", "sheets.xlsx")
       })
-      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
+      assertTrue(WorkbookFormat.is(table.format), "expected a workbook")
       expect(A.map(table.format.sheets, (s) => [s.name, s.visibility, s.rowCount])).toEqual([
         ["Read me", "visible", 2],
         ["Empty", "visible", 0],
@@ -284,7 +282,7 @@ describe("Workbook", () => {
         file: fixture("sheets.xlsx", "sheets.xlsx"),
         sheet: O.some("Lookup")
       })
-      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
+      assertTrue(WorkbookFormat.is(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({ name: "Lookup", reason: "ChosenByPerson" })
       expect(texts(rowAt(table, 2))).toEqual(["Each", "One piece"])
     })
@@ -454,7 +452,7 @@ describe("Failures a person can act on", () => {
     "wrong type: an old .xls says to save it as .xlsx or CSV",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("old-format.xls", "old-format.xls"))
-      assertTrue(S.is(FileProblem)(error))
+      assertTrue(FileProblem.is(error))
       expect(error).toMatchObject({ kind: "WrongType", fileName: "old-format.xls" })
       expect(error.todo).toContain("save it as")
     })

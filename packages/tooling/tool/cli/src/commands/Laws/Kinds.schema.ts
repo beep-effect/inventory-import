@@ -1,21 +1,26 @@
 /**
  * The registry of kinds: what the ending of a file in a package says the file is, which layer may hold it, which
  * layers may import it from another package, and, for an ending that names a block of a model, what declares that
- * block and what else its file may hold (goals/module-kinds, step 1; explorations/module-taxonomy, decisions 3 and 4).
+ * block and what else its file may hold.
+ *
+ * **Details**
  *
  * One record by ending. `laws block-files` reads every ending and layer from it, and `laws boundaries` reads who
  * imports a kind, of each import of a context's package. An ending that says what another
  * kind says is listed under `renamed`, so the refusal names the ending to write.
  *
- * Every package of the workspace has a layer (goals/module-kinds-everywhere, step 5; decisions 14 and 26 to 31): the
+ * Every package of the workspace has a layer: the
  * four of a context, and one each for the kernel, a driver, the client, the review kit, the infrastructure, the
- * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending (decision 15),
- * but a UI library's (the kit's and the form package's) since the UI layers' batch of kinds (2026-11-29), and one
- * vendored from beep-effect is not asked (decision 29). The twelve kinds of the UI grammar each say what a UI file of
- * theirs exports (`uiHolds`), which `laws block-files` reads. The registry names no file by its path
- * (goals/module-kinds-everywhere, step 15), but one: in a UI package `src/internal/` holds `identity.ts` and nothing
- * else (explorations/ideal-architecture, decisions of 2026-11-29: internal/ is no exemption in a UI package, and
- * identity.ts is the one file it holds), so `place` is told whether a file is UI.
+ * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending,
+ * but a UI library's (the kit's and the form package's) since the UI layers' batch of kinds, and one vendored from
+ * beep-effect is not asked. The twelve kinds of the UI grammar each say what a UI file of
+ * theirs exports (`uiHolds`), which `laws block-files` reads. The registry names no file by its path,
+ * but one: in a UI package the source's `internal` folder holds `identity.ts` and nothing else (`internal/` is no
+ * exemption in a UI package, and `identity.ts` is the one file it holds), so `place` is told whether a file is UI.
+ *
+ * decision: 2026-11-29-the-ui-layers-batch-of-kinds
+ * decision: 2026-11-29-internal-is-no-exemption-in-a-ui-package
+ * decision: 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package
  *
  * @packageDocumentation
  */
@@ -29,16 +34,22 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { KindEnding } from "@beep/doc-model/KindEnding.schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library
+ *
+ * **Details**
+ *
  * A layer: what a package is to the registry. The first four are a context's, as its package's `beep.layer` names
  * them; the rest are the packages outside a context, each by its family (`layerOf`).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, and the family a package is in
 export const Layer = LiteralKit([
@@ -59,18 +70,42 @@ export const Layer = LiteralKit([
   $I.annotate("Layer", {
     description:
       "What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  })),
+  withStatics((schema) => ({
+    /**
+     * A layer as a refusal names it: "a domain", "an app", "the kernel".
+     *
+     * @category models
+     */
+    layerWords: schema.match({
+      contract: () => "a contract",
+      domain: () => "a domain",
+      host: () => "a host",
+      web: () => "a web",
+      kernel: () => "the kernel",
+      driver: () => "a driver",
+      client: () => "the client",
+      review: () => "the review kit",
+      infra: () => "the infrastructure",
+      ontology: () => "the ontology",
+      tool: () => "a tool",
+      app: () => "an app",
+      library: () => "a library"
+    })
+  }))
 )
 
-/**
- * The decoded value of `Layer`.
- *
- * @category models
- */
 export type Layer = typeof Layer.Type
 
-/** The encoded value of `Layer`, written out. */
 export declare namespace Layer {
+  /**
+   * The encoded form accepted by the `Layer` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "contract"
     | "domain"
@@ -88,53 +123,39 @@ export declare namespace Layer {
 }
 
 /**
- * A layer as a refusal names it: "a domain", "an app", "the kernel".
+ * A layer of a context, or the app that composes the contexts
+ *
+ * **Details**
+ *
+ * Identifies the package importing a file from another package for the boundary check.
  *
  * @category models
- */
-export const layerWords: (layer: Layer) => string = Layer.match({
-  contract: () => "a contract",
-  domain: () => "a domain",
-  host: () => "a host",
-  web: () => "a web",
-  kernel: () => "the kernel",
-  driver: () => "a driver",
-  client: () => "the client",
-  review: () => "the review kit",
-  infra: () => "the infrastructure",
-  ontology: () => "the ontology",
-  tool: () => "a tool",
-  app: () => "an app",
-  library: () => "a library"
-})
-
-/**
- * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
- *
- * @category schemas
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, as Layer keeps it
 export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"]).pipe(
   $I.annotate("Importer", { description: "A layer of a context, or the app that composes the contexts" })
 )
 
-/**
- * The decoded value of `Importer`.
- *
- * @category models
- */
 export type Importer = typeof Importer.Type
 
-/** The encoded value of `Importer`, written out. */
 export declare namespace Importer {
+  /**
+   * `Importer` encodes as `"contract"`, `"domain"`, `"host"`, `"web"`, or `"app"`.
+   *
+   * @category models
+   */
   export type Encoded = "contract" | "domain" | "host" | "web" | "app"
 }
 
 /**
- * The extension a kind's file takes: `ts`, or `tsx` for a kind whose file draws JSX (a screen, a component). A
- * pattern key's target names it, so one kind has one extension (goals/ui-grammar, step 6).
+ * The extension a kind's file takes: ts, or tsx for a kind whose file draws JSX
  *
- * @category schemas
+ * **Details**
+ *
+ * The extension a kind's file takes: `ts`, or `tsx` for a kind whose file draws JSX (a screen, a component). A
+ * pattern key's target names it, so one kind has one extension.
+ *
+ * @category models
  */
 // literal-case: the file extension a path ends with (`.ts`, `.tsx`)
 export const Extension = LiteralKit(["ts", "tsx"]).pipe(
@@ -143,26 +164,30 @@ export const Extension = LiteralKit(["ts", "tsx"]).pipe(
   })
 )
 
-/**
- * The decoded value of `Extension`.
- *
- * @category models
- */
 export type Extension = typeof Extension.Type
 
-/** The encoded value of `Extension`, written out. */
 export declare namespace Extension {
+  /**
+   * `Extension` encodes as `"ts"` or `"tsx"`.
+   *
+   * @category models
+   */
   export type Encoded = "ts" | "tsx"
 }
 
 /**
- * What a UI file of a kind holds, as `laws block-files`' rule `holds` reads it from the file's syntax tree (goals/
- * ui-grammar, "The grammar"; explorations/module-taxonomy, the UI layers' batch of kinds of 2026-11-29 and the rulings
- * of 2026-11-30): `Components` (a screen's and a component file's), `Atoms`, `Runtime`, `Machine` (a web state file's,
+ * What a UI file of a kind holds, as the rule holds of laws block-files reads it from its exports
+ *
+ * **Details**
+ *
+ * What a UI file of a kind holds, as `laws block-files`' rule `holds` reads it from the file's syntax tree (the UI
+ * grammar's sentences, and the UI layers' batch of kinds): `Components` (a screen's and a component file's), `Atoms`, `Runtime`, `Machine` (a web state file's,
  * which rule `state` reads), `Shape` (a UI value's), `Functions` (a rules file's), `Constants` (a data file's),
  * `Browser`, `Hooks`, `Form` and `Entry` (a main file's, which exports nothing).
  *
- * @category schemas
+ * decision: 2026-11-29-the-ui-layers-batch-of-kinds
+ *
+ * @category models
  */
 export const UiHolds = LiteralKit([
   "Components",
@@ -182,15 +207,14 @@ export const UiHolds = LiteralKit([
   })
 )
 
-/**
- * The decoded value of `UiHolds`.
- *
- * @category models
- */
 export type UiHolds = typeof UiHolds.Type
 
-/** The encoded value of `UiHolds`, written out. */
 export declare namespace UiHolds {
+  /**
+   * The encoded value of `UiHolds`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Components"
     | "Atoms"
@@ -213,19 +237,21 @@ const blockKinds = (description: string) =>
   )
 
 /**
- * One kind of file, as its ending names it.
+ * One kind of file: what it declares, who holds it, who imports it
  *
  * **Details**
+ *
+ * One kind of file, as its ending names it.
  *
  * `block`, `alone`, `folder`, `holds` and `beside` are read by `laws block-files` and say nothing of a kind that names no block
  * of a model: such a kind leaves them at their starting values. `exportedBy` is read by `laws boundaries` for a model
  * and a contract and by `laws pattern-keys` for a UI package: each exports by one pattern key for each kind it opens
  * (`patternKey`, whose target takes the kind's `extension`), and a kind its layer is not listed for has none.
  * `uiHolds` is set on the twelve kinds of the UI grammar alone and read by `laws block-files`' rule `holds` for a UI
- * file (`internal/uiPackages.ts`) alone: a kind of the domain, the contract, the host or a package outside the UI leaves
+ * file (`uiPackages.ts`) alone: a kind of the domain, the contract, the host or a package outside the UI leaves
  * it at none, and no other law reads it.
  *
- * @category schemas
+ * @category models
  */
 export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -281,12 +307,24 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    sourceOnly: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether only a file under a package's src/ is of the kind; a file of the ending elsewhere has no kind"
+      }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
   }).pipe($I.annotate("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
 
-/** The encoded value of `Kind`, written out. */
 export declare namespace Kind {
+  /**
+   * The encoded value of `Kind`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly declares: string
     readonly heldBy: ReadonlyArray<Layer.Encoded>
@@ -300,6 +338,7 @@ export declare namespace Kind {
     readonly holds?: ReadonlyArray<string>
     readonly beside?: ReadonlyArray<string>
     readonly uiHolds?: UiHolds.Encoded
+    readonly sourceOnly?: boolean
   }
 }
 
@@ -322,41 +361,47 @@ const outside: ReadonlyArray<Layer> = [
 /** A kind every package may hold but a context's host and web: schemas and functions that ask for no service. */
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
 /**
- * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values
- * (explorations/module-taxonomy, 2026-11-29, a UI shape is a file for each exported shape), and the review region's
- * are since step 10 of goals/ui-grammar.
+ * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values,
+ * and the review region's are since its files split, one for each shape.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
  */
 const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
 /**
  * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
- * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads),
- * and value and browser since step 11 of goals/ui-grammar, where the app reads access-web's `SessionView` and its
- * sign-in and storage calls (explorations/module-taxonomy, 2026-12-02, access-web opens its value and browser files).
- * Its hook, main and form files stay closed. The review region, the client, the kit and the form
- * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
- * the same log, 2026-11-30, each UI package opens the kinds others read of it): the kit and the form package at step 8
- * (`opensToOthers`), the client at step 9 (`opensFromTheClient`), the review region at step 10 (`opensFromTheReview`);
- * the app's web folder opens none.
+ * data and state, and value and browser, since the app reads access-web's `SessionView` and its sign-in and storage
+ * calls. Its hook, main and form files stay closed. The review region, the client, the kit and the form package each
+ * open the kinds other packages read of them, counted package by package: the kit and the form package
+ * (`opensToOthers`), the client (`opensFromTheClient`), the review region (`opensFromTheReview`); the app's web folder
+ * opens none.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads
+ * decision: 2026-12-02-access-web-opens-its-value-and-browser-files
+ * decision: 2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 /**
- * The client opens the kinds other packages read of it, counted at step 9 of goals/ui-grammar: atoms, runtime, rules,
+ * The client opens the kinds other packages read of it, counted when its files were sorted: atoms, runtime, rules,
  * browser and schema (catalog-web reads `Commit` and `PredictAt`, two wire shapes). It is the one package of its layer,
  * so the layer's row is its row.
  */
 const opensFromTheClient: ReadonlyArray<Layer> = ["client"]
 /**
- * The review region opens the kinds other packages read of it, counted at step 10 of goals/ui-grammar: value, rules,
+ * The review region opens the kinds other packages read of it, counted when its files were sorted: value, rules,
  * component (`ReviewRegion`), data (`defaultReviewWords`, read by catalog-web's tests), atoms (`kept`, `progressOf`),
  * hook (`useSavedProgress`) and browser (`dropFile`). Its runtime files stay closed. It is the one package of its layer,
  * so the layer's row is its row.
  */
 const opensFromTheReview: ReadonlyArray<Layer> = ["review"]
 /**
- * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
- * opens component, atoms, rules, browser, data and hook (the vendored sonner reads `useTheme` through its key), the form
+ * A library opens the kinds other packages read of the kit and the form package: the kit
+ * opens component, atoms, rules, browser, data and hook (its `./*.hook` key, which no longer holds a file), the form
  * package rules, value, runtime, atoms and browser. The union is the layer's, the most a library may open; each of the
- * two packages opens only its own row (`libraryOpens`, `internal/uiPackages.ts`), which `laws pattern-keys` reads
+ * two packages opens only its own row (`libraryOpens`, `uiPackages.ts`), which `laws pattern-keys` reads
  * before this one, so the form package's `./*.component` is refused. `@beep/browser`, a library too, opens browser and
  * runtime.
  */
@@ -398,12 +443,22 @@ const placed: {
     })
 )
 
-/** What a UI layer's `.value.ts` declares: a shape another file imports (2026-11-29, a UI shape is a file for each). */
+/**
+ * What a UI layer's `.value.ts` declares: a shape another file imports.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
+ */
 const aUiShape = "one exported UI shape, the file named for it, with its helpers and the lists only it uses"
 
 /**
- * What a UI layer's `.hook.ts` declares: React hooks (the UI layers' batch of kinds, 2026-11-29), and the React contexts
- * they read (explorations/module-taxonomy, 2026-11-30, a hook file also holds the React contexts its hooks read).
+ * What a UI layer's `.hook.ts` declares: React hooks, and the React contexts they read.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-the-ui-layers-batch-of-kinds
+ * decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
  */
 const useFunctions = "use<X> functions, each a React hook, and the React contexts they read"
 
@@ -412,167 +467,9 @@ const itsCommands = ["command", "event", "rejection"]
 
 /**
  * What a decider's file holds beside its aggregate or decision: a rejection, and nothing else. A command is in its
- * own `.command.ts` and an event in its own `.event.ts` (explorations/module-taxonomy, decisions 1 and 20).
+ * own `.command.ts` and an event in its own `.event.ts`.
  */
 const itsRejections = ["rejection"]
-
-/**
- * The endings the registry knows, one for each record of `kinds`: the type-check refuses an ending listed here with no
- * record, and a record whose ending is not listed.
- *
- * @category schemas
- */
-// literal-case: each is a file ending (`X.command.ts`) and a package.json exports key (`./*.command`)
-export const KindEnding = LiteralKit([
-  "id",
-  "value",
-  "schema",
-  "read",
-  "payload",
-  "catalog",
-  "contract",
-  "rejection",
-  "command",
-  "event",
-  "state",
-  "transition",
-  "union",
-  "sealed",
-  "rules",
-  "aggregate",
-  "decision",
-  "reference",
-  "context",
-  "model",
-  "middleware",
-  "api",
-  "view",
-  "query",
-  "stream",
-  "projection",
-  "policy",
-  "saga",
-  "rewrite",
-  "compaction",
-  "external",
-  "port",
-  "ports",
-  "handler",
-  "handlers",
-  "memory",
-  "adapter",
-  "http",
-  "test-layer",
-  "host",
-  "cron",
-  "singleton",
-  "cli",
-  "toolkit",
-  "mcp",
-  "route",
-  "config",
-  "table",
-  "relations",
-  "screen",
-  "atoms",
-  "runtime",
-  "form",
-  "service",
-  "errors",
-  "layer",
-  "main",
-  "stack",
-  "data",
-  "vocab",
-  "metrics",
-  "component",
-  "hook",
-  "browser",
-  "check",
-  "task"
-]).pipe(
-  $I.annotate("KindEnding", {
-    description: "An ending the registry of kinds knows, one for each of its records"
-  })
-)
-
-/**
- * The decoded value of `KindEnding`.
- *
- * @category models
- */
-export type KindEnding = typeof KindEnding.Type
-
-/** The encoded value of `KindEnding`, written out. */
-export declare namespace KindEnding {
-  export type Encoded =
-    | "id"
-    | "value"
-    | "schema"
-    | "read"
-    | "payload"
-    | "catalog"
-    | "contract"
-    | "rejection"
-    | "command"
-    | "event"
-    | "state"
-    | "transition"
-    | "union"
-    | "sealed"
-    | "rules"
-    | "aggregate"
-    | "decision"
-    | "reference"
-    | "context"
-    | "model"
-    | "middleware"
-    | "api"
-    | "view"
-    | "query"
-    | "stream"
-    | "projection"
-    | "policy"
-    | "saga"
-    | "rewrite"
-    | "compaction"
-    | "external"
-    | "port"
-    | "ports"
-    | "handler"
-    | "handlers"
-    | "memory"
-    | "adapter"
-    | "http"
-    | "test-layer"
-    | "host"
-    | "cron"
-    | "singleton"
-    | "cli"
-    | "toolkit"
-    | "mcp"
-    | "route"
-    | "config"
-    | "table"
-    | "relations"
-    | "screen"
-    | "atoms"
-    | "runtime"
-    | "form"
-    | "service"
-    | "errors"
-    | "layer"
-    | "main"
-    | "stack"
-    | "data"
-    | "vocab"
-    | "metrics"
-    | "component"
-    | "hook"
-    | "browser"
-    | "check"
-    | "task"
-}
 
 // The records keyed by the closed list of endings, so a record and its ending cannot drift; `kinds` reads it by any
 // string, as an ending read from a file name is.
@@ -588,7 +485,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     folder: O.some("values")
   }),
   // A value object: one to a file named for it, with what is worked out of it (decision 22). A UI layer holds one too
-  // since the UI layers' batch of kinds (2026-11-29; the app's, 2026-11-30): a shape another file imports.
+  // since the UI layers' batch of kinds, and the app since: a shape another file imports.
   value: Kind.make({
     declares: "one value object, the file named for it, with what is worked out of it",
     heldBy: [...words, "web", "review", "app", "library"],
@@ -638,7 +535,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   // A command and an external system are kept for their block in a contract as in a model (decision 32). A tool's
   // `.command.ts` is a command of the terminal, which the same word names (decision 27); so is the ontology's, whose
-  // two commands sit on its own `bin.main.ts` (goals/commands-only, step 5).
+  // two commands sit on its own `bin.main.ts`.
   command: Kind.make({
     declares: "one Domain.Command, its events and its rejections",
     heldBy: [...words, "ontology", "tool"],
@@ -664,7 +561,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     folder: O.some("events"),
     holds: ["event"]
   }),
-  // A web package's is one machine, read whole as `<Stem>State` (2026-11-29, a web state file has one shape).
+  // A web package's is one machine, read whole as `<Stem>State`.
+  // decision: 2026-11-29-a-web-state-file-has-one-shape
   state: Kind.make({
     declares: "the tagged union of the states a subject is in, with the pure functions over it",
     heldBy: ["domain", "web"],
@@ -711,7 +609,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     beside: itsRejections
   }),
   // A handler's own default. Never a `.context.ts`: the model's proofs read every one of those, and a default
-  // imports the rule it defaults to (Benjamin, 2026-11-26 and 2026-11-27).
+  // imports the rule it defaults to.
   reference: Kind.make({
     declares: "one Context.Reference and its default",
     heldBy: ["domain"],
@@ -762,6 +660,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     declares: "one Domain.ExternalSystem",
     heldBy: words,
     importedBy: serverSide,
+    exportedBy: ["domain"],
     block: O.some("Domain.ExternalSystem"),
     alone: true,
     holds: ["external"]
@@ -816,8 +715,11 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     elsewhere: { driver: "the settings a driver is made with, as schemas a host fills from its Config" },
     importedBy: ["host", "app"]
   }),
-  // What is stored, declared with Drizzle, in its context's host (explorations/ideal-architecture, decisions of
-  // 2026-12-03: a table is its own kind, and tables live in each context's host). Another context's host may import a
+  // What is stored, declared with Drizzle, in its context's host: a table is its own kind, and tables live in each
+  // context's host.
+  // decision: 2026-12-03-a-table-is-its-own-kind
+  // decision: 2026-12-03-tables-live-in-each-contexts-host
+  // Another context's host may import a
   // `.table.ts` and nothing else of it, so a foreign key across contexts is typed (`laws boundaries`), and the app may
   // load one, as it loads a host. drizzle-kit reads them by a glob of `*.table.ts`, never a barrel.
   table: Kind.make({
@@ -831,8 +733,9 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     heldBy: ["host"],
     importedBy: ["host", "app"]
   }),
-  // Screens. What each UI kind's file holds is the sentence of goals/ui-grammar, "The grammar"; the layers that hold
-  // each are the UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29 and 2026-11-30).
+  // Screens. What each UI kind's file holds is the UI grammar's sentence; the layers that hold each are the UI layers'
+  // batch of kinds.
+  // decision: 2026-11-29-the-ui-layers-batch-of-kinds
   screen: Kind.make({
     declares: "one component, the screen, which places components and reads atoms: no other component, no atom built",
     heldBy: ["web", "app"],
@@ -841,7 +744,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     extension: "tsx",
     uiHolds: O.some(UiHolds.Enum.Components)
   }),
-  // No atom is built outside an atoms file or a runtime file (2026-11-29, the atoms rule refined after the dry run).
+  // No atom is built outside an atoms file or a runtime file.
+  // decision: 2026-11-29-the-atoms-rule-refined-after-the-dry-run
   atoms: Kind.make({
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
@@ -921,8 +825,8 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     importedBy: everyone,
     exportedBy: ["domain"]
   }),
-  // A flat compound: the root named for the stem, each part starting with it (2026-11-29, a house compound component
-  // is spelled flat).
+  // A flat compound: the root named for the stem, each part starting with it.
+  // decision: 2026-11-29-a-house-compound-component-is-spelled-flat
   component: Kind.make({
     declares:
       "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
@@ -957,6 +861,13 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
     declares: "the Effects a command of the terminal runs, with the schemas of what they report",
     heldBy: ["tool"],
     importedBy: everyone
+  }),
+  fixture: Kind.make({
+    declares:
+      "a third-party test runner's fixtures, adapted so its tests run behind the tool's own checks; only under a package's src/, so a test's own fixtures keep no kind",
+    heldBy: ["tool"],
+    importedBy: everyone,
+    sourceOnly: true
   })
 }
 
@@ -965,16 +876,23 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
  *
  * @category constants
  */
-export const kinds: Readonly<Record<string, Kind>> = kindRecords
+export const kinds: R.ReadonlyRecord<string, Kind> = kindRecords
 
 /**
- * The one export key of a kind a package opens, and its target, with the kind's extension: `"./*.event":
- * "./src/*.event.ts"` (decision 25b), `"./*.component": "./src/*.component.tsx"` (goals/ui-grammar, step 6). An import
+ * The one export key of a kind a package opens, and its target, with the kind's extension: the event's
+ * pattern key targets its `.event.ts` files under `src`, and the component's its `.component.tsx` files. An import
  * then names the file's path and kind: `@inventory/catalog-domain/Import/events/ActCounted.event`. A name the registry
  * does not know takes `ts`.
  *
- * @example patternKey("component") // ["./*.component", "./src/*.component.tsx"]
- * @category rules
+ * **Example** (Mapping component modules to their export pattern)
+ *
+ * ```ts
+ * import { patternKey } from "./Kinds.schema.ts"
+ *
+ * patternKey("component") // => ["./*.component", "./src/*.component.tsx"]
+ * ```
+ *
+ * @category converting
  */
 export const patternKey = (kind: string): readonly [key: string, target: string] => [
   `./*.${kind}`,
@@ -982,11 +900,24 @@ export const patternKey = (kind: string): readonly [key: string, target: string]
 ]
 
 /**
+ * A pattern key of the form ./*.<kind>, read for its kind
+ *
+ * **Details**
+ *
  * A package's pattern key read for the kind it names: `component` of `./*.component`. Encoded, the key `patternKey`
  * writes for the kind. Any other form is refused.
  *
- * @example S.decodeOption(KindKey)("./*.component") // Some("component")
- * @category schemas
+ * **Example** (Extracting a component kind from a package export pattern)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { KindKey } from "./Kinds.schema.ts"
+ *
+ * Result.getOrThrow(S.decodeResult(KindKey)("./*.component")) // => "component"
+ * ```
+ *
+ * @category models
  */
 export const KindKey = S.String.check(
   S.isPattern(/^\.\/\*\.[a-z-]+$/, { expected: "a key of the form ./*.<kind>" })
@@ -995,18 +926,24 @@ export const KindKey = S.String.check(
     decode: SchemaGetter.transform(Str.slice(4)),
     encode: SchemaGetter.transform((kind: string) => `./*.${kind}`)
   }),
-  $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
+  $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
-/** The decoded value of `KindKey`. */
 export type KindKey = typeof KindKey.Type
 
-/** The encoded value of `KindKey`, written out. */
 export declare namespace KindKey {
+  /**
+   * The encoded value of `KindKey`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The word an import specifier ends in before any extension: `view` of `./X.view.ts`, `./X.view.js` and `./X.view`. */
+/** The word an import specifier ends in before any extension: `view` of `X.view.ts`, `X.view.js` and `X.view`. */
 const specifierEnding = (written: string): O.Option<string> => {
   const specifier = Str.replace(/\.jsx?$/, "")(written)
   return O.orElse(endingOf(specifier), () =>
@@ -1015,11 +952,15 @@ const specifierEnding = (written: string): O.Option<string> => {
 }
 
 /**
- * The kind an import specifier names by its ending, when the registry knows it: `view` of `./X.view.ts`, `./X.view.js`
- * and `./X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
+ * The registered kind an import specifier names by its ending
+ *
+ * **Details**
+ *
+ * The kind an import specifier names by its ending, when the registry knows it: `view` of `X.view.ts`, `X.view.js`
+ * and `X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
  * kind.
  *
- * @category schemas
+ * @category models
  */
 export const SpecifierKind = S.String.pipe(
   S.decodeTo(S.Option(S.String), {
@@ -1028,14 +969,20 @@ export const SpecifierKind = S.String.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an import specifier is not written from the kind it names")
   }),
-  $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
+  $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
-/** The decoded value of `SpecifierKind`. */
 export type SpecifierKind = typeof SpecifierKind.Type
 
-/** The encoded value of `SpecifierKind`, written out. */
 export declare namespace SpecifierKind {
+  /**
+   * The encoded value of `SpecifierKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -1044,13 +991,13 @@ export declare namespace SpecifierKind {
  *
  * @category constants
  */
-export const renamed: Readonly<Record<string, string>> = { store: "port", gateway: "port", hooks: "hook" }
+export const renamed: R.ReadonlyRecord<string, string> = { store: "port", gateway: "port", hooks: "hook" }
 
 /**
  * The layer a family's packages are, for a family whose packages are all one layer. A context's package says its own
  * (`beep.layer`), and so do the two of `ui-system`: the review kit takes endings and `ui` is a library.
  */
-const families: Readonly<Record<string, Layer>> = {
+const families: R.ReadonlyRecord<string, Layer> = {
   kernel: "kernel",
   drivers: "driver",
   "web-kit": "client",
@@ -1061,11 +1008,29 @@ const families: Readonly<Record<string, Layer>> = {
 }
 
 /**
+ * A workspace's folder from the root, with the family and the layer the `beep` block of its `package.json` names:
+ * what `layerOf` and `uiPackageOf` read.
+ *
+ * @category getters
+ */
+export const declaredPlace = ({
+  dir,
+  beep
+}: {
+  readonly dir: string
+  readonly beep: O.Option<{ readonly family: O.Option<string>; readonly layer: O.Option<string> }>
+}): { readonly dir: string; readonly family: O.Option<string>; readonly layer: O.Option<string> } => ({
+  dir,
+  family: O.flatMap(beep, (block) => block.family),
+  layer: O.flatMap(beep, (block) => block.layer)
+})
+
+/**
  * The layer of a workspace, from its folder and the `beep` block of its `package.json`: an app by its folder, then
  * the layer the package says, then its family's. None for a workspace the registry does not ask (the root, the
  * scratchpad).
  *
- * @category rules
+ * @category getters
  */
 export const layerOf = ({
   dir,
@@ -1078,20 +1043,27 @@ export const layerOf = ({
 }): O.Option<Layer> =>
   /(^|\/)apps\//.test(`${dir}/`)
     ? O.some<Layer>("app")
-    : O.orElse(O.flatMap(layer, S.decodeUnknownOption(Layer)), () => O.flatMap(family, (name) => R.get(families, name)))
+    : layer.pipe(
+        O.flatMap(Layer.decodeUnknownOption),
+        O.orElse(() => O.flatMap(family, (name) => R.get(families, name)))
+      )
 
 /**
  * The first line of a file vendored from beep-effect, which `vendor check` holds to its upstream name and text. Such
  * a file is not asked (decision 29).
  *
- * @category rules
+ * @category predicates
  */
 export const isVendored = (source: string): boolean => Str.startsWith("// Vendored from beep-effect ")(source)
 
 /**
+ * Whether a layer holds a file, by the kind its ending names
+ *
+ * **Details**
+ *
  * What the registry says of one file a layer holds.
  *
- * @category schemas
+ * @category models
  */
 export const Placement = S.TaggedUnion({
   Held: {},
@@ -1108,56 +1080,145 @@ export const Placement = S.TaggedUnion({
   Internal: {}
 }).pipe($I.annotate("Placement", { description: "Whether a layer holds a file, by the kind its ending names" }))
 
-/**
- * The decoded value of `Placement`.
- *
- * @category models
- */
 export type Placement = typeof Placement.Type
 
-/** The encoded value of `Placement`, written out, and each of its cases. */
 export declare namespace Placement {
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<Placement, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `Placement` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"NoEnding"`.
+   *
+   * @category models
+   */
   export type NoEnding = Extract<Placement, { readonly _tag: "NoEnding" }>
+  /**
+   * The wire representation of the `NoEnding` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoEnding {
+    /**
+     * The `NoEnding` case of `Placement` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoEnding"
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Unknown"`. Read the decoded payload from `ending`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<Placement, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `Placement` in its serialized form, with `ending`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly ending: string
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Renamed"`.
+   *
+   * @category models
+   */
   export type Renamed = Extract<Placement, { readonly _tag: "Renamed" }>
+  /**
+   * The wire representation of the `Renamed` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Renamed {
+    /**
+     * The `Renamed` case of `Placement` in its serialized form, with `ending`, `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Renamed"
       readonly ending: string
       readonly to: string
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"WrongLayer"`.
+   *
+   * @category models
+   */
   export type WrongLayer = Extract<Placement, { readonly _tag: "WrongLayer" }>
+  /**
+   * The wire representation of the `WrongLayer` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongLayer {
+    /**
+     * The `WrongLayer` case of `Placement` in its serialized form, with `ending`, `heldBy`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongLayer"
       readonly ending: string
       readonly heldBy: ReadonlyArray<Layer.Encoded>
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Internal"`.
+   *
+   * @category models
+   */
   export type Internal = Extract<Placement, { readonly _tag: "Internal" }>
+  /**
+   * The wire representation of the `Internal` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Internal {
+    /**
+     * The `Internal` case of `Placement` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Internal"
     }
   }
+  /**
+   * The encoded form accepted by the `Placement` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | NoEnding.Encoded
@@ -1171,34 +1232,73 @@ export declare namespace Placement {
  * The word before a file's extension, when its name has one: `view` of `Thing.view.ts`, and of `Thing.view.mts`, read
  * through `RepoPath`.
  *
- * @category rules
+ * @category getters
  */
 export const endingOf = (file: string): O.Option<string> =>
-  O.flatMap(S.decodeOption(RepoPath)(file), (parts) => parts.ending)
+  O.flatMap(RepoPath.decodeOption(file), (parts) => parts.ending)
+
+/**
+ * The registered kind of a file, by its ending: none when the registry knows no such ending, or when the kind is
+ * `sourceOnly` and the file is not under a package's `src/` (a test's or a scratchpad's `*.fixture.ts` is no fixture).
+ *
+ * **Example** (Reading the fixture kind only under src/)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { registeredKind } from "./Kinds.schema.ts"
+ *
+ * O.isSome(registeredKind("packages/x/src/Playwright.fixture.ts")) // => true
+ * O.isSome(registeredKind("packages/x/test/fixtures/Browser.fixture.ts")) // => false
+ * ```
+ *
+ * @category getters
+ */
+export const registeredKind = (file: string): O.Option<Kind> =>
+  endingOf(file).pipe(
+    O.flatMap((ending) => R.get(kinds, ending)),
+    O.filter((kind) => !kind.sourceOnly || /(^|\/)src\//.test(file))
+  )
 
 /**
  * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes
- * at `src/internal/identity.ts` (explorations/ideal-architecture/decisions/
- * 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md).
+ * as `identity.ts` in the source's `internal` folder.
  *
- * @example isUiIdentity("packages/review/src/internal/identity.ts") // true
- * @example isUiIdentity("packages/review/src/Notices/internal/identity.ts") // false
- * @category rules
+ * **Details**
+ *
+ * decision: 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package
+ *
+ * **Example** (Identifying the identity module inside a UI package)
+ *
+ * ```ts
+ * import { isUiIdentity } from "./Kinds.schema.ts"
+ *
+ * isUiIdentity("packages/review/src/internal/identity.ts") // => true
+ * isUiIdentity("packages/review/src/Notices/internal/identity.ts") // => false
+ * ```
+ *
+ * @category predicates
  */
 export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/identity\.ts$/.test(file)
 
 /**
- * What the registry says of a file a layer holds. `ui` says the file is UI (`isUiFile`, `internal/uiPackages.ts`): a
- * slice's web package, the client, the review kit, the kit and the form package, an app's `src/web/`. Outside UI a file
- * under `internal/` is its package's own and is not asked. In UI `internal/` is no exemption: `src/internal/identity.ts`
- * is held, and every other file under an `internal/` folder, a nested one included, is `Internal`. A library's file
+ * What the registry says of a file a layer holds. `ui` says the file is UI (`isUiFile`, `uiPackages.ts`): a
+ * slice's web package, the client, the review kit, the kit and the form package, an app's `web` source folder. Outside UI a file
+ * under `internal/` is its package's own and is not asked. In UI `internal/` is no exemption: the source's `identity.ts`
+ * there is held, and every other file under an `internal/` folder, a nested one included, is `Internal`. A library's file
  * with no ending is named for its module and is held, but in UI (the kit and the form package): there it takes an
- * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
- * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
+ * ending like every other UI file (the UI layers' batch of kinds: "the kit's seven files named for their module take
+ * endings"), so it is `NoEnding`.
  * A host holds only its canonical process entry.
  *
- * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
- * @category rules
+ * **Example** (Classifying a review helper in an internal folder)
+ *
+ * ```ts
+ * import { place } from "./Kinds.schema.ts"
+ *
+ * place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true })._tag // => "Internal"
+ * ```
+ *
+ * @category getters
  */
 export const place = ({
   file,
@@ -1219,7 +1319,7 @@ export const place = ({
           O.match(R.get(renamed, ending), {
             onSome: (to) => Placement.cases.Renamed.make({ ending, to }),
             onNone: () =>
-              O.match(R.get(kinds, ending), {
+              O.match(registeredKind(file), {
                 onNone: () => Placement.cases.Unknown.make({ ending }),
                 onSome: (kind) =>
                   A.contains(kind.heldBy, layer) &&

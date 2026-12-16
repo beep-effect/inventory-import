@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa33c1fd6643ad873caf8c1076ca695e268d13db2d631ed1fb6dcc32c2d75555",
+  "review_key": "similar-code:review:v1:5a85170fc1e66821f4594ebdf009b2ed85ed907e9669bb69036efee7176afc98",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+}

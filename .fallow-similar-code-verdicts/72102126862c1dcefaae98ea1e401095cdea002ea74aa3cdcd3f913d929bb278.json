@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72102126862c1dcefaae98ea1e401095cdea002ea74aa3cdcd3f913d929bb278",
+  "review_key": "similar-code:review:v1:8de433897aa1a08b0a1a0f499de7b277ab496215882025aa7edeb81e0e49749b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "numberAt in the ontology scratchpad's Datatype.ts and countField in the app's server test support both read a number at a key of an unknown payload. The same lines, kept in each: the scratchpad experiment stands alone, and the app's tests do not import from the scratchpad."
+}

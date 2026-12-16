@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0251fa11fed36c45cc83af0662614e706a9b5e590b84a89ed808a7f1a75d2111",
+  "review_key": "similar-code:review:v1:d28ccbdc7161ef6b5d5cd4ad54233899e3ee880a91b1c56930cbd4d452d89af0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DocumentTypes.test checked runs typesCheck and renders type findings; Okf.test checked runs okfCheck and renders OKF findings. Each test drives its own check."
+}

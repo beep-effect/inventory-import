@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64639870b58b45562c269b170814442d3979e6c10ac6d43ac8405e7cca2cd77e",
+  "review_key": "similar-code:review:v1:39f8f66900646717b65347e2e913a5093523601b263a438c47fda0f6e709b07e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableDateFilterContent is the toolbar's date chip writing a TanStack column filter; the scratchpad's DateFilterValue is a filter-menu row's date popover writing the row's query draft texts by filterKey."
+}

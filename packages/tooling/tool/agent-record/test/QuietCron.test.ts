@@ -16,10 +16,11 @@ import * as Str from "effect/String"
 
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { $I } from "../src/internal/identity.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
-const json = S.encodeEffect(S.fromJsonString(S.Unknown))
 class MailList extends S.Opaque<MailList, { readonly brand: unique symbol }>()(
   S.Struct({
     result: S.NonEmptyArray(
@@ -86,7 +87,7 @@ it.effect(
     const repository = "example/project"
     const old = "2030-01-01T00:00:00.000Z"
     const plant = (machine: string) => (receivedAt: string) =>
-      json([
+      UnknownValue.FromJson.encodeEffect([
         {
           writer: { person, machine: "invented", account: { kind: "Unknown" } },
           ranAt: old,
@@ -103,7 +104,10 @@ it.effect(
         )
       )
     for (const machine of ["studio", "laptop"]) {
-      const text = yield* json({ issuedAt: old, enrollment: { person, machine, repositories: [repository] } })
+      const text = yield* UnknownValue.FromJson.encodeEffect({
+        issuedAt: old,
+        enrollment: { person, machine, repositories: [repository] }
+      })
       yield* Effect.promise(() => bucket.put(`tokens/${machine}.json`, text))
       yield* plant(machine)(old)
     }
@@ -138,7 +142,7 @@ it.effect(
 
     // Anchor both runs to the native upload time from the real bucket.
     const reservation = "notices/octocat/boundary/claude-code/enrollment-2000-01-01T00:00:00.000Z"
-    const boundaryGrant = yield* json({
+    const boundaryGrant = yield* UnknownValue.FromJson.encodeEffect({
       issuedAt: "2000-01-01T00:00:00.000Z",
       enrollment: { person, machine: "boundary", repositories: [repository] }
     })

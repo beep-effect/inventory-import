@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:316b6d4d1096f66818fb24193c5c355a0d53d073c467e4f1c9b40695a0ade14e",
+  "review_key": "similar-code:review:v1:c845d5f332a6ee2c1fcb89960752665315f73d2e254ecd6378270cfedc26ddb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsCode literalFallback accepts any number, an empty string, null, undefined, an empty array or object and a signed number as an invented fallback, while TemporalIdioms numericLiteral accepts only a number or bigint literal, signed any number of times, to spot a numeric time value."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b285e430a1c0830118eeb6f173c98d7bb9f1dc64cf7019568603e58b298ecb60",
+  "review_key": "similar-code:review:v1:c8d311326e51259337665b809e9f2ae7aecf5a43217d639bfbaf5f73fdd3afad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's sort menu (data-table) (DataTableSortMenuContent) reads and writes a TanStack table's sorting state; the scratchpad's sort menu (DataTableSortMenu) takes sortable columns and sort keys as props and reports through callbacks. The scratchpad experiment stays apart from the kit until it graduates."
+}

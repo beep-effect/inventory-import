@@ -7,8 +7,8 @@ import * as Exit from "effect/Exit"
 import type * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -20,10 +20,6 @@ import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Imp
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
-import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
-import { startAgain } from "@inventory/catalog-web/Draft/Draft.rules"
-import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
-import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 import { importTableOf, openWorkbookOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { OpenWorkbook } from "@inventory/catalog-web/Import/values/OpenWorkbook.value"
@@ -70,14 +66,14 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
         table: () =>
           Effect.sync(() => {
             asked.table++
-            return { ...emptyTable, fileName: `items-${asked.table}.csv` }
+            return Struct.assign(emptyTable, { fileName: `items-${asked.table}.csv` })
           }),
         remove: (request: Parameters<Remove>[0]) =>
           remove(request).pipe(
             Effect.tap(() => Effect.sync(() => MutableHashSet.add(asked.gone, request.params.id))),
             Effect.tapError((error) =>
               Effect.sync(() => {
-                if (S.is(ImportNotFound)(error)) MutableHashSet.add(asked.gone, request.params.id)
+                if (ImportNotFound.is(error)) MutableHashSet.add(asked.gone, request.params.id)
               })
             )
           )
@@ -111,8 +107,9 @@ describe("removing an open import", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const kept: Array<boolean> = []
       const t = yield* world(() =>
-        Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) =>
-          Effect.sync(() => kept.push(O.exists(init, (given) => given.keepalive === true)))
+        FetchHttpClient.RequestInit.pipe(
+          Effect.serviceOption,
+          Effect.flatMap((init) => Effect.sync(() => kept.push(O.exists(init, (given) => given.keepalive === true))))
         )
       )
       yield* settle
@@ -182,22 +179,11 @@ describe("removing an open import", () => {
   )
 
   it.effect(
-    "empties its draft and forgets the workbook it was read from, and leaves the other import's alone",
+    "forgets the workbook it was read from, and leaves the other import's alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(() => Effect.void)
       yield* settle
-      // Both imports have a decision waiting in their draft, and the workbook each was read from is in the tab.
-      const side = Side.make({
-        decision: O.none(),
-        madeOn: 1,
-        dates: {},
-        seen: [O.none()],
-        live: false,
-        here: true,
-        overtaken: false,
-        refused: O.none()
-      })
-      const waits = DraftState.State.make({ ...DraftState.initial, unsent: { "row-2": side } })
+      // The workbook each import was read from is in the tab.
       const book = O.some(
         OpenWorkbook.make({
           file: new File([], "a.xlsx"),
@@ -212,20 +198,14 @@ describe("removing an open import", () => {
         })
       )
       for (const view of [t.first, t.second]) {
-        t.registry.set(draftOf(view.id), waits)
         t.registry.set(openWorkbookOf(view.id), book)
       }
       yield* t.press(t.first)
       yield* settle
-      // Emptied, as a draft let go is: nothing of the person's is in it, and its ids carry on (never used twice).
-      expect([t.registry.get(draftOf(t.first.id)), t.registry.get(openWorkbookOf(t.first.id))]).toEqual([
-        startAgain(waits),
-        O.none()
-      ])
-      expect([t.registry.get(draftOf(t.second.id)), O.isSome(t.registry.get(openWorkbookOf(t.second.id)))]).toEqual([
-        waits,
-        true
-      ])
+      expect([
+        t.registry.get(openWorkbookOf(t.first.id)),
+        O.isSome(t.registry.get(openWorkbookOf(t.second.id)))
+      ]).toEqual([O.none(), true])
     })
   )
 

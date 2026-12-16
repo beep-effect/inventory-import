@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77f5093e999d5f41cb38afc861efd2d59139f4dc3067e214717215e902faed72",
+  "review_key": "similar-code:review:v1:949a71e2f993225549932e99b836d84c5a71a4eb73a8abf67b7ee15eae4796ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SavedProgress storedReview writes a review to its stored form; restoredReview reads it back. Inverse conversions."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb104495a7bcac5254fdec8a03861fcd9c26827c4723a1ca7c9725f2d3f4f176",
+  "review_key": "similar-code:review:v1:415f073d826bceefe5e3e2b1d5d07e25f66cc5662ceca227dc1f339ef194003a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterValueInput (data-table) reads the column's meta and writes a TanStack filter; the scratchpad's FilterValueInput shows the draft's texts for a query row by filterKey. The scratchpad experiment stays apart from the kit until it graduates."
+}

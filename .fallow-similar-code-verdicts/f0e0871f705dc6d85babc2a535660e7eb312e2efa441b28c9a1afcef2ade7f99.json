@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0e0871f705dc6d85babc2a535660e7eb312e2efa441b28c9a1afcef2ade7f99",
+  "review_key": "similar-code:review:v1:ab578fd52775abb7550abfc3d0cc290dfc431e5d65bed4e3a63bce4bae930c1c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item is the item's root with variants and sizes; ItemMedia is its media part with its own variants. Two parts of item.tsx."
+}

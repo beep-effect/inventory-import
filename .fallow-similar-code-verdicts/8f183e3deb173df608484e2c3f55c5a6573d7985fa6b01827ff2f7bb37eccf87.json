@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f183e3deb173df608484e2c3f55c5a6573d7985fa6b01827ff2f7bb37eccf87",
+  "review_key": "similar-code:review:v1:531aaced99cea533fecc152f9216d22ee3a105b7188ad01bedfe8a92f69f72c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CorpusCheck.test checked runs corpusCheck after an extra setup step; DocumentTypes.test checked runs typesCheck and renders type findings. Each test drives its own check."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f767bb92a2fb67e23bd095a1e3ef5ef32f09ffadb2244be7c67344f0b4892084",
+  "review_key": "similar-code:review:v1:57d20e57b93b32ad9bd5fa8816b6e41f663d5311b6a4f67b05952b74d893bf83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cellMerge merges one markdown table row cell by cell three ways; mergeRow merges a whole row, calls cellMerge when the plain merge conflicts, and writes conflict markers otherwise. Callee and caller."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9164a7910b45bee415ea0b4ef76dd622055eed138e09184da48b46826e9eb1e8",
+  "review_key": "similar-code:review:v1:28655d22e0ba2c9ae5adcc58b7e5cc92df988d52f525de8904ea765846056e5f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeSingleQuoted only undoubles quotes and folds lines, while decodeDoubleQuoted walks the body decoding backslash escapes and escaped line breaks; the two YAML quoting styles have different escape rules."
+}

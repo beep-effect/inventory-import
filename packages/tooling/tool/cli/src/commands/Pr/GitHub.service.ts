@@ -2,6 +2,8 @@
  * The pull requests of the repository on GitHub, through `gh`: the one open for a branch, one by number, the sweeps
  * open, opening one and writing a body. Every call `pr` makes to GitHub goes through this one service, so a test stands in for it.
  *
+ * **Details**
+ *
  * A body goes to `gh` on standard input, never in an argument: a body of any size fits, and nothing in it is read as
  * a flag. A body is written with `gh api -X PATCH …/pulls/<n> --input -` from a JSON document, so no field of the
  * body is converted the way `gh api -F` converts `true` or a number.
@@ -19,8 +21,10 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
-import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { PrNumber } from "./Provenance.schema.ts"
@@ -42,17 +46,31 @@ class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique s
 const PrNumberFromAddress = S.String.pipe(
   S.decodeTo(S.String, {
     decode: SchemaGetter.transformEffect((said: string) =>
-      Effect.fromOption(O.flatMap(Str.match(/\/pull\/(\d+)/)(said), (found) => A.get(found, 1))).pipe(
+      Str.match(/\/pull\/(\d+)/)(said).pipe(
+        O.flatMap((found) => A.get(found, 1)),
+        Effect.fromOption,
         Effect.mapError(() => new SchemaIssue.InvalidValue({ message: "no pull request address" }, O.some(said)))
       )
     ),
     encode: SchemaGetter.transform((digits: string) => `https://github.com/pull/${digits}`)
   }),
-  S.decodeTo(S.FiniteFromString.pipe(S.decodeTo(PrNumber)))
+  S.decodeTo(S.FiniteFromString.pipe(S.decodeTo(PrNumber))),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
+/**
+ * A pull request creation request
+ *
+ * @category models
+ */
 export type { NewPullRequest }
 
-/** Builds a pull request creation request. */
+/**
+ * Builds a pull request creation request.
+ *
+ * @category constructors
+ */
 export const newPullRequest = (input: (typeof NewPullRequest)["~type.make.in"]) => NewPullRequest.make(input)
 
 /** A pull request's new body. */
@@ -63,9 +81,18 @@ class BodyUpdate extends S.Opaque<BodyUpdate, { readonly brand: unique symbol }>
   }).pipe($I.annotate("BodyUpdate", { description: "A request to replace a pull request body" }))
 ) {}
 
+/**
+ * A request to replace a pull request body
+ *
+ * @category models
+ */
 export type { BodyUpdate }
 
-/** Builds a request to replace a pull request body. */
+/**
+ * Builds a request to replace a pull request body.
+ *
+ * @category constructors
+ */
 export const bodyUpdate = (input: (typeof BodyUpdate)["~type.make.in"]) => BodyUpdate.make(input)
 
 /**
@@ -78,7 +105,7 @@ export interface GitHubShape {
   readonly openFor: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
   /** The most recent pull request for this branch into main, including closed and merged requests. */
   readonly latestForBranch: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
-  /** The open pull requests labelled `sweep` (docs/standards/sweeps.md). */
+  /** The open pull requests labelled `sweep` (One sweep at a time). */
   readonly openSweeps: Effect.Effect<ReadonlyArray<PullRequest>, RepoError>
   /** Every open pull request of the repository, with its title. */
   readonly openPullRequests: Effect.Effect<ReadonlyArray<OpenPullRequest>, RepoError>
@@ -99,7 +126,11 @@ export class GitHub extends Context.Service<GitHub, GitHubShape>()($I.id("GitHub
 
 const FIELDS = "number,url,body,baseRefName,headRefName"
 
-/** The label that marks a sweep's pull request, of which one at a time is open. */
+/**
+ * The label that marks a sweep's pull request, of which one at a time is open.
+ *
+ * @category constants
+ */
 export const SWEEP_LABEL = "sweep"
 
 /** The document `gh api --input -` sends to change a body. */
@@ -107,7 +138,13 @@ class BodyPatch extends S.Opaque<BodyPatch, { readonly brand: unique symbol }>()
   S.Struct({ body: S.String.pipe(S.annotateKey({ description: "The pull request's new body" })) }).pipe(
     $I.annotate("BodyPatch", { description: "The JSON document that sets a pull request's body" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(BodyPatch).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /**
  * The real GitHub: `gh` started from the repository's root, for the repository its `origin` names.
@@ -126,8 +163,8 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       readonly args: ReadonlyArray<string>
     }): Effect.fn.Return<O.Option<PullRequest>, RepoError> {
       const said = yield* gh({ step: request.step, args: ["pr", "list", ...request.args, "--json", FIELDS], stdin: "" })
-      const found = yield* S.decodeEffect(PullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(request.step))
+      const found = yield* PullRequest.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(request.step))
       )
       return A.head(found)
     })
@@ -151,8 +188,8 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
         args: ["pr", "list", "--label", SWEEP_LABEL, "--state", "open", "--json", FIELDS],
         stdin: ""
       })
-      return yield* S.decodeEffect(PullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      return yield* PullRequest.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
     })
 
@@ -163,8 +200,8 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
         args: ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,url,body,headRefName"],
         stdin: ""
       })
-      return yield* S.decodeEffect(OpenPullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
-        Effect.mapError(ghUndecoded(step))
+      return yield* OpenPullRequest.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
     })
 
@@ -173,7 +210,7 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
     ): Effect.fn.Return<PullRequest, RepoError> {
       const step = `Reading pull request #${number}`
       const said = yield* gh({ step, args: ["pr", "view", `${number}`, "--json", FIELDS], stdin: "" })
-      return yield* S.decodeEffect(S.fromJsonString(PullRequest))(said).pipe(Effect.mapError(ghUndecoded(step)))
+      return yield* PullRequest.FromJson.decodeEffect(said).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
     })
 
     const create: GitHubShape["create"] = Effect.fn("GitHub.create")(function* (
@@ -198,7 +235,7 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
         ],
         stdin: request.body
       })
-      return yield* S.decodeEffect(PrNumberFromAddress)(said).pipe(
+      return yield* PrNumberFromAddress.decodeEffect(said).pipe(
         Effect.mapError(() =>
           RepoError.make({ path: "gh", message: `${step}: gh printed no pull request address: ${said}` })
         )
@@ -209,8 +246,8 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       update: BodyUpdate
     ): Effect.fn.Return<void, RepoError> {
       const step = `Writing the body of pull request #${update.number}`
-      const document = yield* S.encodeEffect(S.fromJsonString(BodyPatch))(BodyPatch.make({ body: update.body })).pipe(
-        Effect.mapError(ghUndecoded(step))
+      const document = yield* BodyPatch.FromJson.encodeEffect(BodyPatch.make({ body: update.body })).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       yield* gh({
         step,

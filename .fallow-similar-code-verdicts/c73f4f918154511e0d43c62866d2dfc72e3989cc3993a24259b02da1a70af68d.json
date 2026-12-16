@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c73f4f918154511e0d43c62866d2dfc72e3989cc3993a24259b02da1a70af68d",
+  "review_key": "similar-code:review:v1:f22ade0292637a0fc38d0075e4988a18eb9cfc2025a326f4d4bda4f24b3c40d8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode declared returns each top-level declaration with the type/value names it references (oxc ESTree), while SchemaIndexExtract statementExportNames returns only exported declaration names through ts-morph."
+}

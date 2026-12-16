@@ -15,7 +15,7 @@ import { Repo } from "../../Repo.service.ts"
 import { forwardTargets } from "../Forward/Forward.data.ts"
 
 const definitions = Effect.fn("Vocabulary.definitions")(function* (): Effect.fn.Return<
-  Readonly<Record<string, string>>,
+  R.ReadonlyRecord<string, string>,
   RepoError,
   Repo
 > {
@@ -34,7 +34,11 @@ const definitions = Effect.fn("Vocabulary.definitions")(function* (): Effect.fn.
   )
 })
 
-/** Supply one definition per term. Loading the vocabulary costs one process for any number of references. */
+/**
+ * Supply one definition per term. Loading the vocabulary costs one process for any number of references.
+ *
+ * @category programs
+ */
 export const resolveDefinitions = Effect.fn("Vocabulary.resolveDefinitions")(function* <
   Entry extends {
     readonly slug: string

@@ -1,16 +1,18 @@
 /**
- * The tools the root's `package.json` lines ran with no command (goals/root-scripts, step 4), each as its command now
- * runs it: the same program, words, folder and variables as the line had.
+ * Defines the external tools used by CLI commands, including each executable, its arguments, its working
+ * directory and any extra environment variables.
  *
  * @packageDocumentation
  */
+
+import * as R from "effect/Record"
 
 import { ToolRun } from "./Tool.schema.ts"
 
 /**
  * Each tool, by the command that runs it.
  *
- * @category data
+ * @category constants
  */
 export const tools = {
   /** `laws format`: every file as oxfmt writes it, nothing written. */
@@ -70,8 +72,9 @@ export const tools = {
     tool: "alchemy",
     args: ["dev", "packages/infra/src/InventoryDev.stack.ts"],
     folder: ".",
-    env: { ALCHEMY_TELEMETRY_DISABLED: "1" }
+    env: R.singleton("ALCHEMY_TELEMETRY_DISABLED", "1")
   }),
   /** `scratch serve`: the scratchpad's own Vite server, from the scratchpad. */
+  scratchLint: ToolRun.make({ tool: "oxlint", args: ["--quiet", "scratchpad"], folder: ".", env: {} }),
   scratchServe: ToolRun.make({ tool: "bun", args: ["run", "serve"], folder: "scratchpad", env: {} })
-} satisfies Readonly<Record<string, ToolRun>>
+} satisfies R.ReadonlyRecord<string, ToolRun>

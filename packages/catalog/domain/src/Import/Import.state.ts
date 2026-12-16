@@ -10,7 +10,9 @@ import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { evolveBy } from "../internal/evolveBy.ts"
 import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
@@ -18,6 +20,8 @@ import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanH
 
 /** Where every count of an open import starts. */
 const zero = Effect.succeed(0)
+/** No pass of this opening has ended yet. */
+const noPass = Effect.succeed("")
 const unrecorded = Effect.succeed(ConfirmPlanHistory.make({ accepted: unrecordedPlanHistory, fenced: "" }))
 const decodedPlanHistory = ConfirmPlanHistory.pipe(S.withDecodingDefaultTypeKey(unrecorded))
 const planHistory = decodedPlanHistory.pipe(S.withConstructorDefault(unrecorded))
@@ -144,7 +148,9 @@ export declare namespace Unstaged {
  * **Details**
  *
  * Staging names its organization, its rows and its columns; every count starts at zero, so `Open.make` of those
- * three is a staged import. `suggestions` counts this opening only: a reopen starts it at zero again.
+ * three is a staged import. `suggestions` counts this opening only: a reopen starts it at zero again. `passAt` is the
+ * number of the suggestion whose pass is being worked out, and 0 when none is; `lastPass` is what the last pass of this
+ * opening did, as the text `PassOutcome` reads.
  *
  * **Example** (Stage an import with its counts at zero)
  *
@@ -191,12 +197,27 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(zero),
       S.withDecodingDefaultTypeKey(zero)
     ),
-    suggestions: S.Int.pipe(
+    suggestions: S.Natural.pipe(
       S.annotateKey({ description: "How many suggestions were recorded in this opening" }),
       S.withConstructorDefault(zero)
+    ),
+    // A pass is numbered by the suggestion that asked for it, from 1, and 0 is none running: no state holds an Option.
+    passAt: S.Natural.pipe(
+      S.annotateKey({ description: "The number of the suggestion whose pass is running; 0 when none runs" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
+    lastPass: S.String.pipe(
+      S.annotateKey({
+        description: "What the last pass of this opening did, as one text; empty before the first one ends"
+      }),
+      S.withConstructorDefault(noPass),
+      S.withDecodingDefaultTypeKey(noPass)
     )
   }).pipe($I.annotate("Open", { description: "An import that is open for review" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Open {
   /**
    * The `Open` shape as it is encoded.
@@ -206,6 +227,8 @@ export declare namespace Open {
   export interface Encoded extends Staged.Encoded {
     readonly status: "Open"
     readonly suggestions: number
+    readonly passAt?: number
+    readonly lastPass?: string
     readonly pendingCreates?: number
     readonly pendingUpdates?: number
   }
@@ -291,7 +314,7 @@ export declare namespace TakenBack {
  *
  * **Details**
  *
- * It keeps only its organization, and no step leaves it.
+ * It keeps its organization and plan history, and no step leaves it.
  *
  * **Example** (Remove an import, keeping its organization)
  *
@@ -357,7 +380,10 @@ export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pip
   $I.annotate("ImportState", {
     description: "Where one import is in its life, with its counts and the number of its last change"
   }),
-  S.toTaggedUnion("status")
+  S.toTaggedUnion("status"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type State = typeof State.Type
 export declare namespace State {
@@ -394,6 +420,17 @@ export declare namespace State {
  * @category predicates
  */
 export const guards = State.guards
+
+/**
+ * An event's `evolve` that changes only an open import: `f` gives the state after the event from the open import
+ * before it, and any other state is left as it was.
+ *
+ * @category combinators
+ */
+export const whileOpen = <Event>(
+  f: (s: Open, e: Event) => State
+): { (e: Event): (s: State) => State; (s: State, e: Event): State } =>
+  evolveBy((s: State, e: Event): State => (guards.Open(s) ? f(s, e) : s))
 /**
  * The schemas of `State`'s cases, by status.
  *
@@ -511,6 +548,58 @@ export const hasGroupInForce = (s: State): boolean =>
  */
 export const itemsBeingTakenBack = (s: State): boolean =>
   !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.tookBackAt !== s.walkedAt
+
+/**
+ * Whether the import's last confirm is still writing its items: it stands, and its items are not yet marked written.
+ *
+ * **Details**
+ *
+ * `confirmedAt` is the change of the last confirm that stands and `writtenAt` the change of the last one marked written
+ * (`ItemsWritten`), so the two differ on a confirmed import only while its items are being written. A reopen and a
+ * take-back are refused then, and so is another import's confirm that would replace one of those items.
+ *
+ * **Example** (An open import writes no items)
+ *
+ * ```ts
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.itemsBeingWritten(open) // => false
+ * ImportState.itemsBeingWritten(ImportState.Unstaged.make({})) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const itemsBeingWritten = (s: State): boolean => State.guards.Imported(s) && s.writtenAt !== s.confirmedAt
+
+/**
+ * Whether suggestions are being worked out for the import: a pass was asked for in this opening and has not ended.
+ *
+ * **Details**
+ *
+ * `passAt` is the number of the suggestion whose pass runs, and 0 says none does: a suggestion is numbered from 1.
+ * `ImportStatus` gives it to a screen as one of its `computed` readers, so no screen compares the number with 0, and
+ * every screen on the import says "Suggesting fixes" while it holds.
+ *
+ * **Example** (A pass runs from its press until it ends)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ *
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ * const asked = SuggestionRecorded.evolve(open, SuggestionRecorded.Event.make({ by: "ana", agent: O.none(), pass: 1 }))
+ *
+ * ImportState.suggesting(open) // => false
+ * ImportState.suggesting(asked) // => true
+ * ```
+ *
+ * @category predicates
+ */
+export const suggesting = (s: State): boolean => State.guards.Open(s) && s.passAt !== 0
 
 /**
  * A confirmed import's four outcomes add up to the rows in its file, as its command stated them: created, updated,

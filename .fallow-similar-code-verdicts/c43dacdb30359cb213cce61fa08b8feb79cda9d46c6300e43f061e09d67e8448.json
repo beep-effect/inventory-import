@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c43dacdb30359cb213cce61fa08b8feb79cda9d46c6300e43f061e09d67e8448",
+  "review_key": "similar-code:review:v1:ee31030f2d87be786774d27bb74350cca5dae70fef515d6304d53c67fc3246eb",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "retaggedFields normalises the tag through the document's tag map and keeps comment and spacing fields, while uncommentedFields copies the tag as written and drops every comment field."
+}

@@ -29,7 +29,7 @@ it.effect(
       harness: "ClaudeCode",
       receivedAt
     })
-    const input = yield* S.decodeUnknownEffect(QuietInput)({
+    const input = yield* QuietInput.decodeUnknownEffect({
       now: "2030-01-04T00:00:00Z",
       grants: [
         ...A.map(["idle", "old", "fresh", "never", "boundary"], grant),
@@ -43,7 +43,7 @@ it.effect(
         receipt("boundary")("2030-01-02T00:00:00Z")
       ]
     })
-    const quiet = yield* S.encodeEffect(S.Array(QuietNotice))(quietOnes(input))
+    const quiet = yield* QuietNotice.Collection.encodeEffect(quietOnes(input))
     const expected: ReadonlyArray<QuietNotice.Encoded> = [
       { person, machine: "boundary", harness: "ClaudeCode", since: "2030-01-02T00:00:00.000Z", hasReceipt: true },
       { person, machine: "idle", harness: "Codex", since: "2030-01-01T00:00:00.000Z", hasReceipt: false },

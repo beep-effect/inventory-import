@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70e03a5e97fa94db5d5461eab9e5b8b4230e2a1e7dc6c975a66f4224a1037acc",
+  "review_key": "similar-code:review:v1:be9ab92dd07c0385cabf94624e67654127a0c3b59a874af66b4c084fcf8bd06c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Attachment (attachment.tsx) renders `attachment` as <div>; AttachmentMedia (attachment.tsx) renders `attachment-media` as <div>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

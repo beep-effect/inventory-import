@@ -6,10 +6,12 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Num from "effect/Number"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -17,27 +19,12 @@ import { personName } from "../../internal/described.ts"
 import { $I } from "../../internal/identity.ts"
 import { RowOutcome } from "./RowOutcome.value.ts"
 
-// A count of rows: never negative.
 const RowCount = S.Natural
-
-/**
- * The five counts of a result, each the rows that have its outcome: what `ImportResult` must say, and how its
- * generator says it.
- *
- * @example resultCounts([]) // { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
- */
-export const resultCounts = (rows: ReadonlyArray<RowOutcome>) => ({
-  created: A.countBy(rows, RowOutcome.isAnyOf(["Created"])),
-  updated: A.countBy(rows, RowOutcome.isAnyOf(["Updated"])),
-  already: A.countBy(rows, RowOutcome.isAnyOf(["Already"])),
-  notImported: A.countBy(rows, RowOutcome.isAnyOf(["NotImported"])),
-  takenBack: A.countBy(rows, RowOutcome.isAnyOf(["TakenBack"]))
-})
 
 const resultFields = {
   importedBy: personName("Who confirmed the import"),
   importedAt: Instant.pipe(S.annotateKey({ description: "When it was confirmed" })),
-  rows: S.Array(RowOutcome).annotateKey({
+  rows: RowOutcome.Collection.annotateKey({
     description: "Every row of the file with what happened to it; the five counts add up to these"
   })
 }
@@ -78,30 +65,26 @@ class ImportResultWire extends S.Opaque<ImportResultWire, { readonly brand: uniq
     }),
     rows: resultFields.rows
   }).pipe($I.annotate("ImportResultWire", { description: "The counts and row outcomes sent for a completed import." }))
-) {}
+) {
+  /**
+   * True when the counts are the rows of their outcomes, and the values a rule changed fill at least their rows: rows and
+   * values fixed are none together (a fixed value sits in a row), and only a row that was written was fixed (both stores
+   * count fixed rows among the created and updated ones).
+   */
+  static readonly addsUp = (result: S.Struct.Type<typeof ImportResultWire.fields>): boolean => {
+    const counted = RowOutcome.Collection.countOutcomes(result.rows)
+    return (
+      R.every(counted, (count, outcome) => result[outcome] === count) &&
+      result.fixed.rows <= result.fixed.cells &&
+      (result.fixed.rows === 0) === (result.fixed.cells === 0) &&
+      result.fixed.rows <= result.created + result.updated
+    )
+  }
+
+  static readonly is = S.is(this)
+}
 // A result as plain values, not the wire class: what `ImportResult` decodes to, so a store builds one as it is.
 type ImportResultShape = S.Struct.Type<typeof ImportResultWire.fields>
-
-const isWire: (input: unknown) => input is ImportResultShape = S.is(ImportResultWire)
-
-/**
- * True when the counts are the rows of their outcomes, and the values a rule changed fill at least their rows: rows and
- * values fixed are none together (a fixed value sits in a row), and only a row that was written was fixed (both stores
- * count fixed rows among the created and updated ones).
- */
-const addsUp = (result: ImportResultShape): boolean => {
-  const counted = resultCounts(result.rows)
-  return (
-    result.created === counted.created &&
-    result.updated === counted.updated &&
-    result.already === counted.already &&
-    result.notImported === counted.notImported &&
-    result.takenBack === counted.takenBack &&
-    result.fixed.rows <= result.fixed.cells &&
-    (result.fixed.rows === 0) === (result.fixed.cells === 0) &&
-    result.fixed.rows <= result.created + result.updated
-  )
-}
 
 // Draw two counts and put the smaller one first so fixed cells always cover fixed rows, the rows no more than were
 // written, and no cells when no row was fixed.
@@ -119,7 +102,9 @@ class ImportResultSource extends S.Opaque<ImportResultSource, { readonly brand: 
   )
 ) {}
 
-const CountedResult = S.declare((input: unknown): input is ImportResultShape => isWire(input) && addsUp(input)).pipe(
+const CountedResult = S.declare(
+  (input: unknown): input is ImportResultShape => ImportResultWire.is(input) && ImportResultWire.addsUp(input)
+).pipe(
   $I.annotate("CountedResult", {
     description: "A result whose five counts are the rows of their outcomes",
     expected:
@@ -129,7 +114,7 @@ const CountedResult = S.declare((input: unknown): input is ImportResultShape => 
         ImportResultSource,
         SchemaTransformation.transform({
           decode: (source) => {
-            const counted = resultCounts(source.rows)
+            const counted = RowOutcome.Collection.countOutcomes(source.rows)
             const fixedRows = Num.min(Num.min(source.fixedRows, source.fixedCells), counted.created + counted.updated)
             return {
               importedBy: source.importedBy,
@@ -153,20 +138,34 @@ const CountedResult = S.declare((input: unknown): input is ImportResultShape => 
 )
 
 /**
+ * What the confirms of an import did with each row of its file
+ *
+ * **Details**
+ *
  * What a confirmed import did, row by row, counted from the stored rows. Kept with the import, so it survives a
  * reload. The five counts are the Result screen's numbers, so they must be the rows of each outcome and add up to the
  * rows of the file (the import rules: "the outcomes add up"); a result that says otherwise is refused, never shown.
+ *
+ * @category models
  */
 export const ImportResult = ImportResultWire.pipe(
   S.decodeTo(CountedResult),
   $I.annotate("ImportResult", {
     description: "What the confirms of an import did with each row of its file"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
-/** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
 export type ImportResult = typeof ImportResult.Type
-/** `ImportResult` on the wire. */
 export declare namespace ImportResult {
+  /**
+   * `ImportResult` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importedBy: string
     readonly importedAt: string

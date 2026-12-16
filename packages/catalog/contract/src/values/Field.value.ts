@@ -5,13 +5,23 @@
  */
 
 import * as A from "effect/Array"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
-/** One field of an item that a file column can be matched to. */
+/**
+ * One field of an item that a file column can be matched to
+ *
+ * **Details**
+ *
+ * `decodeUnknownOption` gives `None` for any value that is not one of the listed fields.
+ *
+ * @category models
+ */
 // literal-case: item field and D1 column names
 export const Field = LiteralKit([
   "sku",
@@ -32,16 +42,26 @@ export const Field = LiteralKit([
 ]).pipe(
   $I.annotate("Field", {
     description: "One field of an item that a file column can be matched to"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
-/** The fields of an item, in the order the screens list them. */
+/**
+ * The fields of an item, in the order the screens list them.
+ *
+ * @category constants
+ */
 export const fields = Field.literals
 
-/** The decoded value of `Field`: one field of an item that a file column can be matched to. */
 export type Field = typeof Field.Type
-/** The encoded value of `Field`, written out. */
 export declare namespace Field {
+  /**
+   * The encoded form accepted by the `Field` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "sku"
     | "name"
@@ -60,7 +80,15 @@ export declare namespace Field {
     | "vendors"
 }
 
-/** What the screens and the reasons know of one field: its label, its word in a sentence, and whether it is required. */
+/**
+ * One field's label, its word in a sentence, and whether an item must have it
+ *
+ * **Details**
+ *
+ * What the screens and the reasons know of one field: its label, its word in a sentence, and whether it is required.
+ *
+ * @category models
+ */
 export class FieldInfo extends S.Opaque<FieldInfo, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.NonEmptyString.pipe(S.annotateKey({ description: "The words the screens use for the field" })),
@@ -75,9 +103,15 @@ export class FieldInfo extends S.Opaque<FieldInfo, { readonly brand: unique symb
       description: "One field's label, its word in a sentence, and whether an item must have it"
     })
   )
-) {}
-/** `FieldInfo` in memory: the same fields. */
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace FieldInfo {
+  /**
+   * `FieldInfo` in memory: the same fields.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly word: string
@@ -90,7 +124,7 @@ export declare namespace FieldInfo {
  *
  * @category constants
  */
-export const fieldLabels: Readonly<Record<Field, string>> = {
+export const fieldLabels: R.ReadonlyRecord<Field, string> = {
   sku: "SKU",
   name: "Name",
   description: "Description",
@@ -113,7 +147,7 @@ export const fieldLabels: Readonly<Record<Field, string>> = {
  *
  * @category constants
  */
-export const fieldWords: Readonly<Record<Field, string>> = {
+export const fieldWords: R.ReadonlyRecord<Field, string> = {
   sku: "SKU",
   name: "name",
   description: "description",
@@ -134,6 +168,8 @@ export const fieldWords: Readonly<Record<Field, string>> = {
 /**
  * The registry of the fields: each field's label, its word in a sentence and whether it is required, written out so
  * no code changes a label's case. Every reason uses these, never the property name.
+ *
+ * @category getters
  */
 export const fieldInfo: (field: Field) => FieldInfo = Field.match({
   sku: () => FieldInfo.make({ label: fieldLabels.sku, word: fieldWords.sku, required: true }),
@@ -157,5 +193,9 @@ export const fieldInfo: (field: Field) => FieldInfo = Field.match({
   vendors: () => FieldInfo.make({ label: fieldLabels.vendors, word: fieldWords.vendors, required: false })
 })
 
-/** Fields an item must have, in the order the screens list them. A file with no column for one of these cannot produce a ready row. */
+/**
+ * Fields an item must have, in the order the screens list them. A file with no column for one of these cannot produce a ready row.
+ *
+ * @category constants
+ */
 export const requiredFields: ReadonlyArray<Field> = A.filter(fields, (field) => fieldInfo(field).required)

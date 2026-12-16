@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f10ddcc2eafb31b8cb884e093e2117590a1832de82a8c80031e700ba17bb708d",
+  "review_key": "similar-code:review:v1:f8cf11f30393a5ee3784725a66638a12053a9110f324f3b4e62dc4c8198fea30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders `tooltip-trigger` as <TooltipPrimitive.Trigger>; Tooltip (tooltip.tsx) renders `tooltip` as <TooltipPrimitive.Root>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

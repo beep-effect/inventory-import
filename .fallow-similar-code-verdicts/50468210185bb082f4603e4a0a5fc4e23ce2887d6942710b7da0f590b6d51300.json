@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50468210185bb082f4603e4a0a5fc4e23ce2887d6942710b7da0f590b6d51300",
+  "review_key": "similar-code:review:v1:ead597fabc437d1cd3dff7c94be6d1e3d9c505b01ac00872011aa6aa78f5c82d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableCell draws a body cell with its refused tone; DataTableFootCell draws a totals cell whose menu fills it, its words on the lower line. Two kinds of cell, alike in the place style every cell of the table takes."
+}

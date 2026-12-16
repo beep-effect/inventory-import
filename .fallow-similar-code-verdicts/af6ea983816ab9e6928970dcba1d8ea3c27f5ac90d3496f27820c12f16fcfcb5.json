@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af6ea983816ab9e6928970dcba1d8ea3c27f5ac90d3496f27820c12f16fcfcb5",
+  "review_key": "similar-code:review:v1:434953a54b022496c4c3e9972fd6995064c2b9386d163ee79a894ba3d56284ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AttachmentDescription (attachment.tsx) renders `attachment-description` as <span> with \"mt-0.5 block min-w-0 truncate\"; AttachmentContent (attachment.tsx) renders `attachment-content` as <div> with \"max-w-full min-w-0 flex-1 leading-tight\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

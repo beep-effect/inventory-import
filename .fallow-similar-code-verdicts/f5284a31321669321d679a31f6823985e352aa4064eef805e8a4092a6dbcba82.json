@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5284a31321669321d679a31f6823985e352aa4064eef805e8a4092a6dbcba82",
+  "review_key": "similar-code:review:v1:e65707f0e61451229291e98262d952981134c93f43f188abe3d804a768f261b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.ARestoreIsOnlyOfAnUnchangedItemAndExact checks RestoreItem against command.after (the version since the replace); Item.AReplaceIsOnlyOfAStoredItemOnTheVersionItNames checks ReplaceItem against command.expect and its new fields and version. They differ in the command guarded and the version compared (expect vs after); each is its own locked rule in Catalog.lock.json."
+}

@@ -1,17 +1,15 @@
 /**
  * An import the catalog's model has no record of (staged in D1 before the model ran, or put there another way) is
- * confirmed, taken back, reopened and removed as before: each endpoint writes today's D1 write and logs the press
- * (Benjamin, 2026-11-30). The one thing not to break: only "no record" falls back; the model still holds nothing of
+ * confirmed, taken back, reopened and removed through D1. Each endpoint logs the press. Only a missing model record permits the fallback; the model still holds nothing of
  * the import afterwards, and every count is read from what D1 stored.
  *
  * @packageDocumentation
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -23,6 +21,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
@@ -31,8 +30,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -45,7 +43,8 @@ import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { statusOf } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
-import { beginUpload, sendChunk } from "./support/upload.ts"
+import { storedItems } from "./support/stored.ts"
+import { stagedBeforeTheModel } from "./support/upload.ts"
 
 layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it) => {
   it.effect(
@@ -64,13 +63,15 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
       TestApiNeeds<"items" | "imports"> | Models | ImportStore
     > {
@@ -78,19 +79,11 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([clean], "items_clean.csv"))
       // Sent as the browser sends it, then finished in D1 alone: no `ImportStaged` in the model.
-      const begun = yield* beginUpload({ client, table, key: O.none() }).pipe(marcus)
-      yield* Effect.forEach(begun.chunks, (_, seq) => sendChunk({ client, id: begun.id, chunks: begun.chunks, seq }), {
-        concurrency: 1,
-        discard: true
-      }).pipe(marcus)
-      const store = yield* ImportStore
-      const pending = yield* store.findUpload(begun.id, marcusMember)
-      assertTrue(O.isSome(pending), "expected the upload's pieces stored in D1")
-      yield* store.finishUpload(pending.value, marcusMember, needsAtStart({ table, itemsOf: itemsOfRow }))
-      const unrecorded = yield* statusOf({ importId: begun.id, memberId: "mem_marcus" })
+      const id = yield* stagedBeforeTheModel({ client, table, member: marcusMember }).pipe(marcus)
+      const unrecorded = yield* statusOf({ importId: id, memberId: "mem_marcus" })
       assertNone(unrecorded)
 
-      const staged = yield* client.imports.get({ query: { row: [] }, params: { id: begun.id } }).pipe(marcus)
+      const staged = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
@@ -103,7 +96,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
           })
         })
         .pipe(marcus)
-      const stored = yield* client.items.list().pipe(marcus)
+      const stored = yield* storedItems("org_prairie")
       expect(confirmed.status).toBe("Imported")
       expect(stored.length).toBeGreaterThan(0)
 
@@ -111,7 +104,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(confirmed) })
         .pipe(marcus)
       expect(back.status).toBe("TakenBack")
-      const left = yield* client.items.list().pipe(marcus)
+      const left = yield* storedItems("org_prairie")
       expect(left).toEqual([])
 
       const reopened = yield* client.imports.reopen({ params: { id: staged.id } }).pipe(marcus)
@@ -120,7 +113,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const gone = yield* client.imports
         .get({ query: { row: [] }, params: { id: staged.id } })
         .pipe(marcus, Effect.flip)
-      expect(S.is(ImportNotFound)(gone)).toBe(true)
+      expect(ImportNotFound.is(gone)).toBe(true)
       const after = yield* statusOf({ importId: staged.id, memberId: "mem_marcus" })
       assertNone(after)
     })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6637223b395c3347a2015438c6b0ebbc24a314f91aac1ba3d414549888bf68d8",
+  "review_key": "similar-code:review:v1:413729a1cef0053282a064e151e589e4534ebc7bed2c959a576501cb03033e3f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The lake writers of two clouds: S3 Tables takes rows as one JSON payload, BigQuery's insertAll takes rows with insert ids and answers per-row errors."
+}

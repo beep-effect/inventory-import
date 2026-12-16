@@ -18,7 +18,7 @@ import { $I } from "../../../internal/identity.ts"
  * @category models
  */
 // literal-case: the application URL paths.
-export const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).pipe(
+export const AppPath = LiteralKit(["/", "/items", "/activity", "/people", "/model-calls"]).pipe(
   $I.annotate("AppPath", {
     description: "The path of one of the workspace's pages"
   })
@@ -33,5 +33,5 @@ export declare namespace AppPath {
    * @category models
    */
   // literal-case: the application URL paths.
-  export type Encoded = "/" | "/items" | "/activity" | "/people"
+  export type Encoded = "/" | "/items" | "/activity" | "/people" | "/model-calls"
 }

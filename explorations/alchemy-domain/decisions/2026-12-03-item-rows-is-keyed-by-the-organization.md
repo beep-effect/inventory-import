@@ -3,6 +3,8 @@ type: Decision
 title: "ItemRows is keyed by the organization, with batched writes"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/catalog/host/src/ItemRowStore.adapter.ts
 ---
 
 **Decision:** the write was measured again, as I asked on 2026-12-01

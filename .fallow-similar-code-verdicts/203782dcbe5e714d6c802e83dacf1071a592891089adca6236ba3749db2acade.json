@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:203782dcbe5e714d6c802e83dacf1071a592891089adca6236ba3749db2acade",
+  "review_key": "similar-code:review:v1:d686b652db677f8c2a759ca0934089277f7164f83ed07279196374fc4544a792",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resultRowOf in ResultTable.atoms.ts is production UI code projecting RowOutcome to ResultRow, whereas outcome in packages/catalog/domain/test/ImportBatches.test.ts is a domain unit-test factory building RowOutcome fixtures."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd77b7d3694f62fb35f42b1d1022539a707e3d3a029a363664da45806c0dc9cb",
+  "review_key": "similar-code:review:v1:fa34efbf5c27f6c67f1eee3a04c5b5e6d47fd13334d6c391e6bc38e8952c817d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFacetedFilter (vendored) renders the option list filter and also works without a column; DataTableSliderFilter (vendored) always needs a column and renders a numeric range slider. Same subscription shell, different content."
+}

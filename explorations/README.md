@@ -40,12 +40,22 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
+- [Package manifests](package-manifests/README.md) (graduated) covers [public module creation](../goals/package-manifests/SPEC.md), [metadata enforcement](../goals/manifest-enforcement/SPEC.md) and [agent lookup](../goals/package-lookup/SPEC.md).
+
 Each packet keeps its research and decisions. Graduated packets also record decisions their goals ask for.
 
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
-- [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
+- [Effect diagnostics](effect-diagnostics/README.md) graduated on 2026-12-15. The [first goal](../goals/discarded-nested-effect/SPEC.md) catches lost Effect work. Six further checks are mapped in the brief.
+- [Using effect/Record](effect-record/README.md) graduated on 2026-12-15 to [effect-record](../goals/effect-record/SPEC.md) for migration, typed checks and agent guidance.
+- [Verifying the UI with ui-sdk](ui-sdk-verification/README.md) graduated on 2026-12-15. The [first goal](../goals/ui-sdk-verification/SPEC.md) covers required name, keyboard and agent refusal checks plus advisory geometry.
+- [Knowledge source drivers](knowledge-source-drivers/README.md) (graduated) maps nine sources for existing prose. Its [first goal](../goals/google-workspace-driver/SPEC.md) covers Google Drive and Docs offline.
+- [Repository and package READMEs](readme-standards/README.md) graduated to [README standards](../goals/readme-standards/SPEC.md) on 2026-12-15. The goal covers generation, checks and migration for the root and every workspace.
+- [An account pool for every machine](account-pool/README.md) (graduated): each Claude plan, Console credit pool and ChatGPT plan as its own signed-in T3 Code instance on every machine, with a spent thread moved to the next account. Its [goal](../goals/account-pool/SPEC.md) is being built.
+- [Turbo's remote cache for every agent, worktree and machine](turbo-remote-cache/README.md) (graduated): one enrollment per machine through the CLI and a write token per machine, so every worktree reads and writes the shared turbo cache. Its [goal](../goals/turbo-remote-cache/SPEC.md) follows the approved brief and is done; [turbo-cache-more-machines](../goals/turbo-cache-more-machines/SPEC.md) enrolled the two machines it deferred, and is done too.
+- [Worktree local development](worktree-local-dev/README.md) examines named local app URLs and private Docker services for concurrent agent worktrees.
+- [Architectural boundaries](architectural-boundaries/README.md) (graduated): tests which import boundaries Oxlint can enforce against the repository's existing law. Graduated on 2026-12-15 to [catalog-boundary-diagnostics](../goals/catalog-boundary-diagnostics/SPEC.md).
 - [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
@@ -96,6 +106,10 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   through MCP) is set up here, as the judge of the rules no law can decide. Four reports, a trial of crispen's
   ladder on 24 files from history, and 24 decisions. Graduated to the goal `traits` (2026-12-03), not yet begun.
 
+- [JSDoc interconnections](jsdoc-interconnections/README.md) explores how to require links between schemas and
+  their encoded types and review every first-party module for useful connections. Graduated on 2026-12-15 to
+  `doc-link-inventory`, `doc-link-law` and `doc-link-sweep`.
+
 - [documentation](documentation/README.md): what a doc comment and a code comment may hold, how the standard is
   checked and kept true, and how it is published as an API reference. Eleven reports, a trial page on `effect/ui`
   and twenty-one decisions. Graduated to the goals `doc-standard`, `doc-loop`, `doc-migration` and `doc-site`
@@ -117,13 +131,59 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 - [data-table](data-table/README.md): a data table derived from the model, to replace the one in the UI package:
   columns, cell values, faceted filters, sorting, aggregation and grouping matched from `@alchemy.run/domain` blocks
   through a port of OSDK's core, drawn by new React primitives, with the Signalt table as the reference for look and
-  feel. Captured on 2026-12-04; six research reports, twenty-nine decisions and a draft brief, with a scratchpad
-  experiment whose first slice of five is built.
+  feel. Eleven research reports, a scratchpad experiment of seven slices and forty-eight decisions in the packet.
+  Graduated to the goal `data-table` (2026-12-05), not yet begun; `data-table-items` follows it.
 
 - [agent-autonomy](agent-autonomy/README.md): the routine waits agents brought to Benjamin and the guidance
   that sent them there. Three reports and twelve decisions. Graduated to `onepassword-write-route`,
   `standing-authority`, `agent-sign-in`, `blind-secret-capture` and `consoles-as-code` on 2026-12-04.
   The first two started and three were seeded.
+
+- [app-mapping-tools](app-mapping-tools/README.md): which tools let coding agents map a web app whose code they
+  cannot read, and how an agent is held to strict rules while it does. One report (three research lanes, 124
+  claims, 100 sceptic verdicts), a brief read twice by critics and four decisions. Graduated to the goal
+  `app-mapping-tools` (2026-12-04), not yet begun.
+
+- [change-taxonomy](change-taxonomy/README.md) (graduated to [commit-record](../goals/commit-record/SPEC.md)): names and a closed vocabulary for CI jobs, pull requests and commits,
+  so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
+  a census of `main`, two divergent runs and four decisions, answered.
+
+- [codemods](codemods/README.md): which codemods and deterministic lint fixes to write so a refused change is
+  repaired by a command, the ledgers empty by sweep, and the checks cost less to run. Opened on 2026-12-05; a census
+  of 89 laws by how each can be repaired, a report on engines and costs and fifteen decisions. Graduated to the goal
+  `safe-fixes` (2026-12-05), not yet begun.
+
+- [ci-sharding](ci-sharding/README.md): whether and how the CI check is cut into shards as beep-effect's is, so a
+  run answers sooner without waiting longer for a runner. Two reports and sixteen decisions. Graduated to the goal
+  `ci-plan` (2026-12-05), started.
+
+- [check-selection](check-selection/README.md): how a change comes to run only the checks it can fail, locally and
+  in CI. beep-effect's system read, this repository's runs measured, and sixteen decisions: on top of `ci-plan`, a
+  nightly full run backs every skip, the laws run before the heavy jobs start, and a law runs when the change
+  touches what it reads. Graduated to the goal `check-selection` (2026-12-05), not yet begun.
+
+- [verification-ladder](verification-ladder/README.md) (graduated): which of the techniques that turn agent
+  judgment into deterministic checks this repository holds and which it lacks, rung by rung (shape, static
+  analysis, tests, formal methods, runtime, the feedback loop, agent judgment). Five reports, four trials and a
+  brief. Graduated to the goal `take-back-agreement` (2026-12-10), not yet begun.
+
+- [builder-runtime](builder-runtime/README.md) (graduated): what an app builder runs on (actors on `effect/cluster`
+  or Durable Objects, durable workflows, sandboxes, git, state machines, one screen kit drawn by two renderers),
+  read before any domain is designed. One report, checked by sceptics, a brief and thirteen decisions. Graduated to
+  the goal `workflow-table` (2026-12-09), not yet begun; its brief orders three more.
+
+- [ui-sdk-migration](ui-sdk-migration/README.md): every shadcn component moved to ui-sdk in one pull request. Three
+  reports (the web's documentation, strategies and articles; ui-sdk's API and a map of each component; a census of
+  this repository and its lane cut) and twelve decisions. Graduated to the goal `ui-sdk-migration` (2026-12-09), not
+  yet begun.
+
+- [Federated knowledge](federated-knowledge/README.md) graduated on 2026-12-15 to
+  [knowledge-domain](../goals/knowledge-domain/SPEC.md). The first goal proves in memory how a correction
+  changes what we know about a blocked step while preserving what we knew earlier. Launch waits for a goal slot.
+
+- [versioning](versioning/README.md) (graduated): what a version is across CLIs, MCP servers, schemas, and APIs, what counts as a
+  breaking change, and the check that refuses one. Opened on 2026-12-14 in `capture` stage and graduated on 2026-12-15
+  to [inventory-read-compatibility](../goals/inventory-read-compatibility/SPEC.md) (launch held until PR #1805 merges).
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0c1b53721e6b760f320a56325b32e97ea0abb07cb166865790009c0ac6f3bf6",
+  "review_key": "similar-code:review:v1:d0a30b8ea44953163e4ac3027bb18cc6a5262cea4584905b1038d8940eb8fa10",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Yaml.bind and Toml.bind are each package's public API, building a bound codec over their own Yaml.schema or Toml.schema and returning their own bound-codec type."
+}

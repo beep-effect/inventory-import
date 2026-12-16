@@ -12,7 +12,10 @@ import type { AnswerSchema, ModelAccess, ModelPrompt } from "../OpenRouter.schem
 import { ModelStatus, OffReason } from "../OpenRouter.schema.ts"
 import type { OpenRouterShape } from "../OpenRouter.service.ts"
 
-/** Builds the off status and the same traced failure for either call form: turned off is "Off", no key is "NoKey". */
+/** Builds the off status and the same traced failure for either call form: turned off is "Off", no key is "NoKey".
+ *
+ * @category constructors
+ */
 export const offService = ({ why, model }: Pick<ModelAccess.Off, "why" | "model">): OpenRouterShape => {
   const status: OpenRouterShape["status"] = ModelStatus.cases.Off.make({ why, model })
   const generateObject: OpenRouterShape["generateObject"] = dual<

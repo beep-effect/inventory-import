@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8d4f023fe8079f53044744465a54dd4c5b419592d8586604aa78765b6ef82af",
+  "review_key": "similar-code:review:v1:e562119f53fceb124b93a1ebb0fb07f0e1ab292b7b2e2005dc9729e825f5e1ea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two tests' queries of the Items page in different packages: costlyByName asks a given page of 20 narrowed to items costing more than 75, the slow test's parity case; byName asks the first page of 10 with the filters a story gives. Each is the question its test asks."
+}

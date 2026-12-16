@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:791fe5d1a52b4eb19ecf08f5b414378447f0cf4c0d92100d2c385edb28bb246b",
+  "review_key": "similar-code:review:v1:040732cfbff4aeb201a4fb3c986704d5e82496a22a5efa523ba17fb01dc9fd47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "functionalRange writes a data range in OWL functional syntax, DataOneOf or DatatypeRestriction with xsd facets and typed literals. dataRange in Manchester.ts writes it in Manchester syntax: braces, facet symbols, the short datatype name and the unstated facets. One range, two syntaxes."
+}

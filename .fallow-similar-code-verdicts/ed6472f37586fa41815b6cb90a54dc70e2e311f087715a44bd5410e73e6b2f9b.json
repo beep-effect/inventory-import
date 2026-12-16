@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed6472f37586fa41815b6cb90a54dc70e2e311f087715a44bd5410e73e6b2f9b",
+  "review_key": "similar-code:review:v1:1261e8f8abbb01f15d61083d082eeda2e8bcf2fe9e1eb2d74cf40d8dc839b65d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "barrelLink and cycleLink are two rules of the public-surface law with different conditions."
+}

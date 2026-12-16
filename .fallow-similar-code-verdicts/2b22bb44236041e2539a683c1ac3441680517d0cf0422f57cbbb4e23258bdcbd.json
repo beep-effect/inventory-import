@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b22bb44236041e2539a683c1ac3441680517d0cf0422f57cbbb4e23258bdcbd",
+  "review_key": "similar-code:review:v1:6786f5ae3a847d0f257d6130c97c334aa63df041fda24bbb9cf1f2a72f111c0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relabelSubject maps BlankNode terms within the Subject union while relabelGraph maps BlankNode terms within the GraphTerm union. Kept separate to preserve distinct RDF term union types."
+}

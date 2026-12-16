@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d58d5841d59796946157aa3ec7a3fc54f0328883c64612e55824344c8eaed8c",
+  "review_key": "similar-code:review:v1:263f4e414587c845a2c6903ae1406260efa35f42322a2ab3f35e00a5e2c96f55",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plainHelpersNotDual and helpersNotDual are distinct passes of the dual law: plain declarations left over versus services, subjects and declarators."
+}

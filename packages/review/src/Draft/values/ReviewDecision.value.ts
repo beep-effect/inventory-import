@@ -18,10 +18,16 @@ import { ColumnKey } from "./ColumnKey.value.ts"
 import { RowPlace, isKept, isLeftOut, open } from "./RowPlace.value.ts"
 
 /**
+ * What the person decided about one row
+ *
+ * **Details**
+ *
  * What the person decided about one row: its place, the fixes they accepted or undid by column, and the values they
  * typed by column. Built with `ReviewDecision.make`; every part but none starts empty.
  *
- * @category schemas
+ * `ReviewDecision` as it is stored.
+ *
+ * @category models
  */
 export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -48,7 +54,7 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
     RowPlace.guards.Open(decision.place) &&
     A.isReadonlyArrayEmpty(decision.accepted) &&
     A.isReadonlyArrayEmpty(decision.reverted) &&
-    R.isEmptyRecord(decision.edits)
+    R.isEmptyReadonlyRecord(decision.edits)
 
   /** Whether the person has said anything about the row: proposals and group actions leave such rows alone. */
   static readonly decidedByPerson = (decision: O.Option<ReviewDecision>): boolean =>
@@ -56,14 +62,14 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
 
   /** A keep, leave-out or typed value protects a rival from being left out by another row's keep. */
   static readonly protectsRival = (decision: O.Option<ReviewDecision>): boolean =>
-    O.exists(decision, (d) => isKept(d.place) || isLeftOut(d.place) || !R.isEmptyRecord(d.edits))
+    O.exists(decision, (d) => isKept(d.place) || isLeftOut(d.place) || !R.isEmptyReadonlyRecord(d.edits))
 }
-/**
- * `ReviewDecision` as it is stored.
- *
- * @category models
- */
 export declare namespace ReviewDecision {
+  /**
+   * The encoded form accepted by the `ReviewDecision` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: RowPlace.Encoded
     readonly accepted: ReadonlyArray<ColumnKey.Encoded>

@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -55,15 +56,37 @@ export declare namespace ConfirmPlanHistory {
  */
 export const unrecordedPlanHistory = "Unrecorded"
 
-// literal-case: Earlier import snapshots use the lowercase sentinel when accepted plans were unrecorded.
-const UnrecordedPlanText = S.Literals([unrecordedPlanHistory, "unrecorded"])
+const unrecordedSpellings = Tuple.make(unrecordedPlanHistory, "unrecorded")
 
 /**
- * Whether an import's accepted plan history is unknown, including earlier stored snapshots.
+ * Text marking an import's accepted plan history as unknown
+ *
+ * @category models
+ */
+// literal-case: Earlier import snapshots use the lowercase sentinel when accepted plans were unrecorded.
+export const UnrecordedPlanText = S.Literals(unrecordedSpellings).pipe(
+  $I.annotate("UnrecordedPlanText", { description: "Text marking an import's accepted plan history as unknown" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
+export type UnrecordedPlanText = typeof UnrecordedPlanText.Type
+export declare namespace UnrecordedPlanText {
+  /**
+   * Both stored spellings of an unknown plan history.
+   *
+   * @category models
+   */
+  export type Encoded = "Unrecorded" | "unrecorded"
+}
+
+/**
+ * Whether an import's accepted plan history is unknown, expressed in the form the prover can read.
  *
  * @category predicates
  */
-export const isUnrecordedPlanHistory = S.is(UnrecordedPlanText)
+export const isUnrecordedPlanHistory = (value: unknown): value is UnrecordedPlanText =>
+  P.isString(value) && A.contains(unrecordedSpellings, value)
 
 /**
  * Staged plan ids are UUIDs and cannot contain the boundary used by the history.
@@ -290,7 +313,10 @@ export const PlanHistoryFromStored = StoredPlanTexts.pipe(
   }),
   $I.annotate("PlanHistoryFromStored", {
     description: "An import's two history texts read as a recorded or unrecorded plan history"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type PlanHistoryFromStored = typeof PlanHistoryFromStored.Type
 export declare namespace PlanHistoryFromStored {

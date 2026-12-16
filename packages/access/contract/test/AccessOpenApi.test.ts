@@ -1,7 +1,6 @@
 /**
- * The published API document describes every field of the session and the people requests (decision 2026-12-01, the
- * published API document applies all 14 fixes): read from the document the access groups generate, each field names
- * what it is, not only the shared schema it points at.
+ * The generated OpenAPI document describes the fields of the session and people requests in the words of each field.
+ * The tests read the descriptions from the document itself, including fields that refer to a shared schema.
  *
  * @packageDocumentation
  */
@@ -15,35 +14,13 @@ import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { descriptionOf } from "@beep/schema/OpenApiDocument"
+
 import { IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 
 import { $I } from "../src/internal/identity.ts"
 
 const document = OpenApi.fromApi(HttpApi.make("access").add(IdentityApi).add(PeopleApi))
-
-/** A field's own description. */
-class Described extends S.Opaque<Described, { readonly brand: unique symbol }>()(
-  S.Struct({ description: S.NonEmptyString }).pipe(
-    $I.annotate("Described", { description: "A field of the document with its own description" })
-  )
-) {}
-declare namespace Described {
-  export interface Encoded {
-    readonly description: string
-  }
-}
-
-/** A field that points at a shared schema, with its description beside it (`allOf: [{ $ref }, { description }]`). */
-class AllOf extends S.Opaque<AllOf, { readonly brand: unique symbol }>()(
-  S.Struct({ allOf: S.Array(S.Unknown) }).pipe(
-    $I.annotate("AllOf", { description: "A field of the document made of the schemas it lists" })
-  )
-) {}
-declare namespace AllOf {
-  export interface Encoded {
-    readonly allOf: ReadonlyArray<unknown>
-  }
-}
 
 /** An object schema of the document, by its fields. */
 class WithProperties extends S.Opaque<WithProperties, { readonly brand: unique symbol }>()(
@@ -53,7 +30,7 @@ class WithProperties extends S.Opaque<WithProperties, { readonly brand: unique s
 ) {}
 declare namespace WithProperties {
   export interface Encoded {
-    readonly properties: Readonly<Record<string, unknown>>
+    readonly properties: R.ReadonlyRecord<string, unknown>
   }
 }
 
@@ -69,20 +46,11 @@ declare namespace Alternatives {
   }
 }
 
-const isDescribed = S.is(S.toType(Described))
-const isAllOf = S.is(S.toType(AllOf))
 const isWithProperties = S.is(S.toType(WithProperties))
 const isAlternatives = S.is(S.toType(Alternatives))
 
-const descriptionOf = (property: unknown): O.Option<string> =>
-  isDescribed(property)
-    ? O.some(property.description)
-    : isAllOf(property)
-      ? A.findFirst(property.allOf, isDescribed).pipe(O.map((one) => one.description))
-      : O.none()
-
 /** The fields of one schema of the document: an object's, or every alternative's of an `anyOf`. */
-const fieldsOf = (schema: unknown): O.Option<Readonly<Record<string, unknown>>> =>
+const fieldsOf = (schema: unknown): O.Option<R.ReadonlyRecord<string, unknown>> =>
   isWithProperties(schema)
     ? O.some(schema.properties)
     : isAlternatives(schema)

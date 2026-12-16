@@ -1,7 +1,6 @@
 /**
- * Whether a change can reach a job's subjects: a file of one of the named workspaces, of a workspace they depend on
- * at any depth, or a path on the always-run list (`CheckProfile.schema.ts`; goals/repository-acceptance, step 4;
- * Benjamin, 2026-11-29: "On relevant pull requests").
+ * Determines whether a change affects a job. A change to a selected workspace, any transitive dependency
+ * or an always-run path selects that job.
  *
  * @packageDocumentation
  */
@@ -11,10 +10,20 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $I } from "../../internal/identity.ts"
-import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
-/** Everything the selection needs, read from git and the manifests. */
+import { $I } from "../../internal/identity.ts"
+import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, lockfile, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
+
+/**
+ * A change and the job it may select
+ *
+ * **Details**
+ *
+ * Everything the selection needs, read from git and the manifests.
+ *
+ * @category models
+ */
 export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: unique symbol }>()(
   S.Struct({
     base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
@@ -24,10 +33,16 @@ export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: uniqu
       S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
     )
   }).pipe($I.annotate("AffectsInput", { description: "A change and the job it may select" }))
-) {}
+) {
+  static readonly is = S.is(AffectsInput)
+}
 
-/** The encoded value of `AffectsInput`, written out. */
 export declare namespace AffectsInput {
+  /**
+   * The encoded value of `AffectsInput`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: string
     readonly subjects: ReadonlyArray<string>
@@ -36,16 +51,30 @@ export declare namespace AffectsInput {
   }
 }
 
-/** One changed file that selects the job, and why. */
+/**
+ * A changed file that reaches the job
+ *
+ * **Details**
+ *
+ * One changed file that selects the job, and why.
+ *
+ * @category models
+ */
 export class AffectsMatch extends S.Opaque<AffectsMatch, { readonly brand: unique symbol }>()(
   S.Struct({
     file: S.String.pipe(S.annotateKey({ description: "The changed path" })),
     why: S.String.pipe(S.annotateKey({ description: "The subject or shared file it reaches, in words" }))
   }).pipe($I.annotate("AffectsMatch", { description: "A changed file that reaches the job" }))
-) {}
+) {
+  static readonly is = S.is(AffectsMatch)
+}
 
-/** The encoded value of `AffectsMatch`, written out. */
 export declare namespace AffectsMatch {
+  /**
+   * The encoded value of `AffectsMatch`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly why: string
@@ -59,10 +88,14 @@ const changedKey = S.Int.pipe(S.annotateKey({ description: "How many files chang
 const sinceKey = S.String.pipe(S.annotateKey({ description: "The base commit, shortened to eight characters" }))
 
 /**
+ * Whether a change selects a job
+ *
+ * **Details**
+ *
  * The answer: the job runs because a subject names no workspace, runs because a changed file reaches it, or skips.
  * Whether it runs and the sentence it prints are read from the case (`affectsRun`, `affectsSentence`).
  *
- * @category schemas
+ * @category models
  */
 export const AffectsVerdict = S.TaggedUnion({
   UnknownSubjects: {
@@ -84,23 +117,73 @@ export const AffectsVerdict = S.TaggedUnion({
     changed: changedKey,
     since: sinceKey
   }
-}).pipe($I.annotate("AffectsVerdict", { description: "Whether a change selects a job" }))
+}).pipe(
+  $I.annotate("AffectsVerdict", { description: "Whether a change selects a job" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  })),
+  withStatics((schema) => ({
+    /** True when the job runs: a subject names no workspace, or a changed file reaches it. */
+    affectsRun: schema.match({
+      UnknownSubjects: () => true,
+      Reached: () => true,
+      Skips: () => false
+    }),
+    /** What the job prints before it runs or skips. */
+    affectsSentence: schema.match({
+      UnknownSubjects: ({ subjects }) =>
+        `runs: no workspace is named ${A.join(subjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`,
+      Reached: ({ matches, changed, since }) =>
+        `runs: ${matches.length} of ${files(changed)} since ${since} reach it, first ${matches[0].file} (${matches[0].why}).`,
+      Skips: ({ reached, changed, since }) =>
+        `skips: none of ${files(changed)} since ${since} is in the ${reached.length} workspaces it reaches or on the always-run list.`
+    })
+  }))
+)
 
-/** The decoded value of `AffectsVerdict`. */
 export type AffectsVerdict = typeof AffectsVerdict.Type
 
-/** The encoded value of `AffectsVerdict` and of each member, written out. */
 export declare namespace AffectsVerdict {
+  /**
+   * Narrows `AffectsVerdict` to records whose `_tag` is `"UnknownSubjects"`.
+   *
+   * @category models
+   */
   export type UnknownSubjects = Extract<AffectsVerdict, { readonly _tag: "UnknownSubjects" }>
+  /**
+   * The wire representation of the `UnknownSubjects` case of `AffectsVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownSubjects {
+    /**
+     * The `UnknownSubjects` case of `AffectsVerdict` in its serialized form, with `subjects`, `matches`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownSubjects"
       readonly subjects: A.NonEmptyReadonlyArray<string>
       readonly matches: ReadonlyArray<AffectsMatch.Encoded>
     }
   }
+  /**
+   * Narrows `AffectsVerdict` to records whose `_tag` is `"Reached"`.
+   *
+   * @category models
+   */
   export type Reached = Extract<AffectsVerdict, { readonly _tag: "Reached" }>
+  /**
+   * The wire representation of the `Reached` case of `AffectsVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reached {
+    /**
+     * The `Reached` case of `AffectsVerdict` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reached"
       readonly reached: ReadonlyArray<string>
@@ -109,8 +192,23 @@ export declare namespace AffectsVerdict {
       readonly since: string
     }
   }
+  /**
+   * Narrows `AffectsVerdict` to records whose `_tag` is `"Skips"`.
+   *
+   * @category models
+   */
   export type Skips = Extract<AffectsVerdict, { readonly _tag: "Skips" }>
+  /**
+   * The wire representation of the `Skips` case of `AffectsVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Skips {
+    /**
+     * The `Skips` case of `AffectsVerdict` in its serialized form, with `reached`, `changed`, `since`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Skips"
       readonly reached: ReadonlyArray<string>
@@ -118,30 +216,22 @@ export declare namespace AffectsVerdict {
       readonly since: string
     }
   }
+  /**
+   * The encoded form accepted by the `AffectsVerdict` schema.
+   *
+   * @category models
+   */
   export type Encoded = UnknownSubjects.Encoded | Reached.Encoded | Skips.Encoded
 }
 
 /** "1 file", "2 files". */
 const files = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
-/** True when the job runs: a subject names no workspace, or a changed file reaches it. */
-export const affectsRun: (verdict: AffectsVerdict) => boolean = AffectsVerdict.match({
-  UnknownSubjects: () => true,
-  Reached: () => true,
-  Skips: () => false
-})
-
-/** What the job prints before it runs or skips. */
-export const affectsSentence: (verdict: AffectsVerdict) => string = AffectsVerdict.match({
-  UnknownSubjects: ({ subjects }) =>
-    `runs: no workspace is named ${A.join(subjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`,
-  Reached: ({ matches, changed, since }) =>
-    `runs: ${matches.length} of ${files(changed)} since ${since} reach it, first ${matches[0].file} (${matches[0].why}).`,
-  Skips: ({ reached, changed, since }) =>
-    `skips: none of ${files(changed)} since ${since} is in the ${reached.length} workspaces it reaches or on the always-run list.`
-})
-
-/** Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so. */
+/**
+ * Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so.
+ *
+ * @category constructors
+ */
 export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
   const names = A.map(input.packages, (pkg) => pkg.name)
   const unknownSubjects = A.filter(input.subjects, (subject) => !A.contains(names, subject))
@@ -155,20 +245,27 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
         })
       ],
       onNone: () =>
-        O.match(
-          O.filter(ownerOf(input.packages)(file), (pkg) => A.contains(reached, pkg.name)),
-          {
-            onNone: () => [],
-            onSome: (pkg) => [
+        file === lockfile
+          ? [
               AffectsMatch.make({
                 file,
-                why: A.contains(input.subjects, pkg.name)
-                  ? `${pkg.name}, a subject`
-                  : `${pkg.name}, which a subject depends on`
+                why: `every install reads ${lockfile}, and this command does not read what it reaches`
               })
             ]
-          }
-        )
+          : ownerOf(input.packages)(file).pipe(
+              O.filter((pkg) => A.contains(reached, pkg.name)),
+              O.match({
+                onNone: () => [],
+                onSome: (pkg) => [
+                  AffectsMatch.make({
+                    file,
+                    why: A.contains(input.subjects, pkg.name)
+                      ? `${pkg.name}, a subject`
+                      : `${pkg.name}, which a subject depends on`
+                  })
+                ]
+              })
+            )
     })
   )
   const changed = input.changedFiles.length

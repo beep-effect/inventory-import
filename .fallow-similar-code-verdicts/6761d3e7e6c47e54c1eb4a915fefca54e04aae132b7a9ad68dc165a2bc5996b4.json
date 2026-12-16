@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6761d3e7e6c47e54c1eb4a915fefca54e04aae132b7a9ad68dc165a2bc5996b4",
+  "review_key": "similar-code:review:v1:1950e305ff1aea664229302f35db27ba2c7d5a2def1a47386ed08faf695c1f1a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyDescription (empty.tsx) renders `empty-description` as <div> with \"text-sm/relaxed text-muted-foreground\" and link styles; CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\". The same Description part in two vendored components with different classes, kept as shadcn ships them."
+}

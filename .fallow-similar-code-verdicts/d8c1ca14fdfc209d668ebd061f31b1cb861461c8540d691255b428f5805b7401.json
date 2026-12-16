@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8c1ca14fdfc209d668ebd061f31b1cb861461c8540d691255b428f5805b7401",
+  "review_key": "similar-code:review:v1:74478b195c49fd2f82be0fe8e02d4f3433e538859773b096040091b696c09f32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecisionHistory underOf picks the undo level under a row (letGo when cut); belowOf picks the sealed text below (noBelow when cut). Different fields and different answers for a cut history."
+}

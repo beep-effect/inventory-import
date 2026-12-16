@@ -1,10 +1,7 @@
 /**
- * `parity record csv` and `parity record xlsx` run through the app's command line (`Command.runWith`, read through
- * `TestConsole`) on catalog-web's real corpus, for the case step 2's proof compared: every snapshot written, 12 and 23
- * files. The proof compared the command's bytes with the old script's; with the script gone, each snapshot is compared
- * with what is committed as data, read back as JSON: the committed files went through the formatter, and the
- * workbook's number cells were committed with `formula` before `shown` while the reader now writes `shown` first. The
- * snapshots are kept by a stand-in file system that reads as the real one does, so the fixtures are never written.
+ * Runs CSV and workbook snapshot recording against the catalog corpus. A stand-in file system captures all writes
+ * so the fixtures stay intact. Each recorded snapshot is compared as JSON with its committed counterpart. This
+ * preserves the check on cell values while allowing differences in formatting and object key order.
  *
  * @packageDocumentation
  */
@@ -16,7 +13,8 @@ import * as FileSystem from "effect/FileSystem"
 import * as MutableRef from "effect/MutableRef"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { parityCommand } from "../src/commands/Parity/Record.command.ts"
 import { cliOf, ranIn } from "./support/folder.ts"
@@ -24,7 +22,6 @@ import { cliOf, ranIn } from "./support/folder.ts"
 const parity = cliOf(parityCommand)
 
 /** A snapshot as data: the JSON it holds, its spacing and its keys' order aside. */
-const asData = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
 
 /** A snapshot the stand-in file system was asked to write. */
 interface Written {
@@ -52,9 +49,13 @@ const recorded = Effect.fnUntraced(function* (reader: "csv" | "xlsx"): Effect.fn
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const files = MutableRef.get(kept)
-    const texts = yield* Effect.forEach(files, (file) => Effect.flatMap(fs.readFileString(file.path), asData), {
-      concurrency: 1
-    })
+    const texts = yield* Effect.forEach(
+      files,
+      (file) => Effect.flatMap(fs.readFileString(file.path), UnknownValue.FromJson.decodeUnknownEffect),
+      {
+        concurrency: 1
+      }
+    )
     const folders = A.dedupe(A.map(files, (file) => path.basename(path.dirname(file.path))))
     MutableRef.set(committed, { folders, texts })
   }).pipe(Effect.orDie)
@@ -67,7 +68,9 @@ const recorded = Effect.fnUntraced(function* (reader: "csv" | "xlsx"): Effect.fn
     )
   })
   const ran = yield* ranIn({ tree: {}, run })
-  const written = yield* Effect.forEach(MutableRef.get(kept), (file) => asData(file.text), { concurrency: 1 }).pipe(
+  const written = yield* kept.pipe(
+    MutableRef.get,
+    Effect.forEach((file) => UnknownValue.FromJson.decodeUnknownEffect(file.text), { concurrency: 1 }),
     Effect.orDie
   )
   return {

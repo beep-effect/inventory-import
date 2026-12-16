@@ -22,6 +22,7 @@ import { ResultFilter } from "@inventory/catalog-web/Result/values/ResultFilter.
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { noModelRecord } from "../support/resultModel.ts"
 
 describe("the Result step's rows", () => {
   it("names every filter in its original order", () => {
@@ -64,6 +65,8 @@ describe("the Result step's rows", () => {
       // On the test's clock: the answers are given at once, and `settle` lets the reads finish with time standing still.
       const registry = yield* registryOnTestClock({
         ...registryStart,
+        // The model has no record of the import: the step keeps the result today's read stored.
+        model: O.some((yield* noModelRecord).client),
         endpoints: {
           imports: {
             get: () =>
@@ -142,6 +145,8 @@ describe("the Result step's rows", () => {
       })
       const registry = yield* registryOnTestClock({
         ...registryStart,
+        // The model has no record of the import: the step keeps the result today's read stored.
+        model: O.some((yield* noModelRecord).client),
         endpoints: { imports: { get: () => Effect.succeed(withdrawn) } }
       })
       registry.mount(shownRowsOf(importId))

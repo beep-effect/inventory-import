@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51ffcf200aa793f62e50f6df908c5347ef1db3916983fb4c78d99b096cfd2b8b",
+  "review_key": "similar-code:review:v1:0a45df3c0e7c0fba0ad3ceff481c343dab2aec40fd2574f8df5b4e1f46f3ec38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "closeTour (vendored tour.tsx) closes the tour from inside and calls onSkip if steps remain; afterClose runs after any close, skipping only when the caller closed it, then restores focus to the opener."
+}

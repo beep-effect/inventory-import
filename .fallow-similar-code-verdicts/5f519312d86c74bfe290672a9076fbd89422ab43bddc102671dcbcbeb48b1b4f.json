@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5f519312d86c74bfe290672a9076fbd89422ab43bddc102671dcbcbeb48b1b4f",
+  "review_key": "similar-code:review:v1:ac5fc38bae25ac4f222469b274fae8a6f2c9d8b6ec58da21af96ed329b3a17e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "HeldItems itemOf builds dual writers parameterised by import id and row per call; ItemRowStore itemOf fixes the first import and row and takes record-style replaced/restored inputs plus a secondOverFirst preset. Different fixture APIs for different tests."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:460dc628ba9a31b9d46a6aabcee4808fa78d1de35a6cfddacb29526ea6b6b34d",
+  "review_key": "similar-code:review:v1:468074fed3191b3a844eedf7f7ead506a8e47497b7efd549c21415b71d351b3d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepWildcard computes one state-tuple transition of the wildcard matcher, whereas matchesWildcard runs the outer loop driving stepWildcard and verifies trailing star consumption."
+}

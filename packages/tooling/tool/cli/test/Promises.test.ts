@@ -19,7 +19,7 @@ import { vi } from "vitest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { promiseSentence, promises, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
+import { PromiseFinding, promises, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
 import type { PromiseAt } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promiseReadIs, readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promisesProfileSource } from "./support/rootSources.ts"
@@ -61,7 +61,7 @@ const readRepository = Effect.fn("readRepository")(function* (): Effect.fn.Retur
   yield* repo.run("ln", ["-s", real(repo, "node_modules"), here("node_modules")])
   yield* repo.run("git", ["init", "-q"])
   const found = yield* promises()
-  return printed(render(promiseSentence)(found))
+  return printed(render(PromiseFinding.promiseSentence)(found))
 })
 
 const checkedRepository = readRepository()
@@ -175,11 +175,11 @@ export const d = go
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const entry = "apps/inventory/src/web/web.main.tsx"
       const ran = `import * as Effect from "effect/Effect"\nexport const p: Promise<number> = Effect.runPromise(Effect.succeed(1))\n`
-      const said1 = yield* inTree({ [entry]: ran }, checkedRepository)
+      const said1 = yield* inTree(R.singleton(entry, ran), checkedRepository)
 
       expect(said1).toEqual([expect.stringContaining("out: promises:check OK")])
       const chained = yield* inTree(
-        { [entry]: `${ran}export const q = p.then((n) => n)\nexport const ask = () => fetch("/")\n` },
+        R.singleton(entry, `${ran}export const q = p.then((n) => n)\nexport const ask = () => fetch("/")\n`),
         checkedRepository
       )
       expect(chained).toContain(
@@ -190,7 +190,7 @@ export const d = go
       )
       // The typed half reads an entry point too: a Promise left floating there is refused, the run line is not.
       const floating = yield* inTree(
-        { [entry]: `${ran}const g = globalThis\ng.Promise.resolve(1)\nEffect.runPromise(Effect.succeed(2))\n` },
+        R.singleton(entry, `${ran}const g = globalThis\ng.Promise.resolve(1)\nEffect.runPromise(Effect.succeed(2))\n`),
         checkedRepository
       )
       expect(floating).toContain(
@@ -259,7 +259,7 @@ export const d = go
 export const kept = fetch("/")
 export const hold = (): void => void fetch("/")
 `
-      const said = yield* inTree({ [file]: code }, checkedRepository)
+      const said = yield* inTree(R.singleton(file, code), checkedRepository)
       const instead = "write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise"
       expect(said).toEqual([
         expect.stringContaining("err: promises:check FAIL  a Promise is written"),

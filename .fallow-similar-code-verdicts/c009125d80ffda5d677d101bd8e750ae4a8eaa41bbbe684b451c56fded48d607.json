@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c009125d80ffda5d677d101bd8e750ae4a8eaa41bbbe684b451c56fded48d607",
+  "review_key": "similar-code:review:v1:41564eaccd664fa7eaffe89792172499ebd2443bb979aeb154c9bee3a89d9f4c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode classesAt returns the class declarations and class expressions a top-level statement declares; declaredAt returns its function declarations and variable declarators. Both use ownDeclaration but select different declarations."
+}

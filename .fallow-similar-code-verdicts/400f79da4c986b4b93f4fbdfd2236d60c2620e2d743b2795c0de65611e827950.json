@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:400f79da4c986b4b93f4fbdfd2236d60c2620e2d743b2795c0de65611e827950",
+  "review_key": "similar-code:review:v1:f4ce39e02ae611f2a19d9f0ba1b0e9a8f31085820ef2d076609ac875f3e8bf8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DateFilterValue (DataTableFilterMenu.component.tsx) writes a filter-menu row's query draft texts with formatFilterDate, keyed by filterKey and choosing range by the operator; vendored DateFilterValue (data-table-filter-menu.tsx) reads and writes a TanStack filter value through getFilterDates by filterId."
+}

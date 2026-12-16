@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d5fe927d819b248fabec20233693582b10576e5d12b7248c09a09614ce7edd3f",
+  "review_key": "similar-code:review:v1:16ff8a8137af94786e67f4170c637423748e0d728a25bbe8c0480728d5a24994",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identity applies optional overrides to fixture defaults. copySourceTextIdentity snapshots a supplied identity and its nested extractor."
+}

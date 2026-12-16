@@ -1,9 +1,8 @@
 /**
- * `create-package`: an empty package of a family, written with its root registration, or only said on a dry run
- * (goals/create-package, step 4). Everything that can refuse the request is checked before the first write, so a
- * refused run writes nothing: the request itself (`targetOf`), a name or a folder already taken, and a root file whose
- * list it must add to and cannot find. Then the package's files, the root edits, the formatter on what it wrote,
- * `config-sync`, and the install; what it leaves to a person is printed as next steps, not edited.
+ * Plans the package files and their workspace registrations. A dry run prints the plan. Before writing, the
+ * command validates the request, checks for name and folder collisions, and locates each registration list.
+ * It then writes and formats the files, synchronizes configuration, installs dependencies and reports the
+ * remaining wiring for the caller.
  *
  * @packageDocumentation
  */
@@ -12,21 +11,19 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
 import { configSync } from "../ConfigSync/ConfigSync.task.ts"
+import { syncCatalogDomainBoundaryOverridesIfPresent } from "../Lint/BoundaryOverrides.task.ts"
 import type { Install } from "../Scratch/ScratchTools.task.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 import { filesOf, manifestOf } from "./CreatePackage.data.ts"
 import {
-  folderOf,
   hasScreens,
   moduleOf,
-  packageNameOf,
   targetOf,
   withFallowProjects,
   withScreenPackage,
@@ -34,27 +31,43 @@ import {
   withWorkspace
 } from "./CreatePackage.rules.ts"
 import type { PackageRequest } from "./CreatePackage.schema.ts"
-import { CreatePackageFinding, PackageJsonText, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
+import { CreatePackageFinding, PackageJsonText, PackageTarget } from "./CreatePackage.schema.ts"
 
-/** The formatter, run on files by their paths from the root. */
+/**
+ * The formatter, run on files by their paths from the root.
+ *
+ * @category models
+ */
 export type Format = (
   files: ReadonlyArray<string>
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
-/** The tools a run uses beyond reading and writing files: the install and the formatter, a test's own stand-ins. */
+/**
+ * The tools a run uses beyond reading and writing files: the install and the formatter, a test's own stand-ins.
+ *
+ * @category models
+ */
 export interface Tools {
   readonly install: Install
   readonly format: Format
 }
 
-/** `bun install` at the root: what links a new workspace and names it in `bun.lock`. */
+/**
+ * `bun install` at the root: what links a new workspace and names it in `bun.lock`.
+ *
+ * @category programs
+ */
 export const rootInstall: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["install"], { cwd: repo.root })
   return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
 })
 
-/** The root's own formatter, as `bun run format` runs it, on the files named. */
+/**
+ * The root's own formatter, as `bun run format` runs it, on the files named.
+ *
+ * @category programs
+ */
 export const rootFormat: Format = Effect.fn("CreatePackage.rootFormat")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<{ readonly code: number; readonly output: string }, RepoError, Repo> {
@@ -88,8 +101,8 @@ const taken = Effect.fn("CreatePackage.taken")(function* (
   target: PackageTarget
 ): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
-  const name = packageNameOf(target)
-  const folder = folderOf(target)
+  const name = PackageTarget.packageNameOf(target)
+  const folder = PackageTarget.folderOf(target)
   const workspaces = yield* repo.workspaces
   const owner = A.findFirst(workspaces, (workspace) => O.contains(workspace.manifest.name, name))
   if (O.isSome(owner)) {
@@ -114,9 +127,9 @@ const taken = Effect.fn("CreatePackage.taken")(function* (
     workspaces,
     (workspace) =>
       Str.startsWith(`${top}/`)(repo.relative(workspace.dir, repo.root)) &&
-      !O.contains(
-        O.flatMap(workspace.manifest.beep, (beep) => beep.context),
-        target.context
+      !workspace.manifest.beep.pipe(
+        O.flatMap((beep) => beep.context),
+        O.contains(target.context)
       )
   )
   if (A.isReadonlyArrayNonEmpty(strangers)) {
@@ -145,7 +158,7 @@ const rootText = Effect.fn("CreatePackage.rootText")(function* (
 const rootEdits = Effect.fn("CreatePackage.rootEdits")(function* (
   target: PackageTarget
 ): Effect.fn.Return<ReadonlyArray<RootEdit>, RepoError, Repo> {
-  const folder = folderOf(target)
+  const folder = PackageTarget.folderOf(target)
   const root = yield* rootText(workspacesFile)
   const workspace = withWorkspace(folder)(root)
   const fallow = yield* rootText(fallowFile)
@@ -172,7 +185,7 @@ const rootEdits = Effect.fn("CreatePackage.rootEdits")(function* (
         ]
   ])
   if (!hasScreens(target)) return edits
-  const name = packageNameOf(target)
+  const name = PackageTarget.packageNameOf(target)
   const viteText = yield* rootText(viteFile)
   const vite = withScreenPackage({ name, folder })(viteText)
   if (O.isNone(vite)) {
@@ -192,17 +205,12 @@ const rootEdits = Effect.fn("CreatePackage.rootEdits")(function* (
 })
 
 /** What is left to a person, said and not edited: who depends on it, the app's wiring, CI and the layout docs. */
-const nextSteps = (input: {
-  readonly target: PackageTarget
-  readonly description: O.Option<string>
-}): ReadonlyArray<CreatePackageFinding> => {
-  const name = packageNameOf(input.target)
-  const folder = folderOf(input.target)
+const nextSteps = (input: { readonly target: PackageTarget }): ReadonlyArray<CreatePackageFinding> => {
+  const name = PackageTarget.packageNameOf(input.target)
+  const folder = PackageTarget.folderOf(input.target)
   return A.map(
     A.flatten<ReadonlyArray<ReadonlyArray<string>>>([
-      O.isNone(input.description)
-        ? [`say what it holds in the description of ${folder}/package.json, once it holds something`]
-        : [],
+      [`replace the smoke test in ${folder}/README.md with a usage example when the first public entry appears`],
       O.match(moduleOf(input.target), {
         onNone: () => [],
         onSome: (module) => [
@@ -212,7 +220,7 @@ const nextSteps = (input: {
       [
         `add "${name}": "workspace:*" to the dependencies of each package that imports it (apps/inventory/package.json for the app), then bun install`
       ],
-      isDomain(input.target)
+      PackageTarget.isDomain(input.target)
         ? [
             `add the prove and verify scripts to ${folder}/package.json with the package's first proof: vitest fails a project that matches no file, so an empty domain has neither`
           ]
@@ -235,10 +243,49 @@ const nextSteps = (input: {
  * `create-package`: checks the request and the tree, then writes the package and its registration, formats what it
  * wrote, runs `config-sync` and the install, and says what is left. On a dry run it says the same and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const createPackage: {
+  /**
+   * Data-last. Preserving an existing driver folder.
+   *
+   * **Example** (Preserving an existing driver folder)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { createPackage } from "./CreatePackage.task.ts"
+   * import { PackageRequest } from "./CreatePackage.schema.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers", description: "Charge a card." })
+   * const unused = Effect.die("A refused package should not invoke the install or formatter")
+   * const tools = { install: unused, format: () => unused }
+   * const tree = { "packages/drivers/stripe/notes.md": "keep this file" }
+   * const refusal = await Effect.runPromise(inTree(tree, Effect.flip(createPackage(tools)(request))))
+   * refusal.path // => "packages/drivers/stripe"
+   * ```
+   */
   (tools: Tools): (request: PackageRequest) => Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>
+  /**
+   * Data-first. Refusing a name owned by another workspace.
+   *
+   * **Example** (Refusing a name owned by another workspace)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as Effect from "effect/Effect"
+   * import { createPackage } from "./CreatePackage.task.ts"
+   * import { PackageRequest } from "./CreatePackage.schema.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers", description: "Charge a card." })
+   * const unused = Effect.die("A refused package should not invoke the install or formatter")
+   * const tools = { install: unused, format: () => unused }
+   * const tree = { "packages/old/package.json": json({ name: "@beep/stripe" }) }
+   * const refusal = await Effect.runPromise(inTree(tree, Effect.flip(createPackage(request, tools))))
+   * Str.startsWith("@beep/stripe is taken: packages/old is that package.")(refusal.message) // => true
+   * ```
+   */
   (request: PackageRequest, tools: Tools): Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>
 } = dual(
   2,
@@ -247,28 +294,32 @@ export const createPackage: {
     tools: Tools
   ): Effect.fn.Return<ReadonlyArray<CreatePackageFinding>, RepoError, Repo> {
     const repo = yield* Repo
-    const target = yield* Effect.mapError(Effect.fromResult(targetOf(request)), (message) =>
-      refuse(request.name)(message)
+    const target = yield* targetOf(request).pipe(
+      Effect.fromResult,
+      Effect.mapError((message) => refuse(request.name)(message))
     )
     yield* taken(target)
     const edits = yield* rootEdits(target)
 
-    const folder = folderOf(target)
+    const folder = PackageTarget.folderOf(target)
     const manifest = yield* Effect.mapError(
-      S.encodeEffect(PackageJsonText)(manifestOf({ target, description: request.description })),
+      PackageJsonText.encodeEffect(manifestOf({ target, description: request.description })),
       (cause) => refuse(`${folder}/package.json`)(`the package.json could not be written: ${cause.message}`)
     )
     const files = A.prepend(
-      A.map(filesOf(target), (file) => ({ path: `${folder}/${file.path}`, text: file.text })),
+      A.map(filesOf({ target, description: request.description }), (file) => ({
+        path: `${folder}/${file.path}`,
+        text: file.text
+      })),
       { path: `${folder}/package.json`, text: `${manifest}\n` }
     )
     const dryRun = request.dryRun
     const planned = A.flatten<ReadonlyArray<ReadonlyArray<CreatePackageFinding>>>([
-      [CreatePackageFinding.cases.Planned.make({ name: packageNameOf(target), folder, dryRun })],
+      [CreatePackageFinding.cases.Planned.make({ name: PackageTarget.packageNameOf(target), folder, dryRun })],
       A.map(files, (file) => CreatePackageFinding.cases.File.make({ path: file.path, dryRun })),
       A.map(edits, (edit) => CreatePackageFinding.cases.Edit.make({ file: edit.file, what: edit.what, dryRun }))
     ])
-    const next = nextSteps({ target, description: request.description })
+    const next = nextSteps({ target })
     if (dryRun) {
       return A.flatten<ReadonlyArray<ReadonlyArray<CreatePackageFinding>>>([
         planned,
@@ -308,6 +359,7 @@ export const createPackage: {
     const synced = yield* configSync("Write", tools.install)
     const installedBySync = A.some(synced, SyncFinding.isAnyOf(["Installed", "InstallFailed"]))
     const installed = installedBySync ? [] : [yield* tools.install]
+    yield* syncCatalogDomainBoundaryOverridesIfPresent()
     return A.flatten<ReadonlyArray<ReadonlyArray<CreatePackageFinding>>>([
       planned,
       [formattedFinding],

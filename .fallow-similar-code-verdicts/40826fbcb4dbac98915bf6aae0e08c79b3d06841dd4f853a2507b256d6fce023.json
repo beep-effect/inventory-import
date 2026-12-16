@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40826fbcb4dbac98915bf6aae0e08c79b3d06841dd4f853a2507b256d6fce023",
+  "review_key": "similar-code:review:v1:8241e998c864146fc6957f348e22078510d6540bddfbf64cc93d3def735f00e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Dialog (dialog.tsx) renders `dialog` as <DialogPrimitive.Root>; DialogClose (dialog.tsx) renders `dialog-close` as <DialogPrimitive.Close>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

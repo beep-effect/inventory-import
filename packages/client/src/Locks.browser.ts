@@ -2,6 +2,8 @@
  * The browser's Web Locks as Effects. The one thing a reader must not break: a lock asked for through `holdLock` is
  * held exactly as long as the scope it was asked in stays open, and is let go when that scope closes, however it ends.
  *
+ * **Details**
+ *
  * Web Locks holds a lock until the Promise its granted callback returns settles, so holding one needs a Promise handed
  * to the browser. This module is the one place that hands it one (a `promiseEntryPoints` entry of `laws promises`):
  * every caller writes Effects only, and a request the browser rejects is a `LockRefused`, not a defect.
@@ -20,7 +22,15 @@ import type * as Scope from "effect/Scope"
 
 import { $I } from "./internal/identity.ts"
 
-/** The browser refused to ask for a lock (an origin without locks, a request aborted): nothing is held. */
+/**
+ * A lock request the browser refused
+ *
+ * **Details**
+ *
+ * The browser refused to ask for a lock (an origin without locks, a request aborted): nothing is held.
+ *
+ * @category errors
+ */
 export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: unique symbol }>($I.id("LockRefused"))(
   "LockRefused",
   {
@@ -28,9 +38,21 @@ export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: un
     reason: S.String.annotateKey({ description: "Why the browser refused the lock request" })
   },
   { description: "A lock request the browser refused" }
-) {}
-/** `LockRefused` written out. */
+) {
+  /** Translate a rejected request for the named browser lock. */
+  static readonly fromRequestError = (lock: string) => (cause: unknown) =>
+    LockRefused.make({ lock, reason: Formatter.format(cause) })
+
+  /** Translate a browser failure to query its locks. */
+  static readonly fromQueryError = (cause: unknown) =>
+    LockRefused.make({ lock: "query", reason: Formatter.format(cause) })
+}
 export declare namespace LockRefused {
+  /**
+   * `LockRefused` written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LockRefused"
     readonly lock: string
@@ -38,7 +60,11 @@ export declare namespace LockRefused {
   }
 }
 
-/** What to ask the browser for: a lock's name, and how (`ifAvailable`, `mode`). */
+/**
+ * What to ask the browser for: a lock's name, and how (`ifAvailable`, `mode`).
+ *
+ * @category models
+ */
 export interface LockAsked {
   readonly locks: LockManager
   readonly name: string
@@ -53,8 +79,12 @@ const canQueue = (options: LockOptions): boolean => options.ifAvailable !== true
  * asked and another holds it (then nothing is held). Without `ifAvailable` it waits for the lock as long as another
  * holds it.
  *
- * @example
- * Effect.scoped(Effect.andThen(holdLock({ locks, name: "inventory-tab:6f1c…", options: { ifAvailable: true } }), work))
+ * **Details**
+ *
+ * Use an available-only lock for work that one tab should perform. Start that work only when the returned
+ * boolean is true, and keep it in the same scope so the tab holds the lock until the work finishes.
+ *
+ * @category programs
  */
 export const holdLock = Effect.fn("Locks.holdLock")(function* (
   asked: LockAsked
@@ -71,32 +101,43 @@ export const holdLock = Effect.fn("Locks.holdLock")(function* (
       asked.locks.request(asked.name, canQueue(asked.options) ? { ...asked.options, signal } : asked.options, (lock) =>
         O.match(O.fromNullOr(lock), {
           // Held by another: the browser is told at once that nothing was done with it.
-          onNone: () => run(Deferred.succeed(granted, false)),
+          onNone: () => granted.pipe(Deferred.succeed(false), run),
           // Held by this page until the scope closes: the browser lets it go when this settles.
-          onSome: () => run(Effect.andThen(Deferred.succeed(granted, true), Deferred.await(released)))
+          onSome: () => granted.pipe(Deferred.succeed(true), Effect.andThen(Deferred.await(released)), run)
         })
       ),
-    catch: (cause) => LockRefused.make({ lock: asked.name, reason: Formatter.format(cause) })
+    catch: LockRefused.fromRequestError(asked.name)
   })
-  yield* Effect.forkScoped(Effect.catch(request, (refused) => Deferred.fail(granted, refused)))
+  yield* request.pipe(
+    Effect.catch((refused) => Deferred.fail(granted, refused)),
+    Effect.forkScoped
+  )
   return yield* Deferred.await(granted)
 })
 
 /**
  * Waits for the lock `name`, then lets it go at once: what was holding it is over by then.
  *
- * @example
- * waitForLock({ locks, name: "inventory-taking:6f1c…", options: { mode: "exclusive" } })
+ * **Details**
+ *
+ * A tab waiting for another tab to finish taking an import asks for its exclusive lock. When the wait completes,
+ * the first tab has released it and the waiting tab can reread the import.
+ *
+ * @category programs
  */
 export const waitForLock = (asked: LockAsked): Effect.Effect<void, LockRefused> =>
   holdLock(asked).pipe(Effect.scoped, Effect.asVoid)
 
-/** The names of the locks held now, by any tab of this origin. */
+/**
+ * The names of the locks held now, by any tab of this origin.
+ *
+ * @category programs
+ */
 export const heldLocks = (locks: LockManager): Effect.Effect<ReadonlyArray<string>, LockRefused> =>
   Effect.map(
     Effect.tryPromise({
       try: () => locks.query(),
-      catch: (cause) => LockRefused.make({ lock: "query", reason: Formatter.format(cause) })
+      catch: LockRefused.fromQueryError
     }),
     (snapshot) =>
       O.match(O.fromUndefinedOr(snapshot.held), {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d13cdf68c61eeb9763879bb226e2e41f8aad95383517ab1d7f3e2cbc02c8c6b9",
+  "review_key": "similar-code:review:v1:caec1eae51f9abba726d86a677b33a1884bd65090a0993a373259ebdd5b5d44f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jsonl's roundTrip returns a composable Effect assertion helper yielding the decoded value T for reuse by errorRoundTrip, whereas npm-spec's roundTripsWith registers a full it.effect.prop test with separate schema and generation arguments."
+}

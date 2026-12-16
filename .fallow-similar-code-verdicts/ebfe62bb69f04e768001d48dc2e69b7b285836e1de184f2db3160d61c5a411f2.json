@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebfe62bb69f04e768001d48dc2e69b7b285836e1de184f2db3160d61c5a411f2",
+  "review_key": "similar-code:review:v1:655a64d583b1779ab96b724938cd5b87058ffcee6d675f3a77b703e6b9154037",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode generatorsNotDual flags Effect.fn generator helpers of two values that are not dual; generatorsUntyped flags Effect.fn generators missing an Effect.fn.Return type. Different laws over the same nodes."
+}

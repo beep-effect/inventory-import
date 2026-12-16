@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aecbfeeec6c55735057fe42e2c0c7b460d4ed53865ce6102dafcee6282edfedb",
+  "review_key": "similar-code:review:v1:03d56b12231746f6d7d2ddfaef2e3512458173fa862f28e7642b17135a069884",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode declared returns each declaration's name and the names it references, while shapesCode declaredAt returns the function declarations and variable declarators a statement holds."
+}

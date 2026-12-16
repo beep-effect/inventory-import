@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ba667c8045c9c6fce834fdc2efdc93aa5e645b9041759e65a00d10f4c43a3662",
+  "review_key": "similar-code:review:v1:3386508f0048be7ff3221c2f9084f60d5646ac7597460f3fcf459e6d8a0e8ce9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useDataGrid (vendored use-data-grid.ts) builds the grid's table, handlers and pending edits; DataGridViewport (vendored data-grid.tsx) renders the virtualized body from that table. Hook versus view."
+}

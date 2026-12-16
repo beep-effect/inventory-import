@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5d8fbadd78fa61d1c9af12d19cdf0adeaf123baea294b640a484bbb90c3362a",
+  "review_key": "similar-code:review:v1:61a68a45dd8f51965283c2f5c55b065054eac12ea4cb27136021cc421e1d7654",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DataGridActionBar (vendored data-grid.tsx) shows the bar on a row or cell-range selection; DataTableActionBar (vendored data-table.tsx) shows it only when a visible selected row exists. Each registry's own action-bar gate, vendored."
+}

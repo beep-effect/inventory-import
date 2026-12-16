@@ -76,6 +76,18 @@ expectTypeOf<
 declare const fromSomewhere: string
 declare const oneOfTwo: "A" | "B"
 declare const shelfNumber: number
+expectTypeOf($I.requestContext("Actor", "CurrentActor")).toEqualTypeOf<"@inventory/probe/Actor/CurrentActor">()
+expectTypeOf($I.requestContext("CurrentActor")("Actor")).toEqualTypeOf<"@inventory/probe/Actor/CurrentActor">()
+// @ts-expect-error a segment must be one literal
+$I.requestContext(fromSomewhere, "CurrentActor")
+// @ts-expect-error the class must be one literal
+$I.requestContext("Actor", oneOfTwo)
+// @ts-expect-error interpolated segment
+$I.requestContext(`Shelf${shelfNumber}`, "CurrentActor")
+// @ts-expect-error invalid class
+$I.requestContext("Actor", "current/Actor")
+// @ts-expect-error empty segment
+$I.requestContext("", "CurrentActor")
 // @ts-expect-error a name nobody wrote as a literal
 $I.id(fromSomewhere)
 // @ts-expect-error a union of two names

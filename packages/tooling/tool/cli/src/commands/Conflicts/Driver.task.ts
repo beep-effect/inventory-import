@@ -4,6 +4,8 @@
  * reads as a conflict. `conflicts install` writes the driver into the clone's git configuration, and the SSH keepalive a
  * push needs where no configuration git reads has an SSH command.
  *
+ * **Details**
+ *
  * The one thing not to break: the driver says nothing on standard output, since `git merge-tree` prints its own answer
  * there and the census reads it.
  *
@@ -14,6 +16,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -21,9 +24,10 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { Stream, err, out } from "../../Report.schema.ts"
+import { gitHooksDir } from "../../internal/gitHooks.ts"
 import { DriverKind } from "./Conflicts.schema.ts"
 import { driverCommand, driverKindOf, driverName, driverWords } from "./Driver.data.ts"
-import { KeepaliveStep, keepaliveClause, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
+import { KeepaliveStep, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
 import { commonHeadings, cutPlan, keyedOnce, mergeRows, putBack } from "./PlanMerge.rules.ts"
 
 /** The three files git wrote, and the path of the file they are versions of. */
@@ -53,7 +57,7 @@ const mergeFile = Effect.fn("Driver.mergeFile")(function* (input: {
   )
   const merged = yield* repo.run("git", ["merge-file", "-p", "-L", "ours", "-L", "base", "-L", "theirs", ...files])
   yield* Effect.forEach(files, repo.remove, { concurrency: 1, discard: true })
-  if (merged.code < 0 || merged.code > 127)
+  if (!Num.between(merged.code, { minimum: 0, maximum: 127 }))
     return yield* RepoError.make({ path: input.scratch, message: `git merge-file could not merge: ${merged.stderr}` })
   return [merged.stdout, merged.code !== 0] as const
 })
@@ -118,7 +122,7 @@ const mergePlanFile = Effect.fn("Driver.mergePlanFile")(function* (
  * tables merge row by row and say nothing when clean; a generated page keeps this side's text until the commit hook can regenerate it. A line that fails the merge (`failsTheMerge`) names the rows and prose left in
  * conflict.
  *
- * @category tasks
+ * @category programs
  */
 export const mergeDriver = Effect.fn("Driver.merge")(function* (
   input: DriverInput
@@ -132,13 +136,44 @@ export const mergeDriver = Effect.fn("Driver.merge")(function* (
 /**
  * Whether a line of the driver fails the merge: a note (`out`) does not, a conflict left (`err`) does.
  *
- * @category rules
+ * @category predicates
  */
 export const failsTheMerge = (line: Line): boolean => line.to === "Err"
 
 /** Worktrees on earlier commits share the config but do not have the command. */
 const regenerate =
   "test ! -f packages/tooling/tool/cli/src/commands/Conflicts/Regenerate.task.ts || bun run beep conflicts regenerate"
+
+const preMergeHookMarker = "# beep-merge-pages"
+
+const preMergeFallbackScript = A.join(
+  [
+    "#!/bin/sh",
+    preMergeHookMarker,
+    "set -eu",
+    "if git hook list pre-merge-commit >/dev/null 2>&1; then",
+    "  exit 0",
+    "fi",
+    `${regenerate} --automatic`,
+    ""
+  ],
+  "\n"
+)
+
+/**
+ * The clean-up of orphaned package folders as git's `post-checkout` and `post-merge` hooks run it. It does nothing
+ * where nothing is installed, as in a worktree just added, or in a worktree on a commit without the command, and it
+ * always passes: git gives a `post-checkout` hook's exit code to `git checkout` and `git worktree add`.
+ */
+const orphanFolders =
+  "test ! -d node_modules || test ! -f packages/tooling/tool/cli/src/commands/Purge/PurgeOutputs.data.ts || bun run --silent beep leftovers folders --hook --remove || true"
+
+/**
+ * Refreshes package-local Oxlint boundary overrides after git switches commits or branches, guarded for checkouts
+ * without dependencies installed or before the override generator landed.
+ */
+const syncBoundaryOverrides =
+  "test ! -d node_modules || test ! -f packages/tooling/tool/cli/src/commands/Lint/BoundaryOverrides.task.ts || bun run --silent beep lint boundaries sync || true"
 
 /** The values the driver's registration writes under its name. */
 const registration: ReadonlyArray<readonly [string, string]> = [
@@ -147,7 +182,15 @@ const registration: ReadonlyArray<readonly [string, string]> = [
   ["hook.beep-merge-pages.command", `${regenerate} --automatic`],
   ["hook.beep-merge-pages.event", "pre-merge-commit"],
   ["hook.beep-resolved-pages.command", `! git rev-parse -q --verify MERGE_HEAD >/dev/null || ${regenerate}`],
-  ["hook.beep-resolved-pages.event", "pre-commit"]
+  ["hook.beep-resolved-pages.event", "pre-commit"],
+  ["hook.beep-orphan-folders-checkout.command", orphanFolders],
+  ["hook.beep-orphan-folders-checkout.event", "post-checkout"],
+  ["hook.beep-orphan-folders-merge.command", orphanFolders],
+  ["hook.beep-orphan-folders-merge.event", "post-merge"],
+  ["hook.beep-boundary-overrides-checkout.command", syncBoundaryOverrides],
+  ["hook.beep-boundary-overrides-checkout.event", "post-checkout"],
+  ["hook.beep-boundary-overrides-merge.command", syncBoundaryOverrides],
+  ["hook.beep-boundary-overrides-merge.event", "post-merge"]
 ]
 
 /**
@@ -186,7 +229,57 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
         ]
       ] as const
   }
-  return [keepaliveClause(step), A.empty<Line>()] as const
+  return [KeepaliveStep.keepaliveClause(step), A.empty<Line>()] as const
+})
+
+/** Installs the pinned Lefthook git hook shims when `lefthook.yml` is present at the repository root. */
+const installLefthookHooks = Effect.fn("Driver.installLefthookHooks")(function* (): Effect.fn.Return<
+  void,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const hasLefthook = yield* repo.exists(repo.join(repo.root, "lefthook.yml"))
+  if (!hasLefthook) return
+  const hook = yield* repo.run("bun", [
+    "run",
+    "--silent",
+    "lefthook",
+    "install",
+    "pre-push",
+    "pre-commit",
+    "prepare-commit-msg"
+  ])
+  if (hook.code !== 0)
+    return yield* RepoError.make({
+      path: "lefthook",
+      message: `Could not install the publication, lint:fix and commit message hooks: ${hook.stderr || hook.stdout}`
+    })
+})
+
+/**
+ * Ensures `pre-merge-commit` page regeneration is active via Git 2.54+ configurable hooks or a managed classic fallback
+ * hook script on older Git.
+ */
+const ensurePreMergeHook = Effect.fn("Driver.ensurePreMergeHook")(function* (): Effect.fn.Return<
+  boolean,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])
+  if (hooks.code === 0) return true
+  const hooksDir = yield* gitHooksDir
+  if (O.isNone(hooksDir)) return false
+  const file = repo.join(hooksDir.value, "pre-merge-commit")
+  const exists = yield* repo.exists(file)
+  if (exists) {
+    const text = yield* repo.text(file)
+    if (!Str.includes(preMergeHookMarker)(text)) return false
+  }
+  yield* repo.write(file, preMergeFallbackScript)
+  const mode = yield* repo.run("chmod", ["755", file])
+  return mode.code === 0
 })
 
 /**
@@ -199,7 +292,7 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
  * what to add to it. A failure to write the
  * keepalive is a sentence on standard error, never a failed install.
  *
- * @category tasks
+ * @category programs
  */
 export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn.Return<
   ReadonlyArray<Line>,
@@ -222,16 +315,9 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
     })
   const [clause, troubles] = yield* setKeepalive()
   const said = (head: string): string => O.match(clause, { onNone: () => head, onSome: (words) => `${head}; ${words}` })
-  if (yield* repo.exists(repo.join(repo.root, "lefthook.yml"))) {
-    const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", "pre-push"])
-    if (hook.code !== 0)
-      return yield* RepoError.make({
-        path: "lefthook",
-        message: `Could not install the publication hook: ${hook.stderr || hook.stdout}`
-      })
-  }
-  const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])
-  if (hooks.code !== 0)
+  yield* installLefthookHooks()
+  const hasPreMerge = yield* ensurePreMergeHook()
+  if (!hasPreMerge)
     return [
       out(
         `${said("conflicts install: driver registered")}. Automatic page regeneration needs Git with configurable hooks (2.54+). Use git merge --no-commit and bun run beep conflicts regenerate before committing on older Git.`
@@ -260,7 +346,7 @@ export const runInstall = Effect.fn("Driver.runInstall")(function* (): Effect.fn
  * The driver as git runs it: every line on standard error, and a failure (exit 1, a conflict to git) when a line
  * fails the merge.
  *
- * @category tasks
+ * @category programs
  */
 export const runDriver = Effect.fn("Driver.run")(function* (
   input: DriverInput

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7d9e348360c208fcc40657a8b96538670d6fa5fb2fd8f8efbc953d14aba428c",
+  "review_key": "similar-code:review:v1:e220e178eada60a56e1e2e4ff7d1911d417419e2f6bf159ffd59f5e217dcea45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Select (select.tsx) renders `select` as <SelectPrimitive.Root>; SelectGroup (select.tsx) renders `select-group` as <SelectPrimitive.Group>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

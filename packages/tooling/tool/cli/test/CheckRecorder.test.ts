@@ -3,7 +3,8 @@
  * `Started` and an `Ended` line with one id, keeps its value, failure, exit code and interruption, says once when its
  * record cannot be written and changes nothing else, never interleaves two runs' lines, passes over a line it cannot
  * read and counts it, records a step of a push as a run of its own inside the push, records on GitHub's runner as on
- * the workstation, and records nothing inside a recording that already measures it or when turned off.
+ * the workstation, records nothing inside a recording that already measures it or when turned off, and keeps on a
+ * run's Ended line the paths its change covered, a check:changed run's among them.
  *
  * @packageDocumentation
  */
@@ -13,7 +14,6 @@ import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Config from "effect/Config"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
@@ -25,20 +25,30 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Command from "effect/cli/Command"
 import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
 import { Repo } from "../src/Repo.service.ts"
-import { checkTypesCommand } from "../src/commands/Check/Check.command.ts"
+import {
+  checkBuildCommand,
+  checkLintCommand,
+  checkTestsCommand,
+  checkTypesCommand
+} from "../src/commands/Check/Check.command.ts"
+import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
 import {
   CheckRecordLine,
   CheckRecordText,
+  CoveredPaths,
   MemoryUsage,
   RunOutcome,
   RunStart,
@@ -47,7 +57,7 @@ import {
   TurboNote
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import type { CheckRecorderShape } from "../src/commands/Check/CheckRecorder.service.ts"
-import { CheckRecorder, CurrentRecording } from "../src/commands/Check/CheckRecorder.service.ts"
+import { CheckRecorder, CurrentRecording, coverRecording } from "../src/commands/Check/CheckRecorder.service.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
@@ -56,8 +66,9 @@ import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { checkGreenSteps } from "../src/commands/Ci/PrePush.task.ts"
 import { runPrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
+import { withEnv } from "./support/pr.ts"
 import { procFiles, tableInMemory, writeProc } from "./support/proc.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, json, onMain } from "./support/tree.ts"
 
 /** The recording process in the fixture `/proc`, and its start time there. */
 const self = 4242
@@ -115,12 +126,6 @@ const recorderIn = Effect.fnUntraced(function* (input: {
   return { recorder: Context.get(built, CheckRecorder), folder, file: repo.join(folder, "test.ndjson") }
 })
 
-/** The environment a run starts in: nothing set but what the test names. */
-const withEnvironment =
-  (env: Readonly<Record<string, string>>) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    Effect.provideService(effect, ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env))
-
 /** The lines of a records file, each decoded; a test fails on one that does not decode. */
 const linesOf = Effect.fnUntraced(function* (
   file: string
@@ -129,7 +134,7 @@ const linesOf = Effect.fnUntraced(function* (
   const text = yield* fs.readFileString(file)
   return yield* Effect.forEach(
     A.filter(Str.split("\n")(text), Str.isNonEmpty),
-    (line) => S.decodeEffect(CheckRecordText)(line),
+    (line) => CheckRecordText.decodeEffect(line),
     { concurrency: 1 }
   )
 })
@@ -173,7 +178,7 @@ describe("the check recorder", () => {
           expect(String(printed[0])).toMatch(
             new RegExp(`^Recorded ${started.id}: .*bun run beep check history lists it\\.$`)
           )
-        }).pipe(withEnvironment({}))
+        }).pipe(withEnv({}))
       )
   )
 
@@ -186,7 +191,7 @@ describe("the check recorder", () => {
         expect(failed).toEqual(CheckRunFailed.make({ code: 3 }))
         const lines = yield* linesOf(file)
         expect(A.map(endedOf(lines), (line) => line.outcome)).toEqual([RunOutcome.cases.Failed.make({ code: 3 })])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -203,7 +208,7 @@ describe("the check recorder", () => {
         expect(A.map(endedOf(lines), (line) => line.outcome)).toEqual([
           RunOutcome.cases.Stopped.make({ message: "turbo could not be run" })
         ])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -214,7 +219,7 @@ describe("the check recorder", () => {
         const { recorder, file } = yield* recorderIn({})
         const running = yield* Deferred.make<void>()
         const fiber = yield* Effect.forkChild(
-          recorder.recorded(Effect.andThen(Deferred.succeed(running, undefined), Effect.never), typesRun)
+          recorder.recorded(typesRun)(Deferred.succeed(running, undefined).pipe(Effect.andThen(Effect.never)))
         )
         yield* Deferred.await(running)
         yield* Fiber.interrupt(fiber)
@@ -223,7 +228,7 @@ describe("the check recorder", () => {
         const lines = yield* linesOf(file)
         expect(A.map(lines, CheckRecordLine.guards.Started)).toEqual([true, false])
         expect(A.map(endedOf(lines), (line) => line.outcome)).toEqual([RunOutcome.cases.Interrupted.make({})])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -245,7 +250,7 @@ describe("the check recorder", () => {
         expect(A.every(errors, (line) => Str.startsWith("This run was not recorded: ")(String(line)))).toBe(true)
         const still = yield* repo.text(repo.join(repo.root, ".records"))
         expect(still).toBe("not a folder\n")
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -254,7 +259,9 @@ describe("the check recorder", () => {
       {},
       Effect.gen(function* () {
         const { recorder, file } = yield* recorderIn({})
-        const many = TurboNote.make({ ...note, words: A.makeBy(12, (n) => `task-${n}-${Str.repeat(60)("x")}`) })
+        const many = TurboNote.make(
+          Struct.assign(note, { words: A.makeBy(12, (n) => `task-${n}-${Str.repeat(60)("x")}`) })
+        )
         yield* Effect.forEach(
           A.makeBy(20, (n) => n),
           (n) =>
@@ -274,7 +281,7 @@ describe("the check recorder", () => {
         const ended = endedOf(lines)
         expect(A.dedupe(A.map(started, (line) => line.id))).toHaveLength(20)
         expect(A.every(started, (line) => A.some(ended, (end) => end.id === line.id))).toBe(true)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -292,7 +299,7 @@ describe("the check recorder", () => {
         expect(read.file).toBe(file)
         expect(A.map(read.lines, CheckRecordLine.guards.Started)).toEqual([true, false])
         expect(read.unread).toBe(2)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -317,7 +324,7 @@ describe("the check recorder", () => {
         expect(read.unread).toBe(0)
         // Each run moved the file before its Ended line: the newest three archives and the file hold the last runs.
         expect(A.filter(read.lines, CheckRecordLine.guards.Ended)).toHaveLength(4)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -328,19 +335,24 @@ describe("the check recorder", () => {
         const fs = yield* FileSystem.FileSystem
         const { recorder, folder, file } = yield* recorderIn({ limit: ByteSize.bytes(1) })
         // Four old "archives" that cannot be removed (folders that are not empty), so the rotation after the move
-        // fails, as it does when another run ending at once moved or removed the same file first.
+        // fails, as it does when another run ending at once moved or removed the same file first. Their names sort
+        // below any archive the move writes (its random part starts with 0 only when it is 0), so the rotation keeps
+        // the new one and tries to remove two of these: a name that could sort above it made the test fail by chance.
         yield* Effect.forEach(
-          ["test.0-a.ndjson", "test.0-b.ndjson", "test.0-c.ndjson", "test.0-d.ndjson"],
+          ["test.0-0.ndjson", "test.0-00.ndjson", "test.0-000.ndjson", "test.0-0000.ndjson"],
           (name) => fs.makeDirectory(`${folder}/${name}/kept`, { recursive: true }),
           { concurrency: 1, discard: true }
         )
         yield* fs.writeFileString(file, "full\n")
+        // A second on the clock, so the new archive's name sorts above the four old ones whatever its random part:
+        // at time zero it began "0-" as theirs do, and a low random part had the rotation remove it as the oldest.
+        yield* TestClock.adjust(Duration.seconds(1))
         yield* recorder.recorded(Effect.void, typesRun)
         // The move itself went through: the Started line is in the new archive, the Ended line in the file.
         const read = yield* recorder.lines
         expect(A.map(read.lines, CheckRecordLine.guards.Started)).toEqual([true, false])
         expect(read.unread).toBe(1)
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -408,7 +420,7 @@ describe("the check recorder", () => {
         )
         expect([stepEnded.id, stepEnded.turbo]).toEqual([stepStarted.id, [note]])
         expect([pushEnded.id, pushEnded.turbo]).toEqual([pushStarted.id, []])
-      }).pipe(withEnvironment({}))
+      }).pipe(withEnv({}))
     )
   )
 
@@ -426,6 +438,7 @@ describe("the check recorder", () => {
               const recording = yield* CurrentRecording
               const answer = yield* runPrePushStep({
                 cwd: repo.root,
+                tmp: repo.root,
                 step: {
                   name: "Shows its environment",
                   args: ["-e", "console.log(`${process.env.BEEP_CHECK_RECORDED_BY} ${process.env.HOME}`)"]
@@ -436,7 +449,7 @@ describe("the check recorder", () => {
             }),
             typesRun
           )
-          .pipe(withEnvironment({ PATH: path }))
+          .pipe(withEnv({ PATH: path }))
         const id = O.getOrThrow(said.id)
         expect(said.answer.code).toBe(0)
         expect(said.answer.stdout).toBe(`${id} ${repo.root}/.scratch/preflight-home`)
@@ -453,6 +466,7 @@ describe("the check recorder", () => {
         // No recording is open: the push was turned off, ran without a recorder, or could not write its start.
         const answer = yield* runPrePushStep({
           cwd: repo.root,
+          tmp: repo.root,
           step: {
             name: "Shows its environment",
             args: [
@@ -461,7 +475,7 @@ describe("the check recorder", () => {
             ]
           },
           capture: true
-        }).pipe(withEnvironment({ PATH: path }))
+        }).pipe(withEnv({ PATH: path }))
         expect(answer.code).toBe(0)
         expect(answer.stdout).toBe("0 none")
       })
@@ -477,9 +491,9 @@ describe("the check recorder", () => {
         // A runner's fresh home: no .cache under it yet.
         const folder = repo.join(repo.root, "runner-home", ".cache", "beep", "check-records")
         const { recorder, file } = yield* recorderIn({ folder, listings })
-        const value = yield* recorder
-          .recorded(Effect.as(TestClock.adjust(Duration.millis(100)), 8), typesRun)
-          .pipe(withEnvironment({ GITHUB_ACTIONS: "true", CI: "true" }))
+        const value = yield* withEnv({ GITHUB_ACTIONS: "true", CI: "true" })(
+          recorder.recorded(typesRun)(Duration.millis(100).pipe(TestClock.adjust, Effect.as(8)))
+        )
         expect(value).toBe(8)
         const sampled = yield* Ref.get(listings)
         expect(sampled).toBeGreaterThan(0)
@@ -509,7 +523,7 @@ describe("the check recorder", () => {
         const path = yield* Config.String("PATH")
         vi.stubEnv("PATH", `${bin}:${path}`)
         const counts = O.some(TurboCounts.make({ attempted: 4, cached: 1, failed: 0 }))
-        yield* recorder.recorded(checkRun(["turbo", "run", "check"]), typesRun).pipe(withEnvironment({}))
+        yield* recorder.recorded(checkRun(["turbo", "run", "check"]), typesRun).pipe(withEnv({}))
         const recorded = yield* linesOf(file)
         const direct = endedOf(recorded)
         expect(A.map(direct, (line) => A.map(line.turbo, (kept) => [kept.words, kept.counts]))).toEqual([
@@ -518,7 +532,7 @@ describe("the check recorder", () => {
         // The command itself, as the CLI runs it: it records its run as Types, with the same note.
         yield* Command.runWith(checkTypesCommand, { version: "0.0.0" })(["--", "--filter=@x/a"]).pipe(
           Effect.provideService(CheckRecorder, recorder),
-          withEnvironment({})
+          withEnv({})
         )
         const lines = yield* linesOf(file)
         const started = A.filter(lines, CheckRecordLine.guards.Started)
@@ -533,6 +547,58 @@ describe("the check recorder", () => {
         ])
       }).pipe(Effect.scoped)
     )
+  )
+
+  it.effect(
+    "bun run test, lint and build hand turbo the tasks their lines ran, through the runner, each recorded as Root",
+    () =>
+      inTree(
+        { ".turbo/runs/.keep": "" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const { recorder, file } = yield* recorderIn({})
+          // A turbo of the test's own, first on PATH: it adds the words it was given to a file, a run a line, and passes.
+          const bin = repo.join(repo.root, "bin")
+          yield* fs.makeDirectory(bin)
+          const turbo = repo.join(bin, "turbo")
+          yield* fs.writeFileString(turbo, `#!/bin/sh\nprintf '%s\\n' "$*" >> words.txt\n`)
+          yield* fs.chmod(turbo, 0o755)
+          const path = yield* Config.String("PATH")
+          vi.stubEnv("PATH", `${bin}:${path}`)
+          // Each command as the CLI runs it, with turbo's flags after `--`, as `bun run test -- --filter=@x/a` gives them.
+          const given = ["--", "--filter=@x/a"]
+          yield* Command.runWith(checkTestsCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnv({})
+          )
+          yield* Command.runWith(checkLintCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnv({})
+          )
+          yield* Command.runWith(checkBuildCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnv({})
+          )
+          const written = yield* fs.readFileString(repo.join(repo.root, "words.txt"))
+          const words = Str.split("\n")(Str.trim(written))
+          expect(words).toHaveLength(3)
+          expect(words[0]).toMatch(
+            /^run test test:second prove verify test:slow test:live --filter=@x\/a --continue --summarize --concurrency=/
+          )
+          expect(words[1]).toMatch(
+            /^run lint @beep\/repo-cli#cycles:check @beep\/repo-cli#scratch-lint:check --filter=@x\/a --continue --summarize --concurrency=/
+          )
+          expect(words[2]).toMatch(/^run build --filter=@x\/a --continue --summarize --concurrency=/)
+          const lines = yield* linesOf(file)
+          const started = A.filter(lines, CheckRecordLine.guards.Started)
+          expect(A.map(started, (line) => [line.subject, line.args])).toEqual([
+            [RunSubject.cases.Root.make({ run: "tests" }), ["--filter=@x/a"]],
+            [RunSubject.cases.Root.make({ run: "lint" }), ["--filter=@x/a"]],
+            [RunSubject.cases.Root.make({ run: "build" }), ["--filter=@x/a"]]
+          ])
+        })
+      )
   )
 
   it.effect("records a push's steps with the turbo counts each wrote, and a failing step as failed with its code", () =>
@@ -557,6 +623,7 @@ describe("the check recorder", () => {
               cwd: repo.root,
               root: repo.root,
               head: "abc",
+              tmp: repo.root,
               steps: [
                 {
                   name: "Writes two summaries",
@@ -574,7 +641,7 @@ describe("the check recorder", () => {
             Effect.flip,
             // Each step finds the recorder as a service, as it does in the CLI's tree.
             Effect.provideService(CheckRecorder, recorder),
-            withEnvironment({ PATH: path })
+            withEnv({ PATH: path })
           )
         expect(refused.message).toBe("Fails exited 3")
         const lines = yield* linesOf(file)
@@ -614,6 +681,7 @@ describe("the check recorder", () => {
               cwd: repo.root,
               root: repo.root,
               head: "abc",
+              tmp: repo.root,
               steps: [
                 // The records file is read-only after this step, so the next step's Started line cannot be written.
                 { name: "Locks the records", args: ["-e", `require("fs").chmodSync(${records},0o444)`] },
@@ -630,7 +698,7 @@ describe("the check recorder", () => {
             }),
             push
           )
-          .pipe(Effect.provideService(CheckRecorder, recorder), withEnvironment({ PATH: path }))
+          .pipe(Effect.provideService(CheckRecorder, recorder), withEnv({ PATH: path }))
         const lines = yield* linesOf(file)
         // The push's Started, the first step's Started (its Ended found the file read-only), the push's Ended.
         const [pushStarted, , pushEnded] = lines
@@ -652,13 +720,139 @@ describe("the check recorder", () => {
     )
   )
 
+  it.effect("records the paths a check:changed run compared, each once and in order, on its Ended line", () =>
+    inTree(
+      {
+        "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+        // The fixture /proc and the records the test reads are not the change.
+        ".gitignore": ".proc/\n.records/\n",
+        "turbo.json": json({ tasks: { check: {} } }),
+        "packages/leaf/package.json": json({ name: "@x/leaf", scripts: { test: "true" } }),
+        // A turbo of the test's own: `ls` selects the leaf, a run does nothing and passes.
+        "bin/turbo": A.join(
+          [
+            "#!/bin/sh",
+            'if [ "$1" = ls ]; then',
+            `  printf '%s' '${json({ packages: { items: [{ name: "@x/leaf" }] } })}'`,
+            "fi"
+          ],
+          "\n"
+        )
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        expect((yield* repo.run("chmod", ["+x", repo.join(repo.root, "bin", "turbo")])).code).toBe(0)
+        yield* onMain()
+        expect((yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])).code).toBe(0)
+        // A tracked file changed and an untracked one added, as check:changed compares them with main.
+        yield* repo.write(repo.join(repo.root, "packages/leaf/package.json"), json({ name: "@x/leaf" }))
+        yield* repo.write(repo.join(repo.root, "packages/leaf/src/new.ts"), "export {}\n")
+        const { recorder, file } = yield* recorderIn({})
+        const path = yield* Config.String("PATH")
+        vi.stubEnv("PATH", `${repo.join(repo.root, "bin")}:${path}`)
+        yield* recorder
+          .recorded(
+            checkChanged({ base: O.none(), stage: "reached", args: [] }),
+            RunStart.make({
+              subject: RunSubject.cases.Changed.make({ base: O.none() }),
+              args: [],
+              where: O.some({ worktree: repo.root, commit: O.none() })
+            })
+          )
+          .pipe(withEnv({}))
+        const lines = yield* linesOf(file)
+        expect(A.map(endedOf(lines), (line) => line.covered)).toEqual([
+          O.some(CoveredPaths.make({ count: 2, paths: ["packages/leaf/package.json", "packages/leaf/src/new.ts"] }))
+        ])
+      }).pipe(Effect.scoped)
+    )
+  )
+
+  it.effect("keeps the branch's paths against main for a run of the whole tree, read at its start", () =>
+    inTree(
+      {
+        ".gitignore": ".proc/\n.records/\n",
+        "docs/a.md": "a\n"
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        expect((yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])).code).toBe(0)
+        yield* repo.write(repo.join(repo.root, "docs/a.md"), "b\n")
+        yield* repo.write(repo.join(repo.root, "docs/new.md"), "c\n")
+        const { recorder, file } = yield* recorderIn({})
+        yield* recorder.recorded(Effect.void, typesRun)
+        const lines = yield* linesOf(file)
+        expect(A.map(endedOf(lines), (line) => line.covered)).toEqual([
+          O.some(CoveredPaths.make({ count: 2, paths: ["docs/a.md", "docs/new.md"] }))
+        ])
+      }).pipe(withEnv({}), Effect.scoped)
+    )
+  )
+
+  it.live("notes the turbo run a run was stopped in, its counts unknown", () =>
+    inTree(
+      { ".turbo/runs/.keep": "" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const { recorder, file } = yield* recorderIn({})
+        // A turbo of the test's own, first on PATH: it says it started, then waits until a signal ends it.
+        const bin = repo.join(repo.root, "bin")
+        yield* fs.makeDirectory(bin)
+        const turbo = repo.join(bin, "turbo")
+        const begun = repo.join(repo.root, "begun")
+        yield* fs.writeFileString(turbo, `#!/bin/sh\ntrap 'exit 130' INT TERM\n: > "${begun}"\nsleep 30 &\nwait\n`)
+        yield* fs.chmod(turbo, 0o755)
+        const path = yield* Config.String("PATH")
+        vi.stubEnv("PATH", `${bin}:${path}`)
+        const fiber = yield* Effect.forkChild(
+          recorder.recorded(checkRun(["turbo", "run", "check"]), typesRun).pipe(withEnv({}))
+        )
+        const started = fs.exists(begun).pipe(
+          Effect.flatMap((there) => (there ? Effect.void : Effect.fail("not yet"))),
+          Effect.retry({ times: 200, schedule: Schedule.spaced(Duration.millis(50)) })
+        )
+        yield* started
+        yield* Fiber.interrupt(fiber)
+        const lines = yield* linesOf(file)
+        const ended = yield* Effect.fromOption(A.last(endedOf(lines)))
+        expect(ended.outcome).toEqual(RunOutcome.cases.Interrupted.make({}))
+        expect(A.map(ended.turbo, (kept) => [kept.words, kept.counts, kept.stopped])).toEqual([
+          [["check"], O.none(), true]
+        ])
+      }).pipe(Effect.scoped)
+    )
+  )
+
+  it.effect("keeps the last paths a run was told, and none for a run told nothing", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const { recorder, file } = yield* recorderIn({})
+        yield* recorder.recorded(
+          coverRecording(["b.ts", "a.md"]).pipe(Effect.andThen(coverRecording(["c.md"]))),
+          typesRun
+        )
+        yield* recorder.recorded(Effect.void, typesRun)
+        const lines = yield* linesOf(file)
+        expect(A.map(endedOf(lines), (line) => line.covered)).toEqual([
+          O.some(CoveredPaths.make({ count: 1, paths: ["c.md"] })),
+          O.none()
+        ])
+        // Outside a recorded run it does nothing.
+        yield* coverRecording(["d.ts"])
+      }).pipe(withEnv({}), Effect.scoped)
+    )
+  )
+
   it.effect("records nothing inside a recording that measures it, or when turned off, on the runner too", () =>
     inTree(
       {},
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const { recorder, folder } = yield* recorderIn({})
-        const runs: ReadonlyArray<Readonly<Record<string, string>>> = [
+        const runs: ReadonlyArray<R.ReadonlyRecord<string, string>> = [
           { BEEP_CHECK_RECORDED_BY: "mi4x-1a2b" },
           { BEEP_CHECK_RECORD: "0" },
           { GITHUB_ACTIONS: "true", BEEP_CHECK_RECORDED_BY: "mi4x-1a2b" },
@@ -676,7 +870,7 @@ describe("the check recorder", () => {
                 }),
                 typesRun
               )
-              .pipe(withEnvironment(env)),
+              .pipe(withEnv(env)),
           { concurrency: 1, discard: true }
         )
         const there = yield* fs.exists(folder)
@@ -692,11 +886,9 @@ describe("the check recorder", () => {
       {},
       Effect.gen(function* () {
         const { recorder, file } = yield* recorderIn({})
-        yield* recorder
-          .recorded(Effect.void, typesRun)
-          .pipe(withEnvironment({ BEEP_CHECK_LABEL: "baseline-2026-12-05" }))
+        yield* recorder.recorded(Effect.void, typesRun).pipe(withEnv({ BEEP_CHECK_LABEL: "baseline-2026-12-05" }))
         const mark = yield* consoleMark
-        yield* recorder.recorded(Effect.void, typesRun).pipe(withEnvironment({ BEEP_CHECK_LABEL: "Not A Label" }))
+        yield* recorder.recorded(Effect.void, typesRun).pipe(withEnv({ BEEP_CHECK_LABEL: "Not A Label" }))
         const lines = yield* linesOf(file)
         expect(A.map(A.filter(lines, CheckRecordLine.guards.Started), (line) => line.label)).toEqual([
           O.some("baseline-2026-12-05"),

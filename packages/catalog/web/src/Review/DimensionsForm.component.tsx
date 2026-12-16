@@ -15,9 +15,18 @@ import { CellFormActions } from "./CellFormActions.component.tsx"
 import { readerDimensionsForm } from "./CellForms.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
+/**
+ * The dimension text to edit and the callback that receives the saved cell.
+ *
+ * @category models
+ */
 export type DimensionsFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
-/** Length, width, height and their unit, saved as the cell's JSON once the three read; or no dimensions at all. */
+/**
+ * Length, width, height and their unit, saved as the cell's JSON once the three read; or no dimensions at all.
+ *
+ * @category constructors
+ */
 export function DimensionsForm(props: DimensionsFormProps) {
   const dimensionsForm = useAtomValue(readerDimensionsForm)
   const say = useAtomValue(readerWording).say(reviewScreen)

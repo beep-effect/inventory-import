@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f4603f196d2c250694beef2cc28649673ffa0cacaf0311a6946bb8201203dc1",
+  "review_key": "similar-code:review:v1:c40703a87e6981b315f6f3d68a0a6d361d1c701cf7c9b152d0e7be223eb84eb0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

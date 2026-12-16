@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbd91976582656a7eee663bbff7aea552fbcf628b521efdf09e5de11c485e431",
+  "review_key": "similar-code:review:v1:956d2c5e93a3b59649b9535a6f6009e1979d195e662f76e03507ee4fb84b1eaf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both curry a key and return Some for a present property or None otherwise. A CLI plan test should remain independent of a production SHACL adapter."
+}

@@ -1,6 +1,6 @@
 /**
- * One work-list strip's atoms: whether chips are hidden past its edges, and the ref callback that follows its scroll,
- * its size and a wheel that turns down. Moved from `WorkList.component.tsx` (was `internal/WorkList.tsx`).
+ * Tracks which chips extend beyond the work-list strip and updates its scroll state on wheel, resize and scroll
+ * events.
  *
  * @packageDocumentation
  */
@@ -18,6 +18,8 @@ type More = { readonly left: boolean; readonly right: boolean }
  * One strip's own: whether chips are hidden past its edges, and the ref callback for its `nav`, the same for as long
  * as the strip is drawn. From the moment the strip appears until it goes it hears the strip's scroll, its size, and a
  * wheel that turns down.
+ *
+ * @category constants
  */
 export const StripScope = ScopedAtom.make(() =>
   Atom.readable((get) => {

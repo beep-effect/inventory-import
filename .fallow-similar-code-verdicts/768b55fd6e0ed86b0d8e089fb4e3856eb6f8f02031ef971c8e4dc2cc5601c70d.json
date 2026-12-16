@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:768b55fd6e0ed86b0d8e089fb4e3856eb6f8f02031ef971c8e4dc2cc5601c70d",
+  "review_key": "similar-code:review:v1:f49bbdec20d5187f9d24aa8b53d6a2b8b3cb191615343bdcf1380f46ced66c3e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

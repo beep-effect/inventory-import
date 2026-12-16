@@ -26,7 +26,7 @@ Deliver every round through your harness's ask tool, never as prose at the end o
 | OpenCode | `question` | `questions[]` with options, `multiple` |
 | T3 Code | the provider's own tool above; T3 shows it as a pending request | as the provider |
 
-- Put your recommended option first and label it "(Recommended)" (except on Junie). Each option's description gives the reason and what happens if it is chosen. Most consequential question first.
+- Every question, without exception, puts your recommended option first and labels it "(Recommended)" (except on Junie), and marks no other. In this repository's Claude Code sessions a hook (`bun run beep hook ask`) refuses an `AskUserQuestion` call whose question breaks this; in every other harness the rule is yours to keep. Each option's description gives the reason and what happens if it is chosen. Most consequential question first.
 - Each question stands on its own: the user may see only the dialog, so name the things it is about and say any fact it rests on.
 - Page a frontier larger than one call across consecutive calls within the round.
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f000546cd5e5d7627c37c389a74668bc7fe2bfa4635c3c02fdfac1d3a22d852",
+  "review_key": "similar-code:review:v1:b07e5412aeaad3c98d1ccf8ad65885ebe975050d07805e17d520141caa14b55a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

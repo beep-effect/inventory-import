@@ -18,7 +18,6 @@ import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 
-import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -33,7 +32,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
-import { TestDatabase, TypedApp, as } from "./support/app.ts"
+import { TestAuth, TypedApp, as, authStart, settingsLayer, testSettings } from "./support/app.ts"
 
 const prairie = OrganizationId.make("org_prairie")
 const northline = OrganizationId.make("org_northline")
@@ -43,8 +42,8 @@ const northline = OrganizationId.make("org_northline")
  * in, only `memberNow` runs.
  */
 const Lookup = SessionLookupLive.pipe(
-  Layer.provideMerge(Layer.merge(MemberDirectoryD1, BetterAuthTest.signedOut)),
-  Layer.provide(TestDatabase)
+  Layer.provideMerge(MemberDirectoryD1.pipe(Layer.provideMerge(TestAuth(authStart)))),
+  Layer.provide(settingsLayer(testSettings))
 )
 
 const memberNow: {

@@ -10,21 +10,6 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-/**
- * The places a browser is looked for: the one CHROME_PATH names, or else the usual places, in order.
- *
- * @example
- * browserPlaces(O.some("/opt/chrome")) // ["/opt/chrome"]
- * browserPlaces(O.none()) // ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"]
- *
- * @category rules
- */
-export const browserPlaces = (named: O.Option<string>): ReadonlyArray<string> =>
-  O.match(named, {
-    onNone: () => ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"],
-    onSome: (place) => [place]
-  })
-
 /** A terminal's colour code: the escape character, `[`, numbers and `;`, then `m`. */
 const colour = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")
 

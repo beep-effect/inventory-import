@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94b5955620cc272dcb5f9b422472e8e2ed70f8af051f12ae7cbcb0c79e4fc3eb",
+  "review_key": "similar-code:review:v1:473c6d7dab1d0d6a27c831351e5c61a80b7c323bde2daa861b6b8698b760d928",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTrigger (dialog.tsx) renders `dialog-trigger` as <DialogPrimitive.Trigger>; DrawerTrigger (drawer.tsx) renders `drawer-trigger` as <DrawerPrimitive.Trigger>. The same Trigger wrapper over two different primitives (DialogPrimitive.Trigger, DrawerPrimitive.Trigger), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8f52e116cbf3601e36f65e70b118aa1969c56b4c9eaa847290be28f0c2627f1",
+  "review_key": "similar-code:review:v1:edb71d1e385a7f8a79e28b3a189b45bbfb8e8ffbe0945209ab0b6bda8fde4fd7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityWriteOp writes an entity's body. readNoIdOp reads a singleton and sends no body. Both go through invokeEntity; only the write changes a record."
+}

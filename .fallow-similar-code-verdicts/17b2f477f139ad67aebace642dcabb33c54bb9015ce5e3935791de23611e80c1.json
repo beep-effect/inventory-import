@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17b2f477f139ad67aebace642dcabb33c54bb9015ce5e3935791de23611e80c1",
+  "review_key": "similar-code:review:v1:b9eacf9c397f32c226f1f351254507464d07b62c0f0836b75f51835de91693f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "largestMobile finds the largest mobile element in a Johnson-Trotter permutation state; advance calls largestMobile to swap that element, flip directions, and produce the next permutation state."
+}

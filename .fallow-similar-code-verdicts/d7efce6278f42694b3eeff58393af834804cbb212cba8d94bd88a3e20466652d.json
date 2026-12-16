@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7efce6278f42694b3eeff58393af834804cbb212cba8d94bd88a3e20466652d",
+  "review_key": "similar-code:review:v1:0d5889796783d18fbd56c81b9cfca7d2b7ebf5478b1d86c4fcdb66f4955f04c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogFooter (dialog.tsx) renders <div> (slot `dialog-footer`) with \"flex flex-col-reverse gap-2 sm:flex-row sm:justify-end\"; AlertDialogFooter (alert-dialog.tsx) renders <div> (slot `alert-dialog-footer`) with \"flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

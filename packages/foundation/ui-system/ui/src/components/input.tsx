@@ -1,19 +1,24 @@
+import { Input as InputPart } from "@ui-sdk/react/input"
 import { cn } from "cn"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
-  return (
-    <input
-      type={type}
-      data-slot="input"
-      className={cn(
-        "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30",
-        "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
-        className
-      )}
-      {...props}
-    />
-  )
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
+
+type InputProps = Omit<React.ComponentProps<typeof InputPart>, "className"> & {
+  readonly className?: string | undefined
 }
 
-export { Input }
+// ui-sdk's Input: a native `input` wired to the Field it sits in (name, `aria-invalid`, label and description), with
+// change reasons on `onValueChange`; native `onChange` still fires. `value` is a string. `data-slot="input"` is the
+// part's own.
+function Input({ className, ...props }: InputProps) {
+  return <InputPart className={cn(controlParts.Input.className, className)} {...props} />
+}
+
+export {
+  /**
+   * Enter a value into a single-line form control.
+   *
+   * @category constructors
+   */
+  Input
+}

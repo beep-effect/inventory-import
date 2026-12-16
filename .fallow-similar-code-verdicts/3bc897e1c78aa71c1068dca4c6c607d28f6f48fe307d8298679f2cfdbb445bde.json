@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3bc897e1c78aa71c1068dca4c6c607d28f6f48fe307d8298679f2cfdbb445bde",
+  "review_key": "similar-code:review:v1:1dda47c7f919478a764103b17faf89b99676fd7f9ccd0a2d55bc9ab8cf7d213c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAConfirmWithItemsWrittenIsReopened and EveryChangeHasItsOwnNumber are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

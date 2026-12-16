@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:340e791ecd04b3e5c81020ca8f7a91c35a13247daeee2baa3fbac32104ea4b0d",
+  "review_key": "similar-code:review:v1:42b9dad7376c41d34b54f16a015eaada23fca55ec543938fcce6d336523860da",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "combinedPending returns a merged view of a block-map scan's outer and pending metadata without changing the scan, while mergeSeqOuterMeta overwrites a sequence scan's pending metadata with the merge."
+}

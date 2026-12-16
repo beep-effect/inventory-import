@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c32477035487dc99870cad9fc985f6be94ba5536467364a523130ae882806dc1",
+  "review_key": "similar-code:review:v1:22e75115acbcbd556f81b1061afbdaae96031d0d92342a9df824f85cd14ece07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relabelBlank constructs a relabeled BlankNode directly; relabelObject guards an ObjectTerm union and calls relabelBlank only when the term is a BlankNode."
+}

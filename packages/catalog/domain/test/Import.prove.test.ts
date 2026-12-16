@@ -1,7 +1,8 @@
 /**
- * Proves the import's 33 rules for each of its ten commands, for every state and every input. The import also folds
- * `ActCounted` and `GroupCounted`, which only the four decisions record: what they do to these rules is proved in
- * their own tests, and this test says that those two are the only events left to them. It also says that some state
+ * Proves the import's 33 rules for each of its nine commands, for every state and every input. The import also folds
+ * `ImportStaged`, which only the staging records, and `ActCounted` and `GroupCounted`, which only the four decisions of
+ * the review record: what they do to these rules is proved in their own tests (`Staging.prove.test.ts` for the first),
+ * and this test says that those three are the only events left to them. It also says that some state
  * lets each command record, and that the code did what the prover read. Seconds, in `prove`.
  *
  * @packageDocumentation
@@ -12,6 +13,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import * as Str from "effect/String"
 
@@ -29,23 +31,22 @@ layer(NodeServices.layer)("Import", (it) => {
         source: new URL("../src/Import/Import.aggregate.ts", import.meta.url)
       })
       // The report always ends on the event the import leaves to the decisions: that is said below, not a failure.
-      const said = whatBroke(
-        Str.replace(/✗ Import folds ActCounted, GroupCounted[^\n]*\n[^\n]*\n/, "")(Prove.render(report))
-      )
+      const said = whatBroke(Str.replace(/✗ Import folds [^\n]*\n[^\n]*\n/, "")(Prove.render(report)))
       expect(aggregateFailures(report), said).toEqual([])
-      // The 30 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
+      // The 32 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
       // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
       // ConfirmImport is 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
       // MatchColumn has 50 paths: every press carries the actor's name, so none branches on a name or none.
-      expect(report.transitions.length, said).toBe(30)
+      expect(report.transitions.length, said).toBe(32)
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
       ).toEqual([
-        "StageImport 38",
         "MatchColumn 50",
-        "RecordSuggestion 114",
+        "RecordSuggestion 126",
+        "EndSuggestionPass 50",
+        "ExpireSuggestionPass 22",
         "ConfirmImport 94",
         "MarkItemsWritten 62",
         "AuthorizeConfirmPlanExpiry 94",
@@ -54,8 +55,9 @@ layer(NodeServices.layer)("Import", (it) => {
         "ReopenImport 58",
         "RemoveImport 50"
       ])
-      // The two events no command of the import records: the four decisions do, and their tests prove it.
-      expect(report.outside).toEqual(["ActCounted", "GroupCounted"])
+      // The three events no command of the import records: the staging and the four decisions of the review do, and
+      // their tests prove it.
+      expect(A.sort(report.outside, Order.String)).toEqual(["ActCounted", "GroupCounted", "ImportStaged"])
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.
       expect(report.unread).toEqual([])
       expect(report.unkept).toEqual([])

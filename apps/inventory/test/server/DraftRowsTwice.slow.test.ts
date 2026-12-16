@@ -22,6 +22,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
@@ -41,6 +42,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -48,7 +50,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -124,7 +126,7 @@ const tick = Effect.gen(function* () {
 
 /** Runs `effect` while the clock moves on by 25 ms at a time, with a read of the database between. */
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
+  Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
 type Errors =
   | S.SchemaError
@@ -138,6 +140,7 @@ type Errors =
   | AlreadyImported
   | DraftBusy
   | RevisionAhead
+  | DecisionsInConfirm
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
@@ -166,8 +169,8 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   const staged = yield* delivering(upload({ client, table }).pipe(marcus))
   const models = yield* Models
   const member = yield* models.catalogMember
-  const headers = { [actingAsHeader]: "mem_marcus" }
-  const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ out: true }))
+  const headers = R.singleton(actingAsHeader, "mem_marcus")
+  const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true }))
   const leaveOut = (row: number) =>
     member
       .DecideRow(
@@ -251,7 +254,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
   const staged = yield* delivering(upload({ client, table }).pipe(marcus))
   const models = yield* Models
   const member = yield* models.catalogMember
-  const headers = { [actingAsHeader]: "mem_marcus" }
+  const headers = R.singleton(actingAsHeader, "mem_marcus")
   const decide = ({
     row,
     flags,
@@ -284,10 +287,10 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
       .pipe(Effect.orDie)
   yield* decide({
     row: 2,
-    flags: yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })),
+    flags: yield* FlagsText.encodeEffect(RowDecision.fromFlags({ accepted: ["unitCost"] })),
     madeOn: 0
   })
-  const columns = yield* S.encodeEffect(ColumnsText)(
+  const columns = yield* ColumnsText.encodeEffect(
     fieldColumnsOf(
       matchColumns({
         table,
@@ -300,7 +303,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
   yield* member.MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0 }, { headers }).pipe(Effect.orDie)
   const decided = yield* decide({
     row: 3,
-    flags: yield* S.encodeEffect(FlagsText)(decisionFromFlags({ out: true })),
+    flags: yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true })),
     madeOn: 1
   })
   const review = yield* delivering(

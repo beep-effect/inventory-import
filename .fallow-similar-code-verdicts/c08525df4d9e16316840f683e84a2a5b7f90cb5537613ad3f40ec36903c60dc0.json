@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c08525df4d9e16316840f683e84a2a5b7f90cb5537613ad3f40ec36903c60dc0",
+  "review_key": "similar-code:review:v1:0aea9ddd9958dbc34d882c795b8fbe73170036ef484740b7b1d1683eea90e40f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Popover (popover.tsx) renders `popover` as <PopoverPrimitive.Root>; HoverCard (hover-card.tsx) renders `hover-card` as <HoverCardPrimitive.Root>. The same Root wrapper over two different primitives (PopoverPrimitive.Root, HoverCardPrimitive.Root), kept as shadcn ships them."
+}

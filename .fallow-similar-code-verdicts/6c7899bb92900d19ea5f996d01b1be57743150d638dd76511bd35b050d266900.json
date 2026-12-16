@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c7899bb92900d19ea5f996d01b1be57743150d638dd76511bd35b050d266900",
+  "review_key": "similar-code:review:v1:22235d9c3bace3403fcbb4e4a9b82fcaf83c80c53e86c266d3f207c872ffdcb8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "supersededDependencies reports body links from an active goal's principal files to superseded decisions, while productCitations reports root product decisions that link into any goal folder; different edges, filters and messages."
+}

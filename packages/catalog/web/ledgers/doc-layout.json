@@ -1,8 +1,0 @@
-{
-  "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts": 2,
-  "packages/catalog/web/src/Catalog/LazyScreen.component.tsx": 2,
-  "packages/catalog/web/src/Draft/Draft.runtime.ts": 2,
-  "packages/catalog/web/src/Notices/Notices.runtime.ts": 2,
-  "packages/catalog/web/src/Review/Vendors.form.ts": 2,
-  "packages/catalog/web/src/Upload/Upload.atoms.ts": 2
-}

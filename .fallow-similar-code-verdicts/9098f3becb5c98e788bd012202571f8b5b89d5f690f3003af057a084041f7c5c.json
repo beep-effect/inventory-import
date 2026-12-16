@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9098f3becb5c98e788bd012202571f8b5b89d5f690f3003af057a084041f7c5c",
+  "review_key": "similar-code:review:v1:ed1dd7046d0f18ddb65ad89ba998f8b026e8fa30bf20feac082b51fa53432dba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "afterGrouped retries an undo held until a later group has gone; afterHeldRowUndo retries a row's undo held for an undo or a match. Different refusals and conditions."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fa78f7bce03f4eb4cd459853e7d6a4214cba6bc40bd6e1c51a9cd48ba209edf",
+  "review_key": "similar-code:review:v1:7207bddc8c68a40b8c5ac0ac550693a1920d9ec95d73945b3fa87dac9fd23cbc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectCell (vendored data-grid-cell-variants.tsx) picks one option and stops editing; MultiSelectCell keeps a draft array with a search box and badges with overflow. Single versus multi select editors."
+}

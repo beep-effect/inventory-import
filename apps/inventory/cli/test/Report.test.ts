@@ -1,8 +1,7 @@
 /**
- * `build report` run through the app's command line (`Command.runWith`, read through `TestConsole`) on a small
- * visualizer file, for the cases step 2's proof compared (no filter, `index`, `zzzz`, `client.json` missing): chunks over 2 kB, largest first, each with its largest owners (a package,
- * a scoped package, a folder of the app), a filter on the chunk's name, and a file that is not there or not the
- * visualizer's data, each stopping with a sentence.
+ * Exercises the browser bundle report against a small visualizer fixture. The report orders chunks larger than
+ * 2 kB by size, groups their contributors by package or app folder, and accepts a chunk-name filter. Missing or
+ * malformed input produces a diagnostic.
  *
  * @packageDocumentation
  */
@@ -10,8 +9,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { buildCommand } from "../src/commands/Build/Build.command.ts"
 import { kb, ownerOf, treemapLine } from "../src/commands/Build/BundleReport.rules.ts"
@@ -23,8 +23,7 @@ const report = (input: { readonly tree: Tree; readonly args: ReadonlyArray<strin
   ranIn({ tree: input.tree, run: cliOf(buildCommand)(["build", "report", ...input.args]) })
 
 /** JSON text for the file the test writes. */
-const json = (value: unknown): string =>
-  S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
+const json = (value: unknown): string => UnknownValue.FromJson.encodeUnknownResult(value).pipe(Result.getOrThrow)
 
 const visualizer = json({
   nodeMetas: {

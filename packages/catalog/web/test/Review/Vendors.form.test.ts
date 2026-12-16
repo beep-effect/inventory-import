@@ -23,7 +23,7 @@ import { FieldApi, FormApi } from "@tanstack/react-form"
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { vendorsCell, vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
-import { VendorDraft, emptyVendor } from "@inventory/catalog-web/Review/values/VendorDraft.value"
+import { VendorDraft } from "@inventory/catalog-web/Review/values/VendorDraft.value"
 import type { Problems } from "@inventory/form/values/Problems.value"
 import { noProblems } from "@inventory/form/values/Problems.value"
 
@@ -162,7 +162,7 @@ describe("the vendors form's sentences", () => {
   })
 
   it("opens on one empty line when the cell names no vendor", () => {
-    expect(vendorsForm.blank({})).toEqual({ vendors: [emptyVendor] })
+    expect(vendorsForm.blank({})).toEqual({ vendors: [VendorDraft.empty] })
   })
 })
 
@@ -204,7 +204,7 @@ describe("the popover's lines, on TanStack Form", () => {
       expect(shown(form)).toEqual(O.none())
 
       // A second line, made bad, then removed.
-      form.setFieldValue("vendors", A.append(form.state.values.vendors, emptyVendor))
+      form.setFieldValue("vendors", A.append(form.state.values.vendors, VendorDraft.empty))
       form.setFieldValue("vendors[1].name", "Bolt")
       form.setFieldValue("vendors[1].cost", "1")
       form.setFieldValue("vendors[1].lead", "2.5")

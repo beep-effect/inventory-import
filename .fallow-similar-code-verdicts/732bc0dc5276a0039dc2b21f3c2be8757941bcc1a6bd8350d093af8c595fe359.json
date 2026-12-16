@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:732bc0dc5276a0039dc2b21f3c2be8757941bcc1a6bd8350d093af8c595fe359",
+  "review_key": "similar-code:review:v1:e79a3bdd296d4e74e9b6388ae89647969caa54eb2337919fb06d95be00b781c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two ontology stores over different backends: MemoryStore keeps facts in hash maps, PropertyGraph.Store writes Cypher to a graph database; they already share their reads (readsOver)."
+}

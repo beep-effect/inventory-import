@@ -15,7 +15,7 @@ import { throwInTest } from "@beep/test-throw"
 
 /** A storage that keeps what it is given, and refuses whatever `refuse` names. */
 const storageThat = (refuse: { readonly reads?: boolean; readonly writes?: boolean }): Storage => {
-  const kept: Record<string, string> = {}
+  const kept: Record<string, string> = R.empty<string, string>()
   const refused = (): never => throwInTest(new DOMException("The quota has been exceeded.", "QuotaExceededError"))
   return {
     getItem: (key: string) =>

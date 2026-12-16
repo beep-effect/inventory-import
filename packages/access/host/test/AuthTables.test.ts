@@ -49,7 +49,7 @@ const introspected = (schema: Record<string, unknown>): ReadonlyArray<Introspect
       is(table, Table)
         ? O.some({
             name,
-            columns: A.map(R.toEntries(getTableColumns(table)), ([key, column]) => ({
+            columns: R.collect(getTableColumns(table), (key, column) => ({
               name: key,
               nullable: !column.notNull,
               hasDefault: column.hasDefault || P.isNotUndefined(column.generated)
@@ -67,8 +67,13 @@ describe("Better Auth's schema diff over our tables", () => {
     expect(findings(authTables)).toEqual([])
   })
 
-  it("expects exactly the eight tables we declare for it", () => {
-    expect(A.sort(R.keys(getExpectedSchema(options)), Str.Order)).toEqual(A.sort(R.keys(authTables), Str.Order))
+  it("expects exactly the eight tables Better Auth declares before the operator activity", () => {
+    expect(A.sort(R.keys(getExpectedSchema(options)), Str.Order)).toEqual(
+      A.sort(
+        A.filter(R.keys(authTables), (name) => name !== "operatorActivity"),
+        Str.Order
+      )
+    )
   })
 
   it("names a missing table, a missing column and a required column it never writes", () => {
@@ -118,13 +123,29 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
       const files = yield* tableFiles
       expect(A.map(files, ({ file }) => file)).toEqual([
+        "AccessProjectionMarker.table.ts",
         "Account.table.ts",
         "Activity.table.ts",
+        "Apikey.table.ts",
+        "DeviceCode.table.ts",
         "Invitation.table.ts",
+        "Jwks.table.ts",
         "Member.table.ts",
+        "OauthAccessToken.table.ts",
+        "OauthClient.table.ts",
+        "OauthClientAssertion.table.ts",
+        "OauthClientResource.table.ts",
+        "OauthConsent.table.ts",
+        "OauthRefreshToken.table.ts",
+        "OauthResource.table.ts",
+        "OperatorActivity.table.ts",
         "Organization.table.ts",
+        "OrganizationRole.table.ts",
         "RateLimit.table.ts",
         "Session.table.ts",
+        "Subscription.table.ts",
+        "Team.table.ts",
+        "TeamMember.table.ts",
         "User.table.ts",
         "Verification.table.ts"
       ])
@@ -173,10 +194,12 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
 
   it("names every check as the driver reads a refused one back", () => {
     A.forEach([...R.values(authTables), activity], (table: SQLiteTable) => expect(misnamedChecks(table)).toEqual([]))
-    expect(A.map(getTableConfig(activity).checks, (check) => check.name)).toEqual(["activity_reference_trace"])
-    A.forEach(R.values(authTables), (table: SQLiteTable) => {
-      const { name, columns, checks } = getTableConfig(table)
-      expect(A.map(checks, (check) => check.name)).toEqual(A.map(columns, (column) => `${name}_${column.name}_encoded`))
-    })
+    const encoded = (table: SQLiteTable) => {
+      const { name, columns } = getTableConfig(table)
+      return A.map(columns, (column) => `${name}_${column.name}_encoded`)
+    }
+    const named = (table: SQLiteTable) => A.map(getTableConfig(table).checks, (check) => check.name)
+    expect(named(activity)).toEqual([...encoded(activity), "activity_reference_trace"])
+    A.forEach(R.values(authTables), (table: SQLiteTable) => expect(named(table)).toEqual(encoded(table)))
   })
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40380ecd98c91429b2e7cf2e6e9993d68fd55129e68cf9c91022982862f133fa",
+  "review_key": "similar-code:review:v1:54cc9e0c6f3614b24294950d12e10298f046640eb11d8aca4aea62e829225ac5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "needsLogMessage matches Effect log calls that need a message, while sendsTelemetry extends it with span, annotation, Layer and Logger calls; one is a subset used by the other."
+}

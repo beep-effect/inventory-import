@@ -1,0 +1,8 @@
+{
+  "packages/foundation/ui-system/data-table/src/Metadata.rules.ts": {
+    "produces `Present<Row[K]>` so each column has the type of its row's field": {
+      "count": 1,
+      "decision": "explorations/data-table/decisions/2026-12-05-metadatas-one-cast-is-a-named-exception.md"
+    }
+  }
+}

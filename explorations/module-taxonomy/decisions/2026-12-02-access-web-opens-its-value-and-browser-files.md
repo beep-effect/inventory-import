@@ -3,6 +3,8 @@ type: Decision
 title: "access-web opens its value and browser files"
 date: 2026-12-02
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Step 11 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md) splits `Session.atoms.ts` of `packages/access/web`

@@ -28,11 +28,16 @@ import { importUploadChunk } from "../ImportUploadChunk.table.ts"
 import { item } from "../Item.table.ts"
 import type { ImportStoreKit, Scope } from "./importKit.ts"
 import { OutcomeRead } from "./importRows.ts"
-import { StoredItemFromRow, itemSelection } from "./itemRow.ts"
+import { StoredItemFromRow } from "./itemRow.ts"
+import { itemSelection } from "./itemSelection.ts"
 import { piece } from "./pieces.ts"
 import { decodeStoredRows } from "./storage.ts"
 
-/** Every read the import store's parts and members share. */
+/**
+ * Every read the import store's parts and members share.
+ *
+ * @category constructors
+ */
 export const readsOf = (kit: ImportStoreKit) => {
   const { query, Scope, ChangeRow, BatchRow, DecisionJson, RowsJson } = kit
 
@@ -296,7 +301,8 @@ export const readsOf = (kit: ImportStoreKit) => {
             takeBackId: importBatch.takeBackId,
             removed: importBatch.removed,
             restored: importBatch.restored,
-            kept: importBatch.kept
+            kept: importBatch.kept,
+            takenBackLate: importBatch.takenBackLate
           })
           .from(importBatch)
           .where(and(eq(importBatch.organizationId, org), eq(importBatch.importId, id)))
@@ -352,5 +358,9 @@ export const readsOf = (kit: ImportStoreKit) => {
   }
 }
 
-/** What `readsOf` gives. */
+/**
+ * What `readsOf` gives.
+ *
+ * @category models
+ */
 export type ImportReads = ReturnType<typeof readsOf>

@@ -1,24 +1,24 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { vi } from "vitest"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import { jsonOf } from "./support/app.ts"
 
 // The breach check (Have I Been Pwned) is a setting, PWNED_PASSWORD_CHECK. Off, sign-up never calls the service. On
-// and unreachable, sign-up is refused: the check fails closed, as the README says. The real service is asked in
-// test/server/Pwned.live.test.ts. Better Auth runs here with this app's options on its in-memory adapter: the check
+// and unreachable, sign-up is refused. A separate live test contacts the breach service.
+// Better Auth runs here with the app's options on its in-memory adapter. The check
 // sits in its password hashing, before anything is stored, so the database does not change what is tested.
 
 /** A password that has been in breaches many times: what the check exists to refuse. */
@@ -33,7 +33,6 @@ const authWith = (pwnedPasswordCheck: boolean) =>
       mayCreateAccount: O.none(),
       passwordToVerify: O.none(),
       backgroundTasks: O.none(),
-      logContext: Context.empty(),
       database: memoryAdapter({
         user: [],
         session: [],
@@ -50,8 +49,6 @@ const authWith = (pwnedPasswordCheck: boolean) =>
     })
   )
 
-const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 /** A sign-up as the app's own page sends it. */
 const signUp: {
   (email: string): (auth: ReturnType<typeof authWith>) => Effect.Effect<Response>
@@ -59,7 +56,9 @@ const signUp: {
 } = dual(
   2,
   Effect.fnUntraced(function* (auth: ReturnType<typeof authWith>, email: string): Effect.fn.Return<Response, never> {
-    const body = yield* toJson({ name: "Someone", email, password: breached }).pipe(Effect.orDie)
+    const body = yield* UnknownValue.FromJson.encodeEffect({ name: "Someone", email, password: breached }).pipe(
+      Effect.orDie
+    )
     return yield* Effect.promise(() =>
       auth.handler(
         new Request("http://localhost/api/auth/sign-up/email", {

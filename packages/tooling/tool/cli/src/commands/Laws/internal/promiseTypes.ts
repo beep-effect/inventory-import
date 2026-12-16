@@ -5,6 +5,8 @@
  * a function of ours that returns one (`export const ask = (input) => locks.request(…)`), one bound to a name, passed
  * on, or returned by an arrow's `void` body. This half finds each of them, by the type alone.
  *
+ * **Details**
+ *
  * What passes: a Promise a function returns into a slot whose own type asks for one, a callback whose contextual type
  * returns a Promise (`Effect.tryPromise({ try: () => fetch(…) })`, `Effect.promise(() => …)`, `React.lazy(() =>
  * import(…))`, Better Auth's hooks, a test of vitest's). Such a slot's type says Promise, which only a library, an
@@ -27,7 +29,9 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -47,26 +51,39 @@ import {
   isReturnStatement
 } from "typescript/unstable/ast/is"
 import type { Checker, Project, Type } from "typescript/unstable/async"
-import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
+import { SignatureKind, TypeFlags } from "typescript/unstable/async"
 
-import { RepoError } from "../../../Cli.errors.ts"
+import type { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
+import { ask, failedTo, openChecker } from "./checkerApi.ts"
 
-/** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */
+/**
+ * One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code.
+ *
+ * @category models
+ */
 export interface CheckedPlace {
   readonly file: string
   readonly line: number
   readonly code: string
 }
 
-/** A file the checker could not read, and why. */
+/**
+ * A file the checker could not read, and why.
+ *
+ * @category models
+ */
 export interface CheckedUnread {
   readonly file: string
   readonly why: string
 }
 
-/** What the checker read: each place, and each file it could not read. */
+/**
+ * What the checker read: each place, and each file it could not read.
+ *
+ * @category models
+ */
 export interface CheckedRead {
   readonly places: ReadonlyArray<CheckedPlace>
   readonly unread: ReadonlyArray<CheckedUnread>
@@ -89,14 +106,6 @@ declare namespace TupleTypeUnsupported {
     readonly _tag: "TupleTypeUnsupported"
   }
 }
-
-/** A failure of the checker's API as a `RepoError` that names what was asked. */
-const failedTo = ({ what, cause }: { readonly what: string; readonly cause: unknown }): RepoError =>
-  RepoError.make({ path: "typescript", message: `TypeScript's checker could not ${what}: ${Formatter.format(cause)}` })
-
-/** One call of the checker's API, its failure a `RepoError` that names what was asked. */
-const ask = <A>(input: { readonly what: string; readonly call: Asked<A> }): Effect.Effect<A, RepoError> =>
-  Effect.tryPromise({ try: input.call, catch: (cause) => failedTo({ what: input.what, cause }) })
 
 /**
  * One call of the checker's API about a type that may be a tuple: TypeScript 7.0's failure on one, told by its words,
@@ -172,10 +181,10 @@ const promiseType = Effect.fnUntraced(function* (input: {
     if (O.isNone(members)) return false
     const kept = A.filter(members.value, (member) => (member.flags & nullish) === 0)
     if (A.isReadonlyArrayEmpty(kept)) return false
-    for (const member of kept) {
-      if (!(yield* isPromise({ reading: input.reading, type: O.some(member) }))) return false
-    }
-    return true
+    const other = yield* Effect.findFirst(kept, (member) =>
+      Effect.map(isPromise({ reading: input.reading, type: O.some(member) }), (promised) => !promised)
+    )
+    return O.isNone(other)
   }
   const symbol = yield* ask({ what: "name a type", call: () => type.getSymbol() })
   return O.exists(O.fromUndefinedOr(symbol), (named) => named.name === "Promise" || named.name === "PromiseLike")
@@ -219,7 +228,7 @@ const isCalled = (node: Node): boolean =>
 
 /** Whether a node is a type written out: nothing in it is a value. */
 const isTypeNode = (node: Node): boolean =>
-  node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode
+  Num.between(node.kind, { minimum: SyntaxKind.FirstTypeNode, maximum: SyntaxKind.LastTypeNode })
 
 /** Whether a node is a name, not a value: a declaration's name, or a name after a dot (its access is asked). */
 const isBareName = (node: Node): boolean =>
@@ -230,17 +239,37 @@ const isBareName = (node: Node): boolean =>
 const isAsked = (node: Node): boolean =>
   isExpression(node) && !isBareName(node) && !isCalled(node) && !A.contains(neverPromises, node.kind)
 
-/** The nodes asked about: every expression but a name after a dot (its access is asked), and those `neverPromises` holds. */
+/** Adapt the compiler's synchronous child callbacks to one iterator, reusing its arrays of siblings. */
+const childNodes = (node: Node): Iterator<Node> => {
+  const children: Array<Iterable<Node>> = []
+  node.forEachChild(
+    (child) => {
+      children.push([child])
+    },
+    (siblings) => {
+      children.push(siblings)
+    }
+  )
+  return Iterable.flatten(children)[Symbol.iterator]()
+}
+
+/** The nodes asked about, in compiler preorder with type-only subtrees skipped. */
 const askedNodes = (file: SourceFile): ReadonlyArray<Node> => {
-  const found: Array<Node> = []
-  const visit = (node: Node): undefined => {
-    if (isTypeNode(node)) return undefined
-    if (isAsked(node)) found.push(node)
-    node.forEachChild(visit)
-    return undefined
+  function* expressions(): IterableIterator<Node> {
+    const stack = [childNodes(file)]
+    while (A.isArrayNonEmpty(stack)) {
+      const next = A.lastNonEmpty(stack).next()
+      if (next.done === true) {
+        stack.pop()
+        continue
+      }
+      const node = next.value
+      if (isTypeNode(node)) continue
+      yield node
+      stack.push(childNodes(node))
+    }
   }
-  file.forEachChild(visit)
-  return found
+  return A.fromIterable(Iterable.filter(expressions(), isAsked))
 }
 
 /** The types of `nodes`, in order; a node TypeScript 7.0 fails on as a tuple is none, found by halving the batch. */
@@ -312,10 +341,10 @@ const slotAsks = Effect.fnUntraced(function* (input: {
       ),
     { concurrency: 1 }
   )
-  for (const returned of A.flatten(returns)) {
-    if (yield* isPromise({ reading: input.reading, type: O.fromUndefinedOr(returned) })) return true
-  }
-  return false
+  const promised = yield* Effect.findFirst(A.flatten(returns), (returned) =>
+    isPromise({ reading: input.reading, type: O.fromUndefinedOr(returned) })
+  )
+  return O.isSome(promised)
 })
 
 /** The line of a place in a file, from 1. */
@@ -365,32 +394,21 @@ const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
   input: CheckerInput
 ): Effect.fn.Return<CheckedRead, RepoError, Scope.Scope> {
   const path = (file: string) => `${input.root}/${file}`
-  const api = yield* Effect.acquireRelease(
-    Effect.try({
-      try: () => new API({ cwd: input.root }),
-      catch: (cause) =>
-        RepoError.make({
-          path: "typescript",
-          message: `TypeScript's checker could not start: ${Formatter.format(cause)}`
-        })
-    }),
-    (opened) =>
-      Effect.ignore(ask({ what: "stop", call: () => opened.close() }), {
-        log: "Debug",
-        message: "TypeScript's checker did not stop cleanly; everything it read is already said"
-      })
-  )
+  const api = yield* openChecker(input.root)
   const snapshot = yield* ask({
     what: "open the files",
     call: () => api.updateSnapshot({ openFiles: A.map(input.files, path) })
   })
-  const readings = MutableHashMap.empty<string, Reading>()
+  const readings = MutableHashMap.empty<Project["id"], Reading>()
   const readingOf = (project: Project): Reading =>
-    O.getOrElse(MutableHashMap.get(readings, project.id), () => {
-      const made: Reading = { checker: project.checker, told: MutableHashMap.empty() }
-      MutableHashMap.set(readings, project.id, made)
-      return made
-    })
+    readings.pipe(
+      MutableHashMap.get(project.id),
+      O.getOrElse(() => {
+        const made: Reading = { checker: project.checker, told: MutableHashMap.empty() }
+        MutableHashMap.set(readings, project.id, made)
+        return made
+      })
+    )
   const read = yield* Effect.forEach(
     input.files,
     Effect.fnUntraced(
@@ -422,7 +440,11 @@ const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
 /** A compiler retains every project graph it opens until it closes. Bound that working set on small workers. */
 const filesPerCompiler = 128
 
-/** Reads every file in its own project, releasing the compiler's project graphs between batches. */
+/**
+ * Reads every file in its own project, releasing the compiler's project graphs between batches.
+ *
+ * @category programs
+ */
 export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (
   input: CheckerInput
 ): Effect.fn.Return<CheckedRead, RepoError> {

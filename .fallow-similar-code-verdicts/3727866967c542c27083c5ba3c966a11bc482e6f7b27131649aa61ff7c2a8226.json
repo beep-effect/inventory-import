@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3727866967c542c27083c5ba3c966a11bc482e6f7b27131649aa61ff7c2a8226",
+  "review_key": "similar-code:review:v1:cc4899b5d0145d83bd676864c0ceff98a3df65c27deab017d8f5477f6d2545ad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryStreamOp pages the query it was given. entityQueryStreamOp pages SELECT * FROM its entity, or a custom query when one was passed. Both use paginateQuery; the query on each page is not the same."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:939659a2a9881689dc3e03c2ab800fe967bfb992e46b6656522815c44536ba45",
+  "review_key": "similar-code:review:v1:c583b80afd0fafb421c66d3f13078be53c27f083024a4a08aa37e730648d873f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "partitionTaskReached determines whether any task target in a partition (setting kinds, setting touches via selectionHitsTouchForTask, package scripts, or extra targets) is reached by changed files; selectionHitsTouchForTask is the narrower helper it calls to check only SettingTouch entries against a partition's PackageSelection."
+}

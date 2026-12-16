@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b702fcecdaacff8380d9bef8a78b3dcb317a95f1dd3877c16d46ba6c8619abdc",
+  "review_key": "similar-code:review:v1:c4a9421853870aa6526a4c942db0d0a66fedb72d3401945777adbf06c24c4dbc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "cellPairOf in vendored data-grid-cell.tsx and cellPairOf in vendored data-grid-data-cell.tsx split the same length-prefixed cell key into row and column ids; module-private in two vendored files, kept as shipped."
+}

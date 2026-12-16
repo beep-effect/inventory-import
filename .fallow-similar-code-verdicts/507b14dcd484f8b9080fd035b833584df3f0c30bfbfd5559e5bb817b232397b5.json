@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:507b14dcd484f8b9080fd035b833584df3f0c30bfbfd5559e5bb817b232397b5",
+  "review_key": "similar-code:review:v1:c0a930e63d9641a68fec575ec3e079e4837cf474eda1091fe6695fd45f8a9fe6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityWriteOp writes an entity's body through invokeEntity. entityReadOp reads one entity by id through the same method and sends no body. A write and a read."
+}

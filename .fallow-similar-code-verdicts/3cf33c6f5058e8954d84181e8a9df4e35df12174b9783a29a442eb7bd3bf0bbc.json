@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3cf33c6f5058e8954d84181e8a9df4e35df12174b9783a29a442eb7bd3bf0bbc",
+  "review_key": "similar-code:review:v1:9b7d9cf0888be938ae83962de337cccc878403b5d4ad5e6f3cec6bc13730de1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderIndicator and SliderValue are two parts of slider.tsx: SliderIndicator renders <SliderIndicatorPart> with \"rounded-full bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full\"; SliderValue renders <SliderValuePart> with \"text-sm text-muted-foreground tabular-nums\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

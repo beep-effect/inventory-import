@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee4d78c81369ad3dea7ba7f61c172fa7974154dbc24fcd7da94edd09ba4b3171",
+  "review_key": "similar-code:review:v1:cc116aa4b557ee8a66a5b17cf6f3c30b920c0c95f8330aad01f7ede25b2cbc34",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode parsedComment reads a parser comment into {block, value, start} with a boolean block flag, while idiomsCode asComment keeps the raw type string; each feeds its own law's comment model."
+}

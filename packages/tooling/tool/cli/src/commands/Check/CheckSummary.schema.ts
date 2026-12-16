@@ -1,12 +1,7 @@
 /**
- * What a failing `bun run check` ends with: one summary, read from turbo's own record of the run, that names every
- * task that failed and the lines of its log that say what to fix, so nobody scrolls back through a hundred tasks.
- *
- * The summary reads turbo's run summary (`turbo run ... --summarize` writes `.turbo/runs/<id>.json`) and each failed
- * task's log, the file turbo names in that summary. It changes no law: every task, a law of this CLI or not (the
- * type-check, oxlint, Vitest, a Python check), is read the same way. Measured on 2026-11-26
- * (`goals/focus-and-friction/PLAN.md`, step 5): without `--continue` turbo stopped at the first failure and a second
- * broken law was never reported, so the check runs with it, and this summary is only as complete as that run.
+ * Extracts the failed tasks and actionable log lines from a Turbo run. Each task's log path comes from the
+ * run summary, whether the task ran a law, type checker, linter or test suite. Running with `--continue`
+ * lets independent tasks finish so the report can include more than the first failure.
  *
  * @packageDocumentation
  */
@@ -15,12 +10,19 @@ import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * How one task of a turbo run ended
+ *
+ * **Details**
+ *
  * One task's execution as turbo records it. Turbo may omit a cancelled or never-started task entirely. A row without execution is tolerated as unattempted.
  *
- * @category schemas
+ * @category models
  */
 export class TurboExecution extends S.Class<TurboExecution, { readonly brand: unique symbol }>($I.id("TurboExecution"))(
   {
@@ -35,8 +37,12 @@ export class TurboExecution extends S.Class<TurboExecution, { readonly brand: un
   },
   { description: "How one task of a turbo run ended" }
 ) {}
-/** `TurboExecution` on the wire. */
 export declare namespace TurboExecution {
+  /**
+   * `TurboExecution` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly exitCode: number | null
     readonly error?: string
@@ -44,9 +50,13 @@ export declare namespace TurboExecution {
 }
 
 /**
+ * One task of a turbo run: its id, its folder, its log and how it ended
+ *
+ * **Details**
+ *
  * One task of a turbo run, with only the fields the summary reads. Turbo writes many more; they are ignored.
  *
- * @category schemas
+ * @category models
  */
 export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbol }>($I.id("SummaryTurboTask"))(
   {
@@ -67,8 +77,12 @@ export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbo
   },
   { description: "One task of a turbo run: its id, its folder, its log and how it ended" }
 ) {}
-/** `TurboTask` on the wire. */
 export declare namespace TurboTask {
+  /**
+   * `TurboTask` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly taskId: string
     readonly directory: string
@@ -78,9 +92,13 @@ export declare namespace TurboTask {
 }
 
 /**
+ * How a turbo run ended, counted
+ *
+ * **Details**
+ *
  * The run as a whole.
  *
- * @category schemas
+ * @category models
  */
 export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly brand: unique symbol }>(
   $I.id("TurboRunExecution")
@@ -98,8 +116,12 @@ export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly bra
   },
   { description: "How a turbo run ended, counted" }
 ) {}
-/** `TurboRunExecution` on the wire. */
 export declare namespace TurboRunExecution {
+  /**
+   * `TurboRunExecution` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly exitCode: number
     readonly attempted: number
@@ -109,9 +131,13 @@ export declare namespace TurboRunExecution {
 }
 
 /**
- * Turbo's run summary (`.turbo/runs/<id>.json`), decoded to what the summary needs.
+ * Turbo's record of one run, as `--summarize` writes it
  *
- * @category schemas
+ * **Details**
+ *
+ * Reads the task results and log locations from the summary Turbo writes for one run.
+ *
+ * @category models
  */
 export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol }>($I.id("TurboRun"))(
   {
@@ -119,9 +145,19 @@ export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol 
     tasks: S.Array(TurboTask).pipe(S.annotateKey({ description: "Every task of the run" }))
   },
   { description: "Turbo's record of one run, as `--summarize` writes it" }
-) {}
-/** `TurboRun` on the wire. */
+) {
+  static readonly FromJson = S.fromJsonString(TurboRun).pipe(
+    withStatics((codec) => ({
+      encodeResult: S.encodeResult(codec)
+    }))
+  )
+}
 export declare namespace TurboRun {
+  /**
+   * `TurboRun` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly execution: TurboRunExecution.Encoded
     readonly tasks: ReadonlyArray<TurboTask.Encoded>
@@ -129,11 +165,14 @@ export declare namespace TurboRun {
 }
 
 /**
- * One line of a failed task's log that tells a person what to fix, with the file and line it names when it names
- * one. The file is relative to the repository's root, so a package's own path (`src/x.ts(17,14)`) is given its
- * folder.
+ * A line of a failed task's log that says what to fix
  *
- * @category schemas
+ * **Details**
+ *
+ * One line of a failed task's log that tells a person what to fix, with the file and line it names when it names
+ * one. Package-relative diagnostics gain their workspace prefix so the file can be opened from the repository root.
+ *
+ * @category models
  */
 export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>($I.id("FixLine"))(
   {
@@ -145,8 +184,12 @@ export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>
   },
   { description: "A line of a failed task's log that says what to fix" }
 ) {}
-/** `FixLine` on the wire. */
 export declare namespace FixLine {
+  /**
+   * `FixLine` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file?: string
     readonly line?: number
@@ -155,14 +198,18 @@ export declare namespace FixLine {
 }
 
 /**
+ * What the summary of a check finds: no run to read, a failed task with what to fix, or the count
+ *
+ * **Details**
+ *
  * What the summary finds.
  *
- * - `NoRun`: there is no run summary to read (turbo was not run with `--summarize`, or `.turbo/runs` is empty).
+ * - `NoRun`: there is no run summary to read (turbo was not run with `--summarize`, or the summary directory is empty).
  * - `TaskFailed`: one failed task, its log, and the lines of that log that say what to fix. When no line of the log
  *   matches what a finding looks like, the log's last lines stand in, so a failed task is never shown empty.
  * - `Counted`: how many tasks ran and how many failed: the summary's last line.
  *
- * @category schemas
+ * @category models
  */
 export const CheckFinding = S.TaggedUnion({
   NoRun: {
@@ -186,23 +233,47 @@ export const CheckFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `CheckFinding`.
- *
- * @category models
- */
 export type CheckFinding = typeof CheckFinding.Type
-/** `CheckFinding` on the wire. */
 export declare namespace CheckFinding {
+  /**
+   * Narrows `CheckFinding` to records whose `_tag` is `"NoRun"`. Read the decoded payload from `runs`.
+   *
+   * @category models
+   */
   export type NoRun = Extract<CheckFinding, { readonly _tag: "NoRun" }>
+  /**
+   * The wire representation of the `NoRun` case of `CheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoRun {
+    /**
+     * The `NoRun` case of `CheckFinding` in its serialized form, with `runs`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoRun"
       readonly runs: string
     }
   }
+  /**
+   * Narrows `CheckFinding` to records whose `_tag` is `"TaskFailed"`.
+   *
+   * @category models
+   */
   export type TaskFailed = Extract<CheckFinding, { readonly _tag: "TaskFailed" }>
+  /**
+   * The wire representation of the `TaskFailed` case of `CheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TaskFailed {
+    /**
+     * The `TaskFailed` case of `CheckFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TaskFailed"
       readonly task: string
@@ -213,18 +284,46 @@ export declare namespace CheckFinding {
       readonly shown: number
     }
   }
+  /**
+   * Narrows `CheckFinding` to records whose `_tag` is `"Counted"`.
+   *
+   * @category models
+   */
   export type Counted = Extract<CheckFinding, { readonly _tag: "Counted" }>
+  /**
+   * The wire representation of the `Counted` case of `CheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` case of `CheckFinding` in its serialized form, with `attempted`, `failed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly attempted: number
       readonly failed: number
     }
   }
+  /**
+   * The encoded form accepted by the `CheckFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = NoRun.Encoded | TaskFailed.Encoded | Counted.Encoded
 }
 
-/** Carries turbo's exit code through the CLI runtime without printing a second error. */
+/**
+ * Turbo failed; preserve its exit code
+ *
+ * **Details**
+ *
+ * Carries turbo's exit code through the CLI runtime without printing a second error.
+ *
+ * @category errors
+ */
 export class CheckRunFailed extends S.TaggedError<CheckRunFailed, { readonly brand: unique symbol }>(
   $I.id("CheckRunFailed")
 )(
@@ -233,24 +332,46 @@ export class CheckRunFailed extends S.TaggedError<CheckRunFailed, { readonly bra
   { description: "Turbo failed; preserve its exit code" }
 ) {
   override readonly [Runtime.errorExitCode] = this.code
+
+  static readonly is = S.is(CheckRunFailed)
 }
-/** `CheckRunFailed` on the wire. */
 export declare namespace CheckRunFailed {
+  /**
+   * `CheckRunFailed` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CheckRunFailed"
     readonly code: number
   }
 }
 
-/** One task output line from turbo's structured log, including tasks whose cache is disabled. */
+/**
+ * A task's output line in turbo's structured log
+ *
+ * **Details**
+ *
+ * One task output line from turbo's structured log, including tasks whose cache is disabled.
+ *
+ * @category models
+ */
 export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: unique symbol }>()(
   S.Struct({
     source: S.String.pipe(S.annotateKey({ description: "Turbo task id, or turbo for the runner's own output" })),
     text: S.String.pipe(S.annotateKey({ description: "One output line, without a task prefix" }))
   }).pipe($I.annotate("TurboLogLine", { description: "A task's output line in turbo's structured log" }))
-) {}
-/** `TurboLogLine` on the wire. */
+) {
+  static readonly is = S.is(TurboLogLine)
+
+  static readonly Collection = jsonCollection(TurboLogLine)
+}
 export declare namespace TurboLogLine {
+  /**
+   * `TurboLogLine` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: string
     readonly text: string

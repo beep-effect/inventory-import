@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:287981a65c37ac972a8d7610f9307cbc20a67053e11dc2edc89a1e8740595daf",
+  "review_key": "similar-code:review:v1:4816ad801d65da554c4224543cde888ecd69449989d7d8f34509d6a5b0e36d44",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "expectRewritten asserts that the test-asserts fix rewrites a source to its expected text and the law refuses nothing after. expectLeft asserts that the fix leaves a source unchanged with a given count still refused. Opposite cases of one fix."
+}

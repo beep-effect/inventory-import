@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:988d54d1632a3f2de7c5b7cf9f6a03523e98072a92f3263a7693c05cacf0e9e2",
+  "review_key": "similar-code:review:v1:641fe1646b04fe840cc610acbade7cae2b6f40adb220cfd53532dbbeca31f47c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PaginationLast and PaginationFirst are two parts of pagination.tsx: PaginationLast renders <PaginationLastPart>; PaginationFirst renders <PaginationFirstPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

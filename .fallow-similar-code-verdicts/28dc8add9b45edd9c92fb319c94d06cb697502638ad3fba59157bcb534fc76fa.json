@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28dc8add9b45edd9c92fb319c94d06cb697502638ad3fba59157bcb534fc76fa",
+  "review_key": "similar-code:review:v1:7bd601ce62603dd85a76894484dd4a24b95b5002ed46e1e908bdcb7ec36ff9fd",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectionShell copies a collection's style and every comment field when YamlFormat rebuilds it, while uncommentedFields copies scalars' and collections' tag, anchor and span without comments for the stringifier."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36a7d1b4ad99b6ffd1240f1c1da9fe4938a574bb54175e4ecc6599315f502f73",
+  "review_key": "similar-code:review:v1:c1849ded04d3c13d3b78fba37889bbe8c758cbf8d6219014f3c70682f382cddb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "craftPdf writes a whole PDF with a classic cross-reference table over its objects; appendIncrementalUpdate appends one redefined object and a /Prev-linked update table to an existing file. Building a file versus updating one."
+}

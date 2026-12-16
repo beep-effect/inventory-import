@@ -1,12 +1,12 @@
 /**
- * Every row schema of the import's store generates only rows it accepts (docs/standards/schema-first.md, SF-7): what a
- * property draws from one of them is a row the store could be handed. The staged file's head is kept as the
- * contract's `StagedHeadJson` writes it, and the text it writes reads back as the same head.
+ * Checks that each import row schema accepts the rows it generates and that a staged file's head
+ * round-trips through the contract's `StagedHeadJson` encoding.
  *
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -15,7 +15,6 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 
 import {
-  AbandonedBefore,
   ItemInsert,
   ItemsPiece,
   OutcomeInsert,
@@ -37,7 +36,7 @@ const generatesOnlyValid: {
     name,
     [Arbitrary.schema(schema)],
     ([value]) => {
-      expect(S.is(schema)(value)).toBe(true)
+      assertTrue(S.is(schema)(value))
     },
     runs
   )
@@ -45,7 +44,6 @@ const generatesOnlyValid: {
 
 describe("every row schema generates only valid values", () => {
   generatesOnlyValid(UploadInsert, "UploadInsert")
-  generatesOnlyValid(AbandonedBefore, "AbandonedBefore")
   generatesOnlyValid(RowNumber, "RowNumber")
   generatesOnlyValid(Part, "Part")
   generatesOnlyValid(OutcomeReason, "OutcomeReason")

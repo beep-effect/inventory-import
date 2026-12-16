@@ -14,6 +14,8 @@ import * as Path from "effect/Path"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { CommandFailed } from "../../Cli.errors.ts"
 import { catalogFailure } from "./Catalog.task.ts"
 
@@ -46,7 +48,7 @@ const checkSource = Effect.fn("I18n.checkPublicationSource")(function* ({
   const fs = yield* FileSystem.FileSystem
   const changed = sourceChanged(source.path)
   const info = yield* fs.lstat(at).pipe(Effect.mapError(() => changed))
-  if (info.type !== "File") return yield* changed
+  if (!FileType.is.File(info.type)) return yield* changed
   const bytes = yield* fs.readFile(at).pipe(Effect.mapError(() => changed))
   if (!Eq.equals(bytes, encoder.encode(source.original))) return yield* changed
   return info
@@ -158,15 +160,18 @@ export const publishTranslations = Effect.fn("I18n.publishTranslations")(functio
     discard: true
   }).pipe(
     Effect.onExit((exit) =>
-      Effect.flatMap(Ref.get(published), (files) => {
-        if (A.isReadonlyArrayEmpty(files)) return Effect.void
-        const finished = Exit.isSuccess(exit)
-        const heading = finished
-          ? "Original catalogs retained. Reconcile any edits before removing their recovery directories."
-          : "Translation publication stopped after installing these complete files. Their originals were retained."
-        const receipt = A.join([heading, ...A.map(files, (file) => `${file.path}: ${file.original}`)], "\n")
-        return finished ? Console.log(receipt) : Console.error(receipt)
-      })
+      published.pipe(
+        Ref.get,
+        Effect.flatMap((files) => {
+          if (A.isReadonlyArrayEmpty(files)) return Effect.void
+          const finished = Exit.isSuccess(exit)
+          const heading = finished
+            ? "Original catalogs retained. Reconcile any edits before removing their recovery directories."
+            : "Translation publication stopped after installing these complete files. Their originals were retained."
+          const receipt = A.join([heading, ...A.map(files, (file) => `${file.path}: ${file.original}`)], "\n")
+          return finished ? Console.log(receipt) : Console.error(receipt)
+        })
+      )
     )
   )
 })

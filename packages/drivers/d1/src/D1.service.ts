@@ -4,6 +4,8 @@
  * Schema's JSON; the rows it answers are decoded by a result Schema, and a write without RETURNING must answer none
  * (`NoRows`). D1 has no interactive transactions, so writes that must land together are one atomic batch.
  *
+ * **Details**
+ *
  * The rule not to break: a service never runs a `sql` statement on its own. A read goes through `SqlSchema`
  * (`findAll`, `findOneOption`) on the `SqlClient` this layer provides; a write, or any statement of a batch, through
  * `D1.statement`, run with `run` or `batch`.
@@ -26,30 +28,30 @@ import * as Span from "@beep/observability/Span"
 
 import { D1BatchMismatch, D1CheckRefused, D1Error } from "./D1.errors.ts"
 import { $I } from "./internal/identity.ts"
+import { pendingStatement } from "./internal/pending.ts"
 
 /**
+ * No rows: what a write without RETURNING answers
+ *
+ * **Details**
+ *
  * What a write without RETURNING answers: no rows. Decoding a write's answer through it turns "this statement was
  * expected to return nothing" from a comment into a check.
  *
- * @category schemas
+ * @category models
  */
 export const NoRows = S.Tuple([]).pipe(
   $I.annotate("NoRows", { description: "No rows: what a write without RETURNING answers" })
 )
 
-/**
- * The decoded value of `NoRows`: an empty list.
- *
- * @category models
- */
 export type NoRows = typeof NoRows.Type
 
-/**
- * `NoRows` on the wire.
- *
- * @category models
- */
 export declare namespace NoRows {
+  /**
+   * The empty result expected from a write without RETURNING.
+   *
+   * @category models
+   */
   export type Encoded = readonly []
 }
 
@@ -109,7 +111,7 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   const built = yield* Effect.forEach(
     queries,
     (query, index) =>
-      query.pipe(Effect.mapError((error) => (S.is(D1Error)(error) ? D1Error.atStatement(index)(error) : error))),
+      query.pipe(Effect.mapError((error) => (D1Error.is(error) ? D1Error.atStatement(index)(error) : error))),
     { concurrency: 1 }
   )
   const results = yield* client
@@ -168,13 +170,31 @@ export interface D1Shape {
  * D1 through Effect SQL: one statement on its own (`run`), or several as one atomic batch (`batch`), each encoded and
  * decoded by its own Schemas.
  *
- * **Example** (A guarded write and its audit line, together)
+ * **Example** (Committing two writes in one batch)
  *
- * ```ts broken
- * import { D1 } from "@beep/d1/D1"
+ * ```ts
+ * import * as SqlSchema from "effect/sql/SqlSchema"
+ * import * as A from "effect/Array"
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as SqlClient from "effect/sql/SqlClient"
+ * import { D1, NoRows } from "@beep/d1/D1"
+ * import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
  *
- * const d1 = yield* D1
- * const [removed] = yield* d1.batch([remove({ org, id }), auditLine({ org, id })])
+ * const migrations = new URL("./test/fixtures/note migrations/", import.meta.resolve("@beep/d1/package.json"))
+ * const database = D1Test.layer(D1TestOptions.make({ migrations }))
+ * const write = Effect.gen(function* () {
+ *   const sql = yield* SqlClient.SqlClient
+ *   const d1 = yield* D1
+ *   const insert = D1.statement({
+ *     Request: S.String, Result: NoRows,
+ *     execute: (id) => sql`INSERT INTO note (id, body) VALUES (${id}, 'saved')`
+ *   })
+ *   yield* d1.batch([insert("one"), insert("two")])
+ *   return yield* SqlSchema.findAll({ Request: S.Void, Result: S.Struct({ id: S.String }), execute: () => sql`SELECT id FROM note ORDER BY id` })(undefined)
+ * })
+ * const saved = await Effect.runPromise(write.pipe(Effect.provide(database)))
+ * A.map(saved, (row) => row.id) // => ["one", "two"]
  * ```
  *
  * @category services
@@ -190,16 +210,10 @@ export class D1 extends Context.Service<D1, D1Shape>()($I.id("D1")) {
     readonly Result: Res
     readonly execute: (request: Req["Encoded"]) => Statement.Statement<unknown>
   }) =>
-    Effect.fnUntraced(function* (
-      request: Req["Type"]
-    ): Effect.fn.Return<D1Query<Res["Type"]>, D1Error, Req["EncodingServices"] | Res["DecodingServices"]> {
-      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("Encode", 0)))
-      const services = yield* Effect.context<Res["DecodingServices"]>()
-      const decode = S.decodeUnknownEffect(options.Result)
-      return {
-        statement: options.execute(encoded),
-        decode: (rows: ReadonlyArray<unknown>) => decode(rows).pipe(Effect.provideContext(services))
-      }
+    pendingStatement({
+      Request: options.Request,
+      Result: options.Result,
+      prepare: (encoded) => Effect.sync(() => options.execute(encoded))
     })
 
   /** `D1` over an already provided `D1Client`. */

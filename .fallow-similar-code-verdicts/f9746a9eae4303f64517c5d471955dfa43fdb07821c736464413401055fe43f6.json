@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9746a9eae4303f64517c5d471955dfa43fdb07821c736464413401055fe43f6",
+  "review_key": "similar-code:review:v1:41fecb03a3e5b9a564faa1382fa80673259085b21264179e951a37e2df9a81d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review HeldFile.test held makes a ReviewRow with a unit problem and given cells; catalog-web reviewHonesty.test unknownItem makes a row with an unknown-item problem worded from its line."
+}

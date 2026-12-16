@@ -62,10 +62,12 @@ class PendingFailure extends S.TaggedError<PendingFailure, { readonly brand: uni
   "PendingFailure",
   {},
   { description: "A failure from a caller's pending query" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 it.prop("PendingFailure generates only valid values", [Arbitrary.schema(PendingFailure)], ([failure]) => {
-  expect(S.is(PendingFailure)(failure)).toBe(true)
+  expect(PendingFailure.is(failure)).toBe(true)
 })
 
 interface ResultLabelShape {
@@ -117,7 +119,7 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
       const onError = vi.fn<(error: D1Error) => void>()
       const invalid = statement("").pipe(Effect.tapError((error) => Effect.sync(() => onError(error))))
       const error = yield* d1.batch([first, ...A.replicate(valid, 9_999), invalid]).pipe(Effect.flip)
-      expect(S.is(D1Error)(error)).toBe(true)
+      expect(D1Error.is(error)).toBe(true)
       expect(error).toMatchObject({ stage: "Encode", statement: 10_000 })
       const observed = onError.mock.lastCall
       assertDefined(observed)
@@ -174,11 +176,10 @@ it.effect(
   "defaults omitted seeds during construction and decoding and preserves the supplied order",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const seeds = [new URL("seeds/notes.sql", fixtures), new URL("seeds/after notes.sql", fixtures)]
-    const decode = S.decodeUnknownEffect(D1TestOptions)
     expect(D1TestOptions.make({ migrations }).seeds).toEqual([])
-    expect((yield* decode({ migrations })).seeds).toEqual([])
+    expect((yield* D1TestOptions.decodeUnknownEffect({ migrations })).seeds).toEqual([])
     expect(D1TestOptions.make({ migrations, seeds }).seeds).toEqual(seeds)
-    expect((yield* decode({ migrations, seeds })).seeds).toEqual(seeds)
+    expect((yield* D1TestOptions.decodeUnknownEffect({ migrations, seeds })).seeds).toEqual(seeds)
   })
 )
 
@@ -187,7 +188,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const cause = new Cause.UnknownError("fixture", "Fixture failed")
     const error = D1Error.atExecution(cause)
-    const encoded = yield* S.encodeEffect(D1Error)(error)
+    const encoded = yield* D1Error.encodeEffect(error)
     expect(error.cause).toBe(cause)
     expect(error.message).toBe("D1 statement 0 failed in SQL")
     expect(encoded.cause).toMatchObject({
@@ -234,7 +235,7 @@ it.effect(
       Layer.provide(Layer.succeedContext(Context.make(D1Binding, db)))
     )
     const error = yield* Layer.build(seed).pipe(Effect.scoped, Effect.flip)
-    expect(S.is(D1Error)(error)).toBe(true)
+    expect(D1Error.is(error)).toBe(true)
     expect(error).toMatchObject({ stage: "Execute", statement: 0, cause })
     expect(db.batch).not.toHaveBeenCalled()
   })
@@ -266,7 +267,7 @@ it.effect(
     vi.mocked(getPlatformProxy).mockRejectedValueOnce(cause)
     const database = D1Test.layer(D1TestOptions.make({ migrations }))
     const error = yield* Layer.build(database).pipe(Effect.scoped, Effect.flip)
-    expect(S.is(D1Error)(error)).toBe(true)
+    expect(D1Error.is(error)).toBe(true)
     expect(error).toMatchObject({ stage: "Execute", statement: 0, message: "D1 statement 0 failed in SQL" })
     expect(error.cause).toBe(cause)
   })
@@ -278,9 +279,8 @@ it.effect(
     const db = binding()
     const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
     vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
-    const fileSystem = Layer.effect(
-      FileSystem.FileSystem,
-      Effect.map(FileSystem.FileSystem, (fs) =>
+    const fileSystem = FileSystem.FileSystem.pipe(
+      Effect.map((fs) =>
         FileSystem.FileSystem.of({
           ...fs,
           readDirectory: constant(Effect.succeed(["0002_note_tag.sql", "README.txt", "0001_note.sql"])),
@@ -293,8 +293,10 @@ it.effect(
               : fs.readFileString(path, encoding)
           })
         })
-      )
-    ).pipe(Layer.provide(originalFileSystem))
+      ),
+      Layer.effect(FileSystem.FileSystem),
+      Layer.provide(originalFileSystem)
+    )
     nodeFileSystemLayer.mockReturnValueOnce(fileSystem)
     yield* Layer.build(D1Test.layer(D1TestOptions.make({ migrations }))).pipe(Effect.scoped)
     expect(db.prepare.mock.calls).toEqual([
@@ -316,17 +318,15 @@ it.effect(
       ["20260101000000_note/migration.sql", "0001_note.sql"]
     ] as const
     const ofFolder = (path: string) => A.findFirst(folders, ([folder]) => Str.endsWith(folder)(path))
-    const fileSystem = Layer.effect(
-      FileSystem.FileSystem,
-      Effect.map(FileSystem.FileSystem, (fs) =>
+    const fileSystem = FileSystem.FileSystem.pipe(
+      Effect.map((fs) =>
         FileSystem.FileSystem.of({
           ...fs,
           readDirectory: constant(
             Effect.succeed(["20260102000000_note_tag", "README.txt", "0003_stray.sql", "20260101000000_note", "notes"])
           ),
-          exists: Effect.fnUntraced(function* (path: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
-            return O.isSome(ofFolder(path))
-          }),
+          exists: (path: string): Effect.Effect<boolean, PlatformError.PlatformError> =>
+            ofFolder(path).pipe(O.isSome, Effect.succeed),
           readFileString: Effect.fnUntraced(function* (
             path: string,
             encoding?: string
@@ -337,8 +337,10 @@ it.effect(
             })
           })
         })
-      )
-    ).pipe(Layer.provide(originalFileSystem))
+      ),
+      Layer.effect(FileSystem.FileSystem),
+      Layer.provide(originalFileSystem)
+    )
     nodeFileSystemLayer.mockReturnValueOnce(fileSystem)
     yield* Layer.build(D1Test.layer(D1TestOptions.make({ migrations }))).pipe(Effect.scoped)
     expect(db.prepare.mock.calls).toEqual([
@@ -367,7 +369,7 @@ layer(NodePath.layer)((it) => {
         D1TestOptions.make({ migrations, seeds: [missing, new URL("seeds/notes.sql", fixtures)] })
       )
       const error = yield* Layer.build(layer).pipe(Effect.scoped, Effect.flip)
-      expect(S.is(D1Error)(error)).toBe(true)
+      expect(D1Error.is(error)).toBe(true)
       expect(error).toMatchObject({
         stage: "Execute",
         statement: 0,

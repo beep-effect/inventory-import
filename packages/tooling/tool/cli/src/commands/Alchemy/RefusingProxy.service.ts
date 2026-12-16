@@ -4,6 +4,8 @@
  * and any plain HTTP request with a 403, and remembers every host asked for. A tunnel ends when either side closes, or
  * when neither has sent anything for 300 seconds.
  *
+ * **Details**
+ *
  * Built on Effect's sockets (`@effect/platform-bun`'s socket server and TCP client), as `journey` probes a port.
  *
  * @packageDocumentation
@@ -12,6 +14,7 @@
 import * as BunSocket from "@effect/platform-bun/BunSocket"
 import * as BunSocketServer from "@effect/platform-bun/BunSocketServer"
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -27,19 +30,29 @@ import * as Str from "effect/String"
 import * as NetAddress from "effect/net/NetAddress"
 import type * as Socket from "effect/socket/Socket"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 import type { ProxyVerdict } from "./Alchemy.schema.ts"
 import { ProxyAsked } from "./Alchemy.schema.ts"
 import { registryHost } from "./AlchemyPin.rules.ts"
 
-/** A proxy that is listening: its port, and every request it was sent so far. */
+/**
+ * A proxy that is listening: its port, and every request it was sent so far.
+ *
+ * @category models
+ */
 export interface OpenProxy {
   readonly port: number
   readonly asked: Effect.Effect<ReadonlyArray<ProxyAsked>>
 }
 
-/** What the proxy does. */
+/**
+ * What the proxy does.
+ *
+ * @category services
+ */
 export interface RefusingProxyShape {
   /** A proxy listening until the scope closes. */
   readonly open: Effect.Effect<OpenProxy, RepoError, Scope.Scope>
@@ -51,15 +64,8 @@ const latin1 = new TextDecoder("latin1")
 const idle = Duration.seconds(300)
 
 /** Chunks of a socket as bytes, one array. */
-const joined = (chunks: ReadonlyArray<Uint8Array | string>): Uint8Array => {
-  const bytes = A.map(chunks, (chunk) => (typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk))
-  const whole = new Uint8Array(A.reduce(bytes, 0, (size, chunk) => size + chunk.length))
-  A.reduce(bytes, 0, (at, chunk) => {
-    whole.set(chunk, at)
-    return at + chunk.length
-  })
-  return whole
-}
+const joined = (chunks: ReadonlyArray<Uint8Array | string>): Uint8Array =>
+  Bytes.concat(A.map(chunks, (chunk) => (typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk)))
 
 /** A request's head read whole (up to its blank line), with what came after it; nothing when the client went away. */
 const headOf = Effect.fnUntraced(function* ({
@@ -91,8 +97,11 @@ const RegistryHost = S.String.check(
   S.makeFilter((host: string) => host === registryHost || Str.endsWith(`.${registryHost}`)(host), {
     expected: `${registryHost} or a host under it`
   })
+).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-const isRegistry = S.is(RegistryHost)
 
 /** A port as a request writes it: digits with an optional sign, spaces around them allowed, read as a whole number. */
 const PortText = S.String.check(S.isPattern(/^\s*[+-]?\d+\s*$/)).pipe(
@@ -102,7 +111,10 @@ const PortText = S.String.check(S.isPattern(/^\s*[+-]?\d+\s*$/)).pipe(
       decode: (text: string) => Number.parseInt(text, 10),
       encode: (port: number) => `${port}`
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -122,7 +134,7 @@ const requestOf = (head: string) => {
   const colon = Str.lastIndexOf(":")(target)
   return Request.cases.Connect.make({
     host: O.match(colon, { onNone: () => "", onSome: (at) => Str.slice(0, at)(target) }),
-    port: S.decodeOption(PortText)(Str.slice(O.match(colon, { onNone: () => 0, onSome: (at) => at + 1 }))(target))
+    port: PortText.decodeOption(Str.slice(O.match(colon, { onNone: () => 0, onSome: (at) => at + 1 }))(target))
   })
 }
 
@@ -162,7 +174,7 @@ export class RefusingProxy extends Context.Service<RefusingProxy, RefusingProxyS
             return yield* writer.write(refusal)
           }
           const { host } = asks
-          if (isRegistry(host)) {
+          if (RegistryHost.is(host)) {
             yield* remember("Refused", host)
             return yield* writer.write(refusal)
           }

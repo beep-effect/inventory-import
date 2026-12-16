@@ -1,34 +1,30 @@
 /**
- * Gates 1, 2 and 3 on the three generated files (report 14 sections 6.1 to 6.3).
+ * Checks the generated ontology, concept scheme and fixture graph against their committed representations.
  *
- * Gate 1: what the projector and the writer make now is, byte for byte, what is committed under `generated/`.
- * Gate 2: each committed text, read back with N3.js, holds exactly the triples the writer was given.
- * Gate 3: each committed text states only what its file may: its predicates, its types, the namespaces it may name,
- * and no blank node.
+ * **Details**
  *
- * Each gate has its planted mistake, and gates 2 and 3 the further negatives the report and SPEC name. The files
- * under `fixtures/negative/` are hand-written Turtle that exists to be refused here; nothing else reads them. A
- * refused IRI is named as a namespace of the registry followed by a local name, never as one text, so the source law
- * that scans code for forbidden constructs is silent on this file.
+ * The byte comparison catches writer changes. Parsing the output with N3.js checks that serialization preserves
+ * the projector’s triples. An independent gate checks the allowed predicates, types and namespaces and rejects
+ * blank nodes. Hand-written invalid Turtle fixtures exercise the rejection paths.
  *
- * The party slice's constructs (PLAN, step 2) are tried on an in-memory copy of the kernel's literal that holds each
- * of them (`support/constructs.ts`): what the projector writes for each, that the writer's text reads back, and what
- * gate 3 refuses. Since step 9 the kernel's module holds the constructs that step brings (category parents, the two
- * gist properties and their subPropertyOf links, boolean ranges), and the committed files carry them; the copy still
- * tries the ones the kernel lacks, such as the retirements and the planted attribute.
+ * The committed vocabulary covers category parents, gist properties and boolean ranges. An in-memory copy adds
+ * constructs absent from it, including retired terms, so these tests can exercise projection without changing the
+ * published vocabulary.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -36,6 +32,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -54,7 +51,9 @@ import subclass from "../fixtures/negative/gate3-subclass.ttl?raw"
 import restriction from "../fixtures/negative/gate3-type.ttl?raw"
 import committedGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import committedOwl from "../generated/inventory.owl.ttl?raw"
+import committedShapes from "../generated/inventory.shacl.ttl?raw"
 import committedSkos from "../generated/inventory.skos.ttl?raw"
+import { catalogShapes } from "../src/CatalogShapes.rules.ts"
 import type { FileKind } from "../src/Constructs.rules.ts"
 import {
   ConstructFinding,
@@ -89,7 +88,7 @@ const owlPath = "generated/inventory.owl.ttl"
 const skosPath = "generated/inventory.skos.ttl"
 const graphPath = "generated/fixtures/CQ-P06.graph.ttl"
 
-const committed: Readonly<Record<string, { readonly kind: FileKind; readonly text: string }>> = {
+const committed: R.ReadonlyRecord<string, { readonly kind: FileKind; readonly text: string }> = {
   [owlPath]: { kind: "Owl", text: committedOwl },
   [skosPath]: { kind: "Skos", text: committedSkos },
   [graphPath]: { kind: "Graph", text: committedGraph }
@@ -155,9 +154,10 @@ const recordingWrites = Layer.effectContext(
 
 layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => {
   it.effect(
-    "writes all three committed texts at the package destinations and reports their triple counts",
+    "writes all four committed texts at the package destinations and reports their triple counts",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
+      | Cause.NoSuchElementError
       | PlatformError.PlatformError
       | PlatformError.BadArgument
       | S.SchemaError
@@ -173,7 +173,10 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
       yield* write()
       const entries = R.toEntries(committed)
       const recorded = yield* Ref.get(writes)
-      expect(recorded).toStrictEqual(A.map(entries, ([destination, file]) => [path.join(root, destination), file.text]))
+      expect(recorded).toStrictEqual([
+        ...A.map(entries, ([destination, file]) => [path.join(root, destination), file.text]),
+        [path.join(root, "generated/inventory.shacl.ttl"), committedShapes]
+      ])
       const { vocabulary } = yield* threadContext
       const reported = yield* Effect.forEach(
         entries,
@@ -184,8 +187,12 @@ layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => 
           ),
         { concurrency: 1 }
       )
+      const projected = yield* catalogShapes
       const logs = yield* TestConsole.logLines
-      expect(A.drop(logs, start)).toStrictEqual(reported)
+      expect(A.drop(logs, start)).toStrictEqual([
+        ...reported,
+        `wrote packages/ontology/generated/inventory.shacl.ttl: ${projected.triples.length} triples`
+      ])
     })
   )
 })
@@ -231,7 +238,7 @@ describe("gate 1, byte-compare", () => {
       expect(planted).not.toBe(committedOwl)
       const difference = firstDifference(owl.text, planted)
       const line = A.findFirstIndex(Str.split("\n")(committedOwl), Str.includes('"Member"@en'))
-      expect(O.map(difference, (found) => found.line)).toStrictEqual(O.map(line, (index) => index + 1))
+      expect(O.map(difference, (found) => found.line)).toStrictEqual(O.map(line, Num.increment))
       const sentence = O.map(difference, (found) => differenceSentence(owl.path, found))
       expect(O.exists(sentence, Str.includes("bun run beep ontology write"))).toBe(true)
       expect(O.exists(sentence, Str.includes('"Members"@en'))).toBe(true)
@@ -243,16 +250,19 @@ describe("gate 1, byte-compare", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const context = yield* Effect.map(threadContext, ProjectContext.make)
       const { classes, datatypeProperties } = kernelVocabulary
-      const variant = yield* S.decodeEffect(Vocabulary, { onExcessProperty: "error", errors: "all" })({
-        ...kernelVocabulary,
-        classes: {
-          ...classes,
-          Grant: { ...classes.Grant, storesId: false },
-          Member: { ...classes.Member, identity: { ...classes.Member.identity, restsOn: ["membershipIn"] } }
+      const variant = yield* Vocabulary.decodeEffect(
+        {
+          ...kernelVocabulary,
+          classes: {
+            ...classes,
+            Grant: { ...classes.Grant, storesId: false },
+            Member: { ...classes.Member, identity: { ...classes.Member.identity, restsOn: ["membershipIn"] } }
+          },
+          datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "Name" } }
         },
-        datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "Name" } }
-      })
-      const varied = ProjectContext.make({ ...context, vocabulary: variant })
+        { onExcessProperty: "error", errors: "all" }
+      )
+      const varied = ProjectContext.make(Struct.assign(context, { vocabulary: variant }))
       const owl = yield* writeTurtle(owlProjection(context, source))
       const skos = yield* writeTurtle(skosProjection(context, source))
       const variedOwl = yield* writeTurtle(owlProjection(varied, source))
@@ -271,7 +281,7 @@ describe("gate 1, byte-compare", () => {
     "Difference refuses zero and negative line numbers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Difference> {
       const difference = { projected: "a", committed: "b" }
-      const decode = S.decodeEffect(Difference)
+      const decode = Difference.decodeEffect
       const zero = yield* decode({ ...difference, line: 0 }).pipe(Effect.flip)
       const negative = yield* decode({ ...difference, line: -1 }).pipe(Effect.flip)
       expect(zero).toBeInstanceOf(S.SchemaError)
@@ -296,7 +306,7 @@ describe("gate 1, byte-compare", () => {
   it.effect(
     "refuses an OWL file with the SKOS destination",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GeneratedFile> {
-      const failure = yield* S.decodeUnknownEffect(GeneratedFile)({
+      const failure = yield* GeneratedFile.decodeUnknownEffect({
         kind: "Owl",
         path: skosPath,
         triples: [],
@@ -331,11 +341,12 @@ describe("gate 2, re-parse", () => {
         onNone: () => Effect.die(Invariant.make({ message: "the vocabulary has no Person" })),
         onSome: Effect.succeed
       })
-      const variant = Vocabulary.make({
-        ...context.vocabulary,
-        classes: { ...context.vocabulary.classes, Person: ClassTerm.make({ ...person, definition }) }
-      })
-      const projection = owlProjection(ProjectContext.make({ ...context, vocabulary: variant }), source)
+      const variant = Vocabulary.make(
+        Struct.assign(context.vocabulary, {
+          classes: { ...context.vocabulary.classes, Person: ClassTerm.make(Struct.assign(person, { definition })) }
+        })
+      )
+      const projection = owlProjection(ProjectContext.make(Struct.assign(context, { vocabulary: variant })), source)
       const text = yield* writeTurtle(projection)
       const readBack = yield* readTurtle(variant.base, text)
       const result = reparse(Projection.triplesOf(projection), readBack)
@@ -370,7 +381,7 @@ describe("gate 2, re-parse", () => {
       const projection = owlProjection(context, source)
       const extra = link(`${vocabulary.namespace}Synthetic`, term("rdf", "type"), term("owl", "Class"))
       const written = yield* writeTurtle(
-        Projection.make({ ...projection, sections: [...projection.sections, [extra]] })
+        Projection.make(Struct.assign(projection, { sections: [...projection.sections, [extra]] }))
       )
       const readBack = yield* readTurtle(vocabulary.base, written)
       const result = reparse(Projection.triplesOf(projection), readBack)
@@ -404,13 +415,12 @@ describe("gate 2, re-parse", () => {
         `${RdfVocab.rdfs.iri}subClassOf`,
         `${context.vocabulary.namespace}Organization`
       )
-      const less = {
-        ...projection,
+      const less = Struct.assign(projection, {
         sections: A.map(
           projection.sections,
           A.filter((triple) => Triple.lineOf(triple) !== Triple.lineOf(dropped))
         )
-      }
+      })
       expect(Projection.triplesOf(less)).toHaveLength(given.length - 1)
       const text = yield* writeTurtle(less)
       const readBack = yield* readTurtle(context.vocabulary.base, text)
@@ -482,6 +492,10 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "Gate 3 refuses a foreign datatype on a definition of a known vocabulary term",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
+      const declaration = (iri: Iri) => `<${iri}> a <${term("rdfs", "Datatype")}> .`
+      expect(committedOwl).toContain("xsd:date a rdfs:Datatype")
+      const other = yield* refusedIn("Owl", declaration(term("xsd", "string")), vocabulary)
+      expect(other).toContainEqual(["Namespace", term("xsd", "string")])
       const datatype = "https://example.org/ontology/custom"
       const statement = (iri: Iri): string =>
         `<${vocabulary.namespace}Member> <${term("skos", "definition")}> "A member"^^<${iri}> .`
@@ -624,7 +638,7 @@ describe("the writer", () => {
         `${context.vocabulary.namespace}Organization`
       )
       const refusal = yield* Effect.flip(
-        writeTurtle(Projection.make({ ...projection, sections: [...projection.sections, [stray]] }))
+        writeTurtle(Projection.make(Struct.assign(projection, { sections: [...projection.sections, [stray]] })))
       )
       expect(refusal.reason).toContain("is not a predicate this file writes")
     })
@@ -637,10 +651,10 @@ describe("the writer", () => {
       const projection = owlProjection(context, source)
       const stated = "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."
       const feed = yield* Effect.flip(
-        writeTurtle(Projection.make({ ...projection, header: ["GENERATED", `x\n${stated}`] }))
+        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\n${stated}`] } as const)))
       )
       const carriage = yield* Effect.flip(
-        writeTurtle(Projection.make({ ...projection, header: ["GENERATED", `x\r${stated}`] }))
+        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\r${stated}`] } as const)))
       )
       expect([feed.reason, carriage.reason]).toStrictEqual([
         "a header line holds a line break",
@@ -656,7 +670,9 @@ describe("the writer", () => {
       const projection = owlProjection(context, source)
       const refusal = yield* Effect.flip(
         writeTurtle(
-          Projection.make({ ...projection, prefixes: { ...projection.prefixes, _: context.vocabulary.namespace } })
+          Projection.make(
+            Struct.assign(projection, { prefixes: { ...projection.prefixes, _: context.vocabulary.namespace } })
+          )
         )
       )
       expect(refusal.reason).toContain("is no prefix Turtle reads")
@@ -671,7 +687,7 @@ describe("the writer", () => {
   })
 
   it("an IRI holds no control character, and a language tag is lower case", () => {
-    const iri = S.decodeUnknownOption(Iri)
+    const iri = Iri.decodeUnknownOption
     expect(S.toJsonSchemaDocument(S.toEncoded(TextNode), { referencePolicy: () => undefined }).schema).toMatchObject({
       properties: {
         language: {
@@ -679,14 +695,13 @@ describe("the writer", () => {
         }
       }
     })
-    const words = S.decodeUnknownOption(TextNode)
-    expect(O.isNone(iri("https://example.org/a\u0001b"))).toBe(true)
+    assertNone(iri("https://example.org/a\u0001b"))
     expect(O.isSome(iri("https://example.org/a-b"))).toBe(true)
-    expect(O.map(words({ kind: "Text", value: "Hi", language: "en-US" }), (text) => text.language)).toStrictEqual(
-      O.some("en-us")
-    )
-    expect(O.isSome(words({ kind: "Text", value: "Hi", language: "en-us" }))).toBe(true)
-    expect(O.isNone(words({ kind: "Text", value: "Hi", language: "english_us" }))).toBe(true)
+    expect(
+      O.map(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "en-US" }), (text) => text.language)
+    ).toStrictEqual(O.some("en-us"))
+    expect(O.isSome(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "en-us" }))).toBe(true)
+    assertNone(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "english_us" }))
   })
 
   it.effect(
@@ -719,7 +734,7 @@ describe("the writer", () => {
         predicates: [predicate]
       })
       const written = yield* writeTurtle(projection)
-      const unique = yield* writeTurtle(Projection.make({ ...projection, sections: [stated] }))
+      const unique = yield* writeTurtle(Projection.make(Struct.assign(projection, { sections: [stated] })))
       const triples = yield* readTurtle("https://example.org", written)
       expect(written).toBe(unique)
       expect(triples).toHaveLength(2)
@@ -754,7 +769,7 @@ describe("the writer", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const context = yield* Effect.map(threadContext, ProjectContext.make)
       const projection = owlProjection(context, source)
-      const reversed = { ...projection, sections: A.map(projection.sections, A.reverse) }
+      const reversed = Struct.assign(projection, { sections: A.map(projection.sections, A.reverse) })
       const straight = yield* writeTurtle(projection)
       const turned = yield* writeTurtle(reversed)
       expect(turned).toBe(straight)
@@ -769,7 +784,7 @@ describe("the writer", () => {
 const strict = { onExcessProperty: "error", errors: "all" } as const
 
 /** The copy decoded strictly, with the prefix the files write its terms with. */
-const constructsContext = Effect.map(S.decodeEffect(Vocabulary, strict)(constructsVocabulary), (vocabulary) =>
+const constructsContext = Effect.map(Vocabulary.decodeEffect(constructsVocabulary, strict), (vocabulary) =>
   ProjectContext.make({ vocabulary, prefix: "inv" })
 )
 
@@ -819,21 +834,21 @@ describe("the projector, for the party slice's constructs", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const before = yield* constructsContext
       const { Workspace } = constructsVocabulary.classes
-      const withMetadata = yield* S.decodeEffect(
-        Vocabulary,
-        strict
-      )({
-        ...constructsVocabulary,
-        version: `${constructsVocabulary.version}-rc.1+build.2`,
-        classes: {
-          ...constructsVocabulary.classes,
-          Workspace: {
-            ...Workspace,
-            deprecation: { ...Workspace.deprecation, since: `${Workspace.deprecation.since}-rc.1+build.2` }
+      const withMetadata = yield* Vocabulary.decodeEffect(
+        {
+          ...constructsVocabulary,
+          version: `${constructsVocabulary.version}-rc.1+build.2`,
+          classes: {
+            ...constructsVocabulary.classes,
+            Workspace: {
+              ...Workspace,
+              deprecation: { ...Workspace.deprecation, since: `${Workspace.deprecation.since}-rc.1+build.2` }
+            }
           }
-        }
-      })
-      const after = ProjectContext.make({ ...before, vocabulary: withMetadata })
+        },
+        strict
+      )
+      const after = ProjectContext.make(Struct.assign(before, { vocabulary: withMetadata }))
       const core = yield* writeTurtle(owlProjection(before, source))
       const withVersionMetadata = yield* writeTurtle(owlProjection(after, source))
       expect(withVersionMetadata).toBe(core)
@@ -986,26 +1001,26 @@ describe("the projector, for the party slice's constructs", () => {
       expect(declared(Projection.triplesOf(owlProjection(thread, source)))).toStrictEqual([])
       // A vocabulary whose only retired term is a scheme: the OWL file writes no scheme, so it declares neither, and
       // the SKOS file alone states the retirement.
-      const schemeOnly = yield* S.decodeEffect(
-        Vocabulary,
-        strict
-      )({
-        ...kernelVocabulary,
-        schemes: {
-          ...kernelVocabulary.schemes,
-          AccessLevelScheme: {
-            ...constructsVocabulary.schemes.AccessLevelScheme,
-            concepts: {
-              full: {
-                prefLabel: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.prefLabel,
-                definition: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.definition,
-                ratification: { decision: 33 }
+      const schemeOnly = yield* Vocabulary.decodeEffect(
+        {
+          ...kernelVocabulary,
+          schemes: {
+            ...kernelVocabulary.schemes,
+            AccessLevelScheme: {
+              ...constructsVocabulary.schemes.AccessLevelScheme,
+              concepts: {
+                full: {
+                  prefLabel: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.prefLabel,
+                  definition: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.definition,
+                  ratification: { decision: 33 }
+                }
               }
             }
           }
-        }
-      })
-      const retiredScheme = ProjectContext.make({ ...thread, vocabulary: schemeOnly })
+        },
+        strict
+      )
+      const retiredScheme = ProjectContext.make(Struct.assign(thread, { vocabulary: schemeOnly }))
       expect(declared(Projection.triplesOf(owlProjection(retiredScheme, source)))).toStrictEqual([])
       expect(
         A.filter(
@@ -1052,7 +1067,7 @@ describe("the projector, for the party slice's constructs", () => {
           )
         )
       )
-      const tags = A.dedupe(A.map(R.values(vocabulary.classes), (entry) => entry.tag))
+      const tags = A.dedupe(R.collect(vocabulary.classes, (_key, entry) => entry.tag))
       const values = A.map(
         [
           ...Projection.triplesOf(owlProjection(context, source)),
@@ -1167,15 +1182,17 @@ describe("the projector, for the party slice's constructs", () => {
       const prefixes = { ...projection.prefixes, _: context.vocabulary.namespace, "Z-": context.vocabulary.namespace }
       const refuse = (input: Projection) => Effect.flip(writeTurtle(input)).pipe(Effect.orDie)
 
-      const header = yield* refuse(Projection.make({ ...projection, header: ["one\n", "two\r"], prefixes }))
+      const header = yield* refuse(
+        Projection.make(Struct.assign(projection, { header: ["one\n", "two\r"], prefixes } as const))
+      )
       expect(header.reason).toBe("a header line holds a line break")
-      const prefix = yield* refuse(Projection.make({ ...projection, prefixes }))
+      const prefix = yield* refuse(Projection.make(Struct.assign(projection, { prefixes })))
       expect(prefix.reason).toBe("_ is no prefix Turtle reads: a letter, then letters and digits")
-      const unknown = yield* refuse(Projection.make({ ...projection, predicates: [] }))
+      const unknown = yield* refuse(Projection.make(Struct.assign(projection, { predicates: [] })))
       expect(unknown.reason).toBe(`${predicate} is not a predicate this file writes`)
       const nfc = yield* refuse(projection)
       expect(nfc.reason).toBe(`a value of ${subject} is not NFC`)
-      const lexical = yield* refuse(Projection.make({ ...projection, sections: [[badWord], [malformed]] }))
+      const lexical = yield* refuse(Projection.make(Struct.assign(projection, { sections: [[badWord], [malformed]] })))
       expect(lexical.reason).toBe(`a value of ${subject} is no boolean the files write: "1" is neither true nor false`)
     })
   )
@@ -1323,8 +1340,7 @@ describe("gate 3, for the party slice's constructs", () => {
       const attribute = `${copy.gist.namespace}plantedAttribute`
       const ranged = `<${attribute}> ${at("rdfs", "range")} ${at("xsd", "dateTime")} .\n`
       const domained = `<${attribute}> ${at("rdfs", "domain")} <${copy.gist.namespace}Content> .\n`
-      // Decision 16 copies a gist property's own gist parent, but the metamodel has no field for one yet, so the
-      // projector writes none and the gate refuses one until the step that builds the field (PLAN, step 2).
+      // decision: 2026-11-26-defer-gist-property-parent-triples
       const parented = `<${attribute}> ${at("rdfs", "subPropertyOf")} <${copy.gist.namespace}atDateTime> .\n`
       const range = yield* refusedIn("Owl", ranged, copy)
       const domain = yield* refusedIn("Owl", domained, copy)
@@ -1359,7 +1375,7 @@ describe("ParsedTriple subjects on the wire", () => {
     "accepts a named subject and a blank subject",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const named = ParsedTriple.make({ subject: object, predicate, object })
-      const blank = ParsedTriple.make({ ...named, subject: BlankNode.make({ id: "b1" }) })
+      const blank = ParsedTriple.make(Struct.assign(named, { subject: BlankNode.make({ id: "b1" }) }))
       yield* asserts.decoding().succeedEffect(named)
       yield* asserts.decoding().succeedEffect(blank)
     })
@@ -1368,7 +1384,7 @@ describe("ParsedTriple subjects on the wire", () => {
   it.effect(
     "refuses typed literals and language-tagged text as subjects",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ParsedTriple> {
-      const decode = S.decodeUnknownEffect(ParsedTriple)
+      const decode = ParsedTriple.decodeUnknownEffect
       const subjects = [
         { kind: "Literal", value: "words", datatype: term("xsd", "string") },
         { kind: "Text", value: "words", language: "en" }

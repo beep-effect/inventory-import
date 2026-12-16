@@ -3,6 +3,8 @@ type: Decision
 title: "A page whose session became someone else's says so, and reloads on a press"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/access/web/src/Session/Session.atoms.ts#stalePage
 ---
 
 **Decision:** Whether a page opened as one member is told before it reloads, once the browser's session has become

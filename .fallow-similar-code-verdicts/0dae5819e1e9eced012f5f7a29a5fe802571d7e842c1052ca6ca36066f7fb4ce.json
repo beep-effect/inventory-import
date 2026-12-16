@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0dae5819e1e9eced012f5f7a29a5fe802571d7e842c1052ca6ca36066f7fb4ce",
+  "review_key": "similar-code:review:v1:de3e681823a962c1b36abe6c358516facbdde6c4021556abeb87fadcb5965e31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "termsOf (ontology Constructs) lists every term name with scheme-qualified concepts; tables (vocabulary Rules) pairs each term kind with its keys. Different outputs in different packages."
+}

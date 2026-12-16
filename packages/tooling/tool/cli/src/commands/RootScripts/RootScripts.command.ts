@@ -25,7 +25,11 @@ const files = Argument.String("file").pipe(
   Argument.variadic()
 )
 
-/** `scripts rewrite [--write] <file...>`. */
+/**
+ * `scripts rewrite [--write] <file...>`.
+ *
+ * @category programs
+ */
 export const scriptsRewriteCommand = Command.make("rewrite", { write, files }, (input) =>
   Effect.flatMap(rewriteScripts({ files: input.files, write: input.write }), emit(rewriteSentence))
 ).pipe(
@@ -41,7 +45,11 @@ export const scriptsRewriteCommand = Command.make("rewrite", { write, files }, (
   ])
 )
 
-/** The root scripts' commands. */
+/**
+ * The root scripts' commands.
+ *
+ * @category programs
+ */
 export const scriptsCommand = Command.make("scripts").pipe(
   Command.withDescription("The root scripts that go, and the commands that take their place"),
   example({ words: "--help", does: "Lists the commands for the root scripts that go" }),

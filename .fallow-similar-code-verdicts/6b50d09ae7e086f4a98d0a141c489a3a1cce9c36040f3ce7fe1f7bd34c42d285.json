@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b50d09ae7e086f4a98d0a141c489a3a1cce9c36040f3ce7fe1f7bd34c42d285",
+  "review_key": "similar-code:review:v1:81c6e7ba5e013691b55e851d3268d499e3d85d1f807bd48a8389d63748fd2127",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed). Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

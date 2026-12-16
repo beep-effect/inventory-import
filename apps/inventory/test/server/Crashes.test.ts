@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
@@ -15,6 +16,7 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { TestFetch, inMemoryApp, noNetwork, send, testOrigin, testSettings } from "./support/app.ts"
 import { dana } from "./support/members.ts"
 import { dyingModel } from "./support/model.ts"
+import { viewRequest } from "./support/view.ts"
 
 // A crash leaves a record, and never reaches the response (decision "stack inside, none to the browser"). The claims
 // that would hurt most if wrong: a request to an app whose layer did not build is answered by the platform's own page,
@@ -60,10 +62,10 @@ layer(
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const answer = yield* send({
         method: "POST",
-        path: "/api/v1/system/ai-check",
+        path: "/api/v1/assistant/view",
         actingAs: O.some("mem_dana"),
-        body: O.some({}),
-        headers: { origin: testOrigin }
+        body: O.some(viewRequest("sort by name")),
+        headers: R.singleton("origin", testOrigin)
       })
       expect(answer.status).toBe(500)
       expect(answer.headers.get("x-content-type-options")).toBe("nosniff")

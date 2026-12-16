@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d782cd9f6d38bef8b259b85c58dc28ebd9408920221ac87bfb6a78c50a95a815",
+  "review_key": "similar-code:review:v1:de8de52abd62f023e50bc0c875a8c9d111d5021de3f2a6474087d7526bbf61dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GrantControl is the select that grants a named role: it reads the roles and people, decodes the chosen value and grants it. GrantOption is one option of that select, a person and role pair. One contains the other; neither repeats the other's work."
+}

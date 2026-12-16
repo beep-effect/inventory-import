@@ -20,42 +20,9 @@ permissions:
   contents: read
 
 jobs:
-  move:
-    name: Move the reference point
-    if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # The one job that pushes: to the branch `reference`, never forced.
+  fleet:
+    name: Fleet
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository }}
     permissions:
       contents: write
-    # One move at a time. GitHub keeps one waiting run for each group, the newest, which moves the point furthest. A
-    # run that moves nothing gets a group nobody shares, so it cannot take a waiting move's place, whether or not
-    # GitHub reads a skipped job's group.
-    concurrency:
-      group: >-
-        ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository) && 'reference-point' ||
-        format('reference-nothing-{0}', github.run_id) }}
-      cancel-in-progress: false
-    steps:
-      # main as the workflow runs it, not the commit CI checked: the command is the one main has now, so a run for a
-      # commit older than the command (or than a fix to it) still runs it. The whole history, so the step can say
-      # which history holds which; the commit it is given is found there, or is not on main.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - name: Move the reference point to the commit CI passed
-        env:
-          CHECKED: ${{ github.event.workflow_run.head_sha }}
-        run: bun run beep ci reference "$CHECKED"
+    uses: beep-effect/inventory-import/.github/workflows/fleet-reference.yml@main

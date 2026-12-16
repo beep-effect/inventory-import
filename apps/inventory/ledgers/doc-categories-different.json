@@ -1,4 +1,0 @@
-{
-  "apps/inventory/src/server/Telemetry.metrics.ts": 2,
-  "apps/inventory/src/web/Telemetry/Otlp.metrics.ts": 1
-}

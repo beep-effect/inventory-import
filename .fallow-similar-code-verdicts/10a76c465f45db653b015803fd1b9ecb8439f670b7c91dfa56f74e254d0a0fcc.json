@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10a76c465f45db653b015803fd1b9ecb8439f670b7c91dfa56f74e254d0a0fcc",
+  "review_key": "similar-code:review:v1:a9c32717ff67b1f8fac1d6eb7c8dcbceb8cce4f3a05c712f17d8d66ef475a5fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StickyTableCell (vendored sticky-table.tsx) is a body td with end pin, right align and danger tone; StickyTableColumn is a sticky header th with scope=col, start/end pin and flush gutter."
+}

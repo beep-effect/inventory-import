@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05443749b22feb57def33e74fca64d6be82b5f734db0b37eb804be4a68354f15",
+  "review_key": "similar-code:review:v1:be6a1543ba2897e4e1891b278008106b9842b6d35d0effbbfa79e0a35b6e1fda",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

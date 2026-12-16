@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80990822ae692f5d3a0b07075f8e808f4eaca68a041393f9108a17e99639e7e3",
+  "review_key": "similar-code:review:v1:1b760c6781eba00a651d353de9afe1ea8588c29363774e100378efae863d2855",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "defineStaticDescriptor defines a static or dies; shouldInstallDescriptor decides whether to install one. Different steps. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

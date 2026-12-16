@@ -9,7 +9,6 @@ import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
@@ -43,9 +42,9 @@ import { Button } from "@inventory/ui/components/button"
 import { AppShell } from "./AppShell.component.tsx"
 import { AppSidebar } from "./AppSidebar.component.tsx"
 import { PageSkeleton } from "./PageSkeleton.component.tsx"
+import type { AppPage } from "./Pages.data.ts"
 import { noImport } from "./Shell.atoms.ts"
-import type { AppPage } from "./Shell.data.ts"
-import { appPages } from "./Shell.data.ts"
+import { offeredPages } from "./Shell.rules.ts"
 import { AppPath } from "./values/AppPath.value.ts"
 
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
@@ -66,6 +65,9 @@ const activityPageScreen = loadChunk(() => import("@/Activity/ActivityPage.scree
 const peoplePageScreen = loadChunk(() => import("@inventory/access-web/People/PeoplePage.screen")).pipe(
   Effect.map((module) => module.PeoplePage)
 )
+const modelCallsPageScreen = loadChunk(() => import("@/Usage/ModelCallsPage.screen")).pipe(
+  Effect.map((module) => module.ModelCallsPage)
+)
 
 /**
  * Where the person is, in the bar beside the sidebar's button: the organization, the page, and the file when an
@@ -82,9 +84,9 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
   return (
     <Breadcrumb>
       <BreadcrumbList className="flex-nowrap">
-        {O.match(
-          O.filter(actor, () => !short),
-          {
+        {actor.pipe(
+          O.filter(() => !short),
+          O.match({
             onNone: () => null,
             onSome: (actor) => (
               <>
@@ -94,20 +96,18 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
                 <BreadcrumbSeparator />
               </>
             )
-          }
+          })
         )}
         <BreadcrumbItem>
           {inImport ? (
-            <BreadcrumbLink asChild>
-              <a {...linkTo("/", O.none())}>{props.page.label}</a>
-            </BreadcrumbLink>
+            <BreadcrumbLink {...linkTo("/", O.none())}>{props.page.label}</BreadcrumbLink>
           ) : (
             <BreadcrumbPage>{props.page.label}</BreadcrumbPage>
           )}
         </BreadcrumbItem>
-        {O.match(
-          O.filter(fileName, () => inImport),
-          {
+        {fileName.pipe(
+          O.filter(() => inImport),
+          O.match({
             onNone: () => null,
             onSome: (fileName) => (
               <>
@@ -119,7 +119,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
                 </BreadcrumbItem>
               </>
             )
-          }
+          })
         )}
       </BreadcrumbList>
     </Breadcrumb>
@@ -129,15 +129,19 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
 /**
  * What a signed-in member sees: the sidebar with the organization, the pages and who is using it, and the current
  * page beside it. Its own chunk, with the API client and every page's skeleton: the sign-in screen loads without it.
+ *
+ * @category constructors
  */
 export default function Workspace() {
   const { path, params } = useAtomValue(location)
+  const { actor } = useAtomValue(sessionView)
   // The browser asks before the page is left while an import has rows still to be sent, whatever page is shown.
   useAtomMount(askBeforeLeaving)
-  // An address that names no page shows the first one, as before.
+  // An address that names no page, or a page not offered to the member's role, shows the first one.
+  const offered = O.map(actor, (member) => member.role).pipe(offeredPages)
   const current = O.orElse(
-    A.findFirst(appPages, (page) => page.path === path),
-    () => A.head(appPages)
+    A.findFirst(offered, (page) => page.path === path),
+    () => A.head(offered)
   )
   if (O.isNone(current)) return null
   return <WorkspaceFrame current={current.value} params={params} />
@@ -163,8 +167,8 @@ function SessionNotice() {
             <ReferenceLine reference={sayError(error.value, { fields: {} }).reference} />
           </p>
           {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
-          {S.is(ChunkNotLoaded)(error.value) ? (
-            <Button variant="outline" size="xs" onClick={reloadAction.onClick}>
+          {ChunkNotLoaded.is(error.value) ? (
+            <Button variant="outline" size="xs" onClick={reloadAction.onAction}>
               {reloadAction.label}
             </Button>
           ) : (
@@ -193,12 +197,13 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
         <SessionNotice />
         <div className="min-h-0 flex-1">
           <React.Suspense fallback={<PageSkeleton path={current.path} params={params} />}>
-            {/* One slot, four pages: each keyed by its path, so a switch starts the other page afresh. */}
+            {/* One slot, five pages: each keyed by its path, so a switch starts the other page afresh. */}
             {AppPath.match(current.path, {
               "/": () => <LazyScreen key="/" screen={importPageScreen} props={{}} />,
               "/items": () => <LazyScreen key="/items" screen={itemsPageScreen} props={{}} />,
               "/activity": () => <LazyScreen key="/activity" screen={activityPageScreen} props={{}} />,
-              "/people": () => <LazyScreen key="/people" screen={peoplePageScreen} props={{}} />
+              "/people": () => <LazyScreen key="/people" screen={peoplePageScreen} props={{}} />,
+              "/model-calls": () => <LazyScreen key="/model-calls" screen={modelCallsPageScreen} props={{}} />
             })}
           </React.Suspense>
         </div>

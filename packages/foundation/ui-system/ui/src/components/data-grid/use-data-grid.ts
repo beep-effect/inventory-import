@@ -1,18 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the rows by index are a
- * `MutableHashMap`, the utility column ids a `HashSet`, and the rows a shortcut deletes a list without repeats.
- * One grid on screen is one instance, made for its `useId` (`gridInstance`): what upstream kept in refs (the table, the
- * two virtualizers, the rows by index, the focus waiting for a row, the pending edit) is that instance's own, and its
- * handlers are made once with it and read, when they run, the props of the last commit, as upstream's refs did. The
- * listeners upstream's effects added are added when React gives the grid its element (`dataGridRef` starts them as
- * its node is set, `onScreenRef`) and removed when it takes the element back; what upstream ran after a commit runs
- * after a commit of the table (`afterEachCommit`, `afterCommitOf`); what upstream did on unmount is the finalizer of
- * `gridMounted`.
+ * Each grid instance tracks its table, selection, pending edit and virtualizers.
  *
- * The rule this file protects: the handlers handed to the rows and cells keep one identity for the grid's life (the
- * rows are `React.memo` with identity compares), and every value upstream memoized keeps its identity exactly while
- * what it was worked out from does (`keepOne`).
+ * **Details**
+ *
+ * Row and cell handlers keep their identity across renders and read props from the latest commit. Attaching the grid element starts its listeners, and detaching it removes them.
  *
  * @packageDocumentation
  */
@@ -46,10 +37,8 @@ import type {
 import { functionalUpdate, makeStateUpdater, useTable } from "@tanstack/react-table"
 import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual"
 import * as React from "react"
-import { toast } from "sonner"
 
 // Local change: grid commands compose as Effects and run at the keyboard and pointer boundaries.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import type { DataGridFeatures, GridActionResult } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -87,7 +76,9 @@ import {
   // Local change: adapt the row callback to an Effect.
   settle
 } from "@inventory/ui/components/data-grid/data-grid-utils"
+import type { Direction } from "@inventory/ui/components/direction"
 import { useDirection } from "@inventory/ui/components/direction"
+import { toast } from "@inventory/ui/components/toast"
 
 const OVERSCAN = 6
 const VIEWPORT_OFFSET = 1
@@ -107,8 +98,6 @@ interface UseDataGridProps<TData extends RowData> extends Omit<TableOptions<Data
   autoFocus?: boolean | Partial<CellPosition>
   onEscapeKeyDown?: (event: KeyboardEvent) => void
 }
-
-type Direction = ReturnType<typeof useDirection>
 
 /** The props the hook hands on to the table as they are (everything but what it reads itself). */
 type GridRestProps<TData extends RowData> = Omit<
@@ -172,7 +161,7 @@ interface Grid<TData extends RowData> {
     readonly stableProps: Keep<GridRestProps<TData>>
     readonly columns: Keep<TableOptions<DataGridFeatures, TData>["columns"]>
     readonly options: Keep<TableOptions<DataGridFeatures, TData>>
-    readonly sizes: Keep<{ readonly [key: string]: number }>
+    readonly sizes: Keep<R.ReadonlyRecord<string, number>>
     readonly virtualizer: Keep<Pick<VirtualizerOptions<HTMLDivElement, Element>, "overscan">>
     readonly body: Keep<React.ComponentProps<"div"> & { readonly style: React.CSSProperties }>
     readonly result: Keep<DataGridState<TData>>
@@ -642,7 +631,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const container = dataGridRef.current
     const target = event.target
     if (container == null || !(target instanceof Element)) return null
-    if (!container.contains(target)) return null
+    if (!getIsInGrid({ grid: container, target })) return null
 
     // Utility cells manage their own pointer and focus events.
     const cellElement = target.closest<HTMLElement>('[data-slot="data-grid-cell"]:not([data-utility])')
@@ -769,8 +758,9 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       const defaultColumnDef = currentTable.getDefaultColumnDef()
       const minSize = column.columnDef.minSize ?? defaultColumnDef.minSize ?? 0
       const maxSize = column.columnDef.maxSize ?? defaultColumnDef.maxSize ?? Number.POSITIVE_INFINITY
-      const size = Math.min(Math.max(column.getSize() + delta, minSize), maxSize)
-      currentTable.setColumnSizing((prev) => ({ ...prev, [columnId]: size }))
+      const lowerBounded = Math.max(column.getSize() + delta, minSize)
+      const size = Math.min(lowerBounded, maxSize)
+      currentTable.setColumnSizing((prev) => R.set(prev, columnId, size))
     }
 
     // Local change: the key is read with `effect/Match` instead of a `switch`. Each key answers what the handler
@@ -849,6 +839,8 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   function onDataGridKeyDown(event: KeyboardEvent) {
     const currentTable = tableRef.current
     if (currentTable == null) return
+    // Menus, editors and dialogs render inside the grid now; their keys are theirs.
+    if (getIsInPopover(event.target)) return
     const gridProps = props()
 
     const cellSelection = currentTable.atoms.cellSelection.get()
@@ -1102,7 +1094,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const currentTable = tableRef.current
     if (currentTable?.options.enableSearch === true && isCommandPressed && !shiftKey && key === SEARCH_SHORTCUT_KEY) {
       const isInInput = target.tagName === "INPUT" || target.tagName === "TEXTAREA"
-      const isInDataGrid = dataGridElement.contains(target)
+      const isInDataGrid = getIsInGrid({ grid: dataGridElement, target })
       const isInSearchInput = target.closest('[role="search"]') !== null
 
       if (isInDataGrid || isInSearchInput || !isInInput) {
@@ -1122,9 +1114,9 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       }
     }
 
-    const isInDataGrid = dataGridElement.contains(target)
+    const isInDataGrid = getIsInGrid({ grid: dataGridElement, target })
 
-    // Works from anywhere but text fields, editors and another grid, like an app's undo.
+    // Works from anywhere except text fields, editors, other grids, and areas of popovers outside toolbars, like an app's undo.
     const undoRedoKey = Str.toLowerCase(key)
     if (
       currentTable != null &&
@@ -1343,7 +1335,7 @@ const listenOnScreen: {
     function onFocusIn(event: FocusEvent) {
       const target = event.target
       if (!(target instanceof Element)) return
-      if (dataGridRef.current?.contains(target) !== true) return
+      if (!getIsInGrid({ grid: dataGridRef.current, target })) return
 
       const columnId = target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')?.dataset.columnId ?? null
       if (tableRef.current?.getFocusedHeaderColumnId() === columnId) return
@@ -1396,7 +1388,7 @@ const listenOnScreen: {
             revealCell(focusedCell, { shouldFocus: false, shouldScroll: true })
           } else if (
             table.getFocusedHeaderColumnId() === null &&
-            dataGridRef.current?.contains(document.activeElement) === true
+            getIsInGrid({ grid: dataGridRef.current, target: document.activeElement })
           ) {
             focusCellElement(focusedCell, true)
           }
@@ -1479,7 +1471,7 @@ const listenOnScreen: {
           focusedCell.rowId !== pending.cell.rowId ||
           focusedCell.columnId !== pending.cell.columnId ||
           tableRef.current?.getEditingCell() != null ||
-          dataGridRef.current?.contains(document.activeElement) !== true
+          !getIsInGrid({ grid: dataGridRef.current, target: document.activeElement })
 
         if (
           isStale ||
@@ -1654,7 +1646,7 @@ const autoScrollWhileDragging: {
       container.scrollLeft += dx
 
       const now = Duration.millis(frameMillis)
-      if (Duration.isLessThan(Duration.subtract(now, lastSelectionTime), AUTO_SCROLL_SELECTION_THROTTLE)) {
+      if (now.pipe(Duration.subtract(lastSelectionTime), Duration.isLessThan(AUTO_SCROLL_SELECTION_THROTTLE))) {
         rafId = requestAnimationFrame(tick)
         return
       }
@@ -1668,9 +1660,11 @@ const autoScrollWhileDragging: {
       }
 
       const rows = tbl.getRowModel().rows
-      const clampedY = Math.max(dataTop, Math.min(mouseY, dataBottom))
+      const cappedY = Math.min(mouseY, dataBottom)
+      const clampedY = Math.max(dataTop, cappedY)
       const absY = container.scrollTop + (clampedY - dataTop)
-      const rowId = rows[Math.max(0, Math.min(Math.floor(absY / rh), rows.length - 1))]?.id
+      const rowIndex = Math.min(Math.floor(absY / rh), rows.length - 1)
+      const rowId = rows[Math.max(0, rowIndex)]?.id
 
       if (rowId === undefined || Str.isEmpty(rowId)) {
         rafId = requestAnimationFrame(tick)
@@ -1683,7 +1677,8 @@ const autoScrollWhileDragging: {
       let columnId: string | undefined
 
       if (dx !== 0) {
-        const clampedX = Math.max(rect.left, Math.min(mouseX, rect.right))
+        const cappedX = Math.min(mouseX, rect.right)
+        const clampedX = Math.max(rect.left, cappedX)
         const relX = clampedX - rect.left
 
         const leftZoneWidth = isActuallyRtl ? cachedRpw : cachedLpw
@@ -1893,10 +1888,10 @@ function useDataGrid<TData extends RowData>({
   // The table is the same object across draws, so its columns and sizing state are what change the sizes.
   const columnSizeVars = grid.keep.sizes([tableColumns, table.state.columnResizing, table.state.columnSizing], () => {
     const headers = table.getFlatHeaders()
-    const colSizes: { [key: string]: number } = {}
+    const colSizes: { [key: string]: number } = R.empty<string, number>()
     for (const header of headers) {
-      colSizes[`--header-${header.id}-size`] = header.getSize()
-      colSizes[`--col-${header.column.id}-size`] = header.column.getSize()
+      R.assignProperty(colSizes, `--header-${header.id}-size`, header.getSize())
+      R.assignProperty(colSizes, `--col-${header.column.id}-size`, header.column.getSize())
     }
     return colSizes
   })
@@ -1938,7 +1933,7 @@ let nextObjectId = 0
 const objectIds = new WeakMap<object, number>()
 
 /** The props as one text, functions left out: a change of a function alone does not make the table's props anew. */
-function stablePropsKey(props: { readonly [name: string]: unknown }): string {
+function stablePropsKey(props: R.ReadonlyRecord<string, unknown>): string {
   let propsKey = ""
   for (const [name, value] of R.toEntries(props)) {
     let valueKey = `${typeof value}${String(value)}`
@@ -1963,7 +1958,7 @@ const stablePropsOf: {
   <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData>
 } = dual(2, <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData> => {
   const stableProps = { ...props }
-  const entries: { readonly [key: string]: unknown } = props
+  const entries: R.ReadonlyRecord<string, unknown> = props
   for (const [key, value] of R.toEntries(entries)) {
     if (typeof value !== "function") continue
     Reflect.set(stableProps, key, (...args: unknown[]) => {
@@ -1988,9 +1983,30 @@ function selectTableState(state: TableState<DataGridFeatures>) {
   }
 }
 
+/**
+ * Whether a target is the grid's own: inside its element and not in a menu, editor or dialog, which render in place
+ * inside the grid since popups stopped using portals.
+ */
+function getIsInGrid({ grid, target }: { readonly grid: HTMLElement | null; readonly target: unknown }): boolean {
+  return grid !== null && target instanceof Node && grid.contains(target) && !getIsInPopover(target)
+}
+
 function toastClipboardNotice({ variant, message }: ClipboardNotice) {
   if (variant === "error") toast.error(message)
   else toast.success(message)
 }
 
-export { useDataGrid, type UseDataGridProps }
+export {
+  /**
+   * Create the table and interaction state consumed by the editable grid.
+   *
+   * @category constructors
+   */
+  useDataGrid,
+  /**
+   * The row data, column definitions and interaction settings supplied to the grid hook.
+   *
+   * @category models
+   */
+  type UseDataGridProps
+}

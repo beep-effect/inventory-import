@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d348f82674cd5e3d3f11ae6df89ac1b690c770ee7436860f9cd2fe4c7cac9c2",
+  "review_key": "similar-code:review:v1:99797a531e00e08708cebe80d7097c0617eb83b23ce913ed3965b1d480bb360d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reordered keeps lists and reverses each object's entries; listsAsObjects turns lists into index-keyed objects. Different transformations of the drawn document."
+}

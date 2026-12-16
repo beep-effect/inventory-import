@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f06c102f6d6aea252bd1615a782e67299f2f3e511b8f8b3430970ffbf842e8c",
+  "review_key": "similar-code:review:v1:b999ff81063d8a7fb083aa4345cf76f3f543598122e2c4b0011745e2e2ec95a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Popover (popover.tsx) renders `popover` as <PopoverPrimitive.Root>; PopoverAnchor (popover.tsx) renders `popover-anchor` as <PopoverPrimitive.Anchor>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

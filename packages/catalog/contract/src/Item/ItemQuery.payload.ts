@@ -4,6 +4,8 @@
  * shape is the data table kit's own query (page, page size, sorting, filters, how the filters join), so what the
  * table holds is what the server reads.
  *
+ * **Details**
+ *
  * The one thing not to break: a column is named only by an id from the lists below. The server turns an id into a
  * column through a fixed table and a value into a bound parameter; nothing the browser sends is ever SQL.
  *
@@ -19,6 +21,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
@@ -32,6 +35,8 @@ import { Uom, uoms } from "./values/Uom.value.ts"
  * How each column that can be filtered is compared: `text` is searched, `select` is one of a fixed list, and
  * `number` is a number as the person types it; a unit cost is typed in dollars ("12.50"). Active and Lot tracked are
  * a select of two values, "true" and "false", which the screen words Yes and No.
+ *
+ * @category constants
  */
 export const itemFilterVariants = {
   name: "text",
@@ -45,10 +50,18 @@ export const itemFilterVariants = {
   unitCost: "number"
 } as const
 
-/** The page sizes the table offers. The largest is the most rows one answer carries. */
+/**
+ * The page sizes the table offers. The largest is the most rows one answer carries.
+ *
+ * @category constants
+ */
 export const itemPageSizes = [10, 20, 30, 40, 50] as const
 
-/** One page of items, and how many pages and items the same filters give in all. */
+/**
+ * One page of items, and how many pages and items the same filters give in all
+ *
+ * @category models
+ */
 export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Array(StoredItem).annotateKey({ description: "The items on this page, in the order asked for" }),
@@ -59,9 +72,15 @@ export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol
       description: "One page of items, and how many pages and items the same filters give in all"
     })
   )
-) {}
-/** `ItemPage` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace ItemPage {
+  /**
+   * `ItemPage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly data: ReadonlyArray<StoredItem.Encoded>
     readonly pageCount: number
@@ -78,7 +97,6 @@ const facetValue: {
   S.String.check(S.isPattern(new RegExp(`^(${A.join(values, "|")})$`))).annotateKey({ description })
 )
 
-// How many items have a value: one at least, since a value no item has is left out.
 const itemCount = S.Int.check(S.isBetween({ minimum: 1, maximum: maxCount })).annotateKey({
   description: "How many items have it: one at least, since a value no item has is left out"
 })
@@ -140,13 +158,15 @@ class ItemFacetsWire extends S.Opaque<ItemFacetsWire, { readonly brand: unique s
     quantityOnHand: range(quantityEnd, "The lowest and highest quantity on hand; null with no items"),
     unitCost: range(costEnd, "The lowest and highest unit cost, in dollars; null with no items")
   }).pipe($I.annotate("ItemFacetsWire", { description: "The counts and ranges sent with a filtered item list." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 // The facets as plain values, not the wire class: what `ItemFacets` decodes to, so a store builds them as they are.
 type ItemFacetsShape = S.Struct.Type<typeof ItemFacetsWire.fields>
 type Listed = ItemFacetsShape["category"]
 type Range = ItemFacetsShape["unitCost"]
 
-const isFacetsWire: (input: unknown) => input is ItemFacetsShape = S.is(ItemFacetsWire)
+const isFacetsWire: (input: unknown) => input is ItemFacetsShape = ItemFacetsWire.is
 
 /** True when the list counts every one of `total` items once, each value once. */
 const countsAll: {
@@ -166,11 +186,12 @@ const countsAll: {
 const spans: {
   (total: number): (ends: Range) => boolean
   (ends: Range, total: number): boolean
-} = dual(2, (ends: Range, total: number): boolean =>
-  O.isSome(ends.min) && O.isSome(ends.max)
-    ? total > 0 && ends.min.value <= ends.max.value && (total > 1 || ends.min.value === ends.max.value)
-    : O.isNone(ends.min) && O.isNone(ends.max) && total === 0
-)
+} = dual(2, ({ min, max }: Range, total: number): boolean => {
+  if (total === 0) return O.isNone(min) && O.isNone(max)
+  if (O.isNone(min) || O.isNone(max)) return false
+  if (total > 1) return min.value <= max.value
+  return total > 0 && min.value === max.value
+})
 
 /** True when the facets are what some list of items would give: every count adds up, every range in order. */
 const describesItems = (facets: ItemFacetsShape): boolean =>
@@ -203,7 +224,7 @@ const countsOf: {
   (valueOf: (item: FacetItem) => string): (items: ReadonlyArray<FacetItem>) => Listed
   (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed
 } = dual(2, (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed =>
-  A.map(R.toEntries(A.groupBy(items, valueOf)), ([value, group]) => ({ value, count: group.length }))
+  R.collect(A.groupBy(items, valueOf), (value, group) => ({ value, count: group.length }))
 )
 
 const rangeOf = (ends: ReadonlyArray<number>): Range =>
@@ -239,22 +260,37 @@ const CountedFacets = S.declare(
 )
 
 /**
+ * What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost
+ *
+ * **Details**
+ *
  * What the filters can offer for this organization's items: each category and unit of measure in use with how many
  * items have it, and the lowest and highest quantity on hand and unit cost (dollars). Counted over all the items, not
  * the filtered ones. Every item has a category, a unit and both switches, so each list adds up to `total`; and a range
  * has both ends exactly when there are items. Facets that say otherwise are refused.
+ *
+ *
+ *
+ * @category models
  */
 export const ItemFacets = ItemFacetsWire.pipe(
   S.decodeTo(CountedFacets),
   $I.annotate("ItemFacets", {
     description:
       "What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
-/** The decoded value of `ItemFacets`: what the filters can offer for this organization's items. */
 export type ItemFacets = typeof ItemFacets.Type
-/** `ItemFacets` on the wire. */
 export declare namespace ItemFacets {
+  /**
+   * `ItemFacets` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly total: number
     readonly category: ReadonlyArray<{ readonly value: string; readonly count: number }>

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21784dc79d7dd2c96fe006265294c6821bdbccd2f1980b0d9021fdbaf3fd239b",
+  "review_key": "similar-code:review:v1:4341006ac0caea620a75783a33b4b369d32a9108779d4dfb816a1b127eb7bc37",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two stored forms of an outcome row, one whose reason is English text and one whose reason is a JSON case; they already share their common columns (outcomeColumns) and differ in the reason's format and schema."
+}

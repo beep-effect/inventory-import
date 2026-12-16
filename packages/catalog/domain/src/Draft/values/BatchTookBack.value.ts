@@ -6,12 +6,33 @@
  */
 
 import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
+
+/**
+ * Which take-back of an import, and who took it back: the change it was recorded at, the member's id, and their name
+ * as the member record holds it now. A take-back recorded and its items walked both carry these fields.
+ *
+ * @category models
+ */
+export const takenBackBy = () => ({
+  change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
+  by: S.String.pipe(S.annotateKey({ description: "The id of the member who took it back" })),
+  byName: S.String.check(S.isMinLength(1)).pipe(
+    S.annotateKey({
+      description: 'Their name, read from the member record now; "A former member" once there is none'
+    })
+  )
+})
 
 /**
  * A take-back recorded: who and when, with no count
@@ -28,14 +49,14 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
     place: InputPlace,
     importId: ImportKey.pipe(S.annotateKey({ description: "The import taken back" })),
     takeBack: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The take-back's command id" })),
-    change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
-    by: S.String.pipe(S.annotateKey({ description: "The id of the member who took it back" })),
-    byName: S.String.check(S.isMinLength(1)).pipe(
-      S.annotateKey({
-        description: 'Their name, read from the member record now; "A former member" once there is none'
-      })
-    ),
-    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" }))
+    ...takenBackBy(),
+    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" })),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("BatchTookBack", { description: "A take-back recorded: who and when, with no count" }))
 ) {}
 export declare namespace BatchTookBack {
@@ -52,5 +73,6 @@ export declare namespace BatchTookBack {
     readonly by: string
     readonly byName: string
     readonly at: DateTime.Utc
+    readonly operator?: DisplayName.Encoded
   }
 }

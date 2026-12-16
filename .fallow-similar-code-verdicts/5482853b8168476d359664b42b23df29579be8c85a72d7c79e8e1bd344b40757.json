@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5482853b8168476d359664b42b23df29579be8c85a72d7c79e8e1bd344b40757",
+  "review_key": "similar-code:review:v1:0b251722cfbed28f79b4aa124cd8358fbc29d3a4b2d76d2cb261b97426387ca3",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "idiomsCode readsLength asks whether an expression reads .length or calls a length function. componentNamesCode isWrapperCall asks whether a call is memo or forwardRef. Only the unwrap-then-test shape is shared."
+}

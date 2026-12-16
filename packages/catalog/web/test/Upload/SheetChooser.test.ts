@@ -1,12 +1,21 @@
+import { assertDefined } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
-import { expect, it } from "vitest"
+import { expect, it, onTestFinished, vi } from "vitest"
 
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { SheetChooser } from "@inventory/catalog-web/Upload/SheetChooser.component"
+import * as Select from "@inventory/ui/components/select"
 
 it("offers another sheet only when at least two sheets hold rows", () => {
+  // A closed select draws only the chosen sheet: the others are read from the choices it is given.
+  const select = vi.spyOn(Select, "Select")
+  onTestFinished(() => {
+    select.mockRestore()
+  })
   const chosen = SheetChoice.make({
     name: "Items",
     position: 1,
@@ -24,6 +33,12 @@ it("offers another sheet only when at least two sheets hold rows", () => {
   const markup = draw([items, blank, other])
   expect(markup).toContain("Sheet 1 of 3: Items")
   expect(markup).toContain("Items has the most rows.")
-  expect(markup).toContain("Archive (hidden) · 1 row")
+  const offered = A.flatMap(select.mock.calls, ([props]) => {
+    assertDefined(props.items)
+    return props.items
+  })
+  expect(offered).toContainEqual({ value: "Archive", label: "Archive (hidden) · 1 row" })
+  expect(offered).toContainEqual({ value: "Items", label: "Items · 2 rows" })
+  expect(offered).not.toContainEqual(expect.objectContaining({ value: "Blank" }))
   expect(markup).not.toContain("Blank")
 })

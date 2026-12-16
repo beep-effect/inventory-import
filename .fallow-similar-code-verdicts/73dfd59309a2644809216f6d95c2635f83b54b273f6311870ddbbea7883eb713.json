@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73dfd59309a2644809216f6d95c2635f83b54b273f6311870ddbbea7883eb713",
+  "review_key": "similar-code:review:v1:506b8fededa986bcd56a0b0c7fd4df2517ce1658da6b738858f15fa4b1c4bcd3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnsweredCell draws a refused or conflicted save with its words and choices; ChoiceEditor is the list editor of a choice column. Different states of the cell's machine."
+}

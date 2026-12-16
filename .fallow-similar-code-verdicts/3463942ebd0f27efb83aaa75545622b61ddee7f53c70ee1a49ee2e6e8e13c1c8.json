@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3463942ebd0f27efb83aaa75545622b61ddee7f53c70ee1a49ee2e6e8e13c1c8",
+  "review_key": "similar-code:review:v1:ce6c044e6c1a381d76911a8e3d72442c2ef270044f1d573f63a3797dddc6add7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both match an Option, nothing more. mark (agent-record) prints an optional boolean as yes, no or unknown for a settlement report; gitBoolean (git) reads a .gitmodules value, a bare key meaning true and otherwise a git word or a 32-bit integer. Different inputs, outputs and rules."
+}

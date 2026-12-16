@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { patternKeys, patternKeysLedger, patternKeysSentence } from "../src/commands/Laws/PatternKeys.check.ts"
+import { PatternKeysFinding, patternKeys, patternKeysLedger } from "../src/commands/Laws/PatternKeys.check.ts"
 import {
   KeyReading,
   PatternReading,
@@ -39,17 +39,19 @@ const webLedger = `${web}/${patternKeysLedger}`
 const kit = "packages/foundation/ui-system/ui"
 
 /** A slice's web package exporting `exports`. */
-const webPackage = (exports: Record<string, unknown>): Tree => ({
-  [webManifest]: manifest({
-    name: "@x/shop-web",
-    beep: { family: "context", context: "shop", layer: "web" },
-    exports: { "./package.json": "./package.json", ...exports }
-  })
-})
+const webPackage = (exports: Record<string, unknown>): Tree =>
+  R.singleton(
+    webManifest,
+    manifest({
+      name: "@x/shop-web",
+      beep: { family: "context", context: "shop", layer: "web" },
+      exports: { "./package.json": "./package.json", ...exports }
+    })
+  )
 
 /** The law, in a repository whose main holds what `inTree` wrote, then `after` on the branch. */
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* onMain()
@@ -58,12 +60,12 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* patternKeys()
-  return printed(render(patternKeysSentence)(found))
+  return printed(render(PatternKeysFinding.patternKeysSentence)(found))
 })
 
 const run = Effect.gen(function* () {
   const found = yield* patternKeys()
-  return printed(render(patternKeysSentence)(found))
+  return printed(render(PatternKeysFinding.patternKeysSentence)(found))
 })
 
 const clean = ({ listed, packages }: { readonly packages: number; readonly listed: number }) =>
@@ -156,13 +158,13 @@ describe("laws pattern-keys", () => {
         {
           "package.json": root,
           ...webPackage({
-            // A hook stays closed in a slice's web package (2026-11-30; value and browser opened at step 11).
+            // A hook stays closed in a slice's web package; value and browser opened later.
             "./*.hook": "./src/*.hook.ts",
             // The pilot's key with the maker's old `.ts` target.
             "./*.component": "./src/*.component.ts",
             "./*.atoms": { import: "./src/*.atoms.ts" }
           }),
-          // The client opens the five kinds other packages read of it (step 9), and no other.
+          // The client opens the five kinds other packages read of it, and no other.
           "packages/client/package.json": manifest({
             name: "@x/client",
             beep: { family: "web-kit" },
@@ -235,7 +237,7 @@ describe("laws pattern-keys", () => {
     })
   )
 
-  // goals/ui-grammar, step 8: each of the kit and the form package opens the kinds others read of it, its own row.
+  // Each of the kit and the form package opens the kinds others read of it, its own row.
   it.effect(
     "passes the kit's and the form package's pattern keys, and refuses a kind the package's own row does not open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -245,8 +247,7 @@ describe("laws pattern-keys", () => {
         "./*.atoms": "./src/*.atoms.ts",
         "./*.rules": "./src/*.rules.ts",
         "./*.browser": "./src/*.browser.ts",
-        "./*.data": "./src/*.data.ts",
-        "./*.hook": "./src/*.hook.ts"
+        "./*.data": "./src/*.data.ts"
       }
       const formKeys = {
         "./package.json": "./package.json",
@@ -257,8 +258,8 @@ describe("laws pattern-keys", () => {
         "./*.browser": "./src/*.browser.ts"
       }
       const tree = (exports: {
-        readonly kit: Readonly<Record<string, string>>
-        readonly form: Readonly<Record<string, string>>
+        readonly kit: R.ReadonlyRecord<string, string>
+        readonly form: R.ReadonlyRecord<string, string>
       }): Tree => ({
         "package.json": root,
         [`${kit}/package.json`]: manifest({
@@ -280,7 +281,7 @@ describe("laws pattern-keys", () => {
       )
       expect(screen).toEqual([
         broken,
-        `err: ${kit}/package.json:15  "./*.screen" is not the pattern key of a kind this package opens (rules, atoms, data, component, hook, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
+        `err: ${kit}/package.json:14  "./*.screen" is not the pattern key of a kind this package opens (rules, atoms, data, component, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
       ])
       // A kind the layer opens for the other library is still refused: each package opens its own row.
       const form = "packages/foundation/ui-system/form"
@@ -298,7 +299,7 @@ describe("laws pattern-keys", () => {
       )
       expect(value).toEqual([
         broken,
-        `err: ${kit}/package.json:15  "./*.value" is not the pattern key of a kind this package opens (rules, atoms, data, component, hook, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
+        `err: ${kit}/package.json:14  "./*.value" is not the pattern key of a kind this package opens (rules, atoms, data, component, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
       ])
     })
   )
@@ -309,7 +310,7 @@ describe("laws pattern-keys", () => {
       "package.json": root,
       ...webPackage({ "./UploadMachine": "./src/Upload.state.ts" }),
       [listed]: "export const State = 1\n",
-      [webLedger]: json({ [listed]: 1 })
+      [webLedger]: json(R.singleton(listed, 1))
     }
 
     it.effect(
@@ -413,7 +414,7 @@ describe("laws pattern-keys", () => {
             const repo = yield* Repo
             yield* onMain()
             yield* repo.run("git", ["mv", listed, moved])
-            yield* write({ ...after, [webLedger]: json({ [moved]: 1 }) })
+            yield* write(R.set(after, webLedger, json(R.singleton(moved, 1))))
             return yield* run
           })
         )
@@ -442,7 +443,7 @@ describe("laws pattern-keys", () => {
       expect(
         readKey({ dir: `${kit}/`, layer: "library", key: "./components/x", target: "./src/components/x.tsx" })
       ).toEqual(KeyReading.cases.Kept.make({ as: "Vendored" }))
-      // A null that closes an internal/ folder, at any depth, is kept (Benjamin, 2026-12-03, A1); any other null is not.
+      // A null that closes an internal/ folder, at any depth, is kept; any other null is not.
       expect(
         readKey({ dir: "packages/foundation/ui-system/form", layer: "library", key: "./internal/*", target: null })
       ).toEqual(KeyReading.cases.Kept.make({ as: "Denied" }))
@@ -467,7 +468,8 @@ describe("laws pattern-keys", () => {
           file: `${kit}/src/components/../Theme.tsx`
         })
       )
-      // The client's test fixture is a named exception (Benjamin, 2026-11-30), by its key and its target.
+      // The client's test fixture is a named exception, by its key and its target.
+      // decision: 2026-11-30-the-clients-testworld-is-a-named-exception
       expect(
         readKey({ dir: "packages/client", layer: "client", key: "./TestWorld", target: "./test/TestWorld.fixture.ts" })
       ).toEqual(
@@ -494,7 +496,7 @@ describe("laws pattern-keys", () => {
       expect(exactAdvice({ target: "./src/Api.atoms.ts", dir: "packages/client", layer: "client" })).toBe(
         `write the kind's one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src`
       )
-      // The review region opens the seven kinds others read of it (step 10), but not its runtime files.
+      // The review region opens the seven kinds others read of it, but not its runtime files.
       expect(exactAdvice({ target: "./src/Rows.rules.ts", dir: "packages/review", layer: "review" })).toBe(
         `write the kind's one key, "./*.rules": "./src/*.rules.ts", and import the file by its path under src`
       )

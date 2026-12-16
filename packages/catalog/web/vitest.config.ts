@@ -5,8 +5,8 @@ import { limits } from "../../../vitest.shared.ts"
 // Two projects. "fast" is what `test` runs in `bun run check`. "fold" is the seeded property that holds the
 // review model to what the review region decides (`*.fold.test.ts`). It takes over a minute, so it has its own
 // turbo task, `fold`, run by `bun run check:full` and CI's proofs job, and replayed until this package or what
-// it reads changes. Each project keeps its own module cache because turbo can start both side by side
-// (../../../vitest.shared.ts says why). The cache above them holds only what vitest knows of the lockfile.
+// it reads changes. Each project keeps its own module cache because turbo can start both side by side.
+// Only lockfile metadata is shared between the projects.
 const fold = ["test/**/*.fold.test.ts"]
 
 export default defineConfig({

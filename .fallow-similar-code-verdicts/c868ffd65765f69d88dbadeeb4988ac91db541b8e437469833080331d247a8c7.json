@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c868ffd65765f69d88dbadeeb4988ac91db541b8e437469833080331d247a8c7",
+  "review_key": "similar-code:review:v1:65cf241a5857dc72917fa4c6e14d88d26339acd4911d519743ed778aeb0f31d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PropsTypesFix.test draftsOf parses a component source and asks the props-types fix for its drafts. testBodyRewrites is the test-bodies fix itself, turning thunked arrow test bodies into rewrites. A test helper of one fix against the rewrite of another."
+}

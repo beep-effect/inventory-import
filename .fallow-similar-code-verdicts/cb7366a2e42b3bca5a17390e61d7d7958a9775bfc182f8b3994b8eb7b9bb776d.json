@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb7366a2e42b3bca5a17390e61d7d7958a9775bfc182f8b3994b8eb7b9bb776d",
+  "review_key": "similar-code:review:v1:b4859d12132c805b4256bc5370ccfd416024fcf595d4f824b4823dfd61369b7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EditingTable reads the edit kit and access; EditedTable chooses between it and a read-only DerivedTable. Caller and callee."
+}

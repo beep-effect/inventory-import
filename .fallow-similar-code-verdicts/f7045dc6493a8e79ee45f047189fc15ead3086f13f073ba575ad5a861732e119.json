@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f7045dc6493a8e79ee45f047189fc15ead3086f13f073ba575ad5a861732e119",
+  "review_key": "similar-code:review:v1:9ea31f29a2825757f2bc6e1adc0b07e8ff4e0b32a08fbfc6a1680c697b53c4c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAssertsFix noneWritingOf writes assertNone for a none-guard of an Option. guardWritingOf writes a guard helper for a guard not narrowed by hand. Two writings of a narrowing, picked by different rules."
+}

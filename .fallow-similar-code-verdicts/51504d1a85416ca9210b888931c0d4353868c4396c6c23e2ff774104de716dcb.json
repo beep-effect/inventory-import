@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51504d1a85416ca9210b888931c0d4353868c4396c6c23e2ff774104de716dcb",
+  "review_key": "similar-code:review:v1:dacbb0e5c24f03acae8f83d78eb238b1052df46824b93735a5d2894c441e54b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "linesOfComment splits a comment into lines marking which are code (fences, @example, directives) for the comment laws, while fencesOfComment extracts fenced examples with titles and modes as DocFence records for the examples check."
+}

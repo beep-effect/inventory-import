@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:61721ea7f1eb7effcabf3af9111d081e5904177cdccf66e46b18e6d1f64d2a2f",
+  "review_key": "similar-code:review:v1:e6264e9de557b4ba742b5aeff7438d0ad6c8d92c5a96e3177399522a1803af70",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "internalFolders in internalsCode lists a package's distinct internal/ folders; ledgerNames in Ci.task lists distinct ledger file names in known package folders. Only the dedupe-filterMap shape matches."
+}

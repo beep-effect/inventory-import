@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc7a1817b90e8c96f541c3135b99af9000cf67f1e2d02e715e8b393a567ecf20",
+  "review_key": "similar-code:review:v1:7a0b2e33c02d94c2a1e5d186a8903607fcbcd4fcda1efc80aa659cba08a41d28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Boundaries.check resolveExport and DocSource.rules exportEntry both match a package exports key, but resolveExport requires the subpath to be strictly longer than prefix plus suffix, ranks only by prefix length and substitutes every '*' in a string target, while exportEntry accepts an empty capture, requires a key starting with '.', ranks by prefix plus suffix specificity and returns the raw entry with its capture."
+}

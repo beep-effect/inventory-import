@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:673a15afb254143afc05254a766222bddafd55374e0362aad8ba17bc1e2e0cde",
+  "review_key": "similar-code:review:v1:d161a1d75a3355f52d8d64063eb6be6f0f1ce844365fb646131a4dfa975ef76d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "namesCastIn finds a cast's import or export specifier; isTypeOrImport finds a type position. Different questions."
+}

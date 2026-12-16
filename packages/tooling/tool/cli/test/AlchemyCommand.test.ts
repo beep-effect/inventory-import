@@ -16,7 +16,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -66,7 +65,7 @@ const pinned = Effect.fn("pinned")(function* (extra: Tree): Effect.fn.Return<Tre
     }),
     "packages/a/package.json": json({ name: "a", dependencies: { "@alchemy.run/sql": "2.0.0-449ba5c" } }),
     "bun.lock": `["@alchemy.run/sql@vendor/alchemy/${file}", {}, "${integrity}"]\n`,
-    "vendor/alchemy/sources.json": yield* S.encodeEffect(S.fromJsonString(Pin))(pin).pipe(Effect.orDie),
+    "vendor/alchemy/sources.json": yield* Pin.FromJson.encodeEffect(pin).pipe(Effect.orDie),
     [`vendor/alchemy/${file}`]: "x",
     "vendor/alchemy/README.md": `<!-- pin:start -->\n${section(pin)}<!-- pin:end -->\n`,
     ...extra

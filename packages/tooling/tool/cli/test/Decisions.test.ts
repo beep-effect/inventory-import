@@ -75,7 +75,7 @@ describe("docs check, the decisions", () => {
           repo.join(repo.root, "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"),
           help
         )
-        yield* repo.write(repo.join(repo.root, frozenPath), json({ [file]: verdictsOrigin.after }))
+        yield* repo.write(repo.join(repo.root, frozenPath), json(R.singleton(file, verdictsOrigin.after)))
         for (const closed of [false, true]) {
           if (closed)
             yield* repo.write(
@@ -99,7 +99,7 @@ describe("docs check, the decisions", () => {
     "refuses an entry added to a frozen log, and names the command that moves it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inGitTree(
-        { [log]: logText },
+        R.singleton(log, logText),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* freeze([log])
@@ -119,7 +119,11 @@ describe("docs check, the decisions", () => {
     "refuses a frozen log that is gone, and a log nobody froze",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inGitTree(
-        { [frozenPath]: json({ [log]: "0" }), "goals/b/VERDICTS.md": "# Verdicts\n", "DECISIONS.md": "# Decisions\n" },
+        {
+          [frozenPath]: json(R.singleton(log, "0")),
+          "goals/b/VERDICTS.md": "# Verdicts\n",
+          "DECISIONS.md": "# Decisions\n"
+        },
         checked
       )
       expect(printed(report)).toEqual([
@@ -220,7 +224,10 @@ describe("docs check, the decisions", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "goals/b/decisions/2026-11-29-unclosed.md"
       const report = yield* inGitTree(
-        { [file]: '---\ntype: Decision\ntitle: "One thing"\ndate: 2026-11-29\nstate: answered\n\nAnswer: yes.\n' },
+        R.singleton(
+          file,
+          '---\ntype: Decision\ntitle: "One thing"\ndate: 2026-11-29\nstate: answered\n\nAnswer: yes.\n'
+        ),
         checked
       )
       expect(printed(report)).toEqual(
@@ -327,7 +334,7 @@ describe("decisions list", () => {
       }
       const all = yield* inGitTree(tree, listDecisions([]))
       // A packet named with a closing slash reads as the packet, as the command's argument decodes it.
-      const named = yield* S.decodeEffect(PacketFolder)("goals/b/")
+      const named = yield* PacketFolder.decodeEffect("goals/b/")
       const one = yield* inGitTree(tree, listDecisions([named]))
       const none = yield* inGitTree(tree, listDecisions(["goals/none"]))
       expect(all).toEqual([
@@ -347,7 +354,7 @@ describe("decisions move", () => {
     "moves the entries a branch added into files, word for word, and puts the log back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
-        { [log]: logText },
+        R.singleton(log, logText),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* freeze([log])
@@ -382,7 +389,7 @@ describe("decisions move", () => {
     "names an entry whose heading has no day with the day it is moved on, read from the clock",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
-        { [log]: logText },
+        R.singleton(log, logText),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* freeze([log])
@@ -417,7 +424,7 @@ describe("decisions move", () => {
       const head = "# Decisions\n\n## What I chose\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n"
       const old = `${head}| The plan | Ambitious; Safe | same |\n\n## With another hour\n\nSearch.\n`
       const answer = yield* inTree(
-        { [root]: old },
+        R.singleton(root, old),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* freeze([root])
@@ -452,7 +459,7 @@ describe("decisions move", () => {
       const old =
         "# Decisions\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n| The plan | Safe | same |\n"
       const answer = yield* inTree(
-        { [root]: old },
+        R.singleton(root, old),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* freeze([root])
@@ -474,7 +481,7 @@ describe("decisions move", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const bare = Str.replace(/\n$/, "")(logText)
       const answer = yield* inTree(
-        { [log]: bare },
+        R.singleton(log, bare),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* freeze([log])
@@ -495,7 +502,7 @@ describe("decisions move", () => {
     "leaves a log whose old entry was edited, writes nothing, and says so",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
-        { [log]: logText },
+        R.singleton(log, logText),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* freeze([log])
@@ -521,7 +528,7 @@ describe("decisions move", () => {
     "says so when no frozen log differs from its base",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [log]: logText },
+        R.singleton(log, logText),
         Effect.gen(function* () {
           yield* freeze([log])
           yield* onMain()

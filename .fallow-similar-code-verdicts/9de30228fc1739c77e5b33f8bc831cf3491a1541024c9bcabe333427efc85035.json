@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9de30228fc1739c77e5b33f8bc831cf3491a1541024c9bcabe333427efc85035",
+  "review_key": "similar-code:review:v1:596034e6fa8acd0d285af012486573b5a66a72b9cc787c943a16a6054936ed7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CheckHistory.test startedLine builds the Started record of a run; endedLine builds its Ended record with outcome, CPU, memory and host span. Two record cases."
+}

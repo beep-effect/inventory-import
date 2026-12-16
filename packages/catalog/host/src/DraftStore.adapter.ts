@@ -13,23 +13,26 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, desc, eq, exists, isNotNull, lt, notExists, or, sql } from "drizzle-orm"
+import { and, desc, eq, exists, isNotNull, lt, or, sql } from "drizzle-orm"
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
@@ -75,10 +78,11 @@ import { importUpload } from "./ImportUpload.table.ts"
 import { importUploadChunk } from "./ImportUploadChunk.table.ts"
 import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
-import { auditColumns } from "./internal/auditLine.ts"
+import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
+import { preserveConfirmLines } from "./internal/preserveConfirmLines.ts"
+import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 type ImportKey = Parameters<DraftStoreShape["read"]>[0]
@@ -116,6 +120,26 @@ declare namespace UploadAsked {
     readonly organizationId: OrganizationId.Encoded
     readonly importId: string
     readonly by: string
+  }
+}
+
+class ExpiredAt extends S.Opaque<ExpiredAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.String,
+    uploadId: S.String,
+    place: InputPlace
+  }).pipe(
+    $I.annotate("ExpiredAt", {
+      description: "Where the delete of an expired upload is: its organization, its upload, and the event it comes from"
+    })
+  )
+) {}
+declare namespace ExpiredAt {
+  /** `ExpiredAt` as a statement binds it. */
+  export interface Encoded {
+    readonly organizationId: string
+    readonly uploadId: string
+    readonly place: InputPlace.Encoded
   }
 }
 
@@ -183,6 +207,8 @@ const noFile: DraftCompared = {
 }
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
 const projection = "DraftRows"
+/** The projection whose marker guards the delete of an expired upload's rows. */
+const expiry = "UploadPieces"
 /** The tables a removal clears of the import's rows, each keyed by its organization and import. */
 const removedChildren = [
   importSuggestion,
@@ -198,7 +224,11 @@ const removedChildren = [
 ] as const
 type ImportChild = (typeof removedChildren)[number]
 
-/** DraftStore over the D1 binding and today's staged-file, item and suggestion readers. */
+/**
+ * DraftStore over the D1 binding and today's staged-file, item and suggestion readers.
+ *
+ * @category layers
+ */
 export const DraftStoreD1 = Layer.effect(
   DraftStore,
   Effect.gen(function* () {
@@ -433,13 +463,24 @@ export const DraftStoreD1 = Layer.effect(
       readonly scope: Scope
       readonly by: string
     }): Effect.fn.Return<O.Option<StagedTable>, D1Error> {
-      const asked = UploadAsked.make({ ...input.scope, by: input.by })
+      const asked = UploadAsked.make(Struct.assign(input.scope, { by: input.by }))
       const [uploads, chunks] = yield* batch([upload(asked), uploadPieces(asked)])
       const pending = A.head(uploads)
       if (O.isNone(pending)) return O.none()
       return O.some(
-        StagedTable.make({ ...pending.value.headJson, rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) })
+        StagedTable.make(Struct.assign(pending.value.headJson, { rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) }))
       )
+    })
+
+    /** The import's scope: the staging's own when it is staged, else the one organization that owns the import. */
+    const scopeOf = Effect.fnUntraced(function* (input: {
+      readonly importId: ImportKey
+      readonly staged: O.Option<{ readonly organizationId: string }>
+    }): Effect.fn.Return<O.Option<Scope>, ScopeError> {
+      const { importId, staged } = input
+      return O.isNone(staged)
+        ? yield* findScope(importId)
+        : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
     })
 
     const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(
@@ -451,9 +492,7 @@ export const DraftStoreD1 = Layer.effect(
         ScopeError | D1Error | StorageUnavailable
       > {
         const staged = O.flatten(O.fromUndefinedOr(staging))
-        const scope = O.isNone(staged)
-          ? yield* findScope(importId)
-          : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
+        const scope = yield* scopeOf({ importId, staged })
         if (O.isNone(scope)) return noFile
         const { organizationId } = scope.value
         const draft = yield* imports.find(importId, organizationId)
@@ -485,12 +524,44 @@ export const DraftStoreD1 = Layer.effect(
       storageRefused({ step: "DraftStore.compared", during: "Read" })
     )
 
+    // The same items `compared` reads the fields of, whole: a confirm names an item by its id and revision.
+    const stored: DraftStoreShape["stored"] = Effect.fn("DraftStore.stored")(
+      function* (importId: ImportKey): Effect.fn.Return<ReadonlyArray<StoredItem>, ScopeError | StorageUnavailable> {
+        const scope = yield* findScope(importId)
+        if (O.isNone(scope)) return []
+        return yield* imports.items(scope.value.organizationId)
+      },
+      storageRefused({ step: "DraftStore.stored", during: "Read" })
+    )
+
     const historyOf = (r: { readonly organizationId: string; readonly importId: string; readonly by: string }) =>
       and(
         eq(importDecisionHistory.organizationId, r.organizationId),
         eq(importDecisionHistory.importId, r.importId),
         eq(importDecisionHistory.memberId, r.by)
       )
+    // The steps of one member's history the conditions `also` narrow, in the order `order` names, as `StepRow` reads
+    // them.
+    const stepsOf = (r: {
+      readonly organizationId: string
+      readonly importId: string
+      readonly by: string
+      readonly also: ReadonlyArray<SQL>
+      readonly order: ReadonlyArray<SQL | SQLiteColumn>
+    }) =>
+      SqlSchema.findAll({
+        Request: S.Struct({ limit: S.Int }),
+        Result: StepRow,
+        execute: ({ limit }) =>
+          query((db) =>
+            db
+              .select({ payload: importDecisionHistory.payload })
+              .from(importDecisionHistory)
+              .where(and(historyOf(r), ...r.also))
+              .orderBy(...r.order)
+              .limit(limit)
+          )
+      })
 
     const mySteps: DraftStoreShape["mySteps"] = dual(
       4,
@@ -507,19 +578,13 @@ export const DraftStoreD1 = Layer.effect(
           const { organizationId } = scope.value
           const cursor = before === Infinity ? [] : [lt(importDecisionHistory.latestChange, before)]
           const limit = take === Infinity ? -1 : Math.min(Math.floor(take), Number.MAX_SAFE_INTEGER)
-          const rows = yield* SqlSchema.findAll({
-            Request: S.Void,
-            Result: StepRow,
-            execute: () =>
-              query((db) =>
-                db
-                  .select({ payload: importDecisionHistory.payload })
-                  .from(importDecisionHistory)
-                  .where(and(historyOf({ organizationId, importId: self, by }), ...cursor))
-                  .orderBy(desc(importDecisionHistory.latestChange), importDecisionHistory.position)
-                  .limit(limit)
-              )
-          })(undefined)
+          const rows = yield* stepsOf({
+            organizationId,
+            importId: self,
+            by,
+            also: cursor,
+            order: [desc(importDecisionHistory.latestChange), importDecisionHistory.position]
+          })({ limit })
           return A.map(rows, (row) => row.payload.entry)
         },
         storageRefused({ step: "DraftStore.mySteps", during: "Read" })
@@ -533,25 +598,14 @@ export const DraftStoreD1 = Layer.effect(
           const scope = yield* findScope(self)
           if (O.isNone(scope)) return O.none<UndoLevel>()
           const { organizationId } = scope.value
-          const found = yield* SqlSchema.findOneOption({
-            Request: S.Void,
-            Result: StepRow,
-            execute: () =>
-              query((db) =>
-                db
-                  .select({ payload: importDecisionHistory.payload })
-                  .from(importDecisionHistory)
-                  .where(
-                    and(
-                      historyOf({ organizationId, importId: self, by }),
-                      eq(importDecisionHistory.changeNumber, change)
-                    )
-                  )
-                  .orderBy(importDecisionHistory.position)
-                  .limit(1)
-              )
-          })(undefined)
-          return O.flatMap(found, (row) => row.payload.under)
+          const found = yield* stepsOf({
+            organizationId,
+            importId: self,
+            by,
+            also: [eq(importDecisionHistory.changeNumber, change)],
+            order: [importDecisionHistory.position]
+          })({ limit: 1 })
+          return O.flatMap(A.head(found), (row) => row.payload.under)
         },
         storageRefused({ step: "DraftStore.undoLevel", during: "Read" })
       )
@@ -560,19 +614,7 @@ export const DraftStoreD1 = Layer.effect(
     // Not written yet: no marker of this projection for the event. Every statement of a write is guarded by it, so an
     // event handed twice writes once.
     const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }): SQL =>
-      notExists(
-        db
-          .select({ one: sql`1` })
-          .from(projectionMarker)
-          .where(
-            and(
-              eq(projectionMarker.organizationId, at.organizationId),
-              eq(projectionMarker.projection, projection),
-              eq(projectionMarker.stream, at.place.stream),
-              eq(projectionMarker.seq, at.place.seq)
-            )
-          )
-      )
+      unmarked({ db, projection, at })
     // The upload a member is still sending for this import.
     const uploading = ({
       db,
@@ -711,7 +753,8 @@ export const DraftStoreD1 = Layer.effect(
       now: D1Instant,
       action: S.String,
       detail: S.String,
-      fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+      fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
+      operator: S.OptionFromNullOr(S.String)
     }
     const insertLine = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, id: S.String, by: S.String, ...auditFields }),
@@ -724,6 +767,7 @@ export const DraftStoreD1 = Layer.effect(
               id: sql`${r.id}`.as("id"),
               actorId: sql`${r.by}`.as("actorId"),
               actorName: sql`${memberName({ db, at: r.at, by: r.by })}`.as("actorName"),
+              operator: sql`${r.operator}`.as("operator"),
               action: sql`${r.action}`.as("action"),
               detail: sql`${r.detail}`.as("detail"),
               createdAt: sql`${r.now}`.as("createdAt"),
@@ -747,6 +791,7 @@ export const DraftStoreD1 = Layer.effect(
             id: r.id,
             actorId: r.by,
             actorName: r.byName,
+            operator: r.operator,
             action: r.action,
             detail: r.detail,
             createdAt: r.now,
@@ -832,6 +877,30 @@ export const DraftStoreD1 = Layer.effect(
         build: ({ request: at, db }) => db.delete(table).where(and(ofImport({ table, at }), fresh({ db, at })))
       })
     const eraseHistory = yield* erase(importDecisionHistory)
+    const preserveModelLines = yield* Drizzle.statement({
+      Request: DraftAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        preserveConfirmLines({
+          db,
+          organizationId: at.organizationId,
+          importId: at.importId,
+          guard: fresh({ db, at }),
+          source: "Model"
+        })
+    })
+    const preserveBatchLines = yield* Drizzle.statement({
+      Request: DraftAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        preserveConfirmLines({
+          db,
+          organizationId: at.organizationId,
+          importId: at.importId,
+          guard: fresh({ db, at }),
+          source: "Batch"
+        })
+    })
     const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })
     const clearDecision = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, row: S.String }),
@@ -874,6 +943,9 @@ export const DraftStoreD1 = Layer.effect(
             .where(fresh({ db, at: r.at }))
         )
     })
+    // The import's draft row, while the event is not written yet.
+    const freshDraft = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }) =>
+      and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
     const placeDraft = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, standing: DraftPlace }),
       Result: NoRows,
@@ -881,42 +953,64 @@ export const DraftStoreD1 = Layer.effect(
         db
           .update(importDraft)
           .set({ draftChange: standing.change, draftStanding: standing.standing })
-          .where(
-            and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
-          )
+          .where(freshDraft({ db, at }))
     })
     const removeDraft = yield* Drizzle.statement({
       Request: DraftAt,
       Result: NoRows,
-      build: ({ request: at, db }) =>
-        db
-          .delete(importDraft)
-          .where(
-            and(eq(importDraft.organizationId, at.organizationId), eq(importDraft.id, at.importId), fresh({ db, at }))
-          )
+      build: ({ request: at, db }) => db.delete(importDraft).where(freshDraft({ db, at }))
     })
     const mark = yield* Drizzle.statement({
       Request: DraftAt,
       Result: NoRows,
+      build: ({ request: at, db }) => marking({ db, projection, at, key: at.importId })
+    })
+
+    // An expired upload's rows, each delete only while its `UploadExpired` is not marked: the pieces, then the upload.
+    const dropExpiredChunks = yield* Drizzle.statement({
+      Request: ExpiredAt,
+      Result: NoRows,
       build: ({ request: at, db }) =>
         db
-          .insert(projectionMarker)
-          .values({
-            organizationId: at.organizationId,
-            projection,
-            stream: at.place.stream,
-            seq: at.place.seq,
-            importId: at.importId
-          })
-          .onConflictDoNothing({
-            target: [
-              projectionMarker.organizationId,
-              projectionMarker.projection,
-              projectionMarker.stream,
-              projectionMarker.seq
-            ]
-          })
+          .delete(importUploadChunk)
+          .where(
+            and(
+              eq(importUploadChunk.organizationId, at.organizationId),
+              eq(importUploadChunk.uploadId, at.uploadId),
+              unmarked({ db, projection: expiry, at })
+            )
+          )
     })
+    const dropExpiredRow = yield* Drizzle.statement({
+      Request: ExpiredAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        db
+          .delete(importUpload)
+          .where(
+            and(
+              eq(importUpload.organizationId, at.organizationId),
+              eq(importUpload.id, at.uploadId),
+              unmarked({ db, projection: expiry, at })
+            )
+          )
+    })
+    const markExpired = yield* Drizzle.statement({
+      Request: ExpiredAt,
+      Result: NoRows,
+      build: ({ request: at, db }) => marking({ db, projection: expiry, at, key: at.uploadId })
+    })
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = Effect.fn("DraftStore.dropExpiredUpload")(
+      function* (expired: {
+        readonly place: InputPlace
+        readonly uploadId: ImportKey
+        readonly organizationId: string
+      }): Effect.fn.Return<void, ScopeError> {
+        const at = ExpiredAt.make(expired)
+        yield* batch([dropExpiredChunks(at), dropExpiredRow(at), markExpired(at)])
+      },
+      storageRefused({ step: "DraftStore.dropExpiredUpload", during: "Write" })
+    )
 
     const writeOne = Effect.fn("DraftStore.writeOne")(function* (
       input: DraftWrite
@@ -943,23 +1037,35 @@ export const DraftStoreD1 = Layer.effect(
         })
       })
       const now = yield* DateTime.now
+      const acting = yield* actingOperatorName
       const line = Effect.fnUntraced(function* (
         entry: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
         const id = yield* random.uuidV4()
-        return yield* insertLine({ at, id, by: entry.by, now, ...auditColumns(entry), fact: entry.fact })
+        return yield* insertLine({
+          at,
+          id,
+          by: entry.by,
+          now,
+          ...auditColumns(entry),
+          fact: entry.fact,
+          operator: O.orElse(entry.operator, () => acting)
+        })
       })
       const draftLines = DraftWrite.linesOf(input)
       yield* batch([
-        ...A.map(A.fromOption(start), (one) =>
-          startDraft({
-            at,
-            now,
-            by: one.activity.by,
-            fileName: one.fileName,
-            needsAtStart: one.needsAtStart,
-            activity: one.activity
-          })
+        ...start.pipe(
+          A.fromOption,
+          A.map((one) =>
+            startDraft({
+              at,
+              now,
+              by: one.activity.by,
+              fileName: one.fileName,
+              needsAtStart: one.needsAtStart,
+              activity: one.activity
+            })
+          )
         ),
         ...A.map(draftLines, line),
         ...A.map(input.matched, (matched) =>
@@ -970,7 +1076,8 @@ export const DraftStoreD1 = Layer.effect(
             byName: matched.byName,
             now,
             ...auditColumns(matched),
-            fact: matched.fact
+            fact: matched.fact,
+            operator: O.orElse(matched.operator, () => acting)
           })
         ),
         ...A.map(input.facts, (payload, position) =>
@@ -979,7 +1086,7 @@ export const DraftStoreD1 = Layer.effect(
         ...A.map(input.history, (payload, position) =>
           journal({ at, position, entry: { kind: JournalKind.Enum.Act, payload } })
         ),
-        ...A.map(input.decisions, (row) => writeDecision({ ...row, at, now })),
+        ...A.map(input.decisions, (row) => writeDecision(Struct.assign(row, { at, now }))),
         ...A.map(input.cleared, (row) => clearDecision({ at, row })),
         ...A.map(input.takenBack, (payload) => insertPart({ at, payload })),
         eraseHistory(at),
@@ -995,7 +1102,12 @@ export const DraftStoreD1 = Layer.effect(
         ),
         placeDraft({ at, standing: input.at }),
         ...(DraftWriteKind.guards.Removed(input.kind)
-          ? [...A.map(eraseChildren, (eraseOne) => eraseOne(at)), removeDraft(at)]
+          ? [
+              preserveModelLines(at),
+              preserveBatchLines(at),
+              ...A.map(eraseChildren, (eraseOne) => eraseOne(at)),
+              removeDraft(at)
+            ]
           : []),
         ...A.flatMap(A.fromOption(start), (one) => [
           moveChunks({ at, by: one.activity.by }),
@@ -1013,6 +1125,16 @@ export const DraftStoreD1 = Layer.effect(
       storageRefused({ step: "DraftStore.write", during: "Write" })
     )
 
-    return DraftStore.of({ organizationOf, facts, compared, read, write, mySteps, undoLevel })
+    return DraftStore.of({
+      organizationOf,
+      facts,
+      compared,
+      stored,
+      read,
+      write,
+      dropExpiredUpload,
+      mySteps,
+      undoLevel
+    })
   })
 ).pipe(Layer.provide(Layer.merge(ImportStoreD1, SuggestionStoreD1)), Layer.provide(Drizzle.layer))

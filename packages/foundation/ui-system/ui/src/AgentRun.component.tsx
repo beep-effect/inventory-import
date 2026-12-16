@@ -12,10 +12,15 @@ import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide
 import type * as React from "react"
 
 import { statusWords } from "./AgentRun.data.ts"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx"
+import { screenParts } from "./ScreenParts.data.ts"
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./components/collapsible.tsx"
 import { RunStatus } from "./values/RunStatus.value.ts"
 
-/** One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned. */
+/**
+ * One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned.
+ *
+ * @category models
+ */
 export interface RunStep {
   readonly id: string
   /** Past tense once done ("Matched 12 columns"), present while running ("Matching columns"). */
@@ -35,7 +40,11 @@ const icon = RunStatus.match({
   Failed: () => <CircleAlertIcon className="text-destructive" aria-hidden />
 })
 
-/** What `AgentRun` takes: the run's title, which path made the result, and its steps. */
+/**
+ * What `AgentRun` takes: the run's title, which path made the result, and its steps.
+ *
+ * @category models
+ */
 export type AgentRunProps = {
   readonly title: string
   readonly producer: string
@@ -43,13 +52,15 @@ export type AgentRunProps = {
 }
 
 /**
- * The visible record of a run: who ran it, then one line per step, each opening to show its input and output.
+ * The visible record of a run: who ran it, then one line per step, each with input or output opening to show it.
  * It is a log the person can audit, not a chat. `producer` says which path made the result ("AI" or "Rules").
+ *
+ * @category constructors
  */
 export function AgentRun(props: AgentRunProps) {
   const running = A.some(props.steps, (step) => RunStatus.is.Running(step.status))
   return (
-    <section aria-label={props.title} className="flex flex-col gap-2">
+    <section aria-label={props.title} className={screenParts.AgentRun.className}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-sm font-semibold">{props.title}</h2>
         <span className="text-xs text-muted-foreground">{props.producer}</span>
@@ -91,11 +102,11 @@ export function AgentRun(props: AgentRunProps) {
                       {line}
                       <ChevronRightIcon
                         aria-hidden
-                        className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+                        className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-open:rotate-90"
                       />
                     </span>
                   </CollapsibleTrigger>
-                  <CollapsibleContent>
+                  <CollapsiblePanel>
                     <dl className="mt-1.5 grid grid-cols-label-value gap-x-3 gap-y-1 pl-5.5 text-xs">
                       {O.match(step.input, {
                         onNone: () => null,
@@ -116,7 +127,7 @@ export function AgentRun(props: AgentRunProps) {
                         )
                       })}
                     </dl>
-                  </CollapsibleContent>
+                  </CollapsiblePanel>
                 </Collapsible>
               ) : (
                 line

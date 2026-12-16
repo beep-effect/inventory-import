@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b3b92f6e8e625b7beef3d748a4022a71f9757deea78f67f0cdc9090826ee31d",
+  "review_key": "similar-code:review:v1:9e38f97326fbec99f16a134c7f2c357dead16ff75aff01bcc7d6df542533cc75",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resetAllMeta clears both pending and outer metadata of a block-map scan, while commitSeqOuterIfNewlineSeen folds a sequence scan's pending metadata into its outer metadata only when a newline separated it."
+}

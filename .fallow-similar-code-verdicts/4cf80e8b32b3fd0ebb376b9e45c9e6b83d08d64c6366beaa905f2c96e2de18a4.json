@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4cf80e8b32b3fd0ebb376b9e45c9e6b83d08d64c6366beaa905f2c96e2de18a4",
+  "review_key": "similar-code:review:v1:6fa19c64860d242d88ab04fe45116379f36debea3ed80bd01a9804a3da09d0b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apps/model rehearsalCapsules hash digests a string with SHA-256 and returns lower-case hex, with a defect on failure; catalog-web promised sha256 digests bytes to a raw ArrayBuffer and fails with a typed DigestFailed."
+}

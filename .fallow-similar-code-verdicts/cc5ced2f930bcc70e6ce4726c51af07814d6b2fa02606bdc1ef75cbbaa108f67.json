@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc5ced2f930bcc70e6ce4726c51af07814d6b2fa02606bdc1ef75cbbaa108f67",
+  "review_key": "similar-code:review:v1:cb09348c4f09910cf53ce32fdd289f24e401d330bd5c438e96e6fb925070677a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax propertyName returns an Option of a property's key including a computed plain string or template, while eventPropsCode memberName returns \"\" for every computed key and reads a type member's key name as a string."
+}

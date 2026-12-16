@@ -44,7 +44,10 @@ export class SuggestAnswer extends S.Opaque<SuggestAnswer, { readonly brand: uni
       description: "A model's suggestions for an import: names, categories and columns, with no rating"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeOption = S.decodeOption(this)
+}
 export declare namespace SuggestAnswer {
   /**
    * The `SuggestAnswer` shape as it is encoded.

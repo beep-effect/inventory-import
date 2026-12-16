@@ -14,6 +14,7 @@
  */
 
 import type * as A from "effect/Array"
+import type * as R from "effect/Record"
 
 import type { EffectNeed } from "./EffectIdioms.schema.ts"
 import { EffectModuleTables } from "./EffectIdioms.schema.ts"
@@ -21,9 +22,9 @@ import { EffectModuleTables } from "./EffectIdioms.schema.ts"
 /**
  * The human label of each need, as the module index titles its slice.
  *
- * @category configuration
+ * @category constants
  */
-export const EFFECT_NEED_TITLES: Readonly<Record<EffectNeed, string>> = {
+export const EFFECT_NEED_TITLES: R.ReadonlyRecord<EffectNeed, string> = {
   time: "time & scheduling",
   resilience: "resilience (retry, timeout, rate limit, circuit breaker)",
   concurrency: "concurrency & coordination",
@@ -52,9 +53,11 @@ export const EFFECT_NEED_TITLES: Readonly<Record<EffectNeed, string>> = {
  * Import specifier to the needs the module answers, for every installed
  * module the index lists.
  *
- * @category configuration
+ * @category constants
  */
-export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArray<EffectNeed>>> = {
+export const EFFECT_MODULE_NEEDS: R.ReadonlyRecord<string, A.NonEmptyReadonlyArray<EffectNeed>> = {
+  "@effect/ai-anthropic": ["ai"],
+  "@effect/ai-openai": ["ai"],
   "@effect/ai-openrouter": ["ai"],
   "@effect/atom-react": ["mutable-state"],
   "@effect/platform-bun": ["wiring", "files-processes", "network", "storage", "distributed", "crypto"],
@@ -62,6 +65,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "@effect/platform-node-shared": ["wiring", "files-processes", "network", "distributed", "crypto"],
   "@effect/sql-d1": ["storage"],
   "@effect/sql-libsql": ["storage"],
+  "@effect/sql-sqlite-do": ["storage"],
   "@effect/vitest": ["testing"],
   "effect/ai/AgUi": ["ai"],
   "effect/ai/AgUiSchema": ["ai"],
@@ -240,6 +244,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/ExecutionPlan": ["resilience"],
   "effect/Exit": ["modeling"],
   "effect/Fiber": ["concurrency"],
+  "effect/FiberDiagnostics": ["concurrency", "observability"],
   "effect/FiberHandle": ["concurrency"],
   "effect/FiberMap": ["concurrency"],
   "effect/FiberSet": ["concurrency"],
@@ -263,6 +268,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "effect/http-api/HttpApi": ["network"],
   "effect/http-api/HttpApiBuilder": ["network"],
   "effect/http-api/HttpApiClient": ["network"],
+  "effect/http-api/HttpApiClientError": ["network"],
   "effect/http-api/HttpApiEndpoint": ["network"],
   "effect/http-api/HttpApiError": ["network"],
   "effect/http-api/HttpApiGroup": ["network"],
@@ -503,9 +509,9 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
  * Import specifier to the one-line reason an installed module is left out of
  * the index.
  *
- * @category configuration
+ * @category constants
  */
-export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
+export const EFFECT_MODULE_EXCLUSIONS: R.ReadonlyRecord<string, string> = {
   "@effect/tsgo": "The Effect language service binary and its lint presets: editor and CI tooling, no runtime module.",
   "effect/HKT": "Type-level plumbing for higher-kinded generic code; no program need imports it directly.",
   "effect/NonEmptyIterable": "Type-level marker for non-empty iterables; it ships no runtime operations to look up.",
@@ -539,6 +545,8 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
   "effect/ui/html/HtmlImages":
     "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
   "effect/ui/html/HtmlKeyboard":
+    "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
+  "effect/ui/html/HtmlMount":
     "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
   "effect/ui/html/HtmlScheduler":
     "The HTML host of Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React (docs/ui.md).",
@@ -658,6 +666,10 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
     "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
   "effect/ui/kit/Slider":
     "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/Sortable":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
+  "effect/ui/kit/SortableGroup":
+    "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
   "effect/ui/kit/SortableList":
     "A component of Effect's own UI kit (effect/ui, new in 4.2); the app composes @inventory/ui (docs/ui.md).",
   "effect/ui/kit/Swipe":
@@ -724,6 +736,10 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
     "Test support for Effect's own UI framework (effect/ui, new in 4.2); the app's screens are React.",
   "effect/ui/UiAtom":
     "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/UiHttpApi":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
+  "effect/ui/UiRpc":
+    "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
   "effect/ui/UiSchema":
     "Effect's own UI framework (effect/ui, new in 4.2); the app renders with React and @effect/atom-react (docs/ui.md).",
   "effect/ui/UiStruct":
@@ -739,21 +755,21 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
 }
 
 /**
- * Import specifier to the `@beep/*` workspace package built to wrap that
- * Effect module, which the index names beside it. A row is a package made to
- * be reached for instead of the module (a driver, a codec, a schema kit),
- * never one that only re-exports or uses it: `effect/Array` stays imported
- * from `effect/Array` (docs/standards/effect-imports.md), so `@beep/utils`
- * has no row, and `@beep/xlsx` wraps no Effect module. `@beep/csv` is the home
- * of a lenient or one-shot CSV read and write (any dialect, findings with
- * where they were, progress over a large file); a strict read or write of a
- * stream is `effect/encoding/Csv` itself, since `@beep/csv` has no channels
- * (Benjamin, 2026-11-29). A cell holds one package name, so that split is
- * said here and not in the index.
+ * Maps an Effect import to a workspace package built to serve the same need. Packages that only use or re-export
+ * an Effect module have no entry. For example, consumers import `effect/Array` directly.
  *
- * @category configuration
+ * **Details**
+ *
+ * The CSV entry covers lenient or one-shot operations, including dialect selection, finding locations and
+ * progress reporting. Strict streaming reads and writes use the channels in `effect/encoding/Csv`.
+ *
+ * decision: beep-csv-against-effect-encoding-csv
+ *
+ * @category constants
  */
-export const BEEP_MODULE_OVERLAY: Readonly<Record<string, string>> = {
+export const BEEP_MODULE_OVERLAY: R.ReadonlyRecord<string, string> = {
+  "@effect/ai-anthropic": "@beep/anthropic",
+  "@effect/ai-openai": "@beep/openai",
   "@effect/ai-openrouter": "@beep/openrouter",
   "@effect/sql-d1": "@beep/d1",
   "effect/Schema": "@beep/schema",
@@ -765,7 +781,7 @@ export const BEEP_MODULE_OVERLAY: Readonly<Record<string, string>> = {
  * The three curated tables together, as `beep effect-idioms index` joins them
  * with the installed modules.
  *
- * @category configuration
+ * @category constants
  */
 export const EFFECT_MODULE_TABLES: EffectModuleTables = EffectModuleTables.make({
   needs: EFFECT_MODULE_NEEDS,

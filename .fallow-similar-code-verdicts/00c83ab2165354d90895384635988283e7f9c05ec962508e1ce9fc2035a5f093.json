@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00c83ab2165354d90895384635988283e7f9c05ec962508e1ce9fc2035a5f093",
+  "review_key": "similar-code:review:v1:8d4fe5e74583e8f363288f867580e45353eaeace218752eac5cad500bd50ae52",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DocumentTypes.check valueSaid names lists and mappings ('a list', 'a mapping') and says '(a number)', while Okf.check valueSaid says any non-scalar is 'that is not text' and words numbers and booleans as 'not text in quotes'; the two checks tell the reader different things about a wrong value."
+}

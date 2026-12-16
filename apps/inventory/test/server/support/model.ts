@@ -13,13 +13,14 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { OpenRouterShape } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import type { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import type { AnswerSchema, ModelAnswer, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
@@ -47,6 +48,24 @@ export interface Recorded {
   readonly kept: O.Option<number>
 }
 
+/** A recorded event's text field named `key`, when the event has one. */
+const textField =
+  (key: string) =>
+  (event: unknown): O.Option<string> =>
+    P.hasProperty(event, key) ? O.liftPredicate(event[key], P.isString) : O.none()
+
+/** A recorded event's count named `key`, when the event has one. */
+const countField =
+  (key: string) =>
+  (event: unknown): O.Option<number> =>
+    P.hasProperty(event, key) ? O.liftPredicate(event[key], P.isNumber) : O.none()
+
+/** The agent a recorded event names, when it names one. */
+const agentOf = (event: unknown): O.Option<string> =>
+  P.hasProperty(event, "agent") && O.isOption(event.agent)
+    ? O.filter(event.agent, (agent: unknown): agent is string => P.isString(agent))
+    : O.none()
+
 /** The import's history in the catalog's model, oldest first, read as `memberId`. */
 export const recorded = Effect.fn("test.recorded")(function* (input: {
   readonly importId: ImportId
@@ -55,18 +74,15 @@ export const recorded = Effect.fn("test.recorded")(function* (input: {
   const models = yield* Models
   const member = yield* models.catalogMember
   const history = yield* member.ImportStatus.list(input.importId, {
-    headers: { [actingAsHeader]: input.memberId }
+    headers: R.singleton(actingAsHeader, input.memberId)
   }).pipe(Effect.orDie)
   return A.map(history.entries, ({ event, envelope }) => ({
     tag: event._tag,
-    by: P.hasProperty(event, "by") && P.isString(event.by) ? O.some(event.by) : O.none(),
-    agent:
-      P.hasProperty(event, "agent") && O.isOption(event.agent)
-        ? O.filter(event.agent, (agent: unknown): agent is string => P.isString(agent))
-        : O.none(),
+    by: textField("by")(event),
+    agent: agentOf(event),
     commandId: envelope.commandId,
-    removed: P.hasProperty(event, "removed") && P.isNumber(event.removed) ? O.some(event.removed) : O.none(),
-    kept: P.hasProperty(event, "kept") && P.isNumber(event.kept) ? O.some(event.kept) : O.none()
+    removed: countField("removed")(event),
+    kept: countField("kept")(event)
   }))
 }, Effect.scoped)
 
@@ -79,11 +95,11 @@ export const statusOf = Effect.fn("test.statusOf")(function* (input: {
   const member = yield* models.catalogMember
   // An import the model never staged is answered `ImportNotFound`: none here.
   return yield* member.ImportStatus.get(input.importId, {
-    headers: { [actingAsHeader]: input.memberId },
+    headers: R.singleton(actingAsHeader, input.memberId),
     atLeast: []
   }).pipe(
     Effect.map(O.fromNullOr),
-    Effect.catchIf(S.is(ImportNotFound), () => Effect.succeedNone),
+    Effect.catchIf(ImportNotFound.is, () => Effect.succeedNone),
     Effect.orDie
   )
 }, Effect.scoped)
@@ -116,7 +132,9 @@ export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
   const member = yield* models.catalogMember
   const walked = (state: ImportState.State | null): state is ImportState.State =>
     P.isNotNull(state) && ImportState.guards.TakenBack(state) && !ImportState.itemsBeingTakenBack(state)
-  return yield* member.ImportStatus.watch(input.importId, { headers: { [actingAsHeader]: input.memberId } }).pipe(
+  return yield* member.ImportStatus.watch(input.importId, {
+    headers: R.singleton(actingAsHeader, input.memberId)
+  }).pipe(
     Stream.map(({ state }) => state),
     Stream.filter(walked),
     Stream.runHead,
@@ -130,12 +148,15 @@ export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
   )
 }, Effect.scoped)
 
-/** A model whose every call dies with `defect`: a bug inside a handler, as the handler meets it. */
+/**
+ * A model that is on and whose every call dies with `defect`: a bug inside a handler, as the handler meets it. On, so
+ * that a handler which asks a model only when one can be asked (the table assistant) reaches the call.
+ */
 export const dyingModel = (defect: unknown): Layer.Layer<OpenRouter> =>
   Layer.effect(
     OpenRouter,
     Effect.gen(function* () {
-      const off = yield* OpenRouter
+      const on = yield* OpenRouter
       const generateObject: OpenRouterShape["generateObject"] = dual(
         2,
         <Sc extends AnswerSchema>(
@@ -143,7 +164,15 @@ export const dyingModel = (defect: unknown): Layer.Layer<OpenRouter> =>
           _schema: Sc
         ): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable> => Effect.die(defect)
       )
-      const status: OpenRouterShape["status"] = off.status
+      const status: OpenRouterShape["status"] = on.status
       return OpenRouter.of({ status, generateObject })
     })
-  ).pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.make("test/model"))))
+  ).pipe(
+    Layer.provide(
+      OpenRouterTest.scripted([{ text: "{}", modelId: O.none() }], {
+        model: ModelId.make("test/model"),
+        fallbackModels: [],
+        policy: ModelPolicy.default
+      }).layer
+    )
+  )

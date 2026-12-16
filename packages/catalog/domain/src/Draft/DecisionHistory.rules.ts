@@ -11,7 +11,6 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
 import { GroupRows } from "../Review/values/GroupRows.value.ts"
@@ -19,7 +18,7 @@ import { Row } from "../Row/Row.aggregate.ts"
 import * as RowState from "../Row/Row.state.ts"
 import * as RowDecided from "../Row/events/RowDecided.event.ts"
 import * as StepUndone from "../Row/events/StepUndone.event.ts"
-import { isCut } from "../values/Below.value.ts"
+import { CutText } from "../values/Below.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { letGo, noLevel } from "../values/Level.value.ts"
@@ -37,10 +36,6 @@ type Act = RowAct | GroupAct
 type HistoryInput = RowAct | GroupAct | DraftFact.Undone | DraftFact.Stood
 
 const actorOf = (act: Act): string => (DraftFact.guards.Own(act) ? act.actor : act.by)
-
-const readRows = S.decodeOption(GroupRows)
-const readFlags = S.decodeOption(FlagsText)
-const readPatches = S.decodeOption(GroupPatches)
 
 const addressedBy = (act: Act): ReadonlyArray<string> => (DraftFact.guards.Own(act) ? [act.row] : act.targets)
 
@@ -62,7 +57,7 @@ const noBelow = ""
 const notUndone = 0
 
 const underOf = (row: RowHistory): UndoLevel["next"] =>
-  isCut(row.state.below)
+  CutText.is(row.state.below)
     ? letGo
     : O.match(row.under, {
         onNone: () => noLevel,
@@ -70,7 +65,7 @@ const underOf = (row: RowHistory): UndoLevel["next"] =>
       })
 
 const belowOf = (row: RowHistory): string =>
-  isCut(row.state.below)
+  CutText.is(row.state.below)
     ? noBelow
     : O.match(row.under, {
         onNone: () => noBelow,
@@ -92,14 +87,14 @@ const inputsOf: {
     if (DraftFact.isAnyOf(["Own", "Undone", "Stood"])(fact)) return [fact]
     if (!DraftFact.guards.Group(fact)) return []
     const counted = HashMap.get(counts, fact.change)
-    const rows = readRows(fact.rows)
-    if (O.isNone(counted) || O.isNone(rows) || O.isNone(readPatches(fact.patch))) return []
+    const rows = GroupRows.decodeOption(fact.rows)
+    if (O.isNone(counted) || O.isNone(rows) || O.isNone(GroupPatches.decodeOption(fact.patch))) return []
     const { redoes } = counted.value
     const targets = A.flatten(rows.value)
     return [{ ...fact, targets, redoes }]
   })
   const byChange = HashMap.fromIterable(A.map(inputs, (act) => [changeOf(act), act] as const))
-  return A.sort(HashMap.values(byChange), Order.mapInput(Order.Number, changeOf))
+  return byChange.pipe(HashMap.values, A.sort(Order.mapInput(Order.Number, changeOf)))
 })
 
 /**
@@ -151,9 +146,9 @@ export const decisionHistoryOf = ({
     (replay: Replay, act: Act): Replay
   } = dual(2, (replay: Replay, act: Act): Replay => {
     const actor = actorOf(act)
-    const named = O.filter(
-      O.flatMap(act.redoes, (change) => HashMap.get(replay.redo, change)),
-      (earlier) => actorOf(earlier) === actor && sameTarget(act, earlier)
+    const named = act.redoes.pipe(
+      O.flatMap((change) => HashMap.get(replay.redo, change)),
+      O.filter((earlier) => actorOf(earlier) === actor && sameTarget(act, earlier))
     )
     // An unknown, unavailable or mismatched Redo marker reads as a fresh decision.
     const redo = O.isSome(named)
@@ -162,46 +157,42 @@ export const decisionHistoryOf = ({
     return { ...touched({ ...replay, redo }, act), decisions: HashMap.set(replay.decisions, changeOf(act), act) }
   })
 
-  const { rows, undone, redo, decisions } = A.reduce(inputsOf(facts, through), initial, (replay, act): Replay => {
-    if (DraftFact.guards.Stood(act)) {
-      return act.standing === "Imported" ? { ...replay, redo: HashMap.empty() } : replay
-    }
-    if (DraftFact.guards.Undone(act)) {
-      const group = HashMap.get(replay.groups, act.step)
-      return O.isSome(group) ? tookBack(touched(replay, group.value), group.value, act.change) : replay
-    }
-    if (!DraftFact.guards.Own(act)) {
-      return decided({ ...replay, groups: HashMap.set(replay.groups, act.step, act) }, act)
-    }
-    const current = HashMap.get(replay.rows, act.row)
-    if (O.contains(act.holds, act.act)) {
-      const before = O.match(
-        O.map(current, (row) => row.state),
-        {
-          onNone: () => Row.definition.initial,
-          onSome: identity
-        }
-      )
-      const state = RowDecided.evolve(
-        before,
-        RowDecided.Event.make({
-          importId,
-          organizationId,
-          change: act.act,
-          by: act.by,
-          step: act.step,
-          flags: act.flags,
-          madeOn: act.madeOn,
-          label: act.label
-        })
-      )
-      const rows = RowState.guards.Decided(state)
-        ? HashMap.set(replay.rows, act.row, { state, under: current })
-        : replay.rows
-      return decided({ ...replay, rows }, act)
-    }
-    if (O.isNone(current)) return replay
-    const prior = current.value
+  /** A row's own decision replayed: the row decided as the act says, over what it held. */
+  const rowDecided = (step: {
+    readonly replay: Replay
+    readonly act: RowAct
+    readonly current: O.Option<RowHistory>
+  }): Replay => {
+    const { replay, act, current } = step
+    const before = current.pipe(
+      O.map((row) => row.state),
+      O.match({
+        onNone: () => Row.definition.initial,
+        onSome: identity
+      })
+    )
+    const state = RowDecided.evolve(
+      before,
+      RowDecided.Event.make({
+        importId,
+        organizationId,
+        change: act.act,
+        by: act.by,
+        step: act.step,
+        flags: act.flags,
+        madeOn: act.madeOn,
+        label: act.label
+      })
+    )
+    const rows = RowState.guards.Decided(state)
+      ? HashMap.set(replay.rows, act.row, { state, under: current })
+      : replay.rows
+    return decided({ ...replay, rows }, act)
+  }
+
+  /** A row's own undo replayed: the decision it held taken back, and what was under it put back. */
+  const rowUndone = (step: { readonly replay: Replay; readonly act: RowAct; readonly prior: RowHistory }): Replay => {
+    const { replay, act, prior } = step
     const invalidated = touched(replay, act)
     const taken = HashMap.get(replay.decisions, prior.state.change)
     const next = O.isSome(taken) ? tookBack(invalidated, taken.value, act.act) : invalidated
@@ -218,43 +209,72 @@ export const decisionHistoryOf = ({
     const rows = RowState.guards.Decided(state)
       ? HashMap.set(replay.rows, act.row, {
           state,
-          under: isCut(prior.state.below) ? O.none() : O.flatMap(prior.under, (row) => row.under)
+          under: CutText.is(prior.state.below) ? O.none() : O.flatMap(prior.under, (row) => row.under)
         })
       : HashMap.remove(replay.rows, act.row)
     return { ...next, rows }
-  })
+  }
 
-  return A.filterMap(HashMap.values(decisions), (act) => {
-    const change = changeOf(act)
-    const undoneAt = O.match(HashMap.get(undone, change), { onNone: () => notUndone, onSome: identity })
-    const fields = {
-      step: act.step,
-      label: act.label,
-      notice: act.notice,
-      change,
-      undone: undoneAt !== 0,
-      undoneAt,
-      redo: HashMap.has(redo, change)
+  /** A row's own act replayed: a decision when it holds the act, else an undo of what the row holds, if anything. */
+  const rowAct = (step: { readonly replay: Replay; readonly act: RowAct }): Replay => {
+    const { replay, act } = step
+    const current = HashMap.get(replay.rows, act.row)
+    if (O.contains(act.holds, act.act)) return rowDecided({ replay, act, current })
+    if (O.isNone(current)) return replay
+    return rowUndone({ replay, act, prior: current.value })
+  }
+
+  const { rows, undone, redo, decisions } = A.reduce(inputsOf(facts, through), initial, (replay, act): Replay => {
+    if (DraftFact.guards.Stood(act)) {
+      return act.standing === "Imported" ? { ...replay, redo: HashMap.empty() } : replay
+    }
+    if (DraftFact.guards.Undone(act)) {
+      const group = HashMap.get(replay.groups, act.step)
+      return O.isSome(group) ? tookBack(touched(replay, group.value), group.value, act.change) : replay
     }
     if (!DraftFact.guards.Own(act)) {
+      return decided({ ...replay, groups: HashMap.set(replay.groups, act.step, act) }, act)
+    }
+    return rowAct({ replay, act })
+  })
+
+  return decisions.pipe(
+    HashMap.values,
+    A.filterMap((act) => {
+      const change = changeOf(act)
+      const undoneAt = undone.pipe(HashMap.get(change), O.match({ onNone: () => notUndone, onSome: identity }))
+      const fields = {
+        step: act.step,
+        label: act.label,
+        notice: act.notice,
+        change,
+        undone: undoneAt !== 0,
+        undoneAt,
+        redo: HashMap.has(redo, change)
+      }
+      if (!DraftFact.guards.Own(act)) {
+        return Result.succeed(
+          DecisionHistory.make({
+            by: act.by,
+            entry: DecisionStep.cases.Group.make({ ...fields, group: change, inForce: undoneAt === 0 }),
+            under: O.none()
+          })
+        )
+      }
+      if (O.isNone(FlagsText.decodeOption(act.flags))) return Result.failVoid
+      const row = rows.pipe(
+        HashMap.get(act.row),
+        O.filter((row) => row.state.change === change)
+      )
       return Result.succeed(
         DecisionHistory.make({
           by: act.by,
-          entry: DecisionStep.cases.Group.make({ ...fields, group: change, inForce: undoneAt === 0 }),
-          under: O.none()
+          entry: DecisionStep.cases.Row.make({ ...fields, row: act.row, flags: act.flags, inForce: O.isSome(row) }),
+          under: O.map(row, (history) =>
+            UndoLevel.make({ row: act.row, next: underOf(history), below: belowOf(history) })
+          )
         })
       )
-    }
-    if (O.isNone(readFlags(act.flags))) return Result.failVoid
-    const row = O.filter(HashMap.get(rows, act.row), (row) => row.state.change === change)
-    return Result.succeed(
-      DecisionHistory.make({
-        by: act.by,
-        entry: DecisionStep.cases.Row.make({ ...fields, row: act.row, flags: act.flags, inForce: O.isSome(row) }),
-        under: O.map(row, (history) =>
-          UndoLevel.make({ row: act.row, next: underOf(history), below: belowOf(history) })
-        )
-      })
-    )
-  })
+    })
+  )
 }

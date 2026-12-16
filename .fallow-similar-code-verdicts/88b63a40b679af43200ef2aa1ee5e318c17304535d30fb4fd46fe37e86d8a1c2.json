@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88b63a40b679af43200ef2aa1ee5e318c17304535d30fb4fd46fe37e86d8a1c2",
+  "review_key": "similar-code:review:v1:7ed725a7d5fa90a3edc8bf71431da7bf0c669a2ab5787f3f05b649e2b789edb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogHeader and AlertDialogTitle are two parts of alert-dialog.tsx: AlertDialogHeader renders <div> (slot `alert-dialog-header`) with \"grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] ...\"; AlertDialogTitle renders <AlertDialogTitlePart> with \"text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

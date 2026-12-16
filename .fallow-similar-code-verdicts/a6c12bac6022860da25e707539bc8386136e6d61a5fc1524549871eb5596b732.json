@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6c12bac6022860da25e707539bc8386136e6d61a5fc1524549871eb5596b732",
+  "review_key": "similar-code:review:v1:6f552034f85588da316068b26c9f7dbbe7293b3bdfbab8b4452884a116468272",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sha1 in the email-code-flows test hashes with SHA-1 for the breach service; hash in the model app's rehearsal capsules hashes with SHA-256 for a capsule's digest and the check of its parts. Different algorithms and jobs, a test against production code."
+}

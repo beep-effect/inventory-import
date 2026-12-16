@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f781c409f852d53b36efd802754376a71ab19add9758e43d4793cffb2d3f95b2",
+  "review_key": "similar-code:review:v1:596c0c0f165ead398de60e8f16dd0feb08e6c517dcff60a7e0733e67440ffab3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "otherMethodAnnotations handles domain-kit and other method calls; annotateMethodAnnotations reads the record passed to annotate and retains earlier annotations."
+}

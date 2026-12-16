@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d6da93736f494f2a70291a81800ad742c5c0a994fbb74cf50d9ac15afe29f3a",
+  "review_key": "similar-code:review:v1:e3337b8469123835e0475c4465bb244174cd60954585b729b96cc5aabb298de7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under; Allowance.AnAllowanceNeverChangesOrganization compares an allowance's organizationId across two Counting states (usage domain). Only the boolean-implication shape of a transition rule is shared, across two aggregates in two packages."
+}

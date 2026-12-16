@@ -5,6 +5,9 @@
  * Over the in-memory twins, with an
  * `ImportCommands` whose reopen is refused `StillBeingTakenBack`, as the model refuses it until the walk is recorded.
  * The one thing not to break: the refusal writes nothing, and its words are those words, not "Try again in a moment.".
+ * The same refusal holds while the model's view of the import still walks a take-back that D1 has not written (one
+ * cut off between the model and D1), even where the model itself would take the reopen: nothing acts on a take-back
+ * that is not finished.
  *
  * @packageDocumentation
  */
@@ -14,7 +17,8 @@ import { assertTrue } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as S from "effect/Schema"
+import * as Num from "effect/Number"
+import * as Ref from "effect/Ref"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -22,6 +26,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftMoved,
   ImportNotFound,
   RevisionAhead,
@@ -37,6 +42,9 @@ import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/Impor
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
+import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
+import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -45,12 +53,40 @@ import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } fr
 
 /** The catalog's model while it still walks the take-back: every send goes through, a reopen is refused. */
 const press: ImportCommandsShape["press"] = () => Effect.succeedNone
-const confirm: ImportCommandsShape["confirm"] = () => Effect.void
+const confirm: ImportCommandsShape["confirm"] = () => Effect.succeed(LineKept.Enum.ByTheModel)
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
+const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
+// Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.
+const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void
-const recordSuggestion: ImportCommandsShape["recordSuggestion"] = () => Effect.void
-const stillWalking = ImportCommands.of({ press, confirm, takeBack, reopen, remove, recordSuggestion })
+const stillWalking = ImportCommands.of({
+  press,
+  confirm,
+  takeBack,
+  takeBackSeeded,
+  heldTakenBack,
+  reopen,
+  remove
+})
+
+/**
+ * The model after a take-back cut off between its write and D1's, its view a step behind its own walk: the view reads
+ * the walk not recorded, the model itself takes a reopen. A reopen it is sent is counted.
+ */
+const heldWalking: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.Walking)
+const viewBehind = (reopens: Ref.Ref<number>) => {
+  const counted: ImportCommandsShape["reopen"] = () => Ref.update(reopens, Num.increment)
+  return ImportCommands.of({
+    press,
+    confirm,
+    takeBack,
+    takeBackSeeded,
+    heldTakenBack: heldWalking,
+    reopen: counted,
+    remove
+  })
+}
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -67,6 +103,7 @@ describe("Reopen while the import is still being taken back", () => {
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | ImportView
@@ -90,11 +127,54 @@ describe("Reopen while the import is still being taken back", () => {
         const takenBack = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const walking = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, stillWalking))
         const refused = yield* Effect.flip(walking.reopen({ params }).pipe(as(marcus)))
-        assertTrue(S.is(DraftBusy)(refused))
+        assertTrue(DraftBusy.is(refused))
         expect(refused.reason).toBe("This import is still being taken back. Reopen it once that finishes.")
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([after.status, after.revision]).toEqual([takenBack.status, takenBack.revision])
         expect(after.status).not.toBe("open")
+      })
+    )
+
+    it.effect(
+      "is refused the same way while the model's view still walks a take-back D1 has not written, and nothing is sent",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | DecisionsInConfirm
+        | AcceptsTakenBack
+        | DraftMoved
+        | ImportView
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "cut-off.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const imported = yield* imports
+          .commit({
+            params,
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), set: {}, clear: [], revision: view.revision, madeOn: {} },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        const reopens = yield* Ref.make(0)
+        const behind = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, viewBehind(reopens)))
+        const refused = yield* Effect.flip(behind.reopen({ params }).pipe(as(marcus)))
+        assertTrue(DraftBusy.is(refused))
+        expect(refused.reason).toBe("This import is still being taken back. Reopen it once that finishes.")
+        const sent = yield* Ref.get(reopens)
+        expect(sent).toBe(0)
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
+        expect([after.status, after.revision]).toEqual([imported.status, imported.revision])
       })
     )
   })

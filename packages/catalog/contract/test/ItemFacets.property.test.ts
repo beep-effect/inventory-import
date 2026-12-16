@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -37,14 +38,13 @@ type RangeName = "quantityOnHand" | "unitCost"
 const listNames: ReadonlyArray<ListName> = ["category", "uom", "isActive", "lotTracked"]
 const rangeNames: ReadonlyArray<RangeName> = ["quantityOnHand", "unitCost"]
 
-const accepted = S.is(ItemFacets)
 // A value that is no category, no unit and no switch: what a list must never offer.
 const offered = [...categories, ...uoms, "true", "false"]
 const junkValue = Arbitrary.schema(
   S.String.check(S.makeFilter((text: string) => !A.contains(offered, text), { expected: "a value no item can have" }))
 )
 // The values each list may offer, read from the item's own lists.
-const valuesOf: Readonly<Record<ListName, ReadonlyArray<string>>> = {
+const valuesOf: R.ReadonlyRecord<ListName, ReadonlyArray<string>> = {
   category: categories,
   uom: uoms,
   isActive: ["true", "false"],
@@ -59,20 +59,17 @@ const noRange: Range = { min: O.none(), max: O.none() }
  * there are two, or one entry's count cut in two. None when the list has neither (fewer than two items in it).
  */
 const doubled = (listed: Listed): O.Option<Listed> =>
-  O.orElse(
-    O.map(O.all([A.get(listed, 0), A.get(listed, 1)]), ([first, second]): Listed => [
-      first,
-      { value: first.value, count: second.count },
-      ...A.drop(listed, 2)
-    ]),
-    () =>
-      O.map(
-        O.filter(A.head(listed), (first) => first.count >= 2),
-        (first): Listed => [
+  O.all([A.get(listed, 0), A.get(listed, 1)]).pipe(
+    O.map(([first, second]): Listed => [first, { value: first.value, count: second.count }, ...A.drop(listed, 2)]),
+    O.orElse(() =>
+      A.head(listed).pipe(
+        O.filter((first) => first.count >= 2),
+        O.map((first): Listed => [
           { value: first.value, count: 1 },
           { value: first.value, count: first.count - 1 }
-        ]
+        ])
       )
+    )
   )
 
 describe("what the Items filters offer", () => {
@@ -84,7 +81,7 @@ describe("what the Items filters offer", () => {
         A.matchLeft(facets[name], {
           onEmpty: () => undefined,
           onNonEmpty: (first, rest) =>
-            expect(accepted({ ...facets, [name]: [{ value: junk, count: first.count }, ...rest] })).toBe(false)
+            expect(ItemFacets.is({ ...facets, [name]: [{ value: junk, count: first.count }, ...rest] })).toBe(false)
         })
       }
     },
@@ -101,7 +98,7 @@ describe("what the Items filters offer", () => {
         const absent = A.findFirst(valuesOf[name], (value) => !A.some(listed, (entry) => entry.value === value))
         if (listed.length < valuesOf[name].length) {
           assertTrue(O.isSome(absent), "expected the tested value to be present")
-          expect(accepted({ ...facets, [name]: [...listed, { value: absent.value, count: 0 }] })).toBe(false)
+          expect(ItemFacets.is({ ...facets, [name]: [...listed, { value: absent.value, count: 0 }] })).toBe(false)
         }
       }
     },
@@ -117,7 +114,7 @@ describe("what the Items filters offer", () => {
         if (facets.total > 0) {
           assertTrue(O.isSome(min), "expected the tested value to be present")
           assertTrue(O.isSome(max), "expected the tested value to be present")
-          expect(accepted({ ...facets, [name]: { min: O.some(-1 - min.value), max } })).toBe(false)
+          expect(ItemFacets.is({ ...facets, [name]: { min: O.some(-1 - min.value), max } })).toBe(false)
         }
       }
       const { min, max } = facets.quantityOnHand
@@ -125,7 +122,7 @@ describe("what the Items filters offer", () => {
         assertTrue(O.isSome(min), "expected the tested value to be present")
         assertTrue(O.isSome(max), "expected the tested value to be present")
         if (min.value < max.value) {
-          expect(accepted({ ...facets, quantityOnHand: { min: O.some(min.value + fraction), max } })).toBe(false)
+          expect(ItemFacets.is({ ...facets, quantityOnHand: { min: O.some(min.value + fraction), max } })).toBe(false)
         }
       }
     },
@@ -138,12 +135,12 @@ describe("what the Items filters offer", () => {
     ([facets, fraction]) => {
       // The tops: a stock number at most `maxCount`; a cost has twelve dollar digits at most, so no range reaches past
       // a trillion dollars.
-      const past: Readonly<Record<RangeName, number>> = { quantityOnHand: maxCount + 1, unitCost: 1e12 + fraction }
+      const past: R.ReadonlyRecord<RangeName, number> = { quantityOnHand: maxCount + 1, unitCost: 1e12 + fraction }
       for (const name of rangeNames) {
         const { min } = facets[name]
         if (facets.total > 0) {
           assertTrue(O.isSome(min), "expected the tested value to be present")
-          expect(accepted({ ...facets, [name]: { min, max: O.some(past[name]) } })).toBe(false)
+          expect(ItemFacets.is({ ...facets, [name]: { min, max: O.some(past[name]) } })).toBe(false)
         }
       }
     },
@@ -192,8 +189,8 @@ describe("what the Items filters offer", () => {
           unitCost: rangeOver(costs)
         }
       }
-      expect(accepted(counted(maxCount))).toBe(true)
-      expect(accepted(counted(maxCount + 1))).toBe(false)
+      expect(ItemFacets.is(counted(maxCount))).toBe(true)
+      expect(ItemFacets.is(counted(maxCount + 1))).toBe(false)
     },
     runs
   )
@@ -202,7 +199,7 @@ describe("what the Items filters offer", () => {
     "is refused when its total is not a whole number",
     [Arbitrary.schema(ItemFacets), Arbitrary.schema(Fraction)],
     ([facets, fraction]) => {
-      expect(accepted({ ...facets, total: facets.total + fraction })).toBe(false)
+      expect(ItemFacets.is({ ...facets, total: facets.total + fraction })).toBe(false)
     },
     runs
   )
@@ -211,15 +208,15 @@ describe("what the Items filters offer", () => {
     "is refused when one list's counts do not add up to the items",
     [Arbitrary.schema(ItemFacets)],
     ([facets]) => {
-      expect(accepted(facets)).toBe(true)
-      expect(accepted({ ...facets, total: facets.total + 1 })).toBe(false)
+      expect(ItemFacets.is(facets)).toBe(true)
+      expect(ItemFacets.is({ ...facets, total: facets.total + 1 })).toBe(false)
       for (const name of listNames) {
         A.matchLeft(facets[name], {
           onEmpty: () => undefined,
           onNonEmpty: (first, rest) =>
-            expect(accepted({ ...facets, [name]: [{ value: first.value, count: first.count + 1 }, ...rest] })).toBe(
-              false
-            )
+            expect(
+              ItemFacets.is({ ...facets, [name]: [{ value: first.value, count: first.count + 1 }, ...rest] })
+            ).toBe(false)
         })
       }
     },
@@ -234,7 +231,7 @@ describe("what the Items filters offer", () => {
         const twice = doubled(facets[name])
         if (facets.total >= 2) {
           assertTrue(O.isSome(twice), "expected the tested value to be present")
-          expect(accepted({ ...facets, [name]: twice.value })).toBe(false)
+          expect(ItemFacets.is({ ...facets, [name]: twice.value })).toBe(false)
         }
       }
     },
@@ -250,8 +247,8 @@ describe("what the Items filters offer", () => {
         if (facets.total > 0) {
           assertTrue(O.isSome(min), "expected the tested value to be present")
           assertTrue(O.isSome(max), "expected the tested value to be present")
-          expect(accepted({ ...facets, [name]: { min, max: O.none() } })).toBe(false)
-          expect(accepted({ ...facets, [name]: { min: O.none(), max } })).toBe(false)
+          expect(ItemFacets.is({ ...facets, [name]: { min, max: O.none() } })).toBe(false)
+          expect(ItemFacets.is({ ...facets, [name]: { min: O.none(), max } })).toBe(false)
         }
       }
     },
@@ -268,7 +265,7 @@ describe("what the Items filters offer", () => {
           assertTrue(O.isSome(min), "expected the tested value to be present")
           assertTrue(O.isSome(max), "expected the tested value to be present")
           if (min.value < max.value) {
-            expect(accepted({ ...facets, [name]: { min: max, max: min } })).toBe(false)
+            expect(ItemFacets.is({ ...facets, [name]: { min: max, max: min } })).toBe(false)
           }
         }
       }
@@ -290,9 +287,9 @@ describe("what the Items filters offer", () => {
         quantityOnHand: noRange,
         unitCost: noRange
       }
-      expect(accepted(none)).toBe(true)
+      expect(ItemFacets.is(none)).toBe(true)
       for (const name of rangeNames) {
-        expect(accepted({ ...none, [name]: { min: O.some(end), max: O.some(end) } })).toBe(false)
+        expect(ItemFacets.is({ ...none, [name]: { min: O.some(end), max: O.some(end) } })).toBe(false)
       }
     },
     runs
@@ -303,7 +300,7 @@ describe("what the Items filters offer", () => {
     [Arbitrary.schema(ItemFacets)],
     ([facets]) => {
       for (const name of rangeNames) {
-        if (facets.total > 0) expect(accepted({ ...facets, [name]: noRange })).toBe(false)
+        if (facets.total > 0) expect(ItemFacets.is({ ...facets, [name]: noRange })).toBe(false)
       }
     },
     runs

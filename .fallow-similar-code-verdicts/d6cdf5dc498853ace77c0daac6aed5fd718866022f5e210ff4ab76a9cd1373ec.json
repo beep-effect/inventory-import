@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6cdf5dc498853ace77c0daac6aed5fd718866022f5e210ff4ab76a9cd1373ec",
+  "review_key": "similar-code:review:v1:69bab6298c887f7dc5c4aae0b352ba351205b0dd2f0d58e01eac5f4b6042ace6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LeftOver linesTitleFor words the title with the total line count; linesAskFor words one sentence per asked group (Since, Saved, Tabs, Refused) with that group's count."
+}

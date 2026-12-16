@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:566671b8d0b8f20d98fdd4496fed1e4982b28abe749a555ed3f26b2da3a28bba",
+  "review_key": "similar-code:review:v1:5c9b4532f4b88d36ab78981e4c3bd78625988e9fb5b97e191a80db06190caa92",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "combinedPending merges a block-map scan's outer and pending metadata into one value, while seqImplicitMapMetas splits a sequence scan's metadata between an implicit map's key and the map itself depending on whether a newline intervened."
+}

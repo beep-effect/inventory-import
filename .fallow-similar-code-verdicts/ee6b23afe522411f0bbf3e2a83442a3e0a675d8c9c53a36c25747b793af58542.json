@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee6b23afe522411f0bbf3e2a83442a3e0a675d8c9c53a36c25747b793af58542",
+  "review_key": "similar-code:review:v1:6a8d1d8e99a636ca0cba8ef03c65d5b1d98fcf305d47929f13ea38624a158f2e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardContent (card.tsx) renders `card-content` as <div> with \"px-6\"; ItemContent (item.tsx) renders `item-content` as <div> with \"flex flex-1 flex-col gap-1\". The same Content part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

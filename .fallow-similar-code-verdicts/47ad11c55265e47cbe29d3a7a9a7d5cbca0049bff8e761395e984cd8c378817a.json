@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47ad11c55265e47cbe29d3a7a9a7d5cbca0049bff8e761395e984cd8c378817a",
+  "review_key": "similar-code:review:v1:0f42fd15abefcc2a722b5e71e171b727d8990b5cdd80b4bb9308ea137cb039d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftRows.projection foldAt assembles the projection's whole state; ownUndone computes, per row, the decision an undo held, by scanning own facts in act order."
+}

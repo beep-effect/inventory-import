@@ -1,0 +1,115 @@
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/src/UnitInterval.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+/**
+ * UnitInterval - value object for a real number in the closed unit interval [0, 1].
+ *
+ * **Details**
+ *
+ * A branded type constrained to `0 <= x <= 1` — the canonical, domain-agnostic
+ * shape for probabilities, confidences, ratios, and normalized scores. Uses
+ * `Schema.brand` for compile-time type safety. Slices give it a semantic name at
+ * the point of use (e.g. epistemic re-exports it as `Confidence`).
+ *
+ * @packageDocumentation
+ * @since 0.0.0
+ */
+
+import * as S from "effect/Schema";
+import { $I } from "./internal/identity.ts";
+
+
+/**
+ * **Example** (Decode unit interval value)
+ *
+ * ```ts import.meta.vitest name="Decode unit interval value"
+ * import * as S from "effect/Schema"
+ * import { UnitInterval } from "@beep/schema/UnitInterval"
+ *
+ * const value = S.decodeUnknownSync(UnitInterval)(0.92)
+ * value // => 0.92
+ * ```
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const UnitInterval = S.Finite.check(
+  S.makeFilterGroup([S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1)])
+).pipe(
+  S.brand("UnitInterval"),
+  $I.annotate("UnitInterval", {
+    description:
+      "Schema for a real number in the closed unit interval [0, 1] (inclusive).\nThe canonical shape for probabilities, confidences, ratios, and normalized scores.",
+  })
+);
+
+/**
+ * @category models
+ * @since 0.0.0
+ */
+export type UnitInterval = typeof UnitInterval.Type;
+
+/**
+ * Type guard for {@link UnitInterval}.
+ *
+ * **Example** (Check unit interval bounds)
+ *
+ * ```ts import.meta.vitest name="Check unit interval bounds"
+ * import { isUnitInterval } from "@beep/schema/UnitInterval"
+ *
+ * isUnitInterval(0.5) // => true
+ * isUnitInterval(1.5) // => false
+ * ```
+ *
+ * @category validation
+ * @since 0.0.0
+ */
+export const isUnitInterval = S.is(UnitInterval);
+
+/**
+ * UnitInterval constant for `0` (the empty/none bound).
+ *
+ * **Example** (Use ZERO with complement)
+ *
+ * ```ts import.meta.vitest name="Use ZERO with complement"
+ * import { ZERO, complement, isUnitInterval } from "@beep/schema/UnitInterval"
+ *
+ * isUnitInterval(ZERO) // => true
+ * complement(ZERO) // => 1
+ * ```
+ *
+ * @category constants
+ * @since 0.0.0
+ */
+export const ZERO: UnitInterval = UnitInterval.make(0);
+
+/**
+ * UnitInterval constant for `1` (the full/certain bound).
+ *
+ * **Example** (Use ONE with complement)
+ *
+ * ```ts import.meta.vitest name="Use ONE with complement"
+ * import { ONE, complement, isUnitInterval } from "@beep/schema/UnitInterval"
+ *
+ * isUnitInterval(ONE) // => true
+ * complement(ONE) // => 0
+ * ```
+ *
+ * @category constants
+ * @since 0.0.0
+ */
+export const ONE: UnitInterval = UnitInterval.make(1);
+
+/**
+ * The complement of a unit-interval value (`1 - value`).
+ *
+ * **Example** (Complement of ONE)
+ *
+ * ```ts import.meta.vitest name="Complement of ONE"
+ * import { complement, ONE } from "@beep/schema/UnitInterval"
+ *
+ * complement(ONE) // => 0
+ * ```
+ *
+ * @category utilities
+ * @since 0.0.0
+ */
+export const complement = (value: UnitInterval): UnitInterval => UnitInterval.make(1 - value);

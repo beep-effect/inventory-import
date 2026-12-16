@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5148593419d2c23b1831d5a81212339e4c9b9692f00b68be161bcd645e9982c",
+  "review_key": "similar-code:review:v1:775cb3448a8c9bbe32854d8c67624cb824241a91a66f2c2d9861a245582645ed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "RadioIndicator and Radio are two parts of radio.tsx: RadioIndicator renders <RadioIndicatorPart> with \"relative flex items-center justify-center\"; Radio renders <RadioPart> with \"aspect-square size-4 shrink-0 rounded-full border border-input ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:509713482617d08186c94a9a8c2ec9835d55d0dc24f494c4abbd740283e50d9f",
+  "review_key": "similar-code:review:v1:8391ddf4ed3a521dc577ef32db84320a5affe25fe92205c873fb923c2af9a435",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toTurtle writes the whole ontology as Turtle statements. toFunctional writes it in OWL functional syntax. Each builds its own class and property writers; one ontology, two syntaxes."
+}

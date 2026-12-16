@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d4bf806c4321fd0a802f3f57b77d3b7c6a9caa1373e6ee43aa67541b1dc1a2c",
+  "review_key": "similar-code:review:v1:732bc107293ce618976a0510e5de9dbe5f83fb07c533650677f906815ff2ab08",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode hazardRewrites drafts a rewrite for each refused hazard comment; refusedHazards finds those comments. A caller and its helper."
+}

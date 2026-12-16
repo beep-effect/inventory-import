@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c16ce975d22df6cc083cfe1ccb4df9554c88102212a15d84175cc102f4097bbd",
+  "review_key": "similar-code:review:v1:3776288e90cc90efb6778c48b39745b36b45c045219298db47d2a61700b4f3c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetTrigger (sheet.tsx) renders `sheet-trigger` as <SheetPrimitive.Trigger>; AlertDialogTrigger (alert-dialog.tsx) renders `alert-dialog-trigger` as <AlertDialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (SheetPrimitive.Trigger, AlertDialogPrimitive.Trigger), kept as shadcn ships them."
+}

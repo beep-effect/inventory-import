@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c63761ed799b6ce838ea744f08624d613054eb9bafde389553a49036c0dfd84a",
+  "review_key": "similar-code:review:v1:a3bf70d351dc02ec12531eba9081e600bffba8d3a795a55317b71ea61a7d9928",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdingsOf already calls holdingsOfTasks: holdingsOfTasks lists the tasks the selected workspaces have a script for as holds of one partition; holdingsOf chooses the workspaces, tasks and shard part by the kind of the partition's work, and answers laws and journeys itself. One is the helper of the other, not a second implementation."
+}

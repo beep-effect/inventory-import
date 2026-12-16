@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50461fcd58af9607974f14d0b37d6ce4bffe1463a1d5d99a808bb43b2f082c6c",
+  "review_key": "similar-code:review:v1:933dcb77a3070f07e269e17a7a8a02fe4fdcbab654921bdd60a42fe60f2b2a98",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "support/shapes refsRead reads a screen with readScreen and the ScreenRefs Stopped guard; tagsRead reads with readTags and the TagsRead guard. Different law readers."
+}

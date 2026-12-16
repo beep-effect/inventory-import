@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29d07571222d68d5c2ba19dd1c43a77996f3a6cf7d0f4397e0739261320032f9",
+  "review_key": "similar-code:review:v1:6bd987d803ba487583df5b9af60620eaa3cbc6b1057acd8afe115857d45f6cf6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedEmpty (faceted.tsx) renders `faceted-empty` as <CommandEmpty>; CommandEmpty (command.tsx) renders `command-empty` as <CommandPrimitive.Empty> with \"py-6 text-center text-sm\". The same Empty part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

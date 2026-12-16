@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1cd8b0d5c9ad49c2b749c2b9ec60ceb6fafd66dd3f8250720320e5f94f84eb9f",
+  "review_key": "similar-code:review:v1:8be80c52d5a4fabdeb6191a3bd9074ba642847d36c5a4ee40b010363c26274bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runtimeWith runs the installer on the memory filesystem with a mutated FileSystem, a stub HttpClient and a stub spawner and outputs the filesystem too; liveWithSpawner keeps the memory filesystem as is, uses a fetch that always fails and outputs only the installer."
+}

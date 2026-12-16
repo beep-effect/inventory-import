@@ -30,7 +30,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { CurrentActor } from "../Actor/Actor.context.ts"
+import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { ImportBatches } from "../Draft/ImportBatches.projection.ts"
 import { ItemRows } from "../Item/ItemRows.projection.ts"
@@ -38,7 +38,7 @@ import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Import } from "./Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
-import { mayRead, notThere, organizationOf } from "./ImportReader.rules.ts"
+import { requireReader } from "./ImportReader.rules.ts"
 import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 
@@ -90,9 +90,7 @@ export const TakeBackPreviewLive = TakeBackPreview.toLayer(
     return Effect.fn("TakeBackPreview.read")(function* ({
       importId
     }): Effect.fn.Return<TakeBackPreviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
-      const actor = yield* CurrentActor
-      const life = yield* imports.get(Import.ref(importId))
-      if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
+      const actor = yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       return yield* store.preview(importId, OrganizationId.make(actor.organizationId))
     })
   })

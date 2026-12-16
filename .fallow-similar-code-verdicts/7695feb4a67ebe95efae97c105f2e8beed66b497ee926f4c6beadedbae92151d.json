@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7695feb4a67ebe95efae97c105f2e8beed66b497ee926f4c6beadedbae92151d",
+  "review_key": "similar-code:review:v1:8a658fff75f39deb1de127efe3fe665a22657e56e7be40bb7d88c15bc18ced78",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogPortal (dialog.tsx) renders `dialog-portal` as <DialogPrimitive.Portal>; SheetPortal (sheet.tsx) renders `sheet-portal` as <SheetPrimitive.Portal>. The same Portal wrapper over two different primitives (DialogPrimitive.Portal, SheetPrimitive.Portal), kept as shadcn ships them."
+}

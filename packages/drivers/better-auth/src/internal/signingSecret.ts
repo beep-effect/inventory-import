@@ -4,5 +4,9 @@
  * @packageDocumentation
  */
 
-/** Better Auth's minimum recommended length for a configured signing secret. */
+/**
+ * Better Auth's minimum recommended length for a configured signing secret.
+ *
+ * @category constants
+ */
 export const minimumSecretLength = 32

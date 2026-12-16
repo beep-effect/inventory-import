@@ -187,7 +187,16 @@ describe("docs examples", () => {
   it.effect(
     "writes a module for each fence and a test file that runs those that run, and nothing for a broken one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const written = yield* inTree(tree(passing), writing(ExamplesRun.make({ write: true, only: O.none() })))
+      const written = yield* inTree(
+        {
+          ...tree(passing),
+          "packages/a/src/extra.d.ts": Str.replace(
+            "export const addOne = (n: number): number => n + 1",
+            "export declare const addOne: (n: number) => number"
+          )(passing)
+        },
+        writing(ExamplesRun.make({ write: true, only: O.none() }))
+      )
       expect(written.files).toEqual([
         "packages/a/test/doc-examples/a.1.ts",
         "packages/a/test/doc-examples/a.test.ts",

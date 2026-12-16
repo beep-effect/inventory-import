@@ -17,11 +17,21 @@ const actions = {
   Vendors: { save: c.SaveVendors.make({}), remove: c.RemoveVendors.make({}) }
 }
 
+/**
+ * The edited field and the callback used to clear its value.
+ *
+ * @category models
+ */
 export type CellFormActionsProps = {
   readonly subject: keyof typeof actions
   readonly onSave: (cell: string) => void
 }
 
+/**
+ * Save the edited cell or clear it by submitting an empty value.
+ *
+ * @category constructors
+ */
 export function CellFormActions(props: CellFormActionsProps) {
   const say = useAtomValue(readerWording).say(reviewScreen)
   const { save, remove } = actions[props.subject]

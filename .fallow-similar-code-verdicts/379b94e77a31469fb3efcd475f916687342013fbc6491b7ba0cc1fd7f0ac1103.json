@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:379b94e77a31469fb3efcd475f916687342013fbc6491b7ba0cc1fd7f0ac1103",
+  "review_key": "similar-code:review:v1:592bb0b7ad0193579e4c0a7279be09d5ea5b7a1644c4b0f28f2c79d6508e7069",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeActivity serializes a PROV Activity record with its activity predicates and start/end timestamps; encodeEntity serializes a PROV Entity record with entity derivation/attribution links and generatedAtTime."
+}

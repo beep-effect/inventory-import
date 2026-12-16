@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ca5ea0460d7d85333e6f1e9d4d84d8974f61d4c3251a062343b577b560fb4b1",
+  "review_key": "similar-code:review:v1:9b20011586c65ef870c2fbccce95be4eaa6fd0524b9267f702edb209fd580167",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode declared lists each top-level declaration with the type and value names it references, while shapesCode classesAt returns the class declarations or class expressions a statement holds."
+}

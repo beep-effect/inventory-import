@@ -8,9 +8,11 @@
 
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 import { Level, letGo, noLevel } from "./Level.value.ts"
@@ -20,7 +22,7 @@ import { Level, letGo, noLevel } from "./Level.value.ts"
  *
  * **Details**
  *
- * What lies under a row's decision.
+ *
  *
  * @category models
  */
@@ -247,7 +249,7 @@ declare namespace KeptFields {
  * **Details**
  *
  * A level as a row keeps it, read as what lies under the decision, and written back as the same fields: `noLevel` is
- * nothing, `LetGo` a level let go, and a level whose change is from 1 a decision kept in full. Any other level (a
+ * nothing, `letGo` a level let go, and a level whose change is from 1 a decision kept in full. Any other level (a
  * change of 0 or -1 with texts, a change below -1) is refused.
  *
  * The stored and sent level keeps its fields. The model's lock reads `under.change` as 0, -1 or a change as written:
@@ -259,25 +261,28 @@ export const LevelStateFromLevel = S.Union([
   NoLevelFields.pipe(
     S.decodeTo(NoLevel, {
       decode: SchemaGetter.transform(() => NoLevel.make({})),
-      encode: SchemaGetter.transform(() => NoLevelFields.make({ ...noLevel }))
+      encode: SchemaGetter.transform(() => NoLevelFields.make(Struct.assign(noLevel, {})))
     })
   ),
   LetGoFields.pipe(
     S.decodeTo(LetGo, {
       decode: SchemaGetter.transform(() => LetGo.make({})),
-      encode: SchemaGetter.transform(() => LetGoFields.make({ ...letGo }))
+      encode: SchemaGetter.transform(() => LetGoFields.make(Struct.assign(letGo, {})))
     })
   ),
   KeptFields.pipe(
     S.decodeTo(KeptLevel, {
-      decode: SchemaGetter.transform((level) => KeptLevel.make({ ...level })),
+      decode: SchemaGetter.transform((level) => KeptLevel.make(Struct.assign(level, {}))),
       encode: SchemaGetter.transform(({ kind: _kind, ...level }: KeptLevel.Encoded) => KeptFields.make(level))
     })
   )
 ]).pipe(
   $I.annotate("LevelStateFromLevel", {
     description: "A row's level read as nothing under, a level let go, or a decision kept in full"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 export type LevelStateFromLevel = typeof LevelStateFromLevel.Type
 export declare namespace LevelStateFromLevel {

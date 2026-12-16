@@ -6,8 +6,8 @@
  * **Details**
  *
  * A module's summary is the first sentence of the leading documentation
- * comment of its installed `src/` file. A package entry whose `src/index.ts`
- * has no prose falls back to its `package.json` description; a module with
+ * comment in its installed source. A package whose entry module has no prose
+ * falls back to its manifest description; a module with
  * neither has no summary. Nothing is read from the reference checkout.
  *
  * @packageDocumentation
@@ -22,7 +22,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -56,10 +55,6 @@ const bySpecifier: Order.Order<EffectInstalledModule> = Order.mapInput(
 
 type ExportsMap = EffectRootManifest["exports"]
 
-const decodeTrimmed = S.decodeUnknownOption(S.Trim)
-const trimText = (text: string): string =>
-  O.match(decodeTrimmed(text), { onNone: () => text, onSome: (trimmed) => trimmed })
-
 type PatternMatch = {
   readonly key: string
   readonly base: string
@@ -81,9 +76,12 @@ const byMostSpecific: Order.Order<PatternMatch> = Order.combine(
  * at the first block tag, and the summary is {@link jsDocSummary} of that
  * description, so a comment holding only tags has none.
  *
- * @param text - The full text of a TypeScript source file.
- * @returns The summary sentence, or none without a prose module comment.
- * @category parsing
+ * `text` — The full text of a TypeScript source file.
+ *
+ * Returns the summary sentence, or none without a prose module comment.
+ *
+ *
+ * @category getters
  */
 export const moduleDocSummary = (text: string): O.Option<string> =>
   pipe(
@@ -92,7 +90,7 @@ export const moduleDocSummary = (text: string): O.Option<string> =>
     O.map(
       flow(
         Str.split("\n"),
-        A.map(flow(Str.replace(DOC_LINE_PREFIX, ""), trimText)),
+        A.map(flow(Str.replace(DOC_LINE_PREFIX, ""), Str.trim)),
         A.takeWhile((line) => !Str.startsWith("@")(line)),
         A.join("\n")
       )
@@ -104,7 +102,7 @@ const patternMatchOf =
   (subpath: string) =>
   (key: string): O.Option<PatternMatch> =>
     pipe(
-      S.decodeOption(ExportPattern)(key),
+      ExportPattern.decodeOption(key),
       O.filter(
         ({ base, trailer }) =>
           Str.length(subpath) >= Str.length(key) && Str.startsWith(base)(subpath) && Str.endsWith(trailer)(subpath)
@@ -133,13 +131,43 @@ const patternTarget: {
  * string targets: an exact key first, otherwise the `*` pattern with the
  * longest prefix (then the longest key), with `*` in the target replaced.
  *
- * @param exportsMap - A package `exports` map whose targets are paths or blocked.
- * @param subpath - The subpath to resolve, such as `./Schedule`.
- * @returns The target path, or none when no key matches or the target is `null`.
- * @category parsing
+ * **Details**
+ *
+ * `exportsMap` — A package `exports` map whose targets are paths or blocked.
+ *
+ * `subpath` — The relative export key to resolve in the package manifest.
+ *
+ * Returns the target path, or none when no key matches or the target is `null`.
+ *
+ *
+ * @category getters
  */
 export const resolvePackageExport: {
+  /**
+   * Data-last. Leaving a blocked subpath unresolved.
+   *
+   * **Example** (Leaving a blocked subpath unresolved)
+   *
+   * ```ts
+   * import { resolvePackageExport } from "./EffectIdiomsExtract.task.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(resolvePackageExport("./internal")({ "./internal": O.none() })) // => true
+   * ```
+   */
   (subpath: string): (exportsMap: ExportsMap) => O.Option<string>
+  /**
+   * Data-first. Resolving a wildcard export to its compiled module.
+   *
+   * **Example** (Resolving a wildcard export to its compiled module)
+   *
+   * ```ts
+   * import { resolvePackageExport } from "./EffectIdiomsExtract.task.ts"
+   * import * as O from "effect/Option"
+   *
+   * resolvePackageExport({ "./*.js": O.some("./dist/*.js") }, "./Array.js") // => O.some("./dist/Array.js")
+   * ```
+   */
   (exportsMap: ExportsMap, subpath: string): O.Option<string>
 } = dual(2, (exportsMap: ExportsMap, subpath: string): O.Option<string> =>
   pipe(
@@ -267,9 +295,12 @@ const readPackageEntry: {
  * `package.json` naming `os` or `cpu`, such as `@effect/tsgo-linux-x64`), which differs from host to host. Modules are
  * sorted by specifier and carry no paths, so the result depends only on what is installed, not on the machine.
  *
- * @param repoRoot - Absolute repository root whose `node_modules` is read.
- * @returns The installed modules and the effect version.
- * @category use-cases
+ * `repoRoot` — Absolute repository root whose `node_modules` is read.
+ *
+ * Returns the installed modules and the effect version.
+ *
+ *
+ * @category programs
  */
 export const extractEffectModules = Effect.fn("EffectIdioms.extractEffectModules")(function* (
   repoRoot: string

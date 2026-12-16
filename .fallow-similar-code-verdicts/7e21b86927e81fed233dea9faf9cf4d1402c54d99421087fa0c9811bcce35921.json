@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e21b86927e81fed233dea9faf9cf4d1402c54d99421087fa0c9811bcce35921",
+  "review_key": "similar-code:review:v1:ace76f0c868613aea97b6551bcfa5902b865c7d6109a054e20d81fdd5c8770a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.transition AGroupNeverChangesImportOrOrganization compares a group before and after a step; Catalog.rules AGroupBelongsToItsImportsOrganization checks a group against its import's organization across aggregates."
+}

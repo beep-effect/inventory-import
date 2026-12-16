@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c6a4cdba4a711d71bca1a7d2632e6533631732ab7191abdc2b3fe765b8bed33f",
+  "review_key": "similar-code:review:v1:4dcdf98537d366864d522cd72ee9a12b8e028b8c2d14bff20aaabd338c7ed297",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sourceTextPageBounds unfolds the page bounds of a whole text; nextPageBound computes one page's bound and the next start. Caller and callee."
+}

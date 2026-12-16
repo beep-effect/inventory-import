@@ -34,6 +34,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   ImportNotFound,
   RevisionAhead,
@@ -49,16 +50,17 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
+import { as, confirmPress, fiveLines, marcus, priya, stage, storedOfActor, tableOf, takeBackPress } from "./support.ts"
 
 /** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */
-class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {}
+class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {
+  static readonly is = S.is(this)
+}
 declare namespace Broken {
   export interface Encoded {
     readonly _tag: "Broken"
@@ -84,6 +86,7 @@ const BreakingStore = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
     const inner = yield* ImportStore
+    const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
     const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
@@ -95,9 +98,7 @@ const BreakingStore = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = inner.listPast
     const remove: ImportStoreShape["remove"] = inner.remove
     const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const decide: ImportStoreShape["decide"] = inner.decide
     const choices: ImportStoreShape["choices"] = inner.choices
-    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
     const changes: ImportStoreShape["changes"] = inner.changes
@@ -126,6 +127,7 @@ const BreakingStore = Layer.effect(
     const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
       recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,
@@ -137,9 +139,7 @@ const BreakingStore = Layer.effect(
       listPast,
       remove,
       decisions,
-      decide,
       choices,
-      matchColumn,
       createdRows,
       reopen,
       changes,
@@ -161,7 +161,10 @@ const BreakingStore = Layer.effect(
 
 const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), SecureRandom.layerWebCrypto)
 
-const trail = Effect.map(Effect.flatMap(CatalogMemoryRef, Ref.get), (state) => state.activity)
+const trail = CatalogMemoryRef.pipe(
+  Effect.flatMap(Ref.get),
+  Effect.map((state) => state.activity)
+)
 const failedLines = Effect.map(
   trail,
   A.filter((line) => Str.includes("failed")(activityActionWord(line.action)))
@@ -171,7 +174,7 @@ const none = { set: {}, clear: [] }
 const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
   Exit.findDefect(exit).pipe(
     Result.getSuccess,
-    O.filter(S.is(Broken)),
+    O.filter(Broken.is),
     O.map((broken) => broken.message)
   )
 
@@ -191,7 +194,6 @@ describe("a confirm or take-back that dies on our side", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         yield* breaking({ commit: "Before" })
@@ -219,8 +221,9 @@ describe("a confirm or take-back that dies on our side", () => {
         // The reference is the request's trace id: 32 hex digits.
         expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
         // And it leads somewhere: one log line says the same words and carries the same reference.
-        const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
-          A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+        const logged = yield* TestConsole.logLines.pipe(
+          Effect.zip(TestConsole.errorLines),
+          Effect.map(([out, err]) => A.map(A.appendAll(out, err), (line) => Formatter.format(line)))
         )
         // The pretty logger prints the words and the annotations as lines of one entry.
         expect(A.filter(logged, Str.includes("Import failed, nothing was written")).length).toBe(1)
@@ -231,7 +234,7 @@ describe("a confirm or take-back that dies on our side", () => {
           )
         ).toEqual([1])
         // Nothing was written: no item, the import open at the revision it had, no line for an import.
-        const stored = yield* items.list().pipe(as(marcus))
+        const stored = yield* storedOfActor().pipe(as(marcus))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const imported = yield* Effect.map(
           trail,
@@ -255,7 +258,6 @@ describe("a confirm or take-back that dies on our side", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
         yield* breaking({ commit: "After" })
@@ -275,7 +277,7 @@ describe("a confirm or take-back that dies on our side", () => {
           A.filter((line) => line.action === "ImportedItems" && Str.includes("after.csv")(line.detail))
         )
         expect(imported.length).toBe(1)
-        expect((yield* items.list().pipe(as(marcus))).length).toBeGreaterThan(0)
+        expect((yield* storedOfActor().pipe(as(marcus))).length).toBeGreaterThan(0)
       })
     )
 
@@ -290,6 +292,7 @@ describe("a confirm or take-back that dies on our side", () => {
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError
@@ -303,7 +306,6 @@ describe("a confirm or take-back that dies on our side", () => {
         | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "back.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         const confirmed = yield* imports
@@ -319,7 +321,7 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(confirmed.result.value.created).toBe(3)
         const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.Created), (row) => row.sku)
         expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
-        const allBefore = yield* items.list().pipe(as(marcus))
+        const allBefore = yield* storedOfActor().pipe(as(marcus))
         const storedBefore = A.filter(allBefore, (item) => A.contains(created, item.sku))
         const itemIds = A.map(storedBefore, (item) => item.id)
         expect(A.dedupe(itemIds)).toHaveLength(3)
@@ -333,7 +335,7 @@ describe("a confirm or take-back that dies on our side", () => {
           ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
-        const allAfter = yield* items.list().pipe(as(marcus))
+        const allAfter = yield* storedOfActor().pipe(as(marcus))
         const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([storedAfter, still.status]).toEqual([storedBefore, "Imported"])
@@ -408,8 +410,11 @@ describe("a confirm or take-back that dies on our side", () => {
         }).pipe(Effect.scoped)
         expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
         expect((yield* failedLines).length).toBe(before.length)
-        const warnings = A.filter(MutableRef.get(logged), ({ message }) =>
-          Str.includes("The audit line of a failed write could not be written")(Formatter.format(message))
+        const warnings = logged.pipe(
+          MutableRef.get,
+          A.filter(({ message }) =>
+            Str.includes("The audit line of a failed write could not be written")(Formatter.format(message))
+          )
         )
         expect(A.map(warnings, ({ logLevel }) => logLevel)).toEqual(["Warn"])
       })

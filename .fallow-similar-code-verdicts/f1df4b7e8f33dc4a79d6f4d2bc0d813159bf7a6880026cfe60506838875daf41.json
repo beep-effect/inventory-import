@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1df4b7e8f33dc4a79d6f4d2bc0d813159bf7a6880026cfe60506838875daf41",
+  "review_key": "similar-code:review:v1:bfc269b8069adc34b3e1fe10f52cb43416755e02287fc18631c40291efb09591",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TablePageSkeleton (TablePageSkeleton.component.tsx) composes a whole loading page (header, views and table); PageHeaderSkeleton (PageHeader.component.tsx) draws only the header's title bar, line and action place, and is one of its parts."
+}

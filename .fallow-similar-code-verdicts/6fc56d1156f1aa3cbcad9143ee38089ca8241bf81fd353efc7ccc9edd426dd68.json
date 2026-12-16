@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6fc56d1156f1aa3cbcad9143ee38089ca8241bf81fd353efc7ccc9edd426dd68",
+  "review_key": "similar-code:review:v1:a1ca134d59741e5df63ea33cabc1f2edde4dfb1b7af6220a22515cafdd43685f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sharedWidths splits turbo and vitest widths among concurrent runs and lanes; ceilingWidths caps each width at the host's configured ceiling. Different width rules composed by runWidths."
+}

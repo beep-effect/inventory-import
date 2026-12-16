@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0983ef4201367147c437bd5ae871b3366e8d88d716883f99014e2c29e1a103df",
+  "review_key": "similar-code:review:v1:42203ddcc78240850ec7ae43d46d0a0d816cae3768752db4b4dca6a422f0ff4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellNumber writes a whole number with thousands separators; CellDecimal writes a BigDecimal from its digits. Each calls its own formatter into the shared CellTitledText, so only the one-line wrapper is alike."
+}

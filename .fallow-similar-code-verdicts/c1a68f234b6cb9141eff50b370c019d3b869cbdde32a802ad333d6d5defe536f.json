@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c1a68f234b6cb9141eff50b370c019d3b869cbdde32a802ad333d6d5defe536f",
+  "review_key": "similar-code:review:v1:82aeb3dc1974ea2308ee4a4f1794639c6b180a2991e606b01ed2045ef6df4d9e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "forwardedHelp in DocsCheck.test builds a stand-in child CLI's help tree JSON for the docs check to read; helpTreeCommand in cli-help Mount.ts is the real unlisted help-tree command that prints a CLI's tree. Fixture data versus the command that serves it."
+}

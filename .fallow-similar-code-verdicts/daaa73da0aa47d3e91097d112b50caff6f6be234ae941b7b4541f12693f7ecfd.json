@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:daaa73da0aa47d3e91097d112b50caff6f6be234ae941b7b4541f12693f7ecfd",
+  "review_key": "similar-code:review:v1:ec627b5799e189334143e23944872e7733c12936a25c03f3af8a9636e496dcf4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test written makes the ItemsWritten event; markWritten makes the MarkItemsWritten command. Event vs command for one plan."
+}

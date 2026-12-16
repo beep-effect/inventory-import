@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b7021cc1c6a33746a1f85b63e92241a9b9c1a9e4ce3b196b261a41c8d2d6e37",
+  "review_key": "similar-code:review:v1:13b043fc6cb9e29ac18370856060663db265b2fee8120d3e9f2c4554854b517e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixImports importChangeEdits turns one import change into edits, grouping removals and the addition by declaration; additionOf builds that addition, into an existing declaration or a new one after an anchor. A caller and its helper."
+}

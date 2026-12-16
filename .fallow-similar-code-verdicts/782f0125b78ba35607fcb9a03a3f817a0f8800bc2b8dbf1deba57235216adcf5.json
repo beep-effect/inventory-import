@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:782f0125b78ba35607fcb9a03a3f817a0f8800bc2b8dbf1deba57235216adcf5",
+  "review_key": "similar-code:review:v1:f62486cf8457e763c618ecbdc529b5a84e40a17e7e2d35817c1484e29ced393b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CarouselItem (carousel.tsx) renders `carousel-item` as <div> with \"min-w-0 shrink-0 grow-0 basis-full\"; CarouselContent (carousel.tsx) renders `carousel-content` as <div> with \"-mt-4 flex-col\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

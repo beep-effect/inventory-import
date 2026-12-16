@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf44d002664a5b0a6e97d6316cf6c594b8c300024eb11067eb08b22461a70b85",
+  "review_key": "similar-code:review:v1:c6be7185e7c6cfc1d27c0bb76cdc4092850a2f03b5a11fcb02229844007444d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftRows.projection ownUndone finds the decision each row's undo held; latestOwn keeps each row's latest own fact. Different folds over own facts."
+}

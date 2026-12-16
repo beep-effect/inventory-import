@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:817276eb8909c0c1fbf52175e18fa0cd65712c9fe0719450c2a79990fa4ff0b0",
+  "review_key": "similar-code:review:v1:3360f39f7057a331212be7ca6773ab8864c4b2d6c3bcf26c4135e2568070d25b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getFocusedCellPosition returns the active range's anchor cell; getSelectionEdgePosition (both vendored data-grid-utils.ts) returns its focus cell, the moving end of the selection."
+}

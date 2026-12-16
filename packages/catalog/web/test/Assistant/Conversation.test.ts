@@ -9,6 +9,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 
 import { onTestFinished, vi } from "vitest"
 
@@ -62,7 +64,7 @@ describe("who answered the assistant", () => {
 // and the columns the assistant left, never dropped.
 describe("a conversation kept as version 1", () => {
   it("comes back with its entries, who answered as a case, and its columns", () => {
-    const kept: Record<string, string> = {}
+    const kept: Record<string, string> = R.empty<string, string>()
     onTestFinished(() => {
       vi.unstubAllGlobals()
     })
@@ -142,22 +144,23 @@ describe("undoing a request", () => {
   it("leaves alone a change the person removed, and marks every change removed", () => {
     const byName = SortChange.make({ kind: "Sort", column: "name", direction: "Asc" })
     const hideCode = HideChange.make({ kind: "Hide", column: "code" })
-    const asked = Entry.make({
-      ...entry(rules),
-      applied: [
-        Applied.make({
-          change: byName,
-          label: "Sorted by Name, A to Z",
-          patch: Patch.make({ sorting: O.some([Sort.make({ id: "code", desc: false })]) }),
-          removed: true
-        }),
-        Applied.make({
-          change: hideCode,
-          label: "Hid Code",
-          patch: Patch.make({ visibility: O.some({ code: true }) })
-        })
-      ]
-    })
+    const asked = Entry.make(
+      Struct.assign(entry(rules), {
+        applied: [
+          Applied.make({
+            change: byName,
+            label: "Sorted by Name, A to Z",
+            patch: Patch.make({ sorting: O.some([Sort.make({ id: "code", desc: false })]) }),
+            removed: true
+          }),
+          Applied.make({
+            change: hideCode,
+            label: "Hid Code",
+            patch: Patch.make({ visibility: O.some({ code: true }) })
+          })
+        ]
+      })
+    )
     // Since removing the sort, the person sorted by price in the table itself.
     const now = ViewState.make({
       sorting: [Sort.make({ id: "price", desc: true })],

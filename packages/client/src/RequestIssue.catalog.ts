@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
@@ -20,16 +21,28 @@ import { modelEntry } from "@beep/locale/Entry"
 import type { LocatedIssue } from "@beep/locale/Issue"
 import { Issue } from "@beep/locale/Issue"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
 const Label = S.String.annotateKey({ description: "The field and its location in the request" })
 const Bound = S.Finite.annotateKey({ description: "A numeric limit specified by the schema" })
-const Row = S.String.check(S.isPattern(/^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/))
-const Field = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,47}$/))
+const Row = S.String.check(S.isPattern(/^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
+const Field = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,47}$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 const ReadableField = Field.pipe(
   S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
-  S.decode(SchemaTransformation.toLowerCase())
+  S.decode(SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 const RequestIssueText = S.TaggedUnion({
@@ -271,7 +284,11 @@ const text = RequestIssueText.cases
  */
 export const additionalIssues = (reader: WordsShape): string => reader.say(text.More.make({}), requestIssueText)
 
-/** English notice for callers without a reader. */
+/**
+ * English notice for callers without a reader.
+ *
+ * @category constants
+ */
 export const moreRequestIssues = additionalIssues(English.words)
 
 const labelOf = ({
@@ -281,12 +298,12 @@ const labelOf = ({
 }: {
   readonly say: IssueWording
   readonly path: LocatedIssue["path"]
-  readonly fields: Readonly<Record<string, string>>
+  readonly fields: R.ReadonlyRecord<string, string>
 }): string => {
   const within = A.drop(path, 1)
-  const row = A.findFirst(within, S.is(Row))
-  const key = A.findLast(within, S.is(Field))
-  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => S.decodeOption(ReadableField)(key)))
+  const row = A.findFirst(within, Row.is)
+  const key = A.findLast(within, Field.is)
+  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => ReadableField.decodeOption(key)))
   const label = O.match(named, {
     onNone: () => say(text.Value.make({})),
     onSome: Str.capitalize
@@ -324,7 +341,7 @@ const sayCheck = ({
       : say(text.InvalidValue.make({ label }))
   return Match.value(id).pipe(
     Match.when("inventory/import/setAndClear", () =>
-      P.hasProperty(payload, "row") && S.is(Row)(payload.row)
+      P.hasProperty(payload, "row") && Row.is(payload.row)
         ? say(text.SetAndClear.make({ row: Str.slice(payload.row, 4) }))
         : say(text.InvalidValue.make({ label }))
     ),
@@ -366,7 +383,7 @@ const sayCheck = ({
  */
 export const locatedIssueFor =
   (reader: WordsShape) =>
-  ({ path, issue, fields }: LocatedIssue & { readonly fields: Readonly<Record<string, string>> }): string => {
+  ({ path, issue, fields }: LocatedIssue & { readonly fields: R.ReadonlyRecord<string, string> }): string => {
     const say = reader.say(requestIssueText)
     const label = labelOf({ path, fields, say })
     return Issue.match(issue, {
@@ -381,10 +398,42 @@ export const locatedIssueFor =
     })
   }
 
-/** Render a located request issue in English for callers without a reader. */
+/**
+ * Render a located request issue in English for callers without a reader.
+ *
+ * @category formatting
+ */
 export const sayLocatedIssue: {
-  (fields: Readonly<Record<string, string>>): (issue: LocatedIssue) => string
-  (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string
-} = dual(2, (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string =>
-  locatedIssueFor(English.words)({ ...issue, fields })
+  /**
+   * Data-last. Reusing a form label for a missing field.
+   *
+   * **Example** (Reusing a form label for a missing field)
+   *
+   * ```ts
+   * import { Issue, LocatedIssue } from "@beep/locale/Issue"
+   * import { sayLocatedIssue } from "./RequestIssue.catalog.ts"
+   *
+   * const missing = LocatedIssue.make({ path: ["payload", "cost"], issue: Issue.cases.MissingKey.make({}) })
+   *
+   * sayLocatedIssue({ cost: "Unit cost" })(missing) // => "Unit cost is required."
+   * ```
+   */
+  (fields: R.ReadonlyRecord<string, string>): (issue: LocatedIssue) => string
+  /**
+   * Data-first. Naming the missing price.
+   *
+   * **Example** (Naming the missing price)
+   *
+   * ```ts
+   * import { Issue, LocatedIssue } from "@beep/locale/Issue"
+   * import { sayLocatedIssue } from "./RequestIssue.catalog.ts"
+   *
+   * const missing = LocatedIssue.make({ path: ["payload", "cost"], issue: Issue.cases.MissingKey.make({}) })
+   *
+   * sayLocatedIssue(missing, { cost: "Unit price" }) // => "Unit price is required."
+   * ```
+   */
+  (issue: LocatedIssue, fields: R.ReadonlyRecord<string, string>): string
+} = dual(2, (issue: LocatedIssue, fields: R.ReadonlyRecord<string, string>): string =>
+  locatedIssueFor(English.words)(Struct.assign(issue, { fields }))
 )

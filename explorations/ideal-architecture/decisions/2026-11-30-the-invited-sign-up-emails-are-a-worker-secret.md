@@ -3,6 +3,9 @@ type: Decision
 title: "the invited sign-up emails are a Worker secret"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/infra/src/Inventory.stack.ts
+  - packages/infra/src/internal/deployment.ts#redactedTextOf
 ---
 
 I chose; the agent recommended the same. The package quality loop's review of `@beep/infra` (#410, round 1) held a

@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -38,8 +38,6 @@ import {
 } from "@beep/vocabulary/Rules"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
-const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)
-const decodeExceptions = S.decodeUnknownEffect(ExceptionList, strict)
 
 const log = A.join(
   [
@@ -195,8 +193,8 @@ const findingsWith = Effect.fn("findingsWith")(function* ({
   { readonly findings: ReadonlyArray<Finding>; readonly keys: ReadonlyArray<ReadonlyArray<string>> },
   S.SchemaError
 > {
-  const decoded = yield* decodeVocabulary(vocabulary)
-  const entries = yield* decodeExceptions(list)
+  const decoded = yield* Vocabulary.decodeUnknownEffect(vocabulary, strict)
+  const entries = yield* ExceptionList.decodeUnknownEffect(list, strict)
   const findings = coherenceFindings({ vocabulary: decoded, exceptions: entries, decisions: decisionHeadings(log) })
   return { findings, keys: A.map(findings, ({ rule, kind, key }) => [rule, kind, key]) }
 })
@@ -729,7 +727,7 @@ describe("what the decode holds before any rule runs", () => {
   it.effect(
     "requires a safe concept notation as the scheme's record key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
-      const vocabulary = yield* decodeVocabulary(valid)
+      const vocabulary = yield* Vocabulary.decodeUnknownEffect(valid, strict)
       assertSome(
         O.flatMap(R.get(vocabulary.schemes, "LoanStatusScheme"), (scheme) => R.get(scheme.concepts, "on-loan")).pipe(
           O.map((term) => term.prefLabel)
@@ -743,7 +741,7 @@ describe("what the decode holds before any rule runs", () => {
           LoanStatusScheme: { ...loanStatusScheme, concepts: { "on/loan": loanStatusScheme.concepts["on-loan"] } }
         }
       }
-      const refusal = yield* Effect.flip(decodeVocabulary(invalid))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(invalid, strict))
       expect(refusal.message).toContain('["schemes"]["LoanStatusScheme"]["concepts"]["on/loan"]')
     })
   )
@@ -751,7 +749,9 @@ describe("what the decode holds before any rule runs", () => {
   it.effect(
     "refuses a scheme key that does not end in Scheme (C1)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
-      const refusal = yield* Effect.flip(decodeVocabulary({ ...valid, schemes: { Genres: genreScheme } }))
+      const refusal = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect({ ...valid, schemes: { Genres: genreScheme } }, strict)
+      )
       expect(refusal.message).toContain("Genres")
     })
   )
@@ -759,7 +759,9 @@ describe("what the decode holds before any rule runs", () => {
   it.effect(
     "refuses an empty label (C2)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
-      const refusal = yield* Effect.flip(decodeVocabulary(withClasses({ Book: { ...book, prefLabel: "" } })))
+      const refusal = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect(withClasses({ Book: { ...book, prefLabel: "" } }), strict)
+      )
       expect(refusal.message).toContain("prefLabel")
     })
   )
@@ -767,7 +769,9 @@ describe("what the decode holds before any rule runs", () => {
   it.effect(
     "refuses an exception entry that names a CURIE instead of a class key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly ParentException[]> {
-      const refusal = yield* Effect.flip(decodeExceptions([{ ...exceptions[0], class: "ex:Genre" }]))
+      const refusal = yield* Effect.flip(
+        ExceptionList.decodeUnknownEffect([{ ...exceptions[0], class: "ex:Genre" }], strict)
+      )
       expect(refusal.message).toContain("class")
     })
   )
@@ -1369,6 +1373,32 @@ describe("a property under a gist property", () => {
   )
 
   it.effect(
+    "C9: an external range must equal or descend from a declared gist range",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const check = (key: string) =>
+        findingsOf({
+          ...valid,
+          gist: {
+            ...gistWithProperties,
+            classes: { ...gistWithProperties.classes, Edition: { parent: "Content" } }
+          },
+          objectProperties: {
+            ...valid.objectProperties,
+            loanOf: { ...loanOf, ...gistParent("categorizedAs"), range: { kind: "External", key } }
+          }
+        })
+      for (const key of ["Content", "Edition"]) {
+        const found = yield* check(key)
+        expect(found).toEqual([])
+      }
+      for (const key of ["Organization", "Unspecified"]) {
+        const found = yield* check(key)
+        expect(found).toEqual([["C9", "ObjectProperty", "loanOf"]])
+      }
+    })
+  )
+
+  it.effect(
     "C9: a datatype property whose domain does not fall under its gist attribute's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* findingsOf(
@@ -1482,13 +1512,15 @@ describe("what the decode holds for the party slice's constructs", () => {
     "decodes each of decision 18's nine tags and refuses a tenth",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
       for (const tag of ["Kind", "Subkind", "Role", "Phase", "Relator", "Event", "Information", "Category", "Value"]) {
-        const decoded = yield* decodeVocabulary(withClasses({ Book: { ...book, tag } }))
+        const decoded = yield* Vocabulary.decodeUnknownEffect(withClasses({ Book: { ...book, tag } }), strict)
         assertSome(
           O.map(R.get(decoded.classes, "Book"), (term) => term.tag),
           tag
         )
       }
-      const refusal = yield* Effect.flip(decodeVocabulary(withClasses({ Book: { ...book, tag: "mixin" } })))
+      const refusal = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect(withClasses({ Book: { ...book, tag: "mixin" } }), strict)
+      )
       expect(refusal.message).toContain("tag")
     })
   )
@@ -1497,7 +1529,9 @@ describe("what the decode holds for the party slice's constructs", () => {
     "refuses a withdrawn term with no reason",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const noReason = { kind: "Withdrawn", since: withdrawn.since }
-      const refusal = yield* Effect.flip(decodeVocabulary(withClasses({ Genre: { ...genre, deprecation: noReason } })))
+      const refusal = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect(withClasses({ Genre: { ...genre, deprecation: noReason } }), strict)
+      )
       expect(refusal.message).toContain("reason")
     })
   )
@@ -1628,15 +1662,15 @@ describe("what an identity criterion rests on", () => {
   it.effect(
     "the decode: a criterion states no basis unless it says one, and an inherited one cannot say one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
-      const decoded = yield* decodeVocabulary(valid)
-      const basis = O.flatMap(
-        O.flatMap(R.get(decoded.classes, "Library"), (term) => term.identity),
-        (identity) => (IdentityCriterion.guards.Stated(identity) ? O.some(identity.restsOn) : O.none())
+      const decoded = yield* Vocabulary.decodeUnknownEffect(valid, strict)
+      const basis = R.get(decoded.classes, "Library").pipe(
+        O.flatMap((term) => term.identity),
+        O.flatMap((identity) => (IdentityCriterion.guards.Stated(identity) ? O.some(identity.restsOn) : O.none()))
       )
       assertSome(basis, [])
       const inherited = { ...branch, identity: { kind: "Inherited", restsOn: ["registrationNumber"] } }
       const refusal = yield* Effect.flip(
-        decodeVocabulary({ ...withBases, classes: { ...withBases.classes, Branch: inherited } })
+        Vocabulary.decodeUnknownEffect({ ...withBases, classes: { ...withBases.classes, Branch: inherited } }, strict)
       )
       expect(refusal.message).toContain("restsOn")
     })
@@ -1720,7 +1754,7 @@ describe("every rule schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       { arbitrary: { runs: 30 } }
     )
@@ -1751,16 +1785,14 @@ describe("coherenceFindings on deep chains", () => {
   it.effect(
     "a chain of 6,000 local parents is walked to its end",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const chain = R.fromEntries(
-        A.map(A.range(1, depth), (n) => [
-          level(n),
-          {
-            ...branch,
-            prefLabel: `Branch level ${n}`,
-            parent: { kind: "Local", key: n === 1 ? "Library" : level(n - 1) }
-          }
-        ])
-      )
+      const chain = R.fromIterableWith(A.range(1, depth), (n) => [
+        level(n),
+        {
+          ...branch,
+          prefLabel: `Branch level ${n}`,
+          parent: { kind: "Local", key: n === 1 ? "Library" : level(n - 1) }
+        }
+      ])
       const { findings } = yield* findingsWith({ vocabulary: withClasses(chain), list: exceptions })
       expect(A.filter(findings, ({ rule }) => rule === "C3")).toEqual([])
     }),
@@ -1770,9 +1802,10 @@ describe("coherenceFindings on deep chains", () => {
   it.effect(
     "a chain of 6,000 gist parents is walked once, and only the two classes of the cycle it ends in are reported",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const chain = R.fromEntries(
-        A.map(A.range(1, depth), (n) => [level(n), { parent: n === 1 ? "Content" : level(n - 1) }])
-      )
+      const chain = R.fromIterableWith(A.range(1, depth), (n) => [
+        level(n),
+        { parent: n === 1 ? "Content" : level(n - 1) }
+      ])
       const classes = { ...gist.classes, ...chain, Content: { parent: "Loop" }, Loop: { parent: "Content" } }
       const { keys } = yield* findingsWith({ vocabulary: { ...valid, gist: { ...gist, classes } }, list: exceptions })
       expect(A.filter(keys, ([rule]) => rule === "C5")).toEqual([

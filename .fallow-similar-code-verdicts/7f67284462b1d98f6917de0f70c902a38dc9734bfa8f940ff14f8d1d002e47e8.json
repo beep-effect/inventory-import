@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f67284462b1d98f6917de0f70c902a38dc9734bfa8f940ff14f8d1d002e47e8",
+  "review_key": "similar-code:review:v1:8249274e862d80df97fcabd0c7c5cb23fa68018c82ca5d407d959f35570e9ac4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Undoing.TheImportsEventSaysWhichDecisionTheRowHolds requires each ActCounted event's holds to name the row's decision, or none when undecided; Import.AWalkIsRecordedOnceForTheLastTakeBack requires each ItemsTakenBack event to name the last unwalked take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

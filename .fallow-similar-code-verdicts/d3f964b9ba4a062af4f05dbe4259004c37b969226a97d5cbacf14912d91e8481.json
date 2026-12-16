@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d3f964b9ba4a062af4f05dbe4259004c37b969226a97d5cbacf14912d91e8481",
+  "review_key": "similar-code:review:v1:961c245bb62a16979d4bb48c58ff8c074888fe97b30bbe306c707aca45b0c45d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "QueueDecisionCard reads the region's columns, kinds, left-out rows and actions and renders Decision. Decision draws the entry: a group card, a row card, or nothing for a heading. One renders the other."
+}

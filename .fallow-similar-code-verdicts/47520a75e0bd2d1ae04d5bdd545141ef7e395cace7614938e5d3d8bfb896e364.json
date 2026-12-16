@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47520a75e0bd2d1ae04d5bdd545141ef7e395cace7614938e5d3d8bfb896e364",
+  "review_key": "similar-code:review:v1:41660b9fccbc3a338f089a33100c4d1f6a964ce36019b0afe3f788958c9c6e2c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

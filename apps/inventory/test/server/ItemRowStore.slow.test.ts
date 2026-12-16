@@ -8,6 +8,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
@@ -17,6 +18,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -29,8 +31,8 @@ import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
-import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
@@ -44,6 +46,8 @@ const thirdImport = ImportId.make("00000000-0000-4000-8000-000000000003")
 const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
 const asSecond = '{"sku":"BLT-0042","name":"Steel Bolt M8","unitCost":"3.25"}'
 const asThird = '{"sku":"BLT-0042","name":"Steel Bolt M8 zinc","unitCost":"3.40"}'
+// The record after a person's edit, which also says where the item is kept.
+const asEdited = '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.10"}'
 
 /** What one organization holds of the case's items: rows by item, copies in the order written, marks sorted. */
 type Held = {
@@ -61,6 +65,7 @@ const itemOf = (of: { readonly organizationId: string; readonly sku: string }) =
   const created = (seq: number) =>
     ItemRowWrite.cases.Created.make({
       place: at(seq),
+      at: DateTime.makeUnsafe("2026-12-15T00:00:00Z"),
       row: ItemRow.make({
         item,
         organizationId: of.organizationId,
@@ -110,8 +115,14 @@ const itemOf = (of: { readonly organizationId: string; readonly sku: string }) =
       version: r.version
     })
   const removed = (seq: number) => ItemRowWrite.cases.Removed.make({ place: at(seq), item })
+  const edited = (e: {
+    readonly seq: number
+    readonly fields: string
+    readonly aisle: string
+    readonly version: string
+  }) => ItemRowWrite.cases.Edited.make({ place: at(e.seq), item, fields: e.fields, aisle: e.aisle, version: e.version })
   const secondOverFirst = { importId: secondImport, was: asFirst, wasVersion: "v1", fields: asSecond, version: "v2" }
-  return { item, created, replaced, restored, removed, secondOverFirst }
+  return { item, created, replaced, restored, removed, edited, secondOverFirst }
 }
 
 /** One call of `write`: one organization's writes, of one item or several, as `ItemRows` hands a batch of its key. */
@@ -211,6 +222,85 @@ const cases: ReadonlyArray<Case> = [
     }
   },
   {
+    name: "an edit handed twice, in one call and in two, writes the record, the aisle label and the version once, with one mark and no copy",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      const edit = bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" })
+      return [ofPrairie([bolt.created(1), edit, edit]), ofPrairie([edit])]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => [row.fields, row.aisle, row.version])).toEqual([
+        [asEdited, "A-12", "e1"]
+      ])
+      expect(held.prairie.copies).toEqual([])
+      expect(held.prairie.marks.length).toBe(2)
+    }
+  },
+  {
+    name: "a replace and its restore after an edit leave the aisle label, and the edit handed again writes nothing over them",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      const edit = bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" })
+      const replace = bolt.replaced({
+        seq: 3,
+        importId: secondImport,
+        was: asEdited,
+        wasVersion: "e1",
+        fields: asSecond,
+        version: "v2"
+      })
+      return [ofPrairie([bolt.created(1), edit]), ofPrairie([replace]), ofPrairie([edit])]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => [row.fields, row.aisle, row.version])).toEqual([
+        [asSecond, "A-12", "v2"]
+      ])
+      expect(A.map(held.prairie.copies, (copy) => [copy.fields, copy.version])).toEqual([[asEdited, "e1"]])
+    }
+  },
+  {
+    name: "an edit that takes the aisle label away empties it, a later create of a removed item starts with none, and an edit of an item with no row writes none",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      const nut = itemOf({ organizationId: prairie, sku: sku("NUT") })
+      const pin = itemOf({ organizationId: prairie, sku: sku("PIN") })
+      return [
+        ofPrairie([
+          bolt.created(1),
+          bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" }),
+          bolt.edited({ seq: 3, fields: asEdited, aisle: "", version: "e2" }),
+          nut.created(1),
+          nut.edited({ seq: 2, fields: asEdited, aisle: "B-03", version: "e1" }),
+          nut.removed(3),
+          nut.created(4),
+          pin.edited({ seq: 1, fields: asEdited, aisle: "C-01", version: "e1" })
+        ])
+      ]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => [row.aisle, row.version])).toEqual([
+        ["", "e2"],
+        ["", "v1"]
+      ])
+    }
+  },
+  {
+    name: "another organization's item under the same SKU and versions is not edited",
+    calls: (sku) => {
+      const same = sku("BLT")
+      const ours = itemOf({ organizationId: prairie, sku: same })
+      const theirs = itemOf({ organizationId: northline, sku: same })
+      return [
+        ofNorthline([theirs.created(1)]),
+        ofPrairie([ours.created(1), ours.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" })])
+      ]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => [row.aisle, row.version])).toEqual([["A-12", "e1"]])
+      expect(A.map(held.northline.rows, (row) => [row.fields, row.aisle, row.version])).toEqual([[asFirst, "", "v1"]])
+    }
+  },
+  {
     name: "another organization's item under the same SKU, import and versions is neither changed nor restored",
     calls: (sku) => {
       const same = sku("BLT")
@@ -271,7 +361,7 @@ const heldOnD1 = Effect.fn("ItemRowStoreTest.heldOnD1")(function* (of: {
     Request: S.Void,
     Result: ItemRow,
     execute: () => sql`SELECT item, organizationId, createdBy, importId, confirm, sourceRow AS row,
-        sourcePart AS part, fields, version
+        sourcePart AS part, fields, version, aisle
       FROM itemRow WHERE organizationId = ${organizationId} AND item IN ${sql.in(items)} ORDER BY item`
   })(undefined)
   const copies = yield* SqlSchema.findAll({
@@ -288,7 +378,7 @@ const heldOnD1 = Effect.fn("ItemRowStoreTest.heldOnD1")(function* (of: {
   })(undefined)
   return {
     rows,
-    copies: A.map(copies, (copy) => ReplacedCopy.make({ ...copy })),
+    copies: A.map(copies, (copy) => ReplacedCopy.make(Struct.assign(copy, {}))),
     marks: A.sort(
       A.map(marks, (mark) => `${mark.stream}:${mark.seq}`),
       Order.String
@@ -306,17 +396,18 @@ const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
   const ours = A.filter(of.items, Str.startsWith(`${of.organizationId}/`))
   const has = (item: string) => A.contains(ours, item)
   return {
-    rows: A.sort(
-      A.filter(A.fromIterable(state.rows.pipe(HashMap.values)), (row) => has(row.item)),
-      byItem
+    rows: state.rows.pipe(
+      HashMap.values,
+      A.fromIterable,
+      A.filter((row) => has(row.item)),
+      A.sort(byItem)
     ),
     copies: A.filter(state.copies, (copy) => has(copy.item)),
-    marks: A.sort(
-      A.map(
-        A.filter(A.fromIterable(state.marks), (mark) => A.some(ours, (item) => mark.stream === `Item/${item}`)),
-        (mark) => `${mark.stream}:${mark.seq}`
-      ),
-      Order.String
+    marks: state.marks.pipe(
+      A.fromIterable,
+      A.filter((mark) => A.some(ours, (item) => mark.stream === `Item/${item}`)),
+      A.map((mark) => `${mark.stream}:${mark.seq}`),
+      A.sort(Order.String)
     )
   }
 })
@@ -347,7 +438,8 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
                 Created: (c) => c.row.item,
                 Replaced: (r) => r.copy.item,
                 Restored: (r) => r.item,
-                Removed: (r) => r.item
+                Removed: (r) => r.item,
+                Edited: (e) => e.item
               })
             )
           )
@@ -364,9 +456,10 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
           const versionsOnD1 = yield* d1.versions(items, organizationId)
           const versionsInMemory = yield* twin.versions(items, organizationId)
           const sortedEntries = (versions: HashMap.HashMap<string, string>): ReadonlyArray<readonly [string, string]> =>
-            A.sort(
-              A.map(HashMap.toEntries(versions), ([item, version]) => Tuple.make(item, version)),
-              Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0])
+            versions.pipe(
+              HashMap.toEntries,
+              A.map(([item, version]) => Tuple.make(item, version)),
+              A.sort(Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0]))
             )
           expect(sortedEntries(versionsOnD1)).toEqual(sortedEntries(versionsInMemory))
           expect(sortedEntries(versionsOnD1)).toEqual(A.map(actual.rows, (row) => [row.item, row.version]))

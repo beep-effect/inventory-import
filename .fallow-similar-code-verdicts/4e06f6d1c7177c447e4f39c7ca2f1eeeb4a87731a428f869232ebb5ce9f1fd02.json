@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e06f6d1c7177c447e4f39c7ca2f1eeeb4a87731a428f869232ebb5ce9f1fd02",
+  "review_key": "similar-code:review:v1:ab3aaa3a114fe2236cf413f0b14e4696155d72fb263d67b610c15ef85cab43b6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnTheRowToo and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

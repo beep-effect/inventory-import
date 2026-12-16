@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:565f3d0ed767c6d58193817655b6dd25dff0252ebe35293d057e6fad3236c431",
+  "review_key": "similar-code:review:v1:161bc61acf96d40bc0bae61c44b25b7596f35b670d244935f1cf7d647651d5d8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "calleeName takes a call and reads any member's property; calledName takes a callee and refuses computed members. Not equivalent."
+}

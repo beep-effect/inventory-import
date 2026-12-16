@@ -3,6 +3,9 @@ type: Decision
 title: "where focus goes when a form refuses a save"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/access/web/test/People/AddPerson.form.test.ts
+  - packages/foundation/ui-system/form/src/FormFocus.browser.ts#focusFirstMarked
 ---
 
 A product decision for the five forms on TanStack Form (`goals/forms`), met at step 3 (Add person). Asked by dialog,

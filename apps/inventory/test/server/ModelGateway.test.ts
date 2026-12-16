@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
 import * as HttpEffect from "effect/http/HttpEffect"
@@ -34,6 +35,7 @@ import * as Domain from "@alchemy.run/domain"
 import { throwInTest } from "@beep/test-throw"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
@@ -44,9 +46,10 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
+import { addressedMemberHeader } from "@inventory/model-app/HostedModel"
+import { modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 import {
   ModelAllowanceGateway,
   uncountedSentence,
@@ -98,7 +101,13 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
             cause: "AnotherMember"
           })
         }
-        return SessionVerdict.judged({ member: ana, at: yield* DateTime.now, sessionEnds: O.none() })
+        return SessionVerdict.judged({
+          member: ana,
+          at: yield* DateTime.now,
+          sessionEnds: O.none(),
+          operator: false,
+          impersonator: O.none()
+        })
       }
     )
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
@@ -106,7 +115,8 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
         return yield* Effect.succeedSome(ana)
       }
     )
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
 
 /**
@@ -117,7 +127,13 @@ const bindingTo = Effect.fnUntraced(function* (
   seen: MutableRef.MutableRef<ReadonlyArray<Seen>>
 ): Effect.fn.Return<ModelBinding, never, Scope.Scope> {
   const hosted = yield* Layer.build(
-    modelsOn({ platform: Domain.InMemory, sessions: lookupSeeing(seen), catalogStores: CatalogTwins })
+    modelsOn({
+      platform: Domain.InMemory,
+      sessions: lookupSeeing(seen),
+      catalogStores: CatalogTwins,
+      accessStores: AccessModelStoresMemory,
+      receipts: processReceiptKey
+    })
   )
   const worker = yield* Effect.provideContext(modelsWorker, hosted)
   return answeredBy(worker.fetch)
@@ -153,7 +169,9 @@ const answering = (headers: Record<string, string>) =>
   )
 
 /** One take for Ana's organization, as the table assistant asks it. */
-const take = Effect.flatMap(Effect.service(ModelAllowanceGateway), (gateway) => gateway.take("View")).pipe(
+const take = ModelAllowanceGateway.pipe(
+  Effect.service,
+  Effect.flatMap((gateway) => gateway.take("View")),
   Effect.provideService(CurrentActor, ana)
 )
 
@@ -182,7 +200,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
       const binding = yield* bindingTo(seen)
       const gateway = yield* gatewayOver(binding)
       const elsewhere = yield* take.pipe(
-        answering({ [pageMemberHeader]: "mem_marcus/org_prairie" }),
+        answering(R.singleton(pageMemberHeader, "mem_marcus/org_prairie")),
         Effect.provideContext(gateway),
         Effect.exit
       )
@@ -234,6 +252,37 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
   )
 
   it.effect(
+    "forwards both socket address forms on the canonical binding path with only the internal member assertion",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const seen = MutableRef.make<ReadonlyArray<{ readonly path: string; readonly member: O.Option<string> }>>([])
+      const binding = answeredBy(
+        Effect.gen(function* () {
+          const { headers, url } = yield* HttpServerRequest.HttpServerRequest
+          MutableRef.update(seen, A.append({ path: url, member: Headers.get(headers, addressedMemberHeader) }))
+          return HttpServerResponse.empty({ status: 204 })
+        })
+      )
+      const context = yield* Layer.build(Models.overBinding(binding))
+      const models = Context.get(context, Models)
+      const headers = R.singleton(addressedMemberHeader, "mem_supplied")
+      const path = `http://localhost${modelRoutePrefix}/usage/member`
+      const post = HttpServerRequest.fromWeb(new Request(`${path}?member=${ana.id}`, { method: "POST", headers }))
+      yield* models.member({ model: "usage", request: post, addressedMember: O.none() })
+      for (const suffix of [`/${ana.id}?read=fixture%2Bframe`, `?member=${ana.id}&read=fixture%2Bframe`]) {
+        const upgrade = HttpServerRequest.fromWeb(
+          new Request(`${path}${suffix}`, { headers: R.set(headers, "upgrade", "websocket") })
+        )
+        yield* models.member({ model: "usage", request: upgrade, addressedMember: O.some(ana.id) })
+      }
+      expect(MutableRef.get(seen)).toEqual([
+        { path: "/usage/member", member: O.none() },
+        { path: "/usage/member?read=fixture%2Bframe", member: O.some(ana.id) },
+        { path: "/usage/member?read=fixture%2Bframe", member: O.some(ana.id) }
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "answers a failed model call with 502 and logs its tag without request values",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const marker = "model-request-marker@example.test"
@@ -246,7 +295,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
       const request = HttpServerRequest.fromWeb(
         new Request(`http://localhost${modelRoutePrefix}/usage/member`, {
           method: "POST",
-          headers: { cookie: anasCookie }
+          headers: R.singleton("cookie", anasCookie)
         })
       )
       const lines: Array<string> = []
@@ -258,7 +307,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
         ])
       )
       const answer = yield* models
-        .member({ model: "usage", request, pageMember: O.none() })
+        .member({ model: "usage", request, addressedMember: O.none() })
         .pipe(Effect.provideContext(logging))
       expect(answer.status).toBe(502)
       const logged = A.join(lines, "\n")

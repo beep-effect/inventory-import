@@ -2,6 +2,8 @@
  * The footer's rules, pure: how a footer is rendered, found in a body, read back from its JSON twin, spliced in and
  * merged with the session stamping it.
  *
+ * **Details**
+ *
  * Must not break: the footer sits after the body and its attribution line, between two markers on lines of their
  * own; text another tool adds after the end marker (CodeRabbit's summary) is kept; nothing in a title can close the
  * hidden comment, start a mention or a cross-reference, or break the list; and a stamp with nothing new changes not
@@ -20,12 +22,15 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import {
   Footer,
+  Harness,
   NamedPlace,
   Packet,
   PacketFromPath,
@@ -33,21 +38,30 @@ import {
   Role,
   Session,
   SessionFacts,
-  footerWord,
-  harnessOwnName,
-  harnessWords,
-  roleWords
+  footerWord
 } from "./Provenance.schema.ts"
 
-/** The line that opens the footer. */
+/**
+ * The line that opens the footer.
+ *
+ * @category constants
+ */
 export const START_MARKER = "<!-- pr-provenance:start -->"
-/** The line that closes the footer. */
+/**
+ * The line that closes the footer.
+ *
+ * @category constants
+ */
 export const END_MARKER = "<!-- pr-provenance:end -->"
 const TWIN_OPEN = "<!-- pr-provenance\n"
 const TWIN_CLOSE = "\n-->"
 const RULE = "---\n\n"
 
-/** How many sessions the visible list shows; the rest are counted, and all stay in the twin. */
+/**
+ * How many sessions the visible list shows; the rest are counted, and all stay in the twin.
+ *
+ * @category constants
+ */
 export const VISIBLE_SESSIONS = 6
 
 /** The twin's JSON with `<`, `>` and `&` as unicode escapes, so no text inside it can close the comment. */
@@ -60,16 +74,21 @@ const commentSafe = (json: string): string =>
  */
 const FooterTwin = S.String.pipe(
   S.decodeTo(S.String, SchemaTransformation.transform({ decode: identity, encode: commentSafe })),
-  S.decodeTo(S.fromJsonString(Footer, { space: 2 }))
+  S.decodeTo(S.fromJsonString(Footer, { space: 2 })),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
-const encodeTwin = S.encodeEffect(FooterTwin)
-const decodeTwin = S.decodeUnknownOption(FooterTwin)
-const sameSession = S.toEquivalence(Session)
 
-/** A body as GitHub may hand it back after an edit in the browser: one kind of line ending. */
+/**
+ * A body as GitHub may hand it back after an edit in the browser: one kind of line ending.
+ *
+ * @category converting
+ */
 export const normalised = (body: string): string => Str.replace(/\r\n?/g, "\n")(body)
 
-const entities: Readonly<Record<string, string>> = {
+const entities: R.ReadonlyRecord<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -90,7 +109,7 @@ const entities: Readonly<Record<string, string>> = {
 
 /** Each character `table` names replaced by its entity, the rest kept. */
 const escapedWith =
-  (table: Readonly<Record<string, string>>) =>
+  (table: R.ReadonlyRecord<string, string>) =>
   (text: string): string =>
     A.join(
       A.map(A.fromIterable(text), (character) => O.getOrElse(R.get(table, character), () => character)),
@@ -100,6 +119,8 @@ const escapedWith =
 /**
  * A title as text inside the visible list: every character that HTML or Markdown would read as markup is an entity,
  * and `@` and `#` cannot start a mention or a reference.
+ *
+ * @category formatting
  */
 export const inlineText = (text: string): string => escapedWith(entities)(text)
 
@@ -109,7 +130,7 @@ const code = (text: string): string =>
     ? `<code>${escapedWith(R.filter(entities, (_, key) => Str.includes(key)("&<>\"'`")))(text)}</code>`
     : `\`${text}\``
 
-const entrypoints: Readonly<Record<string, string>> = {
+const entrypoints: R.ReadonlyRecord<string, string> = {
   "t3-code": "t3",
   "claude-desktop": "desktop",
   "claude-vscode": "vscode",
@@ -120,11 +141,15 @@ const entrypoints: Readonly<Record<string, string>> = {
 
 const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypoints, entrypoint), () => entrypoint)
 
-/** The bold title of a line: the T3 thread's, else the harness's own name, else "untitled". */
-export const headline = (session: Session): string =>
-  O.getOrElse(
-    O.orElse(session.threadTitle, () => session.sessionName),
-    () => "untitled"
+/**
+ * The bold title of a line: the T3 thread's, else the harness's own name, else "untitled".
+ *
+ * @category getters
+ */
+export const headline = (session: Pick<SessionFacts, "threadTitle" | "sessionName">): string =>
+  session.threadTitle.pipe(
+    O.orElse(() => session.sessionName),
+    O.getOrElse(() => "untitled")
   )
 
 /** A session's two lines in the visible list: the title in bold, then what ran it and its part. */
@@ -135,13 +160,13 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
     pipe(
       session.sessionName,
       O.filter((name) => name !== title),
-      O.map((name) => `${harnessOwnName(session.harness)} "${inlineText(name)}"`)
+      O.map((name) => `${Harness.harnessOwnName(session.harness)} "${inlineText(name)}"`)
     ),
     O.some(
-      `${code(harnessWords(session.harness))} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`
+      `${code(Harness.harnessWords(session.harness))} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`
     ),
     O.some(session.model.pipe(footerWord, code)),
-    O.some(roleWords(session.role))
+    O.some(Role.roleWords(session.role))
   ])
   // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
   return [`  - **${inlineText(title)}**\\`, `    ${A.join(parts, " · ")}`]
@@ -149,7 +174,11 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
 
 const packetText = (packet: Packet): string => `${packet.root}/${packet.slug}`
 
-/** The footer's visible part, from `## Provenance` to the last session, without the twin. */
+/**
+ * The footer's visible part, from `## Provenance` to the last session, without the twin.
+ *
+ * @category formatting
+ */
 export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
   const shown = A.take(footer.sessions, VISIBLE_SESSIONS)
   const hidden = A.length(footer.sessions) - A.length(shown)
@@ -176,12 +205,12 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
  * The whole footer: a rule, the start marker, the visible list, the JSON twin in a comment and the end marker, ending
  * with a line break.
  *
- * @category rendering
+ * @category formatting
  */
 export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
   footer: Footer
 ): Effect.fn.Return<string, S.SchemaError> {
-  const twin = yield* encodeTwin(footer)
+  const twin = yield* FooterTwin.encodeEffect(footer)
   return `${RULE}${START_MARKER}\n${A.join(visibleLines(footer), "\n")}\n\n${TWIN_OPEN}${twin}${TWIN_CLOSE}\n${END_MARKER}\n`
 })
 
@@ -211,7 +240,7 @@ const markerLines: {
  * The footer in a body, if it has one: the last start marker on a line of its own and the first end marker after it.
  * A marker quoted inside a sentence or a code span is not on its own line and is not read.
  *
- * @category parsing
+ * @category getters
  */
 export const findFooter = (raw: string): O.Option<FooterPlace> => {
   const body = normalised(raw)
@@ -237,10 +266,18 @@ export const findFooter = (raw: string): O.Option<FooterPlace> => {
   )
 }
 
-/** The footer's value from its JSON twin; none when there is no footer, no twin, or a twin that does not decode. */
-export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, decodeTwin)
+/**
+ * The footer's value from its JSON twin; none when there is no footer, no twin, or a twin that does not decode.
+ *
+ * @category converting
+ */
+export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, FooterTwin.decodeUnknownOption)
 
-/** A body with its footer taken out: the text before it, then whatever followed the end marker. */
+/**
+ * A body with its footer taken out: the text before it, then whatever followed the end marker.
+ *
+ * @category combinators
+ */
 export const withoutFooter = (raw: string): string =>
   O.match(findFooter(raw), {
     onNone: () => Str.trimEnd(normalised(raw)),
@@ -262,10 +299,32 @@ const assembled: {
  * `rendered` in place of the body's footer, or after the body when it has none. The text after an existing end marker
  * is kept as it was.
  *
- * @category formatting
+ * @category combinators
  */
 export const spliceFooter: {
+  /**
+   * Data-last. Writing a receipt into an empty body.
+   *
+   * **Example** (Writing a receipt into an empty body)
+   *
+   * ```ts
+   * import { spliceFooter } from "./Provenance.rules.ts"
+   *
+   * spliceFooter("Session receipt")("") // => "Session receipt"
+   * ```
+   */
   (rendered: string): (self: string) => string
+  /**
+   * Data-first. Separating provenance from the pull request body.
+   *
+   * **Example** (Separating provenance from the pull request body)
+   *
+   * ```ts
+   * import { spliceFooter } from "./Provenance.rules.ts"
+   *
+   * spliceFooter("Change summary", "Session receipt") // => "Change summary\n\nSession receipt"
+   * ```
+   */
   (self: string, rendered: string): string
 } = dual(2, (self: string, rendered: string): string =>
   O.match(findFooter(self), {
@@ -275,25 +334,25 @@ export const spliceFooter: {
 )
 
 /**
- * The packets a branch's changed paths touch: each `goals/<slug>/…` and `explorations/<slug>/…`, once, in order.
+ * The packets a branch's changed paths touch: each goal's or exploration's folder a path falls under, once, in order.
  *
- * @category rules
+ * @category getters
  */
 export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =>
   pipe(
     A.filterMap(
       paths,
-      Filter.fromPredicateOption((path) => S.decodeOption(PacketFromPath)(path))
+      Filter.fromPredicateOption((path) => PacketFromPath.decodeOption(path))
     ),
-    A.dedupeWith(S.toEquivalence(Packet)),
+    A.dedupeWith(Packet.equivalence),
     A.sort(Order.mapInput(Order.String, packetText))
   )
 
 /** The key a line is found by: its T3 thread, else its harness's session; a session with neither has none. */
 const keyOf = (facts: { readonly threadId: O.Option<string>; readonly sessionId: O.Option<string> }) =>
-  O.orElse(
-    O.map(facts.threadId, (id) => `t3:${id}`),
-    () => O.map(facts.sessionId, (id) => `session:${id}`)
+  facts.threadId.pipe(
+    O.map((id) => `t3:${id}`),
+    O.orElse(() => O.map(facts.sessionId, (id) => `session:${id}`))
   )
 
 /** What a stamp knows besides the live body. */
@@ -318,23 +377,72 @@ class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbo
 
 /** A line with its titles taken out, for a clone that publishes none. */
 const untitled = (session: Session): Session =>
-  Session.make({ ...session, threadTitle: O.none(), sessionName: O.none() })
+  Session.make(Struct.assign(session, { threadTitle: O.none(), sessionName: O.none() }))
 
 /**
  * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line
  * refreshed (titles, name, model and entrypoint where this stamp found them; `opened` is never turned back into
  * `pushed`). A line that did not change keeps its place and its time, so a stamp with nothing new changes nothing.
  *
- * @category rules
+ * @category constructors
  */
 export const merged: {
+  /**
+   * Data-last. Recording the first session to open the pull request.
+   *
+   * **Example** (Recording the first session to open the pull request)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { merged, stampContext } from "./Provenance.rules.ts"
+   * import { SessionFacts } from "./Provenance.schema.ts"
+   *
+   * const facts = SessionFacts.make({
+   *   threadId: O.some("review"), sessionId: O.none(), threadTitle: O.none(), sessionName: O.none(),
+   *   harness: "ClaudeCode", entrypoint: O.none(), model: O.none()
+   * })
+   * const opened = stampContext({
+   *   facts, pr: O.some(7), branch: O.none(), workspace: O.none(), packets: O.none(),
+   *   role: "Opened", titles: true, now: DateTime.makeUnsafe(0)
+   * })
+   * const footer = merged(opened)(O.none())
+   * A.map(footer.sessions, (session) => session.role) // => ["Opened"]
+   * ```
+   */
   (context: StampContext): (self: O.Option<Footer>) => Footer
+  /**
+   * Data-first. Keeping an opening session when it pushes again.
+   *
+   * **Example** (Keeping an opening session when it pushes again)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { merged, stampContext } from "./Provenance.rules.ts"
+   * import { SessionFacts } from "./Provenance.schema.ts"
+   *
+   * const facts = SessionFacts.make({
+   *   threadId: O.some("review"), sessionId: O.none(), threadTitle: O.none(), sessionName: O.none(),
+   *   harness: "ClaudeCode", entrypoint: O.none(), model: O.none()
+   * })
+   * const opened = stampContext({
+   *   facts, pr: O.some(7), branch: O.none(), workspace: O.none(), packets: O.none(),
+   *   role: "Opened", titles: true, now: DateTime.makeUnsafe(0)
+   * })
+   * const first = merged(O.none(), opened)
+   * const pushed = merged(O.some(first), stampContext({ ...opened, role: "Pushed", now: DateTime.makeUnsafe(1000) }))
+   * A.map(pushed.sessions, (session) => session.role) // => ["Opened"]
+   * ```
+   */
   (self: O.Option<Footer>, context: StampContext): Footer
 } = dual(2, (self: O.Option<Footer>, context: StampContext): Footer => {
   const existing = O.match(self, { onNone: () => A.empty<Session>(), onSome: (footer) => footer.sessions })
   const key = keyOf(context.facts)
   const matches = (session: Session) => O.makeEquivalence(Str.Equivalence)(keyOf(session), key)
-  const fresh = Session.make({ ...context.facts, role: context.role, stampedAt: context.now })
+  const fresh = Session.make(Struct.assign(context.facts, { role: context.role, stampedAt: context.now }))
   const found = O.flatMap(A.findFirstIndex(existing, matches), (index) =>
     O.map(A.get(existing, index), (old) => ({ index, old }))
   )
@@ -352,9 +460,9 @@ export const merged: {
         role: old.role === "Opened" ? "Opened" : context.role,
         stampedAt: old.stampedAt
       })
-      return sameSession(refreshed, old)
+      return Session.equivalence(refreshed, old)
         ? existing
-        : A.prepend(A.remove(existing, index), Session.make({ ...refreshed, stampedAt: context.now }))
+        : A.prepend(A.remove(existing, index), Session.make(Struct.assign(refreshed, { stampedAt: context.now })))
     }
   })
   return Footer.make({
@@ -373,12 +481,53 @@ const TwinState = LiteralKit(["None", "Read", "Unreadable"]).pipe(
   $I.annotate("TwinState", { description: "Whether the old body had a readable footer twin" })
 )
 type TwinState = typeof TwinState.Type
-export type { FooterPlace, StampContext, StampInput, Stamped, TwinState }
+/**
+ * The parts of a pull request body around its footer
+ *
+ * @category models
+ */
+export type { FooterPlace }
 
-/** The literal domain shared by provenance stamping and PR reporting. */
+/**
+ * The session and branch context of a provenance stamp
+ *
+ * @category models
+ */
+export type { StampContext }
+
+/**
+ * The body and context for one stamp
+ *
+ * @category models
+ */
+export type { StampInput }
+
+/**
+ * The result of applying a provenance stamp
+ *
+ * @category models
+ */
+export type { Stamped }
+
+/**
+ * Whether the old body had a readable footer twin
+ *
+ * @category models
+ */
+export type { TwinState }
+
+/**
+ * The literal domain shared by provenance stamping and PR reporting.
+ *
+ * @category constants
+ */
 export const twinState = { schema: TwinState }
 
-/** Constructs the session and branch context of one stamp. */
+/**
+ * Constructs the session and branch context of one stamp.
+ *
+ * @category constructors
+ */
 export const stampContext = (input: Pick<StampContext, Exclude<keyof StampContext, "brand">>) =>
   StampContext.make(input)
 
@@ -407,7 +556,7 @@ class Stamped extends S.Opaque<Stamped, { readonly brand: unique symbol }>()(
  * what followed the live footer's end marker is kept). `changed` is false when the result is the live body as it
  * stands.
  *
- * @category rules
+ * @category programs
  */
 export const stamp = Effect.fn("Provenance.stamp")(function* (
   request: Pick<StampInput, "live" | "replacement" | "context">

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:815ece1508ef37de7a4ef081be159e516e3b5b148e5bbcd6e0c3a6a5d60f3e82",
+  "review_key": "similar-code:review:v1:8b040c592e096027a5e1044d5aa959465db5c974065b9ec2d81ce8968030d8f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both are schema round-trip test helpers, but doc-text's returns void and checks the re-encoding first, while jsonl's returns the decoded value for reuse. Packages do not share test support, so each keeps its own."
+}

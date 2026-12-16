@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a1df9a0815560fbe5aa869b6396533b70c7b0c675d012e548e6098eb5c3010e1",
+  "review_key": "similar-code:review:v1:81cc9dd2477d12c4b717aca5b5f9f118d617fd6506fe52f5cfccc08bc09e54d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuSeparator (context-menu.tsx) renders `context-menu-separator` as <ContextMenuPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\"; MenubarSeparator (menubar.tsx) renders `menubar-separator` as <MenubarPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator wrapper over two different primitives (ContextMenuPrimitive.Separator, MenubarPrimitive.Separator), kept as shadcn ships them."
+}

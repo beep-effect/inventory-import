@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c5708c611ae8f1cf95618d2bffd14178715a8a8682a1c5086e8435e39e2a0f0",
+  "review_key": "similar-code:review:v1:8ca98a43f5d822864403b4c2ad984d4abd813b32247abf269d3b5485651d52b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "historySummary groups ended runs by subject and label and reports wall, CPU and memory spreads of passed runs; reasonLines counts why CPU or memory was not measured. Different summaries of the same runs."
+}

@@ -13,7 +13,7 @@ try {
   if (dark || (system && matchMedia("(prefers-color-scheme: dark)").matches)) {
     document.documentElement.classList.add("dark")
   }
-} catch (e) {}
+} catch {}
 
 ;(() => {
   // This hint is local to this browser. The decoded session supplies the authoritative language.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b623abeafc5962946bf789495d669315a2fae35e01bb46cac0e8b12ba82d2adf",
+  "review_key": "similar-code:review:v1:f3075b08262244806f187a791a16afe3f089b182a124b2cfc47359b3063ed93c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode specifierName reads a string-literal or identifier import specifier name; tagsCode literalKey reads an integer numeric literal as a key or falls back to stringOf, so it accepts numbers and different string forms."
+}

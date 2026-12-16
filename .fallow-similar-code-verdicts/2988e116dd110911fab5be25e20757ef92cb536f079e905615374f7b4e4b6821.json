@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2988e116dd110911fab5be25e20757ef92cb536f079e905615374f7b4e4b6821",
+  "review_key": "similar-code:review:v1:33a1dd4ab421c82fdafa51b75f09dafab6bbad5d77a620f7dcab1722d2e29e8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsCode literalFallback is true only for an empty or zero-like written value (number, empty string, null, undefined, empty array or object), while uiHoldsCode isConstant is true for any literal and recursively for templates, arrays and plain objects of constants."
+}

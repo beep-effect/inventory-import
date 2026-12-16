@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c73f6c9b1032bbeb74efa431e44cd0812daa64017cc2c80d2c5ec0e5a28192d5",
+  "review_key": "similar-code:review:v1:7b8743900015e20a41f48e013e7508076acc4cb9aab2924fda09e893ac9c7c4f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "acceptanceItems already consumes visibleLines through acceptanceOf. visibleLines preserves every physical Markdown line number while masking examples. acceptanceItems discards positions, folds wrapped prose and returns one string per checkbox in an Acceptance section. Merging the two would lose the line offsets specLeft uses for diagnostics."
+}

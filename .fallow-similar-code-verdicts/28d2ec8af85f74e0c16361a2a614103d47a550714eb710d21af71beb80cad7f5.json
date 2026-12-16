@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28d2ec8af85f74e0c16361a2a614103d47a550714eb710d21af71beb80cad7f5",
+  "review_key": "similar-code:review:v1:9064627c6f83a314f64106bd08a9ffa6057a39509bbac7ce44f0421c9288fc77",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PageHeaderActions (PageHeader.component.tsx) is the gap-2 row of buttons; PageHeaderContent is the growing column for title and line. Different slots and layout."
+}

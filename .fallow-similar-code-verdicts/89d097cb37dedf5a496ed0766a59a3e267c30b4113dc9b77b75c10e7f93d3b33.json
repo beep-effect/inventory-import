@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89d097cb37dedf5a496ed0766a59a3e267c30b4113dc9b77b75c10e7f93d3b33",
+  "review_key": "similar-code:review:v1:6048d31d63ed8931b8c032e87191090b1e3f6f0cd741f61946fff67ee6a1de9e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "deepArray builds a nested array fixture of the given depth; deepObject builds nested objects with property and key nodes, colon offsets and different offsets."
+}

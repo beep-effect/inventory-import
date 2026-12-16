@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed9be3e88ad55fd79afd5184dc928197c71f4211623e864a3e141f6a8b941786",
+  "review_key": "similar-code:review:v1:7a08ad074587c0b59cd0d7b078f357ec3dd72219d1d4143e620184d8cee77be6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Boundaries moduleDeclarations collects every TSModuleDeclaration under a node; reportingFix ambientStarts collects the starts of the nodes inside declared ambient modules. Different results from different walks."
+}

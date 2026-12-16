@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:849a5ac76069014d042f6c14f99e45c5e27abe50e6a210b350416304b9bedc6c",
+  "review_key": "similar-code:review:v1:5051025e2f4b613824d12213d850cf68986830681a835351fffc5e5c0a770c37",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseBareLines keeps bare one-issue references line by line, while collectReferenceLists also harvests in-sentence reference lists and rebuilds them as ReferenceList; they read different reference shapes."
+}

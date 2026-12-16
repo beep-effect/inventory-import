@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a93dd12a8129515f14bf54d5e2ca52d7f87f136a683d8dd0ab60f1531f7c20f",
+  "review_key": "similar-code:review:v1:4798f513375bae0a3f5176161ccacdc2b6a40f75fa73a58c8025b835d37a642f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planResources parses plan output into resource rows; inspectPlan calls it and checks whether named resources would lose data."
+}

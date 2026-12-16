@@ -1,12 +1,8 @@
 /**
- * `db accounts`: prints `seeds/accounts.sql`, sign-in accounts for the seeded people, for local development only.
+ * Prints SQL for local development sign-in accounts. Local migration applies the seed after the schema migrations.
+ * Deployed databases do not receive these accounts.
  *
- *   bun cli/src/bin.main.ts db accounts > seeds/accounts.sql
- *
- * `bun run dev` (`db migrate`) applies that file to the local database after the migrations. It is not a migration,
- * so a deployed database never gets these accounts. Passwords are hashed with Better Auth's own `hashPassword`
- * (scrypt), so the rows are what its sign-up would have written. The accounts and their password are defined once,
- * in `@inventory/access-host/TestAccounts`, which the sign-in page's list is read through as well.
+ * The command uses Better Auth's scrypt password hash and the same seeded accounts as the sign-in page.
  *
  * @packageDocumentation
  */

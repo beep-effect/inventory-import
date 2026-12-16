@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09901195b40232de9bba4523defdf26ca1b7b2d36c66f7345be3f552ec1aa6d1",
+  "review_key": "similar-code:review:v1:baebdc81e9c78b57496f53644097d7549cca04370abd80e7e10725957632fc6e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarSub (menubar.tsx) renders `menubar-sub` as <MenubarPrimitive.Sub>; DropdownMenuSub (dropdown-menu.tsx) renders `dropdown-menu-sub` as <DropdownMenuPrimitive.Sub>. The same Sub wrapper over two different primitives (MenubarPrimitive.Sub, DropdownMenuPrimitive.Sub), kept as shadcn ships them."
+}

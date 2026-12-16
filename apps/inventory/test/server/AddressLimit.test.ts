@@ -10,13 +10,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 
+import worker from "../../cloudflare.config.ts"
 import { openApiPath } from "../../src/api/v1/Api.contract.ts"
 import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 import {
@@ -26,19 +26,11 @@ import {
   addressWindow,
   counted
 } from "../../src/server/AddressLimit.service.ts"
-import wrangler from "../../wrangler.jsonc?raw"
 import { TestFetch, inMemoryAppLimited, noNetwork, send, testSettings } from "./support/app.ts"
 import { dana } from "./support/members.ts"
 import { viewRequest } from "./support/view.ts"
 
-/** The rate-limit bindings wrangler.jsonc declares, as this test reads them. */
-const WranglerLimits = S.fromJsonString(
-  S.Struct({
-    ratelimits: S.Array(S.Struct({ simple: S.Struct({ limit: S.Int, period: S.Int }) }))
-  })
-)
-
-// The coarse limit in front of sign-in, sign-up and the model's endpoints (src/server/AddressLimit.service.ts), through the
+// The coarse limit in front of sign-in, sign-up and the model's endpoints, through the
 // Worker's own fetch on in-memory storage. The counter here is a stand-in that lets two requests of a key through
 // and refuses the third: what Cloudflare's binding does at 30 is the binding's, and is not counted to 30 here.
 // Sign-in's own routes are not in the in-memory app: AddressLimit.slow.test.ts holds the limit in front of them.
@@ -49,7 +41,7 @@ const seen = MutableHashMap.empty<string, number>()
 const TwoThenRefused = Layer.sync(AddressLimit, () => {
   const take: AddressLimitShape["take"] = Effect.fn("test.take")((key: string) =>
     Effect.sync(() => {
-      const before = O.match(MutableHashMap.get(seen, key), { onNone: () => 0, onSome: (count) => count })
+      const before = seen.pipe(MutableHashMap.get(key), O.match({ onNone: () => 0, onSome: (count) => count }))
       MutableHashMap.set(seen, key, before + 1)
       return before < 2
     })
@@ -83,43 +75,53 @@ class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
   S.Struct({ paths: S.Record(S.String, S.Record(S.String, S.Unknown)) }).annotate({
     description: "The OpenAPI paths inspected by the address-limit test."
   })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Document)
+}
 
 describe("which requests count", () => {
-  it("sign-in, sign-up and the three endpoints that ask a model, as a POST", () => {
-    const posts = [
-      "/api/auth/sign-in/email",
-      "/api/auth/sign-up/email",
-      "/api/v1/imports/imp_1/suggest",
-      "/api/v1/assistant/view",
-      "/api/v1/system/ai-check"
-    ]
-    expect(A.map(posts, (path) => counted({ method: "POST", path }))).toEqual([true, true, true, true, true])
-    expect(A.map(posts, (path) => counted({ method: "GET", path }))).toEqual([false, false, false, false, false])
+  it("sign-in, sign-up and the endpoint that asks a model, as a POST", () => {
+    const posts = ["/api/auth/sign-in/email", "/api/auth/sign-up/email", "/api/v1/assistant/view"]
+    expect(A.map(posts, (path) => counted({ method: "POST", path }))).toEqual([true, true, true])
+    expect(A.map(posts, (path) => counted({ method: "GET", path }))).toEqual([false, false, false])
   })
 
-  it("no other write, and no read", () => {
+  it("leaves ordinary account and import requests outside this limit", () => {
     const others = [
       "/api/auth/sign-out",
       "/api/auth/get-session",
       "/api/v1/imports/imp_1/commit",
       "/api/v1/imports/uploads",
       "/api/v1/assistant/view/more",
-      "/api/v1/items/page"
+      "/api/v1/imports/confirmed"
     ]
     expect(A.filter(others, (path) => counted({ method: "POST", path }))).toEqual([])
   })
 
-  it.effect(
-    "the numbers the binding is declared with",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      // wrangler.jsonc is JSON with whole-line comments: those lines are dropped before it is read.
-      const declared = yield* S.decodeEffect(WranglerLimits)(Str.replace(/^\s*\/\/.*$/gm, "")(wrangler))
-      expect(A.map(declared.ratelimits, (binding) => binding.simple)).toEqual([
-        { limit: addressLimit, period: Duration.toSeconds(addressWindow) }
-      ])
+  it("counts new exercises and model operations without charging the graph stream", () => {
+    expect(counted({ method: "GET", path: "/purchasing/api/desk" })).toBe(true)
+    for (const path of [
+      "/api/purchasing/confirmed/imp_1/cfm_1",
+      "/purchasing/api/guest",
+      "/purchasing/api/demo/new",
+      "/purchasing/api/demo/example",
+      "/purchasing/api/lineage/ask",
+      "/purchasing/api/knowledge/ingest",
+      "/purchasing/api/live/purchase"
+    ]) {
+      expect(counted({ method: "POST", path })).toBe(true)
+      expect(counted({ method: "GET", path })).toBe(false)
+    }
+    expect(counted({ method: "GET", path: "/purchasing/api/knowledge/stream" })).toBe(false)
+    expect(counted({ method: "GET", path: "/purchasing/api/knowledge" })).toBe(false)
+  })
+
+  it("the numbers the binding is declared with", () => {
+    expect(worker.worker.env.ABUSE_LIMIT.simple).toEqual({
+      limit: addressLimit,
+      period: Duration.toSeconds(addressWindow)
     })
-  )
+  })
 })
 
 layer(App)("the limit through the Worker's own fetch", (it) => {
@@ -133,11 +135,9 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
         body: O.none(),
         headers: {}
       })
-      const document = yield* S.decodeUnknownEffect(Document)(answer.json)
-      const posted = (path: string) => O.isSome(O.flatMap(R.get(document.paths, path), R.get("post")))
-      assertTrue(posted("/api/v1/imports/{id}/suggest"), "imports.suggest is a POST of the API")
+      const document = yield* Document.decodeUnknownEffect(answer.json)
+      const posted = (path: string) => R.get(document.paths, path).pipe(O.flatMap(R.get("post")), O.isSome)
       assertTrue(posted("/api/v1/assistant/view"), "assistant.view is a POST of the API")
-      assertTrue(posted("/api/v1/system/ai-check"), "system.checkAi is a POST of the API")
     })
   )
 
@@ -149,7 +149,7 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
       const third = yield* ask(O.some("10.0.0.9"))
       expect([first.status, second.status, third.status]).toEqual([200, 200, 429])
       // The typed refusal: it decodes as one, or the test stops here.
-      const refusal = yield* S.decodeUnknownEffect(TooManyRequests)(third.json)
+      const refusal = yield* TooManyRequests.decodeUnknownEffect(third.json)
       expect(refusal.reason).toBe("Too many attempts from this address. Wait a minute, then try again.")
       expect(third.headers.get("retry-after")).toBe("60")
       // Every answer carries the security headers, the refusal too.
@@ -167,10 +167,10 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
       const before = MutableHashMap.size(seen)
       const read = yield* send({
         method: "GET",
-        path: "/api/v1/items/facets",
+        path: "/api/v1/activity",
         actingAs: O.some("mem_dana"),
         body: O.none(),
-        headers: { "cf-connecting-ip": "10.0.0.9" }
+        headers: R.singleton("cf-connecting-ip", "10.0.0.9")
       })
       expect(read.status).toBe(200)
       const statuses = yield* Effect.forEach(A.range(1, 4), () => ask(O.none()), { concurrency: 1 })

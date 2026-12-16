@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91b19ced5cd9fd411deb4761a0cea078b41aac9f0eb72c91c3157fcca8d444e0",
+  "review_key": "similar-code:review:v1:28b8f63b3b814b08b81ec1329a25bc817e8a4c1f032d5d4a4a87188014a9494c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.story.test undoneToNothing makes the ActCounted of an undo that leaves no decision (holds none, label undo, madeOn -1); counted makes the ActCounted of a decision."
+}

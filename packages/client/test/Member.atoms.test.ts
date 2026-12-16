@@ -1,14 +1,16 @@
 /**
- * A read belongs to the member who asked: switching organization shows nothing of the previous one's answer, not even
- * marked as waiting, and asks again for the new one. And a key said to have changed (`invalidate`) makes a read
- * registered under it ask again.
+ * Checks that switching organization clears the previous member's answer and starts a fresh read.
+ * Invalidating a key refreshes the reads registered under it.
  *
- * On the test's clock (`./TestWorld.fixture`): the server answers only when the test moves the clock.
+ * **Details**
+ *
+ * The server answers only when the test advances its clock.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -20,12 +22,9 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { invalidate, makeApiAtoms } from "@inventory/client/Api.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
 
 import { answersAfter, registryOnTestClock, settle } from "./TestWorld.fixture"
-import { assertedValue } from "./support"
+import { assertedValue, memberOf } from "./support"
 
 interface RowServerShape {
   /** The rows, as the server answers them. */
@@ -37,17 +36,6 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
 
 /** The server's moment passes on the test's clock, then what its answer woke runs. */
 const answered = Effect.andThen(TestClock.adjust("1 millis"), settle)
-
-const memberOf = (organization: string) =>
-  O.some(
-    Member.make({
-      id: MemberId.make("mem_dana"),
-      name: DisplayName.make("Dana Whitfield"),
-      role: "admin",
-      organizationId: OrganizationId.make(organization),
-      organizationName: DisplayName.make(organization)
-    })
-  )
 
 const world = Effect.gen(function* () {
   const signedIn = Atom.make(memberOf("org_prairie"))
@@ -84,7 +72,7 @@ describe("reads per member", () => {
       t.registry.set(t.signedIn, memberOf("org_northline"))
       // Not the previous organization's rows, waiting: nothing until the new answer.
       const switching = t.registry.get(t.rows)
-      expect(O.isNone(AsyncResult.value(switching))).toBe(true)
+      switching.pipe(AsyncResult.value, assertNone)
       yield* answered
       expect(t.seen()).toBe("rows of read 2")
     })

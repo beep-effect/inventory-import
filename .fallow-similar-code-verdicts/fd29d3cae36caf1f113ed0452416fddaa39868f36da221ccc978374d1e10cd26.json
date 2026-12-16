@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fd29d3cae36caf1f113ed0452416fddaa39868f36da221ccc978374d1e10cd26",
+  "review_key": "similar-code:review:v1:b30869a4ec9951182adea00ee2345ad217b54eef394aa2893a0cfc84d9e1d593",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's BooleanFilterValue drives TanStack Table; @inventory/data-table's BooleanFilterValue drives the schema-driven table package's own query and view state. Different packages and state models."
+}

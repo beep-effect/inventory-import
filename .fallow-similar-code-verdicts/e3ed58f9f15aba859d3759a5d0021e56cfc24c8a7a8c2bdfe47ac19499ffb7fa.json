@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3ed58f9f15aba859d3759a5d0021e56cfc24c8a7a8c2bdfe47ac19499ffb7fa",
+  "review_key": "similar-code:review:v1:907398c62ad43a99349fee07086d6a104435b8ac88cffffd1de5cdd05948c700",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableFilterMenuContent drives a TanStack table's filters; @inventory/data-table's FilterMenuRows binds the held table's own query and facets to DataTableFilterMenu. Different packages and state models."
+}

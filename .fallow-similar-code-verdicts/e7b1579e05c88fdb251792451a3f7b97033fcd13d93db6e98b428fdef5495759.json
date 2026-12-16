@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7b1579e05c88fdb251792451a3f7b97033fcd13d93db6e98b428fdef5495759",
+  "review_key": "similar-code:review:v1:1a12f7c2b951ade521209964d8c4af832e0c3a09f78545d3579deddc53539288",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableRangeFilter (data-table-range-filter.tsx) reads a TanStack column and writes a ColumnFilterItem; the package's DataTableRangeFilter takes its bounds, its two ends and an onChange, with no TanStack. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

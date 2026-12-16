@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fddbf8c38d354c2e6dcd113782a92a5b028578116d8d4db7a5b26ab56f4623a0",
+  "review_key": "similar-code:review:v1:1b84b52b01ca3c77f8387031a0bb2d15fdbf8ac2a23d1fc834e213c8e04c4fac",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode declaredAt calls ownDeclaration and then selects function declarations and declarators; caller and helper, not two copies."
+}

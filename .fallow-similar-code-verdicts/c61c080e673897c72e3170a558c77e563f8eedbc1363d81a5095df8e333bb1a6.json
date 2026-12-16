@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c61c080e673897c72e3170a558c77e563f8eedbc1363d81a5095df8e333bb1a6",
+  "review_key": "similar-code:review:v1:b7eb93d5d9fdd354c8eae6b3662ea44d21c82c5908c727135efd63ce96e77f0d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "digest in EraseWorker.test returns the SHA-256 as hex and dies on failure; sha256 in catalog web promised.ts returns the raw ArrayBuffer and fails with a typed DigestFailed."
+}

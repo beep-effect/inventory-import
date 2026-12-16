@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Identity
-description: Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law checks, and what the composer does not name.
+description: Every package names its declarations through one composer with four verbs, id, requestContext, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law checks, and what the composer does not name.
 tags: [schema, effect, engineering]
 status: draft
 reach: offered to beep-effect
@@ -13,6 +13,9 @@ literal, beside Effect's own constructor, and an identifier is the package's npm
 `@inventory/kernel/Role`.
 
 The composer is exported by `@beep/identity/Identity`.
+
+The [compiler probe](../../explorations/identity/decisions/2026-12-15-keep-id-over-template-tags.md)
+shows why a template tag cannot preserve the literal key.
 
 ## The composer line
 
@@ -27,7 +30,7 @@ export const $I = Identity.make("@inventory/kernel")
 
 Rule 1 checks this file.
 
-## The three verbs
+## The four verbs
 
 - **`$I.id("Name")`**, where Effect's constructor takes a string: the identifier argument of `S.Class`,
   `S.TaggedError`, `S.TaggedClass`, `S.Error`, `.extend`, `Model.Class`, `Context.Service`, `Context.Reference` and a
@@ -35,6 +38,14 @@ Rule 1 checks this file.
 
   ```ts
   class Clock extends Context.Service<Clock, ClockShape>()($I.id("Clock")) {}
+  ```
+
+- **`$I.requestContext("Actor", "CurrentActor")`** supplies the key to `Domain.RequestContext`.
+  The segment is part of the stored key. Keep it unchanged across file moves. Catalog and usage both
+  restore commands, live subscriptions and scheduled jobs by the exact `Actor/CurrentActor` suffix.
+
+  ```ts
+  class CurrentActor extends Domain.RequestContext<CurrentActor>()($I.requestContext("Actor", "CurrentActor"), Actor) {}
   ```
 
 - **`$I.annotate("Name", { description })`**, for a schema that is not a class, last in its pipe. It keeps the
@@ -87,7 +98,7 @@ declarations across workspaces.
 
 1. **The file.** `src/internal/identity.ts` is one import of the identity package and
    `export const $I = Identity.make("<literal>")`, the literal equal to `package.json`'s name. Nothing else calls
-   `Identity.make`; no file imports another package's composer; `$I` appears only as `$I.id(`, `$I.annotate(`,
+   `Identity.make`; no file imports another package's composer; `$I` appears only as `$I.id(`, `$I.requestContext(`, `$I.annotate(`,
    `$I.named(` or the first argument of a factory, never aliased, destructured or re-exported. The composer's import
    is recognised by resolving its path. At the close of the sweep, every workspace whose `src` declares anything rule 5 names requires this file.
 2. **The literal.** A name is a string literal in the verb's fixed place, in either form of the verb.
@@ -103,8 +114,11 @@ declarations across workspaces.
    exported object, a namespace member, a default export), each `Context.Service`, `Context.Reference`,
    `HttpApiMiddleware.Service` and `RpcMiddleware.Service` key, and each `@alchemy.run/domain` block that takes a
    record is named through the composer. A string-literal key and an `identifier` key in any record are refused.
-   `Domain.Relation` takes no name. A `Domain.RequestContext` key is a string literal of three parts,
-   `<package.json name>/<Segment>/<ClassName>`, as the two are today: the composer does not write it.
+   `Domain.Relation` takes no name. Use `$I.requestContext` only for a `Domain.RequestContext` key.
+   Give it the persisted segment and class name as separate literals. Uniqueness uses the full key.
+   Direct and curried services, including `Journal.Service` and `ConfigFile.Service`, use `$I.id` at the call site.
+   Those factories forward the caller's key. The MCP handler lookup keeps Effect Tool's own `tool.id`.
+   A repair must preserve the original bytes. Check ownership and compatibility by hand when it cannot.
 6. **Descriptions.** A class's or an error's record is a plain record with a `description` that is a string literal
    and contains at least one non-whitespace character. A check's record (`S.makeFilter`, `S.is*`) is plain and has no name.
 7. **Places.** `$I.id` is an identifier argument, never a tag. `$I.named` is a block's last argument or the argument
@@ -120,7 +134,7 @@ declarations across workspaces.
   the law requires nothing of it.
 - A term of the ontology: no IRI, CURIE, authority or registry (`term`, `path`, `noTerm` stay the pointer's).
 - A check: it carries a plain record and no name.
-- A `Domain.RequestContext`: it keeps its literal key.
+- A provider lookup using the external provider’s own key.
 - A `Domain.Relation`: it takes no name.
 
 The composer wraps no Effect constructor: there is no maker such as `$I.Class`.

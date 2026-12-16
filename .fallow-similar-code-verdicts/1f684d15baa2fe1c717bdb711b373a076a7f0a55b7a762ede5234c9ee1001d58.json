@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f684d15baa2fe1c717bdb711b373a076a7f0a55b7a762ede5234c9ee1001d58",
+  "review_key": "similar-code:review:v1:457bce147a3aee44664deca2a1595cf10922377117b9b98b7d12e16b10d1a168",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ContextMenuSubContent (context-menu.tsx) renders `context-menu-sub-content` as <ContextMenuPrimitive.SubContent> with \"z-50 min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden\"; ContextMenuContent (context-menu.tsx) renders `context-menu-content` as <ContextMenuPrimitive.Portal> with \"z-50 max-h-(--radix-context-menu-content-available-height) min-w-[8rem] origin-(--radix-context-menu-content-transform-origin)\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

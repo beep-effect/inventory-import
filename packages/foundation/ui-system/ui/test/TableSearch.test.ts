@@ -7,7 +7,7 @@ import { dataTableFeatures } from "@inventory/ui/components/data-table/data-tabl
 import { makeBox } from "../src/TableSearch.runtime.ts"
 import { makeTable } from "./support/Table.twin.ts"
 
-// Atom.debounce schedules the typing pause with setTimeout in effect/reactivity/Atom.ts:2336.
+// Atom.debounce uses setTimeout for the typing pause. Advance fake time to publish the search term.
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 

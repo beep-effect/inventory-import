@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e05d18859703ee7abbe1b9cbc863fe3260e677e8b39e7e99b37974a4591c9b57",
+  "review_key": "similar-code:review:v1:f305328526fc244077813b138f4f188194e2c53b0747ca23425351ee68962004",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeDetectionProposalId mints a detection proposal id from a losing belief and fact; makeDetectionBelief builds the detection belief schema. Id minting versus schema."
+}

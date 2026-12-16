@@ -89,7 +89,10 @@ const schemaIdiomsHintCommand = Command.make(
       return yield* Console.log("[schema-idiom] Not scanned: test, generated, declaration or non-TypeScript path.")
     }
     const message = yield* hintSchemaIdiomsFile(file)
-    yield* Console.log(O.match(message, { onNone: () => "[schema-idiom] No hints.", onSome: (text) => text }))
+    yield* message.pipe(
+      O.getOrElse(() => "[schema-idiom] No hints."),
+      Console.log
+    )
   })
 ).pipe(
   Command.withDescription(
@@ -104,7 +107,7 @@ const schemaIdiomsHintCommand = Command.make(
 /**
  * `beep schema-idioms` command group.
  *
- * @category cli-commands
+ * @category programs
  */
 export const schemaIdiomsCommand = Command.make("schema-idioms", {}, () =>
   printLines([

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6415ee72abbec74a59b01da91c450f4b4b53d115e87f105ed8da2e1aa3c4bb46",
+  "review_key": "similar-code:review:v1:b6b6c91d50117d882cd1732cdb02c9c420bd358f852bc2360e7ad60504a4abce",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.equal and SemVer.neq are public methods that are logical complements (compare === 0 versus !== 0)."
+}

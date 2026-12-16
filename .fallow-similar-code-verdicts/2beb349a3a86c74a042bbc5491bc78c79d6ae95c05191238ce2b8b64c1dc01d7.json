@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2beb349a3a86c74a042bbc5491bc78c79d6ae95c05191238ce2b8b64c1dc01d7",
+  "review_key": "similar-code:review:v1:a5fac5b5c4f097d874954d30ffb6694a4a42a99065053bd6d35505ee56fcb7fc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The catalog domain test's column builds a decoded CatalogColumn through CatalogColumn.make for the rules it calls; the contract test's column builds the Encoded wire form a request carries, to test decoding. Same defaults, different sides of the schema and different packages' tests."
+}

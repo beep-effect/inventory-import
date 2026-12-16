@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4151a673f1d6ee85197ecdc69d0df3c1e7dedc13e246d634ad8a27852b641b30",
+  "review_key": "similar-code:review:v1:e31456affb2faa54349aa186b8ce80097825e2d6c36b3d7369b42296e605e312",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CarouselItem and CarouselContent are two parts of carousel.tsx: CarouselItem renders <CarouselItemPart> with \"min-w-0 shrink-0 grow-0 basis-full\"; CarouselContent renders <CarouselViewportPart> with \"flex gap-4 data-[orientation=vertical]:flex-col\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b9b0f7b24035d879c71aa683d50a2fe0d37ab34b97c5b9f78a78db81471692f",
+  "review_key": "similar-code:review:v1:7837d14c23140b0e2191a5175d155694889b6a51ca19daebf1af99d62479fdcd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode exportedBy returns only exported names including local `export { }` specifiers, while commentsCode declaredBy returns the names any top-level statement declares, plus 'default' for a default export."
+}

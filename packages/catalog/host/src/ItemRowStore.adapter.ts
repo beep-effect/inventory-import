@@ -1,11 +1,13 @@
 /**
- * The ItemRows projection on D1. One call writes one organization's writes, of one item or several, as one atomic
- * batch, each write's statements
- * conditional on the absence of its event's marker and the marker inserted after them, so a write handed twice,
- * whole or in part, writes once (decision 18). It writes `itemRow` and `itemRowCopy`, its own tables, never today's
- * `item` or `importReplaced`, until move 4 (decision of 2026-11-29, "Own tables until move 4"). Every statement names
- * the organization the call is for first: `ItemRows` is keyed by it (decision of 2026-12-03, "ItemRows is keyed by the
- * organization").
+ * Writes one organization's ItemRows changes for one or more items in one atomic D1 batch. Each write
+ * checks for its event marker and inserts that marker last, so replaying an event writes its rows once.
+ * The projection owns `itemRow` and `itemRowCopy`. Each statement scopes its rows to the organization first.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-move-3-which-tables-item-rows-writes
+ *
+ * decision: 2026-12-03-item-rows-is-keyed-by-the-organization
  *
  * @packageDocumentation
  */
@@ -16,33 +18,32 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, eq, notExists, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import { ItemRowWrite, isOfOrganization, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ItemRowWrite, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
-import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
-import { Invariant } from "@inventory/kernel/Invariant"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
-import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { $I } from "./internal/identity.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
-import { drizzleReads } from "./internal/reads.ts"
+import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 type LookupError = S.SchemaError | D1Error
@@ -100,7 +101,6 @@ declare namespace WriteAt {
  * statement runs: it is a routing defect, and writing it would put one organization's row under another.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client | D1> = Layer.effect(
   ItemRowStore,
@@ -130,19 +130,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
     // Not written yet: no marker of this projection for the event. Every statement of a write is guarded by it, so an
     // event handed twice writes once.
     const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: WriteAt.Encoded }) =>
-      notExists(
-        db
-          .select({ one: sql`1` })
-          .from(projectionMarker)
-          .where(
-            and(
-              eq(projectionMarker.organizationId, at.organizationId),
-              eq(projectionMarker.projection, projection),
-              eq(projectionMarker.stream, at.place.stream),
-              eq(projectionMarker.seq, at.place.seq)
-            )
-          )
-      )
+      unmarked({ db, projection, at })
 
     const record = yield* Drizzle.statement({
       Request: S.Struct({ at: WriteAt, fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
@@ -150,13 +138,29 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       build: ({ request: { at, fields, version }, db }) =>
         db
           .update(itemRow)
-          .set({ fields, version })
+          .set({ fields, version, revision: sql`${itemRow.revision} + 1` })
           .where(and(item(at), fresh({ db, at })))
     })
-    const create = yield* Drizzle.statement({
-      Request: S.Struct({ at: WriteAt, row: ItemRow }),
+    // A person's edit: the record, the aisle label and the version it made. A replace and a restore leave the label.
+    const edit = yield* Drizzle.statement({
+      Request: S.Struct({
+        at: WriteAt,
+        fields: ItemRow.fields.fields,
+        aisle: ItemRow.fields.aisle,
+        version: ItemRow.fields.version
+      }),
       Result: NoRows,
-      build: ({ request: { at, row }, db }) =>
+      build: ({ request: { at, fields, aisle, version }, db }) =>
+        db
+          .update(itemRow)
+          .set({ fields, aisle, version, revision: sql`${itemRow.revision} + 1` })
+          .where(and(item(at), fresh({ db, at })))
+    })
+    // A create starts the row at revision 1, created when the create was committed.
+    const create = yield* Drizzle.statement({
+      Request: S.Struct({ at: WriteAt, row: ItemRow, createdAt: D1Instant }),
+      Result: NoRows,
+      build: ({ request: { at, row, createdAt }, db }) =>
         db
           .insert(itemRow)
           .select(
@@ -170,7 +174,10 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                 sourceRow: sql`${row.row}`.as("sourceRow"),
                 sourcePart: sql`${row.part}`.as("sourcePart"),
                 fields: sql`${row.fields}`.as("fields"),
-                version: sql`${row.version}`.as("version")
+                version: sql`${row.version}`.as("version"),
+                aisle: sql`${row.aisle}`.as("aisle"),
+                createdAt: sql`${createdAt}`.as("createdAt"),
+                revision: sql`1`.as("revision")
               })
               .from(sql`(SELECT 1)`)
               .where(fresh({ db, at }))
@@ -184,7 +191,10 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
               sourceRow: sql`excluded.sourceRow`,
               sourcePart: sql`excluded.sourcePart`,
               fields: sql`excluded.fields`,
-              version: sql`excluded.version`
+              version: sql`excluded.version`,
+              aisle: sql`excluded.aisle`,
+              createdAt: sql`excluded.createdAt`,
+              revision: sql`excluded.revision`
             }
           })
     })
@@ -246,24 +256,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
     const mark = yield* Drizzle.statement({
       Request: WriteAt,
       Result: NoRows,
-      build: ({ request: at, db }) =>
-        db
-          .insert(projectionMarker)
-          .values({
-            organizationId: at.organizationId,
-            projection,
-            stream: at.place.stream,
-            seq: at.place.seq,
-            importId: at.item
-          })
-          .onConflictDoNothing({
-            target: [
-              projectionMarker.organizationId,
-              projectionMarker.projection,
-              projectionMarker.stream,
-              projectionMarker.seq
-            ]
-          })
+      build: ({ request: at, db }) => marking({ db, projection, at, key: at.item })
     })
 
     const statementsOf: {
@@ -274,14 +267,15 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       (write: ItemRowWrite, organizationId: string): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> => {
         const at = WriteAt.make({ organizationId, place: write.place, item: itemOfWrite(write) })
         const made = ItemRowWrite.match(write, {
-          Created: ({ row }) => [create({ at, row })],
+          Created: ({ row, at: createdAt }) => [create({ at, row, createdAt })],
           Replaced: ({ copy, fields, version }) => [record({ at, fields, version }), keepCopy({ at, copy })],
           // The copy is marked against the version the row is on before the restore, so it goes first.
           Restored: ({ importId, fields, version }) => [
             markRestored({ at, importId }),
             record({ at, fields, version })
           ],
-          Removed: () => [remove(at)]
+          Removed: () => [remove(at)],
+          Edited: ({ fields, aisle, version }) => [edit({ at, fields, aisle, version })]
         })
         return [...made, mark(at)]
       }
@@ -291,11 +285,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       2,
       Effect.fn("ItemRowStore.write")(
         function* (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.fn.Return<void, D1Error> {
-          const stray = A.findFirst(self, (w) => !isOfOrganization(w, organizationId))
-          if (O.isSome(stray))
-            return yield* Effect.die(
-              Invariant.make({ message: `ItemRows handed ${itemOfWrite(stray.value)} under ${organizationId}` })
-            )
+          yield* onlyOfOrganization(self, organizationId)
           yield* batch(A.flatMap(self, (w) => statementsOf(w, organizationId)))
         },
         storageRefused({ step: "ItemRowStore.write", during: "Write" })

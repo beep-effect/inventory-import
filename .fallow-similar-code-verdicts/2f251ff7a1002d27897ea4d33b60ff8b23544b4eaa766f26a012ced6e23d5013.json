@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f251ff7a1002d27897ea4d33b60ff8b23544b4eaa766f26a012ced6e23d5013",
+  "review_key": "similar-code:review:v1:f50e515c4f649cf24ad6288d6a3fe1cdf81ba2026758f83068fa6d115fe276a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "In the kit's sort menu, DataTableSortItem draws one sort row and DataTableSortMenuContent the whole popover with its rows, add and reset. One row versus the menu."
+}

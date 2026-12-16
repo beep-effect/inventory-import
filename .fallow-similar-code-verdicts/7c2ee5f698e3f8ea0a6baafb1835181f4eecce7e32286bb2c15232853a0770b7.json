@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c2ee5f698e3f8ea0a6baafb1835181f4eecce7e32286bb2c15232853a0770b7",
+  "review_key": "similar-code:review:v1:61ac99b4178885d1ef1b5df792c4d164b0f16657e90369c2d408839e28744224",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Jsonc.stringifyResult and Toml.stringifyResult are each package's public API, calling their own stringifier with their own default options and returning their own error type."
+}

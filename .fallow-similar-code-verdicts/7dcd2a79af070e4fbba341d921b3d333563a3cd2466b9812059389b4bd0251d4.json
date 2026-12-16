@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7dcd2a79af070e4fbba341d921b3d333563a3cd2466b9812059389b4bd0251d4",
+  "review_key": "similar-code:review:v1:4a557b92061be9995efcd9dda66690826a4ca8b12cb2480875b9564fbcd4ad98",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsReads selects .ts/.tsx app and package sources by path pattern for the defaults law, while atomBuildsRead selects non-test UI package sources from the UI package list."
+}

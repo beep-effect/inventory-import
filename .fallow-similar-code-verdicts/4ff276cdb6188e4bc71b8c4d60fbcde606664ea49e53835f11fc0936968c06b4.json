@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ff276cdb6188e4bc71b8c4d60fbcde606664ea49e53835f11fc0936968c06b4",
+  "review_key": "similar-code:review:v1:4a507848cee66a74ceb56d71844d87e4940041dd3951225ab7136a08ebabfadd",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "importPathsCode specifierNodes collects the string source literal of every import/export/dynamic import anywhere in a program, while effectImportsCode boundNames lists top-level bound identifiers."
+}

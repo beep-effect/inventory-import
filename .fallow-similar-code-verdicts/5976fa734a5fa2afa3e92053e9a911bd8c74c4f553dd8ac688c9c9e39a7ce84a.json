@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5976fa734a5fa2afa3e92053e9a911bd8c74c4f553dd8ac688c9c9e39a7ce84a",
+  "review_key": "similar-code:review:v1:7fb640c4f91acaa7374259cead004914a9dc0d0fc0414c55cc222dac11d0c0f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "processExitsCode literalText gives the text of a string literal or plain template after unwrapping. failuresCode literalOf gives the value of any literal node. Text against any literal value."
+}

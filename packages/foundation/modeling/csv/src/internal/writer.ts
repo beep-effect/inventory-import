@@ -14,7 +14,7 @@ import type { CsvCodecOptions } from "../CsvOptions.schema.ts"
 import { CsvQuoteStyle, applyFormulaGuard } from "../CsvOptions.schema.ts"
 
 type WriteOptions = CsvCodecOptions["write"]
-import { recordEndText } from "../CsvPosition.schema.ts"
+import { CsvRecordEnd } from "../CsvPosition.schema.ts"
 import type { CsvRecord } from "../CsvTable.schema.ts"
 import { isBlankRecord, needsQuotes } from "../CsvTable.schema.ts"
 
@@ -34,13 +34,16 @@ const writeRecord: {
   )
 })
 
-/** The text of a table under the write options. */
+/** The text of a table under the write options.
+ *
+ * @category formatting
+ */
 export const writeTable = (input: {
   readonly table: { readonly records: ReadonlyArray<CsvRecord> }
   readonly options: WriteOptions
 }): string => {
   const { table, options } = input
-  const terminator = recordEndText(options.terminator)
+  const terminator = CsvRecordEnd.recordEndText(options.terminator)
   const body = A.join(
     A.map(table.records, (record) => writeRecord(record, options)),
     terminator

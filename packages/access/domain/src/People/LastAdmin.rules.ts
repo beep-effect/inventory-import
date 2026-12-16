@@ -16,15 +16,27 @@ import type { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
 
-/** A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in). */
+/**
+ * A member's role and whether they can sign in
+ *
+ * **Details**
+ *
+ * A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in).
+ *
+ * @category models
+ */
 export class AdminCandidate extends S.Opaque<AdminCandidate, { readonly brand: unique symbol }>()(
   S.Struct({ memberId: MemberId, role: Role, linked: S.Boolean }).pipe(
     $I.annotate("AdminCandidate", { description: "A member's role and whether they can sign in" })
   )
 ) {}
 
-/** An admin candidate as represented at the schema boundary. */
 export declare namespace AdminCandidate {
+  /**
+   * The member and sign-in eligibility used to check whether an administrator remains.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly memberId: MemberId.Encoded
     readonly role: Role.Encoded
@@ -49,7 +61,7 @@ export declare namespace AdminCandidate {
  * keepsAnAdmin({ members: [candidate], member: dana, next: O.some("editor") }) // false
  * ```
  *
- * @category rules
+ * @category predicates
  */
 export const keepsAnAdmin = (change: {
   readonly members: ReadonlyArray<AdminCandidate>
@@ -68,12 +80,16 @@ export const keepsAnAdmin = (change: {
 /**
  * The sentence for a change that would leave the organization with no admin.
  *
- * @category sentences
+ * @category formatting
  */
 export const lastAdminSentence = (who: {
   readonly person: DisplayName
   readonly organization: DisplayName
 }): Sentence => `${who.person} is the only admin of ${who.organization}. Make someone else an admin first.`
 
-/** The sentence for a member the address names who is not in the organization. */
+/**
+ * The sentence for a member the address names who is not in the organization.
+ *
+ * @category constants
+ */
 export const personNotFoundSentence: Sentence = "That person is not a member of your organization."

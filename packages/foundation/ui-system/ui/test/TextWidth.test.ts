@@ -8,7 +8,7 @@ import { textWidth } from "@inventory/ui/TextWidth.browser"
 afterEach(() => vi.unstubAllGlobals())
 
 it("measures each face and weight separately and reuses an identical measurement", () => {
-  const widths: Readonly<Record<string, number>> = {
+  const widths: R.ReadonlyRecord<string, number> = {
     "400 13px Inter, sans-serif:SKU": 21,
     "400 13px Inter, sans-serif:Description": 68,
     "400 13px monospace:SKU": 28,

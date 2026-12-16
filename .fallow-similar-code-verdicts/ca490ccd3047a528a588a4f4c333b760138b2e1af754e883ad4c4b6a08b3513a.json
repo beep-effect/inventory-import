@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca490ccd3047a528a588a4f4c333b760138b2e1af754e883ad4c4b6a08b3513a",
+  "review_key": "similar-code:review:v1:b10f1f8b404cd9d3c78fe3791d9f67a94106e82a22c2327c797867cb9df22275",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogBackdrop (alert-dialog.tsx) renders <AlertDialogBackdropPart> with \"fixed inset-0 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 ...\"; DrawerBackdrop (drawer.tsx) renders <DrawerBackdropPart> with \"fixed inset-0 bg-black/50\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7def500940d682355a056057be05f756554b1a88ca4a98479b202a8800975b72",
+  "review_key": "similar-code:review:v1:65bb4578875871c4656e4894fd332ec80ccfacbf313f3d43533e1e48bfa7a00d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromN3Subject accepts named and blank nodes; fromN3Graph also accepts the default graph. Each RDF term position allows its own kinds."
+}

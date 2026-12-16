@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bd0a074d8f664cf702860471d8eaeb3710574a7caee1a486c4651fb803edd99",
+  "review_key": "similar-code:review:v1:934983f97e12868db18579e74b34b57a55607e3433c7676e91a2f9ff7fa35061",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "account grants account-level permissions; zones grants zone-level permissions. Different policies."
+}

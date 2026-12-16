@@ -3,7 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": ["transit", "@inventory/ontology#transit", "encoded:write", "examples:write"]
+      "dependsOn": ["transit", "@inventory/ontology#transit", "encoded:write", "examples:write"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**"]
     }
   }
 }

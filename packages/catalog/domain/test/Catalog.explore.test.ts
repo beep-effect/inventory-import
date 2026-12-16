@@ -38,6 +38,9 @@ const DEPTH = 3
 /** How many walks a night. */
 const WALKS = 5000
 
+/** The policies the search cannot follow, as `Catalog.verify.test.ts` allows them. */
+const SKIPPED = ["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"]
+
 /** The day since 1970, which picks the night's walks; `EXPLORE_SEED` picks a night's again. */
 const seedOfTheDay = Effect.fnUntraced(function* (): Effect.fn.Return<number, Config.ConfigError> {
   const now = yield* DateTime.now
@@ -66,20 +69,24 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       const said = `seed ${seed}\n${Explore.render(report)}`
       // Each rule broken, as the steps of a story that breaks it.
       const broken = A.flatMap([...report.invariants, ...report.rules, ...report.eventually], (rule) =>
-        A.fromOption(
-          O.map(O.fromUndefinedOr(rule.broken), (story) => `${rule.name}, seed ${seed}:\n${Explore.script(story)}`)
+        O.fromUndefinedOr(rule.broken).pipe(
+          O.map((story) => `${rule.name}, seed ${seed}:\n${Explore.script(story)}`),
+          A.fromOption
         )
       )
       expect(broken, said).toEqual([])
       expect(report.walks.count, said).toBe(WALKS)
       // Nothing of the search left undone: every command reached, nothing unread, the solver never gave up.
-      // As in Verify, only the confirm's writer is left out (the memory-host and stack tests run it); the take-back's
-      // walk is followed by the search, and run again by the memory-host, story and harness tests.
+      // As in Verify, three policies that read the import through its aggregate client are left out. The memory-host
+      // and stack tests run the confirm's writer; SuggestionPass.api.test.ts and the model's
+      // SuggestionPass.story.test.ts run a press through the pass to its outcome, and SuggestionDeadline.story.test.ts
+      // a pass that never reports. The take-back's walk is followed by the search, and run again by the memory-host,
+      // story and harness tests.
       expect(
         A.map(report.skipped, (entry) => entry.policy),
         said
-      ).toEqual(["WriteOnConfirm"])
-      const undone = keepUnwitnessed(Explore.undone(report, { skipped: ["WriteOnConfirm"] }))
+      ).toEqual(SKIPPED)
+      const undone = keepUnwitnessed(Explore.undone(report, { skipped: SKIPPED }))
       expect(undone, said).toEqual([])
     }),
     5_400_000

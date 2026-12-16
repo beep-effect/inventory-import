@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45d81631bf72e2aefba186a575ecdeeeda44a25e591e328b488ef4c9b06e5532",
+  "review_key": "similar-code:review:v1:56ab3eb5a01536d283a724da5b8dff3684ab39e19a43b0a19631d7e881d8829a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Calendar (vendored calendar.tsx) renders the whole react-day-picker month with its class map and components; CalendarDayButton renders one day's Button with selected/range data attributes. Container versus its day part."
+}

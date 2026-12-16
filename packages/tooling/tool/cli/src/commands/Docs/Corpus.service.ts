@@ -1,7 +1,7 @@
 /**
- * The corpus: every document of `docs/`, `goals/`, `explorations/` and the root `decisions/`, read once into one graph
- * (goals/documents-graph, step 1). A command or a check of the documents asks this service for the graph and runs a
- * function over it; the reading is `Corpus.rules.ts`'s and the shapes are `Corpus.schema.ts`'s.
+ * Loads documentation, goals, explorations and decisions into a shared graph for commands and checks.
+ *
+ * **Details**
  *
  * The one thing not to break: the files are those git would commit (tracked, or new and not ignored, less those
  * deleted from the working tree), so the corpus is the same on a branch, on `main` and on CI, and a link resolves
@@ -48,7 +48,11 @@ export interface CorpusShape {
  */
 export class Corpus extends Context.Service<Corpus, CorpusShape>()($I.id("Corpus")) {}
 
-/** Git-visible files still present in the working tree. */
+/**
+ * Git-visible files still present in the working tree.
+ *
+ * @category programs
+ */
 export const corpusFiles = Effect.fn("Corpus.files")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
   RepoError,
@@ -94,12 +98,14 @@ export const CorpusLive: Layer.Layer<Corpus, never, Repo> = Layer.effect(
       const results = yield* Effect.forEach(
         paths,
         (path) =>
-          Effect.map(
-            Effect.result(repo.text(repo.join(repo.root, path))),
-            Result.match({
-              onFailure: (error) => Result.fail(UnreadDocument.make({ path, reason: error.message })),
-              onSuccess: (text) => Result.succeed(documentOf({ path, text, known }))
-            })
+          repo.text(repo.join(repo.root, path)).pipe(
+            Effect.result,
+            Effect.map(
+              Result.match({
+                onFailure: (error) => Result.fail(UnreadDocument.make({ path, reason: error.message })),
+                onSuccess: (text) => Result.succeed(documentOf({ path, text, known }))
+              })
+            )
           ),
         { concurrency: 16 }
       )

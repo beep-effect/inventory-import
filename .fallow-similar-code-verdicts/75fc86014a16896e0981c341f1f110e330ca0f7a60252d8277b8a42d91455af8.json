@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75fc86014a16896e0981c341f1f110e330ca0f7a60252d8277b8a42d91455af8",
+  "review_key": "similar-code:review:v1:4177ecd251fad90c09c873a1aa9447d731459c7ff025dee30f6dc5269bd056db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c7 checks identity criteria; c10 checks scheme concepts. Different rules."
+}

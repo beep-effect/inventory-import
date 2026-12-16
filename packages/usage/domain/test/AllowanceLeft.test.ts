@@ -1,7 +1,7 @@
 /**
- * What is left of the day's calls, as the server and a screen will read it from `AllowanceToday`: forty less what the
- * state's day took when that day is today, and all forty on any other day, so after midnight UTC the count reads full
- * before anyone takes a call. And the day number `dayOf` gives is the one the allowance counts against.
+ * What is left and used of the day's calls, as the server and the admin's page read them from `AllowanceToday`: forty
+ * less what the state's day took when that day is today, and all forty on any other day, so after midnight UTC the
+ * count reads full, and none used, before anyone takes a call. And the day number `dayOf` gives is the one the allowance counts against.
  *
  * @packageDocumentation
  */
@@ -15,14 +15,15 @@ import { Story } from "@alchemy.run/domain/Story"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
+import { dayOf } from "@inventory/usage-domain/Allowance/Allowance.state"
+import { leftOn, usedOn } from "@inventory/usage-domain/Allowance/AllowanceLeft.rules"
 import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
+import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { dayOf } from "../src/Allowance/Allowance.state.ts"
-import { leftOn } from "../src/Allowance/AllowanceLeft.rules.ts"
-import { AllowanceTodayAnyone, ana } from "./session.ts"
+import { ReadsAnyone, ana } from "./session.ts"
 
 const lastMinute = DateTime.makeUnsafe("2026-11-26T23:59:59.999Z")
 const midnight = DateTime.makeUnsafe("2026-11-27T00:00:00.000Z")
@@ -64,6 +65,30 @@ describe("leftOn", () => {
   })
 })
 
+describe("usedOn", () => {
+  it("is what today took, and with leftOn makes the day's forty, for every count up to the limit", () => {
+    const counts = A.map(A.range(0, dailyModelCalls), (taken) => {
+      const state = AllowanceTodayState.make({ day: thursday, taken })
+      return [usedOn(state, thursday), usedOn(state, thursday) + leftOn(state, thursday)]
+    })
+    expect(counts).toEqual(A.map(A.range(0, dailyModelCalls), (taken) => [taken, dailyModelCalls]))
+  })
+
+  it("reads none used after midnight UTC, though the state still holds the day before's forty", () => {
+    const state = AllowanceTodayState.make({ day: thursday, taken: dailyModelCalls })
+    expect([usedOn(state, dayOf(lastMinute)), usedOn(state, dayOf(midnight))]).toEqual([dailyModelCalls, 0])
+  })
+
+  it("counts a state one day ahead of the reader's clock as used, as leftOn does", () => {
+    expect(usedOn(AllowanceTodayState.make({ day: midnight, taken: 3 }), thursday)).toBe(3)
+  })
+
+  it("is the same data-first and in a pipe", () => {
+    const state = AllowanceTodayState.make({ day: thursday, taken: 5 })
+    expect(usedOn(thursday)(state)).toBe(usedOn(state, thursday))
+  })
+})
+
 describe("dayOf", () => {
   it("uses day minus one until midnight at the UTC epoch", () => {
     expect(DateTime.formatIso(dayOf(DateTime.makeUnsafe("1969-12-31T23:59:59.999Z")))).toBe("1969-12-31T00:00:00.000Z")
@@ -72,7 +97,7 @@ describe("dayOf", () => {
 
   // The command uses the same UTC day calculation when it stamps the event.
   it.effect("names the day the allowance counts a call against, on either side of midnight UTC", () =>
-    Story.make(Usage, { layer: AllowanceTodayAnyone })(
+    Story.make(Usage, { layer: ReadsAnyone })(
       Story.provide(CurrentActor, ana),
       Story.clock(DateTime.toEpochMillis(lastMinute)),
       Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
@@ -89,6 +114,8 @@ describe("dayOf", () => {
       Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
       Story.then(
         Allowance.ref(ana.organizationId),
+        // The first call of the new day closes the day before it, then counts its own.
+        DayClosed.Event.make({ organizationId: ana.organizationId, day: dayOf(lastMinute), calls: 1 }),
         CallTaken.Event.make({
           organizationId: ana.organizationId,
           day: dayOf(midnight),

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b246479efc6bc26e83e6277847db5e2fa4b64967d1dca35860ead8c7a0ed81a6",
+  "review_key": "similar-code:review:v1:504e8c9076c24e51d4508d18c30eb07586e9a7dc52676dc941d3ad26a2b8ecea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tradeEntries parses the glossary markdown into entries (sections, duplicate slugs), while glossaryPage renders entries back into the glossary page; parse versus render."
+}

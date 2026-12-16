@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8285614fcd047bdd481a2d355fe293037f4514d4adf863cbb8f01e0438df8f2",
+  "review_key": "similar-code:review:v1:00add306f415125ca8267bad3fdd9a3a6ffd026beea73430a7f2dee20c725868",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StateGraph.test ownApp builds the own-app target over one folder for raw and map with no secrets. Validate.test ownApp keeps the store apart from the raw folder and lists a secret reference, which the validation it tests reads. Different fixtures for different tests."
+}

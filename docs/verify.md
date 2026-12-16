@@ -31,24 +31,27 @@ the lock (`test/Proving.test.ts`).
 
 | | Rules | How far each is known to hold |
 | --- | --- | --- |
-| The import's own (`Import`) | 34 | Proved for every state and every input, for each of its ten commands and for all four decisions |
+| The import's own (`Import`) | 36 | Proved for every state and every input, for each of its eleven commands and for all five decisions |
 | The row's own (`Row`) | 7 | Proved, for both decisions that record on a row |
 | An act on a group's own (`Group`) | 9 | Proved, for both decisions that record on a group |
-| The item's own (`Item`) | 12 | Proved for every state and every input, for each of its four commands |
+| The item's own (`Item`) | 16 | Proved for every state and every input, for each of its five commands |
+| The upload's own (`Upload`) | 5 | Proved for every state and every input, for each of its three commands and for the staging |
+| A file staged from its upload (`StageImport`) | 7 | Proved |
 | An act on a row (`DecideRow`) | 26 | Proved |
 | Its undo (`UndoRowStep`) | 29 | Proved |
 | An act on a group (`DecideGroup`) | 20 | Proved |
 | Its undo (`UndoGroup`) | 15 | Proved |
-| Between an import and one row, or one group | 2 | Proved: every decision that records on both keeps it |
+| Between an import and one row, one group, or its upload | 3 | Proved: every decision that records on both keeps it |
 | Over every import, row and group at once | 9 | Searched: every sequence of up to three commands over two of each, and 200 longer walks; on a pull request one of each (goals/ci-speed, step 17); every night 5,000 more on a new seed. Never proved |
-| That each command can be taken | 16 | Reached: one sequence of commands was found that gets there. Not a proof, and it says nothing of any other sequence |
+| That every upload begun ends | 1 | Searched, in the same sequences: each is run until nothing reacts and every scheduled command came due, and no upload is then still on its way. Never proved |
+| That each command can be taken | 21 | Reached: one sequence of commands was found that gets there. Not a proof, and it says nothing of any other sequence |
 
 **A proved rule says what never happens.** It is proved from the code of `decide` and `evolve`, for every state the
 schemas and the invariants allow and every input, not sampled by a test.
 
-**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 154. That an act is
+**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 173. That an act is
 recorded, with the events it should record, is held by tests: the stories (`test/Review.story.test.ts`,
-`test/Group.story.test.ts` and `test/Item.story.test.ts`, with at least one for each of the sixteen commands),
+`test/Group.story.test.ts`, `test/Item.story.test.ts` and `test/Upload.story.test.ts`, with at least one for each of the sixteen commands),
 and the property that drives the model with the review region's own presses
 (`packages/catalog/web/test/Review/ReviewModelFold*.fold.test.ts`). Verify checks reachability in its three-command search
 and longer walks. A fixed memory-host story stages and confirms the import, records the written items, takes it
@@ -203,34 +206,12 @@ Two more tasks hold the model, both in `bun run check:full`:
   story must notice; `packages/catalog/domain/mutants/README.md` has them all, what each class means and what they
   cost. All of them run every night: all but the slowest in one job, and that one (`row-open`) alone in a job of its
   own, where its proof is given 100 minutes.
-- `bun run --cwd packages/usage/domain mutants:sample`: six of the usage model's 39 mutants (the allowance's `decide`
-  and `evolve`, the view `AllowanceToday`'s fold and `validate`, `leftOn` and `dayOf`), by the same runner;
-  `packages/usage/domain/mutants/README.md` has them all. `mutants` there runs every one, in seconds, and the nightly
-  runs them in a job of their own (`usage-mutants`). `turbo run mutants:sample` with no filter, as CI's `model` job and
-  `bun run beep check proofs` call it, runs both packages' samples.
+- `bun run --cwd packages/usage/domain mutants:sample`: nine of the usage model's 41 mutants. Three additions check the first call
+  after a day closes. Carrying the old count forward, starting at zero or recording tomorrow's date must
+  each fail a proof or a story. [The allowance mutations](../packages/usage/domain/mutants/README.md) describe
+  the full set. The nightly `usage-mutants` job runs all 41.
 
-In CI these four have a job of their own (`proofs` in `.github/workflows/ci.yml`, which runs the tasks of
-`bun run beep check proofs` through turbo itself), which restores turbo's results from the last run on `main` and so runs
-nothing unless one of those changed. They run again every night with nothing replayed and every mutant
-(`.github/workflows/proofs-nightly.yml`, which also calls turbo itself), and a fifth task with them: `explore`
-(`test/Catalog.explore.test.ts`, `bun run --cwd packages/catalog/domain explore`), which searches the rules over every
-import, row and group at once again at three commands deep and then on 5,000 walks, from a seed taken from the day
-and printed, so a failing night is run again with `EXPLORE_SEED=<that number>`. A rule a walk breaks fails it with the
-sequence as a story's steps, to paste into a story file as the regression (its `new X(...)` written `X.make(...)`).
-It is still a search: more short orderings each night, never a proof, and no deeper than three commands for an act a
-random input rarely gets accepted (a walk here is five commands on average). It took 364 s on the workstation, and is
-never replayed. `bun run beep check proofs --nightly` is the same five
-tasks by hand, with `--force`, so it replays nothing either, with two differences. By hand turbo starts the five
-tasks at once on the one machine, so the first mutants share it with the proofs, Verify's search, the fold and the
-walks; the nightly runs the first three in one job, and the walks and the mutants on runners of their own. And by hand every mutant runs in the
-one task, two at a time, and `row-open` keeps the proof's own 50 minutes beside another mutant, where the nightly
-runs it alone with 100. It took 1,544 s on the workstation; on a slower machine run it as the nightly does
-(`packages/catalog/domain/mutants/README.md`). `bun run beep check run --tier ci` is `check:full` without them and
-without the slow tests, for CI's check. In `ci.yml` the four run as three jobs that start at once (the proofs, the
-search, and the fold beside the sample), and the job named "Proofs and search of the model" waits for them. The
-rule on `main` names that job and the check's as required (`packages/infra/src/GitHub.stack.ts`); it holds once
-the repository's stack is deployed again (`goals/infra/PLAN.md`, step 14), and until then a red proofs job stops no
-merge.
+In CI these four are partitions of `ci.yml`'s `model` matrix (`prove`, `verify`, `fold`, `mutants`), allocated by `The plan of this run` only when a pull request's change reaches them (and skipped with no runner on documents-only or unrelated pull requests), after `plan` passes its first-stage laws. Each replays turbo's results from the shared cache on pull requests and pushes to `main`; every night at 03:17 UTC `ci.yml`'s forced nightly run on `main` forces all four as the backstop for pull-request skips (and a red night blocks merges at `bun run beep pr merge`). They also run every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`, which also calls turbo itself), and a fifth task with them: `explore` (`test/Catalog.explore.test.ts`, `bun run --cwd packages/catalog/domain explore`), which searches the rules over every import, row and group at once again at three commands deep and then on 5,000 walks, from a seed taken from the day and printed, so a failing night is run again with `EXPLORE_SEED=<that number>`. A rule a walk breaks fails it with the sequence as a story's steps, to paste into a story file as the regression (its `new X(...)` written `X.make(...)`). It is still a search: more short orderings each night, never a proof, and no deeper than three commands for an act a random input rarely gets accepted (a walk here is five commands on average). It took 364 s on the workstation, and is never replayed. `bun run beep check proofs --nightly` is the same five tasks by hand, with `--force`, so it replays nothing either, with two differences. By hand turbo starts the five tasks at once on the one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks; the nightly runs the first three in one job, and the walks and the mutants on runners of their own. And by hand every mutant runs in the one task, two at a time, and `row-open` keeps the proof's own 50 minutes beside another mutant, where the nightly runs it alone with 100. It took 1,544 s on the workstation; on a slower machine run it as the nightly does (`packages/catalog/domain/mutants/README.md`). `bun run beep check run --tier ci` is `check:full` without them and without the slow tests, for CI's check. In `ci.yml` the required check "Proofs and search of the model" waits for `plan` and `model`, passes a `model` job skipped by the plan, and fails if `plan` failed or any planned model partition failed or never reported.
 
 ## Three rules to break
 
@@ -413,7 +394,7 @@ stands. Shown on this model: with the line of `UndoingGroup` that refuses an und
 deleted, `OnlyTheLastGroupInForceIsTakenBack` is only `checked`, nothing is left undone, the report is verified,
 and the lock, whose text of the rule has not changed, is silent. So the test also gives Verify the library's list of
 rules that must stay proved (`require: { proved }`, Benjamin, 2026-11-22: "Lock plus the library's proved list"):
-the names the lock keeps of the kinds a proof covers, 154 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
+the names the lock keeps of the kinds a proof covers, 173 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
 
 ```text
 Not done
@@ -471,3 +452,29 @@ What a state's schema says of a field is proved or not by the kind of check, see
   costs the other rules too: the solver may start from a state the pattern refuses, and every rule of that command
   then comes back "not proved: the solver's state is not one the state's schema allows". A pattern stays off the
   model's state and off what its commands take until the prover reads regular expressions.
+
+## CI relevance and root settings
+
+`bun run beep ci relevance` reports, over a window of merged pull requests (`--since`, `--until`, or `--local` for the
+workstation's own check records without calling GitHub), how many billed job-minutes and local task-minutes were spent
+in jobs, tasks, forced runs, or wide inputs that each change could not fail (`goals/check-relevance`). Tasks listed by
+name as reading the whole tree (`WholeTreeLaw`) count as reached and are shown in their own column; unmapped root files
+outside workspaces (`unmappedRootFiles`) still run everything and are named in both the pull request notes and the
+summary report.
+
+Tracked root files outside workspaces that are not install-wide (`package.json`, `tsconfig.base.json`, `turbo.json`,
+`.bun-version`, `.tool-versions`, `bunfig.toml`), `bun.lock`, or root documentation (`*.md`) live in `rootSettings` in
+`packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts` with their `TaskKind`s (`Lint`, `Format`,
+`Types`, `Test`, `Build`, `Proof`, `Laws`, `Fallow`, `Preview`). Pull requests, merge groups (`GROUP_BASE`), and
+merge-queue pushes onto `main` (`QUEUE_PUSH == 'true'`) select partitions and tasks by `rootSettings` and declared
+`turbo.json` task inputs and `dependsOn` closures (`TaskInputs.schema.ts`), leaving out unreached tests, builds,
+proofs, journeys, and deploys: for example, a change to `.oxlintrc.json` runs package `lint` across workspaces and the
+root laws (`laws-ledgers`, `laws-scratch`, `laws-heavy`, `laws-root`) with no `test`, `build`, proof, Fallow, or
+preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and unreached downstream packages. A
+change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.
+
+`bun run beep ci relevance-weekly` warms `~/.cache/beep/ci-census` and `~/.cache/beep/ci-relevance` incrementally within
+`--budget 800` during each `03:17 UTC` nightly run of `.github/workflows/ci.yml` (`relevance` job, `actions/cache`). On
+Mondays UTC (or when dispatched with `rehearse_relevance=true`, or passed `--emit` / `--rehearse`), it evaluates the
+7-day window against the 10% irrelevant share and 5-minute documents median lines and opens or comments on the advisory
+`ci-relevance` issue naming the offending causes, jobs, and tasks without blocking merges.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc131cffdee7a4f5e38b6c1597f7d65b2850ec951da553759b1172608b75e528",
+  "review_key": "similar-code:review:v1:f3cfb0e5762e12dfc46dfd390ce4e9e1c98c824ab390f4a92dc9c1386324ce14",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "file-processing's and langextract's expectDeclaredEquivalence are the same tagged-error equivalence assertion, each in its own package's tests; packages do not share test support, so each keeps its copy."
+}

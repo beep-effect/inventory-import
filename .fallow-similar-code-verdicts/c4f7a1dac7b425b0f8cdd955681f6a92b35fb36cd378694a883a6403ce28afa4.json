@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4f7a1dac7b425b0f8cdd955681f6a92b35fb36cd378694a883a6403ce28afa4",
+  "review_key": "similar-code:review:v1:03c50e6c4b63ced9bd398269eb4d3549a90eae24d4af6296f3584f5b18fe6e3e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "stage in the app's server test support and stage in catalog-web's test support both read a file through the browser's reader and stage it. The app's tests could reach catalog-web's copy only through a package export of a test file, and the pattern-keys law allows such an export only as a named exception, which is Benjamin's to add; the ./StagedFile export was taken out for that, so each package keeps its own copy."
+}

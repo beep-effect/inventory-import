@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:66a7cda2cd5649eb0c64c6fb02a6fed40a9fb1e0614df4aca7530277ee178534",
+  "review_key": "similar-code:review:v1:c1e2256ccc6579149ce58cf9f3dd61c6d505d6067a05eb96ac8426906e2257a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The app build resolves string targets and substitutes the capture into a path. The internals law preserves the key, raw conditional or null value and capture so a manifest editor can detect blocked paths."
+}

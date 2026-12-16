@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f856f39440e9b59778926a295133f4c48bd2442a5eb0c795afa2686991998442",
+  "review_key": "similar-code:review:v1:be4a68dbfb6d24841cdecf2349d5ef54a743513389a2c728ad672274c9864a22",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "argument quotes a value for a systemd unit's command line, escaping backslash, quote, percent and dollar. unescapeBraces turns a glob's escaped braces and separators back into their characters. Only the chain of replacements is shared."
+}

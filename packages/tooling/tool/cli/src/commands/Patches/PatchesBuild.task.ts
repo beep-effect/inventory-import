@@ -9,17 +9,22 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { builtText, readPatches } from "./PatchesRead.task.ts"
 
 /**
+ * A file bun reads, written from its patches
+ *
+ * **Details**
+ *
  * What `patches build` did: each file it wrote, or that every file already was what its patches say.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesBuildFinding = S.TaggedUnion({
   Built: {
@@ -27,51 +32,83 @@ export const PatchesBuildFinding = S.TaggedUnion({
     patches: S.Int.pipe(S.annotateKey({ description: "How many patches it now holds" }))
   },
   Unchanged: { files: S.Int.pipe(S.annotateKey({ description: "How many files were compared" })) }
-}).pipe($I.annotate("PatchesBuildFinding", { description: "A file bun reads, written from its patches" }))
+}).pipe(
+  $I.annotate("PatchesBuildFinding", { description: "A file bun reads, written from its patches" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patchesBuildSentence: schema.match({
+      Built: ({ built, patches }) =>
+        out(`patches:build  wrote ${built} from ${patches} patch${patches === 1 ? "" : "es"}: run \`bun install\``),
+      Unchanged: ({ files }) =>
+        out(`patches:build OK  ${files} file${files === 1 ? " is" : "s are"} already what the patches say`)
+    })
+  }))
+)
 
-/**
- * The decoded value of `PatchesBuildFinding`.
- *
- * @category models
- */
 export type PatchesBuildFinding = typeof PatchesBuildFinding.Type
 
-/** `PatchesBuildFinding` as it is written, and each of its cases. */
 export declare namespace PatchesBuildFinding {
+  /**
+   * Narrows `PatchesBuildFinding` to records whose `_tag` is `"Built"`.
+   *
+   * @category models
+   */
   export type Built = Extract<PatchesBuildFinding, { readonly _tag: "Built" }>
+  /**
+   * The wire representation of the `Built` case of `PatchesBuildFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Built {
+    /**
+     * The `Built` case of `PatchesBuildFinding` in its serialized form, with `built`, `patches`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Built"
       readonly built: string
       readonly patches: number
     }
   }
+  /**
+   * Narrows `PatchesBuildFinding` to records whose `_tag` is `"Unchanged"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Unchanged = Extract<PatchesBuildFinding, { readonly _tag: "Unchanged" }>
+  /**
+   * The wire representation of the `Unchanged` case of `PatchesBuildFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchanged {
+    /**
+     * The `Unchanged` case of `PatchesBuildFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchanged"
       readonly files: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesBuildFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Built.Encoded | Unchanged.Encoded
 }
 
 /**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const patchesBuildSentence: (finding: PatchesBuildFinding) => Line = PatchesBuildFinding.match({
-  Built: ({ built, patches }) =>
-    out(`patches:build  wrote ${built} from ${patches} patch${patches === 1 ? "" : "es"}: run \`bun install\``),
-  Unchanged: ({ files }) =>
-    out(`patches:build OK  ${files} file${files === 1 ? " is" : "s are"} already what the patches say`)
-})
-
-/**
  * Writes each package's file from its patches, and says which it wrote.
  *
- * @category rules
+ * @category programs
  */
 export const patchesBuild = Effect.fn("PatchesBuild.patchesBuild")(function* (): Effect.fn.Return<
   ReadonlyArray<PatchesBuildFinding>,

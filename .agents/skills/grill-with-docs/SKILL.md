@@ -5,7 +5,7 @@ description: Stress-test inventory-import plans and settle open decisions using 
 
 # Grill with docs
 
-Read "Decisions by dialog" in `CLAUDE.md` and use `grilling` to ask Benjamin through the harness's own ask tool. Ask the decisions whose prerequisites are settled, most consequential first, with a recommended answer and its consequences. Sub-agents and headless runs hand their questions and options up under **Needs Benjamin**. The orchestrator asks him with its own tool.
+Read "Decisions by dialog" in `CLAUDE.md` and use `grilling` to ask Benjamin through the harness's own ask tool. Ask the decisions whose prerequisites are settled, most consequential first, with a recommended answer and its consequences: in every question the recommended option comes first, its label ending "(Recommended)" (on Junie, first without the suffix, as its tool asks), and no other is marked (in Claude Code `bun run beep hook ask` refuses a question without it). Sub-agents and headless runs hand their questions and options up under **Needs Benjamin**. The orchestrator asks him with its own tool.
 
 ## Read before asking
 

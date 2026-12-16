@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4ada79c64ec1e8e6dff64dfd3217ec743bbbb0a47cdd39a0a6dd742cf8ad563",
+  "review_key": "similar-code:review:v1:3b6fe9db3297dd8cf03fce3bf8b3d1840c0037101f1d20a47a4b09d7d65b33d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogClose (dialog.tsx) renders `dialog-close` as <DialogPrimitive.Close>; SheetClose (sheet.tsx) renders `sheet-close` as <SheetPrimitive.Close>. The same Close wrapper over two different primitives (DialogPrimitive.Close, SheetPrimitive.Close), kept as shadcn ships them."
+}

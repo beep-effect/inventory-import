@@ -11,6 +11,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -27,7 +28,11 @@ import {
 } from "./Member.atoms.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The atom's initial value, for `RegistryProvider`'s `initialValues`: the member is read from `from`. */
+/**
+ * The atom's initial value, for `RegistryProvider`'s `initialValues`: the member is read from `from`.
+ *
+ * @category constructors
+ */
 export const provideMember = (from: Atom.Atom<O.Option<Member>>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(memberSource, from)
 
@@ -36,6 +41,8 @@ export const provideMember = (from: Atom.Atom<O.Option<Member>>): readonly [Atom
  * because nobody is signed in means the page's idea of who is signed in is out of date. Until the answer comes,
  * `whoIsSignedInAsked` is true and the page stays as it is. The same member: it goes on. Anybody else, or nobody: the
  * page is left for a fresh one.
+ *
+ * @category programs
  */
 export const askWhoIsSignedIn = (registry: AtomRegistry.AtomRegistry): void =>
   registry.refresh(registry.get(memberSource))
@@ -46,15 +53,19 @@ export const askWhoIsSignedIn = (registry: AtomRegistry.AtomRegistry): void =>
  * It asks who is signed in, once (not when it is already being asked), and the refusal stays the read's failure;
  * `answeredFor` leaves the page when the answer is somebody else or nobody. Anything else asks nothing: a lost
  * connection is not a refusal.
+ *
+ * @category programs
  */
 export const refusedForWantOfAMember = <E>(error: E): Effect.Effect<void> =>
-  S.is(NotSignedIn)(error)
-    ? Effect.flatMap(
-        Effect.serviceOption(AtomRegistry.AtomRegistry),
-        O.match({
-          onNone: () => Effect.void,
-          onSome: (registry) => Effect.sync(() => askedOnce(registry))
-        })
+  NotSignedIn.is(error)
+    ? AtomRegistry.AtomRegistry.pipe(
+        Effect.serviceOption,
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.void,
+            onSome: (registry) => Effect.sync(() => askedOnce(registry))
+          })
+        )
       )
     : Effect.void
 
@@ -63,26 +74,49 @@ const askedOnce = (registry: AtomRegistry.AtomRegistry): void => {
   if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
 }
 
-/** The atom's initial value, for `RegistryProvider`'s `initialValues`: whether it is being asked is read from `from`. */
+/**
+ * The atom's initial value, for `RegistryProvider`'s `initialValues`: whether it is being asked is read from `from`.
+ *
+ * @category constructors
+ */
 export const provideWhoIsSignedInAsked = (from: Atom.Atom<boolean>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(whoIsSignedInAskedSource, from)
 
-/** Done once who is signed in is known: at once, or when the session that is being asked (again) has answered. */
-export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
-  Effect.callback<void>((resume) => {
-    if (!registry.get(whoIsSignedInAsked)) return resume(Effect.void)
-    const stop = registry.subscribe(whoIsSignedInAsked, (asked) => {
-      if (asked) return
-      stop()
-      resume(Effect.void)
-    })
-    return Effect.sync(stop)
-  })
+/** Check at execution time. An already known session lets a write start in the same turn. */
+const waitUntil = <A>({
+  registry,
+  atom,
+  ready
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly atom: Atom.Atom<A>
+  readonly ready: (value: A) => boolean
+}): Effect.Effect<void> =>
+  Effect.suspend(() =>
+    ready(registry.get(atom))
+      ? Effect.void
+      : AtomRegistry.toStream(registry, atom).pipe(Stream.filter(ready), Stream.runHead, Effect.asVoid)
+  )
 
 /**
- * A write was not sent: the person changed organization before it was, and it was made for the one they left. A typed
- * refusal, in the write atoms' failures, never a defect (Benjamin, 2026-11-29, "NotSentElsewhere is a typed refusal,
- * not a defect"): nothing broke, and the person is told what to do.
+ * Done once who is signed in is known: at once, or when the session that is being asked (again) has answered.
+ *
+ * @category programs
+ */
+export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
+  waitUntil({ registry, atom: whoIsSignedInAsked, ready: (asked) => !asked })
+
+/**
+ * A write withheld after the page changed organization
+ *
+ * **Details**
+ *
+ * If the person switches organization before a write is sent, the write atom returns this typed refusal.
+ * The screen can explain how to retry in the intended organization.
+ * decision: 2026-11-29-not-sent-elsewhere-is-a-refusal
+ *
+ * @see {@link NotSentElsewhere.Encoded} for the refusal on the wire.
+ * @category errors
  */
 export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>(
   $I.id("NotSentElsewhere")
@@ -99,9 +133,18 @@ export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly
     )
   },
   { description: "A write withheld after the page changed organization" }
-) {}
-/** `NotSentElsewhere` on the wire. */
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 export declare namespace NotSentElsewhere {
+  /**
+   * `NotSentElsewhere` on the wire.
+   *
+   * @see {@link NotSentElsewhere} for the decoded refusal.
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "NotSentElsewhere"
     readonly reason: string
@@ -111,6 +154,8 @@ export declare namespace NotSentElsewhere {
 /**
  * The write not sent, as the person reads it (`sayError` says its `reason`, under "That did not work"): what happened,
  * that nothing changed, and where to do it.
+ *
+ * @category constructors
  */
 export const notSentElsewhere = (): NotSentElsewhere => NotSentElsewhere.make({})
 
@@ -121,11 +166,13 @@ export const notSentElsewhere = (): NotSentElsewhere => NotSentElsewhere.make({}
  * they left, and so does a write the server refused for want of a member once the page is another member's (the HTTP
  * client hands that refusal on after who is signed in is known: `ofThisPage`). Only a request made from an atom knows
  * its registry; any other goes as it is (the review's draft and the upload hold their own).
+ *
+ * @category combinators
  */
 export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<A, E | NotSentElsewhere, R> =>
-  Effect.flatMap(
-    Effect.serviceOption(AtomRegistry.AtomRegistry),
-    (registry): Effect.Effect<A, E | NotSentElsewhere, R> =>
+  AtomRegistry.AtomRegistry.pipe(
+    Effect.serviceOption,
+    Effect.flatMap((registry): Effect.Effect<A, E | NotSentElsewhere, R> =>
       O.match(registry, {
         onNone: () => send,
         onSome: (registry) => {
@@ -135,35 +182,30 @@ export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<
             stillPressedAs() ? send : Effect.fail(notSentElsewhere())
           )
           return Effect.mapError(sent, (refused): E | NotSentElsewhere =>
-            S.is(NotSignedIn)(refused) && !stillPressedAs() ? notSentElsewhere() : refused
+            NotSignedIn.is(refused) && !stillPressedAs() ? notSentElsewhere() : refused
           )
         }
       })
+    )
   )
 
-/** Done once the page is the given member's again: a read held for them waits here, and no longer than that. */
+/**
+ * Done once the page is the given member's again: a read held for them waits here, and no longer than that.
+ *
+ * @category programs
+ */
 export const onceBackAs = ({
   key,
   registry
 }: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly key: MemberKey
-}): Effect.Effect<void> =>
-  Effect.callback<void>((resume) => {
-    if (O.contains(registry.get(memberKey), key)) return resume(Effect.void)
-    const stop = registry.subscribe(memberKey, (now) => {
-      if (!O.contains(now, key)) return
-      stop()
-      resume(Effect.void)
-    })
-    return Effect.sync(stop)
-  })
+}): Effect.Effect<void> => waitUntil({ registry, atom: memberKey, ready: O.contains(key) })
 
 /**
  * A model call as the page's member sends it, `elsewhere` being what it does when the person switched organization
  * meanwhile. A model refuses for want of a member with a typed error in its answer, never a 401, and its client's
- * middleware sees only the sending of a call, never its answer (node_modules/effect/src/rpc/RpcClient.ts,
- * `onEffectRequest`: `next` is the send to the protocol, and the answer resumes the call on its own), so it is taken
+ * middleware sees only the sending of a call, never its answer (in `onEffectRequest`, `next` is the send to the protocol, and the answer resumes the call on its own), so it is taken
  * here, where the answer is read, as `ofThisPage` takes a 401: who is signed in is asked, once, and a call sent for
  * a member waits for the answer. Still that member: it is sent once more, and refused again as it is. Somebody else
  * or nobody: `answeredFor` leaves the page and the call never ends. Sent for nobody: its refusal is the caller's.
@@ -176,42 +218,54 @@ const asPageMember =
     }) => Effect.Effect<void, EE>
   ) =>
   <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, E | EE, R> =>
-    Effect.flatMap(
-      Effect.serviceOption(AtomRegistry.AtomRegistry),
-      O.match({
-        onNone: () => call,
-        onSome: (registry) => {
-          const sentFor = registry.get(memberKey)
-          return Effect.catchIf(call, S.is(NotSignedIn), (refused) => {
-            askedOnce(registry)
-            return O.match(sentFor, {
-              onNone: () => Effect.fail(refused),
-              // After what is running now: an ask made while the registry is between two states is taken up first.
-              onSome: (key) =>
-                Effect.yieldNow.pipe(
-                  Effect.andThen(onceSignedInKnown(registry)),
-                  Effect.andThen(() =>
-                    O.contains(registry.get(memberKey), key) ? call : Effect.andThen(elsewhere({ registry, key }), call)
+    AtomRegistry.AtomRegistry.pipe(
+      Effect.serviceOption,
+      Effect.flatMap(
+        O.match({
+          onNone: () => call,
+          onSome: (registry) => {
+            const sentFor = registry.get(memberKey)
+            return Effect.catchIf(call, NotSignedIn.is, (refused) => {
+              askedOnce(registry)
+              return O.match(sentFor, {
+                onNone: () => Effect.fail(refused),
+                // After what is running now: an ask made while the registry is between two states is taken up first.
+                onSome: (key) =>
+                  Effect.yieldNow.pipe(
+                    Effect.andThen(onceSignedInKnown(registry)),
+                    Effect.andThen(() =>
+                      O.contains(registry.get(memberKey), key)
+                        ? call
+                        : Effect.andThen(elsewhere({ registry, key }), call)
+                    )
                   )
-                )
+              })
             })
-          })
-        }
-      })
+          }
+        })
+      )
     )
 
 /**
  * A model read as the page's member asks it (web-03): refused for want of a member, it is asked again as `asPageMember`
  * says; after the person's own switch of organization it waits until the page is theirs again, and is asked then.
+ *
+ * @category combinators
  */
 export const readAsPageMember = asPageMember(onceBackAs)
 
 /**
  * A model command as the page's member sends it (web-03): refused for want of a member, it is sent again as
  * `asPageMember` says; after the person's own switch of organization it is not sent, and says so (`notSentElsewhere`).
+ *
+ * @category combinators
  */
 export const sentAsPageMember = asPageMember(() => Effect.fail(notSentElsewhere()))
 
-/** Ends everything `beforeOwnSwitch` holds, all at once; done when each is. */
+/**
+ * Ends everything `beforeOwnSwitch` holds, all at once; done when each is.
+ *
+ * @category programs
+ */
 export const settledBeforeOwnSwitch = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
   Effect.forEach(registry.get(beforeOwnSwitch), (work) => work, { concurrency: "unbounded", discard: true })

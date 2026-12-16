@@ -2,7 +2,7 @@
 type: Decision
 title: "A bare Vitest run takes the budget file's worker count, else four"
 date: 2026-12-04
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Budget file, else 4"
 answer: "Budget file, else 4"
 decides: goals/check-footprint#4
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-04-check-footprint-a-bare-vitest-run-starts-four-workers"
 ---
 
 I chose the default worker count of a `vitest run` that nothing else bounds: the host budget file's

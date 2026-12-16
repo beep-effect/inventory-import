@@ -12,6 +12,9 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import * as HttpApi from "effect/http-api/HttpApi"
@@ -23,22 +26,24 @@ import * as Headers from "effect/http/Headers"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as HttpServer from "effect/http/HttpServer"
 
+import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { HeaderIdentity } from "@inventory/access-host/AccessTest"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
-import { CurrentActor } from "@inventory/kernel/Actor"
+import { ActingOperator, CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import type { MemberId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../src/internal/identity.ts"
-import { danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
+import { dana, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
 const twins = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
 const danaSignedIn = BetterAuthTest.signedIn(danaSession(sevenDayExpiry))
@@ -46,7 +51,7 @@ const danaSignedIn = BetterAuthTest.signedIn(danaSession(sevenDayExpiry))
 /** One endpoint behind `Identity`, whose handler opens a span of its own: what a real endpoint's service call is. */
 class ProbeApi extends HttpApi.make("probe").add(
   HttpApiGroup.make("probe")
-    .add(HttpApiEndpoint.get("who", "/who", { success: S.String, headers: { [actingAsHeader]: S.String } }))
+    .add(HttpApiEndpoint.get("who", "/who", { success: S.String, headers: R.singleton(actingAsHeader, S.String) }))
     .middleware(Identity)
 ) {}
 
@@ -103,7 +108,7 @@ const probeCarriesIds = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const client = yield* HttpApiTest.groups(ProbeApi, ["probe"])
   const { spans } = yield* RecordedSpans
-  const who = yield* client.probe.who({ headers: { [actingAsHeader]: "mem_dana" } })
+  const who = yield* client.probe.who({ headers: R.singleton(actingAsHeader, "mem_dana") })
   expect(who).toBe("mem_dana")
   const identity = A.filter(spans, (span) => span.name === "Identity.provide")
   const inside = A.filter(spans, (span) => span.name === "Probe.inside")
@@ -147,4 +152,63 @@ layer(
   { buildPerTest: true }
 )("who acts through the test header identity", (it) => {
   it.effect("the Identity span and its handler's span carry the member's ids and role", probeCarriesIds)
+})
+
+class ImpersonationProbeApi extends HttpApi.make("impersonation").add(
+  HttpApiGroup.make("probe")
+    .add(HttpApiEndpoint.get("impersonation", "/impersonation", { success: S.String }))
+    .middleware(Identity)
+) {}
+
+type ImpersonationProbeNeeds = Effect.Services<
+  ReturnType<
+    typeof HttpApiTest.groups<"impersonation", (typeof ImpersonationProbeApi.groups)["probe"], readonly ["probe"]>
+  >
+>
+
+const ImpersonationProbeLive = HttpApiBuilder.group(ImpersonationProbeApi, "probe", (handlers) =>
+  handlers.handle(
+    "impersonation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<string, never, never> {
+      const membership = yield* Effect.serviceOption(OperatorMembership)
+      const acting = yield* Effect.serviceOption(ActingOperator)
+      const membershipHeld = O.isSome(membership) && membership.value.held
+      const actingName = O.match(acting, { onNone: () => "none", onSome: ({ name }) => name })
+      return `${membershipHeld}:${actingName}`
+    })
+  )
+)
+
+const impersonatedServices = Layer.merge(
+  twins,
+  BetterAuthTest.signedIn(
+    AuthSession.make({
+      userId: AuthUserId.make(danaAccount.userId),
+      email: Result.getOrThrow(AuthEmail.decodeResult(danaAccount.email)),
+      activeOrganizationId: O.some(AuthOrganizationId.make(dana.organizationId)),
+      expiresAt: sevenDayExpiry,
+      impersonatorName: O.some("Casey Operator")
+    })
+  )
+)
+
+layer(
+  Layer.mergeAll(
+    ImpersonationProbeLive.pipe(Layer.provideMerge(SessionIdentityLive)),
+    SessionLookupLive,
+    HttpServer.layerServices
+  ).pipe(Layer.provide(impersonatedServices))
+)("an impersonated session through SessionIdentityLive", (it) => {
+  it.effect(
+    "provides both OperatorMembership and ActingOperator to request handlers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | StorageUnavailable | HttpClientError | S.SchemaError,
+      ImpersonationProbeNeeds
+    > {
+      const client = yield* HttpApiTest.groups(ImpersonationProbeApi, ["probe"])
+      const result = yield* client.probe.impersonation()
+      expect(result).toBe("true:Casey Operator")
+    })
+  )
 })

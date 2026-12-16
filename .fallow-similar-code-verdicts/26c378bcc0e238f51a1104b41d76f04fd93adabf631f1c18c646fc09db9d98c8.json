@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26c378bcc0e238f51a1104b41d76f04fd93adabf631f1c18c646fc09db9d98c8",
+  "review_key": "similar-code:review:v1:d221679b416c8b09fdbca999643d285e839d9e2993583a8b75349f3be5dc8e35",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "kindsTable renders the file-ending table (ending, holds, layers, copy link, laws) and lawsTable renders the laws table (name, checks, reach); both call the shared tableOf with their own columns."
+}

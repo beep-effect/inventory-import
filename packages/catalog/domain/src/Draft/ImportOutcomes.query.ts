@@ -25,11 +25,11 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { CurrentActor } from "../Actor/Actor.context.ts"
+import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
-import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { requireReader } from "../Import/ImportReader.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatches } from "./ImportBatches.projection.ts"
@@ -77,9 +77,7 @@ export const ImportOutcomesLive = ImportOutcomes.toLayer(
       { importId },
       { after, take }
     ): Effect.fn.Return<Domain.Query.Page<RowOutcome>, ImportNotFound | StorageUnavailable, CurrentActor> {
-      const actor = yield* CurrentActor
-      const life = yield* imports.get(Import.ref(importId))
-      if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
+      const actor = yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       return yield* store.outcomes({ importId, organizationId: actor.organizationId, after, take })
     })
   }),

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fc4dd9814690ad564c47dbd54a03726dee065c82320d5988254bafac18ee4b94",
+  "review_key": "similar-code:review:v1:95cdd190282ab2d8cea11f7ebe9e3102d89d89fe0ef6118984655d7fd032fe75",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nextSteps lists the person's remaining steps as findings; filesOf lists the files the generator writes. Different outputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48d073ac749171cf7943d0ea226f8ed8c2522885d422ca4874b3f2930f5e4ed6",
+  "review_key": "similar-code:review:v1:edb3b3ea375f227e24811ffd9c929777816e82a1168b8e9efa67c2b535884684",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableSortMenu lists the query's orderBy keys and hands changes to the screen; vendored DataTableSortMenuContent reads and sets a TanStack table's sorting state."
+}

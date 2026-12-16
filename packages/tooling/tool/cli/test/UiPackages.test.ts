@@ -1,7 +1,7 @@
 /**
- * Which files are UI and which are vendored (`internal/uiPackages.ts`, goals/ui-grammar step 6): a UI package is read
+ * Which files are UI and which are vendored (`uiPackages.ts`): a UI package is read
  * from what its workspace declares, so a new slice's web package is UI with no edit here, the kit and the form package
- * are told from modeling by their family, an app is UI in its `src/web/` only, and the kit's vendored folders are one
+ * are told from modeling by their family, an app is UI in its `web` source folder only, and the kit's vendored folders are one
  * list every law that leaves them out reads.
  *
  * @packageDocumentation
@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -61,7 +62,7 @@ describe("ui packages, from what the workspaces declare", () => {
     expect(of("packages/stock/domain", "context", { layer: "domain" })).toEqual(O.none())
     expect(of("packages/drivers/d1", "drivers", {})).toEqual(O.none())
     expect(of("packages/kernel", "kernel", {})).toEqual(O.none())
-    // An app by its folder: its src/web/ alone.
+    // An app by its folder: its web source folder alone.
     expect(of("apps/shop", "app", {})).toEqual(O.some("apps/shop/src/web/"))
   })
 
@@ -71,6 +72,10 @@ describe("ui packages, from what the workspaces declare", () => {
       const found = yield* inTree(
         {
           "packages/stock/web/package.json": json({ name: "@x/stock-web", beep: { family: "context", layer: "web" } }),
+          "packages/warehouse/web/package.json": json({
+            name: "@x/warehouse-web",
+            beep: { family: "context", layer: "web" }
+          }),
           "packages/stock/host/package.json": json({
             name: "@x/stock-host",
             beep: { family: "context", layer: "host" }
@@ -96,7 +101,12 @@ describe("ui packages, from what the workspaces declare", () => {
         },
         folders
       )
-      expect(found).toEqual(["apps/shop/src/web/", "packages/foundation/ui-system/kit/", "packages/stock/web/"])
+      expect(found).toEqual([
+        "apps/shop/src/web/",
+        "packages/foundation/ui-system/kit/",
+        "packages/stock/web/",
+        "packages/warehouse/web/"
+      ])
     })
   )
 
@@ -125,7 +135,8 @@ describe("the kit's vendored folders, said once", () => {
       ":!packages/foundation/ui-system/ui/src/components",
       ":!packages/foundation/ui-system/ui/src/hooks"
     ])
-    // A house-written file inside them is exempt by path with the rest (the kit's decision of 2026-11-29).
+    // A house-written file inside them is exempt by path with the rest.
+    // decision: 2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay
     expect(isVendoredUi("packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts")).toBe(true)
     expect(isVendoredUi("packages/foundation/ui-system/ui/src/PageHeader.component.tsx")).toBe(false)
   })
@@ -140,18 +151,27 @@ describe("the kit's vendored folders, said once", () => {
 
 layer(here)("the repository's UI packages", (it) => {
   it.effect(
-    "are the two slices' web packages, the client, the review kit, the kit, the form package and the app's src/web",
+    "include every context web workspace and exactly the shared UI and app folders",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const found = yield* folders
-      expect(found).toEqual([
-        "apps/inventory/src/web/",
-        "packages/access/web/",
-        "packages/catalog/web/",
-        "packages/client/",
-        "packages/foundation/ui-system/form/",
-        "packages/foundation/ui-system/ui/",
-        "packages/review/"
-      ])
+      const repo = yield* Repo
+      const workspaces = yield* repo.workspaces
+      const paths = A.map(workspaces, (workspace) => repo.relative(workspace.dir, repo.root))
+      const contextWeb = A.filter(paths, (path) => /^packages\/[^/]+\/web$/.test(path))
+      expect(contextWeb).toContain("packages/access/web")
+      expect(contextWeb).toContain("packages/catalog/web")
+      const expected = A.appendAll(
+        A.map(contextWeb, (path) => `${path}/`),
+        [
+          "apps/inventory/src/web/",
+          "packages/client/",
+          "packages/foundation/ui-system/data-table/",
+          "packages/foundation/ui-system/form/",
+          "packages/foundation/ui-system/ui/",
+          "packages/review/"
+        ]
+      )
+      expect(found).toEqual(A.sort(expected, Order.String))
     })
   )
 

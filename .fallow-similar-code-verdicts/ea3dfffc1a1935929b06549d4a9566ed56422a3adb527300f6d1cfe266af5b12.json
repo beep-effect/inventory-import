@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea3dfffc1a1935929b06549d4a9566ed56422a3adb527300f6d1cfe266af5b12",
+  "review_key": "similar-code:review:v1:5030d8ccf4fc4c57ba88eae3c15f4e782af15609f050837a682fe2f32e222d34",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAssertsFix utilsWhole asks whether the test utils module is imported whole, as a default or namespace. failuresCode importsEffectScope asks whether any import is of effect/Scope. Different modules and different tests."
+}

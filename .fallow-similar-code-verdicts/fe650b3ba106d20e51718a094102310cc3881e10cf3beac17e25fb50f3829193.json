@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fe650b3ba106d20e51718a094102310cc3881e10cf3beac17e25fb50f3829193",
+  "review_key": "similar-code:review:v1:1051d7a89f0a614129a0651213814b698eb993cb2b8242d6ceccf893b3b008d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "indexFindings checks an index.md (sections, root-index frontmatter), while documentFindings dispatches each document to index, log or type findings by its reserved name; one is a branch of the other."
+}

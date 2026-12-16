@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:648e40d08f2ed5553eac63c5e1b770e06d78ce0d19605c5fb0cb628f7c227101",
+  "review_key": "similar-code:review:v1:931ee69f474bd7dd91b8bfe933014bcc864cf605c17e7b25100fe5f3488f8f86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "OTPInputGroup (otp-input.tsx) renders <OTPInputGroupPart> with \"flex items-center\"; FieldGroup (field.tsx) renders <FieldGroupPart> with \"group/field-group @container/field-group flex w-full flex-col gap-7 ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,7 +1,9 @@
 /**
- * What the help law of `docs check` finds: every command, flag and argument of the three CLIs has a description, and
- * every command an example
- * (explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md).
+ * Describes gaps in CLI help. Commands, flags and arguments need descriptions, and each command needs an example.
+ *
+ * **Details**
+ *
+ * decision: help-is-the-source-of-the-commands-documentation
  *
  * @packageDocumentation
  */
@@ -13,9 +15,13 @@ import { HelpGap } from "@beep/cli-help/HelpTree"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What the help law finds in the CLIs' help
+ *
+ * **Details**
+ *
  * One finding of the help law: a gap in a CLI's help, or the help of every CLI whole.
  *
- * @category schemas
+ * @category models
  */
 export const HelpFinding = S.TaggedUnion({
   Lacks: {
@@ -26,24 +32,57 @@ export const HelpFinding = S.TaggedUnion({
     commands: S.Int.pipe(S.annotateKey({ description: "How many commands they hold, each root among them" }))
   }
 }).pipe($I.annotate("HelpFinding", { description: "What the help law finds in the CLIs' help" }))
-/** The decoded value of `HelpFinding`. */
 export type HelpFinding = typeof HelpFinding.Type
-/** Each case of `HelpFinding`, and the encoded values written out. */
 export declare namespace HelpFinding {
+  /**
+   * Narrows `HelpFinding` to records whose `_tag` is `"Lacks"`. Read the decoded payload from `gap`.
+   *
+   * @category models
+   */
   export type Lacks = Extract<HelpFinding, { readonly _tag: "Lacks" }>
+  /**
+   * The wire representation of the `Lacks` case of `HelpFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Lacks {
+    /**
+     * The `Lacks` case of `HelpFinding` in its serialized form, with `gap`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Lacks"
       readonly gap: HelpGap.Encoded
     }
   }
+  /**
+   * Narrows `HelpFinding` to records whose `_tag` is `"Whole"`.
+   *
+   * @category models
+   */
   export type Whole = Extract<HelpFinding, { readonly _tag: "Whole" }>
+  /**
+   * The wire representation of the `Whole` case of `HelpFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Whole {
+    /**
+     * The `Whole` case of `HelpFinding` in its serialized form, with `clis`, `commands`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Whole"
       readonly clis: number
       readonly commands: number
     }
   }
+  /**
+   * The encoded form accepted by the `HelpFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Lacks.Encoded | Whole.Encoded
 }

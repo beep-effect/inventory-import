@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2106d52a48897cf8be7cca9aa59d5ae9cdae994fdf2e7ec3e3eb3e9d8724283c",
+  "review_key": "similar-code:review:v1:ca3bd7ba2e4866b26ad395a41c71e111c9a5d6afe43d23a43bd61992b77cfa16",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode memberCalled returns a member callee's object and property name, while loopLawsCode callOf returns any unwrapped callee with its unwrapped arguments."
+}

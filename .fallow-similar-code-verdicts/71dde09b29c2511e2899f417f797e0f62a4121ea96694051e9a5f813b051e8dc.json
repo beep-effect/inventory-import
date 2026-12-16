@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:71dde09b29c2511e2899f417f797e0f62a4121ea96694051e9a5f813b051e8dc",
+  "review_key": "similar-code:review:v1:98dac5d337b88751903a68ac698fe76c0a9e2f8eaba4357f7a0faf04bf19cd42",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiHoldsCode makesFunction is true for dual, flow and any .fn or .fnUntraced call, while wordsCode callsEffectFn is true only for Effect.fn or Effect.fnUntraced with the Effect object named."
+}

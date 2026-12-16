@@ -3,6 +3,9 @@ type: Decision
 title: "a runtime file refuses a literal constant and a schema"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts
+  - packages/tooling/tool/cli/test/BlockFiles.test.ts
 ---
 
 [A module's runtime file holds free-named registry functions](2026-11-30-a-modules-runtime-file-holds-free-named-registry-functions.md)

@@ -5,11 +5,13 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 import { UploadKey } from "../values/UploadKey.id.ts"
@@ -17,19 +19,34 @@ import { maxStagedRows } from "./Staged.read.ts"
 import { StagedRow } from "./values/StagedRow.value.ts"
 import { UploadHead } from "./values/UploadHead.value.ts"
 
-/** Rows in one piece of an upload, and in one stored chunk of an import: the two are the same chunks. */
+/**
+ * Rows in one piece of an upload, and in one stored chunk of an import: the two are the same chunks.
+ *
+ * @category constants
+ */
 export const chunkRows = 500
 
-/** The two things cancelling an upload can come to. */
+/**
+ * An unfinished upload was deleted, or there was none (it had finished, or was already gone)
+ *
+ * **Details**
+ *
+ * The two things cancelling an upload can come to.
+ *
+ * @category models
+ */
 export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).pipe(
   $I.annotate("UploadDiscardKind", {
     description: "An unfinished upload was deleted, or there was none (it had finished, or was already gone)"
   })
 )
-/** The decoded value of `UploadDiscardKind`. */
 export type UploadDiscardKind = typeof UploadDiscardKind.Type
-/** `UploadDiscardKind` on the wire. */
 export declare namespace UploadDiscardKind {
+  /**
+   * `UploadDiscardKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Discarded" | "NothingToDiscard"
 }
 
@@ -49,19 +66,34 @@ class NothingToDiscard extends S.Opaque<NothingToDiscard, { readonly brand: uniq
   )
 ) {}
 
-/** What cancelling an upload came to. */
+/**
+ * Whether an unfinished upload was deleted
+ *
+ * **Details**
+ *
+ * What cancelling an upload came to.
+ *
+ * @category models
+ */
 export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(UploadDiscarded, NothingToDiscard)).pipe(
   $I.annotate("UploadDiscard", { description: "Whether an unfinished upload was deleted" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `UploadDiscard`. */
 export type UploadDiscard = typeof UploadDiscard.Type
-/** `UploadDiscard` on the wire. */
 export declare namespace UploadDiscard {
+  /**
+   * `UploadDiscard` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly kind: "Discarded" } | { readonly kind: "NothingToDiscard" }
 }
 
-/** What cancelling an upload came to, from whether one was deleted. */
+/**
+ * What cancelling an upload came to, from whether one was deleted.
+ *
+ * @category constructors
+ */
 export const uploadDiscard = (deleted: boolean): UploadDiscard =>
   deleted ? UploadDiscarded.make({}) : NothingToDiscard.make({})
 
@@ -100,20 +132,29 @@ class UploadStartWire extends S.Opaque<UploadStartWire, { readonly brand: unique
         description: "The upload description and piece counts sent to start staging a file."
       })
     )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 // A start as plain values, not the wire class: what `UploadStart` decodes to, so a screen builds one as it is.
 type UploadStartShape = S.Struct.Type<typeof UploadStartWire.fields>
-
-const isStartWire: (input: unknown) => input is UploadStartShape = S.is(UploadStartWire)
 
 /**
  * True when the pieces can carry the rows: each piece one row at least and `chunkRows` at most.
  *
- * @example piecesCarry({ rowCount: 1200, chunkCount: 3 }) // true: pieces of 500, 500 and 200 rows
- * @example piecesCarry({ rowCount: 2, chunkCount: 3 }) // false: a piece would be empty
+ * **Example** (Checking that the upload can fill every chunk)
+ *
+ * ```ts
+ * import { piecesCarry } from "@inventory/catalog-contract/Staging/Upload.payload"
+ *
+ * piecesCarry({ rowCount: 1200, chunkCount: 3 }) // => true
+ * piecesCarry({ rowCount: 2, chunkCount: 3 }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const piecesCarry = (start: { readonly rowCount: number; readonly chunkCount: number }): boolean =>
-  start.chunkCount <= start.rowCount && start.chunkCount >= Math.ceil(start.rowCount / chunkRows)
+  !Number.isNaN(start.rowCount) &&
+  Num.between(start.chunkCount, { minimum: Math.ceil(start.rowCount / chunkRows), maximum: start.rowCount })
 
 // What a generated start is drawn from: the rows, and how many a piece carries. The pieces are then counted, so every
 // start generated is one whose pieces carry its rows.
@@ -131,7 +172,7 @@ class UploadStartSource extends S.Opaque<UploadStartSource, { readonly brand: un
 ) {}
 
 // The wire's own check already holds that the pieces carry the rows: the declaration is here for what it generates.
-const PiecedStart = S.declare(isStartWire).pipe(
+const PiecedStart = S.declare<UploadStartShape>(UploadStartWire.is).pipe(
   $I.annotate("PiecedStart", {
     description: "A start whose pieces can carry its rows",
     expected: `a start whose pieces each carry one row at least and ${chunkRows} at most`,
@@ -149,19 +190,35 @@ const PiecedStart = S.declare(isStartWire).pipe(
 )
 
 /**
+ * The start of an upload: the file without its rows, and how many rows will follow in how many pieces
+ *
+ * **Details**
+ *
  * The start of an upload: the file without its rows, and how many rows will follow in how many pieces. A start whose
  * pieces cannot carry its rows (an empty piece, or one over `chunkRows`) is refused before anything is stored.
+ *
+ *
+ *
+ * @category models
  */
 export const UploadStart = UploadStartWire.pipe(
   S.decodeTo(PiecedStart),
   $I.annotate("UploadStart", {
     description: "The start of an upload: the file without its rows, and how many rows will follow in how many pieces"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
-/** The decoded value of `UploadStart`: the start of an upload. */
 export type UploadStart = typeof UploadStart.Type
-/** `UploadStart` on the wire. */
 export declare namespace UploadStart {
+  /**
+   * `UploadStart` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly head: UploadHead.Encoded
@@ -171,8 +228,14 @@ export declare namespace UploadStart {
 }
 
 /**
+ * One piece of an upload's rows, in file order
+ *
+ * **Details**
+ *
  * One piece of an upload's rows, in file order. `seq` is its place; sending the same piece again stores nothing new,
  * so a piece whose answer was lost on the network can simply be sent again.
+ *
+ * @category models
  */
 export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -184,9 +247,15 @@ export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique 
       .check(S.isMinLength(1), S.isMaxLength(chunkRows))
       .annotateKey({ description: `The piece's rows, in file order: 1 to ${chunkRows}` })
   }).pipe($I.annotate("UploadChunk", { description: "One piece of an upload's rows, in file order" }))
-) {}
-/** `UploadChunk` on the wire. */
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace UploadChunk {
+  /**
+   * `UploadChunk` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly seq: number
     readonly rows: ReadonlyArray<StagedRow.Encoded>

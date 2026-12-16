@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28751010cd784c64fb7a3cf7d9f588e59eef0b1bb4f8c6199b8d9fdd5e51df53",
+  "review_key": "similar-code:review:v1:d62e6174b0460c7bb90934b73c397c1ad0dd4636f987790f37405ed62b573c81",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "oneDecimal in AlchemyPin.rules rounds a number to one decimal half-to-even through exact digits; generalDigits in xlsx numberFormat renders Excel's General format by magnitude. Only digit-string handling is alike."
+}

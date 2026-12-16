@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36a6105d6de6a143ed36ae390402dcd6378f30daf45c795d00e9e188128caeda",
+  "review_key": "similar-code:review:v1:67dfd655dc4eb9e0dac2a28888af1b24e1b0f2dc2361e0c1e2b35bd1c396ae8e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "queriedCommitOf derives the type, scope and classes for one commit; rollupOf combines classes and advances across commits."
+}

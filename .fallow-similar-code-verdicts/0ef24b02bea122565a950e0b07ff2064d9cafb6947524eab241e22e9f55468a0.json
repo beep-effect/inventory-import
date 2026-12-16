@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ef24b02bea122565a950e0b07ff2064d9cafb6947524eab241e22e9f55468a0",
+  "review_key": "similar-code:review:v1:626d4eb61b3770ebd787c9ce069c184fa2e30d8ab9f29c6bc832c231d3e8ef58",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The SPDX helper registers a test for a source expression. The JSONL helper returns an Effect for its caller to run."
+}

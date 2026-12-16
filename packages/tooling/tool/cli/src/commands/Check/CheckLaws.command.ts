@@ -1,7 +1,6 @@
 /**
- * `bun run beep check laws`: every root law of `bun run check` and no package task, through the same runner. It is
- * what a change to documents only runs (goals/change-classification: "every root law, no package task"). And
- * `bun run beep check run --tier <tier>`, the three tiers of the check, each a tier's package tasks and every root law.
+ * Runs repository laws through the shared check runner. A documentation-only change uses `beep check laws`.
+ * A tier run adds that tier's package tasks to the repository laws.
  *
  * @packageDocumentation
  */
@@ -15,40 +14,58 @@ import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
-import { decodeJsonc } from "../../Text.schema.ts"
-import { isDocLedgerTask, lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import type { Repo } from "../../Repo.service.ts"
+import { isDocLedgerTask, lawPackage, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import { turboFiles } from "../../Turbo.task.ts"
+import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
-import { checkRun, checkRunIn } from "./CheckRunner.task.ts"
+import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
-import { tierTasks } from "./CheckTier.schema.ts"
+import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
+import type { PartitionId } from "./CiPartition.schema.ts"
+import { partitions } from "./CiPartitions.data.ts"
+import { lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
 import { HostBudget } from "./HostBudget.service.ts"
+import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
- * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test` and `test:slow` extend
- * the root's and are not laws). The one list of laws, read where it is written, which every tier of the check runs
- * (goals/merge-conflicts, step 5; goals/root-scripts, step 1).
+ * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test`, `test:second` and
+ * `test:slow` extend the root's and are not laws). Each check tier uses this same list.
+ *
+ * @category programs
  */
 export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
-  const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<TurboFile, RepoError> {
-    const text = yield* repo.text(repo.join(repo.root, file))
-    return yield* decodeJsonc(TurboFile)(file, text)
-  })
-  const root = yield* read("turbo.json")
-  const ownFile = `${lawPackageDir}/turbo.json`
-  // A repository built by a test may have no such file: it then has no law of the package.
-  const ownThere = yield* repo.exists(repo.join(repo.root, ownFile))
-  const ownTasks = ownThere ? R.keys((yield* read(ownFile)).tasks) : A.empty<string>()
+  const { root, own } = yield* turboFiles(TurboFile)
+  const ownTasks = O.match(own, { onNone: A.empty<string>, onSome: (file) => R.keys(file.tasks) })
   const atRoot = A.filter(R.keys(root.tasks), (key) => O.isSome(rootTaskOf(key)))
   const inPackage = A.map(lawsOf({ root: R.keys(root.tasks), own: ownTasks }), (task) => `${lawPackage}#${task}`)
   return [...atRoot, ...inPackage]
+})
+
+/**
+ * What turbo runs for the laws: every law of `rootLaws`, but the laws that compare their ledger with main, which run
+ * together in the one task `ledger-laws:check` (`ledgerLaws`). Each of them
+ * is still a law of `rootLaws` and a task of its own, run by hand by its name.
+ *
+ * @category programs
+ */
+export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
+  const laws = yield* rootLaws()
+  const together = A.map(LedgerLaw.literals, (law) => `${lawPackage}#${ledgerLawTask(law)}`)
+  // A repository built by a test may declare no such task: its ledger laws then run each in a task of its own.
+  return A.contains(laws, `${lawPackage}#ledger-laws:check`)
+    ? A.filter(laws, (law) => !A.contains(together, law))
+    : laws
 })
 
 /**
@@ -56,37 +73,80 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
  * Turbo starts the laws it is given in an order of its own, so `promises:check` started 11 to 55 s in and ended the
  * job alone: `check laws` runs these in a turbo run of their own, beside the rest. A name that is no longer a law is
  * passed over.
+ *
+ * @category constants
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
-  `${lawPackage}#dual:check` // 105 to 164 s
+  `${lawPackage}#ledger-laws:check`, // the 23 ledger laws, one after another
+  `${lawPackage}#dual:check` // 105 to 164 s inside ledger-laws:check before it became a task of its own
 ]
 
 /**
- * Runs the root laws alone; the words after `--` go to each turbo run. The longest laws (`longestLaws`) start at once
- * in a run of their own, beside one of the rest, so the longest no longer starts last; the job fails if either does.
- * It is one check run among the host's: it joins the host once, and its two turbo runs split its part of the widths.
+ * The laws the partitions given run, by the partition table (`lawsHeldBy`), each once, in the order turbo is given
+ * them; every law where none is given. A partition that runs no laws is refused in words.
+ *
+ * @category programs
+ */
+export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
+  readonly laws: ReadonlyArray<string>
+  readonly parts: ReadonlyArray<PartitionId>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+  if (!A.isReadonlyArrayNonEmpty(input.parts)) return input.laws
+  const heldByPart = Effect.fnUntraced(function* (
+    part: PartitionId
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+    const found = partitionOf({ table: partitions, partition: part }).pipe(
+      O.map((partition) => lawsHeldBy({ table: partitions, laws: input.laws, partition })),
+      O.filter(A.isReadonlyArrayNonEmpty)
+    )
+    if (O.isNone(found))
+      return yield* RepoError.make({
+        path: part,
+        message: "The partition table gives this partition no laws to run; name a partition of the root laws"
+      })
+    return found.value
+  })
+  const held = yield* Effect.forEach(input.parts, heldByPart, { concurrency: 1 })
+  return A.filter(input.laws, (law) => A.some(held, (one) => A.contains(one, law)))
+})
+
+/**
+ * Runs the root laws alone; the words after `--` go to each turbo run. With partitions given (`--part`), only the laws
+ * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
+ * (`longestLaws`) start at once in a run of their own, beside one of the rest, so the longest no longer starts last;
+ * the job fails if either does. It is one check run among the host's: it waits for memory once (`memoryGate`), joins
+ * the host once, and its two turbo runs split its part of the widths.
+ *
+ * @category programs
  */
 export const checkLaws = Effect.fn("Check.laws")(function* ({
   args,
-  shard
+  shard,
+  parts
 }: {
   readonly args: ReadonlyArray<string>
   readonly shard: "all" | "root" | "documentation"
+  readonly parts: ReadonlyArray<PartitionId>
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  const all = yield* rootLaws()
+  const every = yield* lawTasks()
+  const all = yield* lawsOfParts({ laws: every, parts })
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
   const first = A.filter(laws, (law) => A.contains(longestLaws, law))
   const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))
   const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
-  const run = yield* (yield* HostBudget).joined
+  const budget = yield* HostBudget
+  const readings = yield* budget.readings
+  const memory = yield* memoryGate(readings)
+  const run = yield* budget.joined
   const ended = yield* Effect.forEach(
     runs,
-    (group) => Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length })),
+    (group) =>
+      Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length, memory })),
     { concurrency: "unbounded" }
   )
   yield* Effect.forEach(ended, (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
@@ -95,6 +155,8 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
 /**
  * Runs one tier of the check: its package tasks (`tierTasks`) and every root law, through the same runner; the words
  * after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`).
+ *
+ * @category programs
  */
 export const checkTier = Effect.fn("Check.tier")(function* (input: {
   readonly tier: CheckTier
@@ -102,8 +164,8 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  const laws = yield* rootLaws()
-  yield* checkRun(["turbo", "run", ...tierTasks(input.tier), ...laws, ...input.args])
+  const laws = yield* lawTasks()
+  yield* checkRun(["turbo", "run", ...CheckTierSchema.tierTasks(input.tier), ...laws, ...input.args])
 })

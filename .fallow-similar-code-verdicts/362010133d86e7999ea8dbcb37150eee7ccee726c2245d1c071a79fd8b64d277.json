@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:362010133d86e7999ea8dbcb37150eee7ccee726c2245d1c071a79fd8b64d277",
+  "review_key": "similar-code:review:v1:45e1fe5ecab5b5b5490d01b8b8558b27620b5ecc173a5c0864f84a4486fbcb6a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "traceText renders trace and span ids as text; traceOf returns them as log fields. Different outputs."
+}

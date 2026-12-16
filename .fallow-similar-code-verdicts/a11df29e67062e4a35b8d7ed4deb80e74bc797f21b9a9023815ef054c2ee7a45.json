@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a11df29e67062e4a35b8d7ed4deb80e74bc797f21b9a9023815ef054c2ee7a45",
+  "review_key": "similar-code:review:v1:9a91e5b5438a20bf751a127667d0df83e3fba1b93da1754479605d7c40f3b6b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "orDieCode readOrDie collects lines of orDie calls over a flat node list; promiseCode readPromises walks with parent context (within) and classifies each promise use against imported names into PromiseAt records. Both already share lawReadOf for the parsing frame."
+}

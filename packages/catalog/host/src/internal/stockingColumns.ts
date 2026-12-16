@@ -12,7 +12,11 @@ import { Stocking, discontinuedOn, isActive, stockingOf } from "@inventory/catal
 
 import { $I } from "./identity.ts"
 
-/** The columns that store a stocking value. */
+/**
+ * The columns that store a stocking value.
+ *
+ * @category constants
+ */
 export const stockingColumns = {
   isActive: S.BooleanFromBit.pipe(
     $I.annotate("IsActive", { description: "Whether an item is active, as a stored bit." })
@@ -22,7 +26,11 @@ export const stockingColumns = {
   )
 }
 
-/** The values both item writes give to the stocking columns. */
+/**
+ * The values both item writes give to the stocking columns.
+ *
+ * @category converting
+ */
 export const stockingToColumns = (stocking: Stocking) => ({
   isActive: isActive(stocking),
   discontinuedOn: discontinuedOn(stocking)
@@ -38,6 +46,11 @@ class StockingColumnValues extends S.Opaque<StockingColumnValues, { readonly bra
   )
 ) {}
 
+/**
+ * The stocking flag and date read as one stocking value
+ *
+ * @category models
+ */
 export const StockingColumns = StockingColumnValues.pipe(
   S.decodeTo(
     S.toType(Stocking),
@@ -49,11 +62,14 @@ export const StockingColumns = StockingColumnValues.pipe(
   $I.annotate("StockingColumns", { description: "The stocking flag and date read as one stocking value" })
 )
 
-/** The decoded value of `StockingColumns`. */
 export type StockingColumns = typeof StockingColumns.Type
 
-/** `StockingColumns` as the table stores it. */
 export declare namespace StockingColumns {
+  /**
+   * The database row's stocking fields before decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly isActive: 0 | 1
     readonly discontinuedOn: string | null

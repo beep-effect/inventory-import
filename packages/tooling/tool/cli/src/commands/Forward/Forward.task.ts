@@ -25,8 +25,12 @@ type ForwardCall = { readonly cli: Forwarded; readonly args: ReadonlyArray<strin
  * Hands `args` to the CLI `cli` names and waits for it: 0 ends well, any other code fails with `ForwardFailed`, which
  * prints nothing more.
  *
- * @example forward({ cli: "app", args: ["db", "reset"] }) // runs `bun cli/src/bin.main.ts db reset` in apps/inventory
- * @category commands
+ * **Details**
+ *
+ * Forwarding to `map` runs its entry from the repository root. Every other CLI runs in its own folder: forwarding
+ * `db reset` runs those arguments through the inventory app’s CLI in its workspace.
+ *
+ * @category programs
  */
 export const forward = Effect.fn("Forward.run")(function* ({
   cli,
@@ -49,7 +53,7 @@ export const forward = Effect.fn("Forward.run")(function* ({
   const handle = yield* spawner
     .spawn(
       ChildProcess.make("bun", [entry, ...args], {
-        cwd: folder,
+        cwd: cli === "map" ? repo.root : folder,
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",

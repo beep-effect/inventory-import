@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77138d6d0183432f0a6ffa63ff91cfd0efd1eb9c5e144b67b68d1ba2b5523bfa",
+  "review_key": "similar-code:review:v1:cbc04e4e1ec138364dd434a3d23cefd8c1439dedce596affada0ee7e2edc1868",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Tabs and TabsPanel are two parts of tabs.tsx: Tabs renders <TabsPart> with \"group/tabs flex gap-2 data-[orientation=horizontal]:flex-col\"; TabsPanel renders <TabsPanelPart> with \"flex-1 outline-none\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:81b4c9ddb12deab3a8238ef274326a5651eed1e649fe314d3d11b1185c172f60",
+  "review_key": "similar-code:review:v1:d55ebdde819d1694c1acedc7e0f7935ef61357fa225b80cccdf57027c3e3e2b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PaginationLast and PaginationNext are two parts of pagination.tsx: PaginationLast renders <PaginationLastPart>; PaginationNext renders <PaginationNextPart> with \"hidden sm:block\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

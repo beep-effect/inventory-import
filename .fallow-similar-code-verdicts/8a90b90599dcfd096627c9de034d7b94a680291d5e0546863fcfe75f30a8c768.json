@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a90b90599dcfd096627c9de034d7b94a680291d5e0546863fcfe75f30a8c768",
+  "review_key": "similar-code:review:v1:cacc982a7b1efd78debbf1147ebb3fb9049d150f9d5c4eeb00c09b08bf998f67",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "composeEmpty composes a synthetic childless Document CST leaf to cover empty-document paths, while direct parses real text into CST and composes its first document, falling back to composeFirstDocument when the text has no CST."
+}

@@ -6,14 +6,23 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
 
 import { $I } from "../internal/identity.ts"
 
-/** Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound. */
+/**
+ * Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound.
+ *
+ * @category constants
+ */
 export const lastColumnIndex = MAX_COLUMN
 
-/** A column of the file: its position, Excel's letter and the heading as shown. */
+/**
+ * A column of the file: its position, Excel's letter and the heading as shown
+ *
+ * @category models
+ */
 export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     index: S.Int.check(S.isBetween({ minimum: 0, maximum: lastColumnIndex })).annotateKey({
@@ -33,10 +42,21 @@ export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: uniqu
       description: "A column of the file: its position, Excel's letter and the heading as shown"
     })
   )
-) {}
+) {
+  static readonly isLabel = S.is(this.fields.label)
 
-/** The encoded value of `StagedColumn`, written out. */
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({ is: S.is(schema) }))
+  )
+}
+
 export declare namespace StagedColumn {
+  /**
+   * The encoded value of `StagedColumn`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly letter: string

@@ -1,7 +1,7 @@
 /**
  * `parity record csv` and `parity record xlsx`: the readers' snapshots recorded again with the current reader, for an
  * intentional change of what a reader gives. Review the diff against the historical reader's snapshots before
- * committing it (packages/catalog/web/test/Reading/csvDifferential.test.ts and xlsxParity.test.ts compare them).
+ * committing it. The CSV differential and workbook parity tests check the reader against those snapshots.
  *
  * The corpus modules read their files through a function they are given (`readFileSync` in the old scripts, vite's
  * inline data in the tests), so every file of the fixture folders is read first, and that function only looks it up.
@@ -18,8 +18,9 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { csvCorpus } from "@inventory/catalog-web/CsvCorpus"
@@ -31,7 +32,6 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 
 /** A snapshot as it is written: the table the reader gave, or the problem it found. */
-const Snapshot = S.fromJsonString(S.Unknown)
 
 /** catalog-web's fixture folder: beside its exported corpus module, as that module finds its own files. */
 const fixtures = Effect.gen(function* () {
@@ -80,17 +80,17 @@ const filesIn = Effect.fn("parity.filesIn")(
     )
     return HashMap.fromIterable(A.flatten(read))
   },
-  (effect, folder) =>
-    Effect.mapError(effect, (cause) =>
-      CommandFailed.make({ file: folder, message: `${folder} could not be read: ${cause.message}` })
-    )
+  (effect, folder) => CommandFailed.mapReadError(effect, folder)
 )
 
 /** The bytes a corpus asks for, by its key: none for a key that is not a file, which the reader then refuses. */
 const lookup =
   (files: HashMap.HashMap<string, Uint8Array>) =>
   (key: string): Uint8Array =>
-    O.getOrElse(HashMap.get(files, key), () => new Uint8Array())
+    files.pipe(
+      HashMap.get(key),
+      O.getOrElse(() => new Uint8Array())
+    )
 
 /** A reader's result as its snapshot's text, and the snapshot written with a line break at its end. */
 const written = Effect.fn("parity.written")(function* <E>(input: {
@@ -98,20 +98,16 @@ const written = Effect.fn("parity.written")(function* <E>(input: {
   readonly file: string
 }): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const failed = (cause: { readonly message: string }) =>
-    CommandFailed.make({ file: input.file, message: `${input.file} could not be written: ${cause.message}` })
   const wire = yield* Result.match(input.result, {
     onSuccess: (table) =>
-      S.encodeEffect(SpreadsheetTable)(table).pipe(
-        Effect.mapBoth({
-          onSuccess: (encoded): { readonly table: unknown } | { readonly problem: E } => ({ table: encoded }),
-          onFailure: failed
-        })
+      SpreadsheetTable.encodeEffect(table).pipe(
+        Effect.map((encoded): { readonly table: unknown } | { readonly problem: E } => ({ table: encoded })),
+        CommandFailed.mapWriteError(input.file)
       ),
     onFailure: (problem) => Effect.succeed({ problem })
   })
-  const text = yield* S.encodeEffect(Snapshot)(wire).pipe(Effect.mapError(failed))
-  yield* fs.writeFileString(input.file, `${text}\n`).pipe(Effect.mapError(failed))
+  const text = yield* UnknownValue.FromJson.encodeEffect(wire).pipe(CommandFailed.mapWriteError(input.file))
+  yield* fs.writeFileString(input.file, `${text}\n`).pipe(CommandFailed.mapWriteError(input.file))
 })
 
 /**
@@ -158,20 +154,23 @@ export const recordXlsx = Effect.fn("parity.recordXlsx")(function* (): Effect.fn
   const path = yield* Path.Path
   const folder = yield* fixtures
   const files = yield* filesIn(path.join(folder, "spreadsheet"))
-  yield* Effect.forEach(
-    xlsxParityCases(files.pipe(lookup)),
-    Effect.fnUntraced(function* (item): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
-      const bytes = yield* item.bytes
-      const result = yield* readXlsx({
-        onProgress: () => {},
-        fileName: item.name,
-        bytes,
-        sheet: item.sheet,
-        notes: []
-      }).pipe(Effect.result)
-      yield* written({ result, file: path.join(folder, "xlsx-expected", `${item.name}.json`) })
-    }),
-    { concurrency: 1, discard: true }
+  yield* files.pipe(
+    lookup,
+    xlsxParityCases,
+    Effect.forEach(
+      Effect.fnUntraced(function* (item): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
+        const bytes = yield* item.bytes
+        const result = yield* readXlsx({
+          onProgress: () => {},
+          fileName: item.name,
+          bytes,
+          sheet: item.sheet,
+          notes: []
+        }).pipe(Effect.result)
+        yield* written({ result, file: path.join(folder, "xlsx-expected", `${item.name}.json`) })
+      }),
+      { concurrency: 1, discard: true }
+    )
   )
 })
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:611798961370aa060860ccefabd7bc57ffbd586fcf1ccbb2b274f79b810f9cfa",
+  "review_key": "similar-code:review:v1:4297ca1ef2a296545491072a7471439d84b0bf87ec340ce34c9bd4514ad529d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entropy in Redaction computes Shannon entropy over character counts; counted in Sync.test only returns the per-character count record the test compares."
+}

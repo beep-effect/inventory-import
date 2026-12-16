@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c986c91c724c6a5b631a1deef7383132d681600df4ef61c9e7ca9671fbf84769",
+  "review_key": "similar-code:review:v1:7cf392354e95b1c1eced044e1f12b4c7bad60ef13aad35bf4b36c378ee0266d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onIdentity asks for a member of $I; callsLength asks for Array.length or String.length. Different questions."
+}

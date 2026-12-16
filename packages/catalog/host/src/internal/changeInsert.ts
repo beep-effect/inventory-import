@@ -10,6 +10,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import {
   Change,
@@ -36,6 +37,11 @@ const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
     description: "Who settled a cell change"
   })
 )
+/**
+ * The field codecs shared by current and historical change records.
+ *
+ * @category constants
+ */
 export const storedChange = {
   field: Field,
   from: S.String.pipe($I.annotate("From", { description: "The item field's value before the stored change." })),
@@ -54,7 +60,11 @@ export const storedChange = {
 }
 
 // Older builds stored plain basis text under both English and PascalCase actions.
-/** Columns for a change whose basis records a case. */
+/**
+ * Columns for a change whose basis records a case.
+ *
+ * @category constants
+ */
 export const currentChange = {
   ...storedChange,
   basisFormat: storedFormat.current,
@@ -65,7 +75,11 @@ export const currentChange = {
     $I.annotate("ChangeBasis", { description: "The evidence recorded for a change in the current format." })
   )
 }
-/** Columns for a historical change whose basis preserves the original wording. */
+/**
+ * Columns for a historical change whose basis preserves the original wording.
+ *
+ * @category constants
+ */
 export const previousChange = { ...storedChange, basisFormat: storedFormat.earlier }
 
 // Whether the row creates its item or replaces the stored one: a replace's change is recorded without looking for a
@@ -85,6 +99,11 @@ const changeInsertFields = {
   decidedByName: S.OptionFromNullOr(S.String)
 }
 
+/**
+ * One value a confirm writes that differs from the file
+ *
+ * @category models
+ */
 export const ChangeInsert = S.Union([
   S.Struct({ ...currentChange, ...changeInsertFields }),
   S.Struct({ ...previousChange, ...changeInsertFields })
@@ -100,11 +119,20 @@ export const ChangeInsert = S.Union([
       encode: ({ change, ...row }) => ({ ...changeToStored(change), ...row, basisFormat: "Case" as const })
     })
   ),
-  $I.annotate("ChangeInsert", { description: "One value a confirm writes that differs from the file" })
+  $I.annotate("ChangeInsert", { description: "One value a confirm writes that differs from the file" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type ChangeInsert = typeof ChangeInsert.Type
 
-/** The changed values of a planned row that writes an item, each made with its checks. */
+/**
+ * The changed values of a planned row that writes an item, each made with its checks.
+ *
+ * @category converting
+ */
 export const plannedChanges = (
   row: Extract<PlannedRow, { readonly status: "Ready" | "Update" }>
 ): ReadonlyArray<ChangeInsert> =>
@@ -142,5 +170,10 @@ export declare namespace ChangeInsert {
     readonly how: ChangeHow | ChangeHowWords
     readonly basisFormat?: null
   }
+  /**
+   * The columns bound for a current change or a change from the recorded history.
+   *
+   * @category models
+   */
   export type Encoded = Recorded | Historical
 }

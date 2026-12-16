@@ -15,8 +15,10 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { hasGitHook } from "../../internal/gitHooks.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
 import { preflight } from "../Ci/PrePush.task.ts"
+import type { PrePushLeases } from "../Ci/PrePushLeases.service.ts"
 import { GitHub } from "./GitHub.service.ts"
 import { MergeGitHub } from "./MergeGitHub.service.ts"
 import type { PrOutcome } from "./Pr.task.ts"
@@ -50,6 +52,32 @@ const requireDraft = Effect.fn("Pr.requireDraft")(function* (
       message: "This command requires an open draft targeting main."
     })
   return pull
+})
+
+/** Branches that cannot be published as feature drafts. */
+const reservedBranch = (branch: string): boolean =>
+  branch === "main" || branch === "reference" || Str.startsWith("release/")(branch)
+
+/** Checks the push result and requires its publication hook receipt. */
+const verifyPushReceipt = Effect.fn("Pr.verifyPushReceipt")(function* ({
+  pushed,
+  receipt,
+  destination
+}: {
+  readonly pushed: { readonly stdout: string; readonly stderr: string; readonly code: number }
+  readonly receipt: string
+  readonly destination: string
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  if (Str.isNonEmpty(pushed.stdout)) yield* Console.log(pushed.stdout)
+  if (Str.isNonEmpty(pushed.stderr)) yield* Console.error(pushed.stderr)
+  if (pushed.code !== 0)
+    return yield* RepoError.make({ path: destination, message: `Draft push exited ${pushed.code}.` })
+  if (!(yield* repo.exists(receipt)))
+    return yield* RepoError.make({
+      path: destination,
+      message: "No hook receipt was produced. No pull request was created or updated."
+    })
 })
 
 /**
@@ -88,13 +116,12 @@ export const publishDraft = Effect.fn("Pr.publishDraft")(function* (request: {
     ]
   })
   const branch = yield* report({ command: "git", args: ["symbolic-ref", "--short", "HEAD"] })
-  if (branch === "main" || branch === "reference" || Str.startsWith("release/")(branch))
+  if (reservedBranch(branch))
     return yield* RepoError.make({ path: branch, message: "Draft publication requires a feature branch." })
   const existing = yield* github.openFor(branch)
   if (O.isSome(existing)) yield* requireDraft(existing.value.number)
   const head = yield* report({ command: "git", args: ["rev-parse", "--verify", "HEAD"] })
-  const hook = yield* report({ command: "git", args: ["hook", "list", "pre-push"] })
-  if (!Str.isNonEmpty(hook))
+  if (!(yield* hasGitHook("pre-push")))
     return yield* RepoError.make({ path: "pre-push", message: "Install the publication hook with bun install first." })
   const body = yield* repo.text(repo.resolve(request.bodyFile))
   return yield* Effect.scoped(
@@ -110,15 +137,7 @@ export const publishDraft = Effect.fn("Pr.publishDraft")(function* (request: {
           LEFTHOOK: "1"
         }
       })
-      if (Str.isNonEmpty(pushed.stdout)) yield* Console.log(pushed.stdout)
-      if (Str.isNonEmpty(pushed.stderr)) yield* Console.error(pushed.stderr)
-      if (pushed.code !== 0)
-        return yield* RepoError.make({ path: destination, message: `Draft push exited ${pushed.code}.` })
-      if (!(yield* repo.exists(receipt)))
-        return yield* RepoError.make({
-          path: destination,
-          message: "No hook receipt was produced. No pull request was created or updated."
-        })
+      yield* verifyPushReceipt({ pushed, receipt, destination })
       const current = yield* report({ command: "git", args: ["rev-parse", "--verify", "HEAD"] })
       if (current !== head)
         return yield* RepoError.make({
@@ -162,14 +181,20 @@ export const readyAfterPreflight = Effect.fn("Pr.readyAfterPreflight")(function*
 ): Effect.fn.Return<
   string,
   RepoError | Config.ConfigError | PlatformError.PlatformError,
-  Repo | MergeGitHub | Path.Path | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner | HostBudget
+  | Repo
+  | MergeGitHub
+  | Path.Path
+  | FileSystem.FileSystem
+  | ChildProcessSpawner.ChildProcessSpawner
+  | HostBudget
+  | PrePushLeases
 > {
   const draft = yield* requireDraft(number)
   yield* report({
     command: "git",
     args: ["fetch", "--no-tags", "--no-write-fetch-head", "origin", `refs/pull/${number}/head`]
   })
-  yield* preflight({ ref: draft.head, remote: "origin" })
+  yield* preflight({ ref: draft.head, remote: "origin", stage: "reached" })
   const current = yield* requireDraft(number)
   if (current.head !== draft.head)
     return yield* RepoError.make({

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1a93f8afab1c685e6088f4c4f346fe29595c93aef160bb15e206e09c123a5dd",
+  "review_key": "similar-code:review:v1:0931d8022c1afc980dbd285327f824ad789205f342cc30a37328228130367215",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardTrigger and HoverCard are two parts of hover-card.tsx: HoverCardTrigger renders <HoverCardTriggerPart>; HoverCard renders <HoverCardPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

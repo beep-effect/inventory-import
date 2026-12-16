@@ -32,7 +32,7 @@ const checkout = Path.resolve(import.meta.dirname, "../../../../..")
  * // => "could not read ./data.csv"
  * ```
  *
- * @category rendering
+ * @category formatting
  */
 export const diagnosticPath = ({
   text,
@@ -51,16 +51,16 @@ export const diagnosticPath = ({
   if (
     P.isString(file) &&
     Path.isAbsolute(file) &&
-    !A.some(R.keys(prefixes), (dir) => file === dir || Str.startsWith(file, dir + Path.sep))
+    !R.some(prefixes, (_, dir) => file === dir || Str.startsWith(file, dir + Path.sep))
   ) {
-    prefixes[file] = Path.relative(from, file)
+    R.assignProperty(prefixes, file, Path.relative(from, file))
   }
   const alternatives = A.sort(
     A.filter(R.keys(prefixes), (part) => part.length > 1),
     longestFirst
   )
   const pattern = new RegExp(
-    /(^|[\s'"`(=,:\[]|file:\/\/)/.source +
+    /(^|[\s'"`(=,:[]|file:\/\/)/.source +
       "(" +
       A.join(A.map(alternatives, Regex.escape), "|") +
       ")" +

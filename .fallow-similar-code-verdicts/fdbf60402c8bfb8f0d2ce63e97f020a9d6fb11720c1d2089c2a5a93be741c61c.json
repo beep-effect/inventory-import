@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdbf60402c8bfb8f0d2ce63e97f020a9d6fb11720c1d2089c2a5a93be741c61c",
+  "review_key": "similar-code:review:v1:bd0599beaf4b261798608fbc728343b8678e65f6405bfa9750ab54cd7840f1b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getHasCustomCell (vendored data-grid-utils.ts) tests a column for its own cell renderer without a variant; getIsDataColumn tests whether the column takes part in cell selection."
+}

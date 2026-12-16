@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b15e7bfe96cedbefebf20980212b59c462e1854f8b5c2eba94e220a49e0dc29c",
+  "review_key": "similar-code:review:v1:517298ee6e807f13f730cd961c1ab412d7745241196f50a9bed81ad408f7af8f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c16 checks identity-criterion properties; c8 checks property domains and ranges. Different rules."
+}

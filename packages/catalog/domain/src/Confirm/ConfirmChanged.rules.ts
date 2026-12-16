@@ -46,7 +46,7 @@ import { ReviewedRow } from "../Review/Review.rules.ts"
  * import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
  * import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
  * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { itemsChangedFailure } from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
  *
  * const item = Effect.runSync(S.decodeEffect(ItemFields)({
@@ -66,7 +66,7 @@ import { ReviewedRow } from "../Review/Review.rules.ts"
  * })
  * const found = review({
  *   table, ...noHistory, formatters: englishReviewFormatters, choices: [], storedItems: [item],
- *   decisions: { "row-2": decisionFromFlags({ stored: "Replace" }) }
+ *   decisions: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
  * })
  * const refusal = itemsChangedFailure({ rows: found.rows, storedItems: [item] })
  *
@@ -74,7 +74,7 @@ import { ReviewedRow } from "../Review/Review.rules.ts"
  * O.isSome(refusal) && refusal.value.sku // => "BLT-0008"
  * ```
  *
- * @category formatting
+ * @category constructors
  */
 export const itemsChangedFailure = (input: {
   readonly rows: ReadonlyArray<ReviewedRow>
@@ -119,7 +119,7 @@ export const itemsChangedFailure = (input: {
 /**
  * The same refusal said for today's review screen.
  *
- * @category models
+ * @category formatting
  */
 export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>[0]): O.Option<string> =>
   O.map(itemsChangedFailure(input), englishFailure)

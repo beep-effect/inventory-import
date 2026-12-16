@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91e3e27e5ef6d3ca6c7771083f53d17cd8965c01059f6aa7a40b6be79ca5b36e",
+  "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SPDX AST node classes (LicenseNode, LicenseRefNode, WithExceptionNode, AndNode, OrNode) are distinct S.Class subclasses whose generated schema superclasses define their own toString(), so each node overrides toString() to delegate to serializeCanonical(this); the one-line override is the delegation, not a copy of logic."
+}

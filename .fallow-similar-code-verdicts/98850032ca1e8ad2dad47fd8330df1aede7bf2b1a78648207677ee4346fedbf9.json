@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98850032ca1e8ad2dad47fd8330df1aede7bf2b1a78648207677ee4346fedbf9",
+  "review_key": "similar-code:review:v1:4460bd7d86d5c591d641a53aa5ee9c384e3e8ff2da2db0336eacaed5c1613bd9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "normalized in Corpus.rules drops empty and . segments and fails on .. above the root, joining back to text; resolved in Sync.test refuses absolute paths, keeps empty segments and returns the segment list, as the test's own reading."
+}

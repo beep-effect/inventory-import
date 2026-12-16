@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b1282964fc768b404e6c4ea529b165db25bdaf1fb0dd5e7168c64fb42750238",
+  "review_key": "similar-code:review:v1:9f94ca734919742e6c6aa92d84ba0ec7365a68251840adc4572ba276e4da27a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "InputGroupTextarea (input-group.tsx) renders <Textarea> with \"flex-1 resize-none rounded-none border-0 bg-transparent py-3 ...\"; Textarea (textarea.tsx) renders <TextareaPart> with \"flex field-sizing-content min-h-16 w-full rounded-md border ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -2,7 +2,9 @@
 type: Decision
 title: "ci-speed step 17: a smaller search of the catalog's model on a pull request, the full search on main and nightly"
 date: 2026-12-03
-state: answered
+state: superseded
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model"
 ---
 
 Answered 2026-12-03, by dialog with the orchestrator: I chose the first option, a smaller search on a pull request

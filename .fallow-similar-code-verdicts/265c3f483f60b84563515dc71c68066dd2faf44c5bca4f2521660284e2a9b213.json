@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:265c3f483f60b84563515dc71c68066dd2faf44c5bca4f2521660284e2a9b213",
+  "review_key": "similar-code:review:v1:da37aec3e6bdf8954dea047af3c8a3f55b3ed161cb49d20d2a6a12ddd8874da1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode plainHelpersNotDual flags plain top-level function helpers of two values; generatorsNotDual flags Effect.fn generator helpers of two values. Each covers a different declaration form."
+}

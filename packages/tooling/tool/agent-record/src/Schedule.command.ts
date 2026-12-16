@@ -82,7 +82,11 @@ const removeUnits = Effect.fnUntraced(function* ({
   return
 })
 
-/** Install or remove the machine's user units. */
+/**
+ * Install or remove the machine's user units.
+ *
+ * @category programs
+ */
 export const scheduleCommand = Command.make(
   "schedule",
   {

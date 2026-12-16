@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36f4eacafecffabe7cfa7c01e07bc75ff99c870d5c08102482fd587204ca8197",
+  "review_key": "similar-code:review:v1:c696b59d77336d13efceab05048598f3a1fbb2960b554472d72300c1e1384c5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

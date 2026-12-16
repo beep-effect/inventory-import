@@ -13,6 +13,9 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import { nameUuidOf } from "@beep/text/NameUuid"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
@@ -29,7 +32,6 @@ import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
-import { nameUuidOf } from "./ImportActivity.rules.ts"
 import { BatchChange } from "./values/BatchChange.value.ts"
 import { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import { BatchCounts } from "./values/ImportBatch.value.ts"
@@ -306,7 +308,7 @@ export const countsOf: {
  * // => "Created 2 items and replaced 1 from items.csv"
  * ```
  *
- * @category formatting
+ * @category constructors
  */
 export const importedLine = (input: {
   readonly created: number
@@ -349,7 +351,7 @@ export const keptChangedSince = (sku: string): string =>
  * // => "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
  * ```
  *
- * @category formatting
+ * @category constructors
  */
 export const takenBackLine = (input: {
   readonly removed: number
@@ -512,10 +514,12 @@ export const afterWalk: {
 } = dual(2, (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome => {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
   return HashSet.has(kept, skipKeyOf(row))
-    ? BatchOutcome.make({ ...row, reason: OutcomeReason.cases.KeptChangedSince.make({ sku: row.sku }) })
+    ? BatchOutcome.make(Struct.assign(row, { reason: OutcomeReason.cases.KeptChangedSince.make({ sku: row.sku }) }))
     : (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
         && typeof row.reason === "string"
         && Str.isEmpty(row.reason)
-      ? BatchOutcome.make({ ...row, outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
+      ? BatchOutcome.make(
+          Struct.assign(row, { outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) } as const)
+        )
       : row
 })

@@ -9,11 +9,13 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
 import { isNarrow } from "./ContentWidth.atoms.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { frameColumnOf } from "./TableSkeleton.rules.ts"
-import { DataTableFrameSkeleton } from "./components/data-table/data-table-frame-skeleton.tsx"
+import { DataTableFrameSkeleton, SkeletonBar } from "./components/data-table/data-table-frame-skeleton.tsx"
 import { Skeleton } from "./components/skeleton.tsx"
 import {
   StickyTable,
@@ -27,21 +29,10 @@ import {
 } from "./components/sticky-table.tsx"
 import { SkeletonColumn } from "./values/SkeletonColumn.value.ts"
 
-/** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */
-function Bar(props: { readonly seed: number; readonly right?: boolean | undefined }) {
-  const n = props.seed % 3
-  if (props.right === true) {
-    return (
-      <Skeleton className={n === 0 ? "ml-auto h-3.5 w-2/3" : n === 1 ? "ml-auto h-3.5 w-1/2" : "ml-auto h-3.5 w-4/5"} />
-    )
-  }
-  return <Skeleton className={n === 0 ? "h-3.5 w-2/3" : n === 1 ? "h-3.5 w-1/2" : "h-3.5 w-4/5"} />
-}
-
 /** Phone cards while their rows are on their way, the shape a data table's cards (`DataTableCards`) draw on a phone. */
 function CardsSkeleton(props: { readonly lines: number }) {
   return (
-    <div aria-hidden className="relative min-h-0 flex-1 overflow-hidden border-y">
+    <div aria-hidden className={screenParts.CardsSkeleton.className}>
       {A.makeBy(6, (card) => (
         <div key={card} className="flex flex-col gap-1 border-b px-4 py-3">
           <div className="flex h-6 items-center">
@@ -55,7 +46,7 @@ function CardsSkeleton(props: { readonly lines: number }) {
                       <Skeleton className="h-3 w-16" />
                     </div>
                     <div className="flex h-5 items-center">
-                      <Bar seed={card + line} />
+                      <SkeletonBar seed={card + line} />
                     </div>
                   </div>
                 ))
@@ -67,7 +58,11 @@ function CardsSkeleton(props: { readonly lines: number }) {
   )
 }
 
-/** What `TableSkeleton` takes: the table's caption, its columns as the page writes them, and how many rows. */
+/**
+ * What `TableSkeleton` takes: the table's caption, its columns as the page writes them, and how many rows.
+ *
+ * @category models
+ */
 export type TableSkeletonProps = {
   readonly caption: string
   readonly columns: ReadonlyArray<SkeletonColumn.Encoded>
@@ -77,10 +72,12 @@ export type TableSkeletonProps = {
 /**
  * A data table while its rows are on their way: the data table's own frame and header row (with the column names when
  * the page knows them), then rows of grey bars, enough to fill the screen. On a phone, the cards it draws there.
+ *
+ * @category constructors
  */
 export function TableSkeleton(props: TableSkeletonProps) {
   const narrow = useAtomValue(isNarrow)
-  if (narrow) return <CardsSkeleton lines={Math.min(4, Math.max(1, props.columns.length - 1))} />
+  if (narrow) return <CardsSkeleton lines={Num.clamp(props.columns.length - 1, { minimum: 1, maximum: 4 })} />
   return (
     <DataTableFrameSkeleton
       caption={props.caption}
@@ -90,7 +87,11 @@ export function TableSkeleton(props: TableSkeletonProps) {
   )
 }
 
-/** What `TableSkeletonGrid` takes: the grid's caption, its columns read, and how many rows. */
+/**
+ * What `TableSkeletonGrid` takes: the grid's caption, its columns read, and how many rows.
+ *
+ * @category models
+ */
 export type TableSkeletonGridProps = {
   readonly caption: string
   readonly loadingLabel?: string
@@ -101,6 +102,8 @@ export type TableSkeletonGridProps = {
 /**
  * The review's grid while its rows are on their way: the review region's own frame (the sticky table it draws, with
  * its pinned first column), so the review does not move when it arrives.
+ *
+ * @category constructors
  */
 export function TableSkeletonGrid({
   caption,
@@ -127,7 +130,7 @@ export function TableSkeletonGrid({
               >
                 {O.match(column.label, {
                   onNone: () => (
-                    <Skeleton className={O.contains(column.align, "right") ? "ml-auto h-3 w-16" : "h-3 w-16"} />
+                    <Skeleton className={O.contains(column.align, "right") ? "ms-auto h-3 w-16" : "h-3 w-16"} />
                   ),
                   onSome: (label) => label
                 })}
@@ -142,14 +145,14 @@ export function TableSkeletonGrid({
                   {A.map(columns, (column, index) =>
                     index === 0 ? (
                       <StickyTableRowHeader key={index}>
-                        <Bar seed={row + index} />
+                        <SkeletonBar seed={row + index} />
                       </StickyTableRowHeader>
                     ) : (
                       <StickyTableCell
                         key={index}
                         align={O.match(column.align, { onNone: () => undefined, onSome: identity })}
                       >
-                        <Bar seed={row + index} right={O.contains(column.align, "right")} />
+                        <SkeletonBar seed={row + index} right={O.contains(column.align, "right")} />
                       </StickyTableCell>
                     )
                   )}

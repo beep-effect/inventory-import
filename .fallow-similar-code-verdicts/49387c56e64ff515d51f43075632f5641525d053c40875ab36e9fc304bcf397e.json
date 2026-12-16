@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:49387c56e64ff515d51f43075632f5641525d053c40875ab36e9fc304bcf397e",
+  "review_key": "similar-code:review:v1:ceca6b112615b8f2548140960c69498a69343b30b37b7278c1601f57835d397d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertSplitDefinitions verifies raw engine BlockNode startOffset/endOffset on extracted definition blocks, while assertScaledDefinitions verifies materialized FlowContent Definition nodes and Position points."
+}

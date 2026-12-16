@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:542262f924ee02880f4b55ba68a0f0a5336aeb71c0b2c4b2d79f64baa7cefe78",
+  "review_key": "similar-code:review:v1:5475715727b2fd70816815d2355dfa5583780547af3b4ef1f4f0191361247dda",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeRecord dispatches one rdf:type quad to its PROV record decoder; ensureEveryQuadClaimed verifies that the union of recordClaims across all typeQuads accounts for every quad in the graph."
+}

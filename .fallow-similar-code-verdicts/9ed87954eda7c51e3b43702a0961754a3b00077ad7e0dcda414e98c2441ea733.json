@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ed87954eda7c51e3b43702a0961754a3b00077ad7e0dcda414e98c2441ea733",
+  "review_key": "similar-code:review:v1:8501814ec1c865826432150b711b8c12b36258d432b8b89f10a6a3744fb37e06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterItem draws one filter row: its join, field, operator, value and remove. FilterMenuRows is the held table's filter menu: it reads the menu atom and hands the rows, columns and changes to DataTableFilterMenu, which draws those items. The menu and one row."
+}

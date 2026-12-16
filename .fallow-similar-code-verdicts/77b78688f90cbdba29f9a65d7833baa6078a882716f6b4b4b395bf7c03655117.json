@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77b78688f90cbdba29f9a65d7833baa6078a882716f6b4b4b395bf7c03655117",
+  "review_key": "similar-code:review:v1:f24deaa0386a37fdf400b41b6602157deeefb4be9ddb62eab1d9dbdc4ed5a2ee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

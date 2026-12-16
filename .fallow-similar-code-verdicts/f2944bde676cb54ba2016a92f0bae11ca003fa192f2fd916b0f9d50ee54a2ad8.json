@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2944bde676cb54ba2016a92f0bae11ca003fa192f2fd916b0f9d50ee54a2ad8",
+  "review_key": "similar-code:review:v1:ee9cd9e53cff33baabdb1ed6f922dd1eb84f7ae1fcc025d4fe040e6061c1d3a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ASuggestionWritesNothing and EveryChangeHasItsOwnNumber are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

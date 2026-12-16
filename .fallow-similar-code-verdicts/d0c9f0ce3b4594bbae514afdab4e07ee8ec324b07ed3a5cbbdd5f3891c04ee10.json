@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0c9f0ce3b4594bbae514afdab4e07ee8ec324b07ed3a5cbbdd5f3891c04ee10",
+  "review_key": "similar-code:review:v1:87b0de94337ac4d28bb3c612c204151fc5f9418fb0b1bbb3f4da1f7087262ffb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FastRefresh.test mixed builds a component file with constant exports; LedgerCarry.test directives builds diagnostic-directive lines. Different fixture text."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c210a041c4692d89ab4c1629424506ce3cd8c10ff6a0f915519152f8afe743cb",
+  "review_key": "similar-code:review:v1:9c56c3e837a0833d36a92555fd0ac9c32dd7415f8515a387d9769bc559b7bd8e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one; Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

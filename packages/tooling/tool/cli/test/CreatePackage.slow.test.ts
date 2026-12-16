@@ -1,10 +1,15 @@
 /**
- * The empty shell passes the laws (goals/create-package, step 3; round two, "How is the generator held?"): one package
+ * The empty shell passes the laws: one package
  * of every family and layer or kind is made through the command's own task, with its root registration, and then the
  * repository's laws, `config-sync --check`, the formatter's check, and each package's own `check`, `lint` and `test`
- * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of thirteen packages. The
+ * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of fourteen packages. The
  * web and review packages are made with a first module, as a package with module folders is, and their shells write
- * its data file (decisions of 2026-11-30): `laws module-folders` and the other laws of the UI grammar pass them clean.
+ * its data file: `laws module-folders` and the other laws of the UI grammar pass them clean.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-create-package-round-two
+ * decision: 2026-11-30-create-package-names-a-new-module-packages-first-module
  *
  * The packages are made in a temporary repository, not in this one: its root holds the configuration the packages
  * name (the compiler profile, vitest's shared limits, the lint and format settings) copied from this repository, an
@@ -19,48 +24,22 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import type { ToolAnswer } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { folderOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
+import { PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage, rootFormat } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { requestOf, requests } from "./support/createPackage.ts"
 import { lines } from "./support/sync.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 const cli = `${here}packages/tooling/tool/cli/src/bin.main.ts`
-
-/** One package of every family and layer or kind, each named apart so all thirteen sit in one repository. */
-const requests: ReadonlyArray<PackageRequest.Encoded> = [
-  { name: "pricing", family: "context", layer: "contract" },
-  { name: "pricing", family: "context", layer: "domain" },
-  { name: "pricing", family: "context", layer: "host" },
-  { name: "pricing", family: "context", layer: "web", module: "Prices" },
-  { name: "stripe", family: "drivers" },
-  { name: "clipboard", family: "foundation", kind: "browser" },
-  { name: "shapes", family: "foundation", kind: "modeling" },
-  { name: "money", family: "foundation", kind: "primitive" },
-  { name: "fakes", family: "foundation", kind: "testing" },
-  { name: "brands", family: "foundation", kind: "typing" },
-  { name: "release-notes", family: "tooling" },
-  { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
-  { name: "gauges", family: "ui-system", layer: "library" }
-]
-
-const requestOf = (encoded: PackageRequest.Encoded): PackageRequest =>
-  PackageRequest.make({
-    name: encoded.name,
-    family: encoded.family,
-    layer: O.fromUndefinedOr(encoded.layer),
-    kind: O.fromUndefinedOr(encoded.kind),
-    module: O.fromUndefinedOr(encoded.module)
-  })
 
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
 const laws = [
@@ -83,6 +62,7 @@ const laws = [
   "identity",
   "imports",
   "keys",
+  "misused-spread",
   "module-folders",
   "module-headers",
   "native-arrays",
@@ -99,6 +79,7 @@ const laws = [
   "tags",
   "throw",
   "try",
+  "typed-lint",
   "words"
 ]
 
@@ -132,10 +113,12 @@ const copied = [
   ".oxlintrc.atoms.jsonc",
   ".oxlintrc.deprecated-apis.jsonc",
   ".oxlintrc.fast-refresh.jsonc",
+  ".oxlintrc.misused-spread.jsonc",
   ".oxlintrc.promises.jsonc",
   ".oxlintrc.shadcn.jsonc",
   ".oxlintrc.sort-imports.jsonc",
   ".oxlintrc.type-imports.jsonc",
+  ".oxlintrc.typed-lint.jsonc",
   ".oxlintrc.web.jsonc"
 ]
 
@@ -164,7 +147,7 @@ const root = {
   }),
   // The other place the scripts law excepts by name, which must hold a file for the exception to stand.
   ".agents/skills/example/SKILL.md": "# example\n",
-  // The app's src/web/ has module folders, and lists none.
+  // The app's web source folder has module folders, and lists none.
   "apps/inventory/package.json": json({
     name: "@inventory/app",
     private: true,
@@ -173,11 +156,8 @@ const root = {
   }),
   "apps/inventory/vite.config.ts": lines(["const screenPackages = {", "}"]),
   "apps/inventory/src/web/index.css": lines(['@import "tailwindcss";', '@source "./";']),
-  // The theme a web package's components.json names: the kit's, which this repository holds and the temporary one
-  // does not otherwise.
-  "packages/foundation/ui-system/ui/src/theme.css": "\n",
   // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
-  // @beep/browser (packages/foundation/browser/browser/src/PerKey.runtime.ts), which the temporary one does not hold,
+  // @beep/browser (its `PerKey.runtime.ts`), which the temporary one does not hold,
   // so a stand-in at the same path declares it as that file does. The browser shell the test makes is named clipboard,
   // so its folder does not meet this one. Its body reads a stored atom without the O.match whose onSome gives its value
   // back, which the real file keeps by its line in defaults-baseline.json and the temporary repository has no line for.
@@ -217,11 +197,9 @@ const root = {
   ]),
   // The ledgers the bans read, empty: this repository's name files the temporary one does not hold, and a new package
   // inherits no place in any of them.
-  ...R.fromEntries(
-    A.map(
-      ["assertions", "dual", "readonly", "scripts", "unsafe-asserts"],
-      (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
-    )
+  ...R.fromIterableWith(
+    ["assertions", "dual", "readonly", "scripts", "unsafe-asserts"],
+    (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
   )
 }
 
@@ -266,7 +244,9 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
   yield* Effect.forEach(
     copied,
     Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
-      const text = yield* repo.text(repo.join(here, file))
+      const source = yield* repo.text(repo.join(here, file))
+      // This temporary repository has no CLI sources. Load the same plugin as the real checkout.
+      const text = file === ".oxlintrc.atoms.jsonc" ? Str.replace(source, '"./packages/', `"${here}packages/`) : source
       yield* repo.write(repo.join(repo.root, file), file === assertionLists ? withoutListedFiles(text) : text)
     }),
     { concurrency: 1, discard: true }
@@ -285,7 +265,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
   ])
   const made = yield* Effect.forEach(
     requests,
-    (request) => targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie, Effect.map(folderOf)),
+    (request) => targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie, Effect.map(PackageTarget.folderOf)),
     { concurrency: 1 }
   )
   // The laws that read what git holds read the new packages as committed: they are what a branch would add.
@@ -306,7 +286,9 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
   const bun: {
     (cwd: string): (args: ReadonlyArray<string>) => Effect.Effect<ToolAnswer, RepoError>
     (args: ReadonlyArray<string>, cwd: string): Effect.Effect<ToolAnswer, RepoError>
-  } = dual(2, (args: ReadonlyArray<string>, cwd: string) => repo.run("bun", args, { cwd, env: { LEDGER_BASE: "" } }))
+  } = dual(2, (args: ReadonlyArray<string>, cwd: string) =>
+    repo.run("bun", args, { cwd, env: R.singleton("LEDGER_BASE", "") })
+  )
   const lawFailures = yield* Effect.forEach(
     laws,
     (law) =>
@@ -330,7 +312,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     requests,
     Effect.fnUntraced(function* (request): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
       const target = yield* targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie)
-      const folder = folderOf(target)
+      const folder = PackageTarget.folderOf(target)
       const dir = repo.join(repo.root, folder)
       const ran = yield* Effect.forEach(
         ["check", "lint", "test"],

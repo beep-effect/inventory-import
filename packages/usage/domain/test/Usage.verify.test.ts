@@ -4,7 +4,7 @@
  * on the real model as a story. The allowance's rules are proved for every state and every input; the `sometimes`
  * rule is only reached, which means one sequence was found. The view is exercised by its API and replay tests.
  *
- * Two things of the library's hold the rules (Benjamin, 2026-11-22: "Lock plus the library's proved list"). The lock
+ * Both the verification lock and Verify's proved list hold the rules. The lock
  * file beside this test keeps every rule as it is written: a rule taken out or renamed fails here, and so does one
  * whose text changes, except an aggregate's invariant that still says at least as much, which is locked again as
  * written. In CI a rule the file does not list fails too, and nothing is written. To change a rule on purpose, run
@@ -30,12 +30,13 @@ import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { AllowanceTodayAnyone } from "./session.ts"
+import { ReadsAnyone } from "./session.ts"
 
 /**
  * How many commands deep the search goes. Verify's own default is two; three is what the catalog's search runs, and
@@ -45,10 +46,9 @@ const DEPTH = 3
 
 /**
  * Each sequence the search finds, run as a story. The allowance's `decide` reads `now` for its day, and the search
- * runs a short sequence at the solver's first time, the epoch: the repository's patch
- * `packages/patches/alchemy-domain/06-a-found-sequence-keeps-its-time.patch` makes the story set that clock first.
+ * runs a short sequence at the solver's first time, the epoch. The patched story runner sets that clock before replay.
  */
-const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
+const story = Story.make(Usage, { layer: ReadsAnyone })
 
 // literal-case: rule kinds in Alchemy Verify lockfiles.
 const RuleKind = LiteralKit([
@@ -62,7 +62,6 @@ const RuleKind = LiteralKit([
 
 /** The kinds of rule a proof covers: an aggregate's invariant and transition, a decision's rule, a relation. */
 const provedKinds = RuleKind.pick(["invariant", "transition", "relation"])
-const isProvedKind = S.is(provedKinds)
 
 const Rules = S.Record(
   S.String,
@@ -79,7 +78,7 @@ const LockFile = S.fromJsonString(
     rules: S.StructWithRest(
       S.Struct({
         Usage: Rules.check(
-          S.makeFilter((rules) => R.some(rules, (rule) => isProvedKind(rule.kind)), {
+          S.makeFilter((rules) => R.some(rules, (rule) => provedKinds.is(rule.kind)), {
             identifier: "UsageHasProvedRules",
             title: "Usage has rules a proof covers",
             description: "At least one locked usage rule has a kind covered by a proof",
@@ -90,7 +89,13 @@ const LockFile = S.fromJsonString(
       [S.Record(S.String, Rules)]
     ).pipe(S.annotateKey({ description: "The locked rules by model name" }))
   })
-).annotate({ description: "The lock file Verify keeps beside this test" })
+)
+  .annotate({ description: "The lock file Verify keeps beside this test" })
+  .pipe(
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema)
+    }))
+  )
 
 /** The rules the lock keeps that must stay proved, by the names the report gives them. */
 const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -101,9 +106,9 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = yield* path.fromFileUrl(new URL("./Usage.lock.json", import.meta.url))
-  const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(LockFile)))
+  const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(LockFile.decodeEffect))
   return A.map(
-    A.filter(R.toEntries(lock.rules.Usage), ([, rule]) => isProvedKind(rule.kind)),
+    A.filter(R.toEntries(lock.rules.Usage), ([, rule]) => provedKinds.is(rule.kind)),
     ([name]) => name
   )
 }, Effect.orDie)
@@ -129,7 +134,7 @@ layer(NodeServices.layer)("Usage", (it) => {
   ])(
     "refuses a lock with $issue",
     Effect.fnUntraced(function* ({ input }): Effect.fn.Return<void> {
-      const decoded = yield* Effect.result(S.decodeEffect(LockFile)(input))
+      const decoded = yield* Effect.result(LockFile.decodeEffect(input))
       expect(Result.isFailure(decoded)).toBe(true)
     })
   )
@@ -138,9 +143,9 @@ layer(NodeServices.layer)("Usage", (it) => {
     "every rule the lock keeps of a kind a proof covers is proved, the others hold in every sequence of up to three commands, and every command can be taken",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const proved = yield* lockedProved()
-      // The allowance's eight rules: one invariant and seven transitions. A rule added or taken out on purpose changes
+      // The allowance's ten rules: one invariant and nine transitions. A rule added or taken out on purpose changes
       // this number, with the lock.
-      expect(proved.length).toBe(8)
+      expect(proved.length).toBe(10)
       const report = yield* Verify.report(Usage, {
         apis: [UsageServerApi, UsageMemberApi],
         story,

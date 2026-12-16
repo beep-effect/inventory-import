@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bed6f9d52e6c46f89139f680e3fda8dd4500a71e35a982751c28612b40487e9c",
+  "review_key": "similar-code:review:v1:2113ea4ddf9f599ca2de959c569ed7dfae8b76745b9f1906aed28eddd0a02a8e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "standardsTable renders the standards rows (linked title, description, rules, reach) and kindsTable the file-ending rows (ending, holds, layers, copy, laws); different row types and columns over one shared tableOf."
+}

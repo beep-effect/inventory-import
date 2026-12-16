@@ -1,28 +1,12 @@
 /**
- * `journey two-reviewers`: two reviewers, one draft, in a real browser (`bun run two-reviewers` from apps/inventory).
+ * Runs two independently signed-in reviewers against one draft. Dana fixes two rows as a group, Marcus changes
+ * one row, then Dana undoes the group. After a reload both screens must show Marcus's row intact, including
+ * the group fix, and the other row without the fix. Dana must see one notice naming the retained row and its editor.
  *
- * The case Benjamin ruled on (explorations/alchemy-domain/DECISIONS.md, "Group undo, changed row": "Row 14 stays
- * whole"), played through the normal review screen by two people signed in apart: Dana accepts a fix for a group of
- * two rows, Marcus settles another question on one of them, Dana undoes her group. After both reload, the row Marcus
- * changed must still show his value and the group's fix and say it was his change that stayed, and the other row
- * must have lost the group's fix (goals/repository-acceptance, step 4).
- *
- * Once Dana's undo has landed, her screen must also say, once, that the row Marcus changed stays ("Row 135 was changed
- * by Marcus Oyelaran and stays"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo).
- *
- * Then Dana confirms the messy sample itself on the same fresh database, and the Items screen must count 155: the
- * stores under sign-in, the review and the import, seen working in a browser.
- *
- * CI runs `--expect chosen`, the review on the model. `--expect former` holds the group undo from before the review
- * moved to the model, which took the later change with it.
- *
- * The draft is a 200-row copy of `public/samples/items_messy.csv` (`TwoReviewers.rules.ts`, `draftText`),
- * uploaded through the Upload step as a chosen file is. `--expect chosen` starts the local two-Worker stack
- * (`bun run beep infra dev`), which keeps its state in memory, so every start has an empty database. `--expect former` starts this checkout's
- * development server on a free port and an empty database of its own (`INVENTORY_LOCAL_STATE`, a new folder). Neither
- * touches the developer's database.
- *
- * It needs Chromium or Chrome: CHROME_PATH, or the first of the usual places. With none it fails.
+ * The command uploads a 200-row draft through the review screen. Dana also confirms the messy sample on the
+ * fresh database and checks that the Items screen counts 155 items. The default `--expect chosen` uses the
+ * local two-Worker stack with in-memory state. The `former` expectation exercises the earlier undo behavior
+ * on a development server with an isolated database and a free port. Both require Chrome or Chromium.
  *
  * @packageDocumentation
  */
@@ -34,6 +18,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -42,13 +27,12 @@ import * as Flag from "effect/cli/Flag"
 import type { Browser, Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
-import type { ToolUnstarted } from "../../Cli.errors.ts"
-import { CommandFailed } from "../../Cli.errors.ts"
+import type { CommandFailed, ToolUnstarted } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
-import { Journey } from "./Journey.service.ts"
+import { Journey, journeyFailures } from "./Journey.service.ts"
 import type { GroupRow, Judged, Reloaded, Seen, SignedIn } from "./TwoReviewers.rules.ts"
 import {
   Expectation,
@@ -58,19 +42,13 @@ import {
   draftText,
   headerLine,
   judge,
-  lateWords,
   marcusDate,
-  noBrowser,
   passedLine,
   sample,
   seenText,
   staysSentence,
-  stoppedWords,
   untouched
 } from "./TwoReviewers.rules.ts"
-
-/** What a step threw, kept whole. */
-const threw = (thrown: unknown) => StepThrew.make({ thrown })
 
 /** What the pages threw, in the order they threw it. */
 type Problems = MutableRef.MutableRef<ReadonlyArray<string>>
@@ -84,7 +62,7 @@ const signedInAs = Effect.fn("journey.twoReviewers.signedInAs")(function* (
 ): Effect.fn.Return<string, StepThrew> {
   const label = yield* Effect.tryPromise({
     try: () => page.getByRole("button", { name: accountMenu }).getAttribute("aria-label"),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   return O.match(O.fromNullOr(label), {
     onNone: () => "",
@@ -95,15 +73,19 @@ const signedInAs = Effect.fn("journey.twoReviewers.signedInAs")(function* (
 /** Text with each run of white space read as one space. */
 const spaced = (text: string): string => Str.replace(/\s+/g, " ")(text)
 
-/** The review's counts, as the Show radios read. */
+/** The review's counts, as the Show group's toggle buttons read. */
 const counts = (page: Page) =>
-  Effect.tryPromise({ try: () => page.getByRole("radiogroup", { name: "Show" }).innerText(), catch: threw }).pipe(
-    Effect.map(spaced)
-  )
+  Effect.tryPromise({
+    try: () => page.getByRole("group", { name: "Show", exact: true }).innerText(),
+    catch: StepThrew.fromCause
+  }).pipe(Effect.map(spaced))
 
 /** The page's review, once it says how many rows it read. */
 const reviewShown = (page: Page) =>
-  Effect.tryPromise({ try: () => page.getByText("rows read").first().waitFor({ timeout: 60_000 }), catch: threw })
+  Effect.tryPromise({
+    try: () => page.getByText("rows read").first().waitFor({ timeout: 60_000 }),
+    catch: StepThrew.fromCause
+  })
 
 /** One row as the All view shows it, its other fields opened: the text a person reads on it. */
 const readRow = Effect.fn("journey.twoReviewers.readRow")(function* (input: {
@@ -112,21 +94,27 @@ const readRow = Effect.fn("journey.twoReviewers.readRow")(function* (input: {
 }): Effect.fn.Return<string, StepThrew> {
   const { page } = input
   const search = page.getByRole("searchbox", { name: "Search items" })
-  yield* Effect.tryPromise({ try: () => page.getByRole("radio", { name: /^All/ }).click(), catch: threw })
-  yield* Effect.tryPromise({ try: () => search.fill(input.row.name), catch: threw })
+  yield* Effect.tryPromise({
+    try: () => page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: /^All/ }).click(),
+    catch: StepThrew.fromCause
+  })
+  yield* Effect.tryPromise({ try: () => search.fill(input.row.name), catch: StepThrew.fromCause })
   const line = page
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { name: new RegExp(input.row.name) }) })
     .first()
-  yield* Effect.tryPromise({ try: () => line.waitFor(), catch: threw })
+  yield* Effect.tryPromise({ try: () => line.waitFor(), catch: StepThrew.fromCause })
   const open = line.getByRole("button", { name: /^Show .* for row \d+$/ })
-  const opens = yield* Effect.tryPromise({ try: () => open.count(), catch: threw })
-  yield* Effect.when(Effect.tryPromise({ try: () => open.click(), catch: threw }), Effect.succeed(opens > 0))
+  const opens = yield* Effect.tryPromise({ try: () => open.count(), catch: StepThrew.fromCause })
+  yield* Effect.when(
+    Effect.tryPromise({ try: () => open.click(), catch: StepThrew.fromCause }),
+    Effect.succeed(opens > 0)
+  )
   const text = yield* Effect.tryPromise({
     try: () => page.getByRole("region", { name: /^Review two-reviewers\.csv: all/ }).innerText(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
-  yield* Effect.tryPromise({ try: () => search.fill(""), catch: threw })
+  yield* Effect.tryPromise({ try: () => search.fill(""), catch: StepThrew.fromCause })
   return spaced(text)
 })
 
@@ -137,7 +125,7 @@ const judged = (input: { readonly page: Page; readonly row: GroupRow }) => Effec
 const afterReload = Effect.fn("journey.twoReviewers.afterReload")(function* (
   page: Page
 ): Effect.fn.Return<Reloaded, StepThrew> {
-  yield* Effect.tryPromise({ try: () => page.reload(), catch: threw })
+  yield* Effect.tryPromise({ try: () => page.reload(), catch: StepThrew.fromCause })
   yield* reviewShown(page)
   return {
     counts: yield* counts(page),
@@ -153,9 +141,9 @@ const person = Effect.fn("journey.twoReviewers.person")(function* (input: {
 }): Effect.fn.Return<Page, StepThrew> {
   const context = yield* Effect.tryPromise({
     try: () => input.browser.newContext({ viewport: { width: 1600, height: 1000 } }),
-    catch: threw
+    catch: StepThrew.fromCause
   })
-  const page = yield* Effect.tryPromise({ try: () => context.newPage(), catch: threw })
+  const page = yield* Effect.tryPromise({ try: () => context.newPage(), catch: StepThrew.fromCause })
   page.on("pageerror", (error) => MutableRef.update(input.problems, A.append(threwLine(error))))
   return page
 })
@@ -170,18 +158,21 @@ const signedIn = Effect.fn("journey.twoReviewers.signedIn")(function* (input: {
   readonly origin: string
 }): Effect.fn.Return<SignedIn, StepThrew | JourneyFailed> {
   const { dana, marcus } = input
-  yield* Effect.tryPromise({ try: () => dana.goto(input.origin), catch: threw })
-  yield* Effect.tryPromise({ try: () => dana.getByText("Sample files").waitFor(), catch: threw })
-  yield* Effect.tryPromise({ try: () => marcus.goto(input.origin), catch: threw })
-  yield* Effect.tryPromise({ try: () => marcus.getByRole("button", { name: accountMenu }).click(), catch: threw })
+  yield* Effect.tryPromise({ try: () => dana.goto(input.origin), catch: StepThrew.fromCause })
+  yield* Effect.tryPromise({ try: () => dana.getByText("Sample files").waitFor(), catch: StepThrew.fromCause })
+  yield* Effect.tryPromise({ try: () => marcus.goto(input.origin), catch: StepThrew.fromCause })
+  yield* Effect.tryPromise({
+    try: () => marcus.getByRole("button", { name: accountMenu }).click(),
+    catch: StepThrew.fromCause
+  })
   yield* Effect.tryPromise({
     try: () => marcus.getByRole("menuitem", { name: /^Marcus Oyelaran/ }).click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
     try: () =>
       marcus.getByRole("button", { name: /^Marcus Oyelaran\. Theme and sign out$/ }).waitFor({ timeout: 30_000 }),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   const who = { a: yield* signedInAs(dana), b: yield* signedInAs(marcus) }
   if (who.a !== "Dana Whitfield" || who.b !== "Marcus Oyelaran") {
@@ -198,7 +189,7 @@ const danaAccepts = Effect.fn("journey.twoReviewers.danaAccepts")(function* (inp
   const { dana } = input
   yield* Effect.tryPromise({
     try: () => dana.locator("input[type=file]").first().setInputFiles(input.file),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* reviewShown(dana)
   const fresh = yield* counts(dana)
@@ -206,17 +197,17 @@ const danaAccepts = Effect.fn("journey.twoReviewers.danaAccepts")(function* (inp
     try: () =>
       dana
         .getByRole("navigation", { name: "Problems to settle" })
-        .getByRole("radio", { name: /^Category/ })
+        .getByRole("button", { name: /^Category/ })
         .click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
     try: () => dana.getByRole("button", { name: "Use finished-goods for the 2 ticked" }).click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
     try: () => dana.getByRole("button", { name: "Undo: 2 fixes accepted" }).waitFor(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   return { fresh, accepted: yield* counts(dana) }
 })
@@ -227,21 +218,24 @@ const marcusSettles = Effect.fn("journey.twoReviewers.marcusSettles")(function* 
   readonly review: string
 }): Effect.fn.Return<Judged, StepThrew | JourneyFailed> {
   const { marcus } = input
-  yield* Effect.tryPromise({ try: () => marcus.goto(input.review), catch: threw })
+  yield* Effect.tryPromise({ try: () => marcus.goto(input.review), catch: StepThrew.fromCause })
   yield* reviewShown(marcus)
   yield* Effect.tryPromise({
     try: () =>
       marcus
         .getByRole("navigation", { name: "Problems to settle" })
-        .getByRole("radio", { name: /^Date:/ })
+        .getByRole("button", { name: /^Date:/ })
         .click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
     try: () => marcus.getByRole("button", { name: `Use ${marcusDate} (day first) for ${changed.name}` }).click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
-  yield* Effect.tryPromise({ try: () => marcus.getByRole("button", { name: /^Undo: / }).waitFor(), catch: threw })
+  yield* Effect.tryPromise({
+    try: () => marcus.getByRole("button", { name: /^Undo: / }).waitFor(),
+    catch: StepThrew.fromCause
+  })
   const other = yield* judged({ page: marcus, row: untouched })
   if (!other.groupFix) {
     return yield* JourneyFailed.make({
@@ -267,8 +261,8 @@ const toldAfterUndo = Effect.fn("journey.twoReviewers.toldAfterUndo")(function* 
 }): Effect.fn.Return<string> {
   const sentence = input.dana.getByText(staysSentence).first()
   const timeout = Expectation.match(input.expect, { chosen: () => 60_000, former: () => 5_000 })
-  return yield* Effect.tryPromise({ try: () => sentence.waitFor({ timeout }), catch: threw }).pipe(
-    Effect.andThen(Effect.tryPromise({ try: () => sentence.innerText(), catch: threw })),
+  return yield* Effect.tryPromise({ try: () => sentence.waitFor({ timeout }), catch: StepThrew.fromCause }).pipe(
+    Effect.andThen(Effect.tryPromise({ try: () => sentence.innerText(), catch: StepThrew.fromCause })),
     Effect.map(spaced),
     Effect.orElseSucceed(() => "")
   )
@@ -283,28 +277,28 @@ const danaConfirmsSample = Effect.fn("journey.twoReviewers.danaConfirmsSample")(
   readonly origin: string
 }): Effect.fn.Return<string, StepThrew> {
   const { dana } = input
-  yield* Effect.tryPromise({ try: () => dana.goto(input.origin), catch: threw })
+  yield* Effect.tryPromise({ try: () => dana.goto(input.origin), catch: StepThrew.fromCause })
   yield* Effect.tryPromise({
     try: () => dana.getByRole("button", { name: sample.use, exact: true }).click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* reviewShown(dana)
   yield* Effect.tryPromise({
     try: () => dana.getByRole("button", { name: sample.review, exact: true }).click({ timeout: 60_000 }),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
     try: () => dana.getByRole("alertdialog").getByRole("button", { name: sample.confirm, exact: true }).click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
     try: () => dana.getByText(sample.result, { exact: true }).first().waitFor({ timeout: 60_000 }),
-    catch: threw
+    catch: StepThrew.fromCause
   })
-  yield* Effect.tryPromise({ try: () => dana.goto(new URL("/items", input.origin).href), catch: threw })
+  yield* Effect.tryPromise({ try: () => dana.goto(new URL("/items", input.origin).href), catch: StepThrew.fromCause })
   const line = dana.getByText(sample.counted).first()
-  yield* Effect.tryPromise({ try: () => line.waitFor({ timeout: 60_000 }), catch: threw })
-  const text = yield* Effect.tryPromise({ try: () => line.innerText(), catch: threw })
+  yield* Effect.tryPromise({ try: () => line.waitFor({ timeout: 60_000 }), catch: StepThrew.fromCause })
+  const text = yield* Effect.tryPromise({ try: () => line.innerText(), catch: StepThrew.fromCause })
   return spaced(text)
 })
 
@@ -326,13 +320,13 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
     yield* Effect.tryPromise({
       try: () =>
         dana.getByRole("region", { name: /^Review two-reviewers\.csv: needs a decision, Category,/ }).waitFor(),
-      catch: threw
+      catch: StepThrew.fromCause
     })
   }
   // Dana undoes her group from the screen she has open, and both reload.
   yield* Effect.tryPromise({
     try: () => dana.getByRole("button", { name: "Undo: 2 fixes accepted" }).click(),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   const told = yield* toldAfterUndo({ dana, expect: input.expect })
   yield* Effect.sleep("2 seconds")
@@ -349,7 +343,7 @@ const migrated = Effect.fn("journey.twoReviewers.migrated")(function* (
   const done = yield* app.capture({
     command: "bun",
     args: [app.file("cli/src/bin.main.ts"), "db", "migrate"],
-    env: { INVENTORY_LOCAL_STATE: state }
+    env: R.singleton("INVENTORY_LOCAL_STATE", state)
   })
   if (done.code !== 0) {
     return yield* JourneyFailed.make({ message: `the local database was not made: ${done.stdout}${done.stderr}` })
@@ -362,11 +356,10 @@ const drafted = Effect.fn("journey.twoReviewers.drafted")(function* (
 ): Effect.fn.Return<string, JourneyFailed, App | FileSystem.FileSystem> {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  const failed = (cause: { readonly message: string }) => JourneyFailed.make({ message: cause.message })
-  const sample = yield* fs.readFileString(app.file("public/samples/items_messy.csv")).pipe(Effect.mapError(failed))
+  const sample = yield* fs.readFileString(app.file("public/samples/items_messy.csv")).pipe(JourneyFailed.mapError())
   const path = `${folder}/two-reviewers.csv`
   const text = yield* draftText(sample)
-  yield* fs.writeFileString(path, text).pipe(Effect.mapError(failed))
+  yield* fs.writeFileString(path, text).pipe(JourneyFailed.mapError())
   return path
 })
 
@@ -383,9 +376,7 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const folder = yield* fs
-        .makeTempDirectoryScoped({ prefix: "two-reviewers-" })
-        .pipe(Effect.mapError((cause) => JourneyFailed.make({ message: cause.message })))
+      const folder = yield* fs.makeTempDirectoryScoped({ prefix: "two-reviewers-" }).pipe(JourneyFailed.mapError())
       const file = yield* drafted(folder)
       const origin = yield* Expectation.match(input.expect, {
         chosen: () => journey.servedCatalog,
@@ -397,7 +388,7 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
           const port = yield* journey.freePort
           const state = `${folder}/state`
           yield* migrated(state)
-          yield* journey.served({ port, env: { INVENTORY_LOCAL_STATE: state } })
+          yield* journey.served({ port, env: R.singleton("INVENTORY_LOCAL_STATE", state) })
           return `http://localhost:${port}`
         })
       })
@@ -418,8 +409,6 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
 })
 
 /** A failure of the journey, as the last line says it. */
-const failLine = (words: string) => Effect.fail(CommandFailed.make({ message: `two-reviewers FAIL  ${words}` }))
-
 /**
  * The journey played against the expectation: what both screens showed, printed as JSON, each way they differ from
  * the expectation on standard error, and the last line. It exits with 1 when they differ and when a step could not
@@ -433,13 +422,7 @@ export const twoReviewers = Effect.fn("journey.twoReviewers")(function* (input: 
   const journey = yield* Journey
   yield* journey.browser.pipe(
     Effect.flatMap((executablePath) => played({ expect: input.expect, executablePath })),
-    Effect.catchTags({
-      BrowserMissing: (error) => failLine(noBrowser(error.places)),
-      StepThrew: (error) => failLine(Formatter.format(error.thrown)),
-      JourneyFailed: (error) => failLine(error.message),
-      ServerStopped: (error) => error.pipe(stoppedWords, failLine),
-      ServerLate: (error) => error.pipe(lateWords, failLine)
-    })
+    Effect.catchTags(journeyFailures({ name: "two-reviewers", stepMessage: (error) => Formatter.format(error.thrown) }))
   )
 })
 

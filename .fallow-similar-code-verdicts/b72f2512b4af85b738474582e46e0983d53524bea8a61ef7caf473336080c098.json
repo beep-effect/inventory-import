@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b72f2512b4af85b738474582e46e0983d53524bea8a61ef7caf473336080c098",
+  "review_key": "similar-code:review:v1:939f96ce3ad2932b4788c3d1bbbe527374d3fcd88a597551e1a021003281616e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldTableOf builds a held table's binding: the kept query and view, the rows, facets and summary atoms. DerivedTable reads that binding and draws the table. The binding and its reader."
+}

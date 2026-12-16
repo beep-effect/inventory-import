@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0b3f07a747eadb72a572ee42a18b64a580299acaabafc4a4bf8cae8b8e41e9e",
+  "review_key": "similar-code:review:v1:b329be62bc1f179d9ddedacaf4cceb1e41f607aa28a3a38800ef2ee19d8996d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unreachableStates walks from the initial state, stops at ending states and reports each unreachable name once. transitionProblems checks every declared edge for unknown endpoints and duplicate state-event pairs, including edges the walk cannot take. Sharing the traversal would hide errors on those edges."
+}

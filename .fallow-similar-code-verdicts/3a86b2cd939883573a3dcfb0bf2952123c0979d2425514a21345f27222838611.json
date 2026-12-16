@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a86b2cd939883573a3dcfb0bf2952123c0979d2425514a21345f27222838611",
+  "review_key": "similar-code:review:v1:bb112ec651398c99b932d7f8cdcb5173a20df10136e28bcbbf5fabaa1fdd4f2f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refuseParts constructs a LiteralFormRefused error value from LiteralParts; formOfParts classifies LiteralParts into Simple, Typed, or LangTagged LiteralForm and calls refuseParts on invalid combinations."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e82a0cfaf079c50438b826b71974373fcf59ab23219ae04d40c10a3c47c0bc31",
+  "review_key": "similar-code:review:v1:f72e2101d4c4f1c6ea1892658778bc5af046ff14a708492ee5fbeb35a2c41424",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TourSpotlightRing (tour.tsx) renders `tour-spotlight-ring` as <RingPrimitive> with \"pointer-events-none fixed z-50 border-ring\"; TourSpotlight (tour.tsx) renders `tour-spotlight` as <SpotlightPrimitive> with \"fixed inset-0 z-50 bg-black/80\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

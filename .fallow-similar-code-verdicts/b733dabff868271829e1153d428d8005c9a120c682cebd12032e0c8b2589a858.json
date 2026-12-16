@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b733dabff868271829e1153d428d8005c9a120c682cebd12032e0c8b2589a858",
+  "review_key": "similar-code:review:v1:d4e7ac7dbbc6f281c0426f0a90636d69f8158cbdd584a11d11fe3ca276fffccd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "localRunOf builds one finished run's row from its tasks' facts: its task time and, when every path was kept, what its change could not fail. localRelevanceOf sums those rows into the window's totals and counts the unjudged runs apart. One makes a row, the other aggregates the rows."
+}

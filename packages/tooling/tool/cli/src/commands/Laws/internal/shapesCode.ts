@@ -1,6 +1,8 @@
 /**
  * What the dual-helper and readonly laws read in a file's tree.
  *
+ * **Details**
+ *
  * A helper is a function of ours given a name where it is declared: `function f(a, b) {}`, `const f = (a, b) => …`
  * with no type of its own on `f`, or `const f = Effect.fn("f")(function* (a, b) {…})`. What a library's type sets the
  * order of is not read outside service contracts and layer implementations: a function handed to a call, a method or a callback in an object (a call's options, a
@@ -17,7 +19,7 @@
  * `declare global` or `declare module "…"` belongs to a type another library declared, whose shape is not ours to
  * make readonly; a `declare namespace` of our own is read.
  *
- * What the shape-rules laws read in a file's tree (goals/shape-rules, R1 to R6; Benjamin, 2026-11-29).
+ * What the shape-rules laws read in a file's tree (R1 to R6).
  *
  * - R1, a service's shape: `class X extends Context.Service<X, XShape>()(…)` names an interface `XShape` declared in
  *   the same file; a layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.sync`) ends `return X.of({ … })`
@@ -27,7 +29,7 @@
  * - R3, a named generator of two values or more is dual: `const f = Effect.fn(…)(function* (a, b) …)`, typed or not,
  *   whatever its values are called. A generator handed to a call (`dual(2, Effect.fn(…))`, a callback) is not read
  *   here: `dual` sets its order, and the call sets a callback's.
- * - R3 widened ("dual, widened", Benjamin, 2026-11-29): a plain function given a name at module scope
+ * - R3 widened: a plain function given a name at module scope
  *   (`function f(a, b)`, `const f = (a, b) => …` with no type of its own on `f`) of two values or more is dual,
  *   whatever its values are called, but a React hook (`use` and a capital). One declared inside another function's
  *   body is not read.
@@ -47,6 +49,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -57,9 +60,13 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import { children, isNode, keyedChildren, namespaceImports, syntaxNodeTypes } from "./tryCode.ts"
 
-/** The names a helper's parameter takes when it is the value the helper acts on. */
+/**
+ * The names a helper's parameter takes when it is the value the helper acts on.
+ *
+ * @category constants
+ */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]
 
 const nodesIn = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
@@ -135,18 +142,24 @@ const unwrapped = (node: unknown): unknown =>
     ? unwrapped(node["expression"])
     : node
 
-/** Every node of a tree once, from a list of its own rather than the stack. */
-export const nodesOf = (program: Node): ReadonlyArray<Node> => {
-  const all: Array<Node> = []
-  const left: Array<Node> = [program]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    all.push(node)
-    for (const next of children(node)) left.push(next)
+/** Walk a syntax tree in last-child-first order with an explicit stack. */
+const walkDepthFirst = <T>(roots: ReadonlyArray<T>) =>
+  function* (childrenOf: (value: T) => Iterable<T>): IterableIterator<T> {
+    const pending = A.copy(roots)
+    while (A.isArrayNonEmpty(pending)) {
+      const value = A.lastNonEmpty(pending)
+      pending.pop()
+      yield value
+      for (const next of childrenOf(value)) pending.push(next)
+    }
   }
-  return all
-}
+
+/**
+ * Every node of a tree once, with the last child visited first.
+ *
+ * @category getters
+ */
+export const nodesOf = (program: Node): ReadonlyArray<Node> => A.fromIterable(walkDepthFirst([program])(children))
 
 /** A named module member; unrelated libraries' similarly named helpers do not qualify. */
 const moduleMember: {
@@ -240,21 +253,37 @@ const signaturesOf: {
   })
 })
 
+/** Two lists of syntax of one length, the same place by place. */
+const sameArrays = ({
+  left,
+  right
+}: {
+  readonly left: ReadonlyArray<unknown>
+  readonly right: ReadonlyArray<unknown>
+}): boolean => left.length === right.length && A.every(left, (value, index) => sameSyntax(value, right[index]))
+
+/** A node's fields, less its place in the file and its literal spelling. */
+const syntaxFields = (value: object) =>
+  A.filter(R.toEntries(value), ([key]) => !A.contains(["start", "end", "raw"], key))
+
+/** Two nodes with the same fields, each the same syntax. */
+const sameObjects = ({ left, right }: { readonly left: object; readonly right: object }): boolean => {
+  const entries = syntaxFields(left)
+  return (
+    entries.length === syntaxFields(right).length &&
+    A.every(entries, ([key, value]) => O.exists(R.get(right, key), (other) => sameSyntax(value, other)))
+  )
+}
+
 /** Compare syntax, excluding parser locations and literal spelling. Imported types remain opaque names. */
 const sameSyntax: {
   (right: unknown): (left: unknown) => boolean
   (left: unknown, right: unknown): boolean
 } = dual(2, (left: unknown, right: unknown): boolean => {
   if (left === right) return true
-  if (A.isArray(left) && A.isArray(right))
-    return left.length === right.length && A.every(left, (value, index) => sameSyntax(value, right[index]))
+  if (A.isArray(left) && A.isArray(right)) return sameArrays({ left, right })
   if (!P.isObject(left) || !P.isObject(right)) return false
-  const fields = (value: object) => A.filter(R.toEntries(value), ([key]) => !A.contains(["start", "end", "raw"], key))
-  const entries = fields(left)
-  return (
-    entries.length === fields(right).length &&
-    A.every(entries, ([key, value]) => O.exists(R.get(right, key), (other) => sameSyntax(value, other)))
-  )
+  return sameObjects({ left, right })
 })
 
 const sameParameter: {
@@ -328,18 +357,13 @@ const effectDual: {
 })
 
 /** A function body's own `return` statements: a function's inside it returns for that function, and is not walked. */
-const returnStatements = (body: Node): ReadonlyArray<Node> => {
-  const found: Array<Node> = []
-  const left: Array<Node> = [body]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (typeIs(node, ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"])) continue
-    if (node.type === "ReturnStatement") found.push(node)
-    else for (const child of children(node)) left.push(child)
-  }
-  return found
-}
+const returnStatements = (body: Node): ReadonlyArray<Node> =>
+  A.fromIterable(
+    Iterable.filter(
+      walkDepthFirst([body])((node) => (node.type === "ReturnStatement" || isFunction(node) ? [] : children(node))),
+      (node) => node.type === "ReturnStatement"
+    )
+  )
 
 /** Only the layer factory's own returns construct its service; callback return values belong to the callback. */
 const layerReturns = (effect: Node): ReadonlyArray<Node> => {
@@ -353,124 +377,180 @@ const layerReturns = (effect: Node): ReadonlyArray<Node> => {
   return returnStatements(body.value["body"])
 }
 
-/** Service contracts and the exact objects supplied to service layers. */
-const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
-  const found: Array<number> = []
-  for (const node of all) {
-    if (node.type === "ClassDeclaration" && isNode(node["superClass"])) {
-      const outer = node["superClass"]
-      const call = outer["callee"]
-      if (isNode(call) && call.type === "CallExpression" && moduleMember(call, "Context", "Service")) {
-        const args = call["typeArguments"]
-        const shape = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
-        for (const type of A.fromOption(O.flatMap(shape, (value) => localType(value, all, [])))) {
-          for (const member of typeMembers(type)) {
+const serviceConstructor = (node: Node): O.Option<Node> => {
+  if (node.type !== "ClassDeclaration" || !isNode(node["superClass"])) return O.none()
+  const call = node["superClass"]["callee"]
+  return O.liftPredicate(
+    call,
+    (value): value is Node =>
+      isNode(value) && value.type === "CallExpression" && moduleMember(value, "Context", "Service")
+  )
+}
+
+/** Contract members that need a data-last signature. */
+const contractDualBreaks =
+  (all: ReadonlyArray<Node>) =>
+  (node: Node): ReadonlyArray<number> => {
+    const call = serviceConstructor(node)
+    if (O.isNone(call)) return []
+    const args = call.value["typeArguments"]
+    const shape = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
+    return shape.pipe(
+      O.flatMap((value) => localType(value, all, [])),
+      O.match({
+        onNone: () => [],
+        onSome: (type) =>
+          A.flatMap(typeMembers(type), (member) => {
             const signatures = signaturesOf(member, all)
-            if (
-              A.some(signatures, (signature) => {
-                const returned = localType(signature["returnType"], all, [])
-                if (O.exists(returned, (result) => result.type === "TSFunctionType")) {
-                  return (
-                    valuesOf(signature).length >= 2 &&
-                    !A.some(
-                      signatures,
-                      (direct) => valuesOf(direct).length >= 2 && hasDataLast(direct, [signature], all)
-                    )
-                  )
-                }
-                return valuesOf(signature).length >= 2 && !hasDataLast(signature, signatures, all)
-              })
-            ) {
-              found.push(member.start)
-            }
-          }
-        }
-      }
-    }
+            const missingDual = A.some(signatures, (signature) => {
+              const returned = localType(signature["returnType"], all, [])
+              if (O.exists(returned, (result) => result.type === "TSFunctionType")) {
+                return (
+                  valuesOf(signature).length >= 2 &&
+                  !A.some(signatures, (direct) => valuesOf(direct).length >= 2 && hasDataLast(direct, [signature], all))
+                )
+              }
+              return valuesOf(signature).length >= 2 && !hasDataLast(signature, signatures, all)
+            })
+            return missingDual ? [member.start] : []
+          })
+      })
+    )
+  }
+
+/** The objects supplied to a service layer, with or without its own constructor. */
+const dualLayerObjects =
+  (all: ReadonlyArray<Node>) =>
+  (node: Node): ReadonlyArray<Node> => {
     if (
       node.type !== "CallExpression" ||
       !(moduleMember(node, "Layer", "effect") || moduleMember(node, "Layer", "succeed"))
     )
-      continue
+      return []
     const args = nodesIn(node["arguments"])
     const service = A.head(args)
     const supplied = A.get(args, 1)
-    if (O.isNone(service) || O.isNone(supplied)) continue
-    const objects: Array<Node> = []
-    if (moduleMember(node, "Layer", "succeed")) {
-      const direct = localValue(supplied.value, all, [])
-      if (
-        O.isSome(direct) &&
-        (direct.value.type === "ObjectExpression" ||
-          (direct.value.type === "CallExpression" &&
+    if (O.isNone(service) || O.isNone(supplied)) return []
+    const values = moduleMember(node, "Layer", "succeed")
+      ? [supplied.value]
+      : A.flatMap(layerReturns(supplied.value), (returned) =>
+          returned.type === "ReturnStatement" ? [returned["argument"]] : []
+        )
+    return A.flatMap(values, (value) => {
+      const candidate = localValue(value, all, [])
+      return O.exists(
+        candidate,
+        (object) =>
+          object.type === "ObjectExpression" ||
+          (object.type === "CallExpression" &&
             P.isString(service.value["name"]) &&
-            moduleMember(direct.value, service.value["name"], "of")))
+            moduleMember(object, service.value["name"], "of"))
       )
-        objects.push(direct.value)
-    } else {
-      for (const returned of layerReturns(supplied.value)) {
-        if (returned.type !== "ReturnStatement") continue
-        const value = localValue(returned["argument"], all, [])
-        if (
-          O.isSome(value) &&
-          (value.value.type === "ObjectExpression" ||
-            (value.value.type === "CallExpression" &&
-              P.isString(service.value["name"]) &&
-              moduleMember(value.value, service.value["name"], "of")))
-        ) {
-          objects.push(value.value)
-        }
-      }
-    }
-    for (const object of objects) {
-      const made = object.type === "CallExpression" ? A.head(nodesIn(object["arguments"])) : O.some(object)
-      if (O.isNone(made)) continue
-      const resolved = localValue(made.value, all, [])
-      if (O.isNone(resolved) || resolved.value.type !== "ObjectExpression") continue
-      for (const property of nodesIn(resolved.value["properties"])) {
-        const value = localValue(property["value"], all, [])
-        if (O.isNone(value)) continue
-        const implementation = value.value
-        if (implementation.type === "CallExpression" && effectDual(implementation, all)) {
-          const bodies = A.flatMap(nodesIn(implementation["arguments"]), (argument) =>
-            isFunction(argument) ? [argument] : A.fromOption(effectFnBody(argument))
-          )
-          if (
-            A.some(
-              bodies,
-              (body) =>
-                valuesOf(body).length >= 2 &&
-                // `_self` is the subject a twin does not read, as the compiler's unused-parameter rule asks it be named.
-                !O.exists(A.head(valuesOf(body)), (parameter) =>
-                  O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
-                )
-            )
-          )
-            found.push(property.start)
-          continue
-        }
-        const body =
-          implementation.type === "CallExpression"
-            ? effectFnBody(implementation)
-            : isFunction(implementation)
-              ? O.some(implementation)
-              : O.none()
-        if (
-          O.exists(body, (fn) => valuesOf(fn).length >= 2) ||
-          (implementation.type === "CallExpression" && O.exists(calleeName(implementation), (name) => name === "dual"))
-        ) {
-          found.push(property.start)
-        }
-      }
-    }
+        ? O.toArray(candidate)
+        : []
+    })
   }
-  return A.dedupe(found)
+
+const dualBodyMissingSubject = (body: Node): boolean => {
+  const parameters = valuesOf(body)
+  return (
+    parameters.length >= 2 &&
+    !O.exists(A.head(parameters), (parameter) =>
+      O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
+    )
+  )
+}
+
+const implementationNeedsDual =
+  (all: ReadonlyArray<Node>) =>
+  (implementation: Node): boolean => {
+    if (implementation.type !== "CallExpression") {
+      return isFunction(implementation) && valuesOf(implementation).length >= 2
+    }
+    if (effectDual(implementation, all)) {
+      const bodies = A.flatMap(nodesIn(implementation["arguments"]), (argument) =>
+        isFunction(argument) ? [argument] : A.fromOption(effectFnBody(argument))
+      )
+      return A.some(bodies, dualBodyMissingSubject)
+    }
+    return (
+      O.exists(effectFnBody(implementation), (fn) => valuesOf(fn).length >= 2) ||
+      O.exists(calleeName(implementation), (name) => name === "dual")
+    )
+  }
+
+/** Service implementations that need a data-last form or a correctly named subject. */
+const implementationDualBreaks =
+  (all: ReadonlyArray<Node>) =>
+  (object: Node): ReadonlyArray<number> => {
+    const made = object.type === "CallExpression" ? A.head(nodesIn(object["arguments"])) : O.some(object)
+    if (O.isNone(made)) return []
+    const resolved = localValue(made.value, all, [])
+    if (O.isNone(resolved) || resolved.value.type !== "ObjectExpression") return []
+    const needsDual = implementationNeedsDual(all)
+    return A.flatMap(nodesIn(resolved.value["properties"]), (property) =>
+      O.exists(localValue(property["value"], all, []), needsDual) ? [property.start] : []
+    )
+  }
+
+/** Service contracts and the exact objects supplied to service layers. */
+const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
+  const contracts = contractDualBreaks(all)
+  const objects = dualLayerObjects(all)
+  const implementations = implementationDualBreaks(all)
+  return A.dedupe(
+    Iterable.flatMap(all, (node) =>
+      node.type === "ClassDeclaration" ? contracts(node) : Iterable.flatMap(objects(node), implementations)
+    )
+  )
+}
+
+/** Whether a value is a call of `dual`. */
+const isDualCall = (init: unknown): init is Node =>
+  isNode(init) && init.type === "CallExpression" && O.exists(calleeName(init), (name) => name === "dual")
+
+/** Whether a `dual`'s body takes its subject after its first value. */
+const dualSubjectAfterFirst = (init: Node): boolean => {
+  // Its body is a function, or one an `Effect.fn` makes (`dual(2, Effect.fn("f")(function* (self, n) …))`).
+  const bodies = A.flatMap(nodesIn(init["arguments"]), (argument): ReadonlyArray<Node> =>
+    argument.type === "CallExpression" ? A.fromOption(effectFnBody(argument)) : isFunction(argument) ? [argument] : []
+  )
+  return A.some(bodies, subjectAfterFirst)
+}
+
+/** Whether a declaration's name has a type of its own: `const f: T = …`. */
+const hasOwnType = (node: Node): boolean => isNode(node["id"]) && isNode(node["id"]["typeAnnotation"])
+
+/** Whether a `const`'s function names its subject after its first value, read by what makes it. */
+const declaratorNotDual = (node: Node): boolean => {
+  const init = unwrapped(node["init"])
+  // `dual(2, (self, that) => …)`: dual, so it is read only for the order of its values, typed or not (the house
+  // style writes a dual's two signatures on the const).
+  if (isDualCall(init)) return dualSubjectAfterFirst(init)
+  // Any other `const` with a type of its own is typed by that type, which sets its order. Without the checker the
+  // law cannot tell a type of ours from a library's, so neither is read.
+  if (hasOwnType(node)) return false
+  if (isFunction(init)) return namesSubject(init)
+  if (!isNode(init) || init.type !== "CallExpression") return false
+  return O.exists(effectFnBody(init), namesSubject)
 }
 
 /**
  * Where a declared helper of two values or more names the value it acts on and is not `dual`.
  *
- * @example helpersNotDual(program of "const refusal = (method, key, cause) => 1") // [its offset]
+ * **Example** (Finding a helper whose subject is the last parameter)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { helpersNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const refusal = (method, key, cause) => 1"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * helpersNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const helpersNotDual = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -479,26 +559,7 @@ export const helpersNotDual = (program: Node): ReadonlyArray<number> => {
     ...A.flatMap(all, (node) => {
       if (node.type === "FunctionDeclaration" && namesSubject(node)) return [node.start]
       if (node.type !== "VariableDeclarator") return []
-      const init = unwrapped(node["init"])
-      // `dual(2, (self, that) => …)`: dual, so it is read only for the order of its values, typed or not (the house
-      // style writes a dual's two signatures on the const).
-      if (isNode(init) && init.type === "CallExpression" && O.exists(calleeName(init), (name) => name === "dual")) {
-        // Its body is a function, or one an `Effect.fn` makes (`dual(2, Effect.fn("f")(function* (self, n) …))`).
-        const bodies = A.flatMap(nodesIn(init["arguments"]), (argument): ReadonlyArray<Node> =>
-          argument.type === "CallExpression"
-            ? A.fromOption(effectFnBody(argument))
-            : isFunction(argument)
-              ? [argument]
-              : []
-        )
-        return A.some(bodies, subjectAfterFirst) ? [node.start] : []
-      }
-      // Any other `const` with a type of its own is typed by that type, which sets its order. Without the checker the
-      // law cannot tell a type of ours from a library's, so neither is read.
-      if (isNode(node["id"]) && isNode(node["id"]["typeAnnotation"])) return []
-      if (isFunction(init)) return namesSubject(init) ? [node.start] : []
-      if (!isNode(init) || init.type !== "CallExpression") return []
-      return O.exists(effectFnBody(init), namesSubject) ? [node.start] : []
+      return declaratorNotDual(node) ? [node.start] : []
     })
   ])
 }
@@ -548,71 +609,74 @@ interface Step {
   readonly inTest: boolean
 }
 
-/** A node's children, each with the field of it they stand in. */
-const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent"
-      ? []
-      : A.map(
-          A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [],
-          (child) => [key, child] as const
-        )
-  )
-
 /**
  * Where a property is not `readonly`: a signature, an index signature, a class's field of any kind, a parameter
  * property, a mapped type's properties, or a mutable array or tuple type in a property's own type or a type alias;
  * outside another library's augmented types.
  *
- * @example mutableProperties(program of "type A = { a: number }") // [its offset]
+ * **Example** (Finding a writable property on a type alias)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { mutableProperties } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "type A = { a: number }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * mutableProperties(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const mutableProperties = (program: Node): ReadonlyArray<number> => {
-  const found: Array<number> = []
-  const left: Array<Step> = [{ node: program, parent: O.none(), inProperty: false, inTest: false }]
-  while (A.isArrayNonEmpty(left)) {
-    const { inProperty, inTest, node, parent } = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (augments(node)) continue
-    if (isProperty(node) && node["readonly"] !== true) found.push(node.start)
-    if (node.type === "TSMappedType" && !readonlyMapped(node)) found.push(node.start)
-    if (inProperty && !inTest && mutableArray(node, parent)) found.push(node.start)
+  const steps = walkDepthFirst<Step>([{ node: program, parent: O.none(), inProperty: false, inTest: false }])(({
+    node,
+    inProperty,
+    inTest
+  }) => {
+    if (augments(node)) return []
     const within = inProperty || isProperty(node) || node.type === "TSTypeAliasDeclaration"
-    for (const [key, next] of keyedChildren(node)) {
-      const test = inTest || (node.type === "TSConditionalType" && (key === "checkType" || key === "extendsType"))
-      left.push({ node: next, parent: O.some(node), inProperty: within, inTest: test })
-    }
-  }
-  return found
+    return Iterable.map(keyedChildren(node), ([key, next]) => ({
+      node: next,
+      parent: O.some(node),
+      inProperty: within,
+      inTest: inTest || (node.type === "TSConditionalType" && (key === "checkType" || key === "extendsType"))
+    }))
+  })
+  return A.fromIterable(
+    Iterable.flatMap(steps, ({ node, parent, inProperty, inTest }) => {
+      if (augments(node)) return []
+      // Independent checks can report the same offset.
+      const mutable = [
+        isProperty(node) && node["readonly"] !== true,
+        node.type === "TSMappedType" && !readonlyMapped(node),
+        inProperty && !inTest && mutableArray(node, parent)
+      ]
+      return A.flatMap(mutable, (found) => (found ? [node.start] : []))
+    })
+  )
 }
 
 /** The names a file gives Effect's Schema module, imported whole from "effect/Schema". */
-const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> =>
-  A.flatMap(all, (node) => {
-    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || node["source"]["value"] !== "effect/Schema")
-      return []
-    return A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
-      specifier.type === "ImportNamespaceSpecifier" &&
-      isNode(specifier["local"]) &&
-      P.isString(specifier["local"]["name"])
-        ? [specifier["local"]["name"]]
-        : []
-    )
-  })
+const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> => namespaceOf({ all, module: "effect/Schema" })
 
 const nameOf = (node: unknown): O.Option<string> =>
   isNode(node) && node.type === syntaxNodeTypes.Identifier && P.isString(node["name"]) ? O.some(node["name"]) : O.none()
+
+/** What only gives an expression a type, looked through to the expression. */
+const typeWrappers: ReadonlyArray<string> = ["TSInstantiationExpression", "TSAsExpression", "TSSatisfiesExpression"]
 
 /** The member a chain starts from, `S.Struct` in `S.Struct({…}).pipe(…)`: its object's name and its own. */
 const chainRoot = (node: unknown): O.Option<{ readonly module: string; readonly member: string }> => {
   if (!isNode(node)) return O.none()
   if (node.type === "CallExpression") return chainRoot(node["callee"])
-  if (
-    node.type === "TSInstantiationExpression" ||
-    node.type === "TSAsExpression" ||
-    node.type === "TSSatisfiesExpression"
-  )
-    return chainRoot(node["expression"])
+  if (A.contains(typeWrappers, node.type)) return chainRoot(node["expression"])
   if (node.type !== "MemberExpression") return O.none()
+  return memberRoot(node)
+}
+
+/** A member's root: its object's name and its own when the object is a name, else the root of its object's chain. */
+const memberRoot = (node: Node): O.Option<{ readonly module: string; readonly member: string }> => {
   const object = node["object"]
   if (isNode(object) && object.type === syntaxNodeTypes.Identifier) {
     return O.flatMap(nameOf(object), (module) => O.map(nameOf(node["property"]), (member) => ({ module, member })))
@@ -741,16 +805,25 @@ const firstTypeArgument = (call: Node): O.Option<Node> => {
   return isNode(args) ? A.head(nodesIn(args["params"])) : O.none()
 }
 
+/** The `expectTypeOf<…>()` call a matcher is called on. */
+const expectedSubject = (node: Node): O.Option<Node> => {
+  const callee = node["callee"]
+  if (!isNode(callee) || callee.type !== "MemberExpression" || !isNode(callee["object"])) return O.none()
+  const subject = callee["object"]
+  return subject.type === "CallExpression" && O.contains(calleeName(subject), "expectTypeOf")
+    ? O.some(subject)
+    : O.none()
+}
+
 /**
  * The `typeof X.Encoded` of the drift test's own comparison, `expectTypeOf<X.Encoded>().toEqualTypeOf<typeof
  * X.Encoded>()` (`laws encoded`), the one place it is the point: the written-out type against the schema's.
  */
 const driftComparison = (node: Node): ReadonlyArray<Node> => {
   if (node.type !== "CallExpression" || !O.contains(calleeName(node), "toEqualTypeOf")) return []
-  const callee = node["callee"]
-  if (!isNode(callee) || callee.type !== "MemberExpression" || !isNode(callee["object"])) return []
-  const subject = callee["object"]
-  if (subject.type !== "CallExpression" || !O.contains(calleeName(subject), "expectTypeOf")) return []
+  const expectation = expectedSubject(node)
+  if (O.isNone(expectation)) return []
+  const subject = expectation.value
   return A.flatMap(A.fromOption(firstTypeArgument(node)), (query) =>
     A.flatMap(A.fromOption(firstTypeArgument(subject)), (written) => {
       const path = queryPath(query["exprName"])
@@ -768,7 +841,19 @@ const driftComparison = (node: Node): ReadonlyArray<Node> => {
  * The names of the exported schemas whose `Encoded` a file writes out, in `export declare namespace X`, for the drift
  * test `laws encoded` writes.
  *
- * @example writtenEncodeds(program of "export const A = S.String; export declare namespace A { export type Encoded = string }") // ["A"]
+ * **Example** (Listing schemas with a declared wire type)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { writtenEncodeds } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "import * as S from \"effect/Schema\"\nexport const A = S.String; export declare namespace A { export type Encoded = string }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * writtenEncodeds(program) // => ["A"]
+ * ```
+ *
+ * @category getters
  */
 export const writtenEncodeds = (program: Node): ReadonlyArray<string> => {
   const all = nodesOf(program)
@@ -793,50 +878,76 @@ export const writtenEncodeds = (program: Node): ReadonlyArray<string> => {
  * R4 and R5: where an exported schema does not export its types under its own name, and where code writes
  * `typeof X.Type` or `typeof X.Encoded` outside R4's own line.
  *
- * @example schemaTypesBroken(program of "export const Sku = S.String") // [its offset]
+ * **Example** (Finding a schema with no matching exported type)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { schemaTypesBroken } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "import * as S from \"effect/Schema\"\nexport const Sku = S.String"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * schemaTypesBroken(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const schemaTypesBroken = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
   const modules = schemaModules(all)
   const declared = declaredAtTop(program)
-  const found: Array<number> = []
-  for (const { exported, node } of declared) {
-    if (!exported) continue
+  const declarations = A.flatMap(declared, ({ exported, node }) => {
+    if (!exported) return []
     if (isSchemaClass(node, modules)) {
-      for (const name of A.fromOption(nameOf(node["id"]))) {
-        if (!encodedWrittenOut(namespaceMembers(declared, name), true)) found.push(node.start)
-      }
-      continue
+      return O.exists(nameOf(node["id"]), (name) => !encodedWrittenOut(namespaceMembers(declared, name), true))
+        ? [node.start]
+        : []
     }
-    if (node.type !== "VariableDeclaration") continue
-    for (const declarator of nodesIn(node["declarations"])) {
-      if (!isSchemaValue(declarator["init"], modules)) continue
-      for (const name of A.fromOption(nameOf(declarator["id"]))) {
+    if (node.type !== "VariableDeclaration") return []
+    return A.flatMap(nodesIn(node["declarations"]), (declarator) => {
+      if (!isSchemaValue(declarator["init"], modules)) return []
+      return O.exists(nameOf(declarator["id"]), (name) => {
         const typed = A.some(
           declared,
           (other) => isOwnTypeLine(other.node) && O.contains(nameOf(other.node["id"]), name)
         )
-        if (!typed || !encodedWrittenOut(namespaceMembers(declared, name), false)) found.push(declarator.start)
-      }
-    }
-  }
+        return !typed || !encodedWrittenOut(namespaceMembers(declared, name), false)
+      })
+        ? [declarator.start]
+        : []
+    })
+  })
   const ownLines = A.filter(all, isOwnTypeLine)
   const compared = A.flatMap(all, driftComparison)
-  for (const node of all) {
-    if (node.type !== "TSTypeQuery") continue
+  const queries = Iterable.flatMap(all, (node) => {
+    if (node.type !== "TSTypeQuery") return []
     const last = A.last(queryPath(node["exprName"]))
-    if (!O.exists(last, (name) => name === "Type" || name === "Encoded")) continue
-    if (A.some(ownLines, (line) => line["typeAnnotation"] === node) || A.contains(compared, node)) continue
-    found.push(node.start)
-  }
-  return A.dedupe(found)
+    return O.exists(last, (name) => name === "Type" || name === "Encoded") &&
+      !A.some(ownLines, (line) => line["typeAnnotation"] === node) &&
+      !A.contains(compared, node)
+      ? [node.start]
+      : []
+  })
+  return A.dedupe(Iterable.appendAll(declarations, queries))
 }
 
 /**
  * R6: where a struct schema is given a name: `const X = S.Struct(…)` or `S.TaggedStruct(…)`, with a chain after it or
  * not.
  *
- * @example namedStructs(program of "const Row = S.Struct({})") // [its offset]
+ * **Example** (Finding a named struct schema)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { namedStructs } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "import * as S from \"effect/Schema\"\nconst Row = S.Struct({})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * namedStructs(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const namedStructs = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -865,7 +976,19 @@ const returnsFnReturn = (fn: Node): boolean => {
 /**
  * R2: where an `Effect.fn` or `Effect.fnUntraced` generator does not state `Effect.fn.Return<A, E, R>`.
  *
- * @example generatorsUntyped(program of "Effect.fn(function* () {})") // [its offset]
+ * **Example** (Finding a generator without a return annotation)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { generatorsUntyped } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "Effect.fn(function* () {})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * generatorsUntyped(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const generatorsUntyped = (program: Node): ReadonlyArray<number> =>
   A.dedupe(
@@ -886,7 +1009,19 @@ const isEffectGen = (node: unknown): boolean =>
  * It is a generator in a wrapper Effect.fn already is, so it is written `Effect.fn` or `Effect.fnUntraced`, and
  * `generatorsUntyped` then reads its return type. The functions inside it are their own places.
  *
- * @example generatorsWrapped(program of "const f = (x) => Effect.gen(function* () {})") // [its offset]
+ * **Example** (Finding a function that wraps Effect.gen)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { generatorsWrapped } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const f = (x) => Effect.gen(function* () {})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * generatorsWrapped(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const generatorsWrapped = (program: Node): ReadonlyArray<number> =>
   A.flatMap(nodesOf(program), (node) =>
@@ -916,22 +1051,9 @@ const ownReturns = (fn: Node): ReadonlyArray<Node> => {
   const body = fn["body"]
   if (!isNode(body)) return []
   if (body.type !== "BlockStatement") return [body]
-  const found: Array<Node> = []
-  const left: Array<Node> = [body]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (
-      node.type === "FunctionExpression" ||
-      node.type === "ArrowFunctionExpression" ||
-      node.type === "FunctionDeclaration"
-    )
-      continue
-    if (node.type === "ReturnStatement") {
-      if (isNode(node["argument"])) found.push(node["argument"])
-    } else for (const child of children(node)) left.push(child)
-  }
-  return found
+  return A.flatMap(returnStatements(body), (statement) =>
+    isNode(statement["argument"]) ? [statement["argument"]] : []
+  )
 }
 
 /** The values a layer's service is made of: what `X.of(…)` is given, or the object written in its place. */
@@ -948,27 +1070,33 @@ const suppliedValues = (parts: { readonly supplied: Node; readonly kind: LayerKi
       )
   })
 
+/** The indexed access type a declarator is typed with, `X["member"]`. */
+const indexedTypeOf = (declarator: Node): O.Option<Node> => {
+  const id = declarator["id"]
+  if (!isNode(id) || !isNode(id["typeAnnotation"]) || !isNode(id["typeAnnotation"]["typeAnnotation"])) return O.none()
+  const type = id["typeAnnotation"]["typeAnnotation"]
+  return type.type === "TSIndexedAccessType" ? O.some(type) : O.none()
+}
+
+/** Whether a type is a reference to the shape by its name. */
+const isShapeReference = ({ object, shape }: { readonly object: unknown; readonly shape: string }): boolean =>
+  isNode(object) && object.type === "TSTypeReference" && O.contains(nameOf(object["typeName"]), shape)
+
+/** Whether an index is the member's name as a literal type. */
+const isLiteralIndex = ({ index, member }: { readonly index: unknown; readonly member: string }): boolean =>
+  isNode(index) && index.type === "TSLiteralType" && isNode(index["literal"]) && index["literal"]["value"] === member
+
 /** Whether a declarator is typed `XShape["member"]`. */
 const typedAsMember: {
   (shape: string, member: string): (declarator: Node) => boolean
   (declarator: Node, shape: string, member: string): boolean
-} = dual(3, (declarator: Node, shape: string, member: string): boolean => {
-  const id = declarator["id"]
-  if (!isNode(id) || !isNode(id["typeAnnotation"]) || !isNode(id["typeAnnotation"]["typeAnnotation"])) return false
-  const type = id["typeAnnotation"]["typeAnnotation"]
-  if (type.type !== "TSIndexedAccessType") return false
-  const object = type["objectType"]
-  const index = type["indexType"]
-  return (
-    isNode(object) &&
-    object.type === "TSTypeReference" &&
-    O.contains(nameOf(object["typeName"]), shape) &&
-    isNode(index) &&
-    index.type === "TSLiteralType" &&
-    isNode(index["literal"]) &&
-    index["literal"]["value"] === member
+} = dual(3, (declarator: Node, shape: string, member: string): boolean =>
+  O.exists(
+    indexedTypeOf(declarator),
+    (type) =>
+      isShapeReference({ object: type["objectType"], shape }) && isLiteralIndex({ index: type["indexType"], member })
   )
-})
+)
 
 /** The nearest declarator before `at` with the name `name`, in a block that holds `at`, by where it stands. */
 const declaratorBefore: {
@@ -1040,6 +1168,14 @@ const helpersUnnamed = (all: ReadonlyArray<Node>): ReadonlyArray<number> =>
     })
   })
 
+/** What a `const …Endpoints = Effect.gen(…)` returns. */
+const endpointsReturned = (node: Node): ReadonlyArray<unknown> => {
+  const init = unwrapped(node["init"])
+  if (!isNode(init) || init.type !== "CallExpression" || !effectMember(init, ["gen"])) return []
+  const body = A.findFirst(nodesIn(init["arguments"]), isFunction)
+  return O.match(body, { onNone: () => [], onSome: ownReturns })
+}
+
 /**
  * Where an endpoint group writes an endpoint inline: an `Effect.fn` or `Effect.fnUntraced` as a property's value in
  * the object a `const …Endpoints = Effect.gen(…)` returns, or in the one handed to `handleAll` (round nine). Each is a
@@ -1047,12 +1183,8 @@ const helpersUnnamed = (all: ReadonlyArray<Node>): ReadonlyArray<number> =>
  */
 const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
   const objects = A.flatMap(all, (node): ReadonlyArray<unknown> => {
-    if (node.type === "VariableDeclarator" && O.exists(nameOf(node["id"]), Str.endsWith("Endpoints"))) {
-      const init = unwrapped(node["init"])
-      if (!isNode(init) || init.type !== "CallExpression" || !effectMember(init, ["gen"])) return []
-      const body = A.findFirst(nodesIn(init["arguments"]), isFunction)
-      return O.match(body, { onNone: () => [], onSome: ownReturns })
-    }
+    if (node.type === "VariableDeclarator" && O.exists(nameOf(node["id"]), Str.endsWith("Endpoints")))
+      return endpointsReturned(node)
     return node.type === "CallExpression" && O.contains(calleeName(node), "handleAll") ? nodesIn(node["arguments"]) : []
   })
   return A.flatMap(objects, (value) => {
@@ -1075,63 +1207,69 @@ const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
  * service from `X.of({ member, … })` with each member a `const member: XShape["member"]` of its own; and, the same rule
  * for objects that are not a layer's, where a member-building helper or an endpoint group writes a member inline.
  *
- * @example servicesUnshaped(program of "class X extends Context.Service<X, { readonly a: 1 }>()(\"X\") {}") // [its offset]
+ * **Example** (Finding a service with an inline shape)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { servicesUnshaped } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "class X extends Context.Service<X, { readonly a: 1 }>()(\"X\") {}"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * servicesUnshaped(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
-  const found: Array<number> = []
-  for (const node of all) {
-    if (node.type === "ClassDeclaration" && isNode(node["superClass"])) {
-      const call = node["superClass"]["callee"]
-      if (isNode(call) && call.type === "CallExpression" && moduleMember(call, "Context", "Service")) {
-        const shape = O.map(nameOf(node["id"]), (name) => `${name}Shape`)
-        const args = call["typeArguments"]
-        const given = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
-        const named = O.exists(
-          given,
-          (type) =>
-            type.type === "TSTypeReference" &&
-            O.exists(shape, (name) => O.contains(nameOf(type["typeName"]), name)) &&
-            A.some(
-              all,
-              (other) =>
-                other.type === "TSInterfaceDeclaration" &&
-                O.exists(shape, (name) => O.contains(nameOf(other["id"]), name))
-            )
+  const classBreaks = (node: Node): ReadonlyArray<number> => {
+    const call = serviceConstructor(node)
+    if (O.isNone(call)) return []
+    const shape = O.map(nameOf(node["id"]), (name) => `${name}Shape`)
+    const args = call.value["typeArguments"]
+    const given = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
+    const named = O.exists(
+      given,
+      (type) =>
+        type.type === "TSTypeReference" &&
+        O.exists(shape, (name) => O.contains(nameOf(type["typeName"]), name)) &&
+        A.some(
+          all,
+          (other) =>
+            other.type === "TSInterfaceDeclaration" && O.exists(shape, (name) => O.contains(nameOf(other["id"]), name))
         )
-        if (!named) found.push(node.start)
-      }
-    }
-    if (node.type !== "CallExpression") continue
-    for (const parts of A.fromOption(layerParts(node))) {
-      const shape = `${parts.service}Shape`
-      for (const value of suppliedValues(parts)) {
-        const made = localValue(value, all, [])
-        if (O.isNone(made)) continue
-        const service = made.value
-        const isOf = service.type === "CallExpression" && moduleMember(service, parts.service, "of")
-        if (!isOf) {
-          found.push(service.start)
-          continue
-        }
-        const object = A.head(nodesIn(service["arguments"]))
-        if (O.isNone(object) || object.value.type !== "ObjectExpression") {
-          found.push(service.start)
-          continue
-        }
-        for (const property of nodesIn(object.value["properties"])) {
-          const key = nameOf(property["key"])
-          const shorthand = property.type === syntaxNodeTypes.Property && property["shorthand"] === true
-          const typed = O.exists(key, (member) =>
-            O.exists(declaratorBefore(all, member, property.start), (declarator) =>
-              typedAsMember(declarator, shape, member)
-            )
-          )
-          if (!shorthand || !typed) found.push(property.start)
-        }
-      }
-    }
+    )
+    return named ? [] : [node.start]
   }
+  const found = A.flatMap(all, (node) => {
+    if (node.type === "ClassDeclaration") return classBreaks(node)
+    if (node.type !== "CallExpression") return []
+    return O.match(layerParts(node), {
+      onNone: () => [],
+      onSome: (parts) => {
+        const shape = `${parts.service}Shape`
+        return A.flatMap(suppliedValues(parts), (value) => {
+          const made = localValue(value, all, [])
+          if (O.isNone(made)) return []
+          const service = made.value
+          if (service.type !== "CallExpression" || !moduleMember(service, parts.service, "of")) return [service.start]
+          const object = A.head(nodesIn(service["arguments"]))
+          if (O.isNone(object) || object.value.type !== "ObjectExpression") return [service.start]
+          return A.flatMap(nodesIn(object.value["properties"]), (property) => {
+            const key = nameOf(property["key"])
+            const shorthand = property.type === syntaxNodeTypes.Property && property["shorthand"] === true
+            const typed = O.exists(key, (member) =>
+              O.exists(declaratorBefore(all, member, property.start), (declarator) =>
+                typedAsMember(declarator, shape, member)
+              )
+            )
+            return shorthand && typed ? [] : [property.start]
+          })
+        })
+      }
+    })
+  })
   return A.dedupe([...found, ...helpersUnnamed(all), ...endpointsInline(all)])
 }
 
@@ -1139,7 +1277,19 @@ export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
  * R3: where a generator given a name (`const f = Effect.fn(…)(function* (a, b) …)`, typed or not) takes two values or
  * more and is not written `dual(…)`, whatever its values are called; what the older dual reader counts is left to it.
  *
- * @example generatorsNotDual(program of "const f = Effect.fn(function* (a, b) {})") // [its offset]
+ * **Example** (Finding a two-argument Effect function)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { generatorsNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const f = Effect.fn(function* (a, b) {})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * generatorsNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const generatorsNotDual = (program: Node): ReadonlyArray<number> => {
   const older = helpersNotDual(program)
@@ -1154,24 +1304,48 @@ export const generatorsNotDual = (program: Node): ReadonlyArray<number> => {
 /** A React hook's name, `use` and a capital: a data-last hook would be called from the function it returns. */
 const isHookName = (name: string): boolean => /^use[A-Z0-9]/.test(name)
 
-/** The declarations a module's own statement makes, through `export` and `export default`. */
-const declaredAt = (statement: Node): ReadonlyArray<Node> => {
+/** What a module's own statement declares: the declaration under `export` or `export default`, or the statement. */
+const ownDeclaration = (statement: Node): ReadonlyArray<Node> => {
   const declared =
     statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
       ? statement["declaration"]
       : statement
-  if (!isNode(declared)) return []
-  if (declared.type === "FunctionDeclaration") return [declared]
-  return declared.type === "VariableDeclaration" ? nodesIn(declared["declarations"]) : []
+  return isNode(declared) ? [declared] : []
 }
+
+/** The declarations a module's own statement makes, through `export` and `export default`. */
+const declaredAt = (statement: Node): ReadonlyArray<Node> =>
+  A.flatMap(ownDeclaration(statement), (declared) =>
+    declared.type === "FunctionDeclaration"
+      ? [declared]
+      : declared.type === "VariableDeclaration"
+        ? nodesIn(declared["declarations"])
+        : []
+  )
 
 /**
  * Where a plain function given a name at module scope takes two values or more and is not `dual`, whatever its values
- * are called (Benjamin, 2026-11-29, "dual, widened"): `function f(a, b) {}`, or `const f = (a, b) => …` and
- * `const f = function (a, b) {…}` with no type of their own on `f`. A function declared inside another function, a
- * React hook, and what the older reader or R3 counts are not read here.
+ * are called: `function f(a, b) {}`, or `const f = (a, b) => …` and `const f = function (a, b) {…}` with no type of
+ * their own on `f`. A function declared inside another function, a React hook, and what the older reader or R3 counts
+ * are not read here.
  *
- * @example plainHelpersNotDual(program of "const servedIn = (edge, answer) => 1") // [its offset]
+ * **Details**
+ *
+ * decision: 2026-11-29-dual-every-named-helper
+ *
+ * **Example** (Finding a two-argument module helper)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { plainHelpersNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const servedIn = (edge, answer) => 1"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * plainHelpersNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
   const counted = [...helpersNotDual(program), ...generatorsNotDual(program)]
@@ -1180,19 +1354,60 @@ export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
     if (A.contains(counted, node.start)) return []
     const fn = node.type === "FunctionDeclaration" ? node : unwrapped(node["init"])
     const name = nameOf(node["id"])
-    if (!isFunction(fn) || O.exists(name, isHookName)) return []
-    if (node.type === "VariableDeclarator" && isNode(node["id"]) && isNode(node["id"]["typeAnnotation"])) return []
+    if (!isFunction(fn) || O.exists(name, isHookName) || typedDeclarator(node)) return []
     return valuesOf(fn).length >= 2 ? [node.start] : []
+  })
+}
+
+/** Whether a node is a declarator that states its own type, which a helper's shape then answers to. */
+const typedDeclarator = (node: Node): boolean => node.type === "VariableDeclarator" && hasOwnType(node)
+
+const namespaceOf = (input: { readonly all: ReadonlyArray<Node>; readonly module: string }): ReadonlyArray<string> =>
+  namespaceImports(A.filter(input.all, (node) => isNode(node["source"]) && node["source"]["value"] === input.module))
+
+const qualifiedType = (annotation: unknown): ReadonlyArray<string> =>
+  isNode(annotation) && isNode(annotation["typeAnnotation"]) && annotation["typeAnnotation"].type === "TSTypeReference"
+    ? queryPath(annotation["typeAnnotation"]["typeName"])
+    : []
+
+/**
+ * The plain named functions which take Effect UI's HTML builder first and return rendered view content.
+ *
+ * @category getters
+ */
+export const htmlViewHelperOffsets = (program: Node): ReadonlyArray<number> => {
+  const all = nodesOf(program)
+  const html = namespaceOf({ all, module: "effect/ui/html/Html" })
+  const view = namespaceOf({ all, module: "effect/ui/View" })
+  if (A.isReadonlyArrayEmpty(html) || A.isReadonlyArrayEmpty(view)) return []
+  return A.flatMap(all, (node) => {
+    const fn =
+      node.type === "FunctionDeclaration"
+        ? node
+        : node.type === "VariableDeclarator"
+          ? unwrapped(node["init"])
+          : O.none()
+    if (!isFunction(fn)) return []
+    return O.match(A.head(valuesOf(fn)), {
+      onNone: () => [],
+      onSome: (first) => {
+        const [inputNamespace, inputType] = qualifiedType(first["typeAnnotation"])
+        const [outputNamespace, outputType] = qualifiedType(fn["returnType"])
+        return inputType === "H" &&
+          A.contains(html, inputNamespace) &&
+          outputType === "Content" &&
+          A.contains(view, outputNamespace)
+          ? [node.start]
+          : []
+      }
+    })
   })
 }
 
 /** The classes a module's own statement declares: `class X {}`, exported or not, and `const X = class {}`. */
 const classesAt = (statement: Node): ReadonlyArray<Node> => {
-  const declared =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? statement["declaration"]
-      : statement
-  if (!isNode(declared)) return []
+  const [declared] = ownDeclaration(statement)
+  if (declared === undefined) return []
   if (declared.type === "ClassDeclaration") return [declared]
   if (declared.type !== "VariableDeclaration") return []
   return A.flatMap(nodesIn(declared["declarations"]), (declarator: Node): ReadonlyArray<Node> => {
@@ -1201,28 +1416,51 @@ const classesAt = (statement: Node): ReadonlyArray<Node> => {
   })
 }
 
+/** A method's own function. */
+const methodFunction = (member: Node): O.Option<Node> =>
+  member["kind"] === "method" && isFunction(member["value"]) ? O.some(member["value"]) : O.none()
+
+/** The function a value is: a plain function, or one `Effect.fn` and `Effect.fnUntraced` make. */
+const valueFunction = (raw: unknown): O.Option<Node> => {
+  const value = unwrapped(raw)
+  if (isFunction(value)) return O.some(value)
+  return isNode(value) && value.type === "CallExpression" ? effectFnBody(value) : O.none()
+}
+
 /**
  * The function a static member is: a static method's own, or what an untyped static field holds, a plain function or
  * one `Effect.fn` and `Effect.fnUntraced` make. A field with a type of its own is typed by it, as a `const` is.
  */
 const staticFunction = (member: Node): O.Option<Node> => {
   if (member["static"] !== true) return O.none()
-  if (member.type === "MethodDefinition") {
-    return member["kind"] === "method" && isFunction(member["value"]) ? O.some(member["value"]) : O.none()
-  }
+  if (member.type === "MethodDefinition") return methodFunction(member)
   if (member.type !== "PropertyDefinition" || isNode(member["typeAnnotation"])) return O.none()
-  const value = unwrapped(member["value"])
-  if (isFunction(value)) return O.some(value)
-  return isNode(value) && value.type === "CallExpression" ? effectFnBody(value) : O.none()
+  return valueFunction(member["value"])
 }
 
 /**
  * Where a class declared at module scope has a static method, or a static field holding a function, of two values or
- * more that is not `dual` (Benjamin, 2026-11-30, "dual covers class statics"): `static f(a, b) {}`,
- * `static readonly f = (a, b) => …` or `static readonly f = Effect.fn("f")((a, b) => …)`, with no type of its own on
- * `f`. An instance method acts on `this`, and a React hook's name is left out.
+ * more that is not `dual`: `static f(a, b) {}`, `static readonly f = (a, b) => …` or
+ * `static readonly f = Effect.fn("f")((a, b) => …)`, with no type of its own on `f`. An instance method acts on
+ * `this`, and a React hook's name is left out.
  *
- * @example staticsNotDual(program of "class Csv { static parse(text, options) {} }") // [its offset]
+ * **Details**
+ *
+ * decision: 2026-11-30-dual-covers-class-statics
+ *
+ * **Example** (Finding a static parser with one calling form)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { staticsNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "class Csv { static parse(text, options) {} }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * staticsNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const staticsNotDual = (program: Node): ReadonlyArray<number> =>
   A.flatMap(A.flatMap(nodesIn(program["body"]), classesAt), (declared: Node): ReadonlyArray<number> => {
@@ -1243,17 +1481,12 @@ interface Standing {
 
 /** Every node of a tree with where it stands, another library's augmented types left out. */
 const standingsOf = (program: Node): ReadonlyArray<Standing> => {
-  const all: Array<Standing> = []
-  const left: Array<Standing> = [{ node: program, parent: O.none(), depth: 0 }]
-  while (A.isArrayNonEmpty(left)) {
-    const standing = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (augments(standing.node)) continue
-    all.push(standing)
+  const standings = walkDepthFirst<Standing>([{ node: program, parent: O.none(), depth: 0 }])((standing) => {
+    if (augments(standing.node)) return []
     const depth = isFunction(standing.node) ? standing.depth + 1 : standing.depth
-    for (const next of children(standing.node)) left.push({ node: next, parent: O.some(standing.node), depth })
-  }
-  return all
+    return Iterable.map(children(standing.node), (node) => ({ node, parent: O.some(standing.node), depth }))
+  })
+  return A.fromIterable(Iterable.filter(standings, ({ node }) => !augments(node)))
 }
 
 /** A member's name: an identifier's, or a string key's. */
@@ -1291,35 +1524,50 @@ const lonesOf = (body: Node): ReadonlyArray<Node> => {
   ]
 }
 
+/** A property typed as one function of two values or more, unless a hook's name keys it. */
+const propertyNotDual = (node: Node): ReadonlyArray<number> =>
+  !hookKeyed(node) && oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []
+
+/** Where a declaration's own type is one function of two values or more, by the declaration's type. */
+const typedNotDual: R.ReadonlyRecord<string, (node: Node) => ReadonlyArray<number>> = {
+  TSTypeAliasDeclaration: (node) => (oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []),
+  VariableDeclarator: (node) =>
+    isNode(node["id"]) && oneFunctionOfTwo(node["id"]["typeAnnotation"]) ? [node.start] : [],
+  PropertyDefinition: propertyNotDual,
+  TSPropertySignature: propertyNotDual,
+  TSInterfaceBody: (node) => A.map(lonesOf(node), (lone) => lone.start),
+  TSTypeLiteral: (node) => A.map(lonesOf(node), (lone) => lone.start)
+}
+
 /**
  * Where a function type we declare takes two values or more and has one signature, so what implements it cannot be
- * dual (Benjamin, 2026-11-30, "dual covers every function but a hook"): an interface's or a type literal's member that
+ * dual: an interface's or a type literal's member that
  * is a function type, a method signature with no other of its name, a lone call signature, a type alias of a function
  * type, and a `const` or a class's field typed by one. A function type a parameter takes is a callback's, ordered by
  * the call, and is not read; nor is a member named as a React hook.
  *
- * @example typesNotDual(program of "interface Holds { left: (registry: R, member: string) => void }") // [its offset]
+ * **Details**
+ *
+ * decision: 2026-11-30-dual-covers-every-function-but-a-hook
+ *
+ * **Example** (Finding a function property with one signature)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { typesNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "interface Holds { left: (registry: R, member: string) => void }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * typesNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const typesNotDual = (program: Node): ReadonlyArray<number> =>
-  A.flatMap(standingsOf(program), ({ node }): ReadonlyArray<number> => {
-    if (node.type === "TSTypeAliasDeclaration") return oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []
-    if (node.type === "VariableDeclarator") {
-      return isNode(node["id"]) && oneFunctionOfTwo(node["id"]["typeAnnotation"]) ? [node.start] : []
-    }
-    if (node.type === "PropertyDefinition" || node.type === "TSPropertySignature") {
-      return !hookKeyed(node) && oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []
-    }
-    return node.type === "TSInterfaceBody" || node.type === "TSTypeLiteral"
-      ? A.map(lonesOf(node), (lone) => lone.start)
-      : []
-  })
-
-/** The values a function returns, its own `return`s and an arrow's expression, not a function's inside it. */
-const returnsOf = (fn: Node): ReadonlyArray<unknown> => {
-  const body = fn["body"]
-  if (!isNode(body)) return []
-  return body.type === "BlockStatement" ? A.map(returnStatements(body), (statement) => statement["argument"]) : [body]
-}
+  A.flatMap(standingsOf(program), ({ node }): ReadonlyArray<number> =>
+    A.flatMap(O.toArray(R.get(typedNotDual, node.type)), (read) => read(node))
+  )
 
 /** What a value is under parentheses only: `satisfies` and `as` give it a type, so they are not looked through. */
 const bare = (node: unknown): unknown =>
@@ -1327,11 +1575,10 @@ const bare = (node: unknown): unknown =>
 
 /** The function an object's member or a class's member is: a method's own, or what a property holds. */
 const memberFunction = (member: Node): O.Option<Node> => {
-  if (member["kind"] === "get" || member["kind"] === "set" || member["kind"] === "constructor") return O.none()
+  if (A.some(["get", "set", "constructor"], (kind) => member["kind"] === kind)) return O.none()
   const value = unwrapped(member["value"])
-  if (isFunction(value)) return O.some(value)
   if (isNode(value) && value.type === "TSEmptyBodyFunctionExpression") return O.some(value)
-  return isNode(value) && value.type === "CallExpression" ? effectFnBody(value) : O.none()
+  return valueFunction(member["value"])
 }
 
 /** Whether a declaration gives a name with no type of its own: `const f = …`, not `const f: T = …`. */
@@ -1350,19 +1597,21 @@ const ownObjects = (all: ReadonlyArray<Standing>): ReadonlyArray<Node> => {
     const init = unwrapped(node["init"])
     return isFunction(init) ? [init] : []
   })
-  const roots: Array<unknown> = [
-    ...A.flatMap(all, ({ node }) => (untypedConst(node) ? [node["init"]] : [])),
-    ...A.flatMap(named, (fn) => (isNode(fn["returnType"]) ? [] : returnsOf(fn)))
-  ]
-  const found: Array<Node> = []
-  while (A.isArrayNonEmpty(roots)) {
-    const value = bare(A.lastNonEmpty(roots))
-    roots.splice(-1, 1)
-    if (!isNode(value) || value.type !== "ObjectExpression") continue
-    found.push(value)
-    for (const property of nodesIn(value["properties"])) roots.push(property["value"])
+  const objectOf = (root: unknown): O.Option<Node> => {
+    const value = bare(root)
+    return O.liftPredicate(value, isNode).pipe(O.filter((node) => node.type === "ObjectExpression"))
   }
-  return found
+  const roots = [
+    ...A.flatMap(all, ({ node }) => (untypedConst(node) ? O.toArray(objectOf(node["init"])) : [])),
+    ...A.flatMap(named, (fn) =>
+      isNode(fn["returnType"]) ? [] : A.flatMap(ownReturns(fn), (value) => O.toArray(objectOf(value)))
+    )
+  ]
+  return A.fromIterable(
+    walkDepthFirst(roots)((node) =>
+      Iterable.flatMap(nodesIn(node["properties"]), (property) => O.toArray(objectOf(property["value"])))
+    )
+  )
 }
 
 /**
@@ -1378,14 +1627,38 @@ const classMemberRead =
       member.type === "TSAbstractMethodDefinition" ||
       (member.type === "PropertyDefinition" && !isNode(member["typeAnnotation"])))
 
+/** Whether a function declared inside another, or an untyped `const` holding one, takes two values, not a hook. */
+const innerFunctionNotDual = (node: Node): boolean => {
+  if (node.type === "FunctionDeclaration") return takesTwo(node) && !O.exists(nameOf(node["id"]), isHookName)
+  if (!untypedConst(node) || O.exists(nameOf(node["id"]), isHookName)) return false
+  const init = unwrapped(node["init"])
+  return isFunction(init) && takesTwo(init)
+}
+
 /**
- * Where a function of two values or more is not dual beyond the module-scope readers (Benjamin, 2026-11-30, "dual
- * covers every function but a hook"): one declared inside another function's body, at any depth; an object's member
+ * Where a function of two values or more is not dual beyond the module-scope readers: one
+ * declared inside another function's body, at any depth; an object's member
  * where the object is a declaration of its own (`ownObjects`); and a class's member, an instance method or field
  * anywhere and a static on a class inside a function. A callback handed to a call takes the call's order and is not
  * read, nor is a React hook, nor what the older reader, R3, the module-scope reader or the statics reader counts.
  *
- * @example innerNotDual(program of "const f = () => { const g = (a, b) => a }") // [the offset of g]
+ * **Details**
+ *
+ * decision: 2026-11-30-dual-covers-every-function-but-a-hook
+ *
+ * **Example** (Finding a two-argument helper inside a function)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { innerNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const f = () => { const g = (a, b) => a }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * innerNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const innerNotDual = (program: Node): ReadonlyArray<number> => {
   const all = standingsOf(program)
@@ -1393,12 +1666,7 @@ export const innerNotDual = (program: Node): ReadonlyArray<number> => {
   const moduleClasses = A.map(A.flatMap(nodesIn(program["body"]), classesAt), (declared) => declared.start)
   const inner = A.flatMap(all, ({ depth, node }): ReadonlyArray<number> => {
     if (depth === 0) return []
-    if (node.type === "FunctionDeclaration") {
-      return takesTwo(node) && !O.exists(nameOf(node["id"]), isHookName) ? [node.start] : []
-    }
-    if (!untypedConst(node) || O.exists(nameOf(node["id"]), isHookName)) return []
-    const init = unwrapped(node["init"])
-    return isFunction(init) && takesTwo(init) ? [node.start] : []
+    return innerFunctionNotDual(node) ? [node.start] : []
   })
   const members = A.flatMap(ownObjects(all), (object) =>
     A.flatMap(nodesIn(object["properties"]), (property): ReadonlyArray<number> =>
@@ -1422,6 +1690,8 @@ export const innerNotDual = (program: Node): ReadonlyArray<number> => {
 /**
  * SF-2 refuses a credential or email field whose codec carries ordinary text. Read field expressions, including
  * tagged-error fields and local aliases. A domain key (SKU, row key) is ordinary data; API and private keys are secrets.
+ *
+ * @category getters
  */
 export const clearSecretFields = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -1436,19 +1706,23 @@ export const clearSecretFields = (program: Node): ReadonlyArray<number> => {
     if (expression.type === syntaxNodeTypes.Identifier) return O.exists(localValue(expression, all, []), clearText)
     if (expression.type !== "CallExpression")
       return A.contains(["String", "NonEmptyString", "Trim"], memberOfSchema(expression))
+    return clearCall(expression)
+  }
+  /** A decodeTo changes the decoded side, while annotations and checks preserve it. Read stages in order. */
+  const clearPipe = ({ called, args }: { readonly called: Node; readonly args: ReadonlyArray<Node> }): boolean =>
+    A.reduce(args, clearText(called["object"]), (clear, stage) =>
+      Match.value(memberOfSchema(stage)).pipe(
+        Match.whenOr("Redacted", "RedactedFromValue", () => false),
+        Match.when("decodeTo", () => A.some(nodesIn(stage["arguments"]), clearText)),
+        Match.orElse(() => clear)
+      )
+    )
+  /** A call on a schema: a pipe read stage by stage, a wrapper by what it wraps, else what it is called on. */
+  const clearCall = (expression: Node): boolean => {
     const called = expression["callee"]
     if (!isNode(called) || called.type !== "MemberExpression") return false
     const args = nodesIn(expression["arguments"])
-    if (O.contains(nameOf(called["property"]), "pipe")) {
-      // A decodeTo changes the decoded side, while annotations and checks preserve it. Read stages in order.
-      return A.reduce(args, clearText(called["object"]), (clear, stage) =>
-        Match.value(memberOfSchema(stage)).pipe(
-          Match.whenOr("Redacted", "RedactedFromValue", () => false),
-          Match.when("decodeTo", () => A.some(nodesIn(stage["arguments"]), clearText)),
-          Match.orElse(() => clear)
-        )
-      )
-    }
+    if (O.contains(nameOf(called["property"]), "pipe")) return clearPipe({ called, args })
     if (
       A.contains(
         ["optional", "optionalKey", "Option", "NullOr", "UndefinedOr", "Union", "Array"],

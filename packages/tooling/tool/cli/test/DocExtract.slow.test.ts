@@ -16,10 +16,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 
+import { DocModelJson } from "@beep/doc-model/DocModel.schema"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
-import { DocModelJson } from "../src/commands/Docs/DocModel.schema.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 
@@ -44,8 +45,8 @@ layer(real, { timeout: "120 seconds" })("docs model of catalog-domain", (it) => 
         const workspaceHash = yield* extractor.workspaceHash(packages)
         const hash = yield* extractor.inputHash({ packages: domain, workspaceHash })
         assertSome(model.inputHash, hash)
-        const json = yield* S.encodeEffect(DocModelJson)(model)
-        const again = yield* S.decodeEffect(DocModelJson)(json)
+        const json = yield* DocModelJson.encodeEffect(model)
+        const again = yield* DocModelJson.decodeEffect(json)
         expect(A.length(again.apis)).toBe(A.length(model.apis))
       },
       Effect.timeout("110 seconds"),

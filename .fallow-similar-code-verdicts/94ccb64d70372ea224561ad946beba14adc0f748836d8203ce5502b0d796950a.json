@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94ccb64d70372ea224561ad946beba14adc0f748836d8203ce5502b0d796950a",
+  "review_key": "similar-code:review:v1:ee96d69d6606d83e9b43dcbe19c1ea232a146f72e1c6603a6506995a2e93124c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "staticsNotDual and plainHelpersNotDual are distinct rules of the dual law over static members and plain helpers."
+}

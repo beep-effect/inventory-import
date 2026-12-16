@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d545bdb26fa13c48d1e630b75a8d00754309eac45c05c68d7afece077f0a5a6",
+  "review_key": "similar-code:review:v1:8b37668c46f67d281f986bc2480315e9d45c986ea2e92f178540e3cff29cad55",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableSortItem edits a TanStack ColumnSort (desc true or false) and looks its label up in a map; @inventory/data-table's edits a SortMenuKey (Asc or Desc), is handed its label, guards editable targets and shares its field list with the group menu. The vendored kit and the schema-driven table keep their own state models."
+}

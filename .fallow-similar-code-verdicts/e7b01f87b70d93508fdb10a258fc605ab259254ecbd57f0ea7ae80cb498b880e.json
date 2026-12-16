@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7b01f87b70d93508fdb10a258fc605ab259254ecbd57f0ea7ae80cb498b880e",
+  "review_key": "similar-code:review:v1:d8d13eca979d983dbd2ec80131e24b6accef282845c500cd7fabea67bc43b0fb",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "renderSingleLineDoubleQuoted in the e2e support escapes every control character into a double-quoted string to emulate libyaml's canonical output, while the stringifier's renderSingleQuoted produces a single-quoted scalar by doubling quotes; different styles in test and source."
+}

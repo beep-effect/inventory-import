@@ -15,11 +15,12 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
@@ -56,7 +57,7 @@ describe("requireRole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue | Member> {
       const run = yield* AgentRun.makeEffect({ agent: "Proposer", maxRole: "viewer" })
       const refused = yield* attempt("admin", O.some(run), "editor")
-      expect(S.is(Forbidden)(refused)).toBe(true)
+      expect(Forbidden.is(refused)).toBe(true)
       expect(refused.required).toBe("editor")
       expect(refused.reason).toBe(
         "Proposer acts for you with at most the viewer role. This needs the editor role. Do this yourself to continue."
@@ -129,7 +130,7 @@ describe("asAgent", () => {
     expectTypeOf(both.pipe(asAgent(run))).toEqualTypeOf<Effect.Effect<[AgentRun, Member], never, CurrentActor>>()
   })
 
-  let logged: Readonly<Record<string, unknown>> = {}
+  let logged: R.ReadonlyRecord<string, unknown> = R.empty<string, unknown>()
   const logger = Logger.make((options) => {
     logged = Logger.formatStructured.log(options).annotations
   })
@@ -155,10 +156,10 @@ describe("RequestSource codec", () => {
   it.effect(
     "round-trips omitted headers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(RequestSource)(request)
+      const decoded = yield* RequestSource.decodeEffect(request)
       assertNone(decoded.fetchSite)
       assertNone(decoded.origin)
-      const encoded = yield* S.encodeEffect(RequestSource)(decoded)
+      const encoded = yield* RequestSource.encodeEffect(decoded)
       expect(encoded).toStrictEqual(request)
     })
   )
@@ -169,7 +170,7 @@ describe("RequestSource codec", () => {
   ])(
     "refuses explicit undefined at $header",
     Effect.fnUntraced(function* ({ header, input }): Effect.fn.Return<void, RequestSource> {
-      const refused = yield* S.decodeUnknownEffect(RequestSource)(input).pipe(Effect.flip)
+      const refused = yield* RequestSource.decodeUnknownEffect(input).pipe(Effect.flip)
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: [header] }])
     })
   )
@@ -178,7 +179,7 @@ describe("RequestSource codec", () => {
     "accepts a method of length %i",
     Effect.fnUntraced(function* (length): Effect.fn.Return<void, S.SchemaError> {
       const method = Str.repeat(length)("x")
-      const decoded = yield* S.decodeEffect(RequestSource)({ ...request, method })
+      const decoded = yield* RequestSource.decodeEffect({ ...request, method })
       expect(decoded.method).toBe(method)
     })
   )
@@ -186,7 +187,7 @@ describe("RequestSource codec", () => {
   it.effect.each([0, 17])(
     "refuses a method of length %i",
     Effect.fnUntraced(function* (length): Effect.fn.Return<void, RequestSource> {
-      const refused = yield* S.decodeEffect(RequestSource)({ ...request, method: Str.repeat(length)("x") }).pipe(
+      const refused = yield* RequestSource.decodeEffect({ ...request, method: Str.repeat(length)("x") }).pipe(
         Effect.flip
       )
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: ["method"] }])
@@ -276,7 +277,7 @@ describe("RequestSource.allows", () => {
   it.effect.each(allowed)(
     "allows %j",
     Effect.fnUntraced(function* (source): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      const decoded = yield* RequestSource.decodeEffect(source)
       expect(RequestSource.allows(decoded)).toBe(true)
     })
   )
@@ -284,14 +285,15 @@ describe("RequestSource.allows", () => {
   it.effect.each(refused)(
     "refuses %j",
     Effect.fnUntraced(function* (source): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      const decoded = yield* RequestSource.decodeEffect(source)
       expect(RequestSource.allows(decoded)).toBe(false)
     })
   )
 })
 
 describe("Activity", () => {
-  const row = {
+  // The API's line leaves out an agent, an operator and a reference it does not have; the stored row holds NULL.
+  const line = {
     id: "8f0c4d2e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
     organizationId: "org_prairie",
     actorId: "mem_dana",
@@ -300,14 +302,15 @@ describe("Activity", () => {
     detail: "Created 11 items from items.csv",
     createdAt: "2026-11-18T09:30:00.000Z"
   }
+  const row = { ...line, operator: null }
   it.effect(
     "reads a stored NULL agent as None and stores None as NULL",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const stored = yield* S.decodeEffect(Activity)({ ...row, agent: null, reference: null })
+      const stored = yield* Activity.decodeEffect({ ...row, agent: null, reference: null })
       assertNone(stored.agent)
       assertNone(stored.reference)
       expect(stored.id).toBe(ActivityId.make(row.id))
-      const back = yield* S.encodeEffect(Activity)(stored)
+      const back = yield* Activity.encodeEffect(stored)
       expect([back.agent, back.reference]).toEqual([null, null])
     })
   )
@@ -322,9 +325,10 @@ describe("Activity", () => {
         action: row.action,
         detail: row.detail,
         agent: O.none(),
+        operator: O.none(),
         createdAt: DateTime.makeUnsafe(row.createdAt)
       })
-      expect(O.isNone(made.reference)).toBe(true)
+      assertNone(made.reference)
       const failed = yield* S.decodeEffect(Activity.json)({
         ...row,
         action: "Import failed, nothing was written",
@@ -341,9 +345,9 @@ describe("Activity", () => {
     "round-trips a stored named agent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const named = { ...row, agent: "Assistant", reference: null }
-      const stored = yield* S.decodeEffect(Activity)(named)
+      const stored = yield* Activity.decodeEffect(named)
       assertSome(stored.agent, "Assistant")
-      const encoded = yield* S.encodeEffect(Activity)(stored)
+      const encoded = yield* Activity.encodeEffect(stored)
       expect(encoded).toStrictEqual(named)
     })
   )
@@ -357,8 +361,8 @@ describe("Activity", () => {
       assertSome(some.agent, "Assistant")
       const encodedNone = yield* S.encodeEffect(Activity.json)(none)
       const encodedSome = yield* S.encodeEffect(Activity.json)(some)
-      expect(encodedNone).toStrictEqual(row)
-      expect(encodedSome).toStrictEqual({ ...row, agent: "Assistant" })
+      expect(encodedNone).toStrictEqual(line)
+      expect(encodedSome).toStrictEqual({ ...line, agent: "Assistant" })
     })
   )
 
@@ -368,7 +372,7 @@ describe("Activity", () => {
       const decoded = yield* S.decodeEffect(Activity.json)({ ...row, agent: null })
       assertNone(decoded.agent)
       const encoded = yield* S.encodeEffect(Activity.json)(decoded)
-      expect(encoded).toStrictEqual(row)
+      expect(encoded).toStrictEqual(line)
     })
   )
 
@@ -409,4 +413,18 @@ describe("Activity", () => {
       expect(issues).toMatchObject([{ path: [field] }])
     })
   )
+})
+
+describe("a refusal that reads the record's role", () => {
+  it("names the role the person holds now and the organization, and who to ask", () => {
+    expect(sayAccessReason(AccessReason.cases.RoleNow.make({ held: "editor", organization: "Prairie Supply" }))).toBe(
+      "You are now an editor in Prairie Supply. This needs the admin role: ask an admin there."
+    )
+  })
+
+  it("says the person is no longer a member when the record holds no role for them", () => {
+    expect(sayAccessReason(AccessReason.cases.LeftNow.make({ organization: "Prairie Supply" }))).toBe(
+      "You are no longer a member of Prairie Supply, so this was not done."
+    )
+  })
 })

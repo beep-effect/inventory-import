@@ -3,6 +3,8 @@ type: Decision
 title: "goals/ and explorations/ stay where they are; the check reads the four folders as one corpus"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Docs/Corpus.schema.ts#CorpusFolder
 reversal: "Move the folders under docs/ with one command that rewrites every link and code citation and proves each still resolves."
 ---
 

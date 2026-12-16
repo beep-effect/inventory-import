@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80193559739048544328f777cd558fbee24abdd060c49a7ccfe13f558b899597",
+  "review_key": "similar-code:review:v1:b89d9712e5a7464874f8a194f2bff8c2201f2f517239dd66652b13463eb7936e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parsePrimitive parses an optional operator and a partial version into an X-range; parseSimple dispatches `~` and `^` to tilde and caret desugaring and falls back to parsePrimitive."
+}

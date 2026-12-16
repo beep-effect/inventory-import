@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a825cc2c96057e3d6f82b0f724ca65bc70a6228d014eda4517fe8702426aaf83",
+  "review_key": "similar-code:review:v1:80396cc175eccde21a139f241411d8160213d9baa3d0e2fa3824a8802eb527bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rangeParts writes value comparisons; lengthParts writes length comparisons with a non-empty special case. Different SQL."
+}

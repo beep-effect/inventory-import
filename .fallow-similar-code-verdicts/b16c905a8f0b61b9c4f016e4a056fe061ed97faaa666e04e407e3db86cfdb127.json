@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b16c905a8f0b61b9c4f016e4a056fe061ed97faaa666e04e407e3db86cfdb127",
+  "review_key": "similar-code:review:v1:1629e73198fadd1758c76b1a50e396ccc793a9b1d243e24c276fd7db77ba9d8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uncheckedColumn finds the first column with no named check of its own; misnamedCheck finds the first check not named after a column. Opposite directions of the same table check, each with its own message."
+}

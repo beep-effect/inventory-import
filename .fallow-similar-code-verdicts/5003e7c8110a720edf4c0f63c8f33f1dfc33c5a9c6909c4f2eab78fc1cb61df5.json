@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5003e7c8110a720edf4c0f63c8f33f1dfc33c5a9c6909c4f2eab78fc1cb61df5",
+  "review_key": "similar-code:review:v1:74357b9c7377a39fd6b214acbd669e924f9edaf7dda7c8a65ee1638fd99c2d7d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableSortItem edits one TanStack sort row; the scratchpad's DataTableSortMenu is the whole sort popover over its query keys. One row versus the menu."
+}

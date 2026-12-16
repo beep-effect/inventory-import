@@ -1,7 +1,9 @@
 {
-  "base": "8e93159cc00358de489a71c5de1089f567e92f33",
+  "base": "1358b8908647c53d0eaee8c78ee9020fa5afe3ee",
   "exports": {
-    "RootDeclaration:Value:@beep/duckdb/WitnessTables.service.tableReaderLayer": "67536fe6aaf588acc6840be5ae6c88486fc9e4bce278f0c8034c2bf7a265eeba:94c9f58d98ebd148e92a0f8e26b6ed3ae613253bd6b8e9c74caf39ab1c0c9fc8",
-    "RootDeclaration:Value:@beep/duckdb/internal/identity.$DuckdbId": "f0fe6f2aa427604d0dabd5b70b2977462a1b8639b8a13c79deaa948aebd83885:c6590d9a5b20bfa3459461296194f27cb3be62dfc466bd63e13cd6dc1bf1dadf"
+    "RootDeclaration:Value:@beep/duckdb/WitnessSnapshot.materializeWitnessSnapshot": "c8fe40ba5052e3a86fc8fa41a6def5ccc334ca43ca8995b2947a1bd566748a5a:d6b8aa3c4619ac6ec829a5987ee377649c3377dc7daa92c545cef1f178baa425",
+    "RootDeclaration:Value:@beep/duckdb/WitnessSql.witnessSqlLayer": "5bf090a83d93d5c5dd979cb6ea74b02aff36630f03c342adc954830e99438b59:b3cb3ac5e839f22789dbd2ebaf6bc8726377b9567dce2bb290d1d87b407f96bc",
+    "RootDeclaration:Value:@beep/duckdb/WitnessTables.tableReaderLayer": "67536fe6aaf588acc6840be5ae6c88486fc9e4bce278f0c8034c2bf7a265eeba:5a5737fb0cd73496d6ee1d9c570addf316b300679036438183f0e8d6a39deffb",
+    "RootDeclaration:Value:@beep/duckdb/internal/identity.$I": "863230a073c641552adf5d8a00e29e075ca053187e78e7a16e1e6090fc683b28:59b8480222c82a85360e62dbf2528ae3eb8aacf661546d779913c51a09e44674"
   }
 }

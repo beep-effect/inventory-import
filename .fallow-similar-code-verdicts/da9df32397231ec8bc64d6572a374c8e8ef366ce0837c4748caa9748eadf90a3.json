@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da9df32397231ec8bc64d6572a374c8e8ef366ce0837c4748caa9748eadf90a3",
+  "review_key": "similar-code:review:v1:159cac44872cab861d0a9b0bd7a780c57f2c53b9adfb2b3fded60556049cbbf0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two process-table test layers: tableInMemory answers one fixed bun process and counts listings, tableOver answers a changing list of fixture processes with hidden and direct views."
+}

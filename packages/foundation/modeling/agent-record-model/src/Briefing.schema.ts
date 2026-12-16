@@ -9,6 +9,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepositoryName } from "./Common.schema.ts"
 import { CommitId } from "./Outcome.schema.ts"
@@ -37,7 +38,15 @@ export class BriefingSubject extends S.Opaque<BriefingSubject, { readonly brand:
     kind: BriefingSubjectKind.pipe(S.annotateKey({ description: "The subject kind" })),
     name: subjectName.pipe(S.annotateKey({ description: "The package or skill identifier" }))
   }).pipe($I.annotate("BriefingSubject", { description: "The package or skill the briefing covers" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(BriefingSubject)
+  static readonly equivalence = S.toEquivalence(BriefingSubject)
+  static readonly FromJson = S.fromJsonString(BriefingSubject).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec)
+    }))
+  )
+}
 
 export declare namespace BriefingSubject {
   /**
@@ -94,7 +103,10 @@ export class BriefingEvent extends S.Opaque<BriefingEvent, { readonly brand: uni
       S.annotateKey({ description: "The commit, decision file or private receipt to verify" })
     )
   }).pipe($I.annotate("BriefingEvent", { description: "A dated outcome with an evidence reference" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(BriefingEvent)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(BriefingEvent)
+}
 
 export declare namespace BriefingEvent {
   /**
@@ -129,7 +141,10 @@ export class BriefingCandidate extends S.Opaque<BriefingCandidate, { readonly br
       description: "An outcome and its proposed subject before admission to the briefing"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(BriefingCandidate)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(BriefingCandidate)
+}
 
 export declare namespace BriefingCandidate {
   /**
@@ -186,7 +201,17 @@ export class Briefing extends S.Opaque<Briefing, { readonly brand: unique symbol
     eventCount: S.Natural.pipe(S.annotateKey({ description: "How many admitted outcomes this briefing contains" })),
     coverage: BriefingCoverage.pipe(S.annotateKey({ description: "What the build could not see" }))
   }).pipe($I.annotate("Briefing", { description: "The dated events and coverage for one briefing" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Briefing)
+  static readonly encodeEffect = S.encodeEffect(Briefing)
+  static readonly FromJson = S.fromJsonString(Briefing).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      decodeOption: S.decodeOption(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace Briefing {
   /**
@@ -220,7 +245,14 @@ export class BriefingEvidence extends S.Opaque<BriefingEvidence, { readonly bran
       S.annotateKey({ description: "The outcomes associated with subjects" })
     )
   }).pipe($I.annotate("BriefingEvidence", { description: "The subject inventory and outcome references from main" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(BriefingEvidence).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace BriefingEvidence {
   /**
@@ -234,8 +266,6 @@ export declare namespace BriefingEvidence {
     readonly candidates: ReadonlyArray<BriefingCandidate.Encoded>
   }
 }
-
-const sameSubject = S.toEquivalence(BriefingSubject)
 
 /**
  * Build a briefing from the stated links for this repository and subject.
@@ -254,7 +284,7 @@ export const buildBriefing = (input: {
   const events = A.filterMap(candidates, (candidate) =>
     candidate.repository === stamp.repository &&
     BriefingLinkOrigin.is.Stated(candidate.link) &&
-    sameSubject(candidate.subject, stamp.subject)
+    BriefingSubject.equivalence(candidate.subject, stamp.subject)
       ? Result.succeed(candidate.event)
       : Result.failVoid
   )

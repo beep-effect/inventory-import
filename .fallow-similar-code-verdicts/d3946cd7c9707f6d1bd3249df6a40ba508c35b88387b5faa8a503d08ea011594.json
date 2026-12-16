@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d3946cd7c9707f6d1bd3249df6a40ba508c35b88387b5faa8a503d08ea011594",
+  "review_key": "similar-code:review:v1:085dac623bef190f303c929a23e4e132fc69ed0a27be2c2a4eb7a1d42688c8c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relabelObject narrows and returns ObjectTerm while relabelGraph narrows and returns GraphTerm. Distinct RDF term union types."
+}

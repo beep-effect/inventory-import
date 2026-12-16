@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f963a72c8c6e32f79e1c71663f170e089c7f74264fa126fc581a6157e3ba7e6",
+  "review_key": "similar-code:review:v1:4fb03792bb5b2ca90f0530f219e6d14b981be0a5139caa935f149c3262ea5841",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemDescription (item.tsx) renders `item-description` as <p> with \"line-clamp-2 text-sm leading-normal font-normal\"; FieldDescription (field.tsx) renders `field-description` as <p> with \"text-sm leading-normal font-normal text-muted-foreground\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

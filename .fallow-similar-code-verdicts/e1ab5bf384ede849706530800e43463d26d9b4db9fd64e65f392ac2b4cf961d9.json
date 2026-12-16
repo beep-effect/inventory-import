@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1ab5bf384ede849706530800e43463d26d9b4db9fd64e65f392ac2b4cf961d9",
+  "review_key": "similar-code:review:v1:274bba70c926043861622b607a1423170a635bc6163d855cbf1949d6a525904a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TestAssertsFix.test expectRewritten asserts that the test-asserts fix rewrites a source to its expected text and silences the law. ModuleHeadersFix.test expectLeft asserts that the module-headers fix leaves a source as it is with one place still refused. A rewrite against a place left alone."
+}

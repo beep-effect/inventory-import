@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:13b49cff9eda91d0df3bd9d81e246f83cddbe8bc0774a295d58787fc474683fa",
+  "review_key": "similar-code:review:v1:25ad82998bb08debb166d4e24bee5b073648364daad7c52d9dd95ba4606c5052",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeApp composes the Worker's app over D1, the real auth and the model binding; inMemoryAppLimited composes the test app over in-memory storage, header identity, signed-out auth and the dev tools. The production composition against the test one."
+}

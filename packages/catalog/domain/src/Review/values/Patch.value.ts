@@ -8,6 +8,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
@@ -24,7 +26,7 @@ const fieldName = S.String.check(S.isPattern(new RegExp(`^(${A.join(fields, "|")
  *
  * **Details**
  *
- * What one press did to one row, read from the press and never from the row's later state: an `accept` says whether
+ * What one press did to one row, read from the press and never from the row's later state: an `Accept` says whether
  * it also put an undone rule fix back in force (`lift`), because the rows a screen draws change with the decisions and
  * would answer that differently later. `stored` is the answer for a row whose SKU is stored with other values, which a
  * decision holds apart from the typed values.
@@ -59,7 +61,14 @@ export const Patch = S.Union([
       description: "keep: the stored item stays. replace: the file's row replaces it"
     })
   })
-]).pipe($I.annotate("ReviewPatch", { description: "What one press did to one row" }), S.toTaggedUnion("kind"))
+]).pipe(
+  $I.annotate("ReviewPatch", { description: "What one press did to one row" }),
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema),
+    is: S.is(schema)
+  }))
+)
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
   /**

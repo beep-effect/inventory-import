@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:360878310a1b1c13a00b59d97b898f877632d8302554c1d59b7fa964963f378c",
+  "review_key": "similar-code:review:v1:325cf55277e09186ebe60a28d33b519a3d2a55cbc6a7d32ca4ddf2b528e23443",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BreadcrumbList (breadcrumb.tsx) renders `breadcrumb-list` as <ol> with \"flex flex-wrap items-center gap-1.5\"; BreadcrumbItem (breadcrumb.tsx) renders `breadcrumb-item` as <li> with \"inline-flex items-center gap-1.5\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

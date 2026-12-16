@@ -16,10 +16,12 @@ import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { atomNames, atomNamesSentence } from "./AtomNames.check.ts"
+import { AtomNamesFinding, atomNames } from "./AtomNames.check.ts"
+import { authTableWrites, authTableWritesSentence } from "./AuthTableWrites.check.ts"
+import { CiPartitionsFinding, ciPartitions } from "./CiPartitions.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
-  commentLedgers,
+  LedgerWritten,
   commentPaths,
   commentPathsSentence,
   decisionPointers,
@@ -27,19 +29,18 @@ import {
   firstLedger,
   hazards,
   hazardsSentence,
-  ledgerWrittenSentence,
   provenance,
   provenanceSentence
 } from "./Comments.check.ts"
-import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.check.ts"
-import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
-import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
+import { ConflictMarkersFinding, conflictMarkers } from "./ConflictMarkers.check.ts"
+import { DeprecatedApisFinding, deprecatedApis } from "./DeprecatedApis.check.ts"
+import { DiagnosticsFinding, diagnostics } from "./Diagnostics.check.ts"
 import type { DocLaw } from "./DocLaw.data.ts"
 import { docLawNames } from "./DocLaw.data.ts"
 import type { documentationLaw } from "./DocLaw.task.ts"
-import { effectImportsSentence } from "./EffectImports.schema.ts"
-import { eventProps, eventPropsSentence } from "./EventProps.check.ts"
-import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { EffectImportsFinding } from "./EffectImports.schema.ts"
+import { EventPropsFinding, eventProps } from "./EventProps.check.ts"
+import { ExportsFinding, exactExports } from "./Exports.check.ts"
 import {
   causeString,
   causeStringSentence,
@@ -62,8 +63,8 @@ import {
   swallow,
   swallowSentence
 } from "./Failures.check.ts"
-import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
-import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
+import { FallowProjectsFinding, fallowProjects } from "./FallowProjects.check.ts"
+import { FastRefreshFinding, fastRefresh } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
 import {
   emptyChecks,
@@ -73,18 +74,21 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
-import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
-import { keys, keysSentence } from "./Keys.check.ts"
-import { literalCase, literalCaseSentence } from "./LiteralCase.check.ts"
+import { InternalsFinding, InternalsRule } from "./Internals.schema.ts"
+import { KeysFinding, keys } from "./Keys.check.ts"
+import { LateChecksFinding, judgeLateChecks } from "./LateChecks.check.ts"
+import { LiteralCaseFinding, literalCase } from "./LiteralCase.check.ts"
 import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
 import { logKeysSpec, logPayloadsSpec, redactedOpeningsSpec, schemaReportInputSpec } from "./LoggingPrivacy.check.ts"
-import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
-import { orDie, orDieSentence } from "./OrDie.check.ts"
-import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
-import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
-import { propsTypes, propsTypesSentence } from "./PropsTypes.check.ts"
+import { MisusedSpreadFinding, misusedSpread } from "./MisusedSpread.check.ts"
+import { ModuleFoldersFinding, moduleFolders } from "./ModuleFolders.check.ts"
+import { OrDieFinding, orDie } from "./OrDie.check.ts"
+import { PatternKeysFinding, patternKeys } from "./PatternKeys.check.ts"
+import { PrivatePathsFinding, privatePaths } from "./PrivatePaths.check.ts"
+import { processExits, processExitsSentence } from "./ProcessExits.check.ts"
+import { PropsTypesFinding, propsTypes } from "./PropsTypes.check.ts"
 import { withReach } from "./Reach.schema.ts"
-import { screens, screensSentence } from "./Screens.check.ts"
+import { ScreensFinding, screens } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
@@ -105,9 +109,9 @@ import {
   serviceShapes
 } from "./ShapeRules.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
-import { silenced, silencedSentence } from "./Silenced.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
-import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { SilencedFinding, silenced } from "./Silenced.check.ts"
+import { SweepFinding, sweepFiles, sweepLower, sweepPlaces } from "./Sweep.check.ts"
+import { ThrowFinding, throwStatements } from "./Throw.check.ts"
 import {
   configsCommand,
   cyclesCommand,
@@ -115,14 +119,16 @@ import {
   sortImportsCommand,
   typeImportsCommand
 } from "./ToolLaws.command.ts"
-import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.ts"
-import { trySentence, tryStatements } from "./Try.check.ts"
-import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
-import { unions, unionsSentence } from "./Unions.check.ts"
-import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
+import { TrackedIgnoredFinding, trackedIgnored } from "./TrackedIgnored.check.ts"
+import { TryFinding, tryStatements } from "./Try.check.ts"
+import { TypedLintFinding, typedLint } from "./TypedLint.check.ts"
+import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
+import { UnionsFinding, unions } from "./Unions.check.ts"
+import { unrunExamples } from "./UnrunExamples.check.ts"
+import { utf8ByteSize } from "./Utf8ByteSize.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
-import { words, wordsSentence } from "./Words.check.ts"
-import { workflowFingerprints, workflowFingerprintsSentence } from "./WorkflowFingerprints.check.ts"
+import { WordsFinding, words } from "./Words.check.ts"
+import { WorkflowFingerprintsFinding, workflowFingerprints } from "./WorkflowFingerprints.check.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedLawOf, listedSentence } from "./internal/listed.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
@@ -142,14 +148,18 @@ const files = Argument.String("file").pipe(
 
 // The commands in the order of their names, as the list in `lawsCommand`: a new law goes where its name sorts.
 
-/** `laws assertions`: the type-assertion ban's lists only shrink, and no comment turns its rule off. */
+/**
+ * `laws assertions`: the type-assertion ban's lists only shrink, and no comment turns its rule off.
+ *
+ * @category programs
+ */
 export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./Assertions.check.ts")),
-    ({ assertions, assertionsLedger, assertionsSentence }) =>
+    ({ assertions, assertionsLedger, AssertionsFinding }) =>
       Effect.andThen(
         runTool(tools.assertionsLint),
-        Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
+        Effect.flatMap(assertions(assertionsLedger), emit(AssertionsFinding.assertionsSentence))
       )
   )
 ).pipe(
@@ -162,11 +172,15 @@ export const assertionsCommand = Command.make("assertions", {}, () =>
   example({ does: "Checks that no file writes a type assertion, and that the ban's lists only shrink" })
 )
 
-/** `laws atom-builds`: every atom is built in an atoms or a runtime file and keyed with perKey, but where its ledger says. */
+/**
+ * `laws atom-builds`: every atom is built in an atoms or a runtime file and keyed with perKey, but where its ledger says.
+ *
+ * @category programs
+ */
 export const atomBuildsCommand = Command.make("atom-builds", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./AtomBuilds.check.ts")),
-    ({ atomBuilds, atomBuildsSentence }) => Effect.flatMap(atomBuilds(), emit(atomBuildsSentence))
+    ({ atomBuilds, AtomBuildsFinding }) => Effect.flatMap(atomBuilds(), emit(AtomBuildsFinding.atomBuildsSentence))
   )
 ).pipe(
   Command.withShortDescription(
@@ -178,9 +192,13 @@ export const atomBuildsCommand = Command.make("atom-builds", {}, () =>
   example({ does: "Checks that every atom is built in a .atoms.ts or a .runtime.ts file" })
 )
 
-/** `laws atom-names`: every exported name of an atoms file is named for what it is, but in the files its ledger names. */
+/**
+ * `laws atom-names`: every exported name of an atoms file is named for what it is, but in the files its ledger names.
+ *
+ * @category programs
+ */
 export const atomNamesCommand = Command.make("atom-names", {}, () =>
-  Effect.flatMap(atomNames(), emit(atomNamesSentence))
+  Effect.flatMap(atomNames(), emit(AtomNamesFinding.atomNamesSentence))
 ).pipe(
   Command.withShortDescription(
     "No exported name of a .atoms.ts file ends in Atom; a keyed atom ends in Of and a scoped one in Scope"
@@ -192,13 +210,35 @@ export const atomNamesCommand = Command.make("atom-names", {}, () =>
 )
 
 /**
+ * `laws auth-table-writes [file...]`: no access-host source file writes Better Auth's tables through Drizzle or raw
+ * SQL outside the named exceptions. Given files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
+ */
+export const authTableWritesCommand = Command.make("auth-table-writes", { files }, (flags) =>
+  Effect.flatMap(authTableWrites(flags.files), emit(authTableWritesSentence))
+).pipe(
+  Command.withShortDescription(
+    "No Drizzle or raw SQL write to Better Auth's tables in the access host outside named exceptions"
+  ),
+  Command.withDescription(
+    "No Drizzle or raw SQL write to Better Auth's tables (user, member, organization, team, teamMember, organizationRole, apikey) in packages/access/host/src outside the named exceptions: write through Better Auth's server api instead (`docs/laws.md`)"
+  ),
+  example({
+    does: "Checks that the access host writes Better Auth's tables only through Better Auth's api or named exceptions"
+  })
+)
+
+/**
  * `laws block-files`: every block of a model is in the file its ending names, the reserved endings are freed, and in a
- * UI package src/internal/ holds identity.ts and nothing else, but in the files its ledger names.
+ * UI package the source's internal folder holds identity.ts and nothing else, but in the files its ledger names.
+ *
+ * @category programs
  */
 export const blockFilesCommand = Command.make("block-files", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./BlockFiles.check.ts")),
-    ({ blockFiles, blockFilesSentence }) => Effect.flatMap(blockFiles(), emit(blockFilesSentence))
+    ({ blockFiles, BlockFilesFinding }) => Effect.flatMap(blockFiles(), emit(BlockFilesFinding.blockFilesSentence))
   )
 ).pipe(
   Command.withShortDescription(
@@ -210,11 +250,15 @@ export const blockFilesCommand = Command.make("block-files", {}, () =>
   example({ does: "Checks that every block of a model sits in the file its ending names" })
 )
 
-/** `laws boundaries`: every workspace imports only what its row allows and what it declares. */
+/**
+ * `laws boundaries`: every workspace imports only what its row allows and what it declares.
+ *
+ * @category programs
+ */
 export const boundariesCommand = Command.make("boundaries", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./Boundaries.check.ts")),
-    ({ boundaries, boundariesSentence }) => Effect.flatMap(boundaries(), emit(boundariesSentence))
+    ({ boundaries, BoundariesFinding }) => Effect.flatMap(boundaries(), emit(BoundariesFinding.boundariesSentence))
   )
 ).pipe(
   Command.withDescription("Every workspace imports only what it declares and what its family and layer allow"),
@@ -222,8 +266,10 @@ export const boundariesCommand = Command.make("boundaries", {}, () =>
 )
 
 /**
- * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template
- * (goals/failures-said). Given files it reads only those.
+ * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template.
+ * Given files it reads only those.
+ *
+ * @category programs
  */
 export const causeStringCommand = Command.make("cause-string", { files }, (flags) =>
   Effect.flatMap(causeString(flags.files), emit(causeStringSentence))
@@ -238,6 +284,8 @@ export const causeStringCommand = Command.make("cause-string", { files }, (flags
 /**
  * `laws collections [file...]`: every collection is Effect's, never the native Map or Set, as a value or a type. Given
  * files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
  */
 export const collectionsCommand = Command.make("collections", { files }, (flags) =>
   Effect.flatMap(collections(flags.files), emit(collectionsSentence))
@@ -254,11 +302,14 @@ export const collectionsCommand = Command.make("collections", { files }, (flags)
 /**
  * `laws component-names`: a screen declares one component, named for its stem, and every component a component file
  * exports starts with its stem, but in the files its ledger names.
+ *
+ * @category programs
  */
 export const componentNamesCommand = Command.make("component-names", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./ComponentNames.check.ts")),
-    ({ componentNames, componentNamesSentence }) => Effect.flatMap(componentNames(), emit(componentNamesSentence))
+    ({ componentNames, ComponentNamesFinding }) =>
+      Effect.flatMap(componentNames(), emit(ComponentNamesFinding.componentNamesSentence))
   )
 ).pipe(
   Command.withShortDescription(
@@ -270,9 +321,13 @@ export const componentNamesCommand = Command.make("component-names", {}, () =>
   example({ does: "Checks that every screen and component file names its components for its stem" })
 )
 
-/** `laws conflict-markers`: no line of a merge conflict in any file git would commit. */
+/**
+ * `laws conflict-markers`: no line of a merge conflict in any file git would commit.
+ *
+ * @category programs
+ */
 export const conflictMarkersCommand = Command.make("conflict-markers", {}, () =>
-  Effect.flatMap(conflictMarkers(), emit(conflictMarkersSentence))
+  Effect.flatMap(conflictMarkers(), emit(ConflictMarkersFinding.conflictMarkersSentence))
 ).pipe(
   Command.withShortDescription("No line of a merge conflict is left in any file git would commit"),
   Command.withDescription(
@@ -285,6 +340,8 @@ export const conflictMarkersCommand = Command.make("conflict-markers", {}, () =>
  * `beep-cli laws defaults [--write] [file...]`: no file holds more fallbacks, absence checks (including test guards and unwrapped optionalKey),
  * Options turned back into missing values, or clean-ups outside a schema than the baseline allows. Given files it
  * reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
  */
 export const defaultsCommand = Command.make(
   "defaults",
@@ -298,8 +355,11 @@ export const defaultsCommand = Command.make(
   (flags) =>
     Effect.flatMap(
       Effect.promise(() => import("./Defaults.check.ts")),
-      ({ defaults, defaultsSentence, exemptions }) =>
-        Effect.flatMap(defaults(flags.files, { write: flags.write, exempt: exemptions }), emit(defaultsSentence))
+      ({ defaults, DefaultsFinding, exemptions }) =>
+        Effect.flatMap(
+          defaults(flags.files, { write: flags.write, exempt: exemptions }),
+          emit(DefaultsFinding.defaultsSentence)
+        )
     )
 ).pipe(
   Command.withShortDescription(
@@ -314,9 +374,13 @@ export const defaultsCommand = Command.make(
   ])
 )
 
-/** `laws deprecated-apis`: no deprecated API is used, in any code file git would commit outside `.agents`. */
+/**
+ * `laws deprecated-apis`: no deprecated API is used, in any code file git would commit outside `.agents`.
+ *
+ * @category programs
+ */
 export const deprecatedApisCommand = Command.make("deprecated-apis", {}, () =>
-  Effect.flatMap(deprecatedApis(), emit(deprecatedApisSentence))
+  Effect.flatMap(deprecatedApis(), emit(DeprecatedApisFinding.deprecatedApisSentence))
 ).pipe(
   Command.withShortDescription("No deprecated API is used, in any code file git would commit outside .agents"),
   Command.withDescription(
@@ -325,17 +389,42 @@ export const deprecatedApisCommand = Command.make("deprecated-apis", {}, () =>
   example({ does: "Checks that no committed code file uses a deprecated API" })
 )
 
-/** `laws diagnostics`: no diagnostic directive turns a rule off, but in the files listed. */
+/**
+ * `laws diagnostics`: no diagnostic directive turns a rule off, but in the files listed.
+ *
+ * @category programs
+ */
 export const diagnosticsCommand = Command.make("diagnostics", {}, () =>
-  Effect.flatMap(diagnostics(), emit(diagnosticsSentence))
+  Effect.flatMap(diagnostics(), emit(DiagnosticsFinding.diagnosticsSentence))
 ).pipe(
   Command.withDescription(`No ${diagnosticDirective} directive turns a rule off, in any code file git would commit`),
   example({ does: "Checks that no Effect diagnostics directive turns a rule off" })
 )
 
 /**
- * `laws die [file...]`: a defect is a tagged error, never a text given to `Effect.die` (goals/failures-said). It
+ * Checks for the immediate loss of an Effect returned by a sync thunk.
+ *
+ * @category programs
+ */
+export const discardedNestedEffectCommand = Command.make("discarded-nested-effect", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./DiscardedNestedEffect.check.ts")),
+    ({ discardedNestedEffect }) =>
+      Effect.flatMap(
+        discardedNestedEffect(),
+        emit((line: Line) => line)
+      )
+  )
+).pipe(
+  Command.withDescription("Find Effect.sync calls whose inner Effect is immediately discarded"),
+  example({ does: "Checks that asVoid and as do not discard an Effect returned by a sync thunk" })
+)
+
+/**
+ * `laws die [file...]`: a defect is a tagged error, never a text given to `Effect.die`. It
  * reads tests too. Given files it reads only those.
+ *
+ * @category programs
  */
 export const dieCommand = Command.make("die", { files }, (flags) =>
   Effect.flatMap(die(flags.files), emit(dieSentence))
@@ -344,7 +433,11 @@ export const dieCommand = Command.make("die", { files }, (flags) =>
   example({ does: "Checks that no Effect.die is given a string or a template" })
 )
 
-/** `laws dual`: every helper declared with two values or more takes the one it acts on first and is dual. */
+/**
+ * `laws dual`: every helper declared with two values or more takes the one it acts on first and is dual.
+ *
+ * @category programs
+ */
 export const dualCommand = Command.make("dual", {}, () =>
   Effect.flatMap(
     Effect.all([dualHelpers, dualGenerators, dualPlain], { concurrency: 1 }),
@@ -368,6 +461,8 @@ export const dualCommand = Command.make("dual", {}, () =>
 /**
  * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
  * it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
  */
 export const emptyChecksCommand = Command.make("empty-checks", { files }, (flags) =>
   Effect.flatMap(emptyChecks(flags.files), emit(emptyChecksSentence))
@@ -378,7 +473,11 @@ export const emptyChecksCommand = Command.make("empty-checks", { files }, (flags
   example({ does: "Checks that every emptiness test is an effect/Array or effect/String predicate" })
 )
 
-/** `laws encoded [--write] [--package <folder>]`: each written-out Encoded has its generated drift test (R4, R5). */
+/**
+ * `laws encoded [--write] [--package <folder>]`: each written-out Encoded has its generated drift test (R4, R5).
+ *
+ * @category programs
+ */
 export const encodedCommand = Command.make(
   "encoded",
   {
@@ -396,8 +495,11 @@ export const encodedCommand = Command.make(
   (flags) =>
     Effect.flatMap(
       Effect.promise(() => import("./Encoded.check.ts")),
-      ({ EncodedRun, encodedSentence, encodedTests }) =>
-        Effect.flatMap(encodedTests(EncodedRun.make({ write: flags.write, only: flags.folder })), emit(encodedSentence))
+      ({ EncodedRun, EncodedFinding, encodedTests }) =>
+        Effect.flatMap(
+          encodedTests(EncodedRun.make({ write: flags.write, only: flags.folder })),
+          emit(EncodedFinding.encodedSentence)
+        )
     )
 ).pipe(
   Command.withShortDescription("Each schema's written-out Encoded is compared with its own by a generated type test"),
@@ -410,26 +512,56 @@ export const encodedCommand = Command.make(
   ])
 )
 
-/** `laws event-props`: every prop named on<X> is a function, never an atom, but in the files its ledger names. */
+/**
+ * `laws event-props`: every prop named on<X> is a function, never an atom, but in the files its ledger names.
+ *
+ * @category programs
+ */
 export const eventPropsCommand = Command.make("event-props", {}, () =>
-  Effect.flatMap(eventProps(), emit(eventPropsSentence))
+  Effect.flatMap(eventProps(), emit(EventPropsFinding.eventPropsSentence))
 ).pipe(
   Command.withShortDescription("Every prop named on<X> is a function, never an atom"),
   Command.withDescription("Every prop named on<X> is a function, never an atom (`docs/standards/building-screens.md`)"),
   example({ does: "Checks that every prop named on<X> is a function, never an atom" })
 )
 
-/** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
+/**
+ * `laws exports`: the package in the current folder has exact exports, one per component and hook.
+ *
+ * @category programs
+ */
 export const exportsCommand = Command.make("exports", {}, () =>
-  Effect.flatMap(exactExports(), emit(exportsSentence))
+  Effect.flatMap(exactExports(), emit(ExportsFinding.exportsSentence))
 ).pipe(
   Command.withDescription("The package in this folder has exact exports, one for every component and hook"),
   example({ does: "Checks that the package in the current folder exports exactly its components and hooks" })
 )
 
-/** `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass. */
+/**
+ * `laws clones`: `fallow dupes` finds no clone group in the repository.
+ *
+ * @category programs
+ */
+export const clonesCommand = Command.make("clones", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./Clones.check.ts")),
+    ({ clones, clonesSentence }) => Effect.flatMap(clones(), emit(clonesSentence))
+  )
+).pipe(
+  Command.withShortDescription("fallow dupes finds no clone group in the repository"),
+  Command.withDescription(
+    "fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc"
+  ),
+  example({ does: "Checks that fallow dupes finds no clone group" })
+)
+
+/**
+ * `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass.
+ *
+ * @category programs
+ */
 export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
-  Effect.flatMap(fallowProjects(), emit(fallowProjectsSentence))
+  Effect.flatMap(fallowProjects(), emit(FallowProjectsFinding.fallowProjectsSentence))
 ).pipe(
   Command.withDescription(
     "Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else"
@@ -437,15 +569,23 @@ export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
   example({ does: "Checks that .fallowrc.jsonc names exactly the tsconfigs that compile files" })
 )
 
-/** `laws fast-refresh`: every file of screens exports components only, but in the files its ledger names. */
+/**
+ * `laws fast-refresh`: every file of screens exports components only, but in the files its ledger names.
+ *
+ * @category programs
+ */
 export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
-  Effect.flatMap(fastRefresh(), emit(fastRefreshSentence))
+  Effect.flatMap(fastRefresh(), emit(FastRefreshFinding.fastRefreshSentence))
 ).pipe(
   Command.withDescription("Every file of screens exports components only, so fast refresh keeps its state"),
   example({ does: "Checks that every screen file exports components only" })
 )
 
-/** `laws fn-return`: every generator is an Effect.fn and states its return type (R2). */
+/**
+ * `laws fn-return`: every generator is an Effect.fn and states its return type (R2).
+ *
+ * @category programs
+ */
 export const fnReturnCommand = Command.make("fn-return", {}, () =>
   Effect.flatMap(Effect.all([fnReturns, fnGens], { concurrency: 1 }), ([typed, wrapped]) =>
     emit((line: Line) => line)([...A.map(typed, fnReturnSentence), ...A.map(wrapped, fnGenSentence)])
@@ -458,12 +598,15 @@ export const fnReturnCommand = Command.make("fn-return", {}, () =>
 )
 
 /**
- * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
- * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ * `laws format-hook`: the formatter of Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` before
+ * `hook edit` took its place. Reads the payload from standard input and formats the file it names with its checkout's
+ * oxfmt (imports.md, IM-1); never refuses. It stays for a checkout whose settings still call it.
+ *
+ * @category programs
  */
 export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
   Command.withDescription(
-    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
+    "Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws"
   ),
   example({
     words: "< payload.json",
@@ -471,7 +614,11 @@ export const formatHookCommand = Command.make("format-hook", {}, () => formatHoo
   })
 )
 
-/** Checks package identities, repairs mechanical cases or prints a workspace census. */
+/**
+ * Checks package identities, repairs mechanical cases or prints a workspace census.
+ *
+ * @category programs
+ */
 export const identityCommand = Command.make(
   "identity",
   {
@@ -506,12 +653,15 @@ export const identityCommand = Command.make(
 
 /**
  * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
- * import as `docs/standards/imports.md` writes it.
+ * import as the standard "Imports" writes it.
+ *
+ * @category programs
  */
 export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
   Effect.flatMap(
     Effect.promise(() => import("./EffectImports.check.ts")),
-    ({ effectImports }) => Effect.flatMap(effectImports(flags.files, flags.write), emit(effectImportsSentence))
+    ({ effectImports }) =>
+      Effect.flatMap(effectImports(flags.files, flags.write), emit(EffectImportsFinding.effectImportsSentence))
   )
 ).pipe(
   Command.withShortDescription("Every Effect import comes from its module's own path under its one name"),
@@ -525,8 +675,10 @@ export const importsCommand = Command.make("imports", { write, check, files }, (
 )
 
 /**
- * `laws internals`: each place a workspace breaks a rule of docs/standards/internals.md. The reader of
- * goals/public-surface: it refuses each break in an owned file.
+ * `laws internals`: each place a workspace breaks a rule of the standard "Public surface and internals". It refuses each
+ * break in an owned file.
+ *
+ * @category programs
  */
 export const internalsCommand = Command.make(
   "internals",
@@ -547,7 +699,7 @@ export const internalsCommand = Command.make(
   (flags) =>
     Effect.flatMap(
       Effect.promise(() => import("./Internals.check.ts")),
-      ({ internals }) => Effect.flatMap(internals(flags), emit(internalsSentence))
+      ({ internals }) => Effect.flatMap(internals(flags), emit(InternalsFinding.internalsSentence))
     )
 ).pipe(
   Command.withDescription(
@@ -559,15 +711,57 @@ export const internalsCommand = Command.make(
   ])
 )
 
-/** `laws keys`: no key-shaped string in any file git would commit. */
-export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
+/**
+ * `laws keys`: no key-shaped string in any file git would commit.
+ *
+ * @category programs
+ */
+export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(KeysFinding.keysSentence))).pipe(
   Command.withDescription("No key-shaped string is in any file git would commit"),
   example({ does: "Checks that no committed file holds a key-shaped string" })
 )
 
 /**
- * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
- * step 1). Given files it reads only those.
+ * `laws law-inputs`: every law task names its inputs in its turbo.json or is listed as reading the whole tree.
+ *
+ * @category programs
+ */
+export const lawInputsCommand = Command.make("law-inputs", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./LawInputs.check.ts")),
+    ({ lawInputs, LawInputsFinding }) => Effect.flatMap(lawInputs(), emit(LawInputsFinding.lawInputsSentence))
+  )
+).pipe(
+  Command.withShortDescription("Every law task names its inputs or is listed as reading the whole tree"),
+  Command.withDescription(
+    "Every law task names the files it reads as its turbo.json inputs, or is listed by name as reading the whole tree (WholeTreeLaw)"
+  ),
+  example({ does: "Checks that every law task names its inputs or is listed as reading the whole tree" })
+)
+
+/**
+ * `laws late-checks`: a refusing step of `ci.yml` is a late check or an edit-stage law, and the edit stage is what
+ * `hook edit` runs.
+ *
+ * @category programs
+ */
+export const lateChecksCommand = Command.make("late-checks", {}, () =>
+  Effect.flatMap(judgeLateChecks(), emit(LateChecksFinding.lateChecksSentence))
+).pipe(
+  Command.withShortDescription(
+    "A refusing step of ci.yml is a late check or an edit-stage law, and the edit stage is the laws hook edit runs"
+  ),
+  Command.withDescription(
+    "A refusing step of ci.yml is on the late list (LateChecks.data.ts) or is an edit-stage law (EditStage.data.ts), the late list names no other step, and EditStage.data.ts is the law: names hook edit runs"
+  ),
+  example({ does: "Checks that ci.yml's refusing steps are late checks or edit-stage laws" })
+)
+
+/**
+ * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger. Given files it reads only
+ * those.
+ *
+ * @category programs
  */
 export const loggersCommand = Command.make("loggers", { files }, (flags) =>
   Effect.flatMap(loggers(flags.files), emit(loggersSentence))
@@ -597,8 +791,14 @@ export const loggingPrivacyCommand = Command.make("logging-privacy", { files }, 
   example({ does: "Checks that logs, spans and schema diagnostics follow the privacy rules" })
 )
 
-/** `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all (goals/shape-rules, step 7). */
-export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweepLower(), emit(sweepSentence))).pipe(
+/**
+ * `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all.
+ *
+ * @category programs
+ */
+export const lowerCommand = Command.make("lower", {}, () =>
+  Effect.flatMap(sweepLower, emit(SweepFinding.sweepSentence))
+).pipe(
   Command.withDescription(
     "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
   ),
@@ -607,8 +807,10 @@ export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweep
 
 /**
  * `laws metrics [file...]`: a metric is declared in a `.metrics.ts` file and labelled through
- * `@beep/observability/Meter`, whose labels are the allowed subset (goals/rich-telemetry, step 4). Given files it
+ * `@beep/observability/Meter`, whose labels are the allowed subset. Given files it
  * reads only those.
+ *
+ * @category programs
  */
 export const metricsCommand = Command.make("metrics", { files }, (flags) =>
   Effect.flatMap(metrics(flags.files), emit(metricsSentence))
@@ -617,11 +819,15 @@ export const metricsCommand = Command.make("metrics", { files }, (flags) =>
   example({ does: "Checks that every metric is made in a .metrics.ts file with allowed labels" })
 )
 
-/** `laws model-inputs`: every file a model imports is in the inputs of its package's `verify` task. */
+/**
+ * `laws model-inputs`: every file a model imports is in the inputs of its package's `verify` task.
+ *
+ * @category programs
+ */
 export const modelInputsCommand = Command.make("model-inputs", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./ModelInputs.check.ts")),
-    ({ modelInputs, modelInputsSentence }) => Effect.flatMap(modelInputs(), emit(modelInputsSentence))
+    ({ modelInputs, ModelInputsFinding }) => Effect.flatMap(modelInputs(), emit(ModelInputsFinding.modelInputsSentence))
   )
 ).pipe(
   Command.withShortDescription("Every file a model reaches through its relative imports is an input of verify"),
@@ -631,9 +837,49 @@ export const modelInputsCommand = Command.make("model-inputs", {}, () =>
   example({ does: "Checks that every file a model reaches is an input of its verify task" })
 )
 
-/** `laws module-folders`: every file of a package with module folders sits in a listed module, but in the files its ledger names. */
+/**
+ * `laws misused-spread`: no spread loses what it copies (a class instance, an iterable or a string), in any code file
+ * git would commit outside `.agents`.
+ *
+ * @category programs
+ */
+export const misusedSpreadCommand = Command.make("misused-spread", {}, () =>
+  Effect.flatMap(misusedSpread(), emit(MisusedSpreadFinding.misusedSpreadSentence))
+).pipe(
+  Command.withShortDescription(
+    "No class instance, iterable or string is spread, in any code file git would commit outside .agents"
+  ),
+  Command.withDescription(
+    "No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`)"
+  ),
+  example({ does: "Checks that no committed code file spreads a class instance, an iterable or a string" })
+)
+
+/**
+ * `laws typed-lint`: the type-aware oxlint rules of its profile find nothing, in any code file git would commit outside
+ * `.agents`, in one type-aware run.
+ *
+ * @category programs
+ */
+export const typedLintCommand = Command.make("typed-lint", {}, () =>
+  Effect.flatMap(typedLint(), emit(TypedLintFinding.typedLintSentence))
+).pipe(
+  Command.withShortDescription(
+    "The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run"
+  ),
+  Command.withDescription(
+    "The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]; typescript/no-useless-default-assignment: no default where the value is always there; typescript/no-implied-eval: no code run from text) find nothing, in any code file git would commit outside .agents (and, for no-implied-eval, app-map's Shapes.test.ts), the scratchpad included, read from every file's types in one run, with no rule turned off"
+  ),
+  example({ does: "Checks that no committed code file breaks a typed lint rule" })
+)
+
+/**
+ * `laws module-folders`: every file of a package with module folders sits in a listed module, but in the files its ledger names.
+ *
+ * @category programs
+ */
 export const moduleFoldersCommand = Command.make("module-folders", {}, () =>
-  Effect.flatMap(moduleFolders(), emit(moduleFoldersSentence))
+  Effect.flatMap(moduleFolders(), emit(ModuleFoldersFinding.moduleFoldersSentence))
 ).pipe(
   Command.withShortDescription(
     "Every file of a package with module folders sits in a listed module, every test in test/<Module>/"
@@ -647,6 +893,8 @@ export const moduleFoldersCommand = Command.make("module-folders", {}, () =>
 /**
  * `laws module-headers [file...]`: every module opens with a JSDoc header, and every source module has one (I3).
  * Given files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
  */
 export const moduleHeadersCommand = Command.make("module-headers", { files }, (flags) =>
   Effect.flatMap(moduleHeaders(flags.files), emit(moduleHeadersSentence))
@@ -660,6 +908,8 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
 /**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
  */
 export const nativeArraysCommand = Command.make("native-arrays", { files }, (flags) =>
   Effect.flatMap(nativeArrays(flags.files), emit(nativeArraysSentence))
@@ -683,11 +933,7 @@ const docLawFlags = {
     Flag.withDescription("Extract package findings from its cached model"),
     Flag.withDefault(false)
   ),
-  list: docList,
-  write: Flag.Boolean("write").pipe(
-    Flag.withDescription("Write the initial workspace ledger before main holds it"),
-    Flag.withDefault(false)
-  )
+  list: docList
 }
 
 const docLaw =
@@ -709,15 +955,21 @@ export const docAnnotationLeadsCommand = Command.make(
   docLaw("doc-annotation-leads")
 ).pipe(
   Command.withShortDescription("Each annotated schema or block leads with its description"),
-  Command.withDescription("Checks that each annotated schema or block leads with its description, against the ledger"),
-  example({ does: "Checks the workspace against the doc-annotation-leads ledger" })
+  Command.withDescription(
+    "Checks that each annotated schema or block leads with its description, with no place allowed"
+  ),
+  example({ does: "Checks that no annotated schema or block in the workspace lacks its lead" })
 )
 
-/** Every export record has a doc block with a lead. */
+/**
+ * Every export record has a doc block with a lead.
+ *
+ * @category programs
+ */
 export const docBlocksCommand = Command.make("doc-blocks", docLawFlags, docLaw("doc-blocks")).pipe(
   Command.withShortDescription("Every export record has a doc block with a lead"),
-  Command.withDescription("Every export record has a doc block with a lead, against the ledger of existing places"),
-  example({ does: "Checks the workspace against the doc-blocks ledger" })
+  Command.withDescription("Every export record has a doc block with a lead, with no place allowed"),
+  example({ does: "Checks that every export record in the workspace has a doc block with a lead" })
 )
 
 /**
@@ -727,73 +979,115 @@ export const docBlocksCommand = Command.make("doc-blocks", docLawFlags, docLaw("
  */
 export const docCategoriesCommand = Command.make("doc-categories", docLawFlags, docLaw("doc-categories")).pipe(
   Command.withShortDescription("Each export has one category and agrees with its generated role"),
-  Command.withDescription("Checks written and generated roles and twins with additional prose against their ledgers"),
-  example({ does: "Checks the workspace against the documentation category ledgers" })
+  Command.withDescription("Checks written and generated roles and twins with additional prose, with no place allowed"),
+  example({ does: "Checks every export category in the workspace" })
 )
 
-/** Each doc block orders its sections and gives each example one titled TypeScript fence. */
+/**
+ * Each doc block orders its sections and gives each example one titled TypeScript fence.
+ *
+ * @category programs
+ */
 export const docLayoutCommand = Command.make("doc-layout", docLawFlags, docLaw("doc-layout")).pipe(
   Command.withShortDescription("Each doc block orders its sections and gives each example one titled TypeScript fence"),
   Command.withDescription(
-    "Each doc block orders its sections and gives each example one titled TypeScript fence, against the ledger of existing places"
+    "Each doc block orders its sections and gives each example one titled TypeScript fence, with no place allowed"
   ),
-  example({ does: "Checks the workspace against the doc-layout ledger" })
+  example({ does: "Checks the layout of every doc block in the workspace" })
 )
 
-/** Checks workspace documentation ledgers from the package findings restored by Turbo. */
+/**
+ * Checks the workspace's documentation laws from the package findings restored by Turbo: no law has a ledger, so
+ * any place found fails. The name stays, since the check and Turbo name the task by it.
+ *
+ * @category programs
+ */
 export const docLedgersCommand = Command.make(
   "doc-ledgers",
   {
     list: docList,
     law: Argument.Literals("law", docLawNames).pipe(
-      Argument.withDescription("The documentation law to check. Omit it to check every documentation ledger"),
+      Argument.withDescription("The documentation law to check. Omit it to check every documentation law"),
       Argument.optional
     )
   },
   (flags) =>
     Effect.flatMap(
       Effect.promise(() => import("./DocLaw.task.ts")),
-      ({ documentationLedgers }) => documentationLedgers({ ...flags, write: false })
+      ({ documentationLedgers }) => documentationLedgers(flags)
     )
 ).pipe(
-  Command.withShortDescription("Checks the workspace documentation ledgers from cached package findings"),
+  Command.withShortDescription("Checks the workspace documentation laws from cached package findings, none allowed"),
   Command.withDescription(
-    "Compares the package findings with the selected documentation ledgers and their Git history"
+    "Checks the cached package findings of the selected documentation laws: no documentation law has a ledger, so any place found fails the check"
   ),
   examples([
-    { does: "Checks all workspace documentation ledgers" },
-    { words: "doc-tags --list", does: "Lists the forbidden documentation tags and checks their ledger" }
+    { does: "Checks every documentation law over the workspace" },
+    { words: "doc-tags --list", does: "Lists the forbidden documentation tags and fails on any" }
   ])
 )
 
-/** Every documentation link resolves and each see tag says why to follow it. */
+/**
+ * Every documentation law's findings of one package, in one start: what each package's `doc-findings` task runs.
+ *
+ * @category programs
+ */
+export const docFindingsCommand = Command.make("doc-findings", { list: docList }, (flags) =>
+  Effect.flatMap(
+    Effect.promise(() => import("./DocLaw.task.ts")),
+    ({ documentationFindings }) => documentationFindings(flags)
+  )
+).pipe(
+  Command.withShortDescription("Extracts every documentation law's findings of the package it runs in, in one start"),
+  Command.withDescription(
+    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` checks, with no place allowed"
+  ),
+  examples([
+    { does: "Extracts the seven documentation laws' findings of the package it runs in" },
+    { words: "--list", does: "Lists every finding with its file and character offset as well" }
+  ])
+)
+
+/**
+ * Every documentation link resolves and each see tag says why to follow it.
+ *
+ * @category programs
+ */
 export const docLinksCommand = Command.make("doc-links", docLawFlags, docLaw("doc-links")).pipe(
   Command.withShortDescription("Every documentation link resolves and each see tag says why to follow it"),
   Command.withDescription(
-    "Every documentation link resolves and each see tag says why to follow it, against the ledger of existing places"
+    "Every documentation link resolves and each see tag says why to follow it, with no place allowed"
   ),
-  example({ does: "Checks the workspace against the doc-links ledger" })
+  example({ does: "Checks every documentation link in the workspace" })
 )
 
-/** A dual documents its shared behavior and each calling form. */
+/**
+ * A dual documents its shared behavior and each calling form.
+ *
+ * @category programs
+ */
 export const docOverloadsCommand = Command.make("doc-overloads", docLawFlags, docLaw("doc-overloads")).pipe(
   Command.withShortDescription("A dual documents its shared behavior and each calling form"),
-  Command.withDescription(
-    "A dual documents its shared behavior and each calling form, against the ledger of existing places"
-  ),
-  example({ does: "Checks the workspace against the doc-overloads ledger" })
+  Command.withDescription("A dual documents its shared behavior and each calling form, with no place allowed"),
+  example({ does: "Checks the overload blocks of every dual in the workspace" })
 )
 
-/** A declaration uses only the four allowed documentation tags. */
+/**
+ * A declaration uses only the four allowed documentation tags.
+ *
+ * @category programs
+ */
 export const docTagsCommand = Command.make("doc-tags", docLawFlags, docLaw("doc-tags")).pipe(
   Command.withShortDescription("A declaration uses only the four allowed documentation tags"),
-  Command.withDescription(
-    "A declaration uses only the four allowed documentation tags, against the ledger of existing places"
-  ),
-  example({ does: "Checks the workspace against the doc-tags ledger" })
+  Command.withDescription("A declaration uses only the four allowed documentation tags, with no place allowed"),
+  example({ does: "Checks every documentation tag in the workspace" })
 )
 
-/** `laws provenance`: no comment carries a date, a name, a goal, a plan step or a pull request number. */
+/**
+ * `laws provenance`: no comment carries a date, a name, a goal, a plan step or a pull request number.
+ *
+ * @category programs
+ */
 export const provenanceCommand = Command.make("provenance", {}, () =>
   Effect.flatMap(provenance(), emit(provenanceSentence))
 ).pipe(
@@ -801,23 +1095,31 @@ export const provenanceCommand = Command.make("provenance", {}, () =>
     "No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number"
   ),
   Command.withDescription(
-    "No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`)"
+    "No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number) (`docs/laws.md`)"
   ),
   example({ does: "Checks that no comment carries a date, a name, a goal, a plan step or a pull request number" })
 )
 
-/** `laws comment-paths`: no comment names a repository path. */
+/**
+ * `laws comment-paths`: no comment names a repository path.
+ *
+ * @category programs
+ */
 export const commentPathsCommand = Command.make("comment-paths", {}, () =>
   Effect.flatMap(commentPaths, emit(commentPathsSentence))
 ).pipe(
   Command.withShortDescription("No comment names a repository path: code is named in backticks or linked with {@link}"),
   Command.withDescription(
-    "No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`)"
+    "No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}` (`docs/laws.md`)"
   ),
   example({ does: "Checks that no comment names a repository path, ours or upstream" })
 )
 
-/** `laws decision-pointers`: each `decision: <slug>` names a decision file whose `governs:` list names it back. */
+/**
+ * `laws decision-pointers`: each `decision: <slug>` names a decision file whose `governs:` list names it back.
+ *
+ * @category programs
+ */
 export const decisionPointersCommand = Command.make("decision-pointers", {}, () =>
   Effect.flatMap(decisionPointers(), emit(decisionPointersSentence))
 ).pipe(
@@ -830,7 +1132,11 @@ export const decisionPointersCommand = Command.make("decision-pointers", {}, () 
   example({ does: "Checks that each decision pointer names a decision whose governs list names it back" })
 )
 
-/** `laws hazards`: a hazard is `// hazard:` in a body and **Gotchas** on a declaration. */
+/**
+ * `laws hazards`: a hazard is `// hazard:` in a body and **Gotchas** on a declaration.
+ *
+ * @category programs
+ */
 export const hazardsCommand = Command.make("hazards", {}, () => Effect.flatMap(hazards, emit(hazardsSentence))).pipe(
   Command.withShortDescription(
     "A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block"
@@ -841,18 +1147,11 @@ export const hazardsCommand = Command.make("hazards", {}, () => Effect.flatMap(h
   example({ does: "Checks that every hazard is a // hazard: line in a body or a Gotchas section" })
 )
 
-/** `laws comment-ledgers`: the comment laws' ledgers written from the tree until main holds them; then they only fall. */
-export const commentLedgersCommand = Command.make("comment-ledgers", {}, () =>
-  Effect.flatMap(commentLedgers(), emit(ledgerWrittenSentence))
-).pipe(
-  Command.withShortDescription("Writes each comment law's ledger from what it finds, until main holds it"),
-  Command.withDescription(
-    "Writes the ledger of each comment law (provenance, comment-paths, decision-pointers, hazards) from what it finds, again on each run until main holds it; a ledger on main only falls (`docs/laws.md`)"
-  ),
-  example({ does: "Writes each comment law's ledger from the tree, or leaves one main holds as it is" })
-)
-
-/** `laws unrun-examples`: every `ts` fence of a doc block runs as a test, but in the files its ledger lists. */
+/**
+ * `laws unrun-examples`: every `ts` fence of a doc block runs as a test, but a `ts check` one in the files its ledger lists.
+ *
+ * @category programs
+ */
 export const unrunExamplesCommand = Command.make("unrun-examples", {}, () =>
   Effect.flatMap(
     unrunExamples,
@@ -860,27 +1159,22 @@ export const unrunExamplesCommand = Command.make("unrun-examples", {}, () =>
   )
 ).pipe(
   Command.withShortDescription(
-    "Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it"
+    "Every ts fence of a doc block runs as a test: one opened ts check only where its ledger lists it, none ts broken"
   ),
   Command.withDescription(
-    "Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`)"
+    "Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) only in the files its ledger lists, and none opened `ts broken` (`docs/laws.md`)"
   ),
-  example({ does: "Checks that no fence of a doc block is left out of the tests but where its ledger lists it" })
+  example({ does: "Checks that no fence of a doc block is left out of the tests but a ts check one its ledger lists" })
 )
 
-/** `laws example-ledger`: the ledger of the fences not run, written from the tree until main holds it. */
-export const exampleLedgerCommand = Command.make("example-ledger", {}, () =>
-  Effect.flatMap(exampleLedger, emit(ledgerWrittenSentence))
+/**
+ * `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names.
+ *
+ * @category programs
+ */
+export const orDieCommand = Command.make("or-die", {}, () =>
+  Effect.flatMap(orDie(), emit(OrDieFinding.orDieSentence))
 ).pipe(
-  Command.withShortDescription("Writes separate ledgers for type-check-only and broken fences until main holds them"),
-  Command.withDescription(
-    "Writes separate per-file counts for `ts check` and `ts broken` fences. Once main holds a ledger its counts can only fall (`docs/laws.md`)"
-  ),
-  example({ does: "Writes the ledger of the fences not run from the tree, or leaves one main holds as it is" })
-)
-
-/** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */
-export const orDieCommand = Command.make("or-die", {}, () => Effect.flatMap(orDie(), emit(orDieSentence))).pipe(
   Command.withShortDescription(
     "No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place"
   ),
@@ -890,11 +1184,16 @@ export const orDieCommand = Command.make("or-die", {}, () => Effect.flatMap(orDi
   example({ does: "Checks that no source calls Effect.orDie or Effect.orDieWith" })
 )
 
-/** `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value. */
+/**
+ * `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value.
+ *
+ * @category programs
+ */
 export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./OntologyTerms.check.ts")),
-    ({ ontologyTerms, ontologyTermsSentence }) => Effect.flatMap(ontologyTerms(), emit(ontologyTermsSentence))
+    ({ ontologyTerms, OntologyTermsFinding }) =>
+      Effect.flatMap(ontologyTerms(), emit(OntologyTermsFinding.ontologyTermsSentence))
   )
 ).pipe(
   Command.withDescription(
@@ -903,7 +1202,11 @@ export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
   example({ does: "Checks that every mark on a record goes through a typed helper" })
 )
 
-/** `laws opaque-structs`: every named struct schema is an S.Opaque class (R6). */
+/**
+ * `laws opaque-structs`: every named struct schema is an S.Opaque class (R6).
+ *
+ * @category programs
+ */
 export const opaqueStructsCommand = Command.make("opaque-structs", {}, () =>
   Effect.flatMap(opaqueStructs, emit(opaqueStructsSentence))
 ).pipe(
@@ -911,9 +1214,13 @@ export const opaqueStructsCommand = Command.make("opaque-structs", {}, () =>
   example({ does: "Checks that every named struct schema is an S.Opaque class" })
 )
 
-/** `laws pattern-keys`: a UI package exports one pattern key for each kind it opens, but the exact keys its ledger lists. */
+/**
+ * `laws pattern-keys`: a UI package exports one pattern key for each kind it opens, but the exact keys its ledger lists.
+ *
+ * @category programs
+ */
 export const patternKeysCommand = Command.make("pattern-keys", {}, () =>
-  Effect.flatMap(patternKeys(), emit(patternKeysSentence))
+  Effect.flatMap(patternKeys(), emit(PatternKeysFinding.patternKeysSentence))
 ).pipe(
   Command.withDescription(
     "Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception"
@@ -921,13 +1228,17 @@ export const patternKeysCommand = Command.make("pattern-keys", {}, () =>
   example({ does: "Checks that every export key of a UI package is a pattern key or a named exception" })
 )
 
-/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, excepted files included. */
+/**
+ * `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, excepted files included.
+ *
+ * @category programs
+ */
 export const placesCommand = Command.make(
   "places",
   {
     path: Argument.String("path").pipe(Argument.withDescription("A path from the root: a package's folder or a file"))
   },
-  (flags) => Effect.flatMap(sweepPlaces(flags.path), emit(sweepSentence))
+  (flags) => Effect.flatMap(sweepPlaces(flags.path), emit(SweepFinding.sweepSentence))
 ).pipe(
   Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, excepted or not"),
   example({
@@ -936,19 +1247,43 @@ export const placesCommand = Command.make(
   })
 )
 
-/** `laws private-paths`: no private home path in the repository or private folder in the scratchpad. */
+/**
+ * `laws private-paths`: no private home path in the repository or private folder in the scratchpad.
+ *
+ * @category programs
+ */
 export const privatePathsCommand = Command.make("private-paths", {}, () =>
-  Effect.flatMap(privatePaths(), emit(privatePathsSentence))
+  Effect.flatMap(privatePaths(), emit(PrivatePathsFinding.privatePathsSentence))
 ).pipe(
   Command.withDescription("Check every repository file for private home paths and the scratchpad for private folders"),
   example({ does: "Checks repository files for private paths" })
 )
 
-/** `laws promises`: no Promise is written, but in what its three lists name. */
+/**
+ * `laws process-exits [file...]`: no code ends the process itself or writes its exit status, through any binding of
+ * the process. Given files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
+ */
+export const processExitsCommand = Command.make("process-exits", { files }, (flags) =>
+  Effect.flatMap(processExits(flags.files), emit(processExitsSentence))
+).pipe(
+  Command.withShortDescription("No process.exit and no write to process.exitCode, in any first-party code file"),
+  Command.withDescription(
+    "No process.exit and no write to process.exitCode, through any binding of the process (the global, globalThis.process, an import of node:process under any name, its exit imported by name, require), in any first-party code file git would commit, tests and fixtures included; the skill bundles an upstream owner holds and the kit's hashed files are not read. An expected failure carries its status on the typed failure ([Runtime.errorExitCode]) and runMain applies it (`docs/standards/no-throw.md`)"
+  ),
+  example({ does: "Checks that no code ends the process itself or writes its exit status" })
+)
+
+/**
+ * `laws promises`: no Promise is written, but in what its three lists name.
+ *
+ * @category programs
+ */
 export const promisesCommand = Command.make("promises", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./Promises.check.ts")),
-    ({ promiseSentence, promises }) => Effect.flatMap(promises(), emit(promiseSentence))
+    ({ PromiseFinding, promises }) => Effect.flatMap(promises(), emit(PromiseFinding.promiseSentence))
   )
 ).pipe(
   Command.withDescription(
@@ -957,9 +1292,13 @@ export const promisesCommand = Command.make("promises", {}, () =>
   example({ does: "Checks that no code writes a Promise, async, await or a .then chain" })
 )
 
-/** `laws props-types`: every exported component takes <Component>Props declared in its file, but in the files listed. */
+/**
+ * `laws props-types`: every exported component takes <Component>Props declared in its file, but in the files listed.
+ *
+ * @category programs
+ */
 export const propsTypesCommand = Command.make("props-types", {}, () =>
-  Effect.flatMap(propsTypes(), emit(propsTypesSentence))
+  Effect.flatMap(propsTypes(), emit(PropsTypesFinding.propsTypesSentence))
 ).pipe(
   Command.withShortDescription(
     "Every exported component takes its props as <Component>Props, a type declared in its own file"
@@ -970,7 +1309,11 @@ export const propsTypesCommand = Command.make("props-types", {}, () =>
   example({ does: "Checks that every exported component takes its props as a <Component>Props type" })
 )
 
-/** `laws readonly`: every property of an object type or an interface is readonly. */
+/**
+ * `laws readonly`: every property of an object type or an interface is readonly.
+ *
+ * @category programs
+ */
 export const readonlyCommand = Command.make("readonly", {}, () =>
   Effect.flatMap(readonlyProperties, emit(readonlySentence))
 ).pipe(
@@ -978,22 +1321,32 @@ export const readonlyCommand = Command.make("readonly", {}, () =>
   example({ does: "Checks that every property of an object type or an interface is readonly" })
 )
 
-/** `laws ref-callbacks`: every ref is a DOM ref or a callback that stays the same across draws. */
+/**
+ * `laws ref-callbacks`: every ref is a DOM ref or a callback that stays the same across draws.
+ *
+ * @category programs
+ */
 export const refCallbacksCommand = Command.make("ref-callbacks", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./RefCallbacks.check.ts")),
-    ({ refCallbacks, refCallbacksSentence }) => Effect.flatMap(refCallbacks(), emit(refCallbacksSentence))
+    ({ refCallbacks, RefCallbacksFinding }) =>
+      Effect.flatMap(refCallbacks(), emit(RefCallbacksFinding.refCallbacksSentence))
   )
 ).pipe(
   Command.withDescription("Every ref is a DOM ref or a callback that stays the same across draws"),
   example({ does: "Checks that every ref is a DOM ref or a callback that stays the same" })
 )
 
-/** `laws registry-order`: the root's scripts and turbo.json's tasks are in name order. */
+/**
+ * `laws registry-order`: the scripts and turbo.json tasks of the root and of the tooling package are each in name order.
+ *
+ * @category programs
+ */
 export const registryOrderCommand = Command.make("registry-order", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./RegistryOrder.check.ts")),
-    ({ registryOrder, registryOrderSentence }) => Effect.flatMap(registryOrder(), emit(registryOrderSentence))
+    ({ registryOrder, RegistryOrderFinding }) =>
+      Effect.flatMap(registryOrder(), emit(RegistryOrderFinding.registryOrderSentence))
   )
 ).pipe(
   Command.withShortDescription("The root's package.json scripts and turbo.json's tasks are in name order"),
@@ -1005,7 +1358,9 @@ export const registryOrderCommand = Command.make("registry-order", {}, () =>
 
 /**
  * `laws reporting [file...]`: every error class with a 4xx status declares how it is reported, Warn for a 409 and a
- * 429 and Info for the rest (goals/failures-said). Given files it reads only those.
+ * 429 and Info for the rest. Given files it reads only those.
+ *
+ * @category programs
  */
 export const reportingCommand = Command.make("reporting", { files }, (flags) =>
   Effect.flatMap(reporting(flags.files), emit(reportingSentence))
@@ -1017,8 +1372,10 @@ export const reportingCommand = Command.make("reporting", { files }, (flags) =>
 )
 
 /**
- * `laws runs [file...]`: browser code runs an Effect on the page's runtime, never through a global `Effect.run*`
- * (goals/failures-said, step 5), the reader worker's entry excepted. Given files it reads only those.
+ * `laws runs [file...]`: browser code runs an Effect on the page's runtime, never through a global `Effect.run*`, the
+ * reader worker's entry excepted. Given files it reads only those.
+ *
+ * @category programs
  */
 export const runsCommand = Command.make("runs", { files }, (flags) =>
   Effect.flatMap(runs(flags.files), emit(runsSentence))
@@ -1029,7 +1386,49 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
   example({ does: "Checks that browser code never runs an effect on the default runtime" })
 )
 
-/** `laws schema-types`: every exported schema exports its types under its own name (R4, R5). */
+/**
+ * Checks counts that allocate a dictionary's keys only to read their length.
+ *
+ * @category programs
+ */
+export const recordCountsCommand = Command.make("record-counts", { files }, (flags) =>
+  Effect.flatMap(
+    Effect.promise(() => import("./RecordCounts.check.ts")),
+    ({ recordCounts }) =>
+      Effect.flatMap(
+        recordCounts(flags.files),
+        emit((line: Line) => line)
+      )
+  )
+).pipe(
+  Command.withDescription("Count dictionary keys with effect/Record.size"),
+  example({ does: "Checks dictionary key counts against the imported Effect operations" })
+)
+
+/**
+ * `laws schema-types`: every exported schema exports its types under its own name (R4, R5).
+ *
+ * @category programs
+ */
+export const schemaOperationsCommand = Command.make("schema-operations", { files }, (flags) =>
+  Effect.flatMap(
+    Effect.promise(() => import("./SchemaOperations.check.ts")),
+    ({ schemaOperations }) =>
+      Effect.flatMap(
+        schemaOperations(flags.files),
+        emit((line: Line) => line)
+      )
+  )
+).pipe(
+  Command.withDescription("Use named schemas' own codecs, guards, equivalences and canonical presets"),
+  example({ does: "Checks that callers use operations and presets from the schemas that own them" })
+)
+
+/**
+ * Checks the types exported by public schemas and the schemas used by secret fields.
+ *
+ * @category programs
+ */
 export const schemaTypesCommand = Command.make("schema-types", {}, () =>
   Effect.flatMap(Effect.all([schemaTypes, secretFields], { concurrency: 1 }), ([types, fields]) =>
     emit((line: Line) => line)([...A.map(types, schemaTypesSentence), ...A.map(fields, secretFieldsSentence)])
@@ -1043,7 +1442,9 @@ export const schemaTypesCommand = Command.make("schema-types", {}, () =>
 
 /**
  * `laws scopes [file...]`: a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
- * closes it on every exit (goals/rich-telemetry, step 6). Given files it reads only those.
+ * closes it on every exit. Given files it reads only those.
+ *
+ * @category programs
  */
 export const scopesCommand = Command.make("scopes", { files }, (flags) =>
   Effect.flatMap(scopes(flags.files), emit(scopesSentence))
@@ -1052,13 +1453,23 @@ export const scopesCommand = Command.make("scopes", { files }, (flags) =>
   example({ does: "Checks that every scope opened by hand is closed on every exit" })
 )
 
-/** `laws screens`: every package with screens is in both lists Tailwind reads class names from. */
-export const screensCommand = Command.make("screens", {}, () => Effect.flatMap(screens(), emit(screensSentence))).pipe(
+/**
+ * `laws screens`: every package with screens is in both lists Tailwind reads class names from.
+ *
+ * @category programs
+ */
+export const screensCommand = Command.make("screens", {}, () =>
+  Effect.flatMap(screens(), emit(ScreensFinding.screensSentence))
+).pipe(
   Command.withDescription("Every package with screens is in both lists the stylesheet is built from"),
   example({ does: "Checks that every package with screens is in both of the stylesheet's lists" })
 )
 
-/** `laws scripts`: every runnable thing is a command, but under the law's exceptions. */
+/**
+ * `laws scripts`: every runnable thing is a command, but under the law's exceptions.
+ *
+ * @category programs
+ */
 export const scriptsCommand = Command.make("scripts", {}, () =>
   Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
 ).pipe(
@@ -1076,6 +1487,8 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
 /**
  * `laws scripts-hook`: Claude Code's `PreToolUse` hook on `Write`. Reads the payload from standard input and refuses,
  * with exit 2, a file the scripts law would count as a script file; says nothing otherwise.
+ *
+ * @category programs
  */
 export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
   Command.withDescription(
@@ -1087,7 +1500,11 @@ export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scripts
   })
 )
 
-/** `laws service-shape`: a service's shape is a named interface, and its layers name each member (R1). */
+/**
+ * `laws service-shape`: a service's shape is a named interface, and its layers name each member (R1).
+ *
+ * @category programs
+ */
 export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
 ).pipe(
@@ -1095,9 +1512,13 @@ export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   example({ does: "Checks that every service's shape is a named XShape interface" })
 )
 
-/** `laws shapes <file…>`: each file above what a dual or shape-rules law's exceptions allow, as an edit is answered. */
+/**
+ * `laws shapes <file…>`: each file above what a dual or shape-rules law's exceptions allow, as an edit is answered.
+ *
+ * @category programs
+ */
 export const shapesCommand = Command.make("shapes", { files }, (flags) =>
-  Effect.flatMap(sweepFiles(flags.files), emit(sweepSentence))
+  Effect.flatMap(sweepFiles(flags.files), emit(SweepFinding.sweepSentence))
 ).pipe(
   Command.withDescription("Each file that breaks a dual or shape-rules law more often than its exceptions allow"),
   example({
@@ -1108,7 +1529,9 @@ export const shapesCommand = Command.make("shapes", { files }, (flags) =>
 
 /**
  * `laws span-keys [file...]`: a span attribute is written through `@beep/observability/Span`, whose keys are the
- * registry's (goals/rich-telemetry, step 2). Given files it reads only those.
+ * registry's. Given files it reads only those.
+ *
+ * @category programs
  */
 export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
   Effect.flatMap(spanKeys(flags.files), emit(spanKeysSentence))
@@ -1118,8 +1541,10 @@ export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
 )
 
 /**
- * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash` (goals/failures-said). Given
+ * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash`. Given
  * files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
  */
 export const squashCommand = Command.make("squash", { files }, (flags) =>
   Effect.flatMap(squash(flags.files), emit(squashSentence))
@@ -1134,8 +1559,10 @@ export const squashCommand = Command.make("squash", { files }, (flags) =>
 )
 
 /**
- * `laws swallow [file...]`: a failure dropped on purpose names its log level (goals/failures-said). Given files it
+ * `laws swallow [file...]`: a failure dropped on purpose names its log level. Given files it
  * reads only those.
+ *
+ * @category programs
  */
 export const swallowCommand = Command.make("swallow", { files }, (flags) =>
   Effect.flatMap(swallow(flags.files), emit(swallowSentence))
@@ -1146,11 +1573,15 @@ export const swallowCommand = Command.make("swallow", { files }, (flags) =>
   example({ does: "Checks that every failure ignored outside a test names a log level" })
 )
 
-/** `laws tags`: no `_tag` is told apart or built by hand in our own code and every test, with no file excepted. */
+/**
+ * `laws tags`: no `_tag` is told apart or built by hand in our own code and every test, with no file excepted.
+ *
+ * @category programs
+ */
 export const tagsCommand = Command.make("tags", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./Tags.check.ts")),
-    ({ tags, tagsSentence }) => Effect.flatMap(tags(), emit(tagsSentence))
+    ({ tags, TagsFinding }) => Effect.flatMap(tags(), emit(TagsFinding.tagsSentence))
   )
 ).pipe(
   Command.withDescription(
@@ -1163,16 +1594,21 @@ export const tagsCommand = Command.make("tags", {}, () =>
 const switchCommand = Command.make("switch", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./Switch.check.ts")),
-    ({ switchFindingSentence, switchStatements }) => Effect.flatMap(switchStatements(), emit(switchFindingSentence))
+    ({ SwitchFinding, switchStatements }) =>
+      Effect.flatMap(switchStatements(), emit(SwitchFinding.switchFindingSentence))
   )
 ).pipe(
   Command.withDescription("No switch statement is written in JavaScript, TypeScript or their JSDoc examples"),
   example({ does: "Checks that no committed code file writes a switch statement" })
 )
 
-/** `laws throw`: no `throw` statement in any code file git would commit, its doc comments' examples included. */
+/**
+ * `laws throw`: no `throw` statement in any code file git would commit, its doc comments' examples included.
+ *
+ * @category programs
+ */
 export const throwCommand = Command.make("throw", {}, () =>
-  Effect.flatMap(throwStatements(), emit(throwSentence))
+  Effect.flatMap(throwStatements(), emit(ThrowFinding.throwSentence))
 ).pipe(
   Command.withDescription(
     "No throw statement is written, in any code file git would commit or its doc comments' examples"
@@ -1180,9 +1616,13 @@ export const throwCommand = Command.make("throw", {}, () =>
   example({ does: "Checks that no committed code file writes a throw statement" })
 )
 
-/** `laws tracked-ignored`: no tracked file is one `.gitignore` names. */
+/**
+ * `laws tracked-ignored`: no tracked file is one `.gitignore` names.
+ *
+ * @category programs
+ */
 export const trackedIgnoredCommand = Command.make("tracked-ignored", {}, () =>
-  Effect.flatMap(trackedIgnored(), emit(trackedIgnoredSentence))
+  Effect.flatMap(trackedIgnored(), emit(TrackedIgnoredFinding.trackedIgnoredSentence))
 ).pipe(
   Command.withShortDescription("No tracked file is one .gitignore names"),
   Command.withDescription(
@@ -1191,17 +1631,44 @@ export const trackedIgnoredCommand = Command.make("tracked-ignored", {}, () =>
   example({ does: "Checks that no tracked file is one .gitignore names" })
 )
 
-/** `laws try`: no `try` statement in any code file git would commit, its doc comments' examples included. */
-export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatements(), emit(trySentence))).pipe(
+/**
+ * `laws try`: no `try` statement in any code file git would commit, its doc comments' examples included.
+ *
+ * @category programs
+ */
+export const tryCommand = Command.make("try", {}, () =>
+  Effect.flatMap(tryStatements(), emit(TryFinding.trySentence))
+).pipe(
   Command.withDescription(
     "No try statement is written, in any code file git would commit or its doc comments' examples"
   ),
   example({ does: "Checks that no committed code file writes a try statement" })
 )
 
-/** `laws silenced`: no comment turns a linter's or the compiler's check off in code of ours. */
+/**
+ * `laws utf8-byte-size`: production UTF-8 text measurements use the shared text module.
+ *
+ * @category programs
+ */
+export const utf8ByteSizeCommand = Command.make("utf8-byte-size", {}, () =>
+  Effect.flatMap(
+    utf8ByteSize(),
+    emit((line) => line)
+  )
+).pipe(
+  Command.withDescription(
+    "Production UTF-8 text measurement uses @beep/text/Utf8: check TypeScript-resolved TextEncoder length reads and Node Buffer.byteLength calls on text"
+  ),
+  example({ does: "Checks production code for duplicate UTF-8 byte measurements" })
+)
+
+/**
+ * `laws silenced`: no comment turns a linter's or the compiler's check off in code of ours.
+ *
+ * @category programs
+ */
 export const silencedCommand = Command.make("silenced", {}, () =>
-  Effect.flatMap(silenced(), emit(silencedSentence))
+  Effect.flatMap(silenced(), emit(SilencedFinding.silencedSentence))
 ).pipe(
   Command.withShortDescription(
     "No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, but the copied components"
@@ -1212,9 +1679,13 @@ export const silencedCommand = Command.make("silenced", {}, () =>
   example({ does: "Checks that no comment turns a check off under apps/ and packages/" })
 )
 
-/** `laws unchecked`: no constructor's checks are turned off outside a schema's decode, but in the files its ledger names. */
+/**
+ * `laws unchecked`: no constructor's checks are turned off outside a schema's decode, but in the files its ledger names.
+ *
+ * @category programs
+ */
 export const uncheckedCommand = Command.make("unchecked", {}, () =>
-  Effect.flatMap(unchecked(), emit(uncheckedSentence))
+  Effect.flatMap(unchecked(), emit(UncheckedFinding.uncheckedSentence))
 ).pipe(
   Command.withShortDescription(
     "No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved"
@@ -1225,8 +1696,14 @@ export const uncheckedCommand = Command.make("unchecked", {}, () =>
   example({ does: "Checks that no source calls disableChecks outside a schema's decode" })
 )
 
-/** `laws unions`: no union is told apart by hand or left open, but in the files its ledger names. */
-export const unionsCommand = Command.make("unions", {}, () => Effect.flatMap(unions(), emit(unionsSentence))).pipe(
+/**
+ * `laws unions`: no union is told apart by hand or left open, but in the files its ledger names.
+ *
+ * @category programs
+ */
+export const unionsCommand = Command.make("unions", {}, () =>
+  Effect.flatMap(unions(), emit(UnionsFinding.unionsSentence))
+).pipe(
   Command.withShortDescription(
     "No discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6)"
   ),
@@ -1236,7 +1713,11 @@ export const unionsCommand = Command.make("unions", {}, () => Effect.flatMap(uni
   example({ does: "Checks that no source compares a discriminator by hand" })
 )
 
-/** `laws waits`: no test waits in real time and no source reads the wall clock, but in the files its ledger names. */
+/**
+ * `laws waits`: no test waits in real time and no source reads the wall clock, but in the files its ledger names.
+ *
+ * @category programs
+ */
 export const waitsCommand = Command.make("waits", {}, () =>
   Effect.flatMap(waits(waitsExceptions), emit(waitsSentence(waitsExceptions)))
 ).pipe(
@@ -1257,7 +1738,7 @@ const openingLedger = {
 }
 const localeLaw = (spec: ListedSpec) => (write: boolean) =>
   write
-    ? Effect.flatMap(firstLedger(spec), (result) => emit(ledgerWrittenSentence)([result]))
+    ? Effect.flatMap(firstLedger(spec), (result) => emit(LedgerWritten.ledgerWrittenSentence)([result]))
     : Effect.flatMap(listedLaw(spec), emit(listedSentence(spec)))
 
 /** Run the locale-format law against its ledger. */
@@ -1298,12 +1779,33 @@ const directionLawCommand = Command.make("direction-classes", openingLedger, ({ 
   )
 ).pipe(Command.withDescription(directionRule), example({ does: "Screen layout uses logical directions" }))
 
-/** `laws words`: every `...Words` value is a table in a `.data.ts`, every `...Sentence` function in a `.rules.ts`. */
-export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words(), emit(wordsSentence))).pipe(
+/**
+ * `laws words`: every `...Words` value is a table in a `.data.ts`, every `...Sentence` function in a `.rules.ts`.
+ *
+ * @category programs
+ */
+export const wordsCommand = Command.make("words", {}, () =>
+  Effect.flatMap(words(), emit(WordsFinding.wordsSentence))
+).pipe(
   Command.withDescription(
     "Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts"
   ),
   example({ does: "Checks that every ...Words table is in a .data.ts and every ...Sentence function in a .rules.ts" })
+)
+
+/**
+ * `laws ci-partitions`: every package task CI runs is held once by the partition table, and every partition's names
+ * and profile rule exist.
+ *
+ * @category programs
+ */
+export const ciPartitionsCommand = Command.make("ci-partitions", {}, () =>
+  Effect.flatMap(ciPartitions(), emit(CiPartitionsFinding.ciPartitionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists"
+  ),
+  example({ does: "Checks that the partition table holds each of CI's units of work once" })
 )
 
 /**
@@ -1312,7 +1814,7 @@ export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words
  * @category programs
  */
 export const workflowFingerprintsCommand = Command.make("workflow-fingerprints", {}, () =>
-  Effect.flatMap(workflowFingerprints(), emit(workflowFingerprintsSentence))
+  Effect.flatMap(workflowFingerprints(), emit(WorkflowFingerprintsFinding.workflowFingerprintsSentence))
 ).pipe(
   Command.withDescription(
     "Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other"
@@ -1320,7 +1822,11 @@ export const workflowFingerprintsCommand = Command.make("workflow-fingerprints",
   example({ does: "Checks that the workflow files match the fingerprints the pre-push plan holds" })
 )
 
-/** `laws literal-aliases`: every named set of words is a LiteralKit, never a type alias of string literals. */
+/**
+ * `laws literal-aliases`: every named set of words is a LiteralKit, never a type alias of string literals.
+ *
+ * @category programs
+ */
 export const literalAliasesCommand = Command.make("literal-aliases", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./LoopLaws.check.ts")),
@@ -1336,9 +1842,13 @@ export const literalAliasesCommand = Command.make("literal-aliases", {}, () =>
   example({ does: "Checks that every named set of words is a LiteralKit, never a union type alias" })
 )
 
-/** `laws literal-case`: every literal member and tag is PascalCase, or its call is marked with why it keeps its spelling. */
+/**
+ * `laws literal-case`: every literal member and tag is PascalCase, or its call is marked with why it keeps its spelling.
+ *
+ * @category programs
+ */
 export const literalCaseCommand = Command.make("literal-case", {}, () =>
-  Effect.flatMap(literalCase(), emit(literalCaseSentence))
+  Effect.flatMap(literalCase(), emit(LiteralCaseFinding.literalCaseSentence))
 ).pipe(
   Command.withShortDescription(
     "Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling"
@@ -1349,7 +1859,11 @@ export const literalCaseCommand = Command.make("literal-case", {}, () =>
   example({ does: "Checks that every literal member and tag is PascalCase or marked with why" })
 )
 
-/** `laws option-identity`: where the defaults law does not read, an Option's fallback is O.getOrElse, never an identity O.match. */
+/**
+ * `laws option-identity`: where the defaults law does not read, an Option's fallback is O.getOrElse, never an identity O.match.
+ *
+ * @category programs
+ */
 export const optionIdentityCommand = Command.make("option-identity", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./LoopLaws.check.ts")),
@@ -1360,12 +1874,16 @@ export const optionIdentityCommand = Command.make("option-identity", {}, () =>
     "Where the defaults law does not read, an Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed"
   ),
   Command.withDescription(
-    "Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
+    "Where the defaults law (`defaults:check`) does not read (packages/tooling, `apps/inventory/cli`; never the kit's vendored components), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
   ),
   example({ does: "Checks that an Option with a fallback is O.getOrElse, never O.match with an identity" })
 )
 
-/** `laws test-asserts`: a test narrows a Result, an Exit or an Option with the assert that names the value. */
+/**
+ * `laws test-asserts`: a test narrows a Result, an Exit or an Option with the assert that names the value.
+ *
+ * @category programs
+ */
 export const testAssertsCommand = Command.make("test-asserts", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./LoopLaws.check.ts")),
@@ -1381,7 +1899,11 @@ export const testAssertsCommand = Command.make("test-asserts", {}, () =>
   example({ does: "Checks that a test narrows a Result, an Exit or an Option with the assert that names it" })
 )
 
-/** `laws test-bodies`: a test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen. */
+/**
+ * `laws test-bodies`: a test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen.
+ *
+ * @category programs
+ */
 export const testBodiesCommand = Command.make("test-bodies", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./LoopLaws.check.ts")),
@@ -1401,8 +1923,12 @@ export const testBodiesCommand = Command.make("test-bodies", {}, () =>
  * The `laws` group. Each law carries its reach, what another project can take of it, as the `LawReach` annotation
  * (`withReach`); the registry's test and `docs check` refuse one with none.
  *
+ * **Details**
+ *
  * decision: each-law-and-standard-names-its-reach-on-itself
  * decision: a-reach-is-kit-offered-to-the-kit-beep-effect-or-own
+ *
+ * @category programs
  */
 export const lawsCommand = Command.make("laws").pipe(
   Command.withDescription("The repository's rules over its own source"),
@@ -1412,11 +1938,13 @@ export const lawsCommand = Command.make("laws").pipe(
     assertionsCommand.pipe(withReach("offered to beep-effect")),
     atomBuildsCommand.pipe(withReach("own")),
     atomNamesCommand.pipe(withReach("own")),
+    authTableWritesCommand.pipe(withReach("own")),
     blockFilesCommand.pipe(withReach("offered to beep-effect")),
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
+    ciPartitionsCommand.pipe(withReach("own")),
+    clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
-    commentLedgersCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
     configsCommand.pipe(withReach("own")),
@@ -1428,9 +1956,11 @@ export const lawsCommand = Command.make("laws").pipe(
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
     directionLawCommand.pipe(withReach("own")),
+    discardedNestedEffectCommand.pipe(withReach("offered to beep-effect")),
     docAnnotationLeadsCommand.pipe(withReach("offered to beep-effect")),
     docBlocksCommand.pipe(withReach("offered to beep-effect")),
     docCategoriesCommand.pipe(withReach("offered to beep-effect")),
+    docFindingsCommand.pipe(withReach("offered to beep-effect")),
     docLayoutCommand.pipe(withReach("offered to beep-effect")),
     docLedgersCommand.pipe(withReach("offered to beep-effect")),
     docLinksCommand.pipe(withReach("offered to beep-effect")),
@@ -1440,7 +1970,6 @@ export const lawsCommand = Command.make("laws").pipe(
     emptyChecksCommand.pipe(withReach("offered to beep-effect")),
     encodedCommand.pipe(withReach("offered to beep-effect")),
     eventPropsCommand.pipe(withReach("own")),
-    exampleLedgerCommand.pipe(withReach("offered to beep-effect")),
     exportsCommand.pipe(withReach("offered to beep-effect")),
     fallowProjectsCommand.pipe(withReach("own")),
     fastRefreshCommand.pipe(withReach("offered to the kit")),
@@ -1452,6 +1981,8 @@ export const lawsCommand = Command.make("laws").pipe(
     importsCommand.pipe(withReach("offered to beep-effect")),
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
+    lateChecksCommand.pipe(withReach("own")),
+    lawInputsCommand.pipe(withReach("own")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
     literalCaseCommand.pipe(withReach("offered to beep-effect")),
     formatLawCommand.pipe(withReach("own")),
@@ -1459,6 +1990,7 @@ export const lawsCommand = Command.make("laws").pipe(
     loggingPrivacyCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),
     metricsCommand.pipe(withReach("offered to beep-effect")),
+    misusedSpreadCommand.pipe(withReach("offered to beep-effect")),
     modelInputsCommand.pipe(withReach("own")),
     moduleFoldersCommand.pipe(withReach("offered to beep-effect")),
     moduleHeadersCommand.pipe(withReach("offered to beep-effect")),
@@ -1471,15 +2003,18 @@ export const lawsCommand = Command.make("laws").pipe(
     placesCommand.pipe(withReach("own")),
     pluralLawCommand.pipe(withReach("own")),
     privatePathsCommand.pipe(withReach("offered to the kit")),
+    processExitsCommand.pipe(withReach("offered to beep-effect")),
     promisesCommand.pipe(withReach("offered to beep-effect")),
     propsTypesCommand.pipe(withReach("own")),
     provenanceCommand.pipe(withReach("offered to beep-effect")),
     readonlyCommand.pipe(withReach("offered to beep-effect")),
+    recordCountsCommand.pipe(withReach("offered to beep-effect")),
     refCallbacksCommand.pipe(withReach("own")),
     registryOrderCommand.pipe(withReach("own")),
     reportingCommand.pipe(withReach("offered to beep-effect")),
     runsCommand.pipe(withReach("own")),
     messageLawCommand.pipe(withReach("own")),
+    schemaOperationsCommand.pipe(withReach("offered to beep-effect")),
     schemaTypesCommand.pipe(withReach("offered to beep-effect")),
     scopesCommand.pipe(withReach("offered to beep-effect")),
     screensCommand.pipe(withReach("own")),
@@ -1500,9 +2035,11 @@ export const lawsCommand = Command.make("laws").pipe(
     trackedIgnoredCommand.pipe(withReach("offered to the kit")),
     tryCommand.pipe(withReach("offered to beep-effect")),
     typeImportsCommand.pipe(withReach("offered to beep-effect")),
+    typedLintCommand.pipe(withReach("offered to beep-effect")),
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),
     unrunExamplesCommand.pipe(withReach("offered to beep-effect")),
+    utf8ByteSizeCommand.pipe(withReach("own")),
     waitsCommand.pipe(withReach("offered to beep-effect")),
     wordsCommand.pipe(withReach("own")),
     workflowFingerprintsCommand.pipe(withReach("own"))

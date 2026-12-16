@@ -1,9 +1,11 @@
 /**
  * What the law for defects (`OrDie.check.ts`) reads in one file, from its syntax tree: each `Effect.orDie` and
  * `Effect.orDieWith`, called or handed on (`Effect.orDie(effect)`, `.pipe(Effect.orDie)`). Each turns every failure of
- * an effect into a defect without saying which, so a storage or outside failure a person meets becomes a bare 500
- * (decision "a defect is named at its place", 2026-12-01). The tree is read, not the text, so the words in a comment
+ * an effect into a defect without saying which, so a storage or outside failure a person meets becomes a bare 500.
+ * The tree is read, not the text, so the words in a comment
  * or a string are no place.
+ *
+ * **Details**
  *
  * What it does not see, each passed as no place:
  *
@@ -21,18 +23,19 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
-import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import type { Unread } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
-import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, lawReadOf } from "./tryCode.ts"
 
-/** What reading one file gives: the lines of its places, or where and why the law stopped. */
+/**
+ * What reading one file gives: the lines of its places, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface OrDieRead {
   /** The lines, from 1, of each place, in order; none when the law stopped. */
   readonly found: ReadonlyArray<number>
@@ -40,45 +43,49 @@ export interface OrDieRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
-/** The members of `Effect` that make every failure a defect. */
+/**
+ * The members of `Effect` that make every failure a defect.
+ *
+ * @category constants
+ */
 export const orDieMembers: ReadonlyArray<string> = ["orDie", "orDieWith"]
-
-const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) &&
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
-  P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
 
 /** Whether a node is `Effect.orDie` or `Effect.orDieWith`. */
 const isOrDie = (node: Node): boolean =>
   node.type === "MemberExpression" &&
   node["computed"] !== true &&
-  O.exists(nameOf(bare(node["object"])), (name) => name === "Effect") &&
-  O.exists(nameOf(node["property"]), (name) => A.contains(orDieMembers, name))
+  O.exists(identifierName(bare(node["object"])), (name) => name === "Effect") &&
+  O.exists(identifierName(node["property"]), (name) => A.contains(orDieMembers, name))
 
 const byLine: Order.Order<number> = Order.Number
 
 /**
  * Every `Effect.orDie` and `Effect.orDieWith` in `source`, or where and why it was not read.
  *
- * @example readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // [1]
+ * **Example** (Locating a failure converted into a defect)
+ *
+ * ```ts
+ * import { readOrDie } from "./orDieCode.ts"
+ *
+ * readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // => [1]
+ * ```
+ *
+ * @category converting
  */
 export const readOrDie = (input: { readonly file: string; readonly source: string }): OrDieRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): OrDieRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): OrDieRead => ({
+      found: [],
+      unread: O.some(at)
+    }),
+    read: ({ program, lineAt }): OrDieRead => {
+      const found = A.filterMap(nodesOf(program), (node) =>
+        isOrDie(node) ? Result.succeed(lineAt(node.start)) : Result.failVoid
+      )
+      return { found: A.sort(found, byLine), unread: O.none() }
+    }
   })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const found = A.filterMap(nodesOf(whole.program.value), (node) =>
-    isOrDie(node) ? Result.succeed(lineAt(node.start)) : Result.failVoid
-  )
-  return { found: A.sort(found, byLine), unread: O.none() }
 }

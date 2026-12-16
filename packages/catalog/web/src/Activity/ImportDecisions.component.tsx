@@ -17,7 +17,11 @@ interface ImportDecisionsProps {
   readonly columns: typeof importDecisionColumnList
 }
 
-/** The decisions list. The person searches it, sorts it and narrows it by field, by who proposed and by file. */
+/**
+ * The decisions list. The person searches it, sorts it and narrows it by field, by who proposed and by file.
+ *
+ * @category constructors
+ */
 export function ImportDecisions({ columns }: ImportDecisionsProps) {
   return (
     <ListTable

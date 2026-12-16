@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72e34eea19f7e4438a2ea7ff829b2f71e8d58b3618e3567e54f8fae2860bcd23",
+  "review_key": "similar-code:review:v1:d88c6ffa857f0765eb8013147687d1d1efacc17168c1ba73a90e2791baff248d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandItem and CommandItemText are two parts of command.tsx: CommandItem renders <CommandItemPart> with \"relative flex cursor-default items-center gap-2 rounded-sm ...\"; CommandItemText renders <CommandItemTextPart> with \"truncate [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-current\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

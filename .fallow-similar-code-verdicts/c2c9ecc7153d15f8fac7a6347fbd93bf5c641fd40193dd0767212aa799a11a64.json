@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2c9ecc7153d15f8fac7a6347fbd93bf5c641fd40193dd0767212aa799a11a64",
+  "review_key": "similar-code:review:v1:f4e09e828dc9591915b200e00d5ee6d5daee94c8b96dee5513478badec53a56a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AuthRequest.browser.ts decodeBody filters status OK and maps failures to a localized UI string in @inventory/access-web, whereas TrialSite.task.ts decoded decodes an already status-checked response into a CLI CommandFailed diagnostic in @inventory/cli. Separate package layers and error contracts."
+}

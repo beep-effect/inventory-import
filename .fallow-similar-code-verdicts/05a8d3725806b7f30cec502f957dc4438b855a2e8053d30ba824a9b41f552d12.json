@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05a8d3725806b7f30cec502f957dc4438b855a2e8053d30ba824a9b41f552d12",
+  "review_key": "similar-code:review:v1:2fd41a7d5bb7856bcc5a028b3e1d2ce44c983aef9352213e56e7ded81f21d924",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks parent existence and cycles; c11 checks a role has a local parent. Different rules."
+}

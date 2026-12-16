@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84d0f86086ab38173a8dc01629de00e2751dae60b74209efc3ca1ad900516120",
+  "review_key": "similar-code:review:v1:651e116305e40d2f7d69788d0ccae717b33a5c0af62f5b700af19a449c9ac872",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

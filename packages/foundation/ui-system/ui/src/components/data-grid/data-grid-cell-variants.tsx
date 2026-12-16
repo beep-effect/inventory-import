@@ -1,17 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the files a cell is removing are a
- * `HashSet` in their atom (and a list, in the cell's order, for `deleteFiles`), and the selected options and the files
- * being sent a `MutableHashSet` for each draw.
- * What a cell keeps while it is edited (the typed draft, the files being sent or removed, a drag over it) is an atom of
- * that cell on screen, made for its `useId`; the pause before a long text is saved and the time an error shows are
- * `oneTimer`s (batch 1), cleared when the cell leaves the screen. What upstream did in an effect when the editing
- * started (focus the editor, select its value or put the caret after it, remember the value Escape puts back) is a ref
- * callback, an atom's value for the cell on screen and what the callback was made from (`drawnRefs`), that changes
- * exactly when that effect ran again. The handlers are plain
- * functions: every one goes to an element or a Radix part, none to a memo that compares it.
- * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it, and what was
- * typed is what is stored (`bun run grid:keys` in apps/inventory types on each editor and reads what is stored).
+ * Editors keep a separate draft, pending uploads and pending deletions for each mounted cell.
+ *
+ * **Details**
+ *
+ * Focusing a text editor synchronously lets the browser deliver the opening keystroke to its selection. Escape restores the value from the start of the edit. Unmounting clears the cell’s pending save and error timers.
  *
  * @packageDocumentation
  */
@@ -27,22 +19,22 @@ import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { RowData } from "@tanstack/react-table"
+import type { ToastOptions } from "@ui-sdk/react/toast"
 import { cn } from "cn"
 import { Upload, X } from "lucide-react"
 import * as React from "react"
-import type { ExternalToast } from "sonner"
-import { toast } from "sonner"
 
 // Local change: run file-cell actions on the page runtime.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
@@ -79,6 +71,7 @@ import {
   getDateCellValue,
   getFileIcon,
   getFilesCellValue,
+  getIsInPopover,
   getLineCount,
   getNumberCellValue,
   getOptionCellValue,
@@ -98,16 +91,21 @@ import {
 // in each draw and so kept nothing; `oneTimer` where upstream called `useDebouncedCallback`.
 import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
-import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
+import { Popover, PopoverContent } from "@inventory/ui/components/popover"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
+import { toast } from "@inventory/ui/components/toast"
 
 const CELL_BORDER_WIDTH = 1
-const CELL_EDITOR_CLASS_NAME =
-  "max-w-(--radix-popover-content-available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none"
+const CELL_EDITOR_CLASS_NAME = "max-w-(--available-width) rounded-none p-0 ring-inset transition-none"
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0"
 
+/**
+ * Edit a short text value within its row.
+ *
+ * @category constructors
+ */
 export function ShortTextCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { onCommit, onCancel, textProps } = useEditableText(props)
 
@@ -118,6 +116,11 @@ export function ShortTextCell<TData extends RowData>(props: DataGridCellProps<TD
   )
 }
 
+/**
+ * Read or edit a cell containing several lines of text.
+ *
+ * @category constructors
+ */
 export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const initialValue = getTextCellValue(useCellValue(cell))
@@ -198,11 +201,21 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
     textarea.setSelectionRange(length, length)
 
     // Local change: the browser types the key that opened the editor, after the text (see `typesInPlace` in
-    // data-grid-cell.tsx). Upstream typed it here on the next frame, and lost it when a second key came first.
+    // the grid cell keyboard handler). Upstream typed it here on the next frame, and lost it when a second key came first.
     textarea.scrollTop = textarea.scrollHeight
   }
 
   const onBlur = () => onSave()
+
+  // Local change: Escape closes the editor and keeps what was typed, as in the published grid, where the popover saved
+  // and stopped the key before the grid cell saw it. ui-sdk's popover lets the key reach the cell, which would put the
+  // starting value back (`onCancel`), so the text box saves and stops it here.
+  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Escape") return
+    event.preventDefault()
+    event.stopPropagation()
+    onSave()
+  }
 
   const onChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = event.target.value
@@ -219,7 +232,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
         rowHeight={rowHeight}
         containerRef={containerRef}
         side="bottom"
-        className="w-100"
+        className={gridParts.LongTextCell.className}
         onOpenChange={onOpenChange}
         onOpenFocus={onOpenFocus}
         overlap
@@ -231,6 +244,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
           ref={textareaRefCallback.ref}
           value={value}
           onBlur={onBlur}
+          onKeyDown={onKeyDown}
           onChange={onChange}
         />
       </CellEditorPopover>
@@ -241,6 +255,11 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
   )
 }
 
+/**
+ * Edit a numeric value using the column’s configured number options.
+ *
+ * @category constructors
+ */
 export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, isEditing, readOnly } = props
   const initialValue = getNumberCellValue(useCellValue(cell))
@@ -298,7 +317,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
 
   // Local change: the input is drawn only while the cell is edited, so it comes when the editing starts: it takes the
   // focus, and a new editing is not being cancelled (upstream's effect on `isEditing`). The browser types the key over
-  // the selection (see `typesInPlace` in data-grid-cell.tsx). Upstream's list also held `setDraftValue`, which its
+  // the selection (see `typesInPlace` in the grid cell keyboard handler). Upstream's list also held `setDraftValue`, which its
   // fallback called. The callback is the same function while the table is.
   inputRefCallback.draw((input) => {
     inputRef.current = input
@@ -312,7 +331,13 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
   })
 
   return (
-    <DataGridCell<TData> {...props} className="text-end" onCommit={onSave} onCancel={onCancel} commitOnEnter>
+    <DataGridCell<TData>
+      {...props}
+      className={gridParts.NumberCell.className}
+      onCommit={onSave}
+      onCancel={onCancel}
+      commitOnEnter
+    >
       {isEditing ? (
         <input
           aria-label={getColumnLabel(cell.column)}
@@ -336,6 +361,11 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
   )
 }
 
+/**
+ * Follow a link from the grid or edit its address.
+ *
+ * @category constructors
+ */
 export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { isEditing, isFocused } = props
   const { value, onCommit, onCancel, textProps } = useEditableText({
@@ -379,7 +409,7 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
   return (
     <DataGridCell<TData> {...props} onCommit={onCommit} onCancel={onCancel} onKeyDown={onWrapperKeyDown} commitOnEnter>
       {!isEditing && Str.isNonEmpty(displayValue) ? (
-        <div data-slot="data-grid-cell-content" dir="auto" className="size-full overflow-hidden">
+        <div data-slot="data-grid-cell-content" dir="auto" className={gridParts.UrlCell.className}>
           <a
             data-focused={isFocused && !isDangerousUrl ? "" : undefined}
             data-invalid={isDangerousUrl ? "" : undefined}
@@ -400,6 +430,11 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
   )
 }
 
+/**
+ * Toggle a cell using the checkbox or switch configured for its column.
+ *
+ * @category constructors
+ */
 export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps<TData>, "isEditing">) {
   const { cell, isFocused, readOnly } = props
   const value = getBooleanCellValue(useCellValue(cell))
@@ -441,7 +476,7 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
       isEditing={false}
       onClick={onWrapperClick}
       onKeyDown={onWrapperKeyDown}
-      className="flex size-full justify-center"
+      className={gridParts.BooleanCell.className}
     >
       {control === "switch" ? (
         <Switch
@@ -461,7 +496,7 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
           tabIndex={-1}
           className="border-primary"
           checked={value}
-          onCheckedChange={onCheckedChange}
+          onCheckedChange={(checked) => onCheckedChange(checked === true)}
           onClick={stopPropagation}
           onMouseDown={onControlMouseDown}
           onDoubleClick={stopPropagation}
@@ -474,6 +509,11 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
 
 const NO_OPTIONS: ColumnSelectOption[] = []
 
+/**
+ * Choose a single value from the column’s available options.
+ *
+ * @category constructors
+ */
 export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getOptionCellValue(useCellValue(cell))
@@ -501,7 +541,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
         readOnly={readOnly}
         rowHeight={rowHeight}
         containerRef={containerRef}
-        className="w-(--radix-popover-trigger-width) min-w-36"
+        className={gridParts.SelectCell.className}
         onOpenFocus={onOpenFocus}
       >
         <Command
@@ -519,7 +559,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
                   value={option.value}
                   keywords={[option.label]}
                   data-checked={option.value === value}
-                  onSelect={onValueChange}
+                  onSelect={() => onValueChange(option.value)}
                 >
                   <span>{option.label}</span>
                 </CommandItem>
@@ -542,6 +582,11 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
   )
 }
 
+/**
+ * Choose several values and review the selected options in the cell.
+ *
+ * @category constructors
+ */
 export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, width, rowHeight, isEditing, readOnly } = props
   const rowId = cell.row.id
@@ -659,12 +704,16 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
           readOnly={readOnly}
           rowHeight={rowHeight}
           containerRef={containerRef}
-          className="w-75 min-w-(--radix-popover-trigger-width)"
+          className={gridParts.MultiSelectCell.className}
           onOpenChange={onOpenChange}
           onOpenFocus={onOpenFocus}
           overlap
         >
-          <Command className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent">
+          <Command
+            query={searchValue}
+            onQueryChange={onSearchValueChange}
+            className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent"
+          >
             <div className="flex flex-wrap items-center gap-1 border-b px-3.5 py-2 has-data-[slot=badge]:px-1.75">
               {A.map(selectedValues, (value) => {
                 const label = getOptionLabel(value, options)
@@ -689,8 +738,6 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
               <CommandInput
                 aria-label={`Search ${getColumnLabel(cell.column)}`}
                 ref={inputRef}
-                value={searchValue}
-                onValueChange={onSearchValueChange}
                 onKeyDown={onInputKeyDown}
                 placeholder={A.isReadonlyArrayNonEmpty(selectedValues) ? undefined : "Search..."}
                 className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
@@ -752,18 +799,26 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
   )
 }
 
+/**
+ * Read or change the calendar date stored in the row.
+ *
+ * @category constructors
+ */
 export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getDateCellValue(useCellValue(cell))
   const containerRef = React.useRef<HTMLDivElement>(null)
   const isInvalidDate = Str.isNonEmpty(value) && parseLocalDate(value) === null
 
-  const selectedDate = Str.isNonEmpty(value) ? (parseLocalDate(value) ?? undefined) : undefined
+  // The calendar reads and writes ISO days. A stored day it can read is shown as that day, written the ISO way.
+  const selectedDay = Str.isNonEmpty(value)
+    ? pipe(O.fromNullishOr(parseLocalDate(value)), O.map(formatDateToString), O.getOrNull)
+    : null
 
-  const onDateSelect = (date: Date | undefined) => {
-    if (date === undefined || readOnly) return
+  const onDateSelect = (day: unknown) => {
+    if (!P.isString(day) || readOnly) return
 
-    cell.setValue(formatDateToString(date))
+    cell.setValue(day)
     cell.table.stopEditing()
   }
 
@@ -775,15 +830,15 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
         readOnly={readOnly}
         rowHeight={rowHeight}
         containerRef={containerRef}
-        className="w-auto"
+        className={gridParts.DateCell.className}
+        initialFocus="[data-slot=calendar-day][tabindex='0']"
       >
         <Calendar
-          autoFocus
           captionLayout="dropdown"
           mode="single"
-          {...(selectedDate !== undefined ? { defaultMonth: selectedDate } : {})}
-          selected={selectedDate}
-          onSelect={onDateSelect}
+          {...(selectedDay !== null ? { defaultMonth: Str.slice(0, 7)(selectedDay) } : {})}
+          value={selectedDay}
+          onValueChange={onDateSelect}
         />
       </CellEditorPopover>
       <span
@@ -798,6 +853,11 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
   )
 }
 
+/**
+ * Review and manage the files attached to a row’s cell.
+ *
+ * @category constructors
+ */
 export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, width, rowHeight, isEditing, readOnly } = props
 
@@ -842,9 +902,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     accept !== undefined && Str.isNonEmpty(accept) ? A.map(Str.split(accept, ","), (t) => Str.trim(t)) : null
 
   const flashError: {
-    (toastOptions: ExternalToast): (message: string) => void
-    (message: string, toastOptions: ExternalToast): void
-  } = dual(2, (message: string, toastOptions: ExternalToast): void => {
+    (toastOptions: ToastOptions<React.ReactNode>): (message: string) => void
+    (message: string, toastOptions: ToastOptions<React.ReactNode>): void
+  } = dual(2, (message: string, toastOptions: ToastOptions<React.ReactNode>): void => {
     setError(message)
     toast(message, toastOptions)
     errorTimer.start(clearError, Duration.seconds(2))
@@ -1061,10 +1121,10 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
           readOnly={readOnly}
           rowHeight={rowHeight}
           containerRef={containerRef}
-          className="w-100"
+          className={gridParts.FileCell.className}
           onOpenChange={onOpenChange}
           onOpenFocus={onOpenFocus}
-          onEscapeKeyDown={stopPropagation}
+          onKeyDown={stopEscape}
           overlap
         >
           <div className="flex flex-col gap-2 p-3">
@@ -1220,7 +1280,7 @@ interface OverflowBadgeProps {
 
 function OverflowBadge({ count }: OverflowBadgeProps) {
   return (
-    <Badge variant="outline" dir="ltr" className={cn(CELL_BADGE_CLASS_NAME, "text-muted-foreground")}>
+    <Badge variant="outline" dir="ltr" className={cn(CELL_BADGE_CLASS_NAME, gridParts.OverflowBadge.className)}>
       +{count}
     </Badge>
   )
@@ -1260,27 +1320,38 @@ function CellEditorPopover<TData extends RowData>({
     }
   }
 
-  const { onPointerDownOutside, onCloseAutoFocus } = getCellEditorDismiss(containerRef)
-
-  const onOpenAutoFocus = (event: Event) => {
-    event.preventDefault()
+  // The editor's own opening focus: `onOpenFocus` focuses (and places the caret), and the popover keeps that element.
+  // An editor that focuses later (the file cell, after a microtask) gives the popover nothing to move.
+  const focusEditor = (): HTMLElement | undefined => {
     onOpenFocus?.()
+    const active = document.activeElement
+    return active instanceof HTMLElement && active.closest("[data-grid-cell-editor]") !== null ? active : undefined
   }
 
   return (
-    <Popover open={open} onOpenChange={onEditorOpenChange}>
-      <PopoverAnchor asChild>
-        <div className="absolute inset-0" />
-      </PopoverAnchor>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen, details) => {
+        if (
+          !nextOpen &&
+          details.reason === "outside-press" &&
+          getIsOnCell({ containerRef, target: details.event?.target })
+        ) {
+          details.cancel()
+          return
+        }
+        onEditorOpenChange(nextOpen)
+      }}
+    >
       <PopoverContent
         aria-label={getColumnLabel(cell.column)}
         data-grid-cell-editor=""
+        anchor={cellAnchor(containerRef)}
         align="start"
         sideOffset={overlap === true ? getOverlapOffset(rowHeight) : 0}
         className={cn(CELL_EDITOR_CLASS_NAME, className)}
-        onOpenAutoFocus={onOpenFocus != null ? onOpenAutoFocus : undefined}
-        onPointerDownOutside={onPointerDownOutside}
-        onCloseAutoFocus={onCloseAutoFocus}
+        initialFocus={onOpenFocus != null ? focusEditor : "auto"}
+        finalFocus={() => getCellEditorFinalFocus(containerRef)}
         {...props}
       />
     </Popover>
@@ -1309,7 +1380,7 @@ function useEditableText<TData extends RowData>({
   // Local change: one ref callback for the two effects upstream ran on the text. While the cell is not edited, the text
   // shows the value (upstream's layout effect on the value and `isEditing`), so the callback changes with the value.
   // When the editing starts, the text takes the focus with the value in it, selected when a key opened the editor, so
-  // the browser types the key over it (see `typesInPlace` in data-grid-cell.tsx), else with the caret after it; when
+  // the browser types the key over it (see `typesInPlace` in the grid cell keyboard handler), else with the caret after it; when
   // it ends, the text scrolls back to its start (upstream's effect, which acted only when `isEditing` changed). So the
   // callback stays the same while the cell is edited, however the typed value changes.
   const textRefCallback = kept.ref(isEditing ? [true] : [false, initialValue], () =>
@@ -1410,7 +1481,7 @@ function EditableText({ isEditing, label, value, className, ...props }: Editable
       suppressContentEditableWarning
       {...props}
       className={cn(
-        "size-full overflow-hidden outline-none",
+        gridParts.EditableText.className,
         {
           "whitespace-nowrap **:inline **:whitespace-nowrap [&_br]:hidden": isEditing
         },
@@ -1547,25 +1618,37 @@ function filesOf(value: unknown): FileCellData[] {
   return files
 }
 
-// Local change: a plain function where upstream had a hook of two memoised callbacks; both go to Radix, which keeps
-// its own handlers by reference.
-function getCellEditorDismiss(containerRef: React.RefObject<HTMLDivElement | null>) {
-  const onPointerDownOutside = (event: Event) => {
-    const container = containerRef.current
-    if (event.target instanceof Node && container?.contains(event.target) === true) {
-      event.preventDefault()
-    }
-  }
+// Local change: plain functions where upstream had a hook of two memoised callbacks. The editor renders in place, inside
+// the cell, so "on the cell" means inside the cell's container and not inside the editor.
 
-  const onCloseAutoFocus = (event: Event) => {
-    event.preventDefault()
-    const container = containerRef.current
-    if (container?.closest('[role="grid"]')?.contains(document.activeElement) !== true) {
-      container?.focus()
-    }
+/** The editor sits on its cell: a rectangle read from the cell's container at each check. */
+function cellAnchor(containerRef: React.RefObject<HTMLDivElement | null>) {
+  return {
+    getBoundingClientRect: () => containerRef.current?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0, height: 0 }
   }
+}
 
-  return { onPointerDownOutside, onCloseAutoFocus }
+/** A press on the cell itself keeps its editor open, as a press on Radix's anchor did. */
+function getIsOnCell({
+  containerRef,
+  target
+}: {
+  readonly containerRef: React.RefObject<HTMLDivElement | null>
+  readonly target: unknown
+}): boolean {
+  return (
+    target instanceof Element &&
+    containerRef.current?.contains(target) === true &&
+    target.closest("[data-grid-cell-editor]") === null
+  )
+}
+
+/** Focus goes back to the cell when the editor closes, unless it is already on another part of the grid. */
+function getCellEditorFinalFocus(containerRef: React.RefObject<HTMLDivElement | null>): HTMLElement | null {
+  const container = containerRef.current
+  const active = document.activeElement
+  const isOnGrid = container?.closest('[role="grid"]')?.contains(active) === true && !getIsInPopover(active)
+  return isOnGrid ? null : container
 }
 
 function getOverlapOffset(rowHeight: RowHeightValue) {
@@ -1692,4 +1775,9 @@ function toastDangerousUrl() {
 // Local change: one handler where upstream memoised the same body in each cell.
 function stopPropagation(event: { readonly stopPropagation: () => void }) {
   event.stopPropagation()
+}
+
+/** Escape in the file editor closes the editor only; the popover closes itself, and the cell does not see the key. */
+function stopEscape(event: React.KeyboardEvent) {
+  if (event.key === "Escape") event.stopPropagation()
 }

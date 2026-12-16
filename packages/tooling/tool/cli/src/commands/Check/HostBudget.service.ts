@@ -16,6 +16,10 @@
  * budget file (`BEEP_HOST_BUDGET`) by path. A step writes no run file of its own while the push's still counts. The
  * two ceilings (`BEEP_TURBO_CEILING`, `BEEP_VITEST_CEILING`) are read here too, for `ceilingWidths`.
  *
+ * It reads the host's memory too, from `/proc/meminfo` (`MemTotal`, `MemAvailable`, `SwapFree`), anew each time it
+ * is asked, so a run waiting for memory sees it return; and `BEEP_MEMORY_FLOOR_GIB` and `CI`, from which the runner
+ * chooses the floor a run waits above (`memoryFloorOf`).
+ *
  * The one thing not to break: nothing here fails a check. A variable that is not a width and a budget file that is
  * missing, unreadable or not `fleet-host-budget/v1` are passed over (the two that are wrong with a sentence), and the
  * next source gives the width; and a run that cannot be counted is taken as the only one.
@@ -42,12 +46,14 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import { onCi } from "../../internal/ci.ts"
 import { $I } from "../../internal/identity.ts"
 import {
   CeilingText,
   HostBudgetFile,
   HostReadings,
   HostRun,
+  MemoryFloorText,
   RunFileName,
   WidthText,
   WorkerCountText,
@@ -55,6 +61,8 @@ import {
   runsFolderName,
   uncountedRun
 } from "./HostBudget.schema.ts"
+import type { HostMemory } from "./ProcessTable.schema.ts"
+import { hostMemoryOf } from "./ProcessTable.schema.ts"
 
 /**
  * What the check runner asks of the host.
@@ -81,10 +89,37 @@ export interface HostBudgetShape {
    * this one or the run `BEEP_HOST_RUN` names, which this one is counted as. It is 0 when the runs cannot be counted.
    */
   readonly others: Effect.Effect<number>
+  /**
+   * The host's memory now, read anew each time: its total, what is available and the swap that is free. None where
+   * `/proc/meminfo` cannot be read, and a run is then held by no floor.
+   */
+  readonly memory: Effect.Effect<O.Option<HostMemory>>
 }
 
 /** How long a run's file counts when its process is still alive: no check runs this long. */
 const runLifetime = Duration.hours(2)
+
+/** The host's memory from the `meminfo` of the `/proc` at `procRoot`, read anew each time; none where it cannot be. */
+const memoryAt = Effect.fn("HostBudget.memory")(function* (
+  procRoot: string
+): Effect.fn.Return<O.Option<HostMemory>, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const text = yield* Effect.option(fs.readFileString(path.join(procRoot, "meminfo")))
+  return O.flatMap(text, hostMemoryOf)
+})
+
+/**
+ * An environment variable's value when it is set and not empty; none when it is not, or cannot be read.
+ *
+ * @category programs
+ */
+export const setVariable = (name: string): Effect.Effect<O.Option<string>> =>
+  Config.String(name).pipe(
+    Config.option,
+    Effect.map(O.filter(Str.isNonEmpty)),
+    Effect.orElseSucceed(() => O.none<string>())
+  )
 
 /**
  * The host a check runs on, as far as how wide the run may go.
@@ -93,8 +128,8 @@ const runLifetime = Duration.hours(2)
  */
 export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($I.id("HostBudget")) {
   /**
-   * The real host: the process's environment, the budget file under `$HOME`, and `node:os` for the CPUs (a CPU quota
-   * and a cpuset are honoured) and the memory.
+   * The real host: the process's environment, the budget file under `$HOME`, `node:os` for the CPUs (a CPU quota and
+   * a cpuset are honoured) and the memory, and `/proc/meminfo` for the memory available and the swap free.
    */
   static readonly layer: Layer.Layer<HostBudget, never, FileSystem.FileSystem | Path.Path> = Layer.effect(
     HostBudget,
@@ -102,22 +137,14 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
 
-      /** A variable's value when it is set and not empty. */
-      const given = (name: string) =>
-        Config.String(name).pipe(
-          Config.option,
-          Effect.map(O.filter(Str.isNonEmpty)),
-          Effect.orElseSucceed(() => O.none<string>())
-        )
-
       /** A variable read as a width its tool takes; one set to anything else is said and passed over. */
       const widthVariable = Effect.fnUntraced(function* (variable: {
         readonly name: string
-        readonly schema: typeof WidthText | typeof WorkerCountText | typeof CeilingText
+        readonly schema: typeof WidthText | typeof WorkerCountText | typeof CeilingText | typeof MemoryFloorText
         readonly expected: string
       }): Effect.fn.Return<O.Option<string>> {
         const { name, schema, expected } = variable
-        const text = yield* given(name)
+        const text = yield* setVariable(name)
         if (O.isNone(text)) return O.none()
         const width = S.decodeOption(schema)(Str.trim(text.value))
         if (O.isNone(width)) yield* Console.error(`${name}=${text.value} is not ${expected}, so it is passed over.`)
@@ -126,7 +153,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
 
       /** A variable naming a file by its absolute path; one set to a relative path is said and passed over. */
       const absolute = Effect.fnUntraced(function* (name: string): Effect.fn.Return<O.Option<string>> {
-        const text = yield* given(name)
+        const text = yield* setVariable(name)
         if (O.isNone(text) || path.isAbsolute(text.value)) return text
         yield* Console.error(`${name}=${text.value} is not an absolute path, so it is passed over.`)
         return O.none()
@@ -136,7 +163,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       const budgetPath = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>> {
         const named = yield* absolute(hostVariables.budget)
         if (O.isSome(named)) return named
-        const home = yield* given("HOME")
+        const home = yield* setVariable("HOME")
         return O.map(home, (folder) => path.join(folder, ".config", "beep", "host-budget.json"))
       })
 
@@ -147,7 +174,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         if (O.isNone(where)) return O.none()
         const text = yield* Effect.option(fs.readFileString(where.value))
         if (O.isNone(text)) return O.none()
-        const file = S.decodeOption(S.fromJsonString(HostBudgetFile))(text.value)
+        const file = HostBudgetFile.FromJson.decodeOption(text.value)
         if (O.isNone(file))
           yield* Console.error(`${where.value} is not a fleet-host-budget/v1 budget, so it is passed over.`)
         return file
@@ -175,6 +202,13 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           schema: CeilingText,
           expected: "a ceiling (a count of at least 1, and no percentage)"
         })
+        const memoryFloor = yield* widthVariable({
+          name: hostVariables.memoryFloor,
+          schema: MemoryFloorText,
+          expected: "a memory floor (GiB as a number, such as 24 or 12.5; 0 turns it off)"
+        })
+        const ciVariable = yield* setVariable("CI")
+        const pushRun = yield* setVariable(hostVariables.run)
         const where = yield* budgetPath()
         const file = yield* budgetFile(where)
         return HostReadings.make({
@@ -185,7 +219,10 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           memoryBytes: Os.totalmem(),
           turboCeiling,
           vitestCeiling,
-          budgetPath: where
+          budgetPath: where,
+          memoryFloor,
+          ci: onCi(ciVariable),
+          pushStep: O.isSome(pushRun)
         })
       }).pipe(Effect.withSpan("HostBudget.readings"))
 
@@ -206,7 +243,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           Effect.orElseSucceed(() => O.none<DateTime.Utc>())
         )
         const young = O.exists(modified, (modifiedAt) =>
-          Duration.isLessThan(DateTime.distance(modifiedAt, input.now), runLifetime)
+          modifiedAt.pipe(DateTime.distance(input.now), Duration.isLessThan(runLifetime))
         )
         const counted = young && O.isSome(pid) && (yield* alive(pid.value))
         if (!counted)
@@ -218,7 +255,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
 
       /** The folder of the host's run files, under `$HOME`; none without a home. */
       const runsFolder = Effect.map(
-        given("HOME"),
+        setVariable("HOME"),
         O.map((home) => path.join(home, ".cache", "beep", runsFolderName))
       )
 
@@ -233,7 +270,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           onSome: (file) => {
             const folder = path.dirname(file)
             const name = path.basename(file)
-            return path.basename(folder) === runsFolderName && S.is(RunFileName)(name)
+            return path.basename(folder) === runsFolderName && RunFileName.is(name)
               ? Effect.succeedSome({ folder, name })
               : Console.error(
                   `${hostVariables.run}=${file} is not a run file in a ${runsFolderName} folder, so it is passed over.`
@@ -311,19 +348,45 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         return runs.length
       }).pipe(Effect.withSpan("HostBudget.others"))
 
-      return HostBudget.of({ readings, joined, others })
+      const memory: HostBudgetShape["memory"] = memoryAt("/proc").pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path)
+      )
+
+      return HostBudget.of({ readings, joined, others, memory })
     })
   )
 
   /**
+   * The real host but for its memory, read from the `meminfo` of the `/proc` at `procRoot`: for a test, a folder whose
+   * `meminfo` it writes, and writes again to make memory return.
+   */
+  static readonly layerAt = (input: {
+    readonly procRoot: string
+  }): Layer.Layer<HostBudget, never, FileSystem.FileSystem | Path.Path> =>
+    Layer.effect(
+      HostBudget,
+      Effect.gen(function* () {
+        const real = yield* HostBudget
+        const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+        const readings: HostBudgetShape["readings"] = real.readings
+        const joined: HostBudgetShape["joined"] = real.joined
+        const others: HostBudgetShape["others"] = real.others
+        const memory: HostBudgetShape["memory"] = memoryAt(input.procRoot).pipe(Effect.provideContext(services))
+        return HostBudget.of({ readings, joined, others, memory })
+      })
+    ).pipe(Layer.provide(HostBudget.layer))
+
+  /**
    * A host that says exactly `readings` and counts this run alone: for a test, so no width depends on the machine it
-   * runs on.
+   * runs on. Its memory is none, so no floor holds a run.
    */
   static readonly layerOf = (host: HostReadings): Layer.Layer<HostBudget> =>
     Layer.sync(HostBudget, () => {
       const readings: HostBudgetShape["readings"] = Effect.succeed(host)
       const joined: HostBudgetShape["joined"] = Effect.succeed(uncountedRun)
       const others: HostBudgetShape["others"] = Effect.succeed(0)
-      return HostBudget.of({ readings, joined, others })
+      const memory: HostBudgetShape["memory"] = Effect.succeedNone
+      return HostBudget.of({ readings, joined, others, memory })
     })
 }

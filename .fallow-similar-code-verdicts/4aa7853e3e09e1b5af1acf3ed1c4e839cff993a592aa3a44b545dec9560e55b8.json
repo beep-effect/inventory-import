@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4aa7853e3e09e1b5af1acf3ed1c4e839cff993a592aa3a44b545dec9560e55b8",
+  "review_key": "similar-code:review:v1:e4c97bc4ae35756e07b53b246044bce5e44ee44347f60a3c5e3040e21b0cae4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hook runs async Better Auth hooks as Promises via runPromise and translates HookRefused failures into Better Auth APIError('FORBIDDEN'); hookSync executes non-failable synchronous callbacks such as Better Auth's SDK logger via runSync or fallbackRuntime.runSync."
+}

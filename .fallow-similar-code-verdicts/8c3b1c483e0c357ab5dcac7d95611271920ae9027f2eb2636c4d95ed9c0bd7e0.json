@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c3b1c483e0c357ab5dcac7d95611271920ae9027f2eb2636c4d95ed9c0bd7e0",
+  "review_key": "similar-code:review:v1:dfd9bd4f8d8ecfb2a4b0cbf681318991ad8d73a03d82addda78ad19770cca10a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSliderFilter is the package's slider filter; RangeSlider in the experiment binds it to the experiment's query and facets. One renders the other."
+}

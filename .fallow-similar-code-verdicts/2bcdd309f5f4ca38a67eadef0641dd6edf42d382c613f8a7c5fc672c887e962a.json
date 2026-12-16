@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2bcdd309f5f4ca38a67eadef0641dd6edf42d382c613f8a7c5fc672c887e962a",
+  "review_key": "similar-code:review:v1:002db1646e33e23db2abefc151895e712583c4df4fbdcf1c277b1796a15f0d9a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "importPathsCode specifierNodes collects the module-path literals of imports, exports and dynamic imports anywhere, while promiseCode importedNames lists the local names bound by top-level imports."
+}

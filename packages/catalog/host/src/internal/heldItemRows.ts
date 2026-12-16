@@ -22,7 +22,8 @@ class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>
     sourceRow: ItemRow.fields.row,
     sourcePart: ItemRow.fields.part,
     fields: ItemRow.fields.fields,
-    version: ItemRow.fields.version
+    version: ItemRow.fields.version,
+    aisle: ItemRow.fields.aisle
   }).pipe(
     $I.annotate("CreatedRow", {
       description: "An item's row as itemRow stores it: its origin under the table's column names"
@@ -64,8 +65,23 @@ const ReplacedCopyFromRow = CopyRow.pipe(
   $I.annotate("ReplacedCopyFromRow", { description: "An itemRowCopy row not put back, read as its copy" })
 )
 
-/** The fields selected when reading a replaced copy. */
+/**
+ * The fields selected when reading an item's row.
+ *
+ * @category constants
+ */
+export const createdFields = CreatedRow.fields
+
+/**
+ * The fields selected when reading a replaced copy.
+ *
+ * @category constants
+ */
 export const copyFields = CopyRow.fields
 
-/** Stored rows read by HeldItems. */
+/**
+ * Stored rows read by HeldItems.
+ *
+ * @category constants
+ */
 export const heldItemRows = { created: ItemRowFromCreated, copy: ReplacedCopyFromRow }

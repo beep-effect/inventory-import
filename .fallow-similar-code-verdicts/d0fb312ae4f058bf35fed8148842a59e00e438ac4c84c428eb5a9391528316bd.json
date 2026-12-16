@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0fb312ae4f058bf35fed8148842a59e00e438ac4c84c428eb5a9391528316bd",
+  "review_key": "similar-code:review:v1:ef8f789009714c76d67ef5e3fe74c8fc51c1cdf1e275e4493936639d26c51f9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "quoted in ontology Graph.schema escapes a Turtle string literal (backslash, quote, newline, CR, tab) without adding quotes; argument in Schedule.command quotes a systemd ExecStart argument, also doubling % and $ for unit-file specifiers."
+}

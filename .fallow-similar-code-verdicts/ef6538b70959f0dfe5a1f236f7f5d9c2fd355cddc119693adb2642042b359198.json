@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef6538b70959f0dfe5a1f236f7f5d9c2fd355cddc119693adb2642042b359198",
+  "review_key": "similar-code:review:v1:056a86444cace51d1c6bc9cee9df418f055a0dc7e0ae79d035d5e5fda44e357f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageFooter (message.tsx) renders `message-footer` as <div> with \"flex max-w-full min-w-0 items-center\"; SheetFooter (sheet.tsx) renders `sheet-footer` as <div> with \"mt-auto flex flex-col gap-2\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

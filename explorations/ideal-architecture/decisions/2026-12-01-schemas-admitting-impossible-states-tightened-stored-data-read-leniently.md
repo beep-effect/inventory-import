@@ -4,6 +4,8 @@ title: "Schemas that admit states the code never builds are tightened, stored da
 date: 2026-12-01
 state: answered
 governs:
+  - packages/catalog/contract/src/Assistant/values/CatalogColumn.value.ts#offersWhatItsTypeAllows
+  - packages/catalog/contract/test/ColumnCatalog.test.ts
   - packages/catalog/domain/src/values/SpreadsheetTable.value.ts#SpreadsheetTable
 ---
 

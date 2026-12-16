@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8ba0c9f025f4131e297687ceee066b342492dcb9c569c786a8b7aa0e220b7fae",
+  "review_key": "similar-code:review:v1:cc65d704b51fcc5f949c0a43a8a4735312f0faa81b8db3fb69c7149c190e2d02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CarouselItem (carousel.tsx) renders <CarouselItemPart> with \"min-w-0 shrink-0 grow-0 basis-full\"; SliderThumb (slider.tsx) renders <SliderThumbPart> with \"block size-4 shrink-0 rounded-full border border-primary ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

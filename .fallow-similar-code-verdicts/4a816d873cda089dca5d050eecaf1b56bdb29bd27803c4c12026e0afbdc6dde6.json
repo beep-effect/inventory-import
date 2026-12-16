@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a816d873cda089dca5d050eecaf1b56bdb29bd27803c4c12026e0afbdc6dde6",
+  "review_key": "similar-code:review:v1:0d176e40b12247b8a6b4ac8553d525b94631e4d02de866d412e01283488e3d3e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "xlsxParityCases lists the fixture files and their sheets, then appends builtCases; xlsxCorpus builtCases builds the synthetic workbooks. One includes the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d5e1ffe6ffd33aba1b4032fb6768b01a6b504b73ba92c6cf7df8481bd31a441a",
+  "review_key": "similar-code:review:v1:5088897c18ab273a1d64fd5b2c29b55944b368d55b57f76e24c804b2661ca6b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Deciding.OnTheRowToo requires the decided row's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

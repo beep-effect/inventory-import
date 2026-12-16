@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7397438e5c9de1e518739cefc1568800c765ea598a317c87b602386445e4cf01",
+  "review_key": "similar-code:review:v1:be927e3a0b9f65bd942a85fa076f585d1540e9c52f30f0a544af71b90a4e2280",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxItemIcon and ComboboxValueIcon are two parts of combobox.tsx: ComboboxItemIcon renders <ComboboxItemIconPart> with \"flex shrink-0 items-center justify-center\"; ComboboxValueIcon renders <ComboboxValueIconPart> with \"flex shrink-0 items-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

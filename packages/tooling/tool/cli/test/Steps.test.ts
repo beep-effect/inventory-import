@@ -14,7 +14,7 @@
  * so is one the parser reads with errors. Reads nested past `maxNesting`, on shapes that overflow node's stack without
  * it, are refused and never thrown, and judgements that follow names past `maxDepth`. No file is given more than
  * `maxSteps`, and five of the heaviest shapes at about a million characters end within it. Steps are counted, not
- * timed: the only clocks here are the tests' time limits. The shapes are in support/shapes.ts; the two tests at
+ * timed: the only clocks here are the tests' time limits. The shapes are in the support folder's `shapes.ts`; the two tests at
  * scale (names given the one before from a hundred to ten thousand, and the heaviest shapes at a million
  * characters) are in Steps.slow.test.ts, with the slow tests.
  *
@@ -32,8 +32,8 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
-import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
+import { RefCallbacksFinding, refCallbacks } from "../src/commands/Laws/RefCallbacks.check.ts"
+import { TagsFinding, tags } from "../src/commands/Laws/Tags.check.ts"
 import {
   Unread,
   budgetOf,
@@ -45,7 +45,6 @@ import {
   maxSteps,
   refsStepsPerCharacter,
   tagsStepsPerCharacter,
-  unreadSentence,
   unreadable
 } from "../src/commands/Laws/internal/budget.ts"
 import { linesOf } from "../src/commands/Laws/internal/lines.ts"
@@ -407,7 +406,7 @@ describe("the words for each refusal fit its cause", () => {
           Unread.cases.Large.make({}),
           Unread.cases.Unparsed.make({ message: "Unexpected token" })
         ],
-        unreadSentence
+        Unread.unreadSentence
       )
     ).toEqual([
       "the names here lead into each other too far for the law to read in the steps it allows a file this long: write it with fewer steps (one name for one value, given where it is used)",
@@ -525,13 +524,15 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
           const repo = yield* Repo
           yield* repo.run("git", ["init", "-q"])
           const found = yield* tags()
-          return render(tagsSentence)(found)
+          return render(TagsFinding.tagsSentence)(found)
         })
       )
       expect(A.drop(printed(report), 1)).toEqual(
-        A.map(
-          O.toArray(stoppedIn(read)),
-          ({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${unreadSentence(unread)}`
+        stoppedIn(read).pipe(
+          O.toArray,
+          A.map(
+            ({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${Unread.unreadSentence(unread)}`
+          )
         )
       )
     })
@@ -548,13 +549,13 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
           const repo = yield* Repo
           yield* repo.run("git", ["init", "-q"])
           const found = yield* refCallbacks()
-          return render(refCallbacksSentence)(found)
+          return render(RefCallbacksFinding.refCallbacksSentence)(found)
         })
       )
       expect(A.drop(printed(report), 1)).toEqual(
-        A.map(
-          O.toArray(stoppedIn(read)),
-          ({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${unreadSentence(unread)}`
+        stoppedIn(read).pipe(
+          O.toArray,
+          A.map(({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${Unread.unreadSentence(unread)}`)
         )
       )
     })
@@ -568,9 +569,7 @@ describe("lines", () => {
     expect(A.map([0, 1, 2, 3, 4, 5, 6], lineAt)).toEqual([1, 1, 2, 2, 2, 3, 4])
     expect(linesOf("")(0)).toBe(1)
     const text = pieces(300, (index) => (index % 7 === 0 ? "\n" : index % 5 === 0 ? "\n\n" : "ab"))
-    const starts = A.reduce(Str.split("\n")(text), [0], (offsets, line) =>
-      A.append(offsets, (offsets[offsets.length - 1] ?? 0) + line.length + 1)
-    )
+    const starts = A.scan(Str.split("\n")(text), 0, (offset, line) => offset + line.length + 1)
     const counted = linesOf(text)
     for (let offset = 0; offset <= text.length; offset += 1) {
       expect(counted(offset)).toBe(A.filter(starts, (start) => start <= offset).length)

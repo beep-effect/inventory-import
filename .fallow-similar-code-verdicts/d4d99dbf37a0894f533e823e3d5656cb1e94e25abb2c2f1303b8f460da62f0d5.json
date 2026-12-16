@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4d99dbf37a0894f533e823e3d5656cb1e94e25abb2c2f1303b8f460da62f0d5",
+  "review_key": "similar-code:review:v1:d75b2400dc610a7237364c8175e3c208f365dd0509beaf4bac71a00f12e1f372",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.lt and SemVer.gt are public comparison methods testing opposite outcomes of compare (-1 versus 1)."
+}

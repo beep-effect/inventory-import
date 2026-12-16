@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57b1ebd05bd339790c202f608df0410a59c808747ba41fe60bb18135e8bb4dc4",
+  "review_key": "similar-code:review:v1:13414b057851edda496affbec738fa968b56a060599e402eb997f7c13a1b4413",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "schemaCall decides whether a callee keeps a schema; isDecodeCall finds S.decode or SchemaTransformation calls. Different laws and questions."
+}

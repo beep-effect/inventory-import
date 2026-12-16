@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b716746b5df6bda97d6ba4f01f7d12ef3830999c97184e1c62587deeec16ab7c",
+  "review_key": "similar-code:review:v1:a0e73802773d77ac84d7d4ab400414a05035f5fa98406eac7232c7b2c77934a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarMenu (sidebar.tsx) renders `sidebar-menu` as <ul> with \"flex w-full min-w-0 flex-col\"; SidebarMenuSubItem (sidebar.tsx) renders `sidebar-menu-sub-item` as <li>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

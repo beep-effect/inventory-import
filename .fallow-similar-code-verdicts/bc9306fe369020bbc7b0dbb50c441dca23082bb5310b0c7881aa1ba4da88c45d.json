@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bc9306fe369020bbc7b0dbb50c441dca23082bb5310b0c7881aa1ba4da88c45d",
+  "review_key": "similar-code:review:v1:feecd8d22da1ac3a79b49d70024d8e505564e217137d523705ecff45a28df546",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiComponentsCode heldBy unwraps an export to its declaration as an Option, while blocksCode holdsNoCode answers whether a statement holds only types, with its own re-export rule."
+}

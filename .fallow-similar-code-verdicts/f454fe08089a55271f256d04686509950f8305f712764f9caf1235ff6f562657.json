@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f454fe08089a55271f256d04686509950f8305f712764f9caf1235ff6f562657",
+  "review_key": "similar-code:review:v1:e324fdb11a8385292a114b3869fc8d0f71c4b1a1775003e14bcfde3eeb4ad628",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "Both counted functions count occurrences of strings and sort by descending count then ascending name. The two census reports now import counted from internal/reportFormatting.ts."
+}

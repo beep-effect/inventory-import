@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a23b16e0004ebea881b75debb211214ad2b6660aa487209f658b5f0be1e2b551",
+  "review_key": "similar-code:review:v1:a9a7f3f56430663eca8869698990ccfd82537109f69c9a12bcc6dfc57508e34b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialApp.ts readJson reads a Web Fetch Response via response.json() and returns S.SchemaError in app server tests, whereas TrialSite.task.ts decoded decodes an Effect HttpClientResponse into CommandFailed in @inventory/cli. Different response types, packages, and error channels."
+}

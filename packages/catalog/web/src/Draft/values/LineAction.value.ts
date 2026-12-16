@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { Keep } from "./Keep.value.ts"
 
-/** One press a row's line offers: which answer of it stands, and the words on the button. */
+/**
+ * The choice and button label for one decision line
+ *
+ * **Details**
+ *
+ * One press a row's line offers: which answer of it stands, and the words on the button.
+ *
+ * @category models
+ */
 export class LineAction extends S.Opaque<LineAction, { readonly brand: unique symbol }>()(
   S.Struct({ keep: Keep, label: S.String }).pipe(
     $I.annotate("LineAction", {
@@ -18,6 +26,11 @@ export class LineAction extends S.Opaque<LineAction, { readonly brand: unique sy
   )
 ) {}
 export declare namespace LineAction {
+  /**
+   * The encoded form accepted by the `LineAction` schema, with `keep`, `label`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly keep: Keep.Encoded
     readonly label: string

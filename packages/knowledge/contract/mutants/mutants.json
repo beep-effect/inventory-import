@@ -1,0 +1,55 @@
+{
+  "stories": ["test/Catalogs.test.ts"],
+  "sample": [
+    {
+      "key": "probe-unchecked",
+      "why": "An unavailable probe must not read as a failed check."
+    },
+    {
+      "key": "reason-step",
+      "why": "The reason must identify the numbered step, even when two steps share a goal."
+    },
+    {
+      "key": "reason-pull-request",
+      "why": "A pull request must not be described as an issue with the same number."
+    }
+  ],
+  "mutants": [
+    {
+      "key": "probe-unchecked",
+      "target": "ProbeAnswer",
+      "kind": "Field",
+      "file": "src/ProbeAnswer.catalog.ts",
+      "anchors": ["export const probeAnswerBook"],
+      "old": "NotChecked: \"Could not check\"",
+      "new": "NotChecked: \"Fails\"",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"]
+    },
+    {
+      "key": "reason-step",
+      "target": "Reason",
+      "kind": "Field",
+      "file": "src/Reason.catalog.ts",
+      "anchors": ["export const reasonBook"],
+      "old": "Waits on step {$goal}#{$step}",
+      "new": "Waits on step {$step}#{$goal}",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"]
+    },
+    {
+      "key": "reason-pull-request",
+      "target": "Reason",
+      "kind": "Field",
+      "file": "src/Reason.catalog.ts",
+      "anchors": ["export const reasonBook"],
+      "old": "Waits on pull request {$number}",
+      "new": "Waits on issue {$number}",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"]
+    }
+  ]
+}

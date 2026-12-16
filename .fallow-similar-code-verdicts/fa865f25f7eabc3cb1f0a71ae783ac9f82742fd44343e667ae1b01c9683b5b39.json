@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa865f25f7eabc3cb1f0a71ae783ac9f82742fd44343e667ae1b01c9683b5b39",
+  "review_key": "similar-code:review:v1:176332883b7a64f2246768b2c10c9928240a2adfe7701ea61bba95bf73187894",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeViewport creates scroll state and callbacks. DataGridViewport subscribes to those values and renders a virtualized grid."
+}

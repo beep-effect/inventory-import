@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3271c1ae8ac2560b764f6170f507b16e5901115ec02b36e4761e31f909bcec23",
+  "review_key": "similar-code:review:v1:96f6f819d84ef4dcad9586b91821d80c063126d5bfb3bfdb96350521a0b1fb07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Resolution.test.ts unique is a test fixture builder accepting a pre-sliced quote text; Resolution.ts unique is a production constructor that slices the quote from sourceText."
+}

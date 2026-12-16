@@ -1,17 +1,24 @@
 /**
- * The draft's constants: no rows, and the bound on what a row may be written over.
+ * The draft's constants: no rows.
  *
  * @packageDocumentation
  */
 
+import * as R from "effect/Record"
+
 import type { Sides } from "./values/Side.value.ts"
 import type { RowChanges } from "./values/State.value.ts"
 
-/** No row's decision with when and over what it was made. */
-export const noSides: Sides = {}
+/**
+ * No row's decision with when and over what it was made.
+ *
+ * @category constants
+ */
+export const noSides: Sides = R.empty<string, Sides[string]>()
 
-/** No row's decision. */
-export const noRows: RowChanges = {}
-
-/** The most decisions a row may name as what it may be written over, as the contract bounds it. */
-export const overBound = 50
+/**
+ * No row's decision.
+ *
+ * @category constants
+ */
+export const noRows: RowChanges = R.empty<string, RowChanges[string]>()

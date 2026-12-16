@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34c16e56309cf270101ed3a5424926fa0ca55e5285dde2d446aefde66bca9e49",
+  "review_key": "similar-code:review:v1:26a6338a9ee4209743133951d1daa94225c4b4ef2f6414a75f7e4be33389bd7c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixReads importOf finds the one import specifier a rewrite may read for a wanted name, and calls importsFrom to list the declarations from its module. A caller and its helper."
+}

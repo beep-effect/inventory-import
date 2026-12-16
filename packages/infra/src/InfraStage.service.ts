@@ -21,6 +21,10 @@ import { planFor } from "./StagePlan.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A personal stage, which runs on a person's own machine and is never deployed
+ *
+ * **Details**
+ *
  * The stage is one of this app's, but it runs on a person's own machine and is never deployed.
  *
  * @category errors
@@ -36,16 +40,16 @@ export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly
 ) {
   /** What to do about it. */
   override get message(): string {
-    return `"${this.stage}" is a personal stage: it runs with \`bun run dev\` and is never deployed. Deploy prod, staging, auth-integration, pr-<number> or test_<user>.`
+    return `"${this.stage}" is a personal stage: it runs with \`bun run dev\` and is never deployed. Deploy prod, staging, auth-access, auth-integration, pr-<number> or test_<user>.`
   }
 }
 
-/**
- * `StageNotDeployed` on the wire.
- *
- * @category errors
- */
 export declare namespace StageNotDeployed {
+  /**
+   * The encoded form accepted by the `StageNotDeployed` schema, with `stage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "StageNotDeployed"
     readonly stage: string
@@ -53,6 +57,10 @@ export declare namespace StageNotDeployed {
 }
 
 /**
+ * The personal stage's stack, started by anything but `alchemy dev` for a dev_<user> stage
+ *
+ * **Details**
+ *
  * A personal stage's stack was started by something other than `alchemy dev` on a person's own machine: a deploy,
  * a plan or a destroy, or a stage that is not `dev_<user>`.
  *
@@ -73,12 +81,12 @@ export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly
   }
 }
 
-/**
- * `NotOnThisMachine` on the wire.
- *
- * @category errors
- */
 export declare namespace NotOnThisMachine {
+  /**
+   * The encoded form accepted by the `NotOnThisMachine` schema, with `stage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "NotOnThisMachine"
     readonly stage: string

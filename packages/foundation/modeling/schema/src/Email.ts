@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/Email.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/src/Email.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Public email address schema exports.
  *

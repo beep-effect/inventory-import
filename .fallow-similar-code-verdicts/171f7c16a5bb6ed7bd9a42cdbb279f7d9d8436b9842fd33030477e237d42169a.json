@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:171f7c16a5bb6ed7bd9a42cdbb279f7d9d8436b9842fd33030477e237d42169a",
+  "review_key": "similar-code:review:v1:6a3a60366036ff44a43a2f009541da021e3654adb75fbeeb4d3a69a88839ec1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Dialog (dialog.tsx) renders `dialog` as <DialogPrimitive.Root>; DialogTrigger (dialog.tsx) renders `dialog-trigger` as <DialogPrimitive.Trigger>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

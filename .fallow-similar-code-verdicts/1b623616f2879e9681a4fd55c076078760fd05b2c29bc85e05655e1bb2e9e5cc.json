@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b623616f2879e9681a4fd55c076078760fd05b2c29bc85e05655e1bb2e9e5cc",
+  "review_key": "similar-code:review:v1:5aadefabf632692e04384d95be4dc8d6592e0b4c8aeec16ae6fd8e2c6c724bb5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FormTextField renders an Input with type, hints and touch sizing; FormLongTextField renders a Textarea with rows. Different controls and props."
+}

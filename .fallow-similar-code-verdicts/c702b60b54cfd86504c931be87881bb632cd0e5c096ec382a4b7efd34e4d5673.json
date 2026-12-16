@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c702b60b54cfd86504c931be87881bb632cd0e5c096ec382a4b7efd34e4d5673",
+  "review_key": "similar-code:review:v1:025bc586fdb481d05945f8de1e41420891aca8331c3dc8d1b4da1740a3bc9dc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commitOf reads a log record with day and paths; commitSubjectOf splits a single commit-subject line and does not reject an empty commit."
+}

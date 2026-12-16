@@ -6,7 +6,7 @@
  * Api). The one thing not to break: the session is the only way a member reaches the model here, so a client built
  * without it does not type-check (`layerClientInProcess` needs every middleware's service, and its client half).
  *
- * What stays HTTP stays on the site Worker's in-memory app (`apps/inventory/test/server/support/app.ts`): the uploads,
+ * The site Worker's in-memory app still serves HTTP for uploads,
  * the import's table, sign-in, the session, the status, the table assistant's view, `SameOrigin` and the address limit.
  *
  * @packageDocumentation
@@ -24,15 +24,14 @@ import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { AllowanceTodayAnyone } from "./session.ts"
+import { ReadsAnyone } from "./session.ts"
 
 /** Both halves of the model's session, which a client here is given and so no longer needs. */
 type Halves = Session | RpcMiddleware.ForClient<Session>
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
- * it is still in a bundle after minifying, where the site's production identity check finds it
- * (apps/inventory/src/build/ProductionIdentity.rules.ts); the same words are in the catalog model's `sessionAs`.
+ * it survives minification for the production identity check to find. The catalog model's `sessionAs` uses the same words.
  */
 const givenByATest = "session given by a test, with no sign-in"
 
@@ -46,14 +45,12 @@ export const sessionOf = (actor: Actor) =>
   )
 
 /**
- * The usage model on a memory host that stamps each call from the test's clock. Its view validates against a member
+ * The usage model on a memory host that stamps each call from the test's clock. Its views validate against a member
  * record that holds everyone. Built once per test; every client reaches it.
  */
 export const usageInMemory = Effect.clockWith((clock) =>
   Effect.succeed(
-    Usage.layer(AllowanceTodayAnyone).pipe(
-      Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer)
-    )
+    Usage.layer(ReadsAnyone).pipe(Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer))
   )
 )
 

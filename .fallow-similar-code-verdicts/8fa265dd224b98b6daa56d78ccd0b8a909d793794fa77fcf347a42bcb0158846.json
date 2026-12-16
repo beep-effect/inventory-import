@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8fa265dd224b98b6daa56d78ccd0b8a909d793794fa77fcf347a42bcb0158846",
+  "review_key": "similar-code:review:v1:9b725771ab44760d070f93134d9f91880aeb5dcf59dfe89534ce764bc40514da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "methodAnnotations dispatches method call shapes; annotateMethodAnnotations is the reader for annotate calls."
+}

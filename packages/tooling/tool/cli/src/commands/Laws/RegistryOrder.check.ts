@@ -14,10 +14,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { lawPackageDir } from "../../Turbo.schema.ts"
@@ -25,9 +26,14 @@ import { $I } from "../../internal/identity.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 
 /**
- * What `laws registry-order` finds: both registries in name order, or a refusal and each name out of its place.
+ * Both root registries in name order, or a refusal and each name out of its place
  *
- * @category schemas
+ * **Details**
+ *
+ * What `laws registry-order` finds: the scripts and turbo tasks of the root and of the tooling package in name
+ * order, or a refusal and each name out of its place, with the name before it that sorts after it.
+ *
+ * @category models
  */
 export const RegistryOrderFinding = S.TaggedUnion({
   Clean: {},
@@ -44,32 +50,89 @@ export const RegistryOrderFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("RegistryOrderFinding", {
     description: "Both root registries in name order, or a refusal and each name out of its place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    registryOrderSentence: schema.match({
+      Clean: () =>
+        out(
+          "registry-order:check OK  the scripts and turbo tasks of the root and of the tooling package are in name order"
+        ),
+      Refused: () =>
+        err(
+          "registry-order:check FAIL  the scripts and turbo tasks of the root and of the tooling package are kept in name order, so two lanes' new lines meet nowhere:"
+        ),
+      At: ({ file, name, after }) => err(`  ${file}: ${name} comes after ${after}: move it up to where its name sorts`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `RegistryOrderFinding`.
- *
- * @category models
- */
 export type RegistryOrderFinding = typeof RegistryOrderFinding.Type
 
-/** The encoded value of `RegistryOrderFinding`, written out, and each of its cases. */
 export declare namespace RegistryOrderFinding {
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<RegistryOrderFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `RegistryOrderFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<RegistryOrderFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `RegistryOrderFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<RegistryOrderFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `RegistryOrderFinding` in its serialized form, with `file`, `name`, `after`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -77,31 +140,27 @@ export declare namespace RegistryOrderFinding {
       readonly after: string
     }
   }
+  /**
+   * The encoded form accepted by the `RegistryOrderFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 
 /**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = RegistryOrderFinding.match({
-  Clean: () =>
-    out(
-      "registry-order:check OK  the scripts and turbo tasks of the root and of the tooling package are in name order"
-    ),
-  Refused: () =>
-    err(
-      "registry-order:check FAIL  the scripts and turbo tasks of the root and of the tooling package are kept in name order, so two lanes' new lines meet nowhere:"
-    ),
-  At: ({ file, name, after }) => err(`  ${file}: ${name} comes after ${after}: move it up to where its name sorts`)
-})
-
-/**
  * Each name of `names` that sorts before the name above it, in the order of the file.
  *
- * @example outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] }) // [At { name: "b", after: "c" }]
- * @category rules
+ * **Example** (Reporting which entry breaks alphabetical order)
+ *
+ * ```ts
+ * import { RegistryOrderFinding, outOfOrder } from "./RegistryOrder.check.ts"
+ *
+ * const findings = outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] })
+ * findings // => [RegistryOrderFinding.cases.At.make({ file: "turbo.json", name: "b", after: "c" })]
+ * ```
+ *
+ * @category getters
  */
 export const outOfOrder = (input: {
   readonly file: string
@@ -114,7 +173,7 @@ export const outOfOrder = (input: {
 /**
  * Reads the root's two registries, and the tooling package's two where it has them.
  *
- * @category rules
+ * @category programs
  */
 export const registryOrder = Effect.fn("RegistryOrder.registryOrder")(function* (): Effect.fn.Return<
   ReadonlyArray<RegistryOrderFinding>,

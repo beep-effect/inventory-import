@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63897ccb8e606f216503e015eac6916b7f7c540bd5f0df3a34dcb9a67a5446a5",
+  "review_key": "similar-code:review:v1:90aab737f60e8818489da2e1b112a017f606c4cc5f791f69e0911200c904bf7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reportOnce memoizes report per error object; report sends the error to the installed reporting. Caller and callee."
+}

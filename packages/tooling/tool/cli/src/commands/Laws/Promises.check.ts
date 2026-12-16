@@ -5,6 +5,8 @@
  * `Effect.tryPromise` (with a `catch` that returns a typed error) or `Effect.promise`, and an Effect goes out as a
  * Promise only where a platform calls in (`promiseEntryPoints`).
  *
+ * **Details**
+ *
  * What is refused, in every code file git would commit: an `async` function or method, an `await` (`for await`
  * included), a `new Promise`, any call of `Promise.*`, a `Promise<…>` or `PromiseLike<…>` type, a `.then(`, `.catch(`
  * or `.finally(` call on anything but a name an import binds (`Effect.catch` and `Story.then` are a module's members,
@@ -31,7 +33,7 @@
  * () => … })`, `Effect.promise(() => …)`, `lazy(() => import(…))`) and, since React 19's `ReactNode` includes a
  * Promise, every component that returns one; the name half refuses `async` already.
  *
- * The third half reads every expression's type with TypeScript's own checker (`internal/promiseTypes.ts`), so a Promise
+ * The third half reads every expression's type with TypeScript's own checker (`promiseTypes.ts`), so a Promise
  * no name says and nothing leaves floating is refused too: one a function of ours returns, one bound to a name, passed
  * as an argument, put in an object, or returned by an arrow's `void` body (a `void requestAvailable(…).then(…)` arrow
  * once passed both other halves). It passes a Promise returned into a slot whose own
@@ -40,10 +42,10 @@
  * What stays open is said in that module: a slot a generic parameter types, and a Promise a library names otherwise.
  * A file needs a project and a successful checker read to pass. The law requires the profile as written.
  *
- * Two lists govern what the law reads and what it allows. `promisesLeftOut` names the folders it leaves out.
+ * Two lists govern what the law reads and what it allows. `promisesLeftOut` names the folders and files it leaves out.
  * `promiseEntryPoints` names where a platform calls in and takes a Promise. Only those files may run an Effect as a
  * Promise and name its type. All three halves read every code file in scope, including the components and hooks
- * under `packages/foundation/ui-system/ui/`.
+ * of the kit, `@inventory/ui`.
  *
  * As for the `try` law, a file nested too deep, too large, or one the parser reads with errors is refused as a whole,
  * once, at the line being read; and "every file git would commit" is git's answer, so this asks git.
@@ -59,44 +61,94 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
-import { silencings } from "./internal/directives.ts"
-import { codeFiles, unreadFindingCase } from "./internal/listed.ts"
+import { Unread } from "./internal/budget.ts"
+import { silencingsIn } from "./internal/directives.ts"
+import { codeFiles, silencedCase, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { PromiseUse, promiseReadIs, readPromises, useField } from "./internal/promiseCode.ts"
 import type { CheckedRead } from "./internal/promiseTypes.ts"
 import { checkedPromises } from "./internal/promiseTypes.ts"
 
 /**
- * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
- * by nothing; the scratchpad, where this law applies when an experiment graduates into a package; and the Alchemy
- * packages kept as files, held byte for byte to their source by `bun run beep vendor alchemy check` (`vendor/`).
+ * What is not read, each from the root, a folder with its closing slash or one file: the agent skills, copied as
+ * published and run by nothing; the Alchemy packages kept as files, held byte for byte to their source by
+ * `bun run beep vendor alchemy check` (`vendor/`); and the app map's Playwright Test files, written in the runner's
+ * own language: its configurations (the one `map test` runs, and the slow test's unchecked one), whose default export
+ * Playwright Test imports without awaiting, so each awaits its run at the top, and the specs, whose async tests the
+ * spec check (`checkSpec`) holds to the fixture's names and Playwright's page methods.
+ *
+ * @category constants
  */
-export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`, "vendor/"]
+export const promisesLeftOut: ReadonlyArray<string> = [
+  ".agents/",
+  "vendor/",
+  "packages/tooling/tool/app-map/playwright.config.ts",
+  "packages/tooling/tool/app-map/test/fixtures/Unchecked.config.ts",
+  "packages/tooling/tool/app-map/targets/specs/"
+]
 
 /**
  * Where a platform calls in and takes a Promise, with what calls it: the only files that may run an Effect as a
  * Promise and name its type. Every other use of a Promise there is refused as anywhere else.
+ *
+ * @category constants
  */
-export const promiseEntryPoints: Readonly<Record<string, string>> = {
+export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
+  "packages/infra/src/internal/appLoader.ts":
+    "the private preview loader fetch handler that Cloudflare calls and awaits",
   "packages/drivers/agent-record-ingest/src/internal/worker.ts":
     "the scheduled handler that Cloudflare calls and awaits",
+  "apps/docs/vite.config.ts": "Vite awaits the static reference generator",
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
+  "apps/inventory/test/server/fixtures/MemberSocketWorker.ts":
+    "the slow test's stand-in site Worker, whose fetch Cloudflare calls and awaits",
+  "apps/model/src/internal/rehearsalEntrypoints.ts":
+    "the rehearsal's Durable Object methods, which Cloudflare calls over RPC and awaits",
+  "apps/model/src/internal/rehearsalWorkflow.ts": "the rehearsal Workflow's run, which Cloudflare calls and awaits",
+  "apps/model/test/fixtures/RehearsalSourceWorker.ts":
+    "the slow test's stand-in source Worker, whose methods Cloudflare calls and awaits",
+  "apps/model/test/fixtures/RehearsalStorageWorker.ts":
+    "the slow test's stand-in storage Worker, whose methods Cloudflare calls and awaits",
+  "packages/tooling/tool/app-map/test/Attack.slow.test.ts":
+    "the test's Playwright route handlers, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/Har.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/RecordedStreams.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/RecordedWrite.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/SessionHandoff.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/Streaming.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/WorkerGuard.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/fixtures/WarmChrome.fixture.ts":
+    "the slow project's global setup, which Vitest calls and awaits",
   "packages/catalog/web/test/support/webLocks.adapter.ts":
     "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
+  "packages/tooling/tool/app-map/src/Playwright.fixture.ts": "Playwright Test's fixtures, which it calls and awaits",
+  "packages/tooling/tool/app-map/src/internal/locked.ts":
+    "the guard's locked methods and context hooks, which Playwright's client and server call and await",
+  "apps/inventory/cli/src/commands/Journey/AccessRoute.task.ts":
+    "the journeys' Playwright route handlers for a preview's Access, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/src/internal/routes.ts":
+    "Playwright's route handlers, which it calls and awaits before it releases the request or opens the WebSocket",
   "packages/client/src/Locks.browser.ts":
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":
     "the test's fetch stand-in, which the browser HTTP client calls and awaits",
   "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits",
+  "packages/drivers/m365/src/internal/msalCachePlugin.ts":
+    "MSAL's token-cache plugin hooks, which MSAL calls and awaits",
   "packages/drivers/better-auth/test/support/Fetch.fixture.ts":
     "the test's fetch stand-in, which Better Auth's client calls and awaits"
 }
@@ -104,7 +156,11 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
 /** The uses an entry point may make: an Effect run as a Promise, and the Promise type it hands the platform. */
 const atAnEntry: ReadonlyArray<PromiseUse> = [PromiseUse.Enum.Run, PromiseUse.Enum.Type]
 
-/** The type-aware profile, from the root. */
+/**
+ * The type-aware profile, from the root.
+ *
+ * @category constants
+ */
 export const promisesProfile = ".oxlintrc.promises.jsonc"
 
 /** The typed rules, each an error; no category, option or exception beside them. */
@@ -135,6 +191,10 @@ const Profile = S.fromJsonString(
       "typescript/no-misused-promises": S.Literal("error")
     }).pipe(S.annotateKey({ description: "The three typed rules, each an error" }))
   }).pipe($I.annotate("PromisesProfile", { description: "The typed half of the Promise ban, as it must be" }))
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** Whether a directive turns one of the typed rules off: it names one, under either plugin's spelling, or none. */
@@ -148,9 +208,13 @@ const isLeftOut = (file: string): boolean => A.some(promisesLeftOut, (path) => S
 const notRead = `${A.join(promisesLeftOut, ", ")} are left out`
 
 /**
+ * No Promise is written, or a refusal and each place one is, or why that could not be told
+ *
+ * **Details**
+ *
  * What `laws promises` finds: nothing, or a refusal with each use and anything that keeps it from being sure.
  *
- * @category schemas
+ * @category models
  */
 export const PromiseFinding = S.TaggedUnion({
   Clean: {},
@@ -158,9 +222,7 @@ export const PromiseFinding = S.TaggedUnion({
   Broken: {},
   // No Promise was found, but the law could not finish its checks.
   Unfinished: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     ...useField
@@ -177,10 +239,7 @@ export const PromiseFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file TypeScript's checker could not read, from the root" })),
     why: S.String.pipe(S.annotateKey({ description: "Why it could not" }))
   },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  },
+  Silenced: silencedCase(),
   Loosened: {
     why: S.String.pipe(S.annotateKey({ description: "How the typed profile differs from the one the law holds" }))
   },
@@ -192,106 +251,313 @@ export const PromiseFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("PromiseFinding", {
     description: "No Promise is written, or a refusal and each place one is, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    promiseSentence: schema.match({
+      Clean: () => out(`promises:check OK  no Promise is written (${notRead})`),
+      Broken: () => err(`promises:check FAIL  a Promise is written. Write what each line says instead (${notRead}):`),
+      Unfinished: () => err(`promises:check FAIL  the law could not finish its checks (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place, use }) => err(`${place}  ${PromiseUse.insteadOf(use)}`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`),
+      Typed: ({ note, place }) =>
+        err(`${place}  a value typed as a Promise: ${note}. Write the Effect that does the work`),
+      Checked: ({ code, place }) =>
+        err(
+          `${place}  a value typed as a Promise that no slot asks for (${code}): write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise`
+        ),
+      Unchecked: ({ file, why }) =>
+        err(`${file}  TypeScript's checker could not read it, so its Promises are not known: ${why}`),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns a typed Promise rule off (${directive}): no comment does. Remove it`),
+      Loosened: ({ why }) => err(`  ${promisesProfile} is not the profile this law holds: ${why}`),
+      Skipped: ({ handed, read }) =>
+        err(`  oxlint read ${read} of the ${handed} files it was handed for the typed rules: none may be passed over`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `PromiseFinding`.
- *
- * @category models
- */
 export type PromiseFinding = typeof PromiseFinding.Type
 
-/** The encoded value of `PromiseFinding`, written out, and each of its cases. */
 export declare namespace PromiseFinding {
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<PromiseFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `PromiseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Broken"`.
+   *
+   * @category models
+   */
   export type Broken = Extract<PromiseFinding, { readonly _tag: "Broken" }>
+  /**
+   * The wire representation of the `Broken` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Broken {
+    /**
+     * The `Broken` case of `PromiseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Broken"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unfinished"`.
+   *
+   * @category models
+   */
   export type Unfinished = Extract<PromiseFinding, { readonly _tag: "Unfinished" }>
+  /**
+   * The wire representation of the `Unfinished` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unfinished {
+    /**
+     * The `Unfinished` case of `PromiseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unfinished"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<PromiseFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `PromiseFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<PromiseFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `PromiseFinding` in its serialized form, with `place`, `use`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly use: "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Typed"`.
+   *
+   * @category models
+   */
   export type Typed = Extract<PromiseFinding, { readonly _tag: "Typed" }>
+  /**
+   * The wire representation of the `Typed` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Typed {
+    /**
+     * The `Typed` case of `PromiseFinding` in its serialized form, with `place`, `note`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Typed"
       readonly place: string
       readonly note: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Checked"`.
+   *
+   * @category models
+   */
   export type Checked = Extract<PromiseFinding, { readonly _tag: "Checked" }>
+  /**
+   * The wire representation of the `Checked` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Checked {
+    /**
+     * The `Checked` case of `PromiseFinding` in its serialized form, with `place`, `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Checked"
       readonly place: string
       readonly code: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unchecked"`.
+   *
+   * @category models
+   */
   export type Unchecked = Extract<PromiseFinding, { readonly _tag: "Unchecked" }>
+  /**
+   * The wire representation of the `Unchecked` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchecked {
+    /**
+     * The `Unchecked` case of `PromiseFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchecked"
       readonly file: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<PromiseFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `PromiseFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Loosened"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Loosened = Extract<PromiseFinding, { readonly _tag: "Loosened" }>
+  /**
+   * The wire representation of the `Loosened` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Loosened {
+    /**
+     * The `Loosened` case of `PromiseFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Loosened"
       readonly why: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Skipped"`.
+   *
+   * @category models
+   */
   export type Skipped = Extract<PromiseFinding, { readonly _tag: "Skipped" }>
+  /**
+   * The wire representation of the `Skipped` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Skipped {
+    /**
+     * The `Skipped` case of `PromiseFinding` in its serialized form, with `handed`, `read`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Skipped"
       readonly handed: number
       readonly read: number
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<PromiseFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `PromiseFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `PromiseFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Broken.Encoded
@@ -306,45 +572,6 @@ export declare namespace PromiseFinding {
     | Skipped.Encoded
     | Unread.Encoded
 }
-
-/** What each use is, and what to write instead. */
-const insteadOf: (use: PromiseUse) => string = PromiseUse.match({
-  Async: () =>
-    "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise",
-  Await: () => "an await: yield* an Effect in an Effect.fn",
-  New: () => "a new Promise: write Effect.callback or a Deferred",
-  Static: () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed",
-  Type: () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform",
-  Chain: () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring",
-  Run: () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it",
-  Value: () => "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
-})
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const promiseSentence: (finding: PromiseFinding) => Line = PromiseFinding.match({
-  Clean: () => out(`promises:check OK  no Promise is written (${notRead})`),
-  Broken: () => err(`promises:check FAIL  a Promise is written. Write what each line says instead (${notRead}):`),
-  Unfinished: () => err(`promises:check FAIL  the law could not finish its checks (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, use }) => err(`${place}  ${insteadOf(use)}`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`),
-  Typed: ({ note, place }) => err(`${place}  a value typed as a Promise: ${note}. Write the Effect that does the work`),
-  Checked: ({ code, place }) =>
-    err(
-      `${place}  a value typed as a Promise that no slot asks for (${code}): write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise`
-    ),
-  Unchecked: ({ file, why }) =>
-    err(`${file}  TypeScript's checker could not read it, so its Promises are not known: ${why}`),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns a typed Promise rule off (${directive}): no comment does. Remove it`),
-  Loosened: ({ why }) => err(`  ${promisesProfile} is not the profile this law holds: ${why}`),
-  Skipped: ({ handed, read }) =>
-    err(`  oxlint read ${read} of the ${handed} files it was handed for the typed rules: none may be passed over`)
-})
 
 /** What the typed rules say of one place: its file, its line, and their words. */
 interface TypedPlace {
@@ -366,7 +593,7 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
 > {
   const repo = yield* Repo
   const written = yield* repo.text(repo.join(repo.root, promisesProfile))
-  const profile = S.decodeOption(Profile, { onExcessProperty: "error" })(written)
+  const profile = Profile.decodeOption(written, { onExcessProperty: "error" })
   const none = A.empty<TypedPlace>()
   if (O.isNone(profile)) {
     return {
@@ -376,17 +603,12 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
       )
     }
   }
-  const comments = yield* Effect.forEach(
+  const comments = yield* silencingsIn({
     files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-        A.map(silencings({ text, silences: silencesTyped }), ({ directive, line }) =>
-          PromiseFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-        )
-      ),
-    { concurrency: 16 }
-  )
-  if (A.isReadonlyArrayEmpty(files)) return { places: none, problems: A.flatten(comments) }
+    silences: silencesTyped,
+    silenced: (at): PromiseFinding => PromiseFinding.cases.Silenced.make(at)
+  })
+  if (A.isReadonlyArrayEmpty(files)) return { places: none, problems: comments }
   const tool = (name: string) => repo.join(repo.root, "node_modules", ".bin", name)
   const answer = yield* repo.run(
     tool("oxlint"),
@@ -413,13 +635,13 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
     line: A.match(diagnostic.labels, { onEmpty: () => 0, onNonEmpty: ([first]) => first.span.line }),
     note: `${Str.trim(diagnostic.message)}${O.match(diagnostic.code, { onNone: () => "", onSome: (code) => ` (${code})` })}`
   }))
-  return { places, problems: A.appendAll(skipped, A.flatten(comments)) }
+  return { places, problems: A.appendAll(skipped, comments) }
 })
 
 /**
  * Reads every code file git would commit, from the repository's root, but what `promisesLeftOut` names.
  *
- * @category rules
+ * @category programs
  */
 export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.Return<
   ReadonlyArray<PromiseFinding>,
@@ -452,7 +674,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
           return A.of(
             PromiseFinding.cases.Unread.make({
               place: `${file}:${read.line}`,
-              why: unreadSentence(read.unread)
+              why: Unread.unreadSentence(read.unread)
             })
           )
         }

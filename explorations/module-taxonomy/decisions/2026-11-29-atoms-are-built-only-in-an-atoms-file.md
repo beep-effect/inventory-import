@@ -3,6 +3,8 @@ type: Decision
 title: "atoms are built only in a .atoms.ts file, and it exports atoms and the writes to them"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/atomBuildsCode.ts
 ---
 
 Raised by Benjamin's question of 2026-11-29 on the consistency of the UI packages. Counted that day: 123 of the 281

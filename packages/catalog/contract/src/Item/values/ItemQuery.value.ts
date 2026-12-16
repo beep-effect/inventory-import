@@ -12,7 +12,11 @@ import { ItemFilter } from "./ItemFilter.value.ts"
 import { ItemSearchText } from "./ItemSearchText.value.ts"
 import { ItemSort } from "./ItemSort.value.ts"
 
-/** Which page of the items, in what order, narrowed how. */
+/**
+ * Which page of the items, in what order, narrowed how
+ *
+ * @category models
+ */
 export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     page: S.Int.check(S.isBetween({ minimum: 1, maximum: 100000 })).annotateKey({
@@ -32,9 +36,15 @@ export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symb
         "Words every item shown must hold in its name, SKU or description, in any order, whatever the filters' join. With no order chosen, the best matches come first"
     })
   }).pipe($I.annotate("ItemQuery", { description: "Which page of the items, in what order, narrowed how" }))
-) {}
-/** `ItemQuery` on the wire. */
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 export declare namespace ItemQuery {
+  /**
+   * `ItemQuery` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly page: number
     readonly perPage: number

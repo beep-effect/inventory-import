@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c83a865531ee2d8a0baf956f6599369bfce72be20b62ead4f4954ecba7c3ee3f",
+  "review_key": "similar-code:review:v1:4138a86118e5a72366f229f121e3d48c5c5217e0a22adc8036be2e59638e445d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode namesOf renders specifiers of imports and exports as display strings with a typed flag, while uiHoldsCode importsOf builds tagged Imported cases with the source module for imports only."
+}

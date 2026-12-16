@@ -1,6 +1,6 @@
 /**
- * Every template runs as written: `scratch new` makes an experiment from each, and then the real test runner and
- * the real type-checker, with the Effect diagnostics, pass over all of them. Slow, because it starts both.
+ * Every template runs as written. `scratch new` makes each experiment before its tests, formatter, linter, compiler,
+ * and Effect diagnostics run.
  *
  * The experiments are made in a temporary repository, not in this one's scratchpad: its scratchpad is built from the
  * configuration the CLI keeps (ScratchFiles.data.ts), so nothing of this repository's scratchpad is read, and its
@@ -26,12 +26,12 @@ import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  ScratchFinding,
   bunFiles,
   ignore,
   noCheck,
   scratchCheck,
-  scratchNew,
-  scratchSentence
+  scratchNew
 } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
@@ -66,7 +66,13 @@ const templates = proverInstalled
   ? (["probe", "service", "screen", "verify", "served"] as const)
   : (["probe", "service", "screen"] as const)
 
-const copied = ["tsconfig.base.json"]
+const copied = [
+  ".oxfmtrc.json",
+  ".oxlintrc.atoms.jsonc",
+  ".oxlintrc.web.jsonc",
+  "tsconfig.base.json",
+  "packages/foundation/ui-system/ui/src/theme.css"
+]
 
 /**
  * The scratchpad of the temporary repository, as the CLI keeps it: the root's compiler profile, its package.json and
@@ -77,7 +83,9 @@ const aScratchpad = Effect.fnUntraced(function* (): Effect.fn.Return<string, Rep
   yield* Effect.forEach(
     copied,
     Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
-      const text = yield* repo.text(repo.join(here, file))
+      const source = yield* repo.text(repo.join(here, file))
+      // This temporary repository has no CLI sources. Load the same plugin as the real checkout.
+      const text = file === ".oxlintrc.atoms.jsonc" ? Str.replace(source, '"./packages/', `"${here}packages/`) : source
       yield* repo.write(repo.join(repo.root, file), text)
     }),
     { concurrency: 1, discard: true }
@@ -187,7 +195,7 @@ describe("what scratch:check reads", () => {
           const types = Effect.succeed({ code: 0, output: "" })
           const errors = (found: Effect.Success<ReturnType<typeof scratchCheck>>) =>
             A.map(
-              A.filter(printed(render(scratchSentence)(found)), (line) => /^err: {3}/.test(line)),
+              A.filter(printed(render(ScratchFinding.scratchSentence)(found)), (line) => /^err: {3}/.test(line)),
               (line) => Str.replace(/: (turns|names) .*$/, ": $1")(line)
             )
           const whole = yield* scratchCheck(types, bunFiles)
@@ -236,14 +244,34 @@ describe("the scratchpad's templates", () => {
           const scratch = yield* aScratchpad()
           yield* Effect.forEach(
             templates,
-            (template) => scratchNew({ name: `try-${template}`, template, question: "" }),
+            (template) =>
+              scratchNew({
+                name:
+                  template === "probe"
+                    ? "z"
+                    : template === "service"
+                      ? "formatter-at-maximum-experiment-length12"
+                      : `try-${template}`,
+                template,
+                question: ""
+              }),
             { concurrency: 1, discard: true }
           )
           const tests = yield* testsIn(scratch)
           const types = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
             cwd: scratch
           })
-          return { tests, types }
+          const format = yield* repo.run(repo.join(here, "node_modules/.bin/oxfmt"), [
+            "--check",
+            "scratchpad/experiments"
+          ])
+          const lint = yield* repo.run(repo.join(here, "node_modules/.bin/oxlint"), [
+            "--quiet",
+            "-c",
+            "scratchpad/.oxlintrc.json",
+            "scratchpad/experiments"
+          ])
+          return { tests, types, format, lint }
         })
       )
       const { code, report } = result.tests
@@ -263,6 +291,8 @@ describe("the scratchpad's templates", () => {
         tests: proverInstalled ? "10 of 10" : "4 of 4",
         failed: []
       })
+      expect(result.format.code, `${result.format.stdout}${result.format.stderr}`).toBe(0)
+      expect(result.lint.code, `${result.lint.stdout}${result.lint.stderr}`).toBe(0)
       expect({ code: result.types.code, said: `${result.types.stdout}${result.types.stderr}` }).toEqual({
         code: 0,
         said: ""
@@ -286,7 +316,8 @@ describe("the scratchpad's templates", () => {
           yield* scratchNew({ name: "weakened", template: "verify", question: "" })
           const file = repo.join(scratch, "experiments/weakened/Weakened.aggregate.ts")
           const text = yield* repo.text(file)
-          const invariant = "NeverMoreThanTheLimit: (state) => state.counted >= 0 && state.counted <= LIMIT"
+          const invariant =
+            "NeverMoreThanTheLimit: (state) => Num.between(state.counted, { minimum: 0, maximum: LIMIT })"
           const transition = "TheCountRisesByOne: ({ before, after }) => after.counted === before.counted + 1"
           yield* repo.write(
             file,

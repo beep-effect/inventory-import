@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2ff3edd6670f6c5a228824bbcdc6a58853d52516e0b22aab933c98a6913801aa",
+  "review_key": "similar-code:review:v1:2828148f8087b98f8f29fc0dd526ababc8bb9618ff8dd34475c7e2930640cd1b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each config-file test builds ConfigFile.layer for its own file's AppShape and AppConfig service tag, with a different strategy, host, codec, default path or events wiring; the layer is bound to that file's own service, so one builder cannot serve both."
+}

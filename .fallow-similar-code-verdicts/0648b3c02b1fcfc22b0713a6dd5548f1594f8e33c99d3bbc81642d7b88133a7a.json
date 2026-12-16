@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0648b3c02b1fcfc22b0713a6dd5548f1594f8e33c99d3bbc81642d7b88133a7a",
+  "review_key": "similar-code:review:v1:c467e6ac2f338a299cf833a260ef80d8b7de2b158fcc126392b9eb302cda6691",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalFromUnknown reads only a literal's parts and builds an RDF literal; termFromUnknown dispatches on termType and reads a named node, a blank node or, through literalFromUnknown, a literal. One is a case the other delegates to."
+}

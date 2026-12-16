@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f66d2a4b9224262644b9063d36d62e0590bd30641751b5d025c77cf8f5e400f",
+  "review_key": "similar-code:review:v1:6eca8a66b14d85bd81fec4acfb4f608b8c2143bd1ae9a2873128c884d8e6a053",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useSlots is the hook that resolves a TableBinding's visible columns, held pins, resize draft and frame room into ordered slots; DerivedTable is the component that calls useSlots and draws the toolbar, resize handles and table or phone cards. One calls the other."
+}

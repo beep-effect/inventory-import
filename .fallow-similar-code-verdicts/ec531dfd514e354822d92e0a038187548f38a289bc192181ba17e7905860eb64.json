@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec531dfd514e354822d92e0a038187548f38a289bc192181ba17e7905860eb64",
+  "review_key": "similar-code:review:v1:9c3aee4ceabe0e399e3c9a1d4c04042ed7c8ed1ea28a0d85ad708732c9d1b621",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The columns of two different Better Auth tables, apikey and account, built from the same column kinds; the names and kinds of their columns differ."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:210fbd47236b00890213956799514d26e9a078e6c12021319b19f93af80c41f5",
+  "review_key": "similar-code:review:v1:524ea901569eb1ef2434b3644a8b3e71fad1497e8de3f3e503f6752df33cb00d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "outranking lists the environment variable names that outrank the setup's stored credentials per size, while sizesSaid gives the human sentences describing each chosen size; names versus prose."
+}

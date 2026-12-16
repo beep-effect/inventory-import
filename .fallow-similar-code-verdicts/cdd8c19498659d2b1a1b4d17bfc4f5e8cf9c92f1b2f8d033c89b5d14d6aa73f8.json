@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cdd8c19498659d2b1a1b4d17bfc4f5e8cf9c92f1b2f8d033c89b5d14d6aa73f8",
+  "review_key": "similar-code:review:v1:8620b72da028948e2afe62056825b2e71f52d026bb4ad6b4e56c9694dd0c5f79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableDateFilter adds quick relative choices ('Last 30 days') and reports days through onChange as the query's year-month-day values; vendored DataTableDateFilterContent sets a TanStack column's timestamp filter from the calendar only."
+}

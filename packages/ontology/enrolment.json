@@ -1,15 +1,35 @@
 [
-  { "file": "packages/kernel/src/Member.schema.ts", "export": "Member", "as": "record" },
-  { "file": "packages/kernel/src/Role.schema.ts", "export": "Role", "as": "scheme" },
-  { "file": "packages/kernel/src/Activity.schema.ts", "export": "Activity", "as": "record" },
-  { "file": "packages/access/contract/src/People/values/Person.value.ts", "export": "Person", "as": "record" },
+  {
+    "file": "packages/kernel/src/Member.schema.ts",
+    "export": "Member",
+    "as": "record"
+  },
+  {
+    "file": "packages/kernel/src/Role.schema.ts",
+    "export": "Role",
+    "as": "scheme"
+  },
+  {
+    "file": "packages/kernel/src/Activity.schema.ts",
+    "export": "Activity",
+    "as": "record"
+  },
+  {
+    "file": "packages/access/contract/src/People/values/Person.value.ts",
+    "export": "Person",
+    "as": "record"
+  },
   {
     "file": "packages/access/contract/src/Activity/AuditTrail.read.ts",
     "export": "AuditTrail",
     "as": "collection",
     "of": "packages/kernel/src/Activity.schema.ts#Activity.json"
   },
-  { "file": "packages/kernel/src/AgentRun.schema.ts", "export": "AgentRun", "as": "record" },
+  {
+    "file": "packages/kernel/src/AgentRun.schema.ts",
+    "export": "AgentRun",
+    "as": "record"
+  },
   {
     "file": "packages/access/contract/src/Session/values/OrganizationChoice.value.ts",
     "export": "OrganizationChoice",
@@ -20,5 +40,34 @@
     "export": "ModelCallPurpose",
     "as": "scheme"
   },
-  { "file": "packages/access/contract/src/Session/values/Membership.value.ts", "export": "Membership", "as": "noTerm" }
+  {
+    "file": "packages/access/contract/src/Session/values/Membership.value.ts",
+    "export": "Membership",
+    "as": "noTerm"
+  },
+  {
+    "file": "packages/catalog/contract/src/Item/values/ItemFields.value.ts",
+    "export": "ItemFields",
+    "as": "record"
+  },
+  {
+    "file": "packages/catalog/contract/src/Item/values/StoredItem.value.ts",
+    "export": "StoredItem",
+    "as": "record"
+  },
+  {
+    "file": "packages/catalog/contract/src/Item/values/Vendor.value.ts",
+    "export": "Vendor",
+    "as": "record"
+  },
+  {
+    "file": "packages/catalog/contract/src/Item/values/Uom.value.ts",
+    "export": "Uom",
+    "as": "scheme"
+  },
+  {
+    "file": "packages/catalog/contract/src/values/Category.value.ts",
+    "export": "Category",
+    "as": "scheme"
+  }
 ]

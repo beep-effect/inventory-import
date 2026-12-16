@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48ea19c6dca736761f8c6b0636ae80d41969f779c9a948773f04c67d61cc02d1",
+  "review_key": "similar-code:review:v1:0ff6a0f52947a3dff7a3884f8f8d50e02a042598ba0e845e4d7913d91fad6288",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "lastNewline in CaptureFile.task finds the last newline byte walking back; firstInvalidUtf8 in csv encoding validates UTF-8 sequence widths walking forward. Only the byte-loop shape is alike."
+}

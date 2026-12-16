@@ -10,11 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The library's `ConsistencyTimeout` (node_modules/@alchemy.run/domain/src/View.ts), by its shape, field for field:
- * this package holds no model, so it reads the failures of other packages by their shape, as `sayError` does. A read
- * that waited for a write its view had not caught up with, or a command that waited for its views: from a command its
- * events are stored, at `version` of `stream`, and only the view is behind. `test/Connection.atoms.test.ts` and
- * `test/SayError.test.ts` hold it to the library's own class.
+ * A read or a command that waited longer than its timeout for a view to catch up
+ *
+ * **Details**
+ *
+ * Matches the model library's `ConsistencyTimeout` field for field so `sayError` can recognize it across
+ * package boundaries. On a command timeout, the events are already stored in `stream` at `version`.
+ * The view still needs to catch up.
+ *
+ * @category models
  */
 export class ConsistencyTimeout extends S.Opaque<ConsistencyTimeout, { readonly brand: unique symbol }>()(
   S.TaggedStruct("ConsistencyTimeout", {
@@ -27,9 +31,15 @@ export class ConsistencyTimeout extends S.Opaque<ConsistencyTimeout, { readonly 
       description: "A read or a command that waited longer than its timeout for a view to catch up"
     })
   )
-) {}
-/** `ConsistencyTimeout` on the wire, as the library's class encodes it. */
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace ConsistencyTimeout {
+  /**
+   * `ConsistencyTimeout` on the wire, as the library's class encodes it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ConsistencyTimeout"
     readonly view: string

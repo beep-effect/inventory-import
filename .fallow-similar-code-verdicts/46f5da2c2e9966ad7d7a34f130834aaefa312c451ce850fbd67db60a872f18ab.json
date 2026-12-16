@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46f5da2c2e9966ad7d7a34f130834aaefa312c451ce850fbd67db60a872f18ab",
+  "review_key": "similar-code:review:v1:49f8088b9b481503dba6fee11aee3595b9319de384f1d8d1a4c78bdf5e2daf20",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Complementary helpers in shared.ts where sectionNames aggregates dependency names across sections by invoking addSectionNames."
+}

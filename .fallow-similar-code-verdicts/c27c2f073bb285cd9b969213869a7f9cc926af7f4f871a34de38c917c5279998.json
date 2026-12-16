@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c27c2f073bb285cd9b969213869a7f9cc926af7f4f871a34de38c917c5279998",
+  "review_key": "similar-code:review:v1:802e088facf732ee58dcea132878e36f9f4fd9afba379aecb47ca511ff89891d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomIndexFlags declares the --write and --check flags of an idiom index command, while idiomIndexHandler runs the chosen mode (write, check, or summary); flag declaration versus handler."
+}

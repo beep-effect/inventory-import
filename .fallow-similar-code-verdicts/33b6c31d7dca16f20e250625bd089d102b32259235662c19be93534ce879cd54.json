@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:33b6c31d7dca16f20e250625bd089d102b32259235662c19be93534ce879cd54",
+  "review_key": "similar-code:review:v1:a5fac5b5c4f097d874954d30ffb6694a4a42a99065053bd6d35505ee56fcb7fc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apps support/columns column makes a decoded CatalogColumn with CatalogColumn.make; ColumnCatalog.test column builds the plain CatalogColumn.Encoded object, because that test decodes the wire form."
+}

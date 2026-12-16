@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0e868dd6fa5eb6160d3265f5a2aad83dd8deb7ece60948c61fab9a6aecc10bb",
+  "review_key": "similar-code:review:v1:4915ff5b2361956a995bc3579dfe46963adbb0317f9ce33bad635516a60f310b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "basicGitAnswer answers the git commands every doc-law run asks (show-ref, rev-parse, symbolic-ref, merge-base, ls-files). ledgerGitAnswer answers the tree listing and the shard's earlier text that a ledger case adds. Different git commands."
+}

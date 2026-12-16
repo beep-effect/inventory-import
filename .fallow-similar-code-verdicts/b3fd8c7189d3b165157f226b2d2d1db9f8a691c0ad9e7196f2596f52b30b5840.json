@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b3fd8c7189d3b165157f226b2d2d1db9f8a691c0ad9e7196f2596f52b30b5840",
+  "review_key": "similar-code:review:v1:2f7ef05a5e07e39c69c08de8c030f113d3cf77db8c06207799f4213433fddf7c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints calleeMember returns object and property of a non-computed member callee on the typed AST; shapesCode calleeName returns just a name and also accepts a bare identifier callee."
+}

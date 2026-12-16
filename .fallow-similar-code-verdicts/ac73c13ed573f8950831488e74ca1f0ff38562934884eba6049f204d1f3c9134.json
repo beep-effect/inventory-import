@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac73c13ed573f8950831488e74ca1f0ff38562934884eba6049f204d1f3c9134",
+  "review_key": "similar-code:review:v1:8fc42f4721a0c3df4e9d91c09718f07e9568f80a376a82b9261104a3ba099bcb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeForm builds the AddPerson form's FormApi; makeFormApis builds the sign-in and sign-up forms' FormApis. Different forms."
+}

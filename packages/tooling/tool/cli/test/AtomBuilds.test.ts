@@ -9,6 +9,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -21,7 +22,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { atomBuilds, atomBuildsLedger, atomBuildsSentence, perKeyHome } from "../src/commands/Laws/AtomBuilds.check.ts"
+import { AtomBuildsFinding, atomBuilds, atomBuildsLedger, perKeyHome } from "../src/commands/Laws/AtomBuilds.check.ts"
 import {
   isBuildFile,
   isRuntimeSpecifier,
@@ -317,7 +318,7 @@ layer(here)("laws atom-builds, this repository's files", (it) => {
       ]) {
         const said = yield* read(path)
         expect(foundIn(said)).toEqual([])
-        expect(O.isNone(stoppedIn(said))).toBe(true)
+        assertNone(stoppedIn(said))
       }
     })
   )
@@ -354,7 +355,7 @@ const building = (count: number) =>
 // git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote,
 // and `after` is the branch's change.
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const there = (path: string) => repo.join(repo.root, path)
@@ -364,10 +365,10 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* atomBuilds()
-  return printed(render(atomBuildsSentence)(found))
+  return printed(render(AtomBuildsFinding.atomBuildsSentence)(found))
 })
 
-const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
+const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
 
 const clean = `out: atom-builds:check OK  every atom is built in a .atoms.ts or a .runtime.ts, and Atom.family is called only in packages/client/, which declares perKey (${notRead})`
 
@@ -381,13 +382,16 @@ const outsideWords = (at: string) =>
 
 describe("laws atom-builds, over a repository", () => {
   it.effect(
-    "refuses a new build in a UI package's source, and reads no other file",
+    "refuses a new build in UI package and experiment source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree(workspaces, inRepository({ [file]: building(1) }))
+      const said = yield* inTree(workspaces, inRepository(R.singleton(file, building(1))))
       expect(said).toEqual([refused, outsideWords(`${file}:2`)])
       const app = "apps/shop/src/web/Shop.screen.tsx"
-      const fromApp = yield* inTree(workspaces, inRepository({ [app]: building(1) }))
+      const fromApp = yield* inTree(workspaces, inRepository(R.singleton(app, building(1))))
       expect(fromApp).toEqual([refused, outsideWords(`${app}:2`)])
+      const scratch = "scratchpad/experiments/probe/Rows.component.tsx"
+      const fromScratch = yield* inTree(workspaces, inRepository(R.singleton(scratch, building(1))))
+      expect(fromScratch).toEqual([refused, outsideWords(`${scratch}:2`)])
       const notReadHere = yield* inTree(
         workspaces,
         inRepository({
@@ -399,7 +403,11 @@ describe("laws atom-builds, over a repository", () => {
           "packages/foundation/ui-system/ui/src/hooks/use-rows.ts": building(1),
           "packages/catalog/web/src/Rows.d.ts": building(1),
           "packages/catalog/domain/src/Rows.ts": building(1),
-          "apps/shop/src/server/Rows.ts": building(1)
+          "apps/shop/src/server/Rows.ts": building(1),
+          "scratchpad/experiments/probe/test/Rows.component.tsx": building(1),
+          "scratchpad/experiments/probe/Rows.d.mts": building(1),
+          "scratchpad/experiments/probe/.state/Rows.component.tsx": building(1),
+          "scratchpad/Root.ts": building(1)
         })
       )
       expect(notReadHere).toEqual([clean])
@@ -409,7 +417,7 @@ describe("laws atom-builds, over a repository", () => {
   it.effect(
     "refuses the run when no package's source exports perKey, or more than one does",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const { ["packages/client/src/Api.atoms.ts"]: _, ...homeless } = workspaces
+      const homeless = R.remove(workspaces, "packages/client/src/Api.atoms.ts")
       const none = yield* inTree(
         // A test that writes perKey out, and a file that only imports it, are no home.
         {
@@ -442,7 +450,7 @@ describe("laws atom-builds, over a repository", () => {
       const inHome = yield* inTree(workspaces, inRepository({ "packages/client/src/Rows.atoms.ts": family }))
       expect(inHome).toEqual([clean])
       const elsewhere = "packages/catalog/web/src/Rows.atoms.ts"
-      const away = yield* inTree(workspaces, inRepository({ [elsewhere]: family }))
+      const away = yield* inTree(workspaces, inRepository(R.singleton(elsewhere, family)))
       expect(away).toEqual([
         refused,
         `err: ${elsewhere}:2  \`Atom.family\` keys an atom outside packages/client/, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see docs/ui.md, "State is atoms"`
@@ -453,7 +461,7 @@ describe("laws atom-builds, over a repository", () => {
   it.effect(
     "says where it could not read a file, and holds it to no number",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree(workspaces, inRepository({ [file]: "export const = 1\n" }))
+      const said = yield* inTree(workspaces, inRepository(R.singleton(file, "export const = 1\n")))
       expect(said[0]).toBe(unheld)
       expect(said[1]).toMatch(new RegExp(`^err: ${file}:1  the file could not be parsed`))
     })
@@ -462,30 +470,33 @@ describe("laws atom-builds, over a repository", () => {
   it.effect(
     "holds a listed file at its number, refuses an unlisted one, and lets the ledger only fall",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 2 }), [file]: building(2) }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 2)), [file]: building(2) }
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([
         `out: atom-builds:check OK  no new atom built outside a .atoms.ts or a .runtime.ts, nor Atom.family outside packages/client/, which declares perKey: ${atomBuildsLedger} still lists 1 file that holds one, each at its number (${notRead})`
       ])
-      const more = yield* inTree(held, inRepository({ [file]: building(3) }))
+      const more = yield* inTree(held, inRepository(R.singleton(file, building(3))))
       expect(more).toContain(
         `err: ${file}  breaks the rule in 3 places, more than the 2 ${atomBuildsLedger} holds it to: a listed file may only lose places. Fix the new ones`
       )
-      const fewer = yield* inTree(held, inRepository({ [file]: building(1) }))
+      const fewer = yield* inTree(held, inRepository(R.singleton(file, building(1))))
       expect(fewer).toContain(
         `err: ${file}  breaks the rule in 1 places, fewer than the 2 ${atomBuildsLedger} holds it to: lower its number to 1`
       )
-      const none = yield* inTree(held, inRepository({ [file]: building(0) }))
+      const none = yield* inTree(held, inRepository(R.singleton(file, building(0))))
       expect(none).toContain(
         `err: ${file}  is listed in ${atomBuildsLedger} but breaks the rule no more: take its line off`
       )
       // A listed file that stops parsing says only that: never "lower its number", which would read it as clean.
-      const broken = yield* inTree(held, inRepository({ [file]: "export const = 1\n" }))
+      const broken = yield* inTree(held, inRepository(R.singleton(file, "export const = 1\n")))
       expect(broken).toEqual([
         unheld,
         expect.stringMatching(new RegExp(`^err: ${file}:1  the file could not be parsed`))
       ])
-      const raised = yield* inTree(held, inRepository({ [ledgerPart]: json({ [file]: 3 }), [file]: building(3) }))
+      const raised = yield* inTree(
+        held,
+        inRepository({ [ledgerPart]: json(R.singleton(file, 3)), [file]: building(3) })
+      )
       expect(raised).toContain(
         `err: ${file}  is held at 3 in ${ledgerPart}, above the 2 main holds it to: a number only falls`
       )
@@ -504,7 +515,7 @@ describe("laws atom-builds, over a repository", () => {
   it.effect(
     "lets a listed file's line follow a git mv",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 2 }), [file]: building(2) }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 2)), [file]: building(2) }
       const moved = "packages/catalog/web/src/Rows/Rows.screen.tsx"
       const followed = yield* inTree(
         held,
@@ -513,9 +524,9 @@ describe("laws atom-builds, over a repository", () => {
           yield* onMain()
           yield* repo.run("mkdir", ["-p", repo.join(repo.root, "packages/catalog/web/src/Rows")])
           yield* repo.run("git", ["mv", file, moved])
-          yield* repo.write(repo.join(repo.root, ledgerPart), json({ [moved]: 2 }))
+          yield* repo.write(repo.join(repo.root, ledgerPart), json(R.singleton(moved, 2)))
           const found = yield* atomBuilds()
-          return printed(render(atomBuildsSentence)(found))
+          return printed(render(AtomBuildsFinding.atomBuildsSentence)(found))
         })
       )
       expect(followed).toEqual([expect.stringContaining("out: atom-builds:check OK  no new atom built")])

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b001575d5b888d257f25ba2523337ed6a59eb1ad164ae17129e2ce1669900b3f",
+  "review_key": "similar-code:review:v1:8d3780fb094bcd7ae6c1ea2fbc9f7172ce1306b3debe7dc89e27c80786cb2074",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "supersession turns the ends found in the decision files into findings (unmarked, unclaimed, stale state); endsOf reads the supersedes and superseded_by ends from the files. Caller and callee."
+}

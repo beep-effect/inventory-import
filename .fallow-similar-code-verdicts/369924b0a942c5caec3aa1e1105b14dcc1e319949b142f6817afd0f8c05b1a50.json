@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:369924b0a942c5caec3aa1e1105b14dcc1e319949b142f6817afd0f8c05b1a50",
+  "review_key": "similar-code:review:v1:96d8df87f04b7d4e612e8511843b7afbecb451b40d47db258e577cf8d51bb5a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MarkerContent (marker.tsx) renders `marker-content` as <span> with \"min-w-0 wrap-break-word group-data-[variant=separator]/marker:flex-none group-data-[variant=separator]/marker:text-center\"; MarkerIcon (marker.tsx) renders `marker-icon` as <span> with \"size-4 shrink-0 [&_svg:not([class*='size-'])]:size-4\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

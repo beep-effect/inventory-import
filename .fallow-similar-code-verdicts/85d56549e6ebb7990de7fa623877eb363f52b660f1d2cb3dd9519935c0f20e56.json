@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85d56549e6ebb7990de7fa623877eb363f52b660f1d2cb3dd9519935c0f20e56",
+  "review_key": "similar-code:review:v1:47c1171af1e33d21baaaf5a8bea22aea48a289d7d96577c9d760d725538c118e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EmailCodeFlow is the configurable email-code form (copy, second field, alert, actions) used by the account screens; EmailCodeSignInStepsRedeem is the sign-in screen's fixed code step. A general form against one step's form."
+}

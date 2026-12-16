@@ -93,7 +93,7 @@ export const decisionOutcomes = Effect.fn("docs.decisionOutcomes")(function* (in
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError | S.SchemaError, Repo> {
   const history = yield* enrolledHistory({ ...input, merge: O.none() })
   const records = yield* decisionRecords(history)
-  return yield* Effect.forEach(records, ({ outcome }) => S.encodeEffect(S.fromJsonString(DecisionOutcome))(outcome), {
+  return yield* Effect.forEach(records, ({ outcome }) => DecisionOutcome.FromJson.encodeEffect(outcome), {
     concurrency: 1
   })
 })

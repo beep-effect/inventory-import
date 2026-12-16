@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3a0b002e0fb005bc8c9027fa84cbafab7bbcbe081ea853e9107a74fade72b86",
+  "review_key": "similar-code:review:v1:14a6255260c55e3b06aa68d6cf00142a7a39026e82df7460d4823fc7b64e429e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authColumns invitationFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+}

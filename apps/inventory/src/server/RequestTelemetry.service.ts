@@ -6,7 +6,9 @@
  * answered and its last span has ended, `done` closes their scope under `waitUntil`, inside the same request, which
  * sends what they hold.
  *
- * Measured on local workerd (`bun run dev`), 2026-11-17, with a stand-in DevTools server counting what arrived:
+ * **Details**
+ *
+ * A local workerd run measured delivery to a stand-in DevTools server:
  * - one Effect DevTools client for the isolate: connected during the first request, then delivered nothing
  *   (0 spans of 8 requests and of 6 in two runs; in a third it stopped after 4 of 7);
  * - one client per request, as here: 8 requests of 8 each delivered every span (12 or 16 span messages, a start and
@@ -28,6 +30,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
@@ -36,13 +39,21 @@ import * as DevTools from "effect/devtools/DevTools"
 import { $I } from "../internal/identity.ts"
 import { devToolsSettings } from "./Settings.config.ts"
 
-/** One request's tracing: the context its handler runs in, and what to run once it has answered. */
+/**
+ * One request's tracing: the context its handler runs in, and what to run once it has answered.
+ *
+ * @category models
+ */
 export type RequestScope = {
   readonly context: Context.Context<never>
   readonly done: Effect.Effect<void>
 }
 
-/** What a per-request exporter gives its request: the tracer spans go to, and services the handler runs with. */
+/**
+ * What a per-request exporter gives its request: the tracer spans go to, and services the handler runs with.
+ *
+ * @category models
+ */
 export type RequestExports = {
   readonly tracer: Tracer.Tracer
   readonly context: Context.Context<never>
@@ -51,6 +62,8 @@ export type RequestExports = {
 /**
  * Exporters to a collector, built into one request's scope (closing that scope sends what they hold). None by
  * default; a telemetry module provides them. Effect DevTools, when on, sees every span they see.
+ *
+ * @category services
  */
 export const Collector = Context.Reference<O.Option<(scope: Scope.Scope) => Effect.Effect<RequestExports>>>(
   $I.id("Collector"),
@@ -104,13 +117,21 @@ const devToolsBackOff = Duration.seconds(30)
 /** How long a DevTools build takes when nothing answered: it gives up waiting after a second. */
 const devToolsGaveUp = Duration.millis(950)
 
-/** The members provided by `RequestTelemetry`. */
+/**
+ * The members provided by `RequestTelemetry`.
+ *
+ * @category services
+ */
 export interface RequestTelemetryShape {
   /** Starts tracing for one request and hands back the bounded work to schedule under waitUntil. */
   readonly begin: Effect.Effect<RequestScope>
 }
 
-/** Per-request tracing for the Worker: `begin` builds it for one request, and the `done` it returns flushes it. */
+/**
+ * Per-request tracing for the Worker: `begin` builds it for one request, and the `done` it returns flushes it.
+ *
+ * @category services
+ */
 export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestTelemetryShape>()(
   $I.id("RequestTelemetry")
 ) {
@@ -122,7 +143,7 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
     RequestTelemetry,
     Effect.gen(function* () {
       // `import.meta.env.DEV` first, here and where the client is built below: a production build folds both to
-      // false and leaves the DevTools client out of the Worker (checked 2026-11-17: no `DevToolsClient` in `dist/`).
+      // false, so the bundled Worker excludes the DevTools client.
       const devTools = import.meta.env.DEV ? yield* devToolsSettings : O.none<URL>()
       const collector = yield* Collector
       if (O.isNone(devTools) && O.isNone(collector)) {
@@ -139,21 +160,19 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
         const traced =
           import.meta.env.DEV &&
           O.isSome(devTools) &&
-          !O.exists(devToolsMissedAt, (at) => Duration.isLessThanOrEqualTo(DateTime.distance(at, now), devToolsBackOff))
-            ? yield* Effect.map(
-                Effect.timed(
-                  Layer.buildWithScope(
-                    DevTools.layer(devTools.value.href).pipe(
-                      Layer.provide(Layer.succeed(Tracer.Tracer, exports.tracer))
-                    ),
-                    scope
-                  )
-                ),
-                ([took, context]) => {
+          !O.exists(devToolsMissedAt, (at) =>
+            at.pipe(DateTime.distance(now), Duration.isLessThanOrEqualTo(devToolsBackOff))
+          )
+            ? yield* DevTools.layer(devTools.value.href).pipe(
+                Layer.provide(Layer.succeed(Tracer.Tracer, exports.tracer)),
+                Layer.buildWithScope(scope),
+                Effect.provideContext(Context.pick(Metric.MetricRegistry)(exports.context)),
+                Effect.timed,
+                Effect.map(([took, context]) => {
                   // The build gives up waiting after a second: nothing answered.
                   if (Duration.isGreaterThanOrEqualTo(took, devToolsGaveUp)) devToolsMissedAt = O.some(now)
                   return Context.get(context, Tracer.Tracer)
-                }
+                })
               )
             : exports.tracer
         const counting = countingOpenSpans(traced)

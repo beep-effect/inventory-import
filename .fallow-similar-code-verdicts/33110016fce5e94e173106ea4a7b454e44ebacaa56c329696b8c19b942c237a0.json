@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:33110016fce5e94e173106ea4a7b454e44ebacaa56c329696b8c19b942c237a0",
+  "review_key": "similar-code:review:v1:0831ac866065493f9ec8db2f8f97015050b5ae5425c4cab911fe9f5519871174",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AtomNames insteadOf words the atom naming faults (Keyed, Scoped, Suffix), while AtomBuilds insteadOf words the atom building faults (Outside, Family, FamilyOutside); different fault unions and advice."
+}

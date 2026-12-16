@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f37a725b6e09508c79d101d4a96a5d34eef2952210b14bf691f885c0fb88637",
+  "review_key": "similar-code:review:v1:66e1bbc8d5ead3053d785b68bbee72d8f78a6896f0967f8c21fbe864a25505a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "worldOn in the remove-by-address test serves two open imports with a remove that succeeds; worldOn in the remove test counts the requests, drops removed imports from the list and lets the test say how remove answers. Different servers for different cases."
+}

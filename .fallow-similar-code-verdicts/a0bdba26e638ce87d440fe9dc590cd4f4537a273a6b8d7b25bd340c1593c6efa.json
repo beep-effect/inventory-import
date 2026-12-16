@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0bdba26e638ce87d440fe9dc590cd4f4537a273a6b8d7b25bd340c1593c6efa",
+  "review_key": "similar-code:review:v1:341a18a98e47e8954b48be574cb501fdd573331d86613fa04d0e2f993ffcf1f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findBinding (TemporalIdioms.rules.ts) recursively looks up a name across a parent-linked MutableHashMap scope chain; updateScope (authTableWritesCode.ts) sets or removes a binding in a flat immutable HashMap. A recursive lexical lookup versus an immutable map write/delete."
+}

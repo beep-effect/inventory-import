@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0dbac2e5f5bc164827b2f2da85ec7b93323e484e490a6975e5d3f087e2d6de8f",
+  "review_key": "similar-code:review:v1:1ad22e49f30a91301a3762e057e39ecc0a4640d8bacaad4cceec72ebece910ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

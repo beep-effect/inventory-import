@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5938e023651b784794782b112e176489c0b6923c6d18a2a0f73230f61d059eaf",
+  "review_key": "similar-code:review:v1:0c778f12826b4a6a6f2eb1a8c1d24415ec6d9b02778fcd91182abe0fc03f16f6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "present asserts a Some in a test; thunkSome returns a thunk of Some. Only the shape is alike."
+}

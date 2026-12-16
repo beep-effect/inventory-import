@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2f07716a5b3610b86b3cb953370e555913ce720f3797decf959f7ab1fcfdbae",
+  "review_key": "similar-code:review:v1:ad940660160a099fa463e44e1af82fae375eac41d7c45107f95173843ef52244",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "localeCode offsetsIn gathers the offsets a reader finds across a program. shapesCode typesNotDual gives the offsets of types not written dual. Only the flatMap-over-nodes shape is shared."
+}

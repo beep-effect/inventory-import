@@ -1,7 +1,6 @@
 /**
  * What a match did to a field, as the line above the review leads with it: with the name of whoever matched, or, for a
- * match whose event has no recorded name, the same words with the name dropped (Benjamin, 2026-11-30, "The same
- * words, no name").
+ * match whose event has no recorded name, the same words with the name dropped.
  *
  * @packageDocumentation
  */

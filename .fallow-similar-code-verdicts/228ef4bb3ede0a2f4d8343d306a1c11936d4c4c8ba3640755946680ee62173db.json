@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:228ef4bb3ede0a2f4d8343d306a1c11936d4c4c8ba3640755946680ee62173db",
+  "review_key": "similar-code:review:v1:a6f04199fbf0dad3576bfe938b78bbe2065cf37ef3f4653391cee1c923897882",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "cookieOf in the inventory app SCIM slow test (takes a Response) and in the model app test support (takes Headers) both turn set-cookie lines into a cookie header. They are test-only helpers in two apps whose tests share no support package; a shared module for a three-line test helper would couple the two apps tests."
+}

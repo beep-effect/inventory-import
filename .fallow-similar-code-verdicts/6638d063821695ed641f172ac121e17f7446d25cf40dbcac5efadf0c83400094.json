@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6638d063821695ed641f172ac121e17f7446d25cf40dbcac5efadf0c83400094",
+  "review_key": "similar-code:review:v1:f31d16c9d17af565a83017b4c2140146cdffc4c446835ea8203acb9efe61634b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EmailCodeSignInStepsAsk is the form that asks for an address; EmailCodeSignInStepsRedeem is the form that takes the six-digit code. Two steps with different fields and words."
+}

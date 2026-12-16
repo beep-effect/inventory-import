@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -16,25 +18,29 @@ import { $I } from "../../internal/identity.ts"
 export const cellTextMax = 32767
 
 /**
+ * A value the person typed, as text
+ *
+ * **Details**
+ *
  * A value the person typed, as text: at most a spreadsheet cell's 32,767 characters.
  *
- * @category schemas
+ *
+ *
+ * @category models
  */
 export const CellText = S.String.check(S.isMaxLength(cellTextMax)).pipe(
-  $I.annotate("CellText", { description: "A value the person typed, as text" })
+  $I.annotate("CellText", { description: "A value the person typed, as text" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
-/**
- * The decoded value of `CellText`.
- *
- * @category models
- */
 export type CellText = typeof CellText.Type
-/**
- * `CellText` as it is stored.
- *
- * @category models
- */
 export declare namespace CellText {
+  /**
+   * The encoded form accepted by the `CellText` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

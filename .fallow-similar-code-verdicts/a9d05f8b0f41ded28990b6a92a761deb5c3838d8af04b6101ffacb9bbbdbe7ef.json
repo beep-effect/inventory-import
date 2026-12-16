@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a9d05f8b0f41ded28990b6a92a761deb5c3838d8af04b6101ffacb9bbbdbe7ef",
+  "review_key": "similar-code:review:v1:8fc5d52686877e2b48b63d0fb46129d5e115327af45319c3f6f82f118f79559f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "client Optimistic.atoms.test memberOf always makes mem_dana; catalog-web support/session memberOf builds any member from id, organization and account."
+}

@@ -3,6 +3,8 @@
  * another site could make a visitor's browser write here as them, since the session cookie travels with it. This
  * middleware is the lock, on the server, ahead of identity, so it holds whichever identity is in place.
  *
+ * **Details**
+ *
  * The one thing not to break: a write is taken only when the browser says it comes from this app's own pages. Do
  * not add "same-site" to the list (a sibling subdomain is another origin), and do not move the check after identity.
  *
@@ -26,6 +28,8 @@ import { RequestSource, SameOrigin } from "@inventory/kernel/SameOrigin"
 /**
  * What the cross-site rule reads from `request`. `asWrite` judges it as a write whatever its method: a WebSocket
  * upgrade is a GET, and it opens a live read that follows a person's data (Model.route.ts).
+ *
+ * @category getters
  */
 export const requestSourceOf = ({
   asWrite,
@@ -47,11 +51,19 @@ export const requestSourceOf = ({
     )
   })
 
-/** Logs a refused cross-site request with where the browser said it came from (`RequestSource.said`). */
+/**
+ * Logs a refused cross-site request with where the browser said it came from (`RequestSource.said`).
+ *
+ * @category programs
+ */
 export const logRefused = (source: RequestSource) =>
   Effect.logWarning("Refused a write from another site").pipe(Span.logAnnotations(RequestSource.said(source)))
 
-/** The `SameOrigin` middleware: refuses a cross-site write with `CrossSiteRequest` (403) before identity is read. */
+/**
+ * The `SameOrigin` middleware: refuses a cross-site write with `CrossSiteRequest` (403) before identity is read.
+ *
+ * @category layers
+ */
 export const SameOriginLive = Layer.succeed(
   SameOrigin,
   SameOrigin.of(

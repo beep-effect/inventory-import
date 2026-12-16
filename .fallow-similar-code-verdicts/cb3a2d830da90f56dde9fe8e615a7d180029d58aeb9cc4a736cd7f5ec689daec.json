@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb3a2d830da90f56dde9fe8e615a7d180029d58aeb9cc4a736cd7f5ec689daec",
+  "review_key": "similar-code:review:v1:d29aceaf52a7b84d5ef70f18ede64657ae35f2266fa2741df03524c1c698c969",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Corpus.rules.ts normalized belongs to @beep/repo-cli documentation checks, whereas normalizeSegments is a test-only relative path helper in @beep/github-reporting with no dependency on the CLI."
+}

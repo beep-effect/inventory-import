@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05711aa865b5b20b28f519a72add016f8de5a3724346cd83a3b390266e8ff5cb",
+  "review_key": "similar-code:review:v1:24555424248d104f1559f14a04897d9eb3a3f618cde25e526224e3ef5178869b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "requireValue unwraps an Option and fails on None with Missing; singleValue inspects an array of values and returns Option (None on empty, Some on length 1, failure on >1)."
+}

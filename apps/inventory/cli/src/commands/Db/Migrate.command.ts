@@ -92,8 +92,7 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
   yield* Console.log(appliedSentence(appliedCount(migrations.stdout)))
   yield* twinRows()
 
-  // Local only: a deployed stage gets the seeds its plan names (packages/infra), and production gets none. Both are
-  // safe to apply on every start.
+  // Both local seeds are safe to reapply on startup. A deployed stage uses its own seed plan, and production skips seeding.
   yield* Effect.forEach(
     seedFiles,
     Effect.fnUntraced(function* (file): Effect.fn.Return<void, CommandFailed | ToolExited | ToolUnstarted, App> {
@@ -110,8 +109,7 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
 
   // A development secret for the session cookies, so sign-in works from the first `bun run dev` and a restart keeps
   // everyone signed in. Written once into .dev.vars (git-ignored, beside the app). The same 32 random bytes as
-  // `openssl rand -base64 32`. A deployed copy never reads this file: the stack mints its secret
-  // (packages/infra/src/Inventory.stack.ts).
+  // `openssl rand -base64 32`. A deployed Worker uses a separately generated secret from its stack.
   const devVars = app.file(".dev.vars")
   const unreadable = (cause: { readonly message: string }) =>
     CommandFailed.make({ file: devVars, message: `${devVars} could not be read or written: ${cause.message}` })

@@ -16,10 +16,10 @@ import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import type { DepsFinding, PackageManager } from "../src/commands/Deps/Deps.task.ts"
 import {
+  DepsFinding as DepsFindingSchema,
   SyncpackFile,
   asksIn,
   dependencyVersion,
-  depsSentence,
   depsUpdate,
   heldBecause,
   newerThan,
@@ -124,7 +124,7 @@ const newest = {
 type DepsRun = {
   readonly first: Report
   readonly second: Report
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
   readonly installed: boolean
   readonly lock: string
 }
@@ -153,8 +153,8 @@ const run: {
       files,
       Effect.gen(function* () {
         const repo = yield* Repo
-        const first = yield* Effect.map(depsUpdate(mode, packages), render(depsSentence))
-        const second = yield* Effect.map(depsUpdate(mode, packages), render(depsSentence))
+        const first = yield* Effect.map(depsUpdate(mode, packages), render(DepsFindingSchema.depsSentence))
+        const second = yield* Effect.map(depsUpdate(mode, packages), render(DepsFindingSchema.depsSentence))
         const texts = yield* Effect.forEach(
           read,
           (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => [file, text] as const),
@@ -352,7 +352,7 @@ describe("deps update", () => {
           const repo = yield* Repo
           const report = yield* Effect.map(
             depsUpdate("Write", registry(newest, { installCode: 1 })),
-            render(depsSentence)
+            render(DepsFindingSchema.depsSentence)
           )
           const lock = yield* repo.exists(repo.join(repo.root, "bun.lock"))
           return { report, lock }
@@ -398,7 +398,7 @@ describe("deps update", () => {
   })
 
   it("decodes missing, blank, and compound hold labels without losing an explicitly empty move", () => {
-    const config = S.decodeOption(SyncpackFile)({
+    const config = SyncpackFile.decodeOption({
       updateGroups: [
         {},
         { label: " " },
@@ -442,9 +442,9 @@ describe("deps update", () => {
       (current: string): (candidate: string) => boolean
       (candidate: string, current: string): boolean
     } = dual(2, (candidate: string, current: string) =>
-      O.getOrElse(
-        O.zipWith(versionOf(candidate), versionOf(current), (a, b) => newerThan(b)(a)),
-        () => false
+      versionOf(candidate).pipe(
+        O.zipWith(versionOf(current), (a, b) => newerThan(b)(a)),
+        O.getOrElse(() => false)
       )
     )
     expect(later("4.1.5", "4.1.4")).toBe(true)

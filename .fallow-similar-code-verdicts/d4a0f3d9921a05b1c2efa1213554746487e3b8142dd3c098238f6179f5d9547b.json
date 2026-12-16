@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4a0f3d9921a05b1c2efa1213554746487e3b8142dd3c098238f6179f5d9547b",
+  "review_key": "similar-code:review:v1:64c30552f8a110d3f2b09a66baa2670de99cb4cb7d004d4db0b426f476d5e51c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PopoverTrigger (popover.tsx) renders `popover-trigger` as <PopoverPrimitive.Trigger>; PopoverClose (popover.tsx) renders `popover-close` as <PopoverPrimitive.Close>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

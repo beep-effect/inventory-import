@@ -10,7 +10,15 @@ import { $I } from "../../internal/identity.ts"
 
 const Measure = S.Finite.check(S.isGreaterThan(0))
 
-/** An item's size: all three measurements together, each above zero, in centimetres or inches. */
+/**
+ * An item's size: three measurements together and their unit
+ *
+ * **Details**
+ *
+ * An item's size: all three measurements together, each above zero, in centimetres or inches.
+ *
+ * @category models
+ */
 export class Dimensions extends S.Opaque<Dimensions, { readonly brand: unique symbol }>()(
   S.Struct({
     length: Measure.annotate({ description: "Length, above zero", examples: [78.8] }).annotateKey({
@@ -32,8 +40,12 @@ export class Dimensions extends S.Opaque<Dimensions, { readonly brand: unique sy
   }).pipe($I.annotate("Dimensions", { description: "An item's size: three measurements together and their unit" }))
 ) {}
 
-/** The encoded value of `Dimensions`, written out. */
 export declare namespace Dimensions {
+  /**
+   * The encoded value of `Dimensions`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly length: number
     readonly width: number

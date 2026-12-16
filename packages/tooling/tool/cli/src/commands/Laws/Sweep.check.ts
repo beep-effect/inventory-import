@@ -1,6 +1,6 @@
 /**
- * The two tools of the shape-rules sweep, over the dual law and the five shape-rules
- * laws: `laws places <path>` names every place under a path that breaks one, listed files included, which the laws
+ * The two tools of the sweep, over the dual law and the five shape laws: `laws places <path>` names every place
+ * under a path that breaks one, listed files included, which the laws
  * themselves do not (a listed file passes at its number); and `laws lower` lowers each ledger to what the tree holds,
  * never raising one, and names a file whose number rose, which the law refuses. A third, `laws shapes <file…>`, answers
  * an edit at once (`beep hook shapes`): a file that now holds more places than its ledger is named.
@@ -16,9 +16,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -38,10 +39,12 @@ import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { readLedger, writeLedger } from "./internal/ledger.ts"
 import type { ListedSpec } from "./internal/listed.ts"
-import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
+import { exceptedIn, isBombadilSpec, listedFiles, readListed } from "./internal/listed.ts"
 
 /**
  * The laws the sweep reads. After a law’s ledger is deleted, only the exceptions in its specification apply.
+ *
+ * @category constants
  */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
@@ -56,9 +59,9 @@ export const sweptSpecs: ReadonlyArray<ListedSpec> = [
 ]
 
 /**
- * What the sweep's tools find.
+ * What the sweep's tools find
  *
- * @category schemas
+ * @category models
  */
 export const SweepFinding = S.TaggedUnion({
   Place: {
@@ -91,21 +94,35 @@ export const SweepFinding = S.TaggedUnion({
   Done: {
     said: S.String.pipe(S.annotateKey({ description: "What the tool did, in words" }))
   }
-}).pipe($I.annotate("SweepFinding", { description: "What the sweep's tools find" }))
+}).pipe(
+  $I.annotate("SweepFinding", { description: "What the sweep's tools find" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    sweepSentence: schema.match({
+      Place: ({ check, place }) => out(`${place}  ${check}`),
+      Lowered: ({ file, from, ledger, to }) => out(`lowered ${ledger}  ${file}  ${from} -> ${to}`),
+      Rose: ({ file, held, ledger, now }) =>
+        err(`${ledger}  ${file}  rose from ${held} to ${now}: the law refuses it; write what its lines say instead`),
+      Unlisted: ({ why }) => err(why),
+      Broke: ({ check, file, held, instead, lines, now }) =>
+        err(`${file}  ${check}: ${now} places where ${held} are allowed, at lines ${lines}; write ${instead}`),
+      Done: ({ said }) => out(said)
+    })
+  }))
+)
 
-/**
- * The decoded value of `SweepFinding`.
- *
- * @category models
- */
 export type SweepFinding = typeof SweepFinding.Type
 
-/**
- * The encoded value of `SweepFinding`, written out.
- *
- * @category models
- */
 export declare namespace SweepFinding {
+  /**
+   * The encoded form accepted by the `SweepFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Place"; readonly check: string; readonly place: string }
     | {
@@ -134,22 +151,6 @@ export declare namespace SweepFinding {
       }
     | { readonly _tag: "Done"; readonly said: string }
 }
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const sweepSentence: (finding: SweepFinding) => Line = SweepFinding.match({
-  Place: ({ check, place }) => out(`${place}  ${check}`),
-  Lowered: ({ file, from, ledger, to }) => out(`lowered ${ledger}  ${file}  ${from} -> ${to}`),
-  Rose: ({ file, held, ledger, now }) =>
-    err(`${ledger}  ${file}  rose from ${held} to ${now}: the law refuses it; write what its lines say instead`),
-  Unlisted: ({ why }) => err(why),
-  Broke: ({ check, file, held, instead, lines, now }) =>
-    err(`${file}  ${check}: ${now} places where ${held} are allowed, at lines ${lines}; write ${instead}`),
-  Done: ({ said }) => out(said)
-})
 
 /** A file and the lines in it that break a law's rule. */
 interface FileLines {
@@ -180,7 +181,7 @@ const linesOf = Effect.fnUntraced(function* (
 /**
  * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file excepted or not.
  *
- * @category rules
+ * @category programs
  */
 export const sweepPlaces = Effect.fn("Sweep.places")(function* (
   path: string
@@ -203,17 +204,15 @@ export const sweepPlaces = Effect.fn("Sweep.places")(function* (
 })
 
 /**
- * `laws lower`: each swept ledger lowered to what the tree holds, never raised; a file that rose is named, not written.
+ * Each ledger of `specs` lowered to what the tree holds, never raised; a file that rose is named, not written.
  *
- * @category rules
+ * @category programs
  */
-export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Return<
-  ReadonlyArray<SweepFinding>,
-  RepoError,
-  Repo
-> {
+export const ledgersLowered = Effect.fn("Sweep.ledgersLowered")(function* (
+  specs: ReadonlyArray<ListedSpec>
+): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
   const each = yield* Effect.forEach(
-    sweptSpecs,
+    specs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
       if (O.isNone(spec.ledger)) return []
       const path = spec.ledger.value
@@ -221,11 +220,12 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const read = yield* linesOf(spec)
       if (Result.isFailure(read)) return [SweepFinding.cases.Unlisted.make({ why: read.failure })]
-      const now = R.fromEntries(
-        A.map(read.success, ({ file, found }): [string, number] => [file, A.length(found) - exceptedIn(spec)(file)])
-      )
+      const now = R.fromIterableWith(read.success, ({ file, found }): [string, number] => [
+        file,
+        A.length(found) - exceptedIn(spec)(file)
+      ])
       const rose = A.flatMap(R.toEntries(now), ([file, count]) => {
-        const held = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
+        const held = O.getOrElse(R.get(ledger.success, file), () => 0)
         return count > held ? [SweepFinding.cases.Rose.make({ ledger: path, file, held, now: count })] : []
       })
       const kept = A.flatMap(R.toEntries(ledger.success), ([file, held]) =>
@@ -250,19 +250,24 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   return [
     ...found,
     SweepFinding.cases.Done.make({
-      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger)))} ledgers`
+      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(specs, (spec) => O.isSome(spec.ledger)))} ledgers`
     })
   ]
 })
 
-const isCode = S.is(CodeFile)
+/**
+ * `laws lower`: each swept ledger lowered to what the tree holds, never raised.
+ *
+ * @category programs
+ */
+export const sweepLower: Effect.Effect<ReadonlyArray<SweepFinding>, RepoError, Repo> = ledgersLowered(sweptSpecs)
 
 /**
  * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
  * in a swept law,
  * with its lines, so an edit is answered while it is fresh. A file at or under its number says nothing.
  *
- * @category rules
+ * @category programs
  */
 export const sweepFiles = Effect.fn("Sweep.files")(function* (
   files: ReadonlyArray<string>
@@ -271,7 +276,7 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
   const hashed = yield* hashedKitFiles()
   const asked = A.filter(
     A.map(files, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root)),
-    (file) => isCode(file) && !A.contains(hashed, file)
+    (file) => CodeFile.is(file) && !isBombadilSpec(file) && !A.contains(hashed, file)
   )
   const read = yield* Effect.forEach(
     asked,
@@ -287,7 +292,7 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
       const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
       return A.flatMap(readable, ({ file, source }) => {
         const found = foundIn(readListed({ file, source }, spec.offsets))
-        const listed = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
+        const listed = O.getOrElse(R.get(ledger.success, file), () => 0)
         const held = listed + exceptedIn(spec)(file)
         return A.length(found) > held
           ? [

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:153d9accbac62659b22df3e5ca49cecf9fe8122e40a94d64e03836fe08044c32",
+  "review_key": "similar-code:review:v1:b599137235e6aa1bc1869a4834593fd6b4785c390077d1704dfc63842dd64f4c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The usage fixture derives names from member and organization IDs. The review fixture uses the supplied display name and a fixed starting organization."
+}

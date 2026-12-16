@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3835a247d5825495633c6070a37f1ea9a88963ea28254485f2513c37af01b974",
+  "review_key": "similar-code:review:v1:43628cdeaeeeffb32a6802199541f4ad8ed063a6b833ed822c641ca96b4237fd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIcon and MenuShortcut are two parts of menu.tsx: MenuItemIcon renders <MenuItemIconPart> with \"flex shrink-0 items-center justify-center\"; MenuShortcut renders <MenuShortcutPart> with \"ml-auto text-xs tracking-widest text-muted-foreground\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

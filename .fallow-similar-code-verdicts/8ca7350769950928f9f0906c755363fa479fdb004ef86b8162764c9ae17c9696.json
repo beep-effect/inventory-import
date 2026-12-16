@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8ca7350769950928f9f0906c755363fa479fdb004ef86b8162764c9ae17c9696",
+  "review_key": "similar-code:review:v1:da6178ae199b16e15fe9d47a69ca9d11ec8ebcd71efea60b19ec7c5f26c9a9fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "helpTreeOf builds the tree of commands; commandHelp builds one command's help. Caller and callee."
+}

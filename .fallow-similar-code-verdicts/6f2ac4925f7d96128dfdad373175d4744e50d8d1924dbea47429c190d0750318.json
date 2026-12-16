@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f2ac4925f7d96128dfdad373175d4744e50d8d1924dbea47429c190d0750318",
+  "review_key": "similar-code:review:v1:7f1947ba9caaa8eb90deb67b054da4277915cf49d08305d15277a450731bf5f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectItemIndicator (select.tsx) renders <SelectItemIndicatorPart> with \"absolute right-2 flex size-3.5 items-center justify-center\"; MenuItemIndicator (menu.tsx) renders <MenuItemIndicatorPart> with \"flex items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

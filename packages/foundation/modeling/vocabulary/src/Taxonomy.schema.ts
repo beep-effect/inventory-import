@@ -14,18 +14,37 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "./internal/identity.ts"
 
-/** The vocabulary category used in the tree and term details. */
+/**
+ * The vocabulary category used in the tree and term details.
+ *
+ * **Details**
+ *
+ * The decoded kind.
+ *
+ * @category models
+ */
 export const TermKind = LiteralKit(["Class", "ObjectProperty", "DatatypeProperty", "Scheme", "Concept"]).pipe(
   $I.annotate("TermKind", { description: "The vocabulary category used in the tree and term details." })
 )
-/** The decoded kind. */
 export type TermKind = typeof TermKind.Type
 export declare namespace TermKind {
-  /** The kind in the static index. */
+  /**
+   * The kind in the static index.
+   *
+   * @category models
+   */
   export type Encoded = "Class" | "ObjectProperty" | "DatatypeProperty" | "Scheme" | "Concept"
 }
 
-/** The directed predicate of an asserted vocabulary statement. */
+/**
+ * The directed predicate of an asserted vocabulary statement.
+ *
+ * **Details**
+ *
+ * The decoded kind.
+ *
+ * @category models
+ */
 export const RelationKind = LiteralKit([
   "Parent",
   "Domain",
@@ -36,10 +55,13 @@ export const RelationKind = LiteralKit([
   "SubPropertyOf",
   "Datatype"
 ]).pipe($I.annotate("RelationKind", { description: "The directed predicate of an asserted vocabulary statement." }))
-/** The decoded kind. */
 export type RelationKind = typeof RelationKind.Type
 export declare namespace RelationKind {
-  /** The kind in the static index. */
+  /**
+   * The kind in the static index.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Parent"
     | "Domain"
@@ -55,7 +77,11 @@ const target = S.NonEmptyString.pipe(
   S.annotateKey({ description: "The target term identifier or qualified datatype." })
 )
 
-/** A directed statement from the current term to another identifier. */
+/**
+ * A directed statement from the current term to another identifier.
+ *
+ * @category models
+ */
 export const Relation = RelationKind.toTaggedUnion("kind")({
   Parent: { target },
   Domain: { target },
@@ -68,7 +94,11 @@ export const Relation = RelationKind.toTaggedUnion("kind")({
 }).pipe($I.annotate("Relation", { description: "A directed statement from the current term to another identifier." }))
 export type Relation = typeof Relation.Type
 export declare namespace Relation {
-  /** Relation in the generated index. */
+  /**
+   * Relation in the generated index.
+   *
+   * @category models
+   */
   export type Encoded<K extends RelationKind = RelationKind> = {
     readonly [P in K]: { readonly kind: P; readonly target: string }
   }[K]
@@ -96,13 +126,14 @@ const propertyStatements = S.makeFilter(
     const kinds = A.map(term.relations, (relation) => relation.kind)
     return (
       A.dedupe(kinds).length === kinds.length &&
-      A.filter(kinds, (kind) => kind === "Range" || kind === "ValueScheme" || kind === "Datatype").length === 1
+      A.filter(kinds, (kind) => kind === "Range" || kind === "ValueScheme" || kind === "Datatype").length ===
+        (term.id === "inv:reportedIn" ? 0 : 1)
     )
   },
   {
     title: "Property statements",
     description:
-      "A local property has one range and at most one domain and superproperty. External properties have no outgoing statements."
+      "A local property has one range (reportedIn deliberately leaves its target untyped) and at most one domain and superproperty. External properties have no outgoing statements."
   }
 )
 
@@ -120,7 +151,11 @@ const termCase = <K extends TermKind, T extends S.Top>({
     relations: relations.annotateKey({ description: "The outgoing statements in the public projection." })
   })
 
-/** A public vocabulary term whose kind determines its outgoing statements. */
+/**
+ * A public vocabulary term whose kind determines its outgoing statements.
+ *
+ * @category models
+ */
 export const Term = S.Union([
   termCase({ kind: "Class", relations: S.Array(edge.Parent) }),
   termCase({
@@ -150,7 +185,10 @@ export const Term = S.Union([
       namespace: (term: Cases): string => A.headNonEmpty(Str.split(term.id, ":")),
       isLocal: (term: Cases): boolean => Str.startsWith(term.id, "inv:")
     }
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type Term = typeof Term.Type
 export declare namespace Term {
@@ -185,11 +223,19 @@ export declare namespace Term {
       | readonly [Relation.Encoded<"InScheme">, Relation.Encoded<"InstanceOf">]
       | readonly [Relation.Encoded<"InstanceOf">, Relation.Encoded<"InScheme">]
   }
-  /** Term in the generated index. */
+  /**
+   * Term in the generated index.
+   *
+   * @category models
+   */
   export type Encoded = Class | ObjectProperty | DatatypeProperty | Scheme | Concept
 }
 
-/** A public read-only snapshot of the ERP vocabulary. */
+/**
+ * A public read-only snapshot of the ERP vocabulary.
+ *
+ * @category models
+ */
 export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.pipe(S.annotateKey({ description: "The version of the canonical vocabulary." })),
@@ -197,9 +243,21 @@ export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol
       S.annotateKey({ description: "The vocabulary terms available in this build." })
     )
   }).pipe($I.annotate("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Taxonomy)
+  static readonly FromJson = S.fromJsonString(Taxonomy).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 export declare namespace Taxonomy {
-  /** Taxonomy in the generated index. */
+  /**
+   * Taxonomy in the generated index.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly terms: ReadonlyArray<Term.Encoded>

@@ -27,7 +27,10 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 const scopesOf = ({ actor, organizations }: SessionView): ReadonlyArray<ProgressScope> =>
   A.dedupeWith(
     [
-      ...A.map(A.fromOption(actor), ({ id, organizationId }) => ({ memberId: id, organizationId, screen: "" })),
+      ...actor.pipe(
+        A.fromOption,
+        A.map(({ id, organizationId }) => ({ memberId: id, organizationId, screen: "" }))
+      ),
       ...A.filterMap(
         organizations,
         Filter.fromPredicateOption(({ id, memberId }) =>
@@ -92,21 +95,19 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
     0,
     (total, key) =>
       total +
-      O.match(
-        O.filter(screenParts(key), ([kind, , entry]) => kind === "import" && entry === "waiting"),
-        {
+      screenParts(key).pipe(
+        O.filter(([kind, , entry]) => kind === "import" && entry === "waiting"),
+        O.match({
           onNone: () => 0,
           onSome: () =>
-            O.match(
-              toWaiting(
-                HashSet.has(live, key) ? registry.get(waitingAtOf(key)) : storedFromText(sharedStorage.read(key))
-              ),
-              {
+            (HashSet.has(live, key) ? registry.get(waitingAtOf(key)) : storedFromText(sharedStorage.read(key))).pipe(
+              toWaiting,
+              O.match({
                 onNone: () => 0,
                 onSome: ({ rows }) => R.size(rows)
-              }
+              })
             )
-        }
+        })
       )
   )
   return { files, decisions: A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting }

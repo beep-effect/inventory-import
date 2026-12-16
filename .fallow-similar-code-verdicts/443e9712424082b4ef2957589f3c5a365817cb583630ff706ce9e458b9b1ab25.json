@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:443e9712424082b4ef2957589f3c5a365817cb583630ff706ce9e458b9b1ab25",
+  "review_key": "similar-code:review:v1:140ffc8486fb4a9cbbd4c4f2dafbcb8a42637c1578eb380d6d94048e3957bfd3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "brokenAt finds the first law that made a pass unreadable and keeps its predecessors; settled runs passes and calls brokenAt on parse failure."
+}

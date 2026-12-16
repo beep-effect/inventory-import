@@ -1,9 +1,12 @@
 /**
  * The atoms rule's two exceptions, each an `overrides` entry of one package's `.oxlintrc.json` instead of a comment on
- * the line it lets through (reference-grade, step 7; decision "the form reads TanStack's store by an override",
- * 2026-12-01). An override restates the rule's whole list, since oxlint replaces a rule's options rather than merging
+ * the line it lets through. An override restates the rule's whole list, since oxlint replaces a rule's options rather than merging
  * them, so the restated list could drift from the rule's and let an import through by accident. This holds each one
  * equal to `.oxlintrc.atoms.jsonc`'s list but for its one exception, and holds the exception to be there to lift.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-form-reads-tanstacks-store-by-an-override
  *
  * @packageDocumentation
  */
@@ -34,9 +37,12 @@ const RestrictedImports = S.Tuple([
   })
 ])
 
-/** The atoms rule's profile: its one rule, the rest of the file ignored. */
+/** The shared rules and local plugin that package lint must load. */
 class AtomsProfile extends S.Opaque<AtomsProfile, { readonly brand: unique symbol }>()(
-  S.Struct({ rules: S.Struct({ "no-restricted-imports": RestrictedImports }) })
+  S.Struct({
+    jsPlugins: S.Array(S.String),
+    rules: S.Struct({ "no-restricted-imports": RestrictedImports, "beep/no-manual-atom-wait": S.String })
+  })
 ) {}
 
 /** A package's profile: its overrides, each restating the rule for some of its files. */
@@ -55,23 +61,33 @@ const textOf = Effect.fnUntraced(function* (file: string): Effect.fn.Return<stri
 })
 
 /** The atoms rule's own options. */
-const atomsOptions = textOf(atomsProfileSource).pipe(
-  Effect.flatMap((text) => decodeJsonc(AtomsProfile)(atomsProfileSource, text)),
-  Effect.map((profile) => profile.rules["no-restricted-imports"])
+const profileOfAtoms = textOf(atomsProfileSource).pipe(
+  Effect.flatMap((text) => decodeJsonc(AtomsProfile)(atomsProfileSource, text))
 )
+const atomsOptions = profileOfAtoms.pipe(Effect.map((profile) => profile.rules["no-restricted-imports"]))
 
 /** The files and options of a package's override. */
 const overrideOf = (file: string) =>
-  Effect.map(
-    Effect.flatMap(textOf(file), (text) => decodeJsonc(PackageProfile)(file, text)),
-    (profile) =>
+  textOf(file).pipe(
+    Effect.flatMap((text) => decodeJsonc(PackageProfile)(file, text)),
+    Effect.map((profile) =>
       A.map(profile.overrides, (override) => ({
         files: override.files,
         options: override.rules["no-restricted-imports"]
       }))
+    )
   )
 
-layer(here)("the atoms rule's two exceptions", (it) => {
+layer(here)("the shared atom lint profile", (it) => {
+  it.effect(
+    "loads the registry wait plugin and blocks handwritten waits in quiet package lint",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const profile = yield* profileOfAtoms
+      expect(profile.jsPlugins).toContain("./packages/tooling/tool/cli/src/commands/Laws/internal/atomWaits.ts")
+      expect(profile.rules["beep/no-manual-atom-wait"]).toBe("error")
+    })
+  )
+
   it.effect(
     "the form's override is the atoms list for Form.component.tsx alone, without its @tanstack/react-form entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {

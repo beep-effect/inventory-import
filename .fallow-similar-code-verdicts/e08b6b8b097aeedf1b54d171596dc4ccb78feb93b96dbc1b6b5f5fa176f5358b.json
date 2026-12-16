@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e08b6b8b097aeedf1b54d171596dc4ccb78feb93b96dbc1b6b5f5fa176f5358b",
+  "review_key": "similar-code:review:v1:b5f4de3c7b5dfb776454d9609be39dc1d580e1a705557939c42ad80021ea768a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode declaredBy names what a statement declares, adding default for a default export. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Names against nodes."
+}

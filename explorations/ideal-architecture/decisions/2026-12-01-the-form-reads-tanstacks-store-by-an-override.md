@@ -3,6 +3,8 @@ type: Decision
 title: "The form reads TanStack's store by an override in its own lint config, not a comment"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/tooling/tool/cli/test/LintOverrides.test.ts
 ---
 
 Step 7 of [reference-grade](../../../goals/reference-grade/PLAN.md) removes every comment of ours that turns a check

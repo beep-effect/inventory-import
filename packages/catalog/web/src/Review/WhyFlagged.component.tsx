@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -39,9 +40,18 @@ const kindLabel =
       { onNone: () => id, onSome: (kind) => reviewKindLabel(words)(kind.id) }
     )
 
+/**
+ * The review rows and decisions used to explain why an item was flagged.
+ *
+ * @category models
+ */
 export type WhyFlaggedProps = { readonly rows: ReadonlyArray<ReviewRow>; readonly current: Review }
 
-/** Every reason of each flagged row on screen, the rows named, counted by kind first. */
+/**
+ * The still-open reasons of the flagged rows on screen, listed for a capped number of rows, the rows named, counted by kind first.
+ *
+ * @category constructors
+ */
 export function WhyFlagged(props: WhyFlaggedProps) {
   const words = useAtomValue(readerWording)
   const formatters = useAtomValue(readerFormatters)
@@ -64,7 +74,7 @@ export function WhyFlagged(props: WhyFlaggedProps) {
                   O.exists(problem.field, (field) => reviewed.values[field] === proposal.to)
               )
           )
-          return A.isReadonlyArrayEmpty(open) ? O.none() : O.some({ ...reviewed, problems: open })
+          return A.isReadonlyArrayEmpty(open) ? O.none() : O.some(Struct.assign(reviewed, { problems: open }))
         }
       )
     )

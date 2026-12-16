@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e7bbe8e703f604b7a9fc5d9bb12c6b737e287ff11831ff1b342d992da1d7b0e",
+  "review_key": "similar-code:review:v1:bcf6a29b0313f736947e7e346a28b436e02cdc6724bda55255cbd290c8d34dc3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "choiceFindings gathers decision metadata findings; mismatchedOf checks whether who chose agrees with the recorded asking method."
+}

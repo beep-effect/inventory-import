@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:56fa6a27e886fc96d3f7060f90f127b0de4a6d31011a9c33f84787480c742867",
+  "review_key": "similar-code:review:v1:ff37eaa26a5e4a615a1e18b79f0e3d5204a36e766d002981dd2f05ae6515480e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogContent (alert-dialog.tsx) renders `alert-dialog-content` as <AlertDialogPortal> with \"group/alert-dialog-content fixed top-[50%] left-[50%]\"; DialogContent (dialog.tsx) renders `dialog-portal` as <DialogPortal> with \"fixed top-[50%] left-[50%] z-50\". The same Content part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

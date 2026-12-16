@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
@@ -34,14 +35,15 @@ import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.comma
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { storageInBackground } from "../internal/storageInBackground.ts"
+import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
-import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
+import type { ItemNotFound } from "./Item.rejection.ts"
+import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
@@ -145,7 +147,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       })
       // The SKU's key of an item the import reached: its instance read as the organization's id and the key.
       const skuOf = (item: string): Effect.Effect<string> =>
-        S.decodeUnknownEffect(ItemInstanceId)(item).pipe(
+        ItemInstanceId.decodeUnknownEffect(item).pipe(
           Effect.map(([, , sku]) => sku),
           Effect.catchTag("SchemaError", () =>
             Effect.die(Invariant.make({ message: "An item the import reached has no organization's id and SKU's key" }))
@@ -154,7 +156,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
 
       // The version the create gave an item the import created: `CreateVersion`, as `CreateItems` wrote it.
       const versionOf = (row: ItemRow): Effect.Effect<string> =>
-        S.encodeUnknownEffect(CreateVersion)({ confirm: row.confirm, row: row.row, part: row.part }).pipe(
+        CreateVersion.encodeUnknownEffect({ confirm: row.confirm, row: row.row, part: row.part }).pipe(
           Effect.catchTag("SchemaError", () =>
             Effect.die(Invariant.make({ message: "An item the import created has no confirm, row and part" }))
           )
@@ -182,7 +184,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         const staged = yield* Effect.forEach(
           confirms,
           (confirm) =>
-            O.match(S.decodeOption(ConfirmId)(confirm), {
+            O.match(ConfirmId.decodeOption(confirm), {
               onNone: () => Effect.succeed([confirm, O.none<StagedConfirmPlan>()] as const),
               onSome: (commandId) =>
                 plans.get({ organizationId, commandId }).pipe(Effect.map((plan) => [confirm, plan] as const))
@@ -190,7 +192,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: 1 }
         )
         const planOf = HashMap.fromIterable(staged)
-        const stagedOf = (confirm: string): O.Option<StagedConfirmPlan> => O.flatten(HashMap.get(planOf, confirm))
+        const stagedOf = (confirm: string): O.Option<StagedConfirmPlan> => planOf.pipe(HashMap.get(confirm), O.flatten)
         const restores = yield* Effect.forEach(
           A.reverse(
             A.filter(reached.replaced, (copy) =>
@@ -246,13 +248,29 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         | Effect.Error<ReturnType<typeof items.send<RestoreItem.Command>>>
       type Receipt = Parameters<typeof itemRows.caughtUp>[0]
       type Sent = { readonly walked: Walked; readonly receipt: O.Option<Receipt> }
+      // What a step's item answered: `walked` when it did the step, else kept for `kept`'s reason; an item that is not
+      // stored keeps it too.
+      const answered = <R extends Receipt>(step: {
+        readonly sending: Effect.Effect<R, WalkError, CurrentActor>
+        readonly did: (receipt: R) => boolean
+        readonly walked: Walked
+        readonly kept: ItemKept
+      }): Effect.Effect<Sent, Exclude<WalkError, ItemNotFound>, CurrentActor> =>
+        step.sending.pipe(
+          Effect.asSome,
+          Effect.catchTag("ItemNotFound", () => Effect.succeedNone),
+          Effect.map((receipt) => ({
+            walked: O.exists(receipt, step.did) ? step.walked : Walked.cases.Kept.make({ detail: step.kept }),
+            receipt
+          }))
+        )
       // One step sent to its item; the wait for its stored row is the piece's, once every step of it is sent.
       const send = Effect.fn("TakeBackItems.sendStep")(
         function* (step: Step): Effect.fn.Return<Sent, WalkError, CurrentActor> {
           const commandId = `takeback:${importId}:${change}:${step.item}:${step.after}`
           if (Step.guards.Restore(step)) {
-            const answered = yield* items
-              .send(
+            return yield* answered({
+              sending: items.send(
                 RestoreItem.Command.make({
                   organizationId,
                   sku: step.sku,
@@ -262,32 +280,23 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
                   importId
                 }),
                 { commandId }
-              )
-              .pipe(
-                Effect.asSome,
-                Effect.catchTag("ItemNotFound", () => Effect.succeedNone)
-              )
-            return {
-              walked: O.exists(answered, (receipt) => RestoreItem.Outcome.is.Restored(receipt.reply.outcome))
-                ? Walked.cases.Restored.make({})
-                : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "ReplacedChangedSince" }) }),
-              receipt: answered
-            }
-          }
-          const answered = yield* items
-            .send(RemoveItem.Command.make({ organizationId, sku: step.sku, after: step.after, importId }), {
-              commandId
+              ),
+              did: (receipt) => RestoreItem.Outcome.is.Restored(receipt.reply.outcome),
+              walked: Walked.cases.Restored.make({}),
+              kept: ItemKept.make({ row: step.row, why: "ReplacedChangedSince" })
             })
-            .pipe(
-              Effect.asSome,
-              Effect.catchTag("ItemNotFound", () => Effect.succeedNone)
-            )
-          return {
-            walked: O.exists(answered, (receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome))
-              ? Walked.cases.Removed.make({})
-              : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "CreatedChangedSince" }) }),
-            receipt: answered
           }
+          return yield* answered({
+            sending: items.send(
+              RemoveItem.Command.make({ organizationId, sku: step.sku, after: step.after, importId }),
+              {
+                commandId
+              }
+            ),
+            did: (receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome),
+            walked: Walked.cases.Removed.make({}),
+            kept: ItemKept.make({ row: step.row, why: "CreatedChangedSince" })
+          })
         },
         stepDefect({ step: "TakeBackItems.sendStep", why: "the Item refused a step of the recorded walk" }),
         Effect.provideService(CurrentActor, actor)
@@ -299,7 +308,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       // is kept in the walk's order.
       const walkPiece = Effect.fn("TakeBackItems.walkPiece")(function* (
         piece: ReadonlyArray<Step>
-      ): Effect.fn.Return<ReadonlyArray<Walked>> {
+      ): Effect.fn.Return<ReadonlyArray<Walked>, Domain.ConsistencyTimeout> {
         const byItem = A.groupBy(
           A.map(piece, (step, place) => [place, step] as const),
           ([, step]) => step.item
@@ -313,24 +322,30 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(byItemSent)
-        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
-          concurrency: sendsAtOnce,
-          discard: true
-        }).pipe(
-          stepDefect({ step: "TakeBackItems.walkPiece", why: "ItemRows had not written the piece's rows in time" })
-        )
+        yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 
-      const toWalk = yield* Activity.make({
+      // The read and each piece are tried again on `stepSchedule` when the store was not reached or `ItemRows` had not
+      // written a piece's rows in its patience: a piece's sends carry their command ids, so a second try sends nothing
+      // twice and waits again.
+      const toWalk = yield* retriedStep({
         name: "TakeBackItems.read",
         success: steps,
-        execute: read().pipe(storageInBackground)
+        execute: read(),
+        why: "the take-back's items could not be read",
+        schedule: stepSchedule
       })
       const pieces = yield* Effect.forEach(
         A.chunksOf(toWalk, pieceSize),
         (piece, index) =>
-          Activity.make({ name: `TakeBackItems.items/${index}`, success: pieceResult, execute: walkPiece(piece) }),
+          retriedStep({
+            name: `TakeBackItems.items/${index}`,
+            success: pieceResult,
+            execute: walkPiece(piece),
+            why: "ItemRows had not written the piece's rows in time",
+            schedule: stepSchedule
+          }),
         { concurrency: 1 }
       )
       const walked = A.flatten(pieces)
@@ -343,8 +358,9 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         keptRows: kept
       })
       // BRIDGE (host-18, catalog-22): the take-back's counts are D1's (the endpoint sent what D1 keeps), the walk's are
-      // the model's. An edit made on the Items page reaches only D1 until `EditItem` (catalog-31, move 4), so the two
-      // can differ: D1's take-back stands and the difference is logged, once, in this last step.
+      // the model's. An edit made on the Items page is written to D1 first and sent to the model after (`EditItem`),
+      // and an item stored before the model held items is edited in D1 only, so the two can differ: D1's take-back
+      // stands and the difference is logged, once, in this last step.
       const disagreed = Effect.fn("TakeBackItems.disagreed")(function* (): Effect.fn.Return<void> {
         const state = yield* imports.get(Import.ref(importId))
         if (
@@ -366,7 +382,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         name: "TakeBackItems.finished",
         execute: disagreed().pipe(
           Effect.andThen(
-            imports.send(MarkItemsTakenBack.Command.make({ importId, takeBack: change, ...done }), {
+            imports.send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {
               commandId: `items-taken-back/${importId}/${change}`
             })
           ),

@@ -18,8 +18,8 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ItemNotFound } from "../Item.rejection.ts"
-import * as ItemState from "../Item.state.ts"
+import { ItemNotFound, openStoredItem } from "../Item.rejection.ts"
+import type * as ItemState from "../Item.state.ts"
 import { ConfirmKey, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemReplaced from "../events/ItemReplaced.event.ts"
 
@@ -104,7 +104,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", expect: "v1", fields: '{"sku":"BOLT","name":"Steel bolt"}', version: "v2", confirm: "plan-2" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.wasVersion // => "v1"
    * after[0]?.version // => "v2"
@@ -131,7 +131,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", expect: "v1", fields: '{"sku":"BOLT","name":"Steel bolt"}', version: "v2", confirm: "plan-2" })
-   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.wasVersion // => "v1"
    * after[0]?.version // => "v2"
@@ -147,20 +147,16 @@ export const decide: {
     s: ItemState.State,
     cmd: Command
   ): Effect.fn.Return<ReadonlyArray<ItemReplaced.Event>, NotPermitted | ItemNotFound | ChangedSince, CurrentActor> {
-    const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})
-    if (!ItemState.guards.Stored(s)) return yield* ItemNotFound.make({})
-    if (actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})
-    if (s.version !== cmd.expect) return yield* ChangedSince.make({ version: s.version })
+    const { actor, item } = yield* openStoredItem({ state: s, organizationId: cmd.organizationId })
+    if (item.version !== cmd.expect) return yield* ChangedSince.make({ version: item.version })
     return [
       ItemReplaced.Event.make({
         importId: cmd.importId,
         confirm: cmd.confirm,
         fields: cmd.fields,
         version: cmd.version,
-        was: s.fields,
-        wasVersion: s.version,
+        was: item.fields,
+        wasVersion: item.version,
         by: actor.memberId
       })
     ]

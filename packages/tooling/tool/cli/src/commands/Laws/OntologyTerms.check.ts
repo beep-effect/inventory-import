@@ -4,9 +4,11 @@
  * the types; none of them sees that a typed helper was bypassed, that a mark sits where no gate looks, or that a
  * module a browser loads imports the vocabulary.
  *
+ * **Details**
+ *
  * The rules, each named by its number in the report:
  *
- * - 1: an export on the enrolment list (`packages/ontology/enrolment.json`) whose declaration carries no helper call,
+ * - 1: an export on the enrolment list (the ontology package's `enrolment.json`) whose declaration carries no helper call,
  *   in its own text or in a constant of the same file it reads by name. A `collection` entry is exempt.
  * - 1b: in a file under a workspace's `src`, a helper call that is in neither: a mark no gate checks.
  * - 3: in a file under a workspace's `src`, a helper whose argument is not the literal form its position takes, or a
@@ -18,7 +20,7 @@
  *   (`Pointer.ts` of the helpers' package), that package's tests, and each folder of the vendored kit, which
  *   has a `term` annotation of its own. The rest of the helpers' package is read.
  * - 7: a value import, a value re-export or a dynamic import that resolves to the vocabulary module, from any file
- *   outside `packages/ontology`. A specifier is resolved, not matched: a relative path, a package's `exports`, a
+ *   outside the ontology package. A specifier is resolved, not matched: a relative path, a package's `exports`, a
  *   tsconfig `paths` alias and a `package.json` `imports` alias each lead to a file, and the rule is on that file.
  *   Only a whole-statement `import type` or `export type` passes: `import { type X }` still loads the module.
  *
@@ -44,20 +46,24 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
+import { unlistedCase } from "./internal/listed.ts"
 import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
-/** The one file that holds the vocabulary's value, and the one folder that may import it. */
+/**
+ * The one file that holds the vocabulary's value, and the one folder that may import it.
+ *
+ * @category constants
+ */
 export const vocabularyModule = "packages/kernel/src/Terms.vocab.ts"
 const ontologyPackage = "packages/ontology/"
 /**
@@ -93,12 +99,11 @@ const forbiddenTexts: ReadonlyArray<readonly [string, string]> = A.flatMap(
     ])
 )
 
-/** What is not read: the agents' skills and the scratchpad, as for the other source laws, and the law itself. */
+/** What is not read: the agents' skills and the law itself. */
 const ownFiles = PathFilter.select(
   [
     "**",
     "!.agents/**",
-    `!${scratchpadFolder}/**`,
     "!packages/tooling/tool/cli/src/commands/Laws/OntologyTerms*",
     "!packages/tooling/tool/cli/test/OntologyTerms*"
   ],
@@ -107,6 +112,13 @@ const ownFiles = PathFilter.select(
 const isCode = (file: string): boolean => O.isSome(Str.match(/\.(?:tsx?|mjs)$/)(file))
 /** A file under a workspace's `src`: where the marks on records live. */
 const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:apps|packages)\/(?:[^/]+\/)*src\//)(file))
+
+/** Whether a workspace file is one that may make no helper of its own: any but the helpers' module and package. */
+const makesNoHelpers = (file: string): boolean =>
+  isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
+
+/** Whether a file may load the vocabulary's value: the ontology package's own, and the vocabulary itself. */
+const loadsVocabulary = (file: string): boolean => Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
 
 /**
  * What an entry of the enrolment list enrols, as `@beep/ontology`'s pointers name it. `as` is read as any string and
@@ -146,48 +158,55 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * A rule of report 14 section 6.7 that refuses a place.
+ * A rule of report 14 section 6.7
  *
- * @category schemas
- */
-export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
-  $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" })
-)
-
-/**
- * The decoded value of `OntologyRule`.
+ * **Details**
+ *
+ * The rules a finding can name are 1, 1b, 3, 4, 5, 6 and 7; `ruleWords` gives each the number a finding line prints.
  *
  * @category models
  */
+export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
+  $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" }),
+  withStatics((schema) => ({
+    /** Each rule as report 14 section 6.7 numbers it, the way a finding line names it. */
+    ruleWords: schema.match({
+      Rule1: () => "1",
+      Rule1B: () => "1b",
+      Rule3: () => "3",
+      Rule4: () => "4",
+      Rule5: () => "5",
+      Rule6: () => "6",
+      Rule7: () => "7"
+    })
+  }))
+)
+
 export type OntologyRule = typeof OntologyRule.Type
 
-/** The encoded value of `OntologyRule`, written out. */
 export declare namespace OntologyRule {
+  /**
+   * The encoded value of `OntologyRule`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule1" | "Rule1B" | "Rule3" | "Rule4" | "Rule5" | "Rule6" | "Rule7"
 }
 
-/** Each rule as report 14 section 6.7 numbers it, the way a finding line names it. */
-const ruleWords: (rule: OntologyRule) => string = OntologyRule.match({
-  Rule1: () => "1",
-  Rule1B: () => "1b",
-  Rule3: () => "3",
-  Rule4: () => "4",
-  Rule5: () => "5",
-  Rule6: () => "6",
-  Rule7: () => "7"
-})
-
 /**
- * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.
+ * The marks and the vocabulary are used as the thread's design says, or each place they are not
  *
- * @category schemas
+ * **Details**
+ *
+ * What `laws ontology-terms` finds: nothing; a refusal and each place a rule refuses; that git could not list the
+ * files, so none was checked; and a file the law stopped in, with why.
+ *
+ * @category models
  */
 export const OntologyTermsFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   At: {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line, from 1" })),
@@ -202,39 +221,111 @@ export const OntologyTermsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("OntologyTermsFinding", {
     description: "The marks and the vocabulary are used as the thread's design says, or each place they are not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    ontologyTermsSentence: schema.match({
+      Clean: () =>
+        out(
+          "ontology-terms:check OK  every mark is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
+        ),
+      Refused: () =>
+        err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${OntologyRule.ruleWords(rule)}: ${what}`),
+      Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `OntologyTermsFinding`.
- *
- * @category models
- */
 export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
 
-/** The encoded value of `OntologyTermsFinding`, written out, and each of its cases. */
 export declare namespace OntologyTermsFinding {
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<OntologyTermsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<OntologyTermsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<OntologyTermsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `OntologyTermsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<OntologyTermsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -243,8 +334,23 @@ export declare namespace OntologyTermsFinding {
       readonly what: string
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<OntologyTermsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `OntologyTermsFinding` in its serialized form, with `file`, `line`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
@@ -252,24 +358,13 @@ export declare namespace OntologyTermsFinding {
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `OntologyTermsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const ontologyTermsSentence: (finding: OntologyTermsFinding) => Line = OntologyTermsFinding.match({
-  Clean: () =>
-    out(
-      "ontology-terms:check OK  every mark is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
-    ),
-  Refused: () => err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${ruleWords(rule)}: ${what}`),
-  Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
-})
 
 /** A refusal's line; a finding with no place sorts first. */
 const lineOf = (finding: OntologyTermsFinding): number =>
@@ -290,30 +385,25 @@ const at: {
 )
 
 /** Every string a conditional `exports` or `imports` target leads to: a string, or the leaves of an object of conditions. */
-const leaves = (target: unknown): ReadonlyArray<string> => {
-  const found: Array<string> = []
+const leafStrings = function* (target: unknown): Iterable<string> {
   const left: Array<unknown> = [target]
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
-    if (P.isString(next)) found.push(next)
+    if (P.isString(next)) yield next
     else if (A.isArray(next)) left.push(...next)
     // The `types` condition names what the type-check reads, never the file that is loaded.
     else if (P.isObject(next)) {
-      left.push(
-        ...A.map(
-          A.filter(R.toEntries(next), ([condition]) => condition !== "types"),
-          ([, leaf]) => leaf
-        )
-      )
+      left.push(...R.values(R.filter(next, (_, condition) => condition !== "types")))
     }
   }
-  return found
 }
+
+const leaves = (target: unknown): ReadonlyArray<string> => A.fromIterable(leafStrings(target))
 
 /** The targets a map of patterns gives a name: an exact key, or a key with one `*` that the name fills. */
 const targetsOf: {
-  (name: string): (map: Readonly<Record<string, ReadonlyArray<string>>>) => ReadonlyArray<string>
-  (map: Readonly<Record<string, ReadonlyArray<string>>>, name: string): ReadonlyArray<string>
-} = dual(2, (map: Readonly<Record<string, ReadonlyArray<string>>>, name: string): ReadonlyArray<string> =>
+  (name: string): (map: R.ReadonlyRecord<string, ReadonlyArray<string>>) => ReadonlyArray<string>
+  (map: R.ReadonlyRecord<string, ReadonlyArray<string>>, name: string): ReadonlyArray<string>
+} = dual(2, (map: R.ReadonlyRecord<string, ReadonlyArray<string>>, name: string): ReadonlyArray<string> =>
   A.flatMap(R.toEntries(map), ([pattern, targets]) => {
     if (pattern === name) return targets
     const star = Str.indexOf("*")(pattern)
@@ -328,11 +418,11 @@ const targetsOf: {
   })
 )
 
-const asMap = (value: unknown): Readonly<Record<string, ReadonlyArray<string>>> =>
-  P.isObject(value) ? R.map(value, leaves) : {}
+const asMap = (value: unknown): R.ReadonlyRecord<string, ReadonlyArray<string>> =>
+  P.isObject(value) ? R.map(value, leaves) : R.empty<string, ReadonlyArray<string>>()
 
 const ManifestTargets = S.Record(S.String, S.Array(S.String))
-const targetMap = (project: (input: unknown) => Readonly<Record<string, ReadonlyArray<string>>>) =>
+const targetMap = (project: (input: unknown) => R.ReadonlyRecord<string, ReadonlyArray<string>>) =>
   S.Unknown.pipe(
     S.decodeTo(
       ManifestTargets,
@@ -371,7 +461,7 @@ const holds: {
 /**
  * Reads every code file git would commit, from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* (): Effect.fn.Return<
   ReadonlyArray<OntologyTermsFinding>,
@@ -408,28 +498,36 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
   const manifests = yield* Effect.forEach(
     A.filter(present, (file) => file === "package.json" || Str.endsWith("/package.json")(file)),
     (file) =>
-      Effect.map(Effect.option(Effect.flatMap(text(file), (json) => decodeJsonc(PackageJson)(file, json))), (decoded) =>
-        O.map(decoded, (manifest) => ({
-          folder: folderOf(file),
-          name: manifest.name,
-          exports: manifest.exports,
-          imports: manifest.imports
-        }))
+      text(file).pipe(
+        Effect.flatMap((json) => decodeJsonc(PackageJson)(file, json)),
+        Effect.option,
+        Effect.map((decoded) =>
+          O.map(decoded, (manifest) => ({
+            folder: folderOf(file),
+            name: manifest.name,
+            exports: manifest.exports,
+            imports: manifest.imports
+          }))
+        )
       ),
     { concurrency: 1 }
   ).pipe(Effect.map(A.getSomes))
   const readConfig = (file: string) =>
-    Effect.map(Effect.option(Effect.flatMap(text(file), (json) => decodeJsonc(TsConfig)(file, json))), (decoded) =>
-      O.map(decoded, (config) => ({
-        file,
-        // Only a configuration in the repository is followed: one a package ships has no alias of ours.
-        parents: A.map(A.filter(config.extends, Str.startsWith(".")), (parent) =>
-          fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
-        ),
-        own: O.flatMap(config.compilerOptions, ({ baseUrl, paths }) =>
-          O.map(paths, (map) => ({ base: fromRoot(folderOf(file), baseUrl), paths: map }))
-        )
-      }))
+    text(file).pipe(
+      Effect.flatMap((json) => decodeJsonc(TsConfig)(file, json)),
+      Effect.option,
+      Effect.map((decoded) =>
+        O.map(decoded, (config) => ({
+          file,
+          // Only a configuration in the repository is followed: one a package ships has no alias of ours.
+          parents: A.map(A.filter(config.extends, Str.startsWith(".")), (parent) =>
+            fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
+          ),
+          own: O.flatMap(config.compilerOptions, ({ baseUrl, paths }) =>
+            O.map(paths, (map) => ({ base: fromRoot(folderOf(file), baseUrl), paths: map }))
+          )
+        }))
+      )
     )
   const readConfigs = (files: ReadonlyArray<string>) =>
     Effect.map(Effect.forEach(files, readConfig, { concurrency: 1 }), A.getSomes)
@@ -455,17 +553,17 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
       seen: ReadonlyArray<string>
     ): (
       file: string
-    ) => ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }>
+    ) => ReadonlyArray<{ readonly base: string; readonly paths: R.ReadonlyRecord<string, ReadonlyArray<string>> }>
     (
       file: string,
       seen: ReadonlyArray<string>
-    ): ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }>
+    ): ReadonlyArray<{ readonly base: string; readonly paths: R.ReadonlyRecord<string, ReadonlyArray<string>> }>
   } = dual(
     2,
     (
       file: string,
       seen: ReadonlyArray<string>
-    ): ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }> => {
+    ): ReadonlyArray<{ readonly base: string; readonly paths: R.ReadonlyRecord<string, ReadonlyArray<string>> }> => {
       const config = A.findFirst(configs, (candidate) => candidate.file === file)
       if (O.isNone(config) || A.contains(seen, file)) return []
       if (O.isSome(config.value.own)) return [config.value.own.value]
@@ -536,10 +634,16 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     ),
     (folder) => A.contains(present, `${folder}package.json`)
   )
+  /** Whether a file may write an annotation key by hand: the helpers' own, their package's tests, and the kit. */
+  const writesKeys = (file: string): boolean =>
+    A.contains(helperFiles, file) ||
+    Str.startsWith(`${helperPackage}test/`)(file) ||
+    A.some(kit, (folder) => Str.startsWith(folder)(file))
   // A list that is there and cannot be read stops the law: with no list, rule 1 would pass every record.
   const enrolment = A.contains(present, enrolmentList)
-    ? yield* Effect.option(
-        Effect.flatMap(text(enrolmentList), (json) => decodeJsonc(EnrolmentList)(enrolmentList, json))
+    ? yield* text(enrolmentList).pipe(
+        Effect.flatMap((json) => decodeJsonc(EnrolmentList)(enrolmentList, json)),
+        Effect.option
       )
     : O.some<EnrolmentList>([])
   if (O.isNone(enrolment)) {
@@ -611,7 +715,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
             OntologyTermsFinding.cases.Unread.make({
               file,
               line,
-              why: unreadSentence(unread)
+              why: Unread.unreadSentence(unread)
             })
           ],
           Read: (read) => {
@@ -627,22 +731,21 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
               read.uses,
               (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule)
             )
-            const makers =
-              isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
-                ? A.map(
-                    A.filter(
-                      read.uses,
-                      (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
-                    ),
-                    (use) =>
-                      at(
-                        file,
-                        use.line,
-                        OntologyRule.Enum.Rule3,
-                        `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
-                      )
-                  )
-                : []
+            const makers = makesNoHelpers(file)
+              ? A.map(
+                  A.filter(
+                    read.uses,
+                    (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
+                  ),
+                  (use) =>
+                    at(
+                      file,
+                      use.line,
+                      OntologyRule.Enum.Rule3,
+                      `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
+                    )
+                )
+              : []
             const here = A.filter(enrolled, (entry) => entry.file === file)
             const marked = A.filter(here, (entry) => !EntryKind.is.collection(entry.as))
             const declarationOf = (name: string) =>
@@ -702,36 +805,31 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     )
                 )
               : []
-            const byHand =
-              A.contains(helperFiles, file) ||
-              Str.startsWith(`${helperPackage}test/`)(file) ||
-              A.some(kit, (folder) => Str.startsWith(folder)(file))
-                ? []
-                : A.map(read.handKeys, ({ key, line }) =>
+            const byHand = writesKeys(file)
+              ? []
+              : A.map(read.handKeys, ({ key, line }) =>
+                  at(
+                    file,
+                    line,
+                    OntologyRule.Enum.Rule6,
+                    `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                  )
+                )
+            const loads = loadsVocabulary(file)
+              ? []
+              : A.map(
+                  A.filter(
+                    read.imports,
+                    (imported) => !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
+                  ),
+                  (imported) =>
                     at(
                       file,
-                      line,
-                      OntologyRule.Enum.Rule6,
-                      `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                      imported.line,
+                      OntologyRule.Enum.Rule7,
+                      `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
                     )
-                  )
-            const loads =
-              Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
-                ? []
-                : A.map(
-                    A.filter(
-                      read.imports,
-                      (imported) =>
-                        !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
-                    ),
-                    (imported) =>
-                      at(
-                        file,
-                        imported.line,
-                        OntologyRule.Enum.Rule7,
-                        `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
-                      )
-                  )
+                )
             // In the order of the file's lines, whichever rule found each.
             return A.sort(
               [...unmarked, ...stray, ...computed, ...makers, ...texts, ...bases, ...byHand, ...loads],

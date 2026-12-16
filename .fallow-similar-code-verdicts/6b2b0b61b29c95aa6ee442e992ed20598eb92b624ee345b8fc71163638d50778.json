@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b2b0b61b29c95aa6ee442e992ed20598eb92b624ee345b8fc71163638d50778",
+  "review_key": "similar-code:review:v1:450b64fbbe201bb1cee04295b9ce6e13987880cffd02986ba21a750b380bc6ad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Release.task cannotReadTag builds a CannotTell finding from a failed git step; notReleaseCommit builds a NotAReleaseCommit finding with its reason. Two different TagFinding cases."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9bfb8e58d278630d4fa5c9df185f4a347fb0a447785dfa0b69187c8e3ca24606",
+  "review_key": "similar-code:review:v1:426da6c0681fd674fa89cbae02585eac8acf48934665e6bd38a45c500fbd7d75",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode hazardOffsets gives the offset of each refused hazard comment for the check, and hazardRewrites drafts a rewrite for each one for the fix. Both read refusedHazards; one reports, the other repairs."
+}

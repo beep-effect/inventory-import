@@ -1,7 +1,6 @@
 /**
- * The reader worker, started from the page: `Reader.main.ts` beside this file, run as a module worker that the build
- * emits as a chunk of its own, and its messages read as a stream. The worker's address is the one expression Vite
- * reads, `new Worker(new URL("./Reader.main.ts", import.meta.url), …)`, so it must stay beside the entry it names.
+ * Starts the module worker for the upload screen and streams its replies. Vite uses the worker URL relative to
+ * this module to locate its entry point and emit a separate chunk.
  *
  * @packageDocumentation
  */
@@ -12,7 +11,6 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -25,10 +23,11 @@ import { ReadRequest } from "./values/ReadRequest.value.ts"
 import { ReaderCause } from "./values/ReaderCause.value.ts"
 import { ReaderReply } from "./values/ReaderReply.value.ts"
 
-const decodeReply = S.decodeUnknownOption(ReaderReply)
-const isProgress = S.is(S.TaggedStruct("Progress", {}))
-const encodeStopped = S.encodeOption(ReaderCause)
-const encodeUnloaded = S.encodeOption(ChunkNotLoaded)
+/** A property of a worker's error event, when the event has it. */
+const propertyOf =
+  (key: string) =>
+  (event: Event): O.Option<unknown> =>
+    P.hasProperty(event, key) ? O.some(event[key]) : O.none()
 
 /**
  * What the page says when the worker itself stopped (`worker.onerror`). An error with a message is the reader crashing
@@ -36,29 +35,57 @@ const encodeUnloaded = S.encodeOption(ChunkNotLoaded)
  * load the worker's code: after a deploy, its file is no longer served, so it is a chunk that did not load.
  */
 const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName: string }): ReadMessage => {
-  const where = P.hasProperty(event, "filename") && P.isString(event.filename) ? event.filename : ""
-  const message = P.hasProperty(event, "message") && P.isString(event.message) ? event.message : ""
-  const line = P.hasProperty(event, "lineno") && P.isNumber(event.lineno) ? event.lineno : 0
-  if (Str.isEmpty(message)) {
-    const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
-    return O.match(encodeUnloaded(unloaded), {
-      onNone: () => ReadMessage.Crashed({ message: stoppedSentence(fileName), cause: [] }),
-      onSome: (error) => ReadMessage.Outdated({ error })
+  const where = O.filter(propertyOf("filename")(event), P.isString)
+  const message = O.filter(propertyOf("message")(event), P.isString)
+  const line = O.filter(propertyOf("lineno")(event), P.isNumber)
+  const located = (text: string): string =>
+    O.match(where, {
+      onNone: () =>
+        O.match(line, {
+          onNone: () => `${text} (:0)`,
+          onSome: (lineno) => `${text} (:${lineno})`
+        }),
+      onSome: (filename) =>
+        O.match(line, {
+          onNone: () => `${text} (${filename}:0)`,
+          onSome: (lineno) => `${text} (${filename}:${lineno})`
+        })
     })
+  if (O.isNone(message) || Str.isEmpty(message.value)) {
+    const unloaded = ChunkNotLoaded.make({
+      cause: O.match(where, {
+        onNone: () => ({ message: "The reader's code did not load", where: "" }),
+        onSome: (filename) => ({ message: "The reader's code did not load", where: filename })
+      })
+    })
+    return unloaded.pipe(
+      ChunkNotLoaded.encodeOption,
+      O.match({
+        onNone: () => ReadMessage.Crashed({ message: stoppedSentence(fileName), cause: [] }),
+        onSome: (error) => ReadMessage.Outdated({ error })
+      })
+    )
   }
-  const error = P.hasProperty(event, "error") && P.isError(event.error) ? O.some(event.error) : O.none()
-  const defect = O.match(error, { onNone: () => ({ message: `${message} (${where}:${line})` }), onSome: identity })
+  const error = O.filter(propertyOf("error")(event), P.isError)
+  const defect = O.match(error, {
+    onNone: () => ({ message: located(message.value) }),
+    onSome: identity
+  })
   return ReadMessage.Crashed({
     message: stoppedSentence(fileName),
-    cause: O.match(encodeStopped(Cause.die(defect)), { onNone: () => [], onSome: identity })
+    cause: Cause.die(defect).pipe(ReaderCause.encodeOption, O.match({ onNone: () => [], onSome: identity }))
   })
 }
 
-/** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
+/**
+ * The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker.
+ *
+ * @category constructors
+ */
 export const reader = (request: ReadRequest) =>
   Stream.callback<ReadMessage>(
     Effect.fnUntraced(function* (queue): Effect.fn.Return<void, never, Scope.Scope> {
-      const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(
+      const wire = yield* ReadRequest.encodeEffect(request).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.die(Invariant.make({ message: "The request to the file reader did not encode" }))
         )
@@ -76,10 +103,10 @@ export const reader = (request: ReadRequest) =>
       yield* Effect.sync(() => {
         let lastRead = 0
         worker.onmessage = (event: MessageEvent<unknown>) => {
-          const reply = decodeReply(event.data)
+          const reply = ReaderReply.decodeUnknownOption(event.data)
           const message = O.isSome(reply)
             ? reply.value
-            : isProgress(event.data)
+            : ReaderReply.hasProgressTag(event.data)
               ? ReadMessage.Progress({ rowsRead: lastRead, rowsAbout: null, exact: false })
               : ReadMessage.Crashed({
                   message: "The file reader returned an invalid response. Choose the file again.",

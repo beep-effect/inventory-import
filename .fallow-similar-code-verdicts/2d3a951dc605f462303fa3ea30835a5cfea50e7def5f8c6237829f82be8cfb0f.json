@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d3a951dc605f462303fa3ea30835a5cfea50e7def5f8c6237829f82be8cfb0f",
+  "review_key": "similar-code:review:v1:7359765e2b64aae1e292805298af9ea681546496615ec25e4c6fe352fd28d8fd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectContent (select.tsx) renders <SelectContentPart> with \"relative max-h-(--available-height) min-w-[8rem] origin-(--transform-origin) scroll-my-1 overflow-x-hidden ...\"; FacetedContent (faceted.tsx) renders <SelectContentPart> with \"flex max-h-(--available-height) w-50 origin-(--transform-origin) flex-col overflow-hidden ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

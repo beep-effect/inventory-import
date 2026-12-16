@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5505e3d3c97968a3741e260f480c1c66de8237ebe9c0b44b4da91ef1f9c0f24c",
+  "review_key": "similar-code:review:v1:6aebe40819e5aa34ec0e8ae44913b4a6624d29065871b0e08a174cd93e5beddc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "leaveTakenUp leaves a Taken up notice for rows another tab took; leaveRemoved leaves a Removed notice with the named rows and theirs. Two notices with different fields."
+}

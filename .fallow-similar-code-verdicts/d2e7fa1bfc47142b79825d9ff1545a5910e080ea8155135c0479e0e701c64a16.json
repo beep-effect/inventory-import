@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2e7fa1bfc47142b79825d9ff1545a5910e080ea8155135c0479e0e701c64a16",
+  "review_key": "similar-code:review:v1:b384a81517134f83b821743a65558fc0f7c81e25d5fc5d1f0978788810c3c594",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "given builds the CLI layer in the enclosing scope. provideScopedLayer closes a fresh scope after the supplied effect."
+}

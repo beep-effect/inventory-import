@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac29c26ba2a19b42523a6d4e8f638eb6c7edfb061cb973ceed554b3e8aa2c302",
+  "review_key": "similar-code:review:v1:d65fa5a7a65d6027b7e4866c3c420c36e4dd6b4d63e8a53687627ae64dbaab55",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode openedBy and DocSource.rules exportEntry both resolve a subpath against exports, but openedBy treats a pattern subpath as having no exact entry, flattens every condition's targets with targetsOf and replaces only the first '*', while exportEntry returns the single raw entry and its star capture for the caller to interpret."
+}

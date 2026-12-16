@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0e87fbe1953821f60d0ff9e7d9cff94059e8f1b62a63f94e199670b6b001e08",
+  "review_key": "similar-code:review:v1:b269c8dfc7d444dc2eaf15737364f6887a43645606db99d343f76f9e188722e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test fixtures in two files: the role tests' holder builds a Claude holder on this machine; the wake tests' holderOn builds a Codex holder on another machine, with or without a thread, to test delivery. Different sessions for different cases."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d302f05e148c1f4971dfbe27c1d451501248fa36a9041316350d6d8ae461e198",
+  "review_key": "similar-code:review:v1:4986330f55638e30eee7166f3045301a849c39b2c965a9810ecd81ab5a365df4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headline gives only a footer session's bold title (thread title, else harness name, else untitled); sessionWords puts that title with the thread id, harness session id and model in one plain line for a refusal. headline takes the footer's Session class, which a record's holder is not, so it cannot be called with a holder's session."
+}

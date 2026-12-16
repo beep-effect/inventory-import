@@ -9,10 +9,12 @@ import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * A version saved by the item projection at a replacement's stream position.
  *
- * @category tables
+ * @category models
  */
 export const itemRowCopy = sqliteTable(
   "itemRowCopy",
@@ -30,6 +32,7 @@ export const itemRowCopy = sqliteTable(
     restored: integer("restored").notNull().default(0)
   },
   (t) => [
+    ...catalogChecks({ table: "itemRowCopy", columns: t }),
     primaryKey({ columns: [t.organizationId, t.item, t.stream, t.seq] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("itemRowCopy_restoring").on(t.organizationId, t.item, t.importId, t.restored, t.replacedBy),

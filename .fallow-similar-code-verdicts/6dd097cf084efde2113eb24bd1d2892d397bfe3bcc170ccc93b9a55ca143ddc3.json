@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6dd097cf084efde2113eb24bd1d2892d397bfe3bcc170ccc93b9a55ca143ddc3",
+  "review_key": "similar-code:review:v1:4513ec005793946032235cb26d28a0a92bed6face351e2964bc2ec0e526099e7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "retaggedFields normalises tags for the stringifier on scalars and collections, while collectionFieldsWithComments copies a collection's style and merges comment fields during attribution without touching the tag."
+}

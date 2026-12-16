@@ -1,5 +1,5 @@
 /**
- * The theme, as atoms: what the person chose (kept in localStorage under "theme", as the script in index.html reads it
+ * The theme, as atoms: what the person chose (kept in localStorage under "theme", as the page reads it
  * before the first paint), whether the device is set to dark, and the theme that follows from the two. The rule this
  * file protects: the class on <html> and the browser's bar colour are written by the atom that derives the theme,
  * mounted once at the root, never from a render.
@@ -15,19 +15,30 @@ import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 import { sharedStorage } from "@beep/browser/Storage"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { kitChoices } from "./KitChoices.data.ts"
 import { Theme } from "./values/Theme.value.ts"
 
+/**
+ * The bare-word theme choice shared with the pre-paint script.
+ *
+ * @category models
+ */
 export type { Theme }
 
-/** The theme the page shows: light or dark, never System. */
+/**
+ * The theme the page shows: light or dark, never System.
+ *
+ * @category models
+ */
 export type Resolved = Exclude<Theme, "System">
 
 const storageKey = "theme"
 const media = () => window.matchMedia("(prefers-color-scheme: dark)")
-// --background of each theme in index.css, for the browser's own bar on a phone. Constants on purpose: reading it with
+// The background color of each theme, for the browser's own bar on a phone. Constants on purpose: reading it with
 // getComputedStyle here forces a style pass inside the first render and made that task 70 ms longer (Lighthouse TBT).
-const pageColour = { Light: "#ffffff", Dark: "#09090b" } as const
+const pageColour = kitChoices.pageTheme.bind({ Light: "#ffffff", Dark: "#09090b" })
 
 // literal-case: the words a browser stored before the theme's words were PascalCase, still read as the words they are now
 const EarlierTheme = S.Literals(["light", "dark", "system"]).transform(["Light", "Dark", "System"])
@@ -38,19 +49,29 @@ const StoredTheme = S.Union([Theme, EarlierTheme])
     description:
       "Read a stored choice in its word or the word used before, and use Light when it is missing, refused or unrecognized."
   })
-const readStored = S.decodeUnknownResult(StoredTheme)
+  .pipe(
+    withStatics((schema) => ({
+      decodeUnknownResult: S.decodeUnknownResult(schema)
+    }))
+  )
 
 /**
- * What the person chose, kept in localStorage as the bare word. Not `Atom.kvs`: it stores JSON (`"dark"` in quotes),
- * which the pre-paint script (`public/theme-init.js`) does not read, and every choice already stored would be lost.
+ * Stores the person's theme choice in localStorage as a bare word. The script that selects the theme before
+ * first paint reads that same format. JSON encoding would put quotes around the word and hide existing choices.
  * The browser's storage may refuse (a private window, blocked site data, a full disk): a refused read is light, and a
  * refused write lasts until reload.
+ *
+ * @category constants
  */
 export const theme: Atom.Writable<Theme> = Atom.writable(
   () =>
     sharedStorage
       .read(storageKey)
-      .pipe(O.match({ onNone: () => null, onSome: identity }), readStored, Result.getOrThrowWith(identity)),
+      .pipe(
+        O.match({ onNone: () => null, onSome: identity }),
+        StoredTheme.decodeUnknownResult,
+        Result.getOrThrowWith(identity)
+      ),
   (ctx, next: Theme) => {
     // Storage can be refused in private windows. The choice then lasts until reload.
     sharedStorage.write(storageKey, next)
@@ -67,7 +88,11 @@ const deviceDark: Atom.Atom<boolean> = Atom.readable((get) => {
   return query.matches
 })
 
-/** The theme the page shows: the person's choice, or the device's when they chose System. */
+/**
+ * The theme the page shows: the person's choice, or the device's when they chose System.
+ *
+ * @category constants
+ */
 export const resolvedTheme: Atom.Atom<Resolved> = Atom.readable((get) => {
   const chosen = get(theme)
   return Theme.is.System(chosen) ? (get(deviceDark) ? Theme.Enum.Dark : Theme.Enum.Light) : chosen
@@ -76,6 +101,8 @@ export const resolvedTheme: Atom.Atom<Resolved> = Atom.readable((get) => {
 /**
  * Puts the theme on the page (the class on <html>, the bar colour) whenever it changes, while mounted. Mounted only by
  * `ThemeProvider`.
+ *
+ * @category programs
  */
 export const themeOnPage: Atom.Atom<void> = Atom.readable((get) => {
   get.subscribe(

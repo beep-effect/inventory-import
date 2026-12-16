@@ -8,7 +8,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { CheckName, CheckParts } from "@beep/d1/D1Check"
@@ -45,6 +44,6 @@ describe("a check's name", () => {
     "item uom known",
     ""
   ])("does not read %s as a check's name", (name) => {
-    expect(S.decodeUnknownOption(CheckName)(name)).toEqual(O.none())
+    expect(CheckName.decodeUnknownOption(name)).toEqual(O.none())
   })
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bef6e951515fb07c7c51ba346baf8899d9dad737a68ae5c8cf64f86de1636385",
+  "review_key": "similar-code:review:v1:c50a24b318120a6bf02ef9733767f1b13bcc9068f0f1f6dd921c321bbf24c1dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkWidths chooses the starting widths from flags, environment and host file; runWidths composes checkWidths with the shared, ceiling and memory rules for one run. Callee and caller."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1cb3ac01cb24f9f52eb0aacb2d54c21c5d3598952381a6b217f8388bf1c4ceb",
+  "review_key": "similar-code:review:v1:a188db86e8890dda28919cfd92c10b9ffa7f602cd46bcd72bde54e56ea94c8b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellReading protectCostTokens wraps numeric cost tokens in JSON arrays so they survive parsing; restoreCostTokens unwraps them back to digits. Inverse rewrites over one scanner helper."
+}

@@ -1,8 +1,8 @@
 /**
  * What a check run leaves behind on its host: two lines of `~/.cache/beep/check-records/<host>.ndjson`, `Started` when
  * it begins and `Ended` when it ends, saying what ran, where, how wide, beside how many other runs, the CPU its process
- * tree used, the most memory the tree held at once, the host at its worst, turbo's counts and how it ended. A run
- * killed with `-9` leaves `Started` alone, and history says so.
+ * tree used, the most memory the tree held at once, the host at its worst, turbo's counts, the paths its change
+ * covered and how it ended. A run killed with `-9` leaves `Started` alone, and history says so.
  *
  * **Details**
  *
@@ -20,16 +20,22 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { withJsonText } from "@beep/schema/Wire"
 
+import { PositiveIntegerText } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { CheckTier } from "./CheckTier.schema.ts"
-import { Width, widthText } from "./HostBudget.schema.ts"
+import { byteSizeText, cpuSecondsText } from "../../internal/reportFormatting.ts"
+import { CheckTier, RootRun } from "./CheckTier.schema.ts"
+import { Width } from "./HostBudget.schema.ts"
 
 /** A count of zero or more. */
 const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -82,7 +88,13 @@ export const RunLabel = S.String.check(
   S.isPattern(/^[a-z0-9][a-z0-9-]{0,63}$/, {
     expected: "a label of lower-case letters, digits and dashes, at most 64, such as baseline-2026-12-05"
   })
-).pipe($I.annotate("RunLabel", { description: "A label a person gives runs" }))
+).pipe(
+  $I.annotate("RunLabel", { description: "A label a person gives runs" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 export type RunLabel = typeof RunLabel.Type
 
@@ -184,6 +196,7 @@ export const RunKind = LiteralKit([
   "Packages",
   "Types",
   "Proofs",
+  "Root",
   "Command",
   "Push",
   "PushStep"
@@ -197,7 +210,17 @@ export declare namespace RunKind {
    *
    * @category models
    */
-  export type Encoded = "Tier" | "Changed" | "Laws" | "Packages" | "Types" | "Proofs" | "Command" | "Push" | "PushStep"
+  export type Encoded =
+    | "Tier"
+    | "Changed"
+    | "Laws"
+    | "Packages"
+    | "Types"
+    | "Proofs"
+    | "Root"
+    | "Command"
+    | "Push"
+    | "PushStep"
 }
 
 /**
@@ -206,7 +229,8 @@ export declare namespace RunKind {
  * **Details**
  *
  * What a recorded run ran: a tier of the check (`bun run check` is `loop`), `check changed`, `check laws`, `check
- * packages`, `check types`, `check proofs`, a command given to `check run`, a whole push, or one step of one.
+ * packages`, `check types`, `check proofs`, one of the root's test, lint and build (`check tests`, `check lint`,
+ * `check build`), a command given to `check run`, a whole push, or one step of one.
  *
  * @category models
  */
@@ -222,6 +246,7 @@ export const RunSubject = S.TaggedUnion({
   Packages: {},
   Types: {},
   Proofs: { nightly: S.Boolean.pipe(S.annotateKey({ description: "Whether the nightly proofs ran" })) },
+  Root: { run: RootRun.pipe(S.annotateKey({ description: "Which of the root's test, lint and build ran" })) },
   Command: {
     words: S.Array(S.String).pipe(S.annotateKey({ description: "check run -- <command>, as it was given" }))
   },
@@ -376,6 +401,28 @@ export declare namespace RunSubject {
     }
   }
   /**
+   * The `Root` case of `RunSubject`.
+   *
+   * @category models
+   */
+  export type Root = Extract<RunSubject, { readonly _tag: "Root" }>
+  /**
+   * The written form of the `Root` case of `RunSubject`.
+   *
+   * @category models
+   */
+  export namespace Root {
+    /**
+     * The `Root` case of `RunSubject` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Root"
+      readonly run: RootRun.Encoded
+    }
+  }
+  /**
    * The `Command` case of `RunSubject`.
    *
    * @category models
@@ -460,6 +507,7 @@ export declare namespace RunSubject {
     | Packages.Encoded
     | Types.Encoded
     | Proofs.Encoded
+    | Root.Encoded
     | Command.Encoded
     | Push.Encoded
     | PushStep.Encoded
@@ -523,9 +571,6 @@ export declare namespace RecordWidth {
   }
 }
 
-/** A width's text as a count, when it is one. */
-const countOfText = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(1)))
-
 /**
  * A width as a record keeps it: the one place a `Width` becomes a `RecordWidth`, so a case `Width` gains is one more
  * line here. A ceiling keeps the variable that named it; a shared width keeps its lanes only when its run's part was
@@ -534,10 +579,10 @@ const countOfText = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreat
  * @category converting
  */
 export const recordWidthOf = (width: Width): RecordWidth => {
-  const text = widthText(width)
+  const text = Width.widthText(width)
   const base = {
     text,
-    count: countOfText(text),
+    count: PositiveIntegerText.decodeOption(text),
     source: width._tag,
     variable: O.none<string>(),
     runs: O.none<number>(),
@@ -551,7 +596,8 @@ export const recordWidthOf = (width: Width): RecordWidth => {
       HostFile: () => base,
       Derived: () => base,
       Shared: ({ runs, lanes }) => ({ ...base, runs: O.some(runs), lanes: lanes > 1 ? O.some(lanes) : O.none() }),
-      Ceiling: ({ variable }) => ({ ...base, variable: O.some(variable) })
+      Ceiling: ({ variable }) => ({ ...base, variable: O.some(variable) }),
+      Memory: () => base
     })
   )
 }
@@ -600,7 +646,13 @@ export class TurboRunCounts extends S.Opaque<TurboRunCounts, { readonly brand: u
   S.Struct({
     execution: TurboCounts.pipe(S.annotateKey({ description: "The run's counts" }))
   }).pipe($I.annotate("TurboRunCounts", { description: "A turbo run summary's counts" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(TurboRunCounts).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec)
+    }))
+  )
+}
 
 export declare namespace TurboRunCounts {
   /**
@@ -619,7 +671,8 @@ export declare namespace TurboRunCounts {
  * **Details**
  *
  * One turbo run inside a recorded run: the tasks asked for, its widths and where each came from, the check runs the
- * host's budget counted when it started, and turbo's counts.
+ * host's budget counted when it started, and turbo's counts. A run stopped while turbo ran notes that turbo run too,
+ * `stopped`, with no counts.
  *
  * @category models
  */
@@ -645,6 +698,27 @@ export class TurboNote extends S.Opaque<TurboNote, { readonly brand: unique symb
     counts: TurboCounts.pipe(
       S.annotateKey({ description: "Turbo's counts; none when no summary could be told to be this run's" }),
       S.OptionFromOptionalKey
+    ),
+    waited: S.DurationFromMillis.pipe(
+      S.annotateKey({
+        description:
+          "How long it waited for memory before turbo started, 0 when it started at once; none in a line written before runs waited, or outside the budget"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    floorGib: S.Finite.check(S.isGreaterThan(0)).pipe(
+      S.annotateKey({ description: "The memory floor it was held to, in GiB; none when no floor held it" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    stopped: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether the run was stopped before this turbo run ended, its counts then unknown; false in a line written before stopped runs noted theirs"
+      }),
+      S.withDecodingDefault(Effect.succeed(false)),
+      S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annotate("TurboNote", { description: "One turbo run of a recorded run" }))
 ) {}
@@ -661,6 +735,9 @@ export declare namespace TurboNote {
     readonly vitest?: RecordWidth.Encoded
     readonly runs?: number
     readonly counts?: TurboCounts.Encoded
+    readonly waited?: number
+    readonly floorGib?: number
+    readonly stopped?: boolean | undefined
   }
 }
 
@@ -1105,6 +1182,76 @@ export declare namespace RunOutcome {
 }
 
 /**
+ * How many paths a record keeps of the change a run covered before it only counts the rest.
+ *
+ * @category constants
+ */
+export const coveredPathsKept = 100
+
+/**
+ * The paths a run's change covered
+ *
+ * **Details**
+ *
+ * The paths a run's change covered, paths only and never what a file holds: for `check:changed`, the paths changed
+ * since its merge base with main, the working tree's and untracked ones included; for a push, the paths the merge it
+ * checked changes against main. A run that covers the whole tree keeps none. `count` is every path; `paths` is the
+ * first `coveredPathsKept` of them in path order. The bound follows a turbo note's words, which keep 12 and count the
+ * rest: 100 paths of about 80 characters is some 8 KB, so a wide change never fills the 8 MiB file a host rotates,
+ * while most changes are kept whole.
+ *
+ * @category models
+ */
+export class CoveredPaths extends S.Opaque<CoveredPaths, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: Count0.pipe(S.annotateKey({ description: "How many paths the change covered, kept or not" })),
+    paths: S.Array(S.String)
+      .check(S.isMaxLength(coveredPathsKept))
+      .pipe(S.annotateKey({ description: "The first paths in path order, at most 100" }))
+  }).pipe($I.annotate("CoveredPaths", { description: "The paths a run's change covered" }))
+) {}
+
+export declare namespace CoveredPaths {
+  /**
+   * `CoveredPaths` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly count: number
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The paths of a change as a record keeps them: each once, in path order, the first `coveredPathsKept`, and the count
+ * of all.
+ *
+ * **Example** (A change of three paths)
+ *
+ * ```ts
+ * import { coveredPathsOf } from "./CheckRecord.schema.ts"
+ *
+ * coveredPathsOf(["b.ts", "a.md", "b.ts"]).paths
+ * // => ["a.md", "b.ts"]
+ * ```
+ *
+ * @category constructors
+ */
+export const coveredPathsOf = (changed: ReadonlyArray<string>): CoveredPaths => {
+  const each = A.sort(A.dedupe(changed), Order.String)
+  return CoveredPaths.make({ count: each.length, paths: A.take(each, coveredPathsKept) })
+}
+
+/**
+ * Whether a run is one of a change, which says the paths it covered itself: `check:changed`, a push, or a push's step
+ * (its push's paths). Any other run checks the whole tree, and its record keeps the branch's paths against main.
+ *
+ * @category predicates
+ */
+export const ofAChange = RunSubject.isAnyOf(["Changed", "Push", "PushStep"])
+
+/**
  * One line of a host's check records
  *
  * **Details**
@@ -1163,9 +1310,22 @@ export const CheckRecordLine = S.TaggedUnion({
           "The most other check runs the host's budget counted at a sample; a push's steps are not among them, their HOME being the clone's"
       })
     ),
-    turbo: S.Array(TurboNote).pipe(S.annotateKey({ description: "Each turbo run it made, in order" }))
+    turbo: S.Array(TurboNote).pipe(S.annotateKey({ description: "Each turbo run it made, in order" })),
+    covered: CoveredPaths.pipe(
+      S.annotateKey({
+        description:
+          "The paths its change covered; none for a run of the whole tree, one that ended before it read them, or a line written before runs kept them"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }
-}).pipe($I.annotate("CheckRecordLine", { description: "One line of a host's check records" }))
+}).pipe(
+  $I.annotate("CheckRecordLine", { description: "One line of a host's check records" }),
+  withStatics((schema) => ({
+    encodeResult: S.encodeResult(schema)
+  }))
+)
 
 export type CheckRecordLine = typeof CheckRecordLine.Type
 
@@ -1233,6 +1393,7 @@ export declare namespace CheckRecordLine {
       readonly host?: HostSpan.Encoded
       readonly besideMost: number
       readonly turbo: ReadonlyArray<TurboNote.Encoded>
+      readonly covered?: CoveredPaths.Encoded
     }
   }
   /**
@@ -1254,7 +1415,13 @@ export declare namespace CheckRecordLine {
  * @category models
  */
 export const CheckRecordText = S.fromJsonString(CheckRecordLine).pipe(
-  $I.annotate("CheckRecordText", { description: "One line of a host's check records, as JSON text" })
+  $I.annotate("CheckRecordText", { description: "One line of a host's check records, as JSON text" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 export type CheckRecordText = typeof CheckRecordText.Type
@@ -1293,7 +1460,7 @@ export const HistoryRun = S.TaggedUnion({
       S.annotateKey({ description: "The run's first line; its process is gone and wrote no last line" })
     )
   }
-}).pipe($I.annotate("HistoryRun", { description: "A recorded run as history shows it" }))
+}).pipe($I.annotate("HistoryRun", { description: "A recorded run as history shows it" }), withJsonText)
 
 export type HistoryRun = typeof HistoryRun.Type
 
@@ -1538,18 +1705,6 @@ export const noteWords = (args: ReadonlyArray<string>): ReadonlyArray<string> =>
     : words
 }
 
-/** A whole number with a comma between each three digits: 1840 is "1,840". */
-const grouped = (whole: number): string => Str.replace(/\B(?=(\d{3})+(?!\d))/g, ",")(`${Math.round(whole)}`)
-
-/** Seconds as a record's sentence says them: one decimal under ten, whole and grouped above. */
-const secondsText = (time: Duration.Duration): string => {
-  const seconds = Duration.toSeconds(time)
-  return seconds < 10 ? `${Math.round(seconds * 10) / 10} s` : `${grouped(seconds)} s`
-}
-
-/** A size as a record's sentence says it: 9.4 GiB. */
-const sizeText = (size: ByteSize.ByteSize): string => ByteSize.format(size, { precision: 1 })
-
 /** A run's time on the clock as a sentence says it: whole seconds, or milliseconds under one. */
 const wallText = (input: { readonly from: DateTime.Utc; readonly to: DateTime.Utc }): string => {
   const millis = Math.max(0, DateTime.toEpochMillis(input.to) - DateTime.toEpochMillis(input.from))
@@ -1565,6 +1720,7 @@ const sentenceHead = (started: CheckRecordLine.Started): string =>
     Packages: () => `Recorded ${started.id}`,
     Types: () => `Recorded ${started.id}`,
     Proofs: () => `Recorded ${started.id}`,
+    Root: () => `Recorded ${started.id}`,
     Command: () => `Recorded ${started.id}`,
     Push: ({ destination }) => `RECORD push ${destination} (${started.id})`,
     PushStep: ({ step }) => `RECORD ${step} (${started.id})`
@@ -1580,11 +1736,11 @@ const sentenceHead = (started: CheckRecordLine.Started): string =>
  * A run that passed reads, for instance, "Recorded mi4x-1a2b: 5m 21s, 1,840 s of CPU, the most memory at one of 160
  * samples 9.4 GiB private (14.1 GiB resident) in 63 processes; the host had 61.2 GiB available at least. bun run beep
  * check history lists it." The memory is the most seen at a sample, so a peak between two samples is missed: it is
- * at least what the tree held at its worst, never more. A run that ended before a sample fell while it ran (its first
+ * at most what the tree held at its worst, never more. A run that ended before a sample fell while it ran (its first
  * and last samples fall before its children start and after they end) says its memory was seen only at its start
  * and end.
  *
- * @category getters
+ * @category formatting
  */
 export const runSentence = (run: {
   readonly started: CheckRecordLine.Started
@@ -1592,12 +1748,12 @@ export const runSentence = (run: {
 }): string => {
   const { started, ended } = run
   const cpu = CpuUsage.match(ended.cpu, {
-    Measured: ({ time }) => `${secondsText(time)} of CPU`,
+    Measured: ({ time }) => `${cpuSecondsText(time)} of CPU`,
     NotMeasured: ({ reason }) => `CPU not measured (${reason})`
   })
   const memory = MemoryUsage.match(ended.memory, {
     Measured: ({ peakAnon, peakResident, processesMost, samples }) => {
-      const held = `${sizeText(peakAnon)} private (${sizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`
+      const held = `${byteSizeText(peakAnon)} private (${byteSizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`
       // The first and the last sample fall before the run's children start and after they end.
       return samples < 3
         ? `memory seen only at its start and end, ${held}, since it ended before a sample fell while it ran`
@@ -1607,7 +1763,7 @@ export const runSentence = (run: {
   })
   const host = O.match(ended.host, {
     onNone: () => "",
-    onSome: (span) => `; the host had ${sizeText(span.leastAvailable)} available at least`
+    onSome: (span) => `; the host had ${byteSizeText(span.leastAvailable)} available at least`
   })
   const outcome = RunOutcome.match(ended.outcome, {
     Passed: () => "",

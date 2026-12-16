@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ce42cd7b4e81f2ee29db1c78c20c8eb813fbbb5a8361f684d347c3d131b5a93",
+  "review_key": "similar-code:review:v1:194c665f8d4f5de61d401b784a9b7212eda3051139c071e008e7aa052503ad52",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "addUnit appends a new row after refusing a duplicate id or a missing orphan plan; convertUnit changes the fields of an existing row after refusing an unknown id. They share only the holder check and the record rewrite."
+}

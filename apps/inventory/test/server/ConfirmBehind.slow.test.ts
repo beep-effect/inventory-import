@@ -1,21 +1,15 @@
 /**
- * Confirm pressed while the import's rows are one act behind its record, on D1, with the catalog's model on the memory
- * host (`heldStores`: `DraftRows`' writes behind a gate the test shuts and opens): `DraftRows` has
- * written the person's act on row 2 and not yet the undo of it. The confirm's handler waits until the rows are written
- * up to the import's last change, then builds its plan there and sends `ConfirmImport` (decision 18). The model
- * refuses a plan built at an earlier change, `PlanBehind`. The one thing not to break: no plan is built from rows that
- * are behind the record, so nothing is confirmed that the person did not see.
+ * Exercises Confirm while the draft-row projection is behind the import record. The test holds back a row undo,
+ * then releases it. The handler must build its plan from the projected rows at the latest change. A plan
+ * from an earlier change is refused with `PlanBehind`.
  *
- * A group's act the same (decision of 2026-11-30, "tested as built"): rows 2 and 3 left out as one group and what
- * `DraftRows` writes of it held back (`groupRows`), Confirm waits, then builds its plan at the group's change with both
- * rows left out. On the memory host the group's two events reach `DraftRows` in one batch, so the place's own wait for
- * a group's rows (`placeOf` in `DraftRows.projection.ts`, the import's count arriving first) is not reached here: it is
- * held by `ConfirmPress.api.test.ts` and `DraftRows.test.ts` on the twin.
+ * **Details**
  *
- * Said plainly: tests, not a proof. The handler waits on what `DraftRows` stored (`waitForDraftRows`, the place it
- * last wrote against the import's last change), not on `DraftRows.caughtUp`. A press that waits ten seconds and is
- * refused as still saving is `ConfirmRevision.slow.test.ts`'s; the refusal in the model's own words is the story of
- * `PlanBehind` in `Review.story.test.ts`.
+ * For a group action, both omitted rows must be absent from the plan. The memory host delivers both events in
+ * one batch, so this case covers waiting for that batch. The projection tests cover delivery of individual events.
+ * The handler waits on the last change actually stored by `DraftRows`.
+ *
+ * decision: 2026-11-30-a-confirm-before-a-group-s-rows-is-tested-as-built
  *
  * @packageDocumentation
  */
@@ -25,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -46,6 +41,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -53,7 +49,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -75,7 +71,7 @@ import { recorded, statusOf } from "./support/model.ts"
 import { upload } from "./support/upload.ts"
 
 const host = heldStores()
-const headers = { [actingAsHeader]: "mem_marcus" }
+const headers = R.singleton(actingAsHeader, "mem_marcus")
 
 /** Where the import's rows are, as `DraftRows` last wrote them, and the plans staged for it. */
 class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
@@ -135,7 +131,7 @@ const factsOf = Effect.fn("test.factsOf")(function* (
  * so the server's polls and the host's deliveries land between the steps.
  */
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
+  Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
 /** Row 2 left out, sent to the model as the screen sends an act. Its change, as the model answers it. */
 const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
@@ -143,7 +139,7 @@ const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
 ): Effect.fn.Return<number, S.SchemaError, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
-  const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ out: true }))
+  const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true }))
   const decided = yield* member
     .DecideRow(
       {
@@ -208,6 +204,7 @@ type PressErrors =
   | AlreadyImported
   | DraftBusy
   | RevisionAhead
+  | DecisionsInConfirm
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
@@ -279,7 +276,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
           .pipe(marcus)
       )
       // A second of the handler's polls, nothing delivered: no plan is staged and nothing is confirmed.
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
       const waiting = yield* writtenOf(staged.id)
       expect(waiting).toEqual([Written.make({ change: 1, plans: 0, planAt: null })])
 
@@ -334,7 +331,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
           { commandId: SecureRandom.uuidV4Unsafe(), headers }
         )
         .pipe(Effect.flip, Effect.orDie)
-      expect(S.is(PlanBehind)(refused) ? [refused._tag, refused.last] : refused).toEqual(["PlanBehind", decided])
+      expect(PlanBehind.is(refused) ? [refused._tag, refused.last] : refused).toEqual(["PlanBehind", decided])
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(events, (event) => event.tag)).toEqual(["ImportStaged", "ActCounted"])
     })
@@ -373,7 +370,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       yield* host.groupRows.close
       const decided = yield* leaveOutGroup(staged.id)
       expect(decided.change).toBe(1)
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 10 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 10 }))
       const behind = yield* writtenOf(staged.id)
       expect(behind).toEqual([Written.make({ change: 0, plans: 0, planAt: null })])
       // Only the staging is written. The memory host hands `GroupDecided` and `GroupCounted` to `DraftRows` in one
@@ -401,7 +398,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
           })
           .pipe(marcus)
       )
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
       const waiting = yield* writtenOf(staged.id)
       expect(waiting).toEqual([Written.make({ change: 0, plans: 0, planAt: null })])
 

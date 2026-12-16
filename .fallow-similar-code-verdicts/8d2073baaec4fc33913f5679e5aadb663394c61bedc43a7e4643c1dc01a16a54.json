@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d2073baaec4fc33913f5679e5aadb663394c61bedc43a7e4643c1dc01a16a54",
+  "review_key": "similar-code:review:v1:a5d0ed6b9738af8857c4f18ccf35174bf327eec20c7569327ca64cbc3d9d6318",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test undo makes an UndoRowStep for a row; Group.story.test undoGroup makes an UndoGroup command. Different commands."
+}

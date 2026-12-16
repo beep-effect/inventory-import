@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5b151584cd42e8b40ae251a98fdce163cef183efdacfd776f2e4d2f20c10b3b",
+  "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "built writes a temporary app folder and provides the CLI's App service, file system and console for one command-line case; provideLayerThroughScope gives the jsonl journal's layer to an integration test through its scope. Both provide a layer in a test, for different services and packages."
+}

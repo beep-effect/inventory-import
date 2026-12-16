@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { SealedHistoryText } from "../values/Below.value.ts"
 import { Change } from "../values/Change.value.ts"
@@ -153,7 +155,10 @@ export declare namespace Decided {
  */
 export const State = S.Union([Untouched, Undecided, Decided]).pipe(
   $I.annotate("State", { description: "What one row of an import's review holds" }),
-  S.toTaggedUnion("status")
+  S.toTaggedUnion("status"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type State = typeof State.Type
 export declare namespace State {
@@ -200,7 +205,9 @@ export const isAnyOf = State.isAnyOf
  * @category converting
  */
 export const onItsMatching = (decision: { readonly flags: string; readonly madeOn: number }): string =>
-  `${decision.madeOn}:${decision.flags}`
+  // BigInt writes the same decimal text while keeping the prover's uninterpreted integer-to-string term
+  // instead of str.from_int in string concatenation.
+  `${BigInt(decision.madeOn)}:${decision.flags}`
 
 /**
  * Taking these flags on this matching would leave the row as it is: it holds them already, made on the same matching,
@@ -358,14 +365,14 @@ export const tookThisUndo = (act: {
 /**
  * On a decided row, the size of `by` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfByIsTrue = (s: State): boolean => !State.guards.Decided(s) || s.under.bySize === s.under.by.length
 
 /**
  * On a decided row, the size of `step` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfStepIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.stepSize === s.under.step.length
@@ -373,7 +380,7 @@ export const TheSizeOfStepIsTrue = (s: State): boolean =>
 /**
  * On a decided row, the size of `flags` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.flagsSize === s.under.flags.length
@@ -381,7 +388,7 @@ export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
 /**
  * On a decided row, the size of `label` that the decision under the current one keeps is that text's length.
  *
- * @category properties
+ * @category predicates
  */
 export const TheSizeOfLabelIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.labelSize === s.under.label.length

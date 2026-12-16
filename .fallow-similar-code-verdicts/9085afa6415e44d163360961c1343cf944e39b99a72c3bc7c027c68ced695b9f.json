@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9085afa6415e44d163360961c1343cf944e39b99a72c3bc7c027c68ced695b9f",
+  "review_key": "similar-code:review:v1:707593237fd6ff19c2877fc715b204e7259e3d33333338880b3f2105ea57d987",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyOnePassRunsAtATime and AndGetsTheNextNumber are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

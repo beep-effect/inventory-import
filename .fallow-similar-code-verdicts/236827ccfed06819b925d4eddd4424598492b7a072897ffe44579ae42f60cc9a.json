@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:236827ccfed06819b925d4eddd4424598492b7a072897ffe44579ae42f60cc9a",
+  "review_key": "similar-code:review:v1:85004884a7ad2efc7b394e562296a576c75794ded8bb0af95ffbcf0d8622c99d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Message (message.tsx) renders `message` as <div> with \"group/message relative flex w-full\"; MessageContent (message.tsx) renders `message-content` as <div> with \"flex w-full min-w-0 flex-col\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

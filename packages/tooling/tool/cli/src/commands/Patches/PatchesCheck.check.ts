@@ -1,5 +1,7 @@
 /**
- * `patches check`: every patch to a dependency is one the repository can stand behind (docs/patches.md).
+ * `patches check`: every patch to a dependency is one the repository can stand behind (Patching a dependency).
+ *
+ * **Details**
  *
  * - **It says what it is.** Each patch has its header, every field filled, and the test its header names exists and
  *   is no other patch's.
@@ -11,7 +13,7 @@
  *   `patchedDependencies` names that file for that resolution, and nothing else.
  * - **It is installed.** What is in `node_modules` holds every change the patches make.
  * - **Nothing runs on an install that is behind.** Every task of the root's `turbo.json` that a package runs waits
- *   for `@beep/repo-cli#patches:installed`, itself or through a task it depends on, and so does a package's own task
+ *   for `@inventory/patches#patches:installed`, itself or through a task it depends on, and so does a package's own task
  *   that states what it depends on. A task that does not could run on the package as it was and be replayed after the install.
  *
  * @packageDocumentation
@@ -27,13 +29,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import { lawPackage, rootTaskOf } from "../../Turbo.schema.ts"
+import { rootTaskOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
+import type { PatchHeader } from "./Patches.schema.ts"
 import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
 import { PatchedManifest, notYetReported, patchKeyText, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet, Refused } from "./PatchesRead.task.ts"
@@ -52,9 +57,13 @@ import {
 const patch = S.String.pipe(S.annotateKey({ description: "The patch file, from the root" }))
 
 /**
+ * Every patch in order, or each way one is not
+ *
+ * **Details**
+ *
  * What `patches check` finds: every patch in order, or each way one is not.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesCheckFinding = S.TaggedUnion({
   Held: {
@@ -109,72 +118,262 @@ export const PatchesCheckFinding = S.TaggedUnion({
     task: S.String.pipe(S.annotateKey({ description: "The task that does not wait for the install to be read" }))
   },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
-}).pipe($I.annotate("PatchesCheckFinding", { description: "Every patch in order, or each way one is not" }))
+}).pipe(
+  $I.annotate("PatchesCheckFinding", { description: "Every patch in order, or each way one is not" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patchesCheckSentence: schema.match({
+      Held: ({ patches, packages }) =>
+        out(
+          patches === 0
+            ? "patches:check OK  no dependency is patched"
+            : `patches:check OK  ${plural(patches, "patch", "patches")} to ${plural(packages, "package", "packages")}: each has its header and its test, applies to what bun.lock holds, and is installed`
+        ),
+      BadName: ({ patch: file }) =>
+        err(
+          `${file}: a patch is named by two digits and a few words (01-what-it-fixes.patch): the digits order a package's patches`
+        ),
+      NoHeader: ({ patch: file }) =>
+        err(
+          `${file}: has no header. Above its first "diff --git" write Package, Applies-to, Upstream, Why, Remove-when and Test, a line each (docs/patches.md)`
+        ),
+      MissingField: ({ patch: file, field }) => err(`${file}: its header has no "${field}:" (docs/patches.md)`),
+      NoDiff: ({ patch: file }) => err(`${file}: changes no file: it has no "diff --git" line`),
+      UpstreamUnclear: ({ patch: file, upstream }) =>
+        err(
+          `${file}: Upstream is "${upstream}". Write the address of the issue or pull request (https://…), or "${notYetReported}"`
+        ),
+      NoTest: ({ patch: file, test }) =>
+        err(`${file}: its header names the test ${test}, which is not there. A patch has a test that fails without it`),
+      SharedTest: ({ patch: file, test, first }) =>
+        err(
+          `${file}: its header names the test ${test}, which is ${first}'s. A patch has a test of its own: what fails without one patch shows nothing about another`
+        ),
+      Mixed: ({ folder }) =>
+        err(
+          `${folder}: its patches name more than one package or resolution. A folder holds the patches of one package at one resolution`
+        ),
+      BuiltDiffers: ({ built, folder }) =>
+        err(
+          `${built}: is not the patches of ${folder} one after another, so bun applies something else. Run \`bun run beep patches build\`, then \`bun install\``
+        ),
+      NotRegistered: ({ key, built }) =>
+        err(
+          `package.json: patchedDependencies does not give "${key}" the file "${built}", so bun does not apply it. Add that line, then run \`bun install\``
+        ),
+      Unexpected: ({ key, path }) =>
+        err(
+          `package.json: patchedDependencies gives "${key}" the file "${path}", and no folder under ${patchesFolder} holds patches for that. Remove the line, or give the patch its folder and header`
+        ),
+      StrayBuilt: ({ built }) =>
+        err(
+          `${built}: no folder of that name holds its patches. Remove it, or move its diff into a folder as one patch`
+        ),
+      NotInstalledVersion: ({ folder, name, appliesTo, holds }) =>
+        err(
+          `${folder}: its patches apply to ${name}@${appliesTo}, and bun.lock holds ${
+            A.isReadonlyArrayEmpty(holds) ? "no such package" : A.join(holds, ", ")
+          }: a patch for a version that is no longer installed. Re-make each patch for what is installed, or drop it`
+        ),
+      DoesNotApply: ({ patch: file, to, said }) =>
+        err(
+          `${file}: no longer applies to ${to} (${said}). Re-make the patch, or drop it if the library fixed the defect`
+        ),
+      NotInPlace: ({ name, built }) =>
+        err(
+          `node_modules/${name}: does not hold what ${built} writes, so the package runs unpatched. Run \`bun install\``
+        ),
+      NotWaiting: ({ file, task }) =>
+        err(
+          `${file}: the task "${task}" does not wait for ${installedTask}, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "${installedTask}" to its dependsOn, or to a task it depends on`
+        ),
+      Failed: ({ problems }) => err(`patches:check failed: ${plural(problems, "problem", "problems")}`)
+    })
+  }))
+)
 
-/**
- * The decoded value of `PatchesCheckFinding`.
- *
- * @category models
- */
 export type PatchesCheckFinding = typeof PatchesCheckFinding.Type
 
-/** `PatchesCheckFinding` as it is written, and each of its cases. */
 export declare namespace PatchesCheckFinding {
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<PatchesCheckFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PatchesCheckFinding` in its serialized form, with `patches`, `packages`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly patches: number
       readonly packages: number
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"BadName"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type BadName = Extract<PatchesCheckFinding, { readonly _tag: "BadName" }>
+  /**
+   * The wire representation of the `BadName` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BadName {
+    /**
+     * The `BadName` case of `PatchesCheckFinding` in its serialized form, with `patch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BadName"
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoHeader"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type NoHeader = Extract<PatchesCheckFinding, { readonly _tag: "NoHeader" }>
+  /**
+   * The wire representation of the `NoHeader` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoHeader {
+    /**
+     * The `NoHeader` case of `PatchesCheckFinding` in its serialized form, with `patch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoHeader"
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"MissingField"`.
+   *
+   * @category models
+   */
   export type MissingField = Extract<PatchesCheckFinding, { readonly _tag: "MissingField" }>
+  /**
+   * The wire representation of the `MissingField` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MissingField {
+    /**
+     * The `MissingField` case of `PatchesCheckFinding` in its serialized form, with `patch`, `field`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MissingField"
       readonly patch: string
       readonly field: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoDiff"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type NoDiff = Extract<PatchesCheckFinding, { readonly _tag: "NoDiff" }>
+  /**
+   * The wire representation of the `NoDiff` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoDiff {
+    /**
+     * The `NoDiff` case of `PatchesCheckFinding` in its serialized form, with `patch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoDiff"
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"UpstreamUnclear"`.
+   *
+   * @category models
+   */
   export type UpstreamUnclear = Extract<PatchesCheckFinding, { readonly _tag: "UpstreamUnclear" }>
+  /**
+   * The wire representation of the `UpstreamUnclear` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UpstreamUnclear {
+    /**
+     * The `UpstreamUnclear` case of `PatchesCheckFinding` in its serialized form, with `patch`, `upstream`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UpstreamUnclear"
       readonly patch: string
       readonly upstream: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoTest"`.
+   *
+   * @category models
+   */
   export type NoTest = Extract<PatchesCheckFinding, { readonly _tag: "NoTest" }>
+  /**
+   * The wire representation of the `NoTest` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoTest {
+    /**
+     * The `NoTest` case of `PatchesCheckFinding` in its serialized form, with `patch`, `test`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoTest"
       readonly patch: string
       readonly test: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"SharedTest"`.
+   *
+   * @category models
+   */
   export type SharedTest = Extract<PatchesCheckFinding, { readonly _tag: "SharedTest" }>
+  /**
+   * The wire representation of the `SharedTest` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SharedTest {
+    /**
+     * The `SharedTest` case of `PatchesCheckFinding` in its serialized form, with `patch`, `test`, `first`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SharedTest"
       readonly patch: string
@@ -182,46 +381,136 @@ export declare namespace PatchesCheckFinding {
       readonly first: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Mixed"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type Mixed = Extract<PatchesCheckFinding, { readonly _tag: "Mixed" }>
+  /**
+   * The wire representation of the `Mixed` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Mixed {
+    /**
+     * The `Mixed` case of `PatchesCheckFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Mixed"
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"BuiltDiffers"`.
+   *
+   * @category models
+   */
   export type BuiltDiffers = Extract<PatchesCheckFinding, { readonly _tag: "BuiltDiffers" }>
+  /**
+   * The wire representation of the `BuiltDiffers` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BuiltDiffers {
+    /**
+     * The `BuiltDiffers` case of `PatchesCheckFinding` in its serialized form, with `built`, `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BuiltDiffers"
       readonly built: string
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotRegistered"`.
+   *
+   * @category models
+   */
   export type NotRegistered = Extract<PatchesCheckFinding, { readonly _tag: "NotRegistered" }>
+  /**
+   * The wire representation of the `NotRegistered` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotRegistered {
+    /**
+     * The `NotRegistered` case of `PatchesCheckFinding` in its serialized form, with `key`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotRegistered"
       readonly key: string
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Unexpected"`.
+   *
+   * @category models
+   */
   export type Unexpected = Extract<PatchesCheckFinding, { readonly _tag: "Unexpected" }>
+  /**
+   * The wire representation of the `Unexpected` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unexpected {
+    /**
+     * The `Unexpected` case of `PatchesCheckFinding` in its serialized form, with `key`, `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unexpected"
       readonly key: string
       readonly path: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"StrayBuilt"`. Read the decoded payload from `built`.
+   *
+   * @category models
+   */
   export type StrayBuilt = Extract<PatchesCheckFinding, { readonly _tag: "StrayBuilt" }>
+  /**
+   * The wire representation of the `StrayBuilt` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace StrayBuilt {
+    /**
+     * The `StrayBuilt` case of `PatchesCheckFinding` in its serialized form, with `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "StrayBuilt"
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotInstalledVersion"`.
+   *
+   * @category models
+   */
   export type NotInstalledVersion = Extract<PatchesCheckFinding, { readonly _tag: "NotInstalledVersion" }>
+  /**
+   * The wire representation of the `NotInstalledVersion` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotInstalledVersion {
+    /**
+     * The `NotInstalledVersion` case of `PatchesCheckFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotInstalledVersion"
       readonly folder: string
@@ -230,8 +519,23 @@ export declare namespace PatchesCheckFinding {
       readonly holds: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"DoesNotApply"`.
+   *
+   * @category models
+   */
   export type DoesNotApply = Extract<PatchesCheckFinding, { readonly _tag: "DoesNotApply" }>
+  /**
+   * The wire representation of the `DoesNotApply` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DoesNotApply {
+    /**
+     * The `DoesNotApply` case of `PatchesCheckFinding` in its serialized form, with `patch`, `to`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DoesNotApply"
       readonly patch: string
@@ -239,29 +543,79 @@ export declare namespace PatchesCheckFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotInPlace"`.
+   *
+   * @category models
+   */
   export type NotInPlace = Extract<PatchesCheckFinding, { readonly _tag: "NotInPlace" }>
+  /**
+   * The wire representation of the `NotInPlace` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotInPlace {
+    /**
+     * The `NotInPlace` case of `PatchesCheckFinding` in its serialized form, with `name`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotInPlace"
       readonly name: string
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotWaiting"`.
+   *
+   * @category models
+   */
   export type NotWaiting = Extract<PatchesCheckFinding, { readonly _tag: "NotWaiting" }>
+  /**
+   * The wire representation of the `NotWaiting` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotWaiting {
+    /**
+     * The `NotWaiting` case of `PatchesCheckFinding` in its serialized form, with `file`, `task`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotWaiting"
       readonly file: string
       readonly task: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<PatchesCheckFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `PatchesCheckFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesCheckFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | BadName.Encoded
@@ -284,93 +638,31 @@ export declare namespace PatchesCheckFinding {
 }
 
 /**
- * The task every run of code waits for: what is installed holds what the patches write (`patches installed`), a law
- * of the tooling package since the laws left the root (goals/root-scripts).
+ * The task every run of code waits for: what is installed holds what the patches write (`patches installed`). It is
+ * the patches folder's task, not the tooling package's with the laws: turbo puts a package's own `turbo.json` into
+ * each of its tasks' hashes, and so into every task that waits for it, and the tooling package's changes with every
+ * law.
  *
- * @category models
+ * @category constants
  */
-export const installedTask = `${lawPackage}#patches:installed`
-
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const patchesCheckSentence: (finding: PatchesCheckFinding) => Line = PatchesCheckFinding.match({
-  Held: ({ patches, packages }) =>
-    out(
-      patches === 0
-        ? "patches:check OK  no dependency is patched"
-        : `patches:check OK  ${plural(patches, "patch", "patches")} to ${plural(packages, "package", "packages")}: each has its header and its test, applies to what bun.lock holds, and is installed`
-    ),
-  BadName: ({ patch: file }) =>
-    err(
-      `${file}: a patch is named by two digits and a few words (01-what-it-fixes.patch): the digits order a package's patches`
-    ),
-  NoHeader: ({ patch: file }) =>
-    err(
-      `${file}: has no header. Above its first "diff --git" write Package, Applies-to, Upstream, Why, Remove-when and Test, a line each (docs/patches.md)`
-    ),
-  MissingField: ({ patch: file, field }) => err(`${file}: its header has no "${field}:" (docs/patches.md)`),
-  NoDiff: ({ patch: file }) => err(`${file}: changes no file: it has no "diff --git" line`),
-  UpstreamUnclear: ({ patch: file, upstream }) =>
-    err(
-      `${file}: Upstream is "${upstream}". Write the address of the issue or pull request (https://…), or "${notYetReported}"`
-    ),
-  NoTest: ({ patch: file, test }) =>
-    err(`${file}: its header names the test ${test}, which is not there. A patch has a test that fails without it`),
-  SharedTest: ({ patch: file, test, first }) =>
-    err(
-      `${file}: its header names the test ${test}, which is ${first}'s. A patch has a test of its own: what fails without one patch shows nothing about another`
-    ),
-  Mixed: ({ folder }) =>
-    err(
-      `${folder}: its patches name more than one package or resolution. A folder holds the patches of one package at one resolution`
-    ),
-  BuiltDiffers: ({ built, folder }) =>
-    err(
-      `${built}: is not the patches of ${folder} one after another, so bun applies something else. Run \`bun run beep patches build\`, then \`bun install\``
-    ),
-  NotRegistered: ({ key, built }) =>
-    err(
-      `package.json: patchedDependencies does not give "${key}" the file "${built}", so bun does not apply it. Add that line, then run \`bun install\``
-    ),
-  Unexpected: ({ key, path }) =>
-    err(
-      `package.json: patchedDependencies gives "${key}" the file "${path}", and no folder under ${patchesFolder} holds patches for that. Remove the line, or give the patch its folder and header`
-    ),
-  StrayBuilt: ({ built }) =>
-    err(`${built}: no folder of that name holds its patches. Remove it, or move its diff into a folder as one patch`),
-  NotInstalledVersion: ({ folder, name, appliesTo, holds }) =>
-    err(
-      `${folder}: its patches apply to ${name}@${appliesTo}, and bun.lock holds ${
-        A.isReadonlyArrayEmpty(holds) ? "no such package" : A.join(holds, ", ")
-      }: a patch for a version that is no longer installed. Re-make each patch for what is installed, or drop it`
-    ),
-  DoesNotApply: ({ patch: file, to, said }) =>
-    err(`${file}: no longer applies to ${to} (${said}). Re-make the patch, or drop it if the library fixed the defect`),
-  NotInPlace: ({ name, built }) =>
-    err(`node_modules/${name}: does not hold what ${built} writes, so the package runs unpatched. Run \`bun install\``),
-  NotWaiting: ({ file, task }) =>
-    err(
-      `${file}: the task "${task}" does not wait for ${installedTask}, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "${installedTask}" to its dependsOn, or to a task it depends on`
-    ),
-  Failed: ({ problems }) => err(`patches:check failed: ${plural(problems, "problem", "problems")}`)
-})
+export const installedTask = "@inventory/patches#patches:installed"
 
 /** A patch's file name: two digits and a few words, `01-what-it-fixes.patch`. */
-const PatchFileName = S.String.check(S.isPattern(/^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.patch$/))
+const PatchFileName = S.String.check(S.isPattern(/^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.patch$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 // An address a person can open: a host, and a path on it. `https://` alone, or a host with nothing after it, names
 // no issue and no pull request.
 const address = /^https:\/\/[^\s/]+\.[^\s/]+\/\S+$/
 /** What `Upstream` may say: not reported yet, or the address of the issue or pull request. */
 // literal-case: the Upstream value people write in a patch file's header
-const UpstreamSaid = S.Union([S.Literal(notYetReported), S.String.check(S.isPattern(address))])
+const UpstreamSaid = S.Union([S.Literal(notYetReported), S.String.check(S.isPattern(address))]).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 const one = (finding: PatchesCheckFinding) => A.of(finding)
 const none = A.empty<PatchesCheckFinding>()
 const { cases } = PatchesCheckFinding
@@ -386,7 +678,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
     onSome: (path) => repo.exists(repo.join(repo.root, path))
   })
   return A.flatten([
-    S.is(PatchFileName)(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
+    PatchFileName.is(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
     patchReadGuards.Absent(file.read)
       ? one(cases.NoHeader.make({ patch: file.file }))
       : patchReadGuards.Incomplete(file.read)
@@ -396,7 +688,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
     O.match(patchHeader(file.read), {
       onNone: () => none,
       onSome: (header) =>
-        S.is(UpstreamSaid)(header.upstream)
+        UpstreamSaid.is(header.upstream)
           ? none
           : one(cases.UpstreamUnclear.make({ patch: file.file, upstream: header.upstream }))
     }),
@@ -431,13 +723,18 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
  * looked up in the root's `turbo.json` by the name it is waited for under, without the `^` of "in the packages
  * this one depends on".
  *
- * @example
- * waits({ transit: ["^transit", "@beep/repo-cli#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // true
+ * **Example** (Following test prerequisites through a transit task)
  *
- * @category rules
+ * ```ts
+ * import { waits } from "./PatchesCheck.check.ts"
+ *
+ * waits({ transit: ["^transit", "@inventory/patches#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // => true
+ * ```
+ *
+ * @category predicates
  */
 export const waits =
-  (root: Readonly<Record<string, ReadonlyArray<string>>>) =>
+  (root: R.ReadonlyRecord<string, ReadonlyArray<string>>) =>
   (dependsOn: ReadonlyArray<string>): boolean => {
     const reach: {
       (seen: ReadonlyArray<string>): (names: ReadonlyArray<string>) => boolean
@@ -491,7 +788,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
       const file = repo.relative(absolute, repo.root)
       const config = yield* decodeJsonc(TurboTasks)(file, text)
       // A name with no `#` that this file declares and the root does not is this package's own task, as turbo reads it
-      // (the tooling package's laws wait for its `patches:installed` so).
+      // (the patches folder's own tasks may wait for its `patches:installed` so).
       const named = O.match(workspace.manifest.name, {
         onNone: () => (name: string) => name,
         onSome:
@@ -512,11 +809,67 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
   return A.appendAll(ofRoot, A.flatten(perPackage))
 })
 
+/** A set whose patches share one header, with what the root registers and the lock it holds. */
+interface SetWiring {
+  readonly set: PatchSet
+  readonly header: PatchHeader
+  readonly registered: R.ReadonlyRecord<string, string>
+  readonly lock: string
+}
+
+/** Whether a set's built file is current, registered under its key, and its version installed. */
+const wiredFindings = Effect.fnUntraced(function* ({
+  header,
+  lock,
+  registered,
+  set
+}: SetWiring): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const folder = `${patchesFolder}/${set.name}`
+  const key = patchKeyText(header)
+  const builtFile = repo.join(repo.root, set.built)
+  const builtNow = (yield* repo.exists(builtFile)) ? yield* repo.text(builtFile) : ""
+  const holds = resolutionsOf(header.package)(lock)
+  return A.flatten([
+    builtNow === builtText(set) ? none : one(cases.BuiltDiffers.make({ built: set.built, folder })),
+    R.some(registered, (path, name) => name === key && path === set.built)
+      ? none
+      : one(cases.NotRegistered.make({ key, built: set.built })),
+    A.contains(holds, header.appliesTo)
+      ? none
+      : one(cases.NotInstalledVersion.make({ folder, name: header.package, appliesTo: header.appliesTo, holds }))
+  ])
+})
+
+/** Whether a wired set's patches apply to the kept file they name, and are in place in what is installed. */
+const appliedFindings = Effect.fnUntraced(function* ({
+  header,
+  set
+}: Pick<SetWiring, "set" | "header">): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const kept = isKeptFile(header.appliesTo) && (yield* repo.exists(repo.join(repo.root, header.appliesTo)))
+  const refused = kept
+    ? yield* inTempFolder(
+        Effect.fnUntraced(function* (dir): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
+          yield* unpack(header.appliesTo, dir)
+          return yield* applyEach(set, dir)
+        })
+      )
+    : O.none()
+  if (O.isSome(refused)) {
+    return one(
+      cases.DoesNotApply.make({ patch: refused.value.patch.file, to: header.appliesTo, said: refused.value.said })
+    )
+  }
+  const inPlace = yield* holdsPatches(header.package, set.built)
+  return inPlace ? none : one(cases.NotInPlace.make({ name: header.package, built: set.built }))
+})
+
 /**
  * Checks every patch under the patches workspace against the root's `package.json`, `bun.lock`, the kept files and
  * what is installed.
  *
- * @category rules
+ * @category programs
  */
 export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesCheckFinding>,
@@ -526,50 +879,22 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   const repo = yield* Repo
   const { sets, builtFiles } = yield* readPatches()
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
-  const registered = R.toEntries(manifest.patchedDependencies)
+  const registered = manifest.patchedDependencies
   const lockFile = repo.join(repo.root, "bun.lock")
   const lock = (yield* repo.exists(lockFile)) ? yield* repo.text(lockFile) : ""
 
   const checkSet = Effect.fnUntraced(function* (
     set: PatchSet
   ): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
-    const folder = `${patchesFolder}/${set.name}`
     const perPatch = yield* Effect.forEach(set.patches, ofItself, { concurrency: 1 })
     const themselves = A.flatten(perPatch)
     if (A.isReadonlyArrayNonEmpty(themselves)) return themselves
     const shared = headerOf(set)
-    if (O.isNone(shared)) return one(cases.Mixed.make({ folder }))
+    if (O.isNone(shared)) return one(cases.Mixed.make({ folder: `${patchesFolder}/${set.name}` }))
     const header = shared.value
-    const key = patchKeyText(header)
-    const builtFile = repo.join(repo.root, set.built)
-    const builtNow = (yield* repo.exists(builtFile)) ? yield* repo.text(builtFile) : ""
-    const holds = resolutionsOf(header.package)(lock)
-    const wired = A.flatten([
-      builtNow === builtText(set) ? none : one(cases.BuiltDiffers.make({ built: set.built, folder })),
-      A.some(registered, ([name, path]) => name === key && path === set.built)
-        ? none
-        : one(cases.NotRegistered.make({ key, built: set.built })),
-      A.contains(holds, header.appliesTo)
-        ? none
-        : one(cases.NotInstalledVersion.make({ folder, name: header.package, appliesTo: header.appliesTo, holds }))
-    ])
+    const wired = yield* wiredFindings({ set, header, registered, lock })
     if (A.isReadonlyArrayNonEmpty(wired)) return wired
-    const kept = isKeptFile(header.appliesTo) && (yield* repo.exists(repo.join(repo.root, header.appliesTo)))
-    const refused = kept
-      ? yield* inTempFolder(
-          Effect.fnUntraced(function* (dir): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
-            yield* unpack(header.appliesTo, dir)
-            return yield* applyEach(set, dir)
-          })
-        )
-      : O.none()
-    if (O.isSome(refused)) {
-      return one(
-        cases.DoesNotApply.make({ patch: refused.value.patch.file, to: header.appliesTo, said: refused.value.said })
-      )
-    }
-    const inPlace = yield* holdsPatches(header.package, set.built)
-    return inPlace ? none : one(cases.NotInPlace.make({ name: header.package, built: set.built }))
+    return yield* appliedFindings({ set, header })
   })
   const perSet = yield* Effect.forEach(sets, checkSet, { concurrency: 1 })
 
@@ -585,7 +910,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   // A package whose patches do not say what they apply to has that said above, and its line is left alone.
   const unexpected = A.map(
     A.filter(
-      registered,
+      R.toEntries(registered),
       ([key, path]) => !A.some(expected, (set) => set.built === path && (O.isNone(set.key) || O.contains(set.key, key)))
     ),
     ([key, path]) => cases.Unexpected.make({ key, path })
@@ -600,12 +925,9 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
     )
   )
   const shared = A.filterMap(naming, (one, index) =>
-    Result.fromOption(
-      O.map(
-        A.findFirst(A.take(naming, index), (earlier) => earlier.test === one.test),
-        (earlier) => cases.SharedTest.make({ patch: one.patch, test: one.test, first: earlier.patch })
-      ),
-      () => undefined
+    A.findFirst(A.take(naming, index), (earlier) => earlier.test === one.test).pipe(
+      O.map((earlier) => cases.SharedTest.make({ patch: one.patch, test: one.test, first: earlier.patch })),
+      Result.fromOption(() => undefined)
     )
   )
   const waiting = yield* notWaiting()

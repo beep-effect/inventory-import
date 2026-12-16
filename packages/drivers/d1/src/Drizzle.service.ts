@@ -2,7 +2,9 @@
  * Drizzle on D1, through its Effect integration (`drizzle-orm/effect-d1`) over the `D1Client` a Worker already
  * provides. A read is a select built with Drizzle's core builders and run as an Effect (`Drizzle.query`); a write is
  * built with Drizzle and run as a statement of our own `D1.run` or `D1.batch` (`Drizzle.statement`), beside any
- * hand-written statement, so every atomic write stays one D1 batch (TB-15, docs/standards/tables.md).
+ * hand-written statement, so every atomic write stays one D1 batch.
+ *
+ * **Details**
  *
  * The rules not to break are held by what the service gives, not by review alone: effect-d1 has no batch, and its
  * `db.transaction` dies on D1, so the service never hands out the database itself. A read sees only the select
@@ -30,8 +32,9 @@ import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as SQLiteD1Drizzle from "drizzle-orm/effect-d1"
 
 import { D1BoundValuesLimit, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "./D1.errors.ts"
-import type { D1Query, Pending } from "./D1.service.ts"
+import type { Pending } from "./D1.service.ts"
 import { $I } from "./internal/identity.ts"
+import { pendingStatement } from "./internal/pending.ts"
 
 /** effect-d1's database with no relations, as `make` gives it. Never handed out whole. */
 type Database = SQLiteD1Drizzle.EffectSQLiteD1Database
@@ -111,7 +114,7 @@ const answeredBy = (built: unknown): ReadonlyArray<Answered> => {
     })
   }
   if (P.hasProperty(config, "fields") && P.isObject(config.fields)) {
-    return A.map(R.toEntries(config.fields), ([key, field]) => ({ key, field }))
+    return R.collect(config.fields, (key, field) => ({ key, field }))
   }
   return []
 }
@@ -148,18 +151,34 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  * Drizzle on D1: the select builders for a read (`Drizzle.query`), and writes built with Drizzle for `D1.run` and
  * `D1.batch` (`Drizzle.statement`).
  *
- * **Example** (A write built with Drizzle, in one batch with a hand-written one)
+ * **Example** (Inserting a typed row and reading its stored text)
  *
- * ```ts broken
+ * ```ts
+ * import * as SqlSchema from "effect/sql/SqlSchema"
+ * import * as A from "effect/Array"
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as SqlClient from "effect/sql/SqlClient"
+ * import { sqliteTable, text } from "drizzle-orm/sqlite-core"
  * import { D1, NoRows } from "@beep/d1/D1"
+ * import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
  * import { Drizzle } from "@beep/d1/Drizzle"
  *
- * const insert = yield* Drizzle.statement({
- *   Request: Item,
- *   Result: NoRows,
- *   build: ({ request, db }) => db.insert(itemRow).values(request)
+ * const migrations = new URL("./test/fixtures/note migrations/", import.meta.resolve("@beep/d1/package.json"))
+ * const database = D1Test.layer(D1TestOptions.make({ migrations }))
+ * const note = sqliteTable("note", { id: text("id").primaryKey(), body: text("body").notNull() })
+ * const write = Effect.gen(function* () {
+ *   const insert = yield* Drizzle.statement({
+ *     Request: S.Struct({ id: S.String, body: S.String }), Result: NoRows,
+ *     build: ({ request, db }) => db.insert(note).values(request)
+ *   })
+ *   const d1 = yield* D1
+ *   yield* d1.batch([insert({ id: "first", body: "A note" })])
+ *   const sql = yield* SqlClient.SqlClient
+ *   return yield* SqlSchema.findAll({ Request: S.Void, Result: S.Struct({ body: S.String }), execute: () => sql`SELECT body FROM note WHERE id = 'first'` })(undefined)
  * })
- * yield* (yield* D1).batch([insert(item), auditLine({ org, id })])
+ * const saved = await Effect.runPromise(write.pipe(Effect.provide(database)))
+ * A.map(saved, (row) => row.body) // => ["A note"]
  * ```
  *
  * @category services
@@ -169,16 +188,21 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
    * `Drizzle` over the `D1Client` in context, with drizzle's no-op query logger (the client already opens a span for
    * each statement). It runs no query while it is built.
    */
-  static readonly layer: Layer.Layer<Drizzle, never, D1Client.D1Client> = Layer.effect(
-    Drizzle,
-    Effect.map(SQLiteD1Drizzle.make({ paramsInErrors: false }), (db) =>
-      Drizzle.of({ reads: db, prepare: prepareOn(db) })
-    )
-  ).pipe(Layer.provide(SQLiteD1Drizzle.EffectLogger.Default))
+  static readonly layer: Layer.Layer<Drizzle, never, D1Client.D1Client> = SQLiteD1Drizzle.make({
+    paramsInErrors: false
+  }).pipe(
+    Effect.map((db) => Drizzle.of({ reads: db, prepare: prepareOn(db) })),
+    Layer.effect(Drizzle),
+    Layer.provide(SQLiteD1Drizzle.EffectLogger.Default)
+  )
 
   /**
-   * A write built with Drizzle, as the pending statement `D1.run` and `D1.batch` take. Resolved once, where a store's
-   * Layer is built; each call encodes its request with `Request`, builds the query from the encoded value and hands
+   * Build a pending Drizzle statement for `D1.run` or `D1.batch`.
+   *
+   * **Details**
+   *
+   * The store resolves the builder when its layer is built. Each call encodes its request with `Request`,
+   * builds the query from the encoded value and hands
    * its SQL and values to the `D1Client`. A builder that throws (as `set({})` does), more than 100 bound values, or
    * an answered field that is not a column under its own stored name is a `D1Error` at `encode`, and nothing is sent.
    *
@@ -202,17 +226,10 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
     Drizzle
   > {
     const drizzle = yield* Drizzle
-    const decode = S.decodeUnknownEffect(options.Result)
-    return Effect.fnUntraced(function* (
-      request: Req["Type"]
-    ): Effect.fn.Return<D1Query<Res["Type"]>, D1Error, Req["EncodingServices"] | Res["DecodingServices"]> {
-      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("Encode", 0)))
-      const statement = yield* drizzle.prepare((db) => options.build({ request: encoded, db }))
-      const services = yield* Effect.context<Res["DecodingServices"]>()
-      return {
-        statement,
-        decode: (rows: ReadonlyArray<unknown>) => decode(rows).pipe(Effect.provideContext(services))
-      }
+    return pendingStatement({
+      Request: options.Request,
+      Result: options.Result,
+      prepare: (encoded) => drizzle.prepare((db) => options.build({ request: encoded, db }))
     })
   })
 
@@ -235,3 +252,19 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
     return yield* query.pipe(Effect.mapError(D1Error.atExecution))
   })
 }
+
+/**
+ * The read runner of the `Drizzle` in context, resolved once: a select built from the read builders, run as an Effect
+ * that asks for no service, for `SqlSchema`'s `execute`.
+ *
+ * **When to use**
+ *
+ * Where a store's Layer is built, so a method of its port reads through `Drizzle.query` without asking for `Drizzle`.
+ *
+ * @category programs
+ */
+export const drizzleReads = Effect.gen(function* () {
+  const drizzle = yield* Drizzle
+  return <A>(build: (db: DrizzleReads) => Effect.Effect<A, EffectDrizzleQueryError>) =>
+    Drizzle.query(build).pipe(Effect.provideService(Drizzle, drizzle))
+})

@@ -50,10 +50,14 @@ bun run beep goals done <slug>
 ```
 
 It prints `goals/<slug>: complete` when the SPEC's `status` is `done`, every Acceptance box is checked, every step of
-the plan is `done` or `dropped` and no pull request of the goal is open. Otherwise it lists what is left, ends with
+the plan is `done` or `dropped`, every enrolled item has current passing evidence and no pull request of the goal is open. Otherwise it lists what is left, ends with
 `goals/<slug>: not complete` and fails. A pull request is the goal's when its branch starts with `<slug>/` or
 `goals/<slug>`, or its title or body names `goals/<slug>`: name the goal in every pull request of a goal
 ([decision](../explorations/ideal-architecture/decisions/2026-12-04-a-goal-run-is-complete-only-when-a-command-says-so.md)).
+
+For enrolled goals, [checking the evidence](verification-evidence/history/2026-12-15-claims.md)
+explains how to read `bun run beep goals evidence <slug>`, add a criterion or roll back an enrollment.
+An unenrolled goal still uses the original completion checks.
 
 A goal is launched with a condition that names that line:
 

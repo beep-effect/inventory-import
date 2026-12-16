@@ -5,6 +5,8 @@
  * layer is not in the Worker bundle (its `build identity` command), and its Auth.slow.test.ts checks
  * the header changes nothing there.
  *
+ * **Details**
+ *
  * `requireRole` (@inventory/kernel/Actor) is shared by both: role checks run on the server whichever identity is in place.
  *
  * @packageDocumentation
@@ -20,7 +22,11 @@ import type * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import type { BetterAuthOptions } from "better-auth"
+import { testUtils } from "better-auth/plugins"
+
 import * as Span from "@beep/observability/Span"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
@@ -33,14 +39,19 @@ import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
+import { ActingHeaders } from "./internal/actingHeaders.ts"
 import { $I } from "./internal/identity.ts"
+import { memberNowOf } from "./internal/sessionLookup.ts"
 
 const ActingHeader = S.OptionFromUndefinedOr(MemberId).pipe(
-  $I.annotate("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" })
+  $I.annotate("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 const defaultMemberId = MemberId.make("mem_dana")
 
@@ -53,7 +64,7 @@ const memberForHeader = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Member, NotSignedIn | StorageUnavailable> {
   // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
   const refused = () => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-  const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.mapError(refused))
+  const id = yield* ActingHeader.decodeEffect(header).pipe(Effect.mapError(refused))
   const member = yield* O.match(id, { onNone: () => directory.byId(defaultMemberId), onSome: directory.byId })
   return yield* Effect.fromOption(member, refused)
 })
@@ -62,6 +73,8 @@ const memberForHeader = Effect.fnUntraced(function* ({
  * The test implementation of the `Identity` middleware: resolves the member named by the header. Marked pure, so a
  * production bundle, which never provides it, leaves it out. Every span and log line inside the request carries the
  * actor's and organization's ids (never a name), as with the session identity.
+ *
+ * @category layers
  */
 export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
   Identity,
@@ -78,7 +91,7 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
         const who = Member.annotations(member)
         yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
-        // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
+        // of the same failure, outside, finds it written and writes nothing.
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, member),
@@ -95,6 +108,8 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
  * (the usage model the site's Worker runs in memory, the forwarding route's check of a live read's address): the
  * member the header names, or `defaultMemberId` with none, as the directory gives them, trusted for a minute. Marked
  * pure, so a production bundle, which never provides it, leaves it out. The Worker is given `SessionLookupLive`.
+ *
+ * @category layers
  */
 export const HeaderSessions = /* @__PURE__ */ Layer.effect(
   SessionLookup,
@@ -105,20 +120,19 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
       const member = yield* memberForHeader({ directory, header: headers[actingAsHeader] })
       const at = yield* DateTime.now
-      return SessionVerdict.judged({ member, at, sessionEnds: O.none() })
+      return SessionVerdict.judged({ member, at, sessionEnds: O.none(), operator: false, impersonator: O.none() })
     })
-    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
-      member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
-      return yield* directory.stillIn(member)
-    })
-    return SessionLookup.of({ verdictOf, memberNow })
+    const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
 )
 
 /**
  * The access ports in memory for a fast test that acts as one member whatever the header says: the directory
  * resolves every request to `member`, and the audit trail starts with `lines`.
+ *
+ * @category layers
  */
 export const actingAs = (options: { readonly member: Member; readonly lines: ReadonlyArray<Activity> }) =>
   Layer.effect(
@@ -154,6 +168,8 @@ export const actingAs = (options: { readonly member: Member; readonly lines: Rea
 /**
  * The directory on D1 where the header identity's lookup answers for whoever `current` names, so one database can
  * be used by several people in one test.
+ *
+ * @category layers
  */
 export const directoryFollowing = (current: () => MemberId) =>
   Layer.effect(
@@ -175,3 +191,37 @@ export const directoryFollowing = (current: () => MemberId) =>
       return MemberDirectory.of({ actorFor, organizationsOf, inOrganization, testAccounts, byId, stillIn })
     })
   ).pipe(Layer.provide(MemberDirectoryD1))
+
+/**
+ * Better Auth's configuration `rules` with its Test Utils plugin added, for a test's own construction of Better Auth
+ * only: `(await auth.$context).test` then makes and saves users, organizations and members, and opens a session for a
+ * user with no password (`login`, `getAuthHeaders`), as the plugin documents. Never in the Worker: the app's build
+ * refuses a bundle that carries it (`markersIn`).
+ *
+ * **Example** (Open a session without signing in)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { withTestUtils } from "./AccessTest.test-layer.ts"
+ *
+ * const configured = withTestUtils({ plugins: [] })
+ * A.map(configured.plugins, (plugin) => plugin.id)
+ * // => ["test-utils"]
+ * ```
+ *
+ * @category constructors
+ */
+export const withTestUtils = <Rules extends { readonly plugins: NonNullable<BetterAuthOptions["plugins"]> }>(
+  rules: Rules
+) => ({ ...rules, plugins: [...rules.plugins, testUtils()] as const })
+
+/**
+ * Provides acting-person HTTP headers for an Effect under test so session-scoped Better Auth calls run with the
+ * caller's signed-in session.
+ *
+ * @category combinators
+ */
+export const withActingHeaders =
+  (headers: Headers) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, ActingHeaders>> =>
+    Effect.provideService(effect, ActingHeaders, { headers })

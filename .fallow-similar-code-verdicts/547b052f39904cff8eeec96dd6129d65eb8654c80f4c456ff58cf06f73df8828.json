@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:547b052f39904cff8eeec96dd6129d65eb8654c80f4c456ff58cf06f73df8828",
+  "review_key": "similar-code:review:v1:4e7cb4b49a12cd0ec9c2040f6dd8941aa6a4eb8db7d67bc7f66957ec2a1e78a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "turtleRange writes a data range as a Turtle blank node (owl:oneOf, owl:onDatatype with owl:withRestrictions). functionalRange writes it in functional syntax (DataOneOf, DatatypeRestriction). One range, two syntaxes."
+}

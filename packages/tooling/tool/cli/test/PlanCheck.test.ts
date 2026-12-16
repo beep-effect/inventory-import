@@ -9,29 +9,46 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+import * as Toml from "effect/encoding/Toml"
 
+import type { ActionLike } from "alchemy/Action"
+import { formatPlanLines } from "alchemy/Cli/LoggingCli"
+import * as Plan from "alchemy/Plan"
+import type { ProviderService } from "alchemy/Provider"
+import type { ResourceLike } from "alchemy/Resource"
+import type { State } from "alchemy/State"
+import { inMemoryState } from "alchemy/State"
 import { ts } from "ts-morph"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { JsoncText } from "../src/Text.schema.ts"
 import {
+  PlanAction,
   PlanFinding,
+  RepositoryResource,
   databaseResource,
   modelWorkerResource,
   planCheck,
-  planFinding,
-  planSentence
+  planFinding
 } from "../src/commands/Infra/PlanCheck.check.ts"
-import { modelWorkerSource, stackSource } from "./support/rootSources.ts"
+import { githubStackSource, modelWorkerSource, stackSource, trialStackSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const suppliesCollector = (source: string): boolean => {
@@ -65,7 +82,7 @@ const suppliesCollector = (source: string): boolean => {
           service.text === "ModelWorkerCollector" &&
           P.isNotUndefined(value) &&
           Str.replaceAll(/\s+/g, "")(printer.printNode(ts.EmitHint.Expression, value, file)) ===
-            "O.map(modelCollectorFor(sendsTo),(to)=>Collector.make(to))"
+            "sendsTo.pipe(modelCollectorFor,O.map((to)=>Collector.make(to)))"
         )
       })
     )
@@ -77,11 +94,200 @@ const suppliesCollector = (source: string): boolean => {
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
+const grafanaArgs = [
+  "run",
+  "--rm",
+  "-i",
+  "--entrypoint",
+  "/app/mcp-grafana",
+  "--network=container:inventory-telemetry",
+  "-e",
+  "GRAFANA_URL=http://127.0.0.1:3000",
+  "grafana/mcp-grafana:2.5.0",
+  "--transport",
+  "stdio",
+  "--disable-write",
+  "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
+] as const
+
+const readField =
+  (key: string) =>
+  (value: unknown): O.Option<unknown> =>
+    P.hasProperty(value, key) ? O.some(value[key]) : O.none()
+
+const matchesArgs =
+  (expected: ReadonlyArray<string>) =>
+  (actual: unknown): boolean =>
+    A.isArray(actual) && actual.length === expected.length && A.every(actual, (arg, index) => arg === expected[index])
+
+const matchesStdio = (entry: unknown): boolean =>
+  P.hasProperty(entry, "command") &&
+  P.hasProperty(entry, "args") &&
+  R.size(entry) === 2 &&
+  entry.command === "docker" &&
+  matchesArgs(grafanaArgs)(entry.args)
+
+const matchesOpenCode = (entry: unknown): boolean =>
+  P.hasProperty(entry, "command") &&
+  P.hasProperty(entry, "type") &&
+  R.size(entry) === 2 &&
+  entry.type === "local" &&
+  matchesArgs(["docker", ...grafanaArgs])(entry.command)
+
+layer(here)("project Grafana registrations", (it) => {
+  it.effect(
+    "use the same pinned read-only Docker launch and contain no credential settings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+
+      yield* Effect.forEach(
+        [".mcp.json", ".cursor/mcp.json", ".junie/mcp/mcp.json", ".agents/mcp_config.json", ".gemini/settings.json"],
+        (file) =>
+          repo.text(repo.join(repo.root, file)).pipe(
+            Effect.map((text) => {
+              const matches = UnknownValue.FromJson.decodeOption(text).pipe(
+                O.flatMap(readField("mcpServers")),
+                O.flatMap(readField("grafana")),
+                O.exists(matchesStdio)
+              )
+              assertTrue(matches, file)
+            })
+          ),
+        { concurrency: 1, discard: true }
+      )
+      yield* Effect.forEach(
+        [".codex/config.toml", ".grok/config.toml"],
+        (file) =>
+          repo.text(repo.join(repo.root, file)).pipe(
+            Effect.map((text) => {
+              const matches = Result.getSuccess(Toml.parse(text)).pipe(
+                O.flatMap(readField("mcp_servers")),
+                O.flatMap(readField("grafana")),
+                O.exists(matchesStdio)
+              )
+              assertTrue(matches, file)
+            })
+          ),
+        { concurrency: 1, discard: true }
+      )
+      const text = yield* repo.text(repo.join(repo.root, "opencode.jsonc"))
+      const matches = JsoncText.decodeOption(text).pipe(
+        O.flatMap(readField("mcp")),
+        O.flatMap(readField("servers")),
+        O.flatMap(readField("grafana")),
+        O.exists(matchesOpenCode)
+      )
+      assertTrue(matches, "opencode.jsonc")
+    })
+  )
+})
+
 const printed = (...lines: ReadonlyArray<string>) =>
   A.join(
     A.map(lines, (line) => `[18:00:00.000] INFO: ${line}`),
     "\n"
   )
+
+const rendererPlan = (empty: Plan.Plan) => {
+  const provider: ProviderService = {
+    list: () => Effect.succeed([]),
+    reconcile: () => Effect.succeed({}),
+    delete: () => Effect.void
+  }
+  const resource = (fqn: string): ResourceLike => ({
+    Type: "PlanCheckFixture",
+    FQN: fqn,
+    LogicalId: A.lastNonEmpty(Str.split("/")(fqn)),
+    Props: {},
+    Attributes: {},
+    Binding: undefined,
+    Providers: undefined,
+    Lookup: undefined,
+    Namespace: undefined,
+    RemovalPolicy: "destroy",
+    Adopt: undefined,
+    Mode: undefined,
+    RequiresImplementation: undefined,
+    FormerFqns: undefined
+  })
+  const task: ActionLike = {
+    Kind: "action",
+    Type: "PlanCheckFixture",
+    Namespace: undefined,
+    FQN: "Model/Backfill",
+    LogicalId: "Backfill",
+    Input: {},
+    Captures: {},
+    Run: () => Effect.void,
+    Output: undefined
+  }
+  const pending = (resource: ResourceLike): Plan.Create => ({
+    action: "create",
+    resource,
+    provider,
+    mode: undefined,
+    downstream: [],
+    bindings: [],
+    props: {},
+    state: undefined
+  })
+  const kept = (resource: ResourceLike): Plan.NoopUpdate => ({
+    resource,
+    provider,
+    action: "noop",
+    mode: "live",
+    downstream: [],
+    bindings: [],
+    state: {
+      status: "created",
+      resourceType: "PlanCheckFixture",
+      namespace: undefined,
+      fqn: resource.FQN,
+      logicalId: resource.LogicalId,
+      instanceId: "fixture",
+      providerVersion: 0,
+      downstream: [],
+      bindings: [],
+      props: {},
+      attr: {}
+    }
+  })
+  const plan: Plan.Plan = {
+    ...empty,
+    resources: {
+      Database: kept(resource("Database")),
+      ModelWorker: {
+        ...kept(resource("ModelWorker")),
+        bindings: [
+          { sid: "Cron(0 0 * * *)", action: "create", data: {} },
+          { sid: "Old", action: "delete", data: {} }
+        ]
+      },
+      Namespace: kept(resource("Namespace")),
+      "Namespace/Worker": pending(resource("Namespace/Worker")),
+      "Namespace/New": {
+        ...kept(resource("Namespace/New")),
+        action: "update",
+        mode: "local",
+        props: {},
+        renamedFrom: ["Namespace/Old", "Namespace/Before"]
+      }
+    },
+    actions: {
+      "Model/Backfill": {
+        kind: "action",
+        def: task,
+        downstream: [],
+        action: "run",
+        state: undefined,
+        input: {},
+        forced: false
+      }
+    },
+    defaultMode: "live"
+  }
+  return printed(...formatPlanLines(plan))
+}
 
 const unchanged = printed("Plan: no changes", "[Database] noop", "[SignInSecret] noop", "[Website] noop")
 const update = printed("Plan: 1 to update", "[Database] noop", "[SignInSecret] noop", "[Website] update")
@@ -173,6 +379,45 @@ describe("a printed plan", () => {
     ])
   })
 
+  it("is refused when GitHub's repository or an environment is replaced, deleted or dropped from the state", () => {
+    const losses = A.cartesian(RepositoryResource.literals, PlanAction.pick(["replace", "delete", "orphaned"]).literals)
+    expect(
+      A.map(losses, ([resource, action]) =>
+        planFinding(printed(`Plan: 1 to ${action}`, "[Main] noop", `[${resource}] ${action}`))
+      )
+    ).toEqual(
+      A.map(losses, ([resource, action]) => PlanFinding.cases.LosesRepositorySettings.make({ resource, action }))
+    )
+    const refusal = render(PlanFinding.planSentence)([
+      planFinding(printed("Plan: 1 to replace", "[Production] replace"))
+    ])
+    expect(refusal.failed).toBe(true)
+    expect(
+      A.join(
+        A.map(refusal.lines, (line) => line.text),
+        "\n"
+      )
+    ).toContain("the plan says [Production] replace")
+  })
+
+  it("keeps the repository's settings when they are made, adopted, changed in place or left alone", () => {
+    const kept = A.cartesian(
+      RepositoryResource.literals,
+      PlanAction.pick(["create", "update", "adopted", "noop"]).literals
+    )
+    expect(
+      A.map(kept, ([resource, action]) =>
+        planFinding(
+          printed(PlanAction.is.noop(action) ? "Plan: no changes" : `Plan: 1 to ${action}`, `[${resource}] ${action}`)
+        )
+      )
+    ).toEqual(A.map(kept, () => PlanFinding.cases.Keeps.make({ resources: 1 })))
+    // A key that leaves GitHub is not the environment it was in.
+    expect(planFinding(printed("Plan: 1 to delete", "[Production] noop", "[ProductionModelKey] delete"))).toEqual(
+      PlanFinding.cases.Keeps.make({ resources: 2 })
+    )
+  })
+
   it("is refused when it is no plan: a command that failed, nothing at all, or changes with no resource named", () => {
     expect(A.map(["", "error: the state store was not found", printed("Plan: 1 to replace")], planFinding)).toEqual([
       PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' }),
@@ -181,8 +426,28 @@ describe("a printed plan", () => {
     ])
   })
 
+  it("is refused when its summary counts a loss no row names, as a capture cut short or garbled does", () => {
+    const unread = PlanFinding.cases.Unreadable.make({
+      why: "the summary counts a loss whose row was not read, or a row one it does not count"
+    })
+    expect(
+      A.map(
+        [
+          printed("Plan: 1 to update, 1 to replace", "[Main] update"),
+          printed("Plan: 2 to delete", "[Main] noop", "[OldKey] delete"),
+          printed("Plan: 1 to orphaned", "[Main] noop", "[Repository] orph"),
+          printed("Plan: no changes", "[Main] noop", "[OldKey] delete")
+        ],
+        planFinding
+      )
+    ).toEqual([unread, unread, unread, unread])
+    expect(planFinding(printed("Plan: something changed", "[Main] noop"))).toEqual(
+      PlanFinding.cases.Unreadable.make({ why: "invalid plan summary" })
+    )
+  })
+
   it("fails the command on a loss and on an unreadable plan, and passes one that keeps the rows", () => {
-    const failed = (text: string) => render(planSentence)([planFinding(text)]).failed
+    const failed = (text: string) => render(PlanFinding.planSentence)([planFinding(text)]).failed
     const modelsLost = printed("Plan: 1 to replace", "[ModelWorker] replace")
     expect(A.map([unchanged, update, first, replaced, deleted, orphaned, modelsLost, ""], failed)).toEqual([
       false,
@@ -196,13 +461,97 @@ describe("a printed plan", () => {
     ])
   })
 
+  it.effect("staging requires the managed database and model Worker to keep their state", () =>
+    inTree(
+      {
+        "database-create.txt": printed("Plan: 1 to create", "[Database] create", "[ModelWorker] noop"),
+        "model-create.txt": printed("Plan: 1 to create", "[Database] noop", "[ModelWorker] create"),
+        "database-adopt.txt": printed("Plan: 1 to adopted", "[Database] adopted", "[ModelWorker] noop"),
+        "missing-model.txt": unchanged,
+        "missing-database.txt": printed("Plan: no changes", "[ModelWorker] noop"),
+        "kept-data.txt": printed("Plan: 1 to update", "[Database] noop", "[ModelWorker] update")
+      },
+      Effect.gen(function* () {
+        const read = (file: string) => planCheck({ file, requireExistingData: true })
+        const databaseCreate = yield* read("database-create.txt")
+        expect(databaseCreate).toEqual([PlanFinding.cases.LosesDatabase.make({ action: "create" })])
+        const modelCreate = yield* read("model-create.txt")
+        expect(modelCreate).toEqual([PlanFinding.cases.LosesModels.make({ action: "create" })])
+        const databaseAdopt = yield* read("database-adopt.txt")
+        expect(databaseAdopt).toEqual([PlanFinding.cases.LosesDatabase.make({ action: "adopted" })])
+        const missingModel = yield* read("missing-model.txt")
+        expect(missingModel).toEqual([
+          PlanFinding.cases.Unreadable.make({ why: "the plan does not show an existing ModelWorker resource" })
+        ])
+        const missingDatabase = yield* read("missing-database.txt")
+        expect(missingDatabase).toEqual([
+          PlanFinding.cases.Unreadable.make({ why: "the plan does not show an existing Database resource" })
+        ])
+        const keptData = yield* read("kept-data.txt")
+        expect(keptData).toEqual([PlanFinding.cases.Keeps.make({ resources: 2 })])
+      })
+    )
+  )
+
+  it.effect("staging refuses malformed, ambiguous and inconsistent plans", () => {
+    const kept = ["[Database] noop", "[ModelWorker] noop"]
+    const files = {
+      "summary.txt": printed("Plan: something changed", ...kept),
+      "second-summary.txt": printed("Plan: no changes", ...kept, "Plan: no changes"),
+      "duplicate-database.txt": printed("Plan: no changes", ...kept, "[Database] noop"),
+      "duplicate-model.txt": printed("Plan: no changes", ...kept, "[ModelWorker] noop"),
+      "unknown-row.txt": printed("Plan: no changes", ...kept, "[Website] retire"),
+      "truncated-row.txt": printed("Plan: 1 to update", ...kept, "[Website] up"),
+      "truncated-plan.txt": printed("Plan: 1 to update", ...kept),
+      "unexpected-change.txt": printed("Plan: no changes", ...kept, "[Website] update"),
+      "truncated-binding.txt": printed("Plan: 1 binding changes", ...kept),
+      "truncated-task.txt": printed("Plan: 1 tasks", ...kept, "[Backfill] run"),
+      "orphan-binding.txt": printed("Plan: 1 binding changes", ...kept, "[Website/Old] unbind"),
+      "unexpected-task.txt": printed("Plan: no changes", ...kept, "[Backfill] run [action]"),
+      "database-task.txt": printed("Plan: 1 tasks", "[ModelWorker] noop", "[Database] run [action]")
+    }
+    return inTree(
+      files,
+      Effect.forEach(
+        R.keys(files),
+        (file) =>
+          Effect.map(planCheck({ file, requireExistingData: true }), (findings) =>
+            expect(PlanFinding.guards.Unreadable(findings[0]), file).toBe(true)
+          ),
+        { discard: true, concurrency: 1 }
+      )
+    )
+  })
+
   it.effect("reads the plan from the file the workflow wrote it to", () =>
     inTree(
       { "plan.txt": replaced },
-      Effect.map(planCheck("plan.txt"), (findings) =>
+      Effect.map(planCheck({ file: "plan.txt", requireExistingData: false }), (findings) =>
         expect(findings).toEqual([PlanFinding.cases.LosesDatabase.make({ action: "replace" })])
       )
     )
+  )
+})
+
+layer(inMemoryState())("the pinned Alchemy formatter", (it) => {
+  it.effect(
+    "staging accepts bindings, tasks, namespaces and mode notes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, State> {
+      const empty = yield* Plan.make({
+        name: "plan-check-fixture",
+        stage: "staging",
+        resources: {},
+        bindings: {},
+        actions: {},
+        output: undefined
+      })
+      yield* inTree(
+        { "plan.txt": rendererPlan(empty) },
+        Effect.map(planCheck({ file: "plan.txt", requireExistingData: true }), (findings) =>
+          expect(render(PlanFinding.planSentence)(findings).failed).toBe(false)
+        )
+      )
+    })
   )
 })
 
@@ -213,6 +562,25 @@ layer(here)("the database the guard names", (it) => {
       const repo = yield* Repo
       const stack = yield* repo.text(repo.join(repo.root, stackSource))
       expect(Str.includes(`Cloudflare.D1.Database("${databaseResource}"`)(stack)).toBe(true)
+    })
+  )
+})
+
+layer(here)("the repository and the environments the guard names", (it) => {
+  it.effect(
+    "are the ones GitHub's stacks declare, every environment among them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const stacks = yield* Effect.forEach(
+        [githubStackSource, trialStackSource],
+        (path) => repo.text(repo.join(repo.root, path)),
+        { concurrency: 1 }
+      )
+      const declared = A.filterMap(
+        A.fromIterable(Str.matchAll(/GitHub\.(?:Repository|Environment)\("([^"]+)"/g)(A.join(stacks, "\n"))),
+        Filter.fromPredicateOption((found) => O.fromUndefinedOr(found[1]))
+      )
+      expect(A.sort(declared, Order.String)).toEqual(A.sort(RepositoryResource.literals, Order.String))
     })
   )
 })
@@ -233,9 +601,9 @@ layer(here)("the model's Worker the guard names", (it) => {
     })
   )
 
-  // The Worker's collector defaults to none (`apps/model/src/Telemetry.layer.ts`), so a stack that stopped handing it one
+  // The Worker's collector defaults to none (the model app's `Telemetry.layer.ts`), so a stack that stopped handing it one
   // would still type-check and staging and production would send none of the Worker's own telemetry. Which collector
-  // a stage hands is the stage's rule (`modelCollectorFor`, `packages/infra/test/StagePlan.test.ts`); here, that the
+  // a stage hands is the stage's rule (`modelCollectorFor`, held by the infrastructure package's `StagePlan.test.ts`); here, that the
   // stack hands it to the Worker it yields.
   it.effect(
     "is handed the stage's collector by the stack, by the site's rule",
@@ -252,8 +620,8 @@ it("rejects a collector that appears only in a comment", () => {
     suppliesCollector(`
     function* stack() {
       yield* ModelWorker.pipe(
-        /* Effect.provideService(ModelWorkerCollector, O.map(modelCollectorFor(sendsTo),
-          (to) => Collector.make(to))), */
+        /* Effect.provideService(ModelWorkerCollector, sendsTo.pipe(modelCollectorFor,
+          O.map((to) => Collector.make(to)))), */
         Effect.provideService(ModelWorkerCollector, O.none())
       )
     }

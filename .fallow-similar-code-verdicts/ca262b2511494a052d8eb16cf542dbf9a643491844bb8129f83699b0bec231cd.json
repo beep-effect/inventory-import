@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca262b2511494a052d8eb16cf542dbf9a643491844bb8129f83699b0bec231cd",
+  "review_key": "similar-code:review:v1:90b3433b1f29161cc4f34332e546c5c38e6a9aa015d7891a5fb8f788b6be181a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode under applies typeNamesUnder to the children at given keys, while typeNamesUnder recursively collects referenced root type names under one node; caller and callee."
+}

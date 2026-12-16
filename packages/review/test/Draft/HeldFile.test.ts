@@ -18,9 +18,9 @@ import * as Csv from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
-import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Fix } from "@inventory/review/Region/values/Fix.value"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
@@ -52,7 +52,14 @@ const rows = [
   ReviewRow.make({ id: "row-5", line: 5, cells: { name: "Washer", sku: "WSH-1" } })
 ]
 const file = heldCsv({
-  views: viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: emptyState }),
+  views: viewRows({
+    columns,
+    recheck: O.none(),
+    fixable: fixableBy([]),
+    rejects: false,
+    rows,
+    state: ReviewState.empty
+  }),
   columns,
   problemKinds,
   words: defaultReviewWords
@@ -109,7 +116,7 @@ describe("the file of rows not imported", () => {
         fixable: fixableBy([]),
         rejects: false,
         rows: [row],
-        state: emptyState
+        state: ReviewState.empty
       }),
       columns,
       problemKinds,

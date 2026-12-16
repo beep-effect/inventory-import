@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50e9f1777ca1f1edc708e8ce4d461dc6e86d88b5b66cd3fc95c5bdb92cd213df",
+  "review_key": "similar-code:review:v1:05257ba8a05be6ff93cbc3e568be422e98f750501186598cf297c2439471c22d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialSignIn routes the dual-store PostgreSQL and D1 authentication trial (browser vs SCIM directory paths and directoryLink intent reconciliation); signIn builds the single-store D1 Worker sign-in layer."
+}

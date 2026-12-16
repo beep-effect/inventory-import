@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af314d279f597a4b7102d2d49d2728575adabf479e7693bfd89260c938617e4d",
+  "review_key": "similar-code:review:v1:5491e3fcee5b0bc2a8b6ad5cc6253603955204a690ff5380a2b71fb514dbc92d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0; DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

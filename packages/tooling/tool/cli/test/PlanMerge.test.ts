@@ -8,9 +8,15 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
+import * as Effect from "effect/Effect"
+import type * as Scope from "effect/Scope"
 
-import { commonHeadings, cutPlan, mergeRows, putBack } from "../src/commands/Conflicts/PlanMerge.rules.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { err } from "../src/Report.schema.ts"
+import { mergeDriver } from "../src/commands/Conflicts/Driver.task.ts"
+import { commonHeadings, cutPlan } from "../src/commands/Conflicts/PlanMerge.rules.ts"
+import { inTree } from "./support/tree.ts"
 
 const heading = "| # | Step | Status |"
 
@@ -18,74 +24,102 @@ const heading = "| # | Step | Status |"
 const plan = (rows: ReadonlyArray<string>): string =>
   A.join(["# Plan", "", heading, "| --- | --- | --- |", ...rows, "", "The end."], "\n")
 
-/** The three plans merged the way the driver merges them, with the rows left in conflict, or nothing on a fallback. */
-const merged = (sides: { readonly base: string; readonly ours: string; readonly theirs: string }) => {
-  const headings = commonHeadings(sides)
-  const [base, ours, theirs] = A.map([sides.base, sides.ours, sides.theirs], (text) => cutPlan({ text, headings }))
-  const tables = A.map(ours?.tables ?? [], (rows, index) =>
-    mergeRows({
-      base: O.getOrElse(A.get(base?.tables ?? [], index), A.empty<string>),
-      ours: rows,
-      theirs: O.getOrElse(A.get(theirs?.tables ?? [], index), A.empty<string>)
+const path = "goals/example/PLAN.md"
+
+const merged = (sides: { readonly base: string; readonly ours: string; readonly theirs: string }) =>
+  inTree(
+    sides,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const report = yield* mergeDriver({ path, base: "base", ours: "ours", theirs: "theirs" })
+      return { report, text: yield* repo.text(repo.join(repo.cwd, "ours")) }
     })
   )
-  return {
-    text: putBack({ skeleton: ours?.skeleton ?? "", tables }),
-    conflicted: A.flatMap(tables, (table) => table.conflicted)
-  }
-}
 
 describe("conflicts merge, a plan's tables", () => {
-  it("takes two status cells of rows next to each other, one from each side", () => {
-    const base = plan(["| 15 | Two workers | doing |", "| 16 | The fold | todo |"])
-    const ours = plan(["| 15 | Two workers | doing |", "| 16 | The fold | doing |"])
-    const theirs = plan(["| 15 | Two workers | done |", "| 16 | The fold | todo |"])
-    const result = merged({ base, ours, theirs })
-    expect(result.conflicted).toStrictEqual([])
-    expect(result.text).toStrictEqual(O.some(plan(["| 15 | Two workers | done |", "| 16 | The fold | doing |"])))
-  })
+  it.effect(
+    "takes two status cells of rows next to each other, one from each side",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const base = plan(["| 15 | Two workers | doing |", "| 16 | The fold | todo |"])
+      const ours = plan(["| 15 | Two workers | doing |", "| 16 | The fold | doing |"])
+      const theirs = plan(["| 15 | Two workers | done |", "| 16 | The fold | todo |"])
+      const result = yield* merged({ base, ours, theirs })
+      expect(result.report).toStrictEqual([])
+      expect(result.text).toBe(plan(["| 15 | Two workers | done |", "| 16 | The fold | doing |"]))
+    })
+  )
 
-  it("keeps both rows the two sides add at the table's end, in the order of their steps", () => {
-    const base = plan(["| 17 | The search | todo |"])
-    const ours = plan(["| 17 | The search | todo |", "| 18 | The longest laws first | doing |"])
-    const theirs = plan(["| 17 | The search | todo |", "| 19 | The longest files first | doing |"])
-    expect(merged({ base, ours, theirs }).text).toStrictEqual(
-      O.some(
-        plan([
-          "| 17 | The search | todo |",
-          "| 18 | The longest laws first | doing |",
-          "| 19 | The longest files first | doing |"
-        ])
+  it.effect(
+    "keeps both rows the two sides add at the table's end, in the order of their steps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const base = plan(["| 17 | The search | todo |"])
+      const ours = plan(["| 17 | The search | todo |", "| 18 | The longest laws first | doing |"])
+      const theirs = plan(["| 17 | The search | todo |", "| 19 | The longest files first | doing |"])
+      const expected = plan([
+        "| 17 | The search | todo |",
+        "| 18 | The longest laws first | doing |",
+        "| 19 | The longest files first | doing |"
+      ])
+      const forward = yield* merged({ base, ours, theirs })
+      expect(forward).toEqual({ report: [], text: expected })
+      const reverse = yield* merged({ base, ours: theirs, theirs: ours })
+      expect(reverse).toEqual({ report: [], text: expected })
+    })
+  )
+
+  it.effect(
+    "merges a row cell by cell when the two sides changed different cells",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const base = plan(["| 3 | Old words | todo |"])
+      const ours = plan(["| 3 | New words | todo |"])
+      const theirs = plan(["| 3 | Old words | done |"])
+      const actual = yield* merged({ base, ours, theirs })
+      expect(actual).toEqual({ report: [], text: plan(["| 3 | New words | done |"]) })
+    })
+  )
+
+  it.effect(
+    "leaves a row between git's markers when both sides changed the same cell differently",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const base = plan(["| 3 | Words | todo |"])
+      const ours = plan(["| 3 | Words | doing |"])
+      const theirs = plan(["| 3 | Words | done |"])
+      const result = yield* merged({ base, ours, theirs })
+      expect(result.report).toEqual([
+        err(`conflicts merge FAIL  ${path}: rows both sides changed differently: 3; the prose merged`)
+      ])
+      expect(result.text).toStrictEqual(
+        plan(["<<<<<<< ours", "| 3 | Words | doing |", "=======", "| 3 | Words | done |", ">>>>>>> theirs"])
       )
-    )
-    expect(merged({ base, ours: theirs, theirs: ours }).text).toStrictEqual(
-      O.some(
-        plan([
-          "| 17 | The search | todo |",
-          "| 18 | The longest laws first | doing |",
-          "| 19 | The longest files first | doing |"
-        ])
+    })
+  )
+
+  it.effect(
+    "writes Git's prose conflict and reports it without a row key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const result = yield* merged({ base: "Original.\n", ours: "First.\n", theirs: "Second.\n" })
+      expect(result.text).toBe("<<<<<<< ours\nFirst.\n=======\nSecond.\n>>>>>>> theirs\n")
+      expect(result.report).toEqual([err(`conflicts merge FAIL  ${path}: prose both sides changed`)])
+    })
+  )
+
+  it.effect(
+    "keeps both conflicts when a row and the surrounding prose each disagree",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const result = yield* merged({
+        base: "Original.\n" + plan(["| 3 | Words | todo |"]),
+        ours: "First.\n" + plan(["| 3 | Words | doing |"]),
+        theirs: "Second.\n" + plan(["| 3 | Words | done |"])
+      })
+      expect(result.report).toEqual([
+        err(`conflicts merge FAIL  ${path}: rows both sides changed differently: 3; prose both sides changed`)
+      ])
+      expect(result.text).toBe(
+        "<<<<<<< ours\nFirst.\n=======\nSecond.\n>>>>>>> theirs\n" +
+          plan(["<<<<<<< ours", "| 3 | Words | doing |", "=======", "| 3 | Words | done |", ">>>>>>> theirs"])
       )
-    )
-  })
-
-  it("merges a row cell by cell when the two sides changed different cells", () => {
-    const base = plan(["| 3 | Old words | todo |"])
-    const ours = plan(["| 3 | New words | todo |"])
-    const theirs = plan(["| 3 | Old words | done |"])
-    expect(merged({ base, ours, theirs }).text).toStrictEqual(O.some(plan(["| 3 | New words | done |"])))
-  })
-
-  it("leaves a row between git's markers when both sides changed the same cell differently", () => {
-    const base = plan(["| 3 | Words | todo |"])
-    const ours = plan(["| 3 | Words | doing |"])
-    const theirs = plan(["| 3 | Words | done |"])
-    const result = merged({ base, ours, theirs })
-    expect(result.conflicted).toStrictEqual(["3"])
-    expect(result.text).toStrictEqual(
-      O.some(plan(["<<<<<<< ours", "| 3 | Words | doing |", "=======", "| 3 | Words | done |", ">>>>>>> theirs"]))
-    )
-  })
+    })
+  )
 
   it("cuts only the tables all three sides have, so a table one side adds stays in the prose", () => {
     const added = A.join(["", "| Line | Owner |", "| --- | --- |", "| 1 | agent |"], "\n")

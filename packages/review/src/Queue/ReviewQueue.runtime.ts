@@ -1,6 +1,6 @@
 /**
- * One phone queue's runtime: the decisions it goes through, the column labels, the card on screen and where focus
- * goes after a decision, made in the atom that holds the queue. Moved from `internal/ReviewQueue.tsx`.
+ * Builds the phone queue’s decisions, column labels and current card, and chooses where focus goes after a
+ * decision.
  *
  * @packageDocumentation
  */
@@ -18,7 +18,11 @@ import { FilterId } from "../Region/values/FilterId.value.ts"
 import { Card } from "./values/Card.value.ts"
 import { Place } from "./values/Place.value.ts"
 
-/** What one queue holds and works out from the region it is in. */
+/**
+ * What one queue holds and works out from the region it is in.
+ *
+ * @category models
+ */
 export interface Queue {
   readonly place: Atom.Writable<Place>
   /** The decisions the queue goes through: every one, or the rows that cannot be imported as written. */
@@ -42,13 +46,34 @@ const cardKey = Entry.match({
   Rest: () => ""
 })
 
-/** One queue's atoms, worked out from the region it is in. */
+/**
+ * One queue's atoms, worked out from the region it is in.
+ *
+ * @category constructors
+ */
 export const makeQueue = (region: Region): Queue => {
   const place = Atom.make(Place.make({}))
   const split = Atom.map(region.ui, (now) => now.split)
   const decisions = Atom.readable((get) =>
     queue({ views: get(region.views), split: get(split), blocked: FilterId.is.Cannot(get(region.filter)) })
   )
+  // A tab is another list. While the card is on screen, opening one starts at its first card. The plain list keeps
+  // how many rows it draws. The reset waits for the next change, so the first read leaves a card the person moved to.
+  const fromFirst = Atom.readable((get) => {
+    let current = get.once(region.filter)
+    get.subscribe(
+      region.filter,
+      (next) => {
+        if (next === current) return
+        current = next
+        const now = get.once(place)
+        if (now.at === 0) return
+        get.set(place, Place.make({ at: 0, shown: now.shown }))
+      },
+      { immediate: false }
+    )
+    return current
+  })
   return {
     place,
     decisions,
@@ -56,8 +81,10 @@ export const makeQueue = (region: Region): Queue => {
       HashMap.fromIterable(A.map(columns, (column) => [column.id, column.label] as const))
     ),
     card: Atom.readable((get): Card => {
+      get(fromFirst)
       const list = get(decisions)
-      const shown = A.get(list, Math.min(get(place).at, Math.max(0, list.length - 1)))
+      const lastIndex = Math.max(0, list.length - 1)
+      const shown = A.get(list, Math.min(get(place).at, lastIndex))
       const before = get.self<Card>()
       return O.match(shown, {
         onNone: () => Card.make({}),

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d699babe6b7d0440044645867dccf5c0d539e67e5cda8e730a546b3bf2e34fa5",
+  "review_key": "similar-code:review:v1:658740b14c8369ca412267636c8562723f312ad03e5cb4bb442ae5174e98189b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LoggingPrivacy propertyName reads a property key including a string-literal key even when computed, while eventPropsCode memberName returns '' for every computed key; they differ on `['x']: v` keys."
+}

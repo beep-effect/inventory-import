@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0484d55b0eeee4444b6ced363cb7adbb481196ab8511b4847248912409f7b78",
+  "review_key": "similar-code:review:v1:484907ab5ae6b20ab0813d057ad3bf9d4bb8d3ea94fdb0ac755cb2a294e916ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "digitsOf writes a value total's digits and anything else as \"(not a value)\", for the package's calculation tests; written is the experiment's oracle, writing counts, days and moments too. The oracle must not share the rule it checks."
+}

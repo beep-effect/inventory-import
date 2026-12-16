@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2809ed717150f23ec389f437f119934066dd4bb1eb4c301f436b9e8597899cb",
+  "review_key": "similar-code:review:v1:805233399f8995c0172ff9969d4167ac29b3e43b099469fa5cf4d837a46bd573",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws configures a law runner that stops on failure and reads runs; packageChecks configures package checks with continued failures and shorter property runs."
+}

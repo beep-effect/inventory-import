@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e38f643797273dff465a073ed6e5b3518e89e9b2e1a6f08c7b7e21c1cce89e1",
+  "review_key": "similar-code:review:v1:a59d2d03a5436648e09d282e941473f756f3b27fc3e92c9a301a5c676b318858",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "textField reads a recorded event's string field as an Option. countField reads a number field the same way. The key lookup is alike; the predicate and the result type are not."
+}

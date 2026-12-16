@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -17,10 +18,10 @@ import * as Str from "effect/String"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import type { EraseBatch } from "@beep/agent-record-model/EraseApi"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { workerScript } from "./support/Worker.fixture.ts"
 
-const json = S.encodeEffect(S.fromJsonString(S.Unknown))
 const digest = Str.repeat(64)("a")
 const retiring = "00000000-0000-4000-8000-000000000001"
 const published = "00000000-0000-4000-8000-000000000002"
@@ -111,7 +112,7 @@ it.effect(
       reason: "fixture cleanup",
       edits: [{ key: "evidence/example/one/2031-01-01T12-00-00-000Z-000001/receipts.json", before: digest }]
     }
-    const journal = yield* json(request)
+    const journal = yield* UnknownValue.FromJson.encodeEffect(request)
     yield* put({ key: "erase/current", text: journal, uploaded: began })
     yield* put({ key: `erase/tombstones/${digest}`, text: "present", uploaded: began })
     const olderPart = `witness/${retiring}/older`
@@ -126,7 +127,7 @@ it.effect(
     const finish = Effect.promise(() =>
       worker.dispatchFetch(`${origin}/erase/${digest}/finish?generation=${published}`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` }
+        headers: R.singleton("Authorization", `Bearer ${token}`)
       })
     )
     yield* put({ key: "witness/current", text: published, uploaded: older })

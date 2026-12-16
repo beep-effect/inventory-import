@@ -5,7 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -198,5 +198,5 @@ it("reads back the parts of a key's screen as they were before the key escaped t
     "waiting",
     "t%3A1"
   ])
-  expect(O.isNone(screenParts("progress:v2:o:m:import"))).toBe(true)
+  assertNone(screenParts("progress:v2:o:m:import"))
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45e16dd9a8c2cd389e249a38747f5f6a4546dc459118a56ce2f71597fa195919",
+  "review_key": "similar-code:review:v1:ec49f0ec01bac3b2f2ed7dfde78d1b97284cfa69c43a8aa028cda7af40b4ac8b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDescription (alert.tsx) renders `alert-description` as <div> with \"col-start-2 grid justify-items-start gap-1\"; SheetDescription (sheet.tsx) renders `sheet-description` as <SheetPrimitive.Description> with \"text-sm text-muted-foreground\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

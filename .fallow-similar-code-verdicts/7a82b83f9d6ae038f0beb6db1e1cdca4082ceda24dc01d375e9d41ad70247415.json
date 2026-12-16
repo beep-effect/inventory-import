@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a82b83f9d6ae038f0beb6db1e1cdca4082ceda24dc01d375e9d41ad70247415",
+  "review_key": "similar-code:review:v1:623ca868968652a32e3d2e43a3d5845ea38f6d4450a8ba891bd47addf2928c8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DialogTitle (dialog.tsx) renders `dialog-title` as <DialogPrimitive.Title> with \"text-lg leading-none font-semibold\"; DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

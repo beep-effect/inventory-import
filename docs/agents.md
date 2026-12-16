@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Skills and sub-agents"
-description: "Which skill is used when and how here, and the sub-agents: who writes what, the three-line brief, owners and hand-backs in a split, and the read-only reviewers."
+description: "Which skill is used when and how here, and the sub-agents: who writes what, the three-line brief, owners and hand-backs in a split, and the read-only reviewers. And the launchers that spend Claude API credits when the weekly limit is spent."
 ---
 
 # Skills and sub-agents
@@ -16,15 +16,17 @@ beep-effect (`.agents/skills/README.md`, "From beep-effect"): `effect-first-deve
 `turborepo`, `quality-review-fix-loop`, `unslop`, `sparql-expert` and the eight `ontology-*` skills. They still name
 beep-effect's standards and paths in places; where they disagree with this file, this file wins. The rest are other
 people's, vendored with only their commands written for bun, and `create-beep-app` is Benjamin's starter tool.
-`documentation` is this repository's own.
+`documentation` and `orchestrate` are this repository's own.
 `/in-your-own-words`, `/grill-me` and `/teach` are Benjamin's to type (`disable-model-invocation`); `grilling` is the
 one you can run yourself, to put open decisions to him as questions.
 
 | When | Skill | Here |
 | --- | --- | --- |
 | Updating dependencies and the vendored Alchemy pin | `/deps-update` | Opens a dated worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
+| Taking over, running or handing off the orchestrator role, or when the sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
 | Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
+| Seeing the import work in the real app before calling a change to it done | `verify-import` | Launches a fresh Dev stack, runs `bun run beep app journey import-sample`, keeps screenshots and a record in `.scratch/shots/verify-import/`, and stops what it started. Its `features/` maps the top five features and which have a journey |
 | Writing or changing Effect code | `effect-first-development`, `schema-first-development` | Schema first, then the `Context.Service` contract, then the implementation; check each API against Effect 4's source. Where they name beep-effect paths or packages that do not exist here, follow "Effect (version 4)" in [building](building.md) |
 | Refactoring code whose rules belong in a schema | `crispen` | Absorbs guard and decode helpers into existing schemas; not for new models |
 | Writing or changing a doc block, an example, a `@category` or a comment | `documentation` | Teaches [standards/documentation.md](standards/documentation.md), which wins where they differ: the block's layout, a dual's blocks, a schema's lead from its annotation, the thirteen categories, `ts` and `ts check` fences, and comments with no date, name, path or step |
@@ -35,17 +37,87 @@ one you can run yourself, to put open decisions to him as questions.
 | Open-ended design or naming with no known answer | `adhd` | Divergent ideation; skip it for closed questions |
 | Before deleting an export, a file or a dependency; checking what a change adds in dead code, cycles, clones or complexity | `fallow` (`fallow-setup` for its config), with the `fallow` MCP server | Both skills point at the full skill in `node_modules/fallow/skills/`, the version the root catalog pins. Run `bunx fallow audit --base origin/main --format json --quiet` on a change, and `bunx fallow dead-code --trace <file>:<export>` or `--trace-dependency <name>` before deleting. Never `fallow fix`, `fallow watch` or the MCP `fix_apply`. fallow's boundary rules stay off: `laws boundaries` owns them ([laws](laws.md)). Decisions in `explorations/fallow/DECISIONS.md` |
 | After editing TypeScript and before committing it; when Benjamin states a reusable coding preference | `traits`, with the `traits` MCP server | Call `check_traits` on the files you changed; a finding is advice, read against the code and named in the hand-back, and fails nothing. Never save a trait with `derive_trait`: draft it, ask Benjamin, then write the file and its decision. The five rules and how they are checked are in [standards/traits.md](standards/traits.md); decisions in `explorations/traits/decisions/` |
-| Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package |
-| Named local dev URLs | `portless` | `bun run --cwd apps/inventory dev:portless` serves the app as `inventory` |
+| Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package. The shared cache a run uses is the machine's: [turbo-cache.md](turbo-cache.md) |
+| OAuth callbacks on named local dev URLs | `oauth` | Provider-specific callback setup for Portless. Follow the origin rules in [auth.md](auth.md). |
+| Named local dev URLs | [portless](../.agents/skills/portless/SKILL.md) | Use the normal dev command and open its checkout-specific HTTPS URL. The [local development guide](local-development.md) covers workstation trust, route discovery and private telemetry. |
+| Mapping a target app's screens inside the guarded browser, or reading its public pages | `explorer`, with the `firecrawl` MCP server for public pages | Attach the Playwright CLI to the endpoint `bun run beep map capture --driver-endpoint` printed, walk without writing, record each screen with `bun run beep map state` and list what the walk missed with `bun run beep map routes`. Public pages only through Firecrawl, on the hosts the target file lists and never a `.map` address (the skill's "Public sites"). The graph, snapshots and pages stay in the target's folders outside the repository |
+| Keeping a target app's map store whole and questioning it | `map-keeper` | Run `bun run beep map validate` after every map command wrote to the store (schemas, raw captures, secrets by value; it rebuilds the DuckDB tables and the capture manifest), then answer with one `bun run beep map query --sql` statement; the store stays outside the repository |
+| Naming a target app's stack from a saved capture | `stack-evidence` | Run `bun run beep map stack` on the saved capture, then the checklist of public records (headers, DNS, job posts, status pages); every finding cites its evidence and says Observed or Inferred, and lives in the target's map folder outside the repository |
+| Planning, writing and fixing browser tests of a mapped app | `map-test-planner`, `map-test-generator`, `map-test-healer` | Through the guarded test MCP server (`bun run beep map test --mcp --target <file>`), never an `npx` or `bunx` Playwright: specs import `test` from `@beep/app-map/playwright`, live in the target's `specs/` folder (outside the repository for an outside target) and replay with `bun run beep map test`, one worker and a trace each |
 | Ontology work (classes, mappings, SPARQL) | the `ontology-*` skills, `sparql-expert` | For `explorations/erp-ontology` only, not the app. Each reads `.agents/skills/_shared/project-profile.md` first: it holds this repository's ontology decisions and wins over skill text |
 | Cutting filler from prose | `unslop` | On documents and messages, never on code |
 | A screen looks generic | `design-taste-frontend` | App screens only: read its `references/app-screens.md` and run `inspect.mjs --app`. Never its page build (pictures and fonts from the network; our policy blocks them). Where it and "UI" in [ui](ui.md) disagree, "UI" wins |
-| Before hand-building a component | `shadcn`, with the `shadcn` MCP server | Look it up in `@shadcn`, `@diceui` and `@tablecn` first (the MCP tools, or `bunx shadcn@latest search`). Add it with the CLI, `yes n \| bunx shadcn@latest add <item>`, then `bun install`. Never `--overwrite`. Steps in `docs/kit.md` "Finding and adding a component". Where it and "UI" in [ui](ui.md) disagree (`cn` comes from `"cn"`, status is `StatusPill`), "UI" wins |
+| Before hand-building a component, or using one of the kit's | ui-sdk's own docs and skill, shipped in the installed packages | Read `node_modules/@ui-sdk/react/docs/llms.txt` first, then only the component's page (`node_modules/@ui-sdk/react/docs/components/<name>.md`); for a component built from behaviours, `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and its `references/create-component.md`. Never `dist/*.js`. Look in the kit first; a new one is a wrapper in `src/components/` on ui-sdk's part with its exports key: steps in `docs/kit.md` "Finding and adding a component". Where the docs and "UI" in [ui](ui.md) disagree (`cn` comes from `"cn"`, state is atoms, status is `StatusPill`), "UI" wins |
 | Sign-in, sessions, organisations or roles | The six Better Auth skills, with the `better-auth` MCP server for its docs | Sign-in is installed: read [docs/auth.md](auth.md) first; where a skill disagrees with it, it wins (the skills assume a framework and a database the CLI can reach). After adding a plugin or field, `bun run beep app auth schema` prints the migration to add |
 | A Drizzle table, a Drizzle query, `drizzle.config.ts` or a drizzle-kit migration | `drizzle`, with no Drizzle MCP server | Read [standards/tables.md](standards/tables.md) first; where the skill disagrees with it, it wins. Never `push`, `migrate` or `pull` against a database Alchemy manages. The skill is drizzle-kit 1.0.0-rc.6's own, copied as published plus one section of ours ([decision](../explorations/ideal-architecture/decisions/2026-12-03-the-drizzle-skill-comes-back-without-its-mcp.md)). Drizzle is pinned in the root catalog and not yet used by any package (goals/drizzle) |
 | Closing a goal | `/quality-review-fix-loop` | Read-only reviewers in parallel, then fixes by file ownership. Product findings come to Benjamin, not to a fixer |
 | Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
+
+After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit` (`.claude/settings.json`): in a code
+file it applies the safe fixes and repairs the Effect imports, formats the file with oxfmt, writes it once, and refuses
+with exit 2 what the defaults, shapes and idioms laws refuse in it ([laws](laws.md)). When it wrote more than
+formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
+hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
+one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir. The line names the
+harness (`BEEP_EDIT_HARNESS`, or `claude-code` when that is unset), the call's time (`ms.total`) and its peak memory
+when `/proc/self/status` gives one. `jq -c . "$(git rev-parse
+--git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries. `bun run beep check pressure`
+reads the record and `ci.yml`'s runs and prints each refusal.
+
+Codex, Cursor, Junie and the Grok terminal run that same command after an edit. The hook starts only in a checkout
+whose dependencies are installed (`bun install`); in one without them it fails before it judges and writes no line.
+
+- **Codex** is [`.codex/hooks.json`](../.codex/hooks.json) (`PostToolUse` on Edit, Write and `apply_patch`). Codex
+  reads project hooks from the trusted project's root, and for a linked worktree that root is the main clone's
+  working tree: the main clone must hold the file, so it must be at a commit of `main` that has it. A machine also
+  trusts the hook with `/hooks`, or a run passes `--dangerously-bypass-hook-trust`. Exit 2 reaches the model.
+- **Cursor** is [`.cursor/hooks.json`](../.cursor/hooks.json) (`postToolUse` on its `Write` tool, which is every file
+  edit); a project hook runs from the checkout root with no trust step. Cursor gives the model nothing of standard
+  error, so with `BEEP_EDIT_HARNESS=cursor` the hook says its words as the JSON `{"additional_context": ...}` on
+  standard output and exits 0. Cursor also runs Claude's `.claude/settings.json` hooks; the Claude command exits at
+  once when `CURSOR_PROJECT_DIR` is set, so one edit is recorded once, as `cursor`.
+- **Junie** is [`.junie/config.json`](../.junie/config.json), and a run passes `--config-location` to that file:
+  Junie does not run the project's own `PostToolUse` hooks, even with `--trust-project`. Exit 2 is feedback after the
+  tool has run. Its ACP host does not fire `PostToolUse`.
+- **The Grok terminal** is [`.grok/hooks/edit.json`](../.grok/hooks/edit.json) (`PostToolUse` on Edit and Write); a
+  machine trusts the checkout with `/hooks-trust` or `--trust`. Its passive exit 2 reaches the model. That terminal
+  also loads the Claude and Cursor hook files, and those two commands exit at once when `GROK_HOOK_EVENT` is set, so
+  one edit is recorded once, as `grok`.
+
+No harness can undo an edit from this hook: each hears the refusal after the file is written.
+
+## Query local telemetry from an agent
+
+Start the local Grafana stack with `bun run beep app telemetry up`. Before the first session, run
+`docker pull grafana/mcp-grafana:2.5.0` so fetching the image finishes before MCP initialization begins. Open a
+fresh session in this checkout. Reconnect the harness after recreating the telemetry container.
+Trust the checkout or approve its `grafana` server when the harness asks. The project registrations start
+`grafana/mcp-grafana:2.5.0` in the `inventory-telemetry` container's network namespace. The MCP connection uses
+stdio, and Grafana is reached at loopback inside that namespace. The server exposes read-only tools for dashboards,
+datasources, Prometheus, Loki and Tempo. It uses the local stack's development access and carries no credentials.
+
+| Harness | Project configuration |
+| --- | --- |
+| Claude Code | [`.mcp.json`](../.mcp.json) |
+| Codex | [`.codex/config.toml`](../.codex/config.toml) |
+| Grok CLI | [`.grok/config.toml`](../.grok/config.toml) |
+| Cursor agent | [`.cursor/mcp.json`](../.cursor/mcp.json) |
+| Junie | [`.junie/mcp/mcp.json`](../.junie/mcp/mcp.json) |
+| Antigravity | [`.agents/mcp_config.json`](../.agents/mcp_config.json) |
+| Gemini CLI | [`.gemini/settings.json`](../.gemini/settings.json) |
+| OpenCode | [`opencode.jsonc`](../opencode.jsonc) |
+
+T3 Code used a project override for Inventory Import in the local audit. To recreate it in another T3 environment,
+ask an agent in the Inventory Import project to copy the `mcpServers.grafana` object from [`.mcp.json`](../.mcp.json)
+to `projectSettingsOverrides[projectId].mcpServers.grafana` in that environment's `<t3-home>/userdata/settings.json`
+(`~/.t3/userdata/settings.json` by default). Use the ID of the Inventory Import project in that environment.
+Open a fresh T3 agent session to load the override. [T3 Code project MCP settings](https://t3.codes/docs/tools#per-project)
+
+To check the connection, run `query_prometheus` with datasource UID `prometheus`, query type `instant` and
+expression `vector(1)`. It should return one sample whose value is `1`. Use `get_tempo_trace` with the
+reference shown for a failed operation, or use `query_loki_logs` to examine the surrounding logs. See the
+[telemetry standard](standards/config-and-logs.md) for the signal vocabulary and what may appear in telemetry.
 
 ## Review a package’s documentation
 
@@ -54,18 +126,62 @@ blocks were written or reviewed. This command reads source and Git history witho
 `--package` to inspect the whole workspace. For a newly added package, initialize its export fingerprints with
 `bun run beep docs stale --seed --package <package>`.
 
+For the first pass over links, start at a checked commit in a clean dedicated worktree.
+Run `bun run beep docs loop @inventory/access-domain --full-inventory` with the desired workspace
+name or folder. Use `.` for modules outside workspaces. This mode reviews every existing JSDoc
+and uncovered export, including unchanged ones. It cannot be combined with the stale loop's flags.
+
+By default the review uses the active Claude Code subscription. To resume on another enrolled
+plan, set `BEEP_DOCS_SUBSCRIPTION` to `Gmail`, `Pm`, `Oip` or `Krieg` for the command. For example,
+`BEEP_DOCS_SUBSCRIPTION=Oip bun run beep docs loop @inventory/access-domain --full-inventory`
+uses the installed `claude-oip` wrapper for sign-in status, isolation checks and both readings.
+The [account pool](account-pool.md) describes these wrappers. Unknown plans, API keys and
+non-first-party providers fail before the reader receives source. Leave the variable unset
+or choose `Active` for the bare CLI. The weekly file assessment still requires the bare CLI.
+
+Two separate tool-free sessions receive the same evidence. Each returns one of Edit, Keep,
+Standalone or Exempt for each item with its reasons. The command writes only to
+`.data/docs/link-sweep/`. Keep the worktree between runs. The printed report path identifies
+the owner's results. A pending report cannot certify coverage. Rerun after interruption to reuse
+each valid response, including a first response saved before the second reader finished.
+
+An edit, a missing companion direction or a disagreement keeps the review open. Assign each file
+to one fixer, preserve protected prose and commit only documentation changes. Rerun at the next
+checked commit. Changed source or target evidence requires both readers again. Stop and escalate
+items marked unresolved for three rounds. Archive the final report and check results with the
+package evidence before removing the worktree. This review mode never opens a pull request.
+
 To review a package, fetch `origin/main` and start in a clean worktree at that commit. Run
-`bun run beep docs loop <package>` on the workstation with its Claude Code and Codex subscriptions. The
-documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate Opus
-session verifies each finding against the source. Codex writes replacements for confirmed excerpts. Hazard
-comments and **Gotchas** sections stay protected.
+`bun run beep docs loop <package>` on the workstation with its Claude Code subscription. The
+documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate tool-free
+session verifies each finding against the source, and a third writes replacements for the confirmed excerpts
+([decision](../explorations/account-pool/decisions/2026-12-14-route-automation.md)).
+Each session verifies subscription authentication and isolation controls before sending input. It disables tools,
+MCP and persistence. The verdict names the model whose usage was confirmed. Weekly assessment allows only
+file tools in the disposable checkout and private directory. The outer runner owns publication.
+Hazard comments and **Gotchas** sections stay protected.
 
 The command checks the changes and opens one pull request for the package with the findings and their verdicts.
 It records the reviewed fingerprints alongside the edits. Run the same command again to check for fresh work.
 When the reviewed code and comments are unchanged, it prints that there is nothing to review and makes no
 model calls.
 
+For a review that belongs in a larger pull request, start at a clean commit in that branch and run
+`bun run beep docs loop <package> --apply-only`. The command applies comment changes and updates the ledgers
+in the current worktree, then prints the verdicts for the pull request body. The owning pull request supplies
+the checks and publication. Use the same flag when resuming an interrupted apply-only review.
+
+For a migration pass, add `--written-categories` to review the current written categories and the documented
+functions still missing one. The package ledger fingerprints the reviewed code and blocks. The command reports
+unclassified exports that first need a documentation block.
+
 ## Sub-agents
+
+Before dispatch, follow [the launch order](account-pool.md#which-to-pick). Run
+`bun run beep orchestrator launch-plan` for general work or add `--efficiency` for performance work,
+including mixed objectives. For `@alchemy.run/domain` use the native `domain` agent only when the chosen
+route is Claude Fable 5.2 medium. Otherwise give the selected provider the brief and the instructions in
+`.claude/agents/domain.md` directly, keeping its selected model and effort.
 
 The agents in `.claude/agents/` each read their own rules: a brief never restates them.
 
@@ -90,3 +206,13 @@ The agents in `.claude/agents/` each read their own rules: a brief never restate
   None of them writes code. Check each finding against the current code before fixing it.
 - A hand-back gives the pull request address if there is one. Put open questions and options under **Needs Benjamin**
   for the orchestrator to ask. If nothing needs his attention, say "Nothing needs Benjamin."
+
+## When an account is spent
+
+For new work follow [the account pool](account-pool.md#which-to-pick). For a running thread check the
+[server's recovery notice](account-pool.md#when-an-account-is-spent). Console traffic goes through
+`grokc <org>` only after eligible plans and Antigravity and only with a verified mapping.
+
+The setup, the 1Password items and what was verified are in beep-effect's
+[agent pools runbook](https://github.com/beep-effect/beep-effect/blob/main/docs/runbooks/agent-pools.md#console-api-credits-included-with-each-subscription).
+Keep Console auto-reload and paid usage credits off: an org whose credit runs out is done, not topped up.

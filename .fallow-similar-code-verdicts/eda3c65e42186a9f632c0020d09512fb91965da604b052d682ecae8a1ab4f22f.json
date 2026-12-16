@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eda3c65e42186a9f632c0020d09512fb91965da604b052d682ecae8a1ab4f22f",
+  "review_key": "similar-code:review:v1:019a479eda87a822d97a206bcb21d00b1b6593ca86967f8e9a465341265256b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxEmpty (combobox.tsx) renders <ComboboxEmptyPart> with \"hidden w-full justify-center py-2 text-center text-sm ...\"; FacetedEmpty (faceted.tsx) renders <SelectEmptyPart> with \"py-6 text-center text-sm\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:614aee921847b8b590f58480aa0aad8f1aee9e8517a8de8d5259fdc60ef09fab",
+  "review_key": "similar-code:review:v1:71d97075524180d149eb9cc715b2a969cac4d13fd05d106bb99368b1d0380afd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test confirm takes seen and planAt separately; Group.story.test confirm takes one number and sets planAt to seen. Each story's own confirm."
+}

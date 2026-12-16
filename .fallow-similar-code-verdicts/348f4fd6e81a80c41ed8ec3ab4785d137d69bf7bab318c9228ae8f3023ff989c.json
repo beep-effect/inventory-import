@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:348f4fd6e81a80c41ed8ec3ab4785d137d69bf7bab318c9228ae8f3023ff989c",
+  "review_key": "similar-code:review:v1:8fcfc1b262db1dad6c6f765952ec63378946386c652dd08cf752f661f849f9b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "NodeUrl and NPath each read their lazily loaded builtin or die with their own unavailable error (NodeUrlUnavailableError vs NodePathUnavailableError). Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

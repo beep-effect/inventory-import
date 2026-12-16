@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:473cd25411bdc3225eb02b110c779b8cd01f57fd554594a4584eaee55a5c6c23",
+  "review_key": "similar-code:review:v1:0cc63d6aa03e53b27353dde728fdd00ca66907e2321fc4d3c38924aeaca4fda7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openPage in the access session test stubs a window whose local and session storage are separate twins holding given keys; inWindow in the app's refused-storage test stubs a window whose storage getters return what the test gives, a refusing store. One reads stored keys, the other checks a refused storage."
+}

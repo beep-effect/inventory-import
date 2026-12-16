@@ -121,6 +121,19 @@ export class AskVoid extends Domain.Command("AskVoid", {
   rejects: [NotMarked]
 }) {}
 
+/**
+ * What `AskWhole` answers of a part its guard took as whole: marked at and beyond each safe-integer limit and for a
+ * fraction, which the guard should never have taken; refused otherwise.
+ */
+const markOfWhole = (part: number): ReadonlyArray<Marked> | NotMarked => {
+  if (part > 9007199254740991) return [Marked.make({ which: "whole" })]
+  if (part < -9007199254740991) return [Marked.make({ which: "negative" })]
+  if (part === 9007199254740991) return [Marked.make({ which: "maximum" })]
+  if (part === -9007199254740991) return [Marked.make({ which: "minimum" })]
+  if (part > 0 && part < 1) return [Marked.make({ which: "fraction" })]
+  return NotMarked.make({})
+}
+
 /** The last command whose guard marked it, or none. */
 export class Exact extends Domain.Aggregate("Exact", {
   id: S.String,
@@ -152,21 +165,38 @@ export class Exact extends Domain.Aggregate("Exact", {
         ? [Marked.make({ which: "name" })]
         : NotMarked.make({}),
     AskWhole: (_mark, cmd) => {
-      if (S.is(Whole)(9007199254740992)) return [Marked.make({ which: "large" })]
-      if (!S.is(Whole)(cmd.part)) return NotMarked.make({})
-      if (cmd.part > 9007199254740991) return [Marked.make({ which: "whole" })]
-      if (cmd.part < -9007199254740991) return [Marked.make({ which: "negative" })]
-      if (cmd.part === 9007199254740991) return [Marked.make({ which: "maximum" })]
-      if (cmd.part === -9007199254740991) return [Marked.make({ which: "minimum" })]
-      if (cmd.part > 0 && cmd.part < 1) return [Marked.make({ which: "fraction" })]
-      return NotMarked.make({})
+      if (
+        S.is(
+          /* schema-operation-proof: 03-a-schemas-own-guards the prover models safe-integer bounds through this guard. */ Whole
+        )(9007199254740992)
+      )
+        return [Marked.make({ which: "large" })]
+      if (
+        !S.is(
+          /* schema-operation-proof: 03-a-schemas-own-guards the prover models safe-integer bounds through this guard. */ Whole
+        )(cmd.part)
+      )
+        return NotMarked.make({})
+      return markOfWhole(cmd.part)
     },
-    AskPair: (_mark, cmd) => (S.is(Pair)({ first: cmd.first }) ? [Marked.make({ which: "pair" })] : NotMarked.make({})),
+    AskPair: (_mark, cmd) =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover distinguishes an omitted field from explicit undefined. */ Pair
+      )({ first: cmd.first })
+        ? [Marked.make({ which: "pair" })]
+        : NotMarked.make({}),
     AskWrittenPair: (_mark, cmd) =>
-      S.is(Pair)({ first: cmd.first, second: undefined })
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover distinguishes an omitted field from explicit undefined. */ Pair
+      )({ first: cmd.first, second: undefined })
         ? [Marked.make({ which: "written pair" })]
         : NotMarked.make({}),
-    AskVoid: (_mark, cmd) => (S.is(Whatever)(cmd.first) ? NotMarked.make({}) : [Marked.make({ which: "void" })])
+    AskVoid: (_mark, cmd) =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must model the installed Void predicate. */ Whatever
+      )(cmd.first)
+        ? NotMarked.make({})
+        : [Marked.make({ which: "void" })]
   },
   evolve: {
     Marked: (_mark, event) => ({ which: event.which })
@@ -200,9 +230,15 @@ export class OptionalKey extends Domain.Aggregate("OptionalKey", {
   keyOf: (cmd) => cmd.markId,
   decide: {
     AskOptionalPair: (_mark, cmd) =>
-      S.is(OptionalPair)({ first: cmd.first }) ? [Marked.make({ which: "optional pair" })] : NotMarked.make({}),
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover checks required fields and optional-key values separately. */ OptionalPair
+      )({ first: cmd.first })
+        ? [Marked.make({ which: "optional pair" })]
+        : NotMarked.make({}),
     AskNumericSecond: (_mark, cmd) =>
-      S.is(OptionalPair)({ first: cmd.first, second: 2 })
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover checks required fields and optional-key values separately. */ OptionalPair
+      )({ first: cmd.first, second: 2 })
         ? [Marked.make({ which: "numeric second" })]
         : NotMarked.make({})
   },

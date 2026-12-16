@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2f143eaf1058bb86953ffeea0e133aad473285820c3b56911a2c9d11280a41b",
+  "review_key": "similar-code:review:v1:ef2cf156311eac0c333c63f454d89e049a995c551a3a2b633c5c784b8253fc96",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inlinesOf calls internal parseBlocks directly for either paragraph or heading, while splicedFromFullParse calls public Markdown.parseResult and asserts the first block is a paragraph."
+}

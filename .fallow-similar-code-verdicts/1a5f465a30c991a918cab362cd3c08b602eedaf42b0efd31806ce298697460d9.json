@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a5f465a30c991a918cab362cd3c08b602eedaf42b0efd31806ce298697460d9",
+  "review_key": "similar-code:review:v1:e6a5a888a58f4f0962c8b6df02274efea0b612046fdde21634bf361c93ecad4f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-domain test sessionAs provides only the actor as Session; usage-domain test sessionOf also merges SessionSaidPerCall. Each domain's own test session."
+}

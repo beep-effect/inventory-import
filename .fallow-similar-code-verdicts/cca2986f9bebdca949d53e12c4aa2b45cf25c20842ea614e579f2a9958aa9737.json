@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cca2986f9bebdca949d53e12c4aa2b45cf25c20842ea614e579f2a9958aa9737",
+  "review_key": "similar-code:review:v1:04693c3ab0c93215dfaf375adf20958af8b7688f8c2775cb0787cd89dec7ff30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StateGraph.test ownApp targets localhost with /api/ as its API path and denies /api/auth and /sign-in. Stack.test ownApp targets the stack fixture's own hosts with a separate API host and denies nothing. Different targets for different tests."
+}

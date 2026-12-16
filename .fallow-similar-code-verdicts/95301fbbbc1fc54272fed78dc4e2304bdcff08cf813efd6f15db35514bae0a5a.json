@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:95301fbbbc1fc54272fed78dc4e2304bdcff08cf813efd6f15db35514bae0a5a",
+  "review_key": "similar-code:review:v1:e2f259304bca8ae7fa4998747d1b99e819f98d1452dba32a88a3d96767593ac2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pushRunOf finds the first push run on main made within the minutes around one merge; latestMergeBefore finds the latest merged pull request at or before one run, and pushRunOf calls it to settle which merge owns the run. One filters runs by a merge, the other pull requests by a run."
+}

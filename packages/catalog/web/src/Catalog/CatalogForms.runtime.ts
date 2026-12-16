@@ -17,7 +17,9 @@ import { makeForms } from "@inventory/form/Form.runtime"
 /**
  * Makes one form of the catalog: its schema, its rules across boxes and its submit, with the app's words.
  *
- * @example catalogForms.make({ schema: DimensionsForm, submit: (sizes) => Effect.succeed(dimensionsText(sizes)) })
+ * **Details**
+ *
+ * For a dimensions editor, use its field schema and a submit function that formats the decoded measurements.
  *
  * @category constructors
  */
@@ -29,5 +31,9 @@ export const catalogFormsFor = (words: WordsShape) =>
     issues: formIssuesOfRequest
   })
 
-/** The English form runtime for catalog screens. */
+/**
+ * The English form runtime for catalog screens.
+ *
+ * @category constants
+ */
 export const catalogForms = catalogFormsFor(englishWords)

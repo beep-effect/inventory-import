@@ -19,7 +19,8 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepositoryName, TextSetting } from "@beep/agent-record-model/Common"
 import { EvidenceKind, LinkTarget } from "@beep/agent-record-model/Link"
 import type { CheckRun } from "@beep/agent-record-model/Outcome"
-import { CommitId, Conclusion } from "@beep/agent-record-model/Outcome"
+import { CommitId, Conclusion, Rework } from "@beep/agent-record-model/Outcome"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
@@ -34,11 +35,23 @@ class ReworkReading extends S.Opaque<ReworkReading, { readonly brand: unique sym
     through: CommitId.pipe(S.annotateKey({ description: "The main tip used to bound the observation" })),
     mark: S.Literals(["Reworked", "NoReworkObserved", "Unknown"]).pipe(
       S.annotateKey({ description: "The result of the thirty-day observation" })
-    )
+    ),
+    rewrites: S.Array(Rework).pipe(S.annotateKey({ description: "Rewrites attributed to the examined merge" }))
   }).pipe($I.annotate("ReworkReading", { description: "The summary fields of the rework command's JSON result" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ReworkReading).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
-const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => {
+/**
+ * The sweep's main-check verdict, shared by rates and individual proposal follow-up.
+ *
+ * @category getters
+ */
+export const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => {
   if (A.some(checks, (check) => Conclusion.is.Failure(check.conclusion))) return O.some(true)
   const successful = A.some(checks, (check) => Conclusion.is.Success(check.conclusion))
   const finished = A.every(
@@ -47,6 +60,41 @@ const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => 
   )
   return successful && finished ? O.some(false) : O.none()
 }
+
+const consistentRewrites = (result: ReworkReading): boolean =>
+  (result.mark === "Reworked") === A.isReadonlyArrayNonEmpty(result.rewrites) &&
+  A.every(result.rewrites, (row) => row.repository === result.repository && row.merge === result.merge)
+
+/**
+ * Read the counted merge at the exact main tip shared by replay, rates and settlement.
+ * A known negative has an empty list. A missing or inconsistent observation has no list.
+ *
+ * @category programs
+ */
+export const pinnedRewrites = Effect.fn("agents.pinnedRewrites")(function* (input: {
+  readonly cwd: string
+  readonly repository: string
+  readonly file: string
+  readonly merge: string
+  readonly tip: CommitId
+}): Effect.fn.Return<
+  O.Option<ReadonlyArray<Rework>>,
+  TransferStopped | S.SchemaError,
+  ChildProcessSpawner.ChildProcessSpawner
+> {
+  const raw = yield* runOutcomeReader({
+    program: "beep-cli",
+    cwd: input.cwd,
+    args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", input.merge]
+  }).pipe(Effect.option)
+  if (O.isNone(raw)) return O.none()
+  const result = yield* ReworkReading.FromJson.decodeEffect(raw.value)
+  if (result.repository !== input.repository || result.merge !== input.merge || result.through !== input.tip)
+    return yield* TransferStopped.make({
+      reason: "Rework evidence does not match the pinned main history. Retry the report."
+    })
+  return result.mark === "Unknown" || !consistentRewrites(result) ? O.none() : O.some(result.rewrites)
+})
 
 const rate = (marks: ReadonlyArray<O.Option<boolean>>): string => {
   const judged = A.getSomes(marks)
@@ -99,35 +147,34 @@ export const outcomeRates = Effect.fn("agents.rates")(function* (
     `Attribution: ${attributed.length} commits have one Claude Code session with Git evidence; ${report.total - attributed.length} have no unique attribution.`
   )
   const readChecks = mainChecks(enrolled)
-  const readings: Array<{
-    readonly cohort: string
-    readonly rework: O.Option<boolean>
-    readonly red: O.Option<boolean>
-  }> = []
-  for (const { merge, settings } of attributed) {
-    const raw = yield* runOutcomeReader({
-      program: "beep-cli",
-      cwd: path.resolve("."),
-      args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
-    }).pipe(Effect.option)
-    let rework = O.none<boolean>()
-    if (O.isSome(raw)) {
-      const result = yield* S.decodeEffect(S.fromJsonString(ReworkReading))(raw.value)
-      if (result.repository !== enrolled.repository || result.merge !== merge || result.through !== tip)
-        return yield* TransferStopped.make({
-          reason: "Rework evidence does not match the pinned main history. Retry the report."
-        })
-      if (result.mark !== "Unknown") rework = O.some(result.mark === "Reworked")
-    }
-    const checks = yield* readChecks(merge)
-    const model = yield* settingLabel(settings.modelAnswered)
-    const effort = yield* settingLabel(settings.effort)
-    readings.push({
-      cohort: `Model ${model} · effort ${effort}`,
-      rework,
-      red: redMain(checks)
-    })
-  }
+  const readings = yield* Effect.forEach(
+    attributed,
+    Effect.fnUntraced(function* ({
+      merge,
+      settings
+    }): Effect.fn.Return<
+      { readonly cohort: string; readonly rework: O.Option<boolean>; readonly red: O.Option<boolean> },
+      TransferStopped | S.SchemaError,
+      ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const rewrites = yield* pinnedRewrites({
+        cwd: path.resolve("."),
+        repository: input.repository,
+        file: input.file,
+        merge,
+        tip
+      })
+      const checks = yield* readChecks(merge)
+      const model = yield* settingLabel(settings.modelAnswered)
+      const effort = yield* settingLabel(settings.effort)
+      return {
+        cohort: `Model ${model} · effort ${effort}`,
+        rework: O.map(rewrites, A.isReadonlyArrayNonEmpty),
+        red: redMain(checks)
+      }
+    }),
+    { concurrency: 1 }
+  )
   const cohorts = A.groupBy(readings, (item) => item.cohort)
   const entries = R.toEntries(cohorts)
   for (const [cohort, rows] of A.sort(

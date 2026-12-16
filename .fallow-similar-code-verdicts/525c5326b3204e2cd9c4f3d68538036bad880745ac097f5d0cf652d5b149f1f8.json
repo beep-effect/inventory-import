@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:525c5326b3204e2cd9c4f3d68538036bad880745ac097f5d0cf652d5b149f1f8",
+  "review_key": "similar-code:review:v1:7c34cbe143ccd00bbe15adbe62877495f4bcdc36e27b4212fbdf5049feacb7cf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Endpoints.test wideRequest is a non-searchable request over wideColumns (the wide-table limits case); Assistant.slow.test searchable flips searchable to true on the app's items request."
+}

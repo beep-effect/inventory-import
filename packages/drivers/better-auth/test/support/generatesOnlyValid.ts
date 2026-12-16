@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 
@@ -16,7 +17,7 @@ export const generatesOnlyValid =
       `${name} generates only valid values`,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       { arbitrary: { runs: 50 } }
     )

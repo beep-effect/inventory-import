@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:827553f30cc48bf4bd75080182f560a731da707bd7013e6e55165eed5ecdfa2a",
+  "review_key": "similar-code:review:v1:c27af0d863bae548590e5329d9f0a4a01817df47fdfbd18fb2a372826e1e34db",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apps/inventory/cli built is a CLI test folder harness, whereas withLayer is a package-local test helper in @beep/github-reporting."
+}

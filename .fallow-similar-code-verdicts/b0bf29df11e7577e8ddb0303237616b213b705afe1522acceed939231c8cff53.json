@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0bf29df11e7577e8ddb0303237616b213b705afe1522acceed939231c8cff53",
+  "review_key": "similar-code:review:v1:73a8d78496acdd6e951985af4229d667bb541338caccff08e878ed38094b125e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeAssociation serializes an Association record to PROV-O RDF quads; decodeAssociation parses PROV-O RDF quads back into an Association record. Inverse encode/decode operations."
+}

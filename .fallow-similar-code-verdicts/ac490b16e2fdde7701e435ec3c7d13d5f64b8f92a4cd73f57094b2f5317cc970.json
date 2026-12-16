@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac490b16e2fdde7701e435ec3c7d13d5f64b8f92a4cd73f57094b2f5317cc970",
+  "review_key": "similar-code:review:v1:5d265f8a7e5f3fade3a5a4062c89b962337afedb34b6a9c1923da1bea8c7afa2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "setVariable reads any nonempty environment string; folderVariable accepts only absolute folder values."
+}

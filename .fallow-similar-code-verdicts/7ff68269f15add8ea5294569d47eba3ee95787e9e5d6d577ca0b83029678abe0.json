@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ff68269f15add8ea5294569d47eba3ee95787e9e5d6d577ca0b83029678abe0",
+  "review_key": "similar-code:review:v1:246bf6d6a6360ea771644d2744bd3b0576a695caa8c1483ea4047b8a2df0d6a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "productCitations lists root decisions that cite goal folders, while packetProblems reports unread, malformed or missing-log defects of one goal packet."
+}

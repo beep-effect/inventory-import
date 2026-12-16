@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d738a460ef0b01a7ec6fb0b5eaf38a015be5871cfac59902e9b66234cd180b2",
+  "review_key": "similar-code:review:v1:c351469faf86aa3f8856d34591723f803d0471dc861feab278d33f61f36bc15a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalCaseCode listed reads the strings of an array handed first (S.Literals, LiteralKit); keyed reads the keys of an object handed first (S.TaggedUnion). Sibling readers of two call shapes."
+}

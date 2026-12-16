@@ -14,6 +14,7 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -58,13 +59,7 @@ export const lighthouse = Effect.fn("lighthouse.run")(function* (input: {
   const port = yield* setOr({ name: "LH_PORT", otherwise: "4173" })
   const chrome = yield* setOr({ name: "CHROME_PATH", otherwise: "/usr/bin/chromium" })
   const out = app.file(reportFolder)
-  yield* fs
-    .makeDirectory(out, { recursive: true })
-    .pipe(
-      Effect.mapError((cause) =>
-        CommandFailed.make({ file: out, message: `${out} could not be made: ${cause.message}` })
-      )
-    )
+  yield* fs.makeDirectory(out, { recursive: true }).pipe(CommandFailed.mapMakeDirectoryError(out))
   const vite = yield* app.installed(".bin/vite")
 
   // The build's own output is left out, as `vite build >/dev/null` did; what it says on standard error is kept.
@@ -87,7 +82,7 @@ export const lighthouse = Effect.fn("lighthouse.run")(function* (input: {
           const code = yield* app.attach({
             command: "bunx",
             args: lighthouseArgs({ url: `http://localhost:${port}${input.path}`, preset }),
-            env: { CHROME_PATH: chrome }
+            env: R.singleton("CHROME_PATH", chrome)
           })
           if (code !== 0) return yield* ToolExited.make({ tool: "lighthouse", code })
         }),
@@ -100,13 +95,7 @@ export const lighthouse = Effect.fn("lighthouse.run")(function* (input: {
     presets,
     Effect.fnUntraced(function* (preset): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
       const file = app.file(reportFolder, `${preset}.report.json`)
-      const text = yield* fs
-        .readFileString(file)
-        .pipe(
-          Effect.mapError((cause) =>
-            CommandFailed.make({ file: file, message: `${file} could not be read: ${cause.message}` })
-          )
-        )
+      const text = yield* fs.readFileString(file).pipe(CommandFailed.mapReadError(file))
       const lines = yield* summaryLines({ preset, text })
       yield* Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })
     }),

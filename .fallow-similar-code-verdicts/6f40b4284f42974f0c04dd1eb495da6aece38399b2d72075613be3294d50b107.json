@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f40b4284f42974f0c04dd1eb495da6aece38399b2d72075613be3294d50b107",
+  "review_key": "similar-code:review:v1:a67dfe5dc8204f4a2f9761529c6fcffb2b2ffa1443be1b5c729bea5fdbfc296f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "searchColumnsOf lists text columns to search; codeWordsOf lists columns with code words. Different selections."
+}

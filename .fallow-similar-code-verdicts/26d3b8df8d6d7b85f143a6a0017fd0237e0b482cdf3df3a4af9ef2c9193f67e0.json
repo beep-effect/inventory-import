@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26d3b8df8d6d7b85f143a6a0017fd0237e0b482cdf3df3a4af9ef2c9193f67e0",
+  "review_key": "similar-code:review:v1:0d352d7cd0ecf013c575073e0312aef2d157a16b2876348607a8b806216ebc28",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EditedTable renders the post-edit hold wrapper while EditingTable mounts the active cell-editing provider and save wiring."
+}

@@ -1,6 +1,6 @@
 /**
  * What the rest of the app may know of a model call before it is taken: how many one organization may take in a UTC
- * day. What a call is for is `ModelCallPurpose` (`values/ModelCallPurpose.value.ts`). The usage model's `TakeCall` is
+ * day. What a call is for is `ModelCallPurpose`. The usage model's `TakeCall` is
  * sent with these, and the usage model reads them from the contract alone.
  *
  * The only copy since move 2's hosted half: the `ModelAllowance` gateway beside it (`ModelAllowance.port.ts`) asks
@@ -9,5 +9,9 @@
  * @packageDocumentation
  */
 
-/** How many model calls one organization may take in one UTC day (decision 25: they come back at 00:00 UTC). */
+/**
+ * How many model calls one organization may take in one UTC day (decision 25: they come back at 00:00 UTC).
+ *
+ * @category constants
+ */
 export const dailyModelCalls = 40

@@ -1,8 +1,11 @@
 /**
  * `create-package` refuses a `--layer` or `--kind` outside its closed list before anything runs, naming the values
  * there are, and a `--module` missing for a package with module folders, given to any other, one laws module-folders
- * would refuse, or one too long to name the module's data file; a refused run writes nothing (goals/create-package,
- * step 1; decisions of 2026-11-30).
+ * would refuse, or one too long to name the module's data file; a refused run writes nothing.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-create-package-names-a-new-module-packages-first-module
  *
  * @packageDocumentation
  */
@@ -46,13 +49,15 @@ const listing = Effect.fn(function* (
 
 layer(TestLayer)((it) => {
   for (const [args, said] of [
+    [["stripe", "--family", "drivers"], "--description"],
+    [["stripe", "--family", "drivers", "--description", "   "], "--description"],
     [
       ["pricing", "--family", "context", "--layer", "bogus"],
       'Invalid value for flag --layer: "bogus". Expected: "contract" | "domain" | "host" | "web" | "review" | "library"'
     ],
     [
       ["money", "--family", "foundation", "--kind", "bogus"],
-      'Invalid value for flag --kind: "bogus". Expected: "browser" | "modeling" | "primitive" | "testing" | "typing"'
+      'Invalid value for flag --kind: "bogus". Expected: "browser" | "capability" | "modeling" | "primitive" | "testing" | "typing"'
     ],
     [["pricing", "--family", "bogus"], 'Invalid value for flag --family: "bogus"'],
     [
@@ -82,7 +87,12 @@ layer(TestLayer)((it) => {
         yield* fs.writeFileString(path.join(root, "package.json"), json({ name: "root", workspaces: ["packages/*"] }))
         const before = yield* listing(root)
         const run = Layer.build(Repo.layer({ cwd: root })).pipe(
-          Effect.flatMap((context) => Effect.provideContext(runCreatePackage(args), context)),
+          Effect.flatMap((context) =>
+            Effect.provideContext(
+              runCreatePackage(args[0] === "stripe" ? args : [...args, "--description", "Calculate prices."]),
+              context
+            )
+          ),
           Effect.scoped
         )
         // A flag outside its list is said on the console; a request the command refuses fails with its sentence.

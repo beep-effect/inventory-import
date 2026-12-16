@@ -22,7 +22,15 @@ const FileSize = S.ByteSizeFromNumber.annotate({
     )
 })
 
-/** The file the person chose, so the screen can say which one and read it again from IndexedDB. */
+/**
+ * The file the person chose
+ *
+ * **Details**
+ *
+ * The file the person chose, so the screen can say which one and read it again from IndexedDB.
+ *
+ * @category models
+ */
 export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.check(S.isMinLength(1), S.isMaxLength(255)).pipe(
@@ -34,9 +42,15 @@ export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique sy
       S.annotateKey({ description: "The sheet the person picked; null for the first read" })
     )
   }).pipe($I.annotate("StoredFile", { description: "The file the person chose" }))
-) {}
-/** `StoredFile` as it is stored. */
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 export declare namespace StoredFile {
+  /**
+   * `StoredFile` as it is stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly size: number

@@ -13,5 +13,9 @@ const CsvFormulaCell = S.String.check(S.isPattern(/^[=+\-@\t\r]/)).pipe(
   S.brand("CsvFormulaCell"),
   $I.annotate("CsvFormulaCell", { description: "Cell text starting with a spreadsheet formula prefix" })
 )
-/** Schema used by the formula guard. */
+/**
+ * Schema used by the formula guard.
+ *
+ * @category constants
+ */
 export const formulaSchemas = { CsvFormulaCell }

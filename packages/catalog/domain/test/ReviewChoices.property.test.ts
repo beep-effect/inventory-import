@@ -81,7 +81,6 @@ const columnsUnder = (choices: ReadonlyArray<MappingChoice>): FieldColumns =>
       })
     )
   ])
-const textOf = S.encodeEffect(ColumnsText)
 
 /**
  * Today's stored choices after the picks, the columns at each matching the picks recorded, and the last of them.
@@ -115,8 +114,8 @@ const step: {
       compare: noComparison
     })
     const columns = columnsUnder(plan.choices)
-    const now = yield* textOf(columns)
-    const before = yield* textOf(sofar.last.columns)
+    const now = yield* ColumnsText.encodeEffect(columns)
+    const before = yield* ColumnsText.encodeEffect(sofar.last.columns)
     // The same columns again are no match: `MatchColumn` records nothing, so the matching does not move.
     if (now === before) return { ...sofar, stored: plan.choices, revision: plan.at }
     const matched = MatchingColumns.make({ matching: sofar.last.matching + 1, change: plan.at, columns })

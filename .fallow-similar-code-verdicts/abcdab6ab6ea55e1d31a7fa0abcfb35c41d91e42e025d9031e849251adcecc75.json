@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:abcdab6ab6ea55e1d31a7fa0abcfb35c41d91e42e025d9031e849251adcecc75",
+  "review_key": "similar-code:review:v1:e83f593ac7d5ed6d0449102c62dcb8be51ecc0ab41c3b6a8f5d5ff684b19105f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax chainRoot recurses through calls and wrappers to an identifier-owned member, while loopLawsCode memberNames reads one non-computed member's owner and name without recursion."
+}

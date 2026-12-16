@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e4a97db9f3df7c9ef678bee2cd3e07c50a506f1f2d1564f2df1abe02a27c1e79",
+  "review_key": "similar-code:review:v1:5db36b8b100c748ffcba82110a364482f36f63876ead986c591e1a5db061f837",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The TOML isPlainObject takes unknown and rejects arrays and functions before the prototype check, while the JSONC one takes an object and checks only the prototype; they live in packages with no shared internal module."
+}

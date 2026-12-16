@@ -11,14 +11,18 @@ import { reloadAction } from "@inventory/client/Toast.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
-/** "A newer version is out. Reload to carry on.", with its Reload button, in the place of what did not load. */
+/**
+ * "A newer version is out. Reload to carry on.", with its Reload button, in the place of what did not load.
+ *
+ * @category constructors
+ */
 export function NewerVersion() {
   return (
     <Alert aria-live="polite">
       <AlertTitle>{newerVersion.title}</AlertTitle>
       <AlertDescription>
         <p>{newerVersion.sentence}</p>
-        <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
+        <Button variant="outline" size="sm" onClick={reloadAction.onAction}>
           {reloadAction.label}
         </Button>
       </AlertDescription>

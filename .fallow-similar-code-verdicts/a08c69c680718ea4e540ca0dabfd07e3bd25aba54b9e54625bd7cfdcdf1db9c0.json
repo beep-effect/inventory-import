@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a08c69c680718ea4e540ca0dabfd07e3bd25aba54b9e54625bd7cfdcdf1db9c0",
+  "review_key": "similar-code:review:v1:541cd4cff6d1122ed329c87e76de1c6ef44bc23a4ef2484b5f367e717736e3a5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseAllDocuments composes every document of a stream and fails on stream-level InvalidDirective plus per-document fatals, while parseDocument composes only the first document and fails on its fatals."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0506732b106bb9f092d35a7ea081a8ceb3eca0f272afdd6bf40fb1baf876b295",
+  "review_key": "similar-code:review:v1:1041688ee0f0b566ecfc5ee903ab83a55c35c742e7c28c75b80aa6b4ad3558c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FileUploadItemDelete and FileUploadTrigger are two parts of file-upload.tsx: FileUploadItemDelete renders <FileInputItemRemovePart>; FileUploadTrigger renders <FileInputTriggerPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

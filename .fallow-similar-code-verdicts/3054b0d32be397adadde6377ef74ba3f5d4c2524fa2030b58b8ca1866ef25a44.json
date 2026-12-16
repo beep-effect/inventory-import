@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3054b0d32be397adadde6377ef74ba3f5d4c2524fa2030b58b8ca1866ef25a44",
+  "review_key": "similar-code:review:v1:9c101dabf0b26a48603e098933fd2e4b6219c42cff9f156aeba2c90101945265",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarLabel (menubar.tsx) renders `menubar-label` as <MenubarPrimitive.Label> with \"px-2 py-1.5 text-sm font-medium\"; ContextMenuLabel (context-menu.tsx) renders `context-menu-label` as <ContextMenuPrimitive.Label> with \"px-2 py-1.5 text-sm font-medium\". The same Label part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

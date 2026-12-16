@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
 
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -35,12 +36,16 @@ import type { ReaderProgress } from "./values/ReaderProgress.value.ts"
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from
  * how much text was read for a CSV; null while a workbook is still being opened).
+ *
+ * @category models
  */
 export type ReadProgress = ReaderProgress.Encoded
 
 /**
  * What the person chose, the sheet they picked in the chooser (absent the first time), and who to tell how far the
  * read has got. The upload screen reads in a worker and passes `onProgress`; tests call it without.
+ *
+ * @category models
  */
 export interface ReadSpreadsheetInput {
   readonly file: File
@@ -114,34 +119,64 @@ const FileHeader = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   $I.annotate("FileHeader", {
     description: "A file header compared without surrounding spaces or letter case"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
-const readHeader = S.decodeOption(FileHeader)
 const FileExtension = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   $I.annotate("FileExtension", {
     description: "The file extension compared without letter case"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
-const readExtension = S.decodeOption(FileExtension)
 const PlainTextHeading = S.Trim.check(S.isMaxLength(60)).pipe(
   $I.annotate("PlainTextHeading", {
     description: "A plain text table heading, at most sixty characters without surrounding spaces"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
-const readPlainTextHeading = S.decodeOption(PlainTextHeading)
 
 /**
  * The file's real format from its first bytes: text to read as CSV, a file that is plainly something else, or an
  * archive (a zip file or an older Office file), which the workbook reader looks inside.
+ *
+ * @category converting
  */
 export const sniff: {
+  /**
+   * Data-last. Refusing HTML saved with a spreadsheet extension.
+   *
+   * **Example** (Refusing HTML saved with a spreadsheet extension)
+   *
+   * ```ts
+   * import { sniff } from "@inventory/catalog-web/Reading/SpreadsheetReader.rules"
+   *
+   * sniff(new TextEncoder().encode("<html><table></table></html>"))("rows.xls")._tag // => "Refuse"
+   * ```
+   */
   (bytes: Uint8Array): (fileName: string) => Sniffed
+  /**
+   * Data-first. Recognizing an archive by its ZIP header.
+   *
+   * **Example** (Recognizing an archive by its ZIP header)
+   *
+   * ```ts
+   * import { sniff } from "@inventory/catalog-web/Reading/SpreadsheetReader.rules"
+   *
+   * sniff("rows.csv", Uint8Array.of(0x50, 0x4b, 3, 4))._tag // => "Archive"
+   * ```
+   */
   (fileName: string, bytes: Uint8Array): Sniffed
 } = dual(2, (fileName: string, bytes: Uint8Array): Sniffed => {
   if (startsWith(bytes, zip) || startsWith(bytes, ole)) return Sniffed.cases.Archive.make({})
   for (const [magic, what] of others) if (startsWith(bytes, magic)) return refuse(fileName, what, O.none())
-  const head = readHeader(new TextDecoder("utf-8").decode(bytes.subarray(0, 512)))
+  const head = FileHeader.decodeOption(new TextDecoder("utf-8").decode(bytes.subarray(0, 512)))
   if (
     O.exists(
       head,
@@ -215,21 +250,21 @@ const formatOf: {
 )
 
 const extensionOf = (fileName: string): O.Option<string> =>
-  O.flatMap(O.fromNullOr(/\.([^.]+)$/.exec(fileName)), (parts) => O.flatMap(O.fromUndefinedOr(parts[1]), readExtension))
+  O.flatMap(O.fromNullOr(/\.([^.]+)$/.exec(fileName)), (parts) =>
+    O.flatMap(O.fromUndefinedOr(parts[1]), FileExtension.decodeOption)
+  )
+
+// The reader's notes that name rows short of the heading or past it.
+const isRaggedNote = NoteKind.pick(["ShortRows", "ExtraCells"]).is
 
 /**
  * Whether text read as CSV holds a table: at least two columns, headings short enough to be names, and most rows
  * with as many cells as the heading row. A letter with commas in it has none of these.
- *
- * @example looksLikeTable(readOf("Dear Sam, thanks for the order, see you soon\nBest, Pat")) // false
  */
-// The reader's notes that name rows short of the heading or past it.
-const isRaggedNote = S.is(NoteKind.pick(["ShortRows", "ExtraCells"]))
-
 const looksLikeTable = (table: SpreadsheetTable): boolean => {
   const width = table.columns.length
   if (A.isReadonlyArrayEmpty(table.rows) || width < 2) return false
-  if (A.some(table.columns, (column) => O.isNone(readPlainTextHeading(column.label)))) return false
+  if (A.some(table.columns, (column) => O.isNone(PlainTextHeading.decodeOption(column.label)))) return false
   // Rows come padded to the heading's width; the reader's notes name the ones that were short or too long.
   const ragged = A.dedupe(A.flatMap(table.notes, (note) => (isRaggedNote(note.kind) ? note.rows : [])))
   return (table.rows.length - ragged.length) * 2 > table.rows.length
@@ -247,20 +282,72 @@ class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbo
       description: "Native file metadata used to admit a spreadsheet before reading its body"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
+
+/** A note when the file's extension is not one of the format its bytes hold, saying what it was read as. */
+const extensionNotes = ({
+  extension,
+  format
+}: {
+  readonly extension: O.Option<string>
+  readonly format: FileKind
+}): Array<Note> => {
+  const fits = O.exists(extension, (extension) =>
+    FileKind.match(format, {
+      Csv: () => extension === "csv" || extension === "txt",
+      Xlsx: () => extension === "xlsx" || extension === "xlsm"
+    })
+  )
+  if (fits) return []
+  const holds = FileKind.match(format, { Csv: () => "CSV text", Xlsx: () => "an Excel workbook" })
+  const readAs = FileKind.match(format, { Csv: () => "CSV", Xlsx: () => ".xlsx" })
+  return [
+    Note.make({
+      kind: "WrongExtension",
+      level: "Warning",
+      message: O.match(extension, {
+        onNone: () => `The file is named "." but holds ${holds}; it was read as ${readAs}.`,
+        onSome: (extension) => `The file is named ".${extension}" but holds ${holds}; it was read as ${readAs}.`
+      }),
+      rows: []
+    })
+  ]
+}
+
+/**
+ * A .txt is read as CSV only when it holds a table: short column names over rows of as many cells. Notes or a letter
+ * saved as text (its commas make ragged "rows") are said to be what they are, instead of a Match screen with nothing
+ * matched.
+ */
+const textAsTable = ({
+  extension,
+  table,
+  fileName
+}: {
+  readonly extension: O.Option<string>
+  readonly table: SpreadsheetTable
+  readonly fileName: string
+}): Effect.Effect<SpreadsheetTable, FileProblem> =>
+  O.contains(extension, "txt") && !looksLikeTable(table)
+    ? Effect.fail(fileProblem.notASpreadsheet({ fileName, is: "plain text, not a table of rows under column names" }))
+    : Effect.succeed(table)
 
 /**
  * Reads a chosen .csv or .xlsx into one table the rest of the app imports from. Fails with a `FileProblem` that
  * says what is wrong with the file and what to do, `FileMoved` when the file changed on disk after it was chosen, or
  * `ChunkNotLoaded` when the reader for its format could not be fetched (a newer version is out). Format comes from the
  * bytes; a misleading extension gets a Note.
+ *
+ * @category programs
  */
 export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   input: ReadSpreadsheetInput
 ): Effect.fn.Return<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> {
   const { file } = input
   const metadata = { name: file.name, size: file.size }
-  const { name: fileName, size } = yield* S.decodeEffect(FileMetadata)(metadata).pipe(
+  const { name: fileName, size } = yield* FileMetadata.decodeEffect(metadata).pipe(
     // A browser's File has a name and a whole count of bytes: only an empty one is refused, and is the file's problem.
     Effect.catchTag("SchemaError", () =>
       metadata.size === 0
@@ -294,39 +381,12 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
     )
   }
   const extension = extensionOf(fileName)
-  const holds = FileKind.match(format, { Csv: () => "CSV text", Xlsx: () => "an Excel workbook" })
-  const readAs = FileKind.match(format, { Csv: () => "CSV", Xlsx: () => ".xlsx" })
-  const notes: Array<Note> = O.exists(extension, (extension) =>
-    FileKind.match(format, {
-      Csv: () => extension === "csv" || extension === "txt",
-      Xlsx: () => extension === "xlsx" || extension === "xlsm"
-    })
-  )
-    ? []
-    : [
-        Note.make({
-          kind: "WrongExtension",
-          level: "Warning",
-          message: O.match(extension, {
-            onNone: () => `The file is named "." but holds ${holds}; it was read as ${readAs}.`,
-            onSome: (extension) => `The file is named ".${extension}" but holds ${holds}; it was read as ${readAs}.`
-          }),
-          rows: []
-        })
-      ]
+  const notes = extensionNotes({ extension, format })
   const { onProgress } = input
   if (FileKind.is.Csv(format)) {
     const { readCsv } = yield* loadChunk(() => import("./Csv.rules.ts"))
     const table = yield* readCsv({ fileName, bytes, notes, onProgress, pieceChars })
-    // A .txt is read as CSV only when it holds a table: short column names over rows of as many cells. Notes or a
-    // letter saved as text (its commas make ragged "rows") are said to be what they are, instead of a Match screen
-    // with nothing matched.
-    if (O.contains(extension, "txt") && !looksLikeTable(table)) {
-      return yield* Effect.fail(
-        fileProblem.notASpreadsheet({ fileName, is: "plain text, not a table of rows under column names" })
-      )
-    }
-    return table
+    return yield* textAsTable({ extension, table, fileName })
   }
   // Opening a workbook is one step with nothing to count until it is done.
   onProgress({ rowsRead: 0, rowsAbout: null, exact: false })

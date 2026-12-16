@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:368d7dd9a436d03da2cb5e1689a84e247d8efc25cb4609f31e5fa3ae64aeffd2",
+  "review_key": "similar-code:review:v1:2227800d19b476d72e1d5747552a1bd3bbe13e78184e47649633901e1a440e7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders `dialog-title` as <DialogPrimitive.Title> with \"text-lg leading-none font-semibold\"; AlertDialogTitle (alert-dialog.tsx) renders `alert-dialog-title` as <AlertDialogPrimitive.Title> with \"text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

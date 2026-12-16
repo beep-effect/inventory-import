@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:afc4477936dfc0a8bce0d0baeb354aac87623a23cc7771ac9133ee0398923860",
+  "review_key": "similar-code:review:v1:c49a0ed2643b81bce3ccde10577fd7da85c4c690e6de412a27c31011664cb09c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixtureRunnerFor passes each test's own paginate table through; RepositorySecurity's run fixes an empty one, since none of that service's routes paginate, and so takes no paginate from its tests."
+}

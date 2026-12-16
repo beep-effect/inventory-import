@@ -1,8 +1,9 @@
 /**
  * The imports as atoms: the open and past imports, removing one, its column match and the review the model projects,
- * and the requests that change an import (reopen, take back, suggestions). The rule this file protects: what one screen
- * learned (a card's view, a request's answer) is put in place for the next screen, which then does not wait on a
- * request; and nothing of a removed import is kept in the tab.
+ * and the requests that change an import (reopen, take back, the ask for suggestions). The rule this file protects:
+ * what one screen learned (a card's view, a request's answer) is put in place for the next screen, which then does
+ * not wait on a request; nothing of a removed import is kept in the tab; and a press the model predicts is decided by
+ * the import's own `predict`, never by a rule of the screen's.
  *
  * @packageDocumentation
  */
@@ -10,20 +11,22 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual, identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import { perKey } from "@beep/browser/PerKey"
 
-import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -32,24 +35,33 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
-import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-import { apiRuntime, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import type * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
+import type { PassOutcome } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
+import { PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
+import { apiNow, apiRuntime, invalidate, outlivesThePage, press } from "@inventory/client/Api.runtime"
+import { newRequestId } from "@inventory/client/Call.runtime"
+import { member as memberAtom } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
-import type { Prediction } from "@inventory/client/Model.runtime"
-import type { PredictAt } from "@inventory/client/Model.schema"
+import type { PendingChange, Prediction } from "@inventory/client/Model.runtime"
+import type { Sent } from "@inventory/client/Model.schema"
+import { PredictAt } from "@inventory/client/Model.schema"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import { Commit } from "@inventory/client/Receipt.schema"
 import { navigate } from "@inventory/ui/Route.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import type { CatalogClient, Client } from "../Catalog.runtime.ts"
 import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { forgetDraft } from "../Draft/Draft.runtime.ts"
+import { followItemsLeaving } from "../Items/ItemsArrival.atoms.ts"
 import { importTableOf, importViewOf, openWorkbookOf } from "./ImportView.atoms.ts"
-import { viewWith } from "./ImportView.rules.ts"
 import { afterImportChange } from "./Imports.data.ts"
-import { changeView, putView } from "./Imports.runtime.ts"
+import { putView } from "./Imports.runtime.ts"
+import { askedWhenRefused } from "./ReaderRefused.runtime.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
 type ImportEndpointError<K extends keyof Client["imports"]> =
@@ -59,6 +71,8 @@ type ImportEndpointError<K extends keyof Client["imports"]> =
 /**
  * The imports nobody has confirmed yet, newest first, each a file of its own: the first screen offers to continue or
  * remove each. The server sends the newest few in full and counts the rest (`older`). Shown through removals.
+ *
+ * @category constants
  */
 export const openImports = shown(
   catalogApi.query((api) => api.imports.open(), { keep: "Unwatched", reactivityKeys: O.some(catalogKeys.openImports) })
@@ -66,11 +80,14 @@ export const openImports = shown(
 
 /**
  * The imports confirmed at least once, last confirmed first, each with how many of its items are stored now: the way
- * back to a past import's result from the first screen. The server counts the older ones.
+ * back to a past import's result from the first screen. The catalog's model answers it (`PastImports`), counts the
+ * older ones, and is asked with the receipts this read owes.
+ *
+ * @category constants
  */
-export const pastImports = catalogApi.query((api) => api.imports.past(), {
+export const pastImports = catalogModel.queried((client, _get, atLeast) => client.PastImports({}, { atLeast }), {
   keep: "Unwatched",
-  reactivityKeys: O.some(catalogKeys.pastImports)
+  reactivityKeys: catalogKeys.pastImports
 })
 
 /** Goes to the first screen when the address names this import, and stays where it is otherwise. */
@@ -86,6 +103,8 @@ const leaveIfNamed = (id: ImportId): void => {
  * Remove buttons alone. An import that is already gone (someone else removed it, or the first answer was lost and the
  * request went again) is what the person asked for: it counts as removed. Afterwards the tab keeps nothing of it: its
  * view and its staged rows are let go, its draft is emptied and the workbook it was read from is forgotten.
+ *
+ * @category constructors
  */
 export const removeImportOf = perKey((id: ImportId) =>
   optimisticWrite({
@@ -106,10 +125,11 @@ export const removeImportOf = perKey((id: ImportId) =>
         Effect.catchTag("ImportNotFound", () => Effect.void)
       ),
     changes: [
-      optimisticChange(openImports, (list: OpenImports, _view: ImportView) => ({
-        ...list,
-        views: A.filter(list.views, (entry) => entry.id !== id)
-      }))
+      optimisticChange(openImports, (list: OpenImports, _view: ImportView) =>
+        Struct.assign(list, {
+          views: A.filter(list.views, (entry) => entry.id !== id)
+        })
+      )
     ],
     failed: (view) => `${view.fileName} was not removed.`,
     onAnswer: dual(3, (_answer: void, view: ImportView, registry: AtomRegistry.AtomRegistry): void => {
@@ -132,6 +152,8 @@ export const removeImportOf = perKey((id: ImportId) =>
  * so a card mounts no read of its own and the first screen asks for no import it only lists. Never over a later
  * revision the tab already holds, like every other answer put in place: the list the card comes from can be behind
  * what the import's own screens have since been told.
+ *
+ * @category programs
  */
 export const giveView = Atom.fnSync((view: ImportView, get) => {
   putView({ registry: get.registry, view })
@@ -140,32 +162,119 @@ export const giveView = Atom.fnSync((view: ImportView, get) => {
 type StatusEntry = Parameters<typeof ImportStatus.evolve>[1]
 type StatusState = Parameters<typeof ImportStatus.evolve>[0]
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
-type MatchPrediction = Prediction<ColumnMatched.Event, StatusEntry["envelope"]>
-const MatchPrediction = Data.taggedEnum<MatchPrediction>()
+/** What the page predicts of a press on an import: the events of a column match or of an ask for suggestions. */
+type PredictedEvent = ColumnMatched.Event | SuggestionRecorded.Event
+type ImportPrediction = Prediction<PredictedEvent, StatusEntry["envelope"]>
+const ImportPrediction = Data.taggedEnum<ImportPrediction>()
 
-/** The live import status with this tab's outstanding column match shown. */
+/**
+ * The live import status with this tab's outstanding column match and ask for suggestions shown.
+ *
+ * @category constants
+ */
 export const importMatching = catalogModel.predicted({
-  watch: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.watch(id)),
-  events: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.events(id)),
-  fold: dual(4, (id: ImportId, state: StatusState, event: ColumnMatched.Event, envelope: StatusEntry["envelope"]) =>
-    ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
-  )
+  watch: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.watch(id).pipe(askedWhenRefused)),
+  events: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.events(id).pipe(askedWhenRefused)),
+  // The watch can bring a recorded ask for suggestions (the event that is not a column match) before its press is
+  // settled: an ask the status already counts is not counted again, or the passes asked for would read one too many,
+  // as a pass that has ended.
+  // The view's input is one per event, so each kind of event is given to `evolve` on its own.
+  fold: dual(4, (id: ImportId, state: StatusState, event: PredictedEvent, envelope: StatusEntry["envelope"]) => {
+    if (ColumnMatched.Event.is(event))
+      return ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
+    if (Open.is(state) && state.suggestions >= event.pass) return state
+    return ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
+  })
 })
 
-/** The review projected from the model, waiting for any match receipt from this page. */
+/** The command ids of the column matches this page pressed on one import: its other presses are not matches. */
+const columnMatchPresses = perKey((_id: ImportId) => Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive))
+
+/**
+ * The column matches this page pressed on one import that its status still shows on their way, oldest first: what
+ * keeps a second match from being pressed. An ask for suggestions on its way is not one.
+ *
+ * @category constructors
+ */
+export const matchPendingOf = perKey((id: ImportId) =>
+  Atom.readable((get): ReadonlyArray<string> => {
+    const matches = get(columnMatchPresses(id))
+    return A.filter(get(importMatching.pending(id)), (commandId) => HashSet.has(matches, commandId))
+  })
+)
+
+/** A column match's change on the import's status, with its command id kept among the page's column matches. */
+const countedAsMatch = (change: PendingChange<MatchColumn.Command>): PendingChange<MatchColumn.Command> => {
+  const put: PendingChange<MatchColumn.Command>["put"] = dual(
+    3,
+    (
+      registry: AtomRegistry.AtomRegistry,
+      command: MatchColumn.Command,
+      pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
+    ): void => {
+      registry.update(columnMatchPresses(command.importId), HashSet.add<string>(pressed.sent.commandId))
+      change.put(registry, command, pressed)
+    }
+  )
+  return { put, answered: change.answered }
+}
+
+/** The import's state a press is predicted on: the one the screen shows, or the import's first while it has none. */
+const stateOrInitial = (state: StatusState) =>
+  O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity })
+
+/**
+ * What `Import.predict` is given for a press: its time, version and command id, and the page's member as the actor the
+ * server's session would give. None while the page has no member: then only the server can tell.
+ */
+const predictedAs = ({ member, ...at }: PredictAt) =>
+  O.map(member, (who) => ({
+    ...at,
+    context: Context.make(
+      CurrentActor,
+      Actor.make({
+        organizationId: who.organizationId,
+        memberId: who.id,
+        name: who.name,
+        role: who.role,
+        agent: O.none()
+      })
+    )
+  }))
+
+/**
+ * What a model read of one import waits for: the receipts it owes, and the place the import's status watch has shown
+ * on this page, when the page follows it. A read asked with it answers no older than what the page already shows.
+ *
+ * @category getters
+ */
+export const atLeastShown = (input: {
+  readonly id: ImportId
+  readonly get: Atom.AtomContext
+  readonly atLeast: ReadonlyArray<Commit>
+}): ReadonlyArray<Commit> => {
+  const { id, get, atLeast } = input
+  const shown = importMatching.shown(id)
+  const position = get.registry.getNodes().has(shown)
+    ? get.registry.get(shown).pipe(
+        AsyncResult.value,
+        O.flatMap((snapshot) => O.fromNullOr(snapshot.position))
+      )
+    : O.none()
+  return O.match(position, {
+    onNone: () => atLeast,
+    onSome: ({ stream, seq }) => [...atLeast, Commit.make({ stream, version: seq })]
+  })
+}
+
+/**
+ * The review projected from the model, waiting for any match receipt from this page.
+ *
+ * @category constructors
+ */
 export const importReviewOf = perKey((id: ImportId) =>
   catalogModel.queried(
-    (client, get, atLeast) => {
-      const shown = importMatching.shown(id)
-      const position = get.registry.getNodes().has(shown)
-        ? O.flatMap(AsyncResult.value(get.registry.get(shown)), (snapshot) => O.fromNullOr(snapshot.position))
-        : O.none()
-      const visible = O.match(position, {
-        onNone: () => atLeast,
-        onSome: ({ stream, seq }) => [...atLeast, Commit.make({ stream, version: seq })]
-      })
-      return client.ImportReview({ importId: id }, { atLeast: visible })
-    },
+    (client, get, atLeast) => client.ImportReview({ importId: id }, { atLeast: atLeastShown({ id, get, atLeast }) }),
     {
       reactivityKeys: catalogKeys.import(id),
       keep: "Page"
@@ -173,7 +282,11 @@ export const importReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Refresh projected match details for a match confirmed in this or another tab. */
+/**
+ * Refresh projected match details for a match confirmed in this or another tab.
+ *
+ * @category constructors
+ */
 export const followMatchReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
@@ -181,9 +294,10 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
       get.subscribe(
         importMatching.shown(id),
         (reported) => {
-          if (A.isReadonlyArrayNonEmpty(get.registry.get(importMatching.pending(id)))) return
-          const matching = O.flatMap(AsyncResult.value(reported), ({ state }) =>
-            O.map(O.liftPredicate(state, S.is(Open)), (open) => open.matching)
+          if (A.isReadonlyArrayNonEmpty(get.registry.get(matchPendingOf(id)))) return
+          const matching = reported.pipe(
+            AsyncResult.value,
+            O.flatMap(({ state }) => O.map(O.liftPredicate(state, Open.is), (open) => open.matching))
           )
           O.map(matching, (next) => {
             if (O.exists(last, (previous) => previous === next)) return
@@ -198,41 +312,28 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Send the columns and matching captured when the person pressed, using one command id for every attempt. */
+/**
+ * Send the columns and matching captured when the person pressed, using one command id for every attempt.
+ *
+ * @category constructors
+ */
 export const sendColumnMatchOf = perKey((id: ImportId) =>
   catalogModel.command<MatchColumn.Command>()(
     (client, command, sent) => outlivesThePage(client.MatchColumn(command, sent)),
     {
       reactivityKeys: O.some([...catalogKeys.import(id), ...catalogKeys.activity]),
       shows: O.some(
-        importMatching.predicted({
-          key: (command: MatchColumn.Command) => command.importId,
-          predict: dual(
-            3,
-            (state: StatusState, command: MatchColumn.Command, { member, ...at }: PredictAt): MatchPrediction =>
-              O.match(member, {
-                onNone: () => MatchPrediction.Unpredictable(),
-                onSome: (who) =>
-                  Import.predict(
-                    O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
-                    command,
-                    {
-                      ...at,
-                      context: Context.make(
-                        CurrentActor,
-                        Actor.make({
-                          organizationId: who.organizationId,
-                          memberId: who.id,
-                          name: who.name,
-                          role: who.role,
-                          agent: O.none()
-                        })
-                      )
-                    }
-                  )
+        countedAsMatch(
+          importMatching.predicted({
+            key: (command: MatchColumn.Command) => command.importId,
+            predict: dual(3, (state: StatusState, command: MatchColumn.Command, at: PredictAt): ImportPrediction =>
+              O.match(predictedAs(at), {
+                onNone: () => ImportPrediction.Unpredictable(),
+                onSome: (options) => Import.predict(stateOrInitial(state), command, options)
               })
-          )
-        })
+            )
+          })
+        )
       )
     }
   )
@@ -241,6 +342,8 @@ export const sendColumnMatchOf = perKey((id: ImportId) =>
 /**
  * Opens a confirmed import's review again (to fix what was not imported): its new view is put in place at once, and
  * the lists of open and past imports and the audit trail are asked again.
+ *
+ * @category programs
  */
 export const reopenImport = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (
@@ -255,7 +358,12 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
   { concurrent: true }
 )
 
-/** Takes a confirmed import back: one atomic write on the server; its new view is put in place at once. */
+/**
+ * Takes a confirmed import back: its new view is put in place at once, and the Items page is asked again when the
+ * take-back's items have left.
+ *
+ * @category programs
+ */
 export const takeBackImport = apiRuntime.fn<ImportView>()(
   Effect.fnUntraced(function* (
     view: ImportView
@@ -269,24 +377,117 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importViewOf(view.id), done)
     invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
+    // The items leave one by one after the take-back is recorded: the Items page is asked again once they are gone.
+    followItemsLeaving({ registry, view: done })
     return done
   }),
   { concurrent: true }
 )
 
 /**
- * Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person. The
- * suggestions are put into the import's view as it is held when they arrive, where the review reads them: decisions
- * saved and a column matched while the model worked stay.
+ * What the import's own `predict` says of an ask for suggestions on a state, with the rejection it would give;
+ * unpredictable while the page has no member.
  */
-export const suggestFixes = apiRuntime.fn<ImportId>()(
-  Effect.fnUntraced(function* (
-    id: ImportId
-  ): Effect.fn.Return<SuggestOutcome, ImportEndpointError<"suggest">, AtomRegistry.AtomRegistry | CatalogClient> {
-    const outcome = yield* catalogApi.ask((api) => api.imports.suggest({ params: { id } }))
-    const registry = yield* AtomRegistry.AtomRegistry
-    changeView({ registry, id, change: viewWith({ suggestions: outcome.suggestions }) })
-    return outcome
-  }),
-  { concurrent: true }
+const suggestionAskPrediction = (ask: {
+  readonly state: StatusState
+  readonly command: RecordSuggestion.Command
+  readonly at: PredictAt
+}) =>
+  O.match(predictedAs(ask.at), {
+    onNone: () => ImportPrediction.Unpredictable(),
+    onSome: (options) => Import.predict(stateOrInitial(ask.state), ask.command, options)
+  })
+
+/**
+ * Sends the press of Suggest fixes: the model records it and starts one pass for the import, or refuses it while a
+ * pass on that import still runs. Nothing the pass makes changes a row: each suggestion waits for the person. The
+ * press names no read: what a pass made arrives when the pass ends, which the import's status says. From the press
+ * until the server settles it, the import's status shows the pass the model predicts, so the pass reads as running at
+ * once.
+ *
+ * @category programs
+ */
+export const sendSuggestionAskOf = perKey((_id: ImportId) =>
+  catalogModel.command<RecordSuggestion.Command>()(
+    (client, command, sent) => outlivesThePage(client.RecordSuggestion(command, sent)),
+    {
+      reactivityKeys: O.none(),
+      shows: O.some(
+        importMatching.predicted({
+          key: (command: RecordSuggestion.Command) => command.importId,
+          predict: dual(3, (state: StatusState, command: RecordSuggestion.Command, at: PredictAt): ImportPrediction =>
+            suggestionAskPrediction({ state, command, at })
+          )
+        })
+      )
+    }
+  )
+)
+
+/**
+ * Presses Suggest fixes as the model would take it, decided on the import's status the page shows. A press the
+ * import's own `predict` refuses (a viewer's, one on an import that is not open, one while a pass still runs) ends at
+ * once with that refusal and is never sent; `ended` reads it as it reads the server's. Any other press is sent, and its
+ * pass shows as running from the press.
+ *
+ * **Details**
+ *
+ * Only a status the page holds is read, and a press on one it does not hold, or made while no member is known, is
+ * sent for the server to decide.
+ *
+ * @category programs
+ */
+export const askSuggestions = (pressed: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly importId: ImportId
+  readonly ended: (exit: Exit.Exit<unknown, unknown>) => void
+}): void => {
+  const { registry, importId, ended } = pressed
+  const command = RecordSuggestion.Command.make({ importId })
+  const shown = importMatching.shown(importId)
+  const snapshot = registry.getNodes().has(shown) ? AsyncResult.value(registry.get(shown)) : O.none()
+  const refusal = O.flatMap(snapshot, ({ state, cursor }) =>
+    Match.valueTags(
+      suggestionAskPrediction({
+        state,
+        command,
+        at: PredictAt.make({
+          now: apiNow(registry),
+          version: cursor,
+          commandId: newRequestId(),
+          member: registry.get(memberAtom)
+        })
+      }),
+      {
+        Accepted: () => O.none(),
+        Rejected: ({ rejection }) => O.some(rejection),
+        Unpredictable: () => O.none()
+      }
+    )
+  )
+  O.match(refusal, {
+    onNone: () => press({ registry, write: sendSuggestionAskOf(importId), value: command, ended }),
+    onSome: (rejection) => ended(Exit.fail(rejection))
+  })
+}
+
+/**
+ * What the page's watch of one import shows of its suggestion passes: whether one runs now, how many were asked for,
+ * and what the last one that ended did. None until the watch has shown an open import.
+ *
+ * @category constructors
+ */
+export const suggestionPassOf = perKey((id: ImportId) =>
+  Atom.readable(
+    (get): O.Option<{ readonly running: boolean; readonly asked: number; readonly last: O.Option<PassOutcome> }> =>
+      get(importMatching.shown(id)).pipe(
+        AsyncResult.value,
+        O.flatMap(({ state }) => O.liftPredicate(state, Open.is)),
+        O.map((open) => ({
+          running: open.passAt !== 0,
+          asked: open.suggestions,
+          last: PassOutcomeText.decodeOption(open.lastPass)
+        }))
+      )
+  )
 )

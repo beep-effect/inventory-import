@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3fd811da703234bdee8b676958502e79bbdddae53ea4fb6e3da84276bd98fe46",
+  "review_key": "similar-code:review:v1:e2bf12194133eca2632a34d46b11a374876bd9aa12eacc2718c6195e39bd2acb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandStatus (command.tsx) renders <CommandStatusPart> with \"py-6 text-center text-sm text-muted-foreground\"; SelectStatus (select.tsx) renders <SelectStatusPart> with \"px-2 py-1.5 text-xs text-muted-foreground empty:hidden\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

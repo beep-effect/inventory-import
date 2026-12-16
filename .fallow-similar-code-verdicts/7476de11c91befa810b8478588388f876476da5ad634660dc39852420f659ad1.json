@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7476de11c91befa810b8478588388f876476da5ad634660dc39852420f659ad1",
+  "review_key": "similar-code:review:v1:dd1594f2dd54ad71043959abe7acf5142289cac27b4132771da581c0da27d59d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scalarFormFields copies a scalar's chomp, block indent and raw text, while uncommentedFields copies a node's tag, anchor, multi-line flag and span; the field sets do not overlap."
+}

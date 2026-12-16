@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4080d7cf4a0640bdc034b5a92caeb661fabe2b9db08a7588083136dcf782bfb5",
+  "review_key": "similar-code:review:v1:ff3998a39d22fb4ce2d0fe52c71e049eb5321301c30629d148e5f83f2cf924c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders `tooltip-trigger` as <TooltipPrimitive.Trigger>; SheetTrigger (sheet.tsx) renders `sheet-trigger` as <SheetPrimitive.Trigger>. The same Trigger wrapper over two different primitives (TooltipPrimitive.Trigger, SheetPrimitive.Trigger), kept as shadcn ships them."
+}

@@ -64,8 +64,10 @@ export const progressOf = (input: { readonly state: UploadState.State }): Upload
             Counted: ({ n }) => O.some(Math.max(n, state.rowsRead, 0))
           })
         }),
-      Saving: (state) =>
-        UploadProgress.make({ done: Math.min(Math.max(0, state.rowsSaved), state.rows), total: O.some(state.rows) }),
+      Saving: (state) => {
+        const saved = Math.max(0, state.rowsSaved)
+        return UploadProgress.make({ done: Math.min(saved, state.rows), total: O.some(state.rows) })
+      },
       Preparing: (state) => UploadProgress.make({ done: state.rows, total: O.some(state.rows) })
     },
     () => UploadProgress.make({})

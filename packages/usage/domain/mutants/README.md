@@ -4,18 +4,28 @@ What the allowance's proof and its tests are worth, measured by breaking the mod
 classes (`rule`, `proof`, `story`, `neither`, `timeout`, `error`), how a run compares with what each mutant keeps, and
 how to add one are the review's: `packages/catalog/domain/mutants/README.md`. This page says only what is here.
 
-`mutants.json` holds 39 mutants, each run against the allowance's proof (`test/Allowance.prove.test.ts`) and the three
-test files it names in `stories`: the stories (`test/Allowance.story.test.ts`), the rule of what is left
-(`test/AllowanceLeft.test.ts`) and the Apis' test (`test/UsageApi.test.ts`, the only one that runs the middleware and
-the view's `validate` from a client).
+`mutants.json` holds 41 mutants, each run against the allowance's proof (`test/Allowance.prove.test.ts`) and the four
+test files it names in `stories`: the stories (`test/Allowance.story.test.ts`), the stories of the closed days
+(`test/AllowanceDays.story.test.ts`), the rule of what is left (`test/AllowanceLeft.test.ts`) and the Apis' test
+(`test/UsageApi.test.ts`, the only one that runs the middleware and the views' `validate` from a client).
 
 | Target | File | What is changed |
 | --- | --- | --- |
 | `TakeCall` (22) | `src/Allowance/commands/TakeCall.command.ts` | each check of `decide` (the role, the organization, the order of the two, the day's limit, each half of the day's rollover), the refusals' fields, each field `CallTaken` keeps (organization, day, who, purpose) on a day's first call and on a later one, and each call made to record nothing |
 | `evolve` (7) | `src/Allowance/events/CallTaken.event.ts` | the same-day test, the first-ever count, and the count, day and organization in the counting branches |
-| `AllowanceToday` (5) | `src/Allowance/AllowanceToday.view.ts` | the view's fold (the same-day test, the count, the day) and its `validate` |
+| `AllowanceToday` (5) | `src/Allowance/AllowanceToday.view.ts` | the view's fold (the same-day test, the count, the day) and the organization check both views' `validate` share (`memberReading`) |
+| `AllowanceDays` (2) | `src/Allowance/AllowanceDays.view.ts` | its `validate`'s admin check, and the 90 days it keeps |
 | `AllowanceLeft` (4) | `src/Allowance/AllowanceLeft.rules.ts` | `leftOn`'s comparison of days, its floor at zero and its full day |
 | `AllowanceState` (1) | `src/Allowance/Allowance.state.ts` | `dayOf` rounds the clock up instead of down |
+
+On a later day, `TakeCall` records `DayClosed` before `CallTaken`. The latter event therefore receives a
+`Closed` state. The same-day comparison, the new count and the new date in the rollover mutants target that
+branch. All three survived the [December 16 run](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508807)
+when they targeted the path from `Counting`. The sample now runs all three so a change to the event sequence
+can expose the same gap before the nightly run.
+
+The allowance test also replays a later call directly on a `Counting` state to cover a history without
+an intervening closing event.
 
 How the expectations were recorded, on 2026-11-27, six at a time. The first run of the first 37 exited 1: one did not
 apply (`takecall-next-calltaken-day`, its old text found twice) and three came out `error` with no result
@@ -49,10 +59,14 @@ where it expected one. All 39 mutants matched their recorded expectations. A vio
 other assertions caught 6, and tests alone caught 16.
 
 ```sh
-bun run beep mutants packages/usage/domain --sample     # the six of the sample, a few seconds
+bun run beep mutants packages/usage/domain --sample     # nine sampled mutations
 bun run beep mutants packages/usage/domain --all --jobs 4
 ```
 
 From this folder the same is `beep-cli mutants . --sample` (the `mutants:sample` script) and `beep-cli mutants . --all`
 (`mutants`). The sample is in `bun run check:full`; all of them run every night in a job of their own
 (`.github/workflows/proofs-nightly.yml`, `usage-mutants`).
+
+The two `AllowanceDays` mutants were added with the history's admin check and its bound of 90 days, and their
+expectations (`story`, each held by the test it names) were written from the tests that should notice them, not from
+a run: the workstation runs no checks, so the nightly run is their first.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fd7a4bff37a69a4e3f3dd1d8007f5f8337467ee5f8fceeb4a84c0988d7d34526",
+  "review_key": "similar-code:review:v1:faa6720a8a85be31cc0ab9a4b5216e3cdd6f60696076cdcf2bfa3559c3208b02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RangeSlider binds a column's range query to the slider; DataTableSliderFilter is the slider primitive. Caller and callee."
+}

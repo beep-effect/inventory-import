@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b8939b3ab6827bb1d6bc800e5d180b2b34ed9d7fb48aa13d2cf1bf8c967937da",
+  "review_key": "similar-code:review:v1:450264ee80a84f8b0778ec956a56a02ef37361f8b1c9b039c3b1401248e88184",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "agent-record's finished builds a handle that prints stdout and exits with a code; SecretCapture's answer also writes a diagnostic to stderr and can leave the process running (exitOnRead false), which that test needs. Different fakes for different tests."
+}

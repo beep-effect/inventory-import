@@ -10,8 +10,8 @@ import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Harness } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
@@ -22,7 +22,11 @@ import { CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
 import { GrokSessionId } from "./GrokCapture.schema.ts"
 import { T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
 
-/** Partition a manifest by the selected session’s source paths. */
+/**
+ * Partition a manifest by the selected session’s source paths.
+ *
+ * @category constructors
+ */
 export const sessionErasePlan = (input: {
   readonly target: ErasedSession
   readonly segments: ReadonlyArray<Segment>
@@ -37,10 +41,10 @@ export const sessionErasePlan = (input: {
         sessionId !== ".." &&
         (file === `${sessionId}.jsonl` || Str.startsWith(file, `${sessionId}/`)),
       T3Code: () => (file: string) =>
-        S.is(T3ThreadId)(sessionId) && t3ThreadOf(file) === sessionId && Str.endsWith(".json")(file),
+        T3ThreadId.is(sessionId) && t3ThreadOf(file) === sessionId && Str.endsWith(".json")(file),
       Codex: () => (file: string) =>
-        S.is(CodexThreadId)(sessionId) && file !== sessionId && codexThreadOf(file) === sessionId,
-      Grok: () => (file: string) => S.is(GrokSessionId)(sessionId) && Str.startsWith(`${sessionId}/`)(file)
+        CodexThreadId.is(sessionId) && file !== sessionId && codexThreadOf(file) === sessionId,
+      Grok: () => (file: string) => GrokSessionId.is(sessionId) && Str.startsWith(`${sessionId}/`)(file)
     },
     () => () => false
   )
@@ -52,14 +56,22 @@ export const sessionErasePlan = (input: {
   return { retained, removed, unreferenced: A.filter(hashes, (hash) => !HashSet.has(shared, hash)) }
 }
 
-/** The sender comes from the authenticated storage prefix. The writer in the manifest is untrusted. */
+/**
+ * The sender comes from the authenticated storage prefix. The writer in the manifest is untrusted.
+ *
+ * @category models
+ */
 export interface StoredCapture {
   readonly sender: EvidenceSender
   readonly run: RunName
   readonly manifest: Manifest
 }
 
-/** Produce one change set for a store transaction, after resolving all matching senders. */
+/**
+ * Produce one change set for a store transaction, after resolving all matching senders.
+ *
+ * @category constructors
+ */
 export const selectSession = (input: {
   readonly target: ErasedSession
   readonly captures: ReadonlyArray<StoredCapture>
@@ -68,29 +80,28 @@ export const selectSession = (input: {
     const plan = sessionErasePlan({ target: input.target, segments: capture.manifest.segments })
     return A.isReadonlyArrayNonEmpty(plan.removed) ? [{ capture, plan }] : []
   })
-  const sameSender = S.toEquivalence(EvidenceSender)
   const senders = A.dedupeWith(
     A.map(matching, ({ capture }) => capture.sender),
-    sameSender
+    EvidenceSender.equivalence
   )
   const sender = input.target.sender ?? (senders.length === 1 ? senders[0] : undefined)
-  if (sender === undefined || !A.some(senders, (candidate) => sameSender(candidate, sender)))
+  if (sender === undefined || !A.some(senders, (candidate) => EvidenceSender.equivalence(candidate, sender)))
     return Result.fail(senders)
   const updates = A.map(
-    A.filter(matching, ({ capture }) => sameSender(capture.sender, sender)),
+    A.filter(matching, ({ capture }) => EvidenceSender.equivalence(capture.sender, sender)),
     ({ capture, plan }) => {
       const prefix = `evidence/${sender.person}/${sender.machine}/${capture.run}/`
       const manifestKey = ObjectKey.make(`${prefix}manifest.json`)
       const blobs = A.map(plan.unreferenced, (hash) => ObjectKey.make(`${prefix}segments/${hash}.seg`))
       const retained = A.isReadonlyArrayNonEmpty(plan.retained)
-        ? O.some(Manifest.make({ ...capture.manifest, segments: plan.retained }))
+        ? O.some(Manifest.make(Struct.assign(capture.manifest, { segments: plan.retained })))
         : O.none()
       return { manifestKey, retained, blobs }
     }
   )
   return Result.succeed({
     updates,
-    erased: ErasedSession.make({ ...input.target, sender }),
+    erased: ErasedSession.make(Struct.assign(input.target, { sender })),
     objects: A.reduce(updates, 0, (count, update) => count + update.blobs.length + (O.isNone(update.retained) ? 1 : 0))
   })
 }
@@ -107,12 +118,20 @@ const prepareSessionErase = (
     tombstone: Tombstone.make({ erased, objects, by: input.by, reason: input.reason, erasedAt: input.erasedAt })
   }))
 
-/** The storage transaction receives only keys and replacement manifests belonging to the resolved sender. */
+/**
+ * The storage transaction receives only keys and replacement manifests belonging to the resolved sender.
+ *
+ * @category models
+ */
 export type SessionEraseChanges = Result.Result.Success<ReturnType<typeof prepareSessionErase>>
 
-/** Resolve the target before admitting any write to the evidence store. */
+/**
+ * Resolve the target before admitting any write to the evidence store.
+ *
+ * @category programs
+ */
 export const eraseSession = <E, R>(
   input: Parameters<typeof prepareSessionErase>[0] & {
     readonly commit: (changes: SessionEraseChanges) => Effect.Effect<void, E, R>
   }
-) => Effect.flatMap(Effect.fromResult(prepareSessionErase(input)), input.commit)
+) => prepareSessionErase(input).pipe(Effect.fromResult, Effect.flatMap(input.commit))

@@ -1,28 +1,32 @@
 /**
  * `mutants <package>`: runs a domain package's mutants, each one change to its source made in a copy of the package,
  * against the mutant's proof and the package's story files, and says whether each is still noticed as its first run
- * found (the package's `mutants/README.md` says what each class means).
+ * found (the README of the package's mutants folder says what each class means).
  *
- * Nothing about a package is written here. Each domain package keeps its own `mutants/mutants.json`: its story files,
+ * **Details**
+ *
+ * Nothing about a package is written here. Each domain package keeps its own `mutants.json`, in its mutants folder: its story files,
  * its sample with the reason for each, and its mutants, each naming its own proof.
  *
  * For each mutant chosen, the package's `src`, `test`, `package.json`, `tsconfig*.json` and `vitest.config.ts` are
  * copied under the repository's `.scratch` (git ignores it), in a folder exactly as deep as the package, so every
- * relative path that leaves the package (`../../../vitest.shared.ts`) reaches the same file from the copy, and the
+ * relative path that leaves the package (the root's shared vitest config) reaches the same file from the copy, and the
  * packages resolve from the root's `node_modules` as they do for the package. The change is made there, vitest runs
  * the proof and the stories in that copy, and the copy is removed when its run ends, however it ends (`--keep` keeps
  * it). No file of the package is ever written.
  *
  * A run fails (exit 1) when a mutant is held by neither, when all that is known of one is a test out of time, when
- * one is held by less than its first run found (`weaker`), when one does not apply (its old text is not found exactly
- * once after its anchors and before its end; every mutant of the file is applied, the ones the run does not take too,
- * so a sample run fails on one that moved code left behind), when a run gives no result, or when the unchanged copy does not pass
- * (`baseline`), since every mutant would then look held.
+ * one is held by less than its first run found (`weaker`), when the prover gave no answer for a rule that held one
+ * (`undecided`: whether that rule still notices the change is unknown, so it is not said to be weaker), when one does not apply (its old text
+ * is not found exactly once after its anchors and before its end; every mutant of the file is applied, the ones the
+ * run does not take too, so a sample run fails on one that moved code left behind), when a run gives no result, or
+ * when the unchanged copy does not pass (`baseline`), since every mutant would then look held.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -38,28 +42,16 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
-import type { Entry } from "../../Repo.service.ts"
+import type { Entry, RepoShape } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { stopwatch } from "../../internal/time.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
-import {
-  classOf,
-  holderWords,
-  keysIn,
-  mutantKindWords,
-  noteOf,
-  passThroughTrial,
-  rulesOf,
-  storiesOf,
-  tookOf,
-  trialClassWords,
-  verdictWords,
-  whyOf
-} from "./Mutants.schema.ts"
+import { classOf, keysIn, noteOf, passThroughTrial, tookOf, trialClassWords, verdictWords } from "./Mutants.schema.ts"
 import {
   FailingVerdict,
   FileStatus,
@@ -72,6 +64,7 @@ import {
   Verdict,
   mutantsFile
 } from "./Mutants.schema.ts"
+import type { VitestAnswer } from "./Vitest.service.ts"
 import { Vitest } from "./Vitest.service.ts"
 
 const keys = S.Array(S.String).pipe(S.annotateKey({ description: "Mutants' keys" }))
@@ -83,17 +76,25 @@ const proofRan = S.Option(S.String).pipe(
 const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
 
 /**
+ * How many mutants are of one class
+ *
+ * **Details**
+ *
  * One count of a summary line: a class or a trial's holder, and how many.
  *
- * @category schemas
+ * @category models
  */
 export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.id("Count"))(
   { name: TrialClass.pipe(S.annotateKey({ description: "The class, or what held it in its first run" })), count },
   { description: "How many mutants are of one class" }
 ) {}
 
-/** `Count` as it is written. */
 export declare namespace Count {
+  /**
+   * `Count` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: TrialClass.Encoded
     readonly count: number
@@ -101,9 +102,13 @@ export declare namespace Count {
 }
 
 /**
- * What `mutants` says, each one line.
+ * One line of a run of a package's mutants
  *
- * @category schemas
+ * **Details**
+ *
+ * `mutantsSentence` prints the failing cases (`BaselineFails`, `Failed`, `Unknown`, `Duplicated`, `NothingLeft`, `NoVitest`, `Usage`) as errors and every other case as ordinary output.
+ *
+ * @category models
  */
 export const MutantsFinding = S.TaggedUnion({
   Listed: {
@@ -171,19 +176,79 @@ export const MutantsFinding = S.TaggedUnion({
   NothingLeft: {},
   NoVitest: { path: S.String.pipe(S.annotateKey({ description: "Where vitest was looked for" })) },
   Usage: { said: S.String.pipe(S.annotateKey({ description: "What is wrong with the flags" })) }
-}).pipe($I.annotate("MutantsFinding", { description: "One line of a run of a package's mutants" }))
+}).pipe(
+  $I.annotate("MutantsFinding", { description: "One line of a run of a package's mutants" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    mutantsSentence: schema.match({
+      Listed: (m) =>
+        out(
+          `${Str.padEnd(36)(m.key)} ${Str.padEnd(12)(m.target)} ${Str.padEnd(8)(MutantKind.mutantKindWords(m.kind))} ${Str.padEnd(6)(Holder.holderWords(m.expect))} ${m.file}`
+        ),
+      LeftOut: ({ keys: left }) => out(`left out, to be run apart: ${A.join(left, ", ")}`),
+      NotRun: ({ key: name, reason }) => out(`NOT RUN ${name}: ${reason}`),
+      Starting: ({ mutants: n, jobs, load }) => out(`${n} mutants, ${jobs} at a time; load ${load}`),
+      BaselinePasses: ({ proof, took: t }) => out(`baseline ${ranOf(proof)} pass, ${inSeconds(t, 1)} s`),
+      BaselineFails: ({ proof, took: t, said }) =>
+        err(
+          `BASELINE FAILS for ${proofOrStories(proof)} (${inSeconds(t, 1)} s): ${said}\nevery mutant would look held; nothing more is run`
+        ),
+      Ran: ({ key: name, found, took: t, verdict, said }) =>
+        out(
+          `${Str.padEnd(36)(name)} ${Str.padEnd(8)(trialClassWords(found))} ${t.pipe(inSeconds(1), Str.padStart(7))}s  ${Str.padEnd(11)(verdictWords(verdict))} ${short(said, 120)}`
+        ),
+      Counted: ({ label, counts }) =>
+        out(
+          `${Str.padEnd(9)(`${label}:`)}${A.join(
+            A.map(counts, (c) => `${trialClassWords(c.name)} ${c.count}`),
+            ", "
+          )}`
+        ),
+      TargetCounted: (t) =>
+        out(
+          `  ${Str.padEnd(12)(t.target)} ${Str.padStart(3)(`${t.mutants}`)} mutants  rule ${Str.padStart(3)(`${t.rule}`)}  proof ${Str.padStart(3)(`${t.proof}`)}  story ${Str.padStart(3)(`${t.story}`)}  neither ${t.neither}  timeout ${t.timeout}  test time ${t.testTime.pipe(inSeconds(1), Str.padStart(8))} s  longest ${t.longest.pipe(inSeconds(1), Str.padStart(7))} s`
+        ),
+      Wall: ({ took: t, before, after }) => out(`wall ${inSeconds(t, 0)} s; load before ${before}, after ${after}`),
+      Improved: ({ keys: better }) =>
+        out(`held by a rule where the trial had a story only (improvement): ${A.join(better, ", ")}`),
+      Failed: (f) =>
+        err(
+          `FAIL ${f.key}: ${f.what}. Change in ${f.file}: ${quoted(f.old)} -> ${quoted(f.new)}. Ran ${ranOf(f.proof)}: ${short(f.said, 200)}`
+        ),
+      Unknown: ({ what, keys: unknown }) => err(`unknown ${what}: ${A.join(unknown, ", ")}`),
+      Duplicated: ({ keys: twice, file }) =>
+        err(`${file}: each key names one mutant, and these name more than one: ${A.join(twice, ", ")}`),
+      NothingLeft: () => err("nothing is left to run"),
+      NoVitest: ({ path }) => err(`vitest not found at ${path}: run bun install first`),
+      Usage: ({ said }) => err(said)
+    })
+  }))
+)
 
-/**
- * The decoded value of `MutantsFinding`.
- *
- * @category models
- */
 export type MutantsFinding = typeof MutantsFinding.Type
 
-/** `MutantsFinding` as it is written, and each of its cases. */
 export declare namespace MutantsFinding {
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Listed"`.
+   *
+   * @category models
+   */
   export type Listed = Extract<MutantsFinding, { readonly _tag: "Listed" }>
+  /**
+   * The wire representation of the `Listed` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Listed {
+    /**
+     * The `Listed` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Listed"
       readonly key: string
@@ -193,23 +258,68 @@ export declare namespace MutantsFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"LeftOut"`. Read the decoded payload from `keys`.
+   *
+   * @category models
+   */
   export type LeftOut = Extract<MutantsFinding, { readonly _tag: "LeftOut" }>
+  /**
+   * The wire representation of the `LeftOut` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeftOut {
+    /**
+     * The `LeftOut` case of `MutantsFinding` in its serialized form, with `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LeftOut"
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NotRun"`.
+   *
+   * @category models
+   */
   export type NotRun = Extract<MutantsFinding, { readonly _tag: "NotRun" }>
+  /**
+   * The wire representation of the `NotRun` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotRun {
+    /**
+     * The `NotRun` case of `MutantsFinding` in its serialized form, with `key`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotRun"
       readonly key: string
       readonly reason: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Starting"`.
+   *
+   * @category models
+   */
   export type Starting = Extract<MutantsFinding, { readonly _tag: "Starting" }>
+  /**
+   * The wire representation of the `Starting` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Starting {
+    /**
+     * The `Starting` case of `MutantsFinding` in its serialized form, with `mutants`, `jobs`, `load`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Starting"
       readonly mutants: number
@@ -217,16 +327,46 @@ export declare namespace MutantsFinding {
       readonly load: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"BaselinePasses"`.
+   *
+   * @category models
+   */
   export type BaselinePasses = Extract<MutantsFinding, { readonly _tag: "BaselinePasses" }>
+  /**
+   * The wire representation of the `BaselinePasses` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaselinePasses {
+    /**
+     * The `BaselinePasses` case of `MutantsFinding` in its serialized form, with `proof`, `took`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaselinePasses"
       readonly proof: O.Option<string>
       readonly took: Duration.Duration
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"BaselineFails"`.
+   *
+   * @category models
+   */
   export type BaselineFails = Extract<MutantsFinding, { readonly _tag: "BaselineFails" }>
+  /**
+   * The wire representation of the `BaselineFails` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaselineFails {
+    /**
+     * The `BaselineFails` case of `MutantsFinding` in its serialized form, with `proof`, `took`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaselineFails"
       readonly proof: O.Option<string>
@@ -234,8 +374,23 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Ran"`.
+   *
+   * @category models
+   */
   export type Ran = Extract<MutantsFinding, { readonly _tag: "Ran" }>
+  /**
+   * The wire representation of the `Ran` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ran {
+    /**
+     * The `Ran` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ran"
       readonly key: string
@@ -245,16 +400,46 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Counted"`.
+   *
+   * @category models
+   */
   export type Counted = Extract<MutantsFinding, { readonly _tag: "Counted" }>
+  /**
+   * The wire representation of the `Counted` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` case of `MutantsFinding` in its serialized form, with `label`, `counts`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly label: string
       readonly counts: ReadonlyArray<Count.Encoded>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"TargetCounted"`.
+   *
+   * @category models
+   */
   export type TargetCounted = Extract<MutantsFinding, { readonly _tag: "TargetCounted" }>
+  /**
+   * The wire representation of the `TargetCounted` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TargetCounted {
+    /**
+     * The `TargetCounted` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TargetCounted"
       readonly target: string
@@ -268,8 +453,23 @@ export declare namespace MutantsFinding {
       readonly longest: Duration.Duration
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Wall"`.
+   *
+   * @category models
+   */
   export type Wall = Extract<MutantsFinding, { readonly _tag: "Wall" }>
+  /**
+   * The wire representation of the `Wall` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wall {
+    /**
+     * The `Wall` case of `MutantsFinding` in its serialized form, with `took`, `before`, `after`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wall"
       readonly took: Duration.Duration
@@ -277,15 +477,45 @@ export declare namespace MutantsFinding {
       readonly after: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Improved"`. Read the decoded payload from `keys`.
+   *
+   * @category models
+   */
   export type Improved = Extract<MutantsFinding, { readonly _tag: "Improved" }>
+  /**
+   * The wire representation of the `Improved` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Improved {
+    /**
+     * The `Improved` case of `MutantsFinding` in its serialized form, with `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Improved"
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Failed"`.
+   *
+   * @category models
+   */
   export type Failed = Extract<MutantsFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly key: string
@@ -297,42 +527,122 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Unknown"`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<MutantsFinding, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `MutantsFinding` in its serialized form, with `what`, `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly what: string
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Duplicated"`.
+   *
+   * @category models
+   */
   export type Duplicated = Extract<MutantsFinding, { readonly _tag: "Duplicated" }>
+  /**
+   * The wire representation of the `Duplicated` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Duplicated {
+    /**
+     * The `Duplicated` case of `MutantsFinding` in its serialized form, with `keys`, `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Duplicated"
       readonly keys: ReadonlyArray<string>
       readonly file: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NothingLeft"`.
+   *
+   * @category models
+   */
   export type NothingLeft = Extract<MutantsFinding, { readonly _tag: "NothingLeft" }>
+  /**
+   * The wire representation of the `NothingLeft` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NothingLeft {
+    /**
+     * The `NothingLeft` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NothingLeft"
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NoVitest"`. Read the decoded payload from `path`.
+   *
+   * @category models
+   */
   export type NoVitest = Extract<MutantsFinding, { readonly _tag: "NoVitest" }>
+  /**
+   * The wire representation of the `NoVitest` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoVitest {
+    /**
+     * The `NoVitest` case of `MutantsFinding` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoVitest"
       readonly path: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Usage"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Usage = Extract<MutantsFinding, { readonly _tag: "Usage" }>
+  /**
+   * The wire representation of the `Usage` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Usage {
+    /**
+     * The `Usage` case of `MutantsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Usage"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `MutantsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Listed.Encoded
     | LeftOut.Encoded
@@ -358,14 +668,40 @@ const { cases } = MutantsFinding
 /** A run that ends on one line. */
 const alone = (finding: MutantsFinding): ReadonlyArray<MutantsFinding> => A.of(finding)
 
-/** Text made one line, cut to `n` characters with an ellipsis. */
-export const short: { (n: number): (text: string) => string; (text: string, n: number): string } = dual(
-  2,
-  (text: string, n: number): string => {
-    const line = A.join(A.filter(Str.split(/\s+/)(text), Str.isNonEmpty), " ")
-    return line.length <= n ? line : `${Str.slice(0, n - 1)(line)}…`
-  }
-)
+/**
+ * Text made one line, cut to `n` characters with an ellipsis.
+ *
+ * @category formatting
+ */
+export const short: {
+  /**
+   * Data-last. Reserving the last character for an ellipsis.
+   *
+   * **Example** (Reserving the last character for an ellipsis)
+   *
+   * ```ts
+   * import { short } from "./Mutants.task.ts"
+   *
+   * short(4)("abcdef") // => "abc…"
+   * ```
+   */
+  (n: number): (text: string) => string
+  /**
+   * Data-first. Collapsing line breaks in a mutation report.
+   *
+   * **Example** (Collapsing line breaks in a mutation report)
+   *
+   * ```ts
+   * import { short } from "./Mutants.task.ts"
+   *
+   * short("old\n  value", 12) // => "old value"
+   * ```
+   */
+  (text: string, n: number): string
+} = dual(2, (text: string, n: number): string => {
+  const line = A.join(A.filter(Str.split(/\s+/)(text), Str.isNonEmpty), " ")
+  return line.length <= n ? line : `${Str.slice(0, n - 1)(line)}…`
+})
 
 /** A text as a quoted literal, its line ends and quotes shown. */
 const quoted = (text: string): string =>
@@ -384,54 +720,6 @@ const inSeconds: {
   (duration: Duration.Duration, digits: number): string
 } = dual(2, (duration: Duration.Duration, digits: number): string => Duration.toSeconds(duration).toFixed(digits))
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding.match({
-  Listed: (m) =>
-    out(
-      `${Str.padEnd(36)(m.key)} ${Str.padEnd(12)(m.target)} ${Str.padEnd(8)(mutantKindWords(m.kind))} ${Str.padEnd(6)(holderWords(m.expect))} ${m.file}`
-    ),
-  LeftOut: ({ keys: left }) => out(`left out, to be run apart: ${A.join(left, ", ")}`),
-  NotRun: ({ key: name, reason }) => out(`NOT RUN ${name}: ${reason}`),
-  Starting: ({ mutants: n, jobs, load }) => out(`${n} mutants, ${jobs} at a time; load ${load}`),
-  BaselinePasses: ({ proof, took: t }) => out(`baseline ${ranOf(proof)} pass, ${inSeconds(t, 1)} s`),
-  BaselineFails: ({ proof, took: t, said }) =>
-    err(
-      `BASELINE FAILS for ${proofOrStories(proof)} (${inSeconds(t, 1)} s): ${said}\nevery mutant would look held; nothing more is run`
-    ),
-  Ran: ({ key: name, found, took: t, verdict, said }) =>
-    out(
-      `${Str.padEnd(36)(name)} ${Str.padEnd(8)(trialClassWords(found))} ${Str.padStart(7)(inSeconds(t, 1))}s  ${Str.padEnd(11)(verdictWords(verdict))} ${short(said, 120)}`
-    ),
-  Counted: ({ label, counts }) =>
-    out(
-      `${Str.padEnd(9)(`${label}:`)}${A.join(
-        A.map(counts, (c) => `${trialClassWords(c.name)} ${c.count}`),
-        ", "
-      )}`
-    ),
-  TargetCounted: (t) =>
-    out(
-      `  ${Str.padEnd(12)(t.target)} ${Str.padStart(3)(`${t.mutants}`)} mutants  rule ${Str.padStart(3)(`${t.rule}`)}  proof ${Str.padStart(3)(`${t.proof}`)}  story ${Str.padStart(3)(`${t.story}`)}  neither ${t.neither}  timeout ${t.timeout}  test time ${Str.padStart(8)(inSeconds(t.testTime, 1))} s  longest ${Str.padStart(7)(inSeconds(t.longest, 1))} s`
-    ),
-  Wall: ({ took: t, before, after }) => out(`wall ${inSeconds(t, 0)} s; load before ${before}, after ${after}`),
-  Improved: ({ keys: better }) =>
-    out(`held by a rule where the trial had a story only (improvement): ${A.join(better, ", ")}`),
-  Failed: (f) =>
-    err(
-      `FAIL ${f.key}: ${f.what}. Change in ${f.file}: ${quoted(f.old)} -> ${quoted(f.new)}. Ran ${ranOf(f.proof)}: ${short(f.said, 200)}`
-    ),
-  Unknown: ({ what, keys: unknown }) => err(`unknown ${what}: ${A.join(unknown, ", ")}`),
-  Duplicated: ({ keys: twice, file }) =>
-    err(`${file}: each key names one mutant, and these name more than one: ${A.join(twice, ", ")}`),
-  NothingLeft: () => err("nothing is left to run"),
-  NoVitest: ({ path }) => err(`vitest not found at ${path}: run bun install first`),
-  Usage: ({ said }) => err(said)
-})
-
 // ---------------------------------------------------------------------------------------------------------------
 // Making a mutant's change.
 
@@ -447,10 +735,46 @@ const findFrom: {
  * The text of a file with a mutant's change made, or why it cannot be made: an anchor or the end not found, the old
  * text found other than once between them, or a change that changes nothing.
  *
- * @category rules
+ * @category combinators
  */
 export const applyMutant: {
+  /**
+   * Data-last. Rejecting an ambiguous change.
+   *
+   * **Example** (Rejecting an ambiguous change)
+   *
+   * ```ts
+   * import { applyMutant } from "./Mutants.task.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   *
+   * Result.isFailure(applyMutant(mutant)("const quantity = 1 + 1")) // => true
+   * ```
+   */
   (mutant: Mutant): (text: string) => Result.Result<string, string>
+  /**
+   * Data-first. Changing the unique match after the anchor.
+   *
+   * **Example** (Changing the unique match after the anchor)
+   *
+   * ```ts
+   * import { applyMutant } from "./Mutants.task.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   *
+   * Result.getOrThrow(applyMutant("const price = 1; const quantity = 1", mutant)) // => "const price = 1; const quantity = 0"
+   * ```
+   */
   (text: string, mutant: Mutant): Result.Result<string, string>
 } = dual(2, (text: string, mutant: Mutant): Result.Result<string, string> => {
   const origin: Result.Result<number, string> = Result.succeed(0)
@@ -504,7 +828,18 @@ const standing =
   /^(?:Violated|Unconfirmed|violated|not proved|proved for short lists only|read wrongly|not read|not decided)\s+/
 const broken = /\bviolated\b/
 const topLine = /^✗ (.+?)(?:: expected .*)?$/
-const subLine = /^\s+✗ (\S+?):? (violated|not proved|unconfirmed|read wrongly|not read|not decided)\b/
+// Every way a rule can fail for a command, and an invariant the starting state breaks ("does not hold on the initial
+// state"): one left out would let a line read as only "not decided" where more is known.
+const subLine =
+  /^\s+✗ (\S+?):? (violated|not proved|proved for short lists only|unconfirmed|read wrongly|not read|not supported|not decided|not hold on the initial state)\b/
+/** The commands a failed rule is still proved for, on one line under it. */
+const provedLine = /^\s+✓ proved for (.+)$/
+/**
+ * A rule's line on which every failing standing is "not decided": alone before or after its name, or one for each
+ * command, after the commands the rule is proved for.
+ */
+const undecidedLine =
+  /^(?:not decided \S+|\S+: not decided|\S+ \((?:proved for \S+(?: and \S+)*, )?\S+ not decided(?:, \S+ not decided)*\))$/
 const timedOut = "timed out"
 /** How a proof test ends: its time limit in milliseconds, alone on a line, then the call closed. */
 const proofLimit = /\n {4}[0-9_]+\n {2}\)\n/g
@@ -512,79 +847,116 @@ const proofLimit = /\n {4}[0-9_]+\n {2}\)\n/g
 /**
  * The rule a line names, without how it stands and without its commands; none when the line names no rule.
  *
- * @category rules
+ * @category getters
  */
 export const ruleName = (text: string): O.Option<string> =>
   O.flatMap(Str.match(ruleNamePattern)(Str.replace(standing, "")(Str.trim(text))), (m) => A.get(m, 1))
 
 const lines = (text: string) => Str.split(/\r?\n/)(text)
 
-/** A test file's name without its folder and `.test.ts`. */
+/**
+ * A test file's name without its folder and `.test.ts`.
+ *
+ * @category getters
+ */
 export const fileOf = (path: string): string => Str.replace(".test.ts", "")(A.lastNonEmpty(Str.split("/")(path)))
 
 /** The name of a baseline's copy: its proof's, or `stories` where the stories run alone. */
 const baselineName = (proof: O.Option<string>): string =>
   O.match(proof, { onNone: () => "stories", onSome: (file) => Str.replace(".prove", "")(fileOf(file)) })
 
+// The report printed beside a failure (`whatBroke` in a model's `proving.ts`): a line "✗ <rule>" for each rule
+// not proved, and under it "    ✗ <command>: <how it stands>" for the import's rules. A "✗" line that names no rule
+// ("✗ DecideGroup is never accepted") is the report's own, and no rule.
+interface Walk {
+  readonly current: O.Option<string>
+  readonly under: Chunk.Chunk<string>
+  readonly proved: O.Option<string>
+}
+const nothingUnder = { under: Chunk.empty<string>(), proved: O.none<string>() }
+
+/**
+ * The rule a walk is at, with how it stands. A rule that is violated says enough by that. One only left undecided says
+ * what it is proved for, since the command that broke it before may be among those.
+ */
+const closed = (walk: Walk): O.Option<string> =>
+  O.map(walk.current, (rule) => {
+    const under = A.fromIterable(walk.under)
+    const said = A.every(under, Str.endsWith(" not decided")) ? A.appendAll(A.fromOption(walk.proved), under) : under
+    return A.isReadonlyArrayNonEmpty(under) ? `${rule} (${A.join(said, ", ")})` : rule
+  })
+
+/** A walk one line further, with the rule that line closes. */
+const walkedLine = ({
+  walk,
+  line
+}: {
+  readonly walk: Walk
+  readonly line: string
+}): readonly [Walk, O.Option<string>] => {
+  const top = Str.match(topLine)(line)
+  if (O.isSome(top)) return [{ current: A.get(top.value, 1), ...nothingUnder }, closed(walk)]
+  if (O.isNone(walk.current)) return [walk, O.none()]
+  const sub = Str.match(subLine)(line)
+  if (O.isSome(sub)) {
+    return [{ ...walk, under: Chunk.append(walk.under, `${sub.value[1]} ${sub.value[2]}`) }, O.none()]
+  }
+  const proved = O.flatMap(Str.match(provedLine)(line), (match) => A.get(match, 1))
+  if (O.isSome(proved)) {
+    return [{ ...walk, proved: O.some(`proved for ${Str.replaceAll(", ", " and ")(proved.value)}`) }, O.none()]
+  }
+  return Str.startsWith(" ")(line) ? [walk, O.none()] : [{ current: O.none(), ...nothingUnder }, closed(walk)]
+}
+
+/** What the printed report says failed, a line for each rule. */
+const reportedLines = (text: string): ReadonlyArray<string> => {
+  const start: Walk = { current: O.none(), ...nothingUnder }
+  const [last, before] = A.mapAccum(lines(text), start, (walk, line) => walkedLine({ walk, line }))
+  return A.filter(A.dedupe(A.getSomes(A.append(before, closed(last)))), (r) => !Str.startsWith("Import folds")(r))
+}
+
+/**
+ * What a compared list of rules says that the report does not: each rule with its standing, but for one the report
+ * gives with that standing. A proof can fail with both, each with its own rules.
+ */
+const comparedLines = ({
+  text,
+  reported
+}: {
+  readonly text: string
+  readonly reported: ReadonlyArray<string>
+}): ReadonlyArray<string> => {
+  const named = A.map(A.fromIterable(Str.matchAll(ruleLine)(text)), (m) => ({
+    stands: `${m[1]}`,
+    line: `${m[1]} ${Str.trim(`${m[2]}`)}`
+  }))
+  const isReported = (item: { readonly stands: string; readonly line: string }) =>
+    A.some(
+      reported,
+      (r) => Str.includes(item.stands)(r) && O.exists(ruleName(item.line), (name) => O.contains(ruleName(r), name))
+    )
+  return A.dedupe(
+    A.map(
+      A.filter(named, (item) => !isReported(item)),
+      (item) => item.line
+    )
+  )
+}
+
 /** What the proof said broke, in two lists: the rules violated, and what failed that is no rule. */
 const whyProof = (messages: ReadonlyArray<string>) => {
   const text = A.join(messages, "\n")
-  // The report printed beside a failure (`whatBroke` in a model's test/proving.ts): a line "✗ <rule>" for each rule
-  // not proved, and under it "    ✗ <command>: <how it stands>" for the import's rules. A "✗" line that names no rule
-  // ("✗ DecideGroup is never accepted") is the report's own, and no rule.
-  interface Walk {
-    readonly found: ReadonlyArray<string>
-    readonly current: O.Option<string>
-    readonly under: ReadonlyArray<string>
-  }
-  const close = (walk: Walk): ReadonlyArray<string> =>
-    O.match(walk.current, {
-      onNone: () => walk.found,
-      onSome: (rule) =>
-        A.append(walk.found, A.isReadonlyArrayNonEmpty(walk.under) ? `${rule} (${A.join(walk.under, ", ")})` : rule)
-    })
-  const walked = A.reduce(
-    lines(text),
-    { found: A.empty<string>(), current: O.none<string>(), under: A.empty<string>() } satisfies Walk,
-    (walk, line): Walk => {
-      const top = Str.match(topLine)(line)
-      if (O.isSome(top)) {
-        return { found: close(walk), current: A.get(top.value, 1), under: [] }
-      }
-      const sub = Str.match(subLine)(line)
-      if (O.isSome(sub) && O.isSome(walk.current)) {
-        return { ...walk, under: A.append(walk.under, `${sub.value[1]} ${sub.value[2]}`) }
-      }
-      if (O.isSome(walk.current) && !Str.startsWith(" ")(line)) {
-        return { found: close(walk), current: O.none(), under: [] }
-      }
-      return walk
-    }
-  )
-  const found = A.filter(A.dedupe(close(walked)), (r) => !Str.startsWith("Import folds")(r))
+  const reported = reportedLines(text)
+  const compared = comparedLines({ text, reported })
   // Only "violated" is a rule noticing the change: the solver found a state and a command, and the real code broke
   // the rule on them. Every other standing is the prover not finishing, not reading the changed code, or not
   // confirming what it found, and none of those shows that a rule forbids the change.
   const isRule = (r: string) => O.isSome(ruleName(r)) && broken.test(r)
-  const rules = A.filter(found, isRule)
-  const other = A.filter(found, (r) => !isRule(r))
-  if (A.isReadonlyArrayEmpty(found)) {
-    const named = A.fromIterable(Str.matchAll(ruleLine)(text))
-    const items = A.dedupe(A.map(named, (m) => ({ standing: `${m[1]}`, item: `${m[1]} ${Str.trim(`${m[2]}`)}` })))
-    const violated = A.dedupe(
-      A.map(
-        A.filter(items, (i) => i.standing === "violated"),
-        (i) => i.item
-      )
-    )
-    const rest = A.dedupe(
-      A.map(
-        A.filter(items, (i) => i.standing !== "violated"),
-        (i) => i.item
-      )
-    )
-    if (A.isReadonlyArrayNonEmpty(violated) || A.isReadonlyArrayNonEmpty(rest)) return { rules: violated, other: rest }
-  }
+  // A compared list names a command whose schema failed as it names a rule. Where the report is there to name the
+  // rules, a line only the list has is never taken for a rule noticing the change.
+  const naming = A.isReadonlyArrayEmpty(reported) ? compared : reported
+  const rules = A.filter(naming, isRule)
+  const other = A.filter(A.appendAll(reported, compared), (r) => !A.contains(rules, r))
   if (A.isReadonlyArrayNonEmpty(rules) || A.isReadonlyArrayNonEmpty(other)) return { rules, other }
   return O.match(Str.match(expected)(text), {
     onSome: (m) => ({
@@ -616,6 +988,11 @@ class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("MutantRead", { description: "Evidence from a mutant proof and its stories" }))
 ) {}
 
+/**
+ * Evidence from a mutant proof and its stories
+ *
+ * @category models
+ */
 export type { Read }
 
 /** A test file a run was given: its path in the copy, absolute and normalized, and as the mutants file names it. */
@@ -626,8 +1003,8 @@ interface Asked {
 
 /**
  * Reads vitest's report of a mutant's proof and story files. A file is matched by its whole path in the copy: vitest
- * runs every file whose path holds a filter it is given, so `test/a.prove.test.ts` also runs
- * `test/other/test/a.prove.test.ts`, and such a file is no file asked for, read for nothing.
+ * runs every file whose path holds a filter it is given, so a filter for one proof also runs a file of the same name in
+ * a deeper folder whose path ends the same way, and such a file is no file asked for, read for nothing.
  *
  * @category rules
  */
@@ -728,6 +1105,18 @@ const trialOf: {
   const noted = A.isReadonlyArrayNonEmpty(read.timeouts)
     ? [...notes, `ran out of time, and counted as nothing: ${A.join(read.timeouts, " | ")}`]
     : notes
+  return noticedTrial({ name, took, read, noted })
+})
+
+/** A run that gave a result: a rule over a proof over a story over a timeout, which notices nothing, over neither. */
+const noticedTrial = (run: {
+  readonly name: string
+  readonly took: Duration.Duration
+  readonly read: Read
+  readonly noted: ReadonlyArray<string>
+}): Trial => {
+  const { name, took, read, noted } = run
+  const t = Trial.cases
   const why = [...read.rules, ...read.other]
   if (A.isReadonlyArrayNonEmpty(read.rules)) {
     const names = A.sort(A.dedupe(A.filterMap(read.rules, Filter.fromPredicateOption(ruleName))), Order.String)
@@ -739,42 +1128,153 @@ const trialOf: {
     return t.Story.make({ key: name, took, stories: read.stories, notes: noted })
   if (A.isReadonlyArrayNonEmpty(read.timeouts)) return t.TimedOut.make({ key: name, took, notes: noted })
   return t.Neither.make({ key: name, took, notes: noted })
-})
+}
 
 /**
  * The rules the first run saw this mutant break that the proof no longer names.
  *
- * @category rules
+ * @category getters
  */
 export const weakerRules: {
+  /**
+   * Data-last. Naming a rule absent from the later trial.
+   *
+   * **Example** (Naming a rule absent from the later trial)
+   *
+   * ```ts
+   * import { weakerRules } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * const fewer = Trial.cases.Rule.make({ ...trial, rules: ["OtherRule"] })
+   * weakerRules(fewer)(mutant) // => ["NonNegative"]
+   * ```
+   */
   (trial: Trial): (mutant: Mutant) => ReadonlyArray<string>
+  /**
+   * Data-first. Keeping a rule still named in the current trial.
+   *
+   * **Example** (Keeping a rule still named in the current trial)
+   *
+   * ```ts
+   * import { weakerRules } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * weakerRules(mutant, trial) // => []
+   * ```
+   */
   (mutant: Mutant, trial: Trial): ReadonlyArray<string>
 } = dual(2, (mutant: Mutant, trial: Trial): ReadonlyArray<string> => {
   const first = A.sort(A.dedupe(A.filterMap(mutant.trialRules, Filter.fromPredicateOption(ruleName))), Order.String)
-  return A.filter(first, (name) => !A.contains(rulesOf(trial), name))
+  return A.filter(first, (name) => !A.contains(Trial.rulesOf(trial), name))
+})
+
+/**
+ * Whether all that a trial lacks of the mutant's first run is the prover's answer: at least one rule is no longer
+ * violated, and every line the proof gives of each such rule says "not decided" and nothing else. A rule the proof
+ * does not name, or gives with any other standing beside it, is one something is known of.
+ */
+const leftUndecided: {
+  (trial: Trial): (mutant: Mutant) => boolean
+  (mutant: Mutant, trial: Trial): boolean
+} = dual(2, (mutant: Mutant, trial: Trial): boolean => {
+  const missing = weakerRules(mutant, trial)
+  return (
+    A.isReadonlyArrayNonEmpty(missing) &&
+    A.every(missing, (rule) => {
+      const said = A.filter(Trial.whyOf(trial), (line) => O.contains(ruleName(line), rule))
+      return A.isReadonlyArrayNonEmpty(said) && A.every(said, (line) => undecidedLine.test(line))
+    })
+  )
 })
 
 /**
  * How a mutant's run compares with its first run.
  *
- * @category rules
+ * **Details**
+ *
+ * A mutant its first run found held by rules is `Weaker` when one of them is no longer violated, but `Undecided` when
+ * the prover gave no answer for every one of those: nothing is then known of them. Both fail the run.
+ *
+ * @category getters
  */
 export const verdictOf: {
+  /**
+   * Data-last. Reporting weaker detection when only another rule holds.
+   *
+   * **Example** (Reporting weaker detection when only another rule holds)
+   *
+   * ```ts
+   * import { verdictOf } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * const other = Trial.cases.Rule.make({ ...trial, rules: ["OtherRule"] })
+   * verdictOf(other)(mutant) // => "Weaker"
+   * ```
+   */
   (trial: Trial): (mutant: Mutant) => Verdict
+  /**
+   * Data-first. Confirming that the original rule still detects the change.
+   *
+   * **Example** (Confirming that the original rule still detects the change)
+   *
+   * ```ts
+   * import { verdictOf } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * verdictOf(mutant, trial) // => "Same"
+   * ```
+   */
   (mutant: Mutant, trial: Trial): Verdict
 } = dual(2, (mutant: Mutant, trial: Trial): Verdict =>
   Trial.match(trial, {
     ...passThroughTrial,
     Rule: (): Verdict =>
       Holder.match(mutant.expect, {
-        Rule: (): Verdict => (A.isReadonlyArrayEmpty(weakerRules(mutant, trial)) ? "Same" : "Weaker"),
+        Rule: (): Verdict =>
+          A.isReadonlyArrayEmpty(weakerRules(mutant, trial))
+            ? "Same"
+            : leftUndecided(mutant, trial)
+              ? "Undecided"
+              : "Weaker",
         Story: (): Verdict => "Improvement"
       }),
     // The first run had a story only: a story must still fail. The proof's own numbers moving is not the story
     // noticing.
     Proof: (r): Verdict =>
       Holder.match(mutant.expect, {
-        Rule: (): Verdict => "Weaker",
+        Rule: (): Verdict => (leftUndecided(mutant, trial) ? "Undecided" : "Weaker"),
         Story: (): Verdict => (A.isReadonlyArrayNonEmpty(r.stories) ? "Same" : "Weaker")
       }),
     // A story trial has a story failing (its schema holds one at least), and that is what a story kept asks.
@@ -785,7 +1285,11 @@ export const verdictOf: {
 // ---------------------------------------------------------------------------------------------------------------
 // The run.
 
-/** The flags of `mutants`, as given. */
+/**
+ * The flags of `mutants`, as given.
+ *
+ * @category models
+ */
 export interface MutantsFlags {
   /** The package's folder, from where the command was started. */
   readonly folder: string
@@ -796,6 +1300,8 @@ export interface MutantsFlags {
   readonly only: O.Option<string>
   /** Keys to leave out, comma-separated. */
   readonly except: string
+  /** One slice of the chosen mutants, as `<index>/<total>`. */
+  readonly shard: O.Option<string>
   readonly jobs: number
   readonly keep: boolean
   readonly baseline: boolean
@@ -805,7 +1311,11 @@ export interface MutantsFlags {
   readonly proofLimit: O.Option<Duration.Duration>
 }
 
-/** Says one line as the run goes, before its summary. */
+/**
+ * Says one line as the run goes, before its summary.
+ *
+ * @category models
+ */
 export type Say = (finding: MutantsFinding) => Effect.Effect<void>
 
 /**
@@ -825,7 +1335,10 @@ const selectionFlags = (flags: MutantsFlags): ReadonlyArray<readonly [string, Mu
   A.flatten([
     flags.all ? [["--all", MutantSelection.All()] as const] : [],
     flags.sample ? [["--sample", MutantSelection.Sample()] as const] : [],
-    A.map(O.toArray(flags.only), (only) => ["--only", MutantSelection.Only({ keys: keysIn(only) })] as const),
+    flags.only.pipe(
+      O.toArray,
+      A.map((only) => ["--only", MutantSelection.Only({ keys: keysIn(only) })] as const)
+    ),
     flags.list ? [["--list", MutantSelection.List()] as const] : []
   ])
 
@@ -856,7 +1369,7 @@ const loadAverage = Effect.fnUntraced(function* (): Effect.fn.Return<string, nev
  * Where a package's copies are made: under the root's `.scratch`, exactly as deep as the package, so every relative
  * path that leaves the package reaches the same file from a copy.
  *
- * @category rules
+ * @category programs
  */
 export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
   packageFolder: string
@@ -871,11 +1384,11 @@ export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
     })
   }
   const slug = A.join(parts, "-")
-  // Two deep (packages/review): each copy is made in `.scratch` itself, one folder below the root as the package is.
+  // Two deep (as the review package is): each copy is made in `.scratch` itself, one folder below the root as the package is.
   if (parts.length === 2) return repo.join(repo.root, ".scratch")
   return parts.length === 3
     ? repo.join(repo.root, ".scratch", `mutants-${slug}`)
-    : repo.join(repo.root, ".scratch", "mutants", slug, ...A.replicate("deeper", parts.length - 4))
+    : repo.join(repo.root, ".scratch", "mutants", slug, ...A.map(A.drop(parts, 4), () => "deeper"))
 })
 
 /** The package's files a copy holds: what vitest needs to run its tests as the package does. */
@@ -914,13 +1427,13 @@ const trialTable: {
       [
         m.key,
         m.target,
-        mutantKindWords(m.kind),
-        holderWords(m.expect),
+        MutantKind.mutantKindWords(m.kind),
+        Holder.holderWords(m.expect),
         trialClassWords(classOf(trial)),
         verdictWords(verdictOf(m, trial)),
         inSeconds(tookOf(trial), 1),
-        dash(A.join(whyOf(trial), "; ")),
-        dash(A.join(storiesOf(trial), " | ")),
+        dash(A.join(Trial.whyOf(trial), "; ")),
+        dash(A.join(Trial.storiesOf(trial), " | ")),
         dash(noteOf(trial))
       ],
       "\t"
@@ -976,13 +1489,221 @@ const pickMutants = ({
   return Result.succeed({ chosen, leftOut })
 }
 
+const shardPattern = /^([1-9][0-9]*)\/([1-9][0-9]*)$/
+
+const parseShard = (raw: string): Result.Result<{ readonly index: number; readonly total: number }, MutantsFinding> =>
+  Result.fromOption(
+    Str.match(shardPattern)(Str.trim(raw)).pipe(
+      O.flatMap((matched) =>
+        O.all({
+          index: O.flatMap(A.get(matched, 1), Num.parse),
+          total: O.flatMap(A.get(matched, 2), Num.parse)
+        })
+      ),
+      O.filter(({ index, total }) => Number.isSafeInteger(index) && Number.isSafeInteger(total) && index <= total)
+    ),
+    () => cases.Usage.make({ said: `--shard must be <index>/<total> with 1 <= index <= total (got ${quoted(raw)})` })
+  )
+
+const shardOf = ({
+  chosen,
+  shard
+}: {
+  readonly chosen: ReadonlyArray<Mutant>
+  readonly shard: { readonly index: number; readonly total: number }
+}): ReadonlyArray<Mutant> => A.filter(chosen, (_, at) => at % shard.total === shard.index - 1)
+
+/** The mutants a run takes and those it leaves out, by its flags, or the finding that refuses the flags. */
+const pickedRun = (input: {
+  readonly file: MutantsFile
+  readonly fileName: string
+  readonly flags: MutantsFlags
+}): Result.Result<
+  {
+    readonly selection: MutantSelection
+    readonly chosen: ReadonlyArray<Mutant>
+    readonly leftOut: ReadonlyArray<string>
+  },
+  MutantsFinding
+> => {
+  const { file, fileName, flags } = input
+  const selected = selectionOf(flags)
+  if (Result.isFailure(selected)) return Result.fail(selected.failure)
+  const selection = selected.success
+  const usage = mutantUsageProblem(flags)
+  if (O.isSome(usage)) return Result.fail(usage.value)
+  const shard = O.match(flags.shard, {
+    onNone: () => Result.succeed(O.none<{ readonly index: number; readonly total: number }>()),
+    onSome: (raw) => Result.map(parseShard(raw), O.some)
+  })
+  if (Result.isFailure(shard)) return Result.fail(shard.failure)
+  return Result.map(pickMutants({ file, fileName, flags, selection }), ({ chosen, leftOut }) => ({
+    selection,
+    chosen: O.match(shard.success, {
+      onNone: () => chosen,
+      onSome: (slice) => shardOf({ chosen, shard: slice })
+    }),
+    leftOut
+  }))
+}
+
+/**
+ * Makes the proof test's own time limit longer in the copy only: the package's file keeps the limit that the proofs'
+ * jobs are sized for. The limit is the number that closes the test, written once; why not, when it is not.
+ */
+const lengthenProofLimit = Effect.fnUntraced(function* (input: {
+  readonly repo: RepoShape
+  readonly copy: string
+  readonly proof: O.Option<string>
+  readonly limit: O.Option<Duration.Duration>
+}): Effect.fn.Return<O.Option<string>, RepoError> {
+  const { repo, copy, proof, limit } = input
+  if (O.isNone(limit) || O.isNone(proof)) return O.none()
+  const target = repo.join(copy, proof.value)
+  const text = yield* repo.text(target)
+  const found = A.fromIterable(Str.matchAll(proofLimit)(text)).length
+  if (found !== 1) {
+    return O.some(`the proof's time limit is found ${found} times in ${proof.value}, where it must be once`)
+  }
+  yield* repo.write(target, Str.replace(proofLimit, `\n    ${Duration.toMillis(limit.value)}\n  )\n`)(text))
+  return O.none()
+})
+
+/** Makes a mutant's change in the copy; the trial that it does not apply, when it does not. */
+const mutateCopy = Effect.fnUntraced(function* (input: {
+  readonly repo: RepoShape
+  readonly copy: string
+  readonly name: string
+  readonly mutant: O.Option<Mutant>
+}): Effect.fn.Return<O.Option<Trial>, RepoError> {
+  const { repo, copy, name, mutant } = input
+  if (O.isNone(mutant)) return O.none()
+  const target = repo.join(copy, mutant.value.file)
+  const source = yield* repo.text(target)
+  const changed = applyMutant(source, mutant.value)
+  if (Result.isFailure(changed)) return O.some(Trial.cases.NotApplied.make({ key: name, reason: changed.failure }))
+  yield* repo.write(target, changed.success)
+  return O.none()
+})
+
+/**
+ * Why an unchanged copy's run proves nothing: it passes only when each file it was given passed a test and vitest
+ * ended with 0. A file of skipped tests fails nothing and proves nothing, and an error thrown outside every test is
+ * in the code vitest ends with, not in its report.
+ */
+const unprovenOf = ({
+  read,
+  answer
+}: {
+  readonly read: Read
+  readonly answer: VitestAnswer
+}): ReadonlyArray<string> => [
+  ...(A.isReadonlyArrayNonEmpty(read.nonePassed) ? [`no test passed in ${A.join(read.nonePassed, ", ")}`] : []),
+  ...(Vitest.Answer.guards.Completed(answer) && answer.exit === 0
+    ? []
+    : [Vitest.Answer.guards.Completed(answer) ? `vitest ended with code ${answer.exit}` : "vitest ended with no code"])
+]
+
+/** Runs each proof once on the unchanged copy, when the run asks for it; the first that does not pass, as a finding. */
+const baselineFailure = Effect.fnUntraced(function* (input: {
+  readonly baseline: boolean
+  readonly ready: ReadonlyArray<Mutant>
+  readonly runCopy: {
+    (mutant: O.Option<Mutant>, proof: O.Option<string>): (name: string) => Effect.Effect<Trial, RepoError>
+    (name: string, mutant: O.Option<Mutant>, proof: O.Option<string>): Effect.Effect<Trial, RepoError>
+  }
+  readonly say: Say
+}): Effect.fn.Return<O.Option<MutantsFinding>, RepoError> {
+  const { ready, runCopy, say } = input
+  if (!input.baseline) return O.none()
+  const proofs = A.sort(A.dedupe(A.map(ready, (m) => m.proof)), O.makeOrder(Order.String))
+  return yield* Effect.reduce(
+    proofs,
+    () => O.none<MutantsFinding>(),
+    (stopped, proof) =>
+      O.isSome(stopped)
+        ? Effect.succeed(stopped)
+        : Effect.flatMap(runCopy(`baseline-${baselineName(proof)}`, O.none(), proof), (base) =>
+            Trial.guards.Neither(base)
+              ? Effect.as(say(cases.BaselinePasses.make({ proof, took: base.took })), O.none<MutantsFinding>())
+              : Effect.succeedSome<MutantsFinding>(
+                  cases.BaselineFails.make({
+                    proof,
+                    took: tookOf(base),
+                    said: A.join(
+                      A.filter(
+                        [trialClassWords(classOf(base)), ...Trial.whyOf(base), ...Trial.storiesOf(base), noteOf(base)],
+                        Str.isNonEmpty
+                      ),
+                      " "
+                    )
+                  })
+                )
+          )
+  )
+})
+
+/** The mutants that did better than their trial, as one finding, or none. */
+const improvedFindings = (improved: ReadonlyArray<string>): ReadonlyArray<MutantsFinding> =>
+  A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []
+
 /**
  * Runs a package's mutants as `flags` say, saying each line as it goes, and gives the summary.
  *
- * @category rules
+ * @category programs
  */
 export const mutants: {
+  /**
+   * Data-last. Reporting an unknown mutant key before starting tests.
+   *
+   * **Example** (Reporting an unknown mutant key before starting tests)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Duration from "effect/Duration"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { mutants, type MutantsFlags } from "./Mutants.task.ts"
+   *
+   * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
+   * const flags: MutantsFlags = {
+   *   folder: ".", except: "", shard: O.none(), jobs: 1, keep: false, baseline: true, nice: 0,
+   *   timeout: Duration.seconds(30), proofLimit: O.none(),
+   *   all: false, list: false, sample: false, only: O.some("wrong-total")
+   * }
+   * const run = mutants(() => Effect.void)(flags).pipe(Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }))
+   * const findings = await Effect.runPromise(inTree(tree, run))
+   * A.flatMap(findings, (finding) => finding._tag === "Unknown" ? finding.keys : []) // => ["wrong-total"]
+   * ```
+   */
   (say: Say): (flags: MutantsFlags) => Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
+  /**
+   * Data-first. Refusing two conflicting mutant selections.
+   *
+   * **Example** (Refusing two conflicting mutant selections)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Duration from "effect/Duration"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { mutants, type MutantsFlags } from "./Mutants.task.ts"
+   *
+   * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
+   * const flags: MutantsFlags = {
+   *   folder: ".", except: "", shard: O.none(), jobs: 1, keep: false, baseline: true, nice: 0,
+   *   timeout: Duration.seconds(30), proofLimit: O.none(),
+   *   all: true, list: false, sample: true, only: O.none()
+   * }
+   * const run = mutants(flags, () => Effect.void).pipe(Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }))
+   * const findings = await Effect.runPromise(inTree(tree, run))
+   * A.map(findings, (finding) => finding._tag) // => ["Usage"]
+   * ```
+   */
   (flags: MutantsFlags, say: Say): Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
 } = dual(
   2,
@@ -996,14 +1717,9 @@ export const mutants: {
     const fileName = repo.relative(repo.join(packageFolder, mutantsFile), repo.root)
     const file = yield* repo.json(MutantsFile)(repo.join(packageFolder, mutantsFile))
 
-    const selected = selectionOf(flags)
-    if (Result.isFailure(selected)) return alone(selected.failure)
-    const selection = selected.success
-    const usage = mutantUsageProblem(flags)
-    if (O.isSome(usage)) return alone(usage.value)
-    const picked = pickMutants({ file, fileName, flags, selection })
+    const picked = pickedRun({ file, fileName, flags })
     if (Result.isFailure(picked)) return alone(picked.failure)
-    const { chosen, leftOut } = picked.success
+    const { selection, chosen, leftOut } = picked.success
     if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))
     if (A.isReadonlyArrayEmpty(chosen)) return alone(cases.NothingLeft.make({}))
     if (MutantSelection.$is("List")(selection)) {
@@ -1016,57 +1732,55 @@ export const mutants: {
 
     // Every chosen mutant must apply to the package's own text before anything runs, and one kept as held by a rule
     // must record each of its rules as violated: any other standing is the prover giving up, which holds nothing.
-    const checked = yield* Effect.forEach(
-      chosen,
-      Effect.fnUntraced(function* (
-        m: Mutant
-      ): Effect.fn.Return<O.Option<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> {
-        const source = yield* repo.text(repo.join(packageFolder, m.file))
+    // Each mutant whose source, read from the package, `judge` refuses, with the reason it gives.
+    const refusedOf = ({
+      mutants,
+      judge
+    }: {
+      readonly mutants: ReadonlyArray<Mutant>
+      readonly judge: (read: { readonly m: Mutant; readonly source: string }) => O.Option<string>
+    }): Effect.Effect<ReadonlyArray<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> =>
+      Effect.map(
+        Effect.forEach(
+          mutants,
+          (m) =>
+            Effect.map(repo.text(repo.join(packageFolder, m.file)), (source) =>
+              O.map(judge({ m, source }), (reason) => ({ mutant: m, reason }))
+            ),
+          { concurrency: 1 }
+        ),
+        A.getSomes
+      )
+    const problems = yield* refusedOf({
+      mutants: chosen,
+      judge: ({ m, source }): O.Option<string> => {
         const applied = applyMutant(source, m)
-        if (Result.isFailure(applied)) return O.some({ mutant: m, reason: applied.failure })
+        if (Result.isFailure(applied)) return O.some(applied.failure)
         const gaveUp = A.filter(
           m.trialRules,
           (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t))
         )
         if (Holder.is.Rule(m.expect) && O.isNone(m.proof)) {
-          return O.some({
-            mutant: m,
-            reason: "kept as held by a rule with no proof: only a proof can show a rule broken"
-          })
+          return O.some("kept as held by a rule with no proof: only a proof can show a rule broken")
         }
         return Holder.is.Rule(m.expect) && A.isReadonlyArrayNonEmpty(gaveUp)
-          ? O.some({
-              mutant: m,
-              reason: `kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`
-            })
+          ? O.some(`kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`)
           : O.none()
-      }),
-      { concurrency: 1 }
-    )
-    const problems = A.getSomes(checked)
+      }
+    })
     yield* Effect.forEach(problems, (p) => say(cases.NotRun.make({ key: p.mutant.key, reason: p.reason })), {
       concurrency: 1,
       discard: true
     })
     const ready = A.filter(chosen, (m) => !A.some(problems, (p) => p.mutant.key === m.key))
     // The mutants this run does not take must still apply, so a change that moves code a mutant names fails the pull
-    // request's sample, not the night's run of every mutant (on 2026-11-30, 26 of the catalog's no longer applied).
+    // request's sample, not the night's run of every mutant (once, 26 of the catalog's no longer applied before a night's run found it).
     // One left out to be run apart is checked by its own run.
     const aside = A.filter(file.mutants, (m) => !A.some(chosen, (c) => c.key === m.key) && !A.contains(leftOut, m.key))
-    const appliedAside = yield* Effect.forEach(
-      aside,
-      Effect.fnUntraced(function* (
-        m: Mutant
-      ): Effect.fn.Return<O.Option<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> {
-        const source = yield* repo.text(repo.join(packageFolder, m.file))
-        return Result.match(applyMutant(source, m), {
-          onFailure: (reason) => O.some({ mutant: m, reason }),
-          onSuccess: () => O.none()
-        })
-      }),
-      { concurrency: 1 }
-    )
-    const strays = A.getSomes(appliedAside)
+    const strays = yield* refusedOf({
+      mutants: aside,
+      judge: ({ m, source }) => Result.match(applyMutant(source, m), { onFailure: O.some, onSuccess: () => O.none() })
+    })
 
     const home = yield* copiesFolder(packageFolder)
     const sources = yield* copiedFiles(packageFolder)
@@ -1078,7 +1792,7 @@ export const mutants: {
     // The copy goes however its run ends; the folder of copies stays, as the run's `results.tsv` is written there.
     // Removing it once it held nothing raced the next job: between that job's `mkdir -p` and its `mktemp`, a copy
     // just removed left the folder empty, the `rmdir` took it, and `mktemp` failed with no folder to make the copy in
-    // (main's CI, usage-domain's sample, 2026-12-03).
+    // (it happened on main's CI, in usage-domain's sample).
     const removed = (copy: string) =>
       repo.remove(copy).pipe(Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" }))
 
@@ -1109,29 +1823,10 @@ export const mutants: {
         const copy = Str.trim(claimed.stdout)
         const copied = yield* repo.run("cp", ["-R", ...sources, copy])
         if (copied.code !== 0) return yield* noResult(`the package could not be copied: ${short(copied.stderr, 200)}`)
-        if (O.isSome(flags.proofLimit) && O.isSome(proof)) {
-          // The proof test's own time limit, made longer in the copy only: the package's file keeps the limit that
-          // the proofs' jobs are sized for. The limit is the number that closes the test, written once.
-          const target = repo.join(copy, proof.value)
-          const text = yield* repo.text(target)
-          const found = A.fromIterable(Str.matchAll(proofLimit)(text)).length
-          if (found !== 1) {
-            return yield* noResult(
-              `the proof's time limit is found ${found} times in ${proof.value}, where it must be once`
-            )
-          }
-          yield* repo.write(
-            target,
-            Str.replace(proofLimit, `\n    ${Duration.toMillis(flags.proofLimit.value)}\n  )\n`)(text)
-          )
-        }
-        if (O.isSome(mutant)) {
-          const target = repo.join(copy, mutant.value.file)
-          const source = yield* repo.text(target)
-          const changed = applyMutant(source, mutant.value)
-          if (Result.isFailure(changed)) return Trial.cases.NotApplied.make({ key: name, reason: changed.failure })
-          yield* repo.write(target, changed.success)
-        }
+        const unlimited = yield* lengthenProofLimit({ repo, copy, proof, limit: flags.proofLimit })
+        if (O.isSome(unlimited)) return yield* noResult(unlimited.value)
+        const notApplied = yield* mutateCopy({ repo, copy, name, mutant })
+        if (O.isSome(notApplied)) return notApplied.value
         const answer = yield* vitest.run(
           Vitest.Request.make({
             copy,
@@ -1156,21 +1851,8 @@ export const mutants: {
             const read = readReport(report, O.map(proof, asked), A.map(file.stories, asked), repo.normalize)
             const trial = trialOf(name, ran, read, notes)
             if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
-            // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0: a file
-            // of skipped tests fails nothing and proves nothing, and an error thrown outside every test is in the code
-            // vitest ends with, not in its report.
-            const unproven = [
-              ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
-                ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
-                : []),
-              ...(Vitest.Answer.guards.Completed(answer) && answer.exit === 0
-                ? []
-                : [
-                    Vitest.Answer.guards.Completed(answer)
-                      ? `vitest ended with code ${answer.exit}`
-                      : "vitest ended with no code"
-                  ])
-            ]
+            // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0.
+            const unproven = unprovenOf({ read, answer })
             return A.isReadonlyArrayEmpty(unproven)
               ? trial
               : Trial.cases.NoResult.make({ key: name, took: ran, notes: [...notes, ...unproven] })
@@ -1179,34 +1861,8 @@ export const mutants: {
       }, Effect.scoped)
     )
 
-    if (flags.baseline) {
-      const proofs = A.sort(A.dedupe(A.map(ready, (m) => m.proof)), O.makeOrder(Order.String))
-      const failedBase = yield* Effect.reduce(
-        proofs,
-        () => O.none<MutantsFinding>(),
-        (stopped, proof) =>
-          O.isSome(stopped)
-            ? Effect.succeed(stopped)
-            : Effect.flatMap(runCopy(`baseline-${baselineName(proof)}`, O.none(), proof), (base) =>
-                Trial.guards.Neither(base)
-                  ? Effect.as(say(cases.BaselinePasses.make({ proof, took: base.took })), O.none<MutantsFinding>())
-                  : Effect.succeedSome<MutantsFinding>(
-                      cases.BaselineFails.make({
-                        proof,
-                        took: tookOf(base),
-                        said: A.join(
-                          A.filter(
-                            [trialClassWords(classOf(base)), ...whyOf(base), ...storiesOf(base), noteOf(base)],
-                            Str.isNonEmpty
-                          ),
-                          " "
-                        )
-                      })
-                    )
-              )
-      )
-      if (O.isSome(failedBase)) return alone(failedBase.value)
-    }
+    const failedBase = yield* baselineFailure({ baseline: flags.baseline, ready, runCopy, say })
+    if (O.isSome(failedBase)) return alone(failedBase.value)
 
     const ran = yield* Effect.forEach(
       ready,
@@ -1215,8 +1871,8 @@ export const mutants: {
           const verdict = verdictOf(m, trial)
           const found = classOf(trial)
           const said = Trial.isAnyOf(["Rule", "Proof"])(trial)
-            ? A.join(whyOf(trial), "; ")
-            : A.join(storiesOf(trial), " | ")
+            ? A.join(Trial.whyOf(trial), "; ")
+            : A.join(Trial.storiesOf(trial), " | ")
           return say(
             cases.Ran.make({
               key: m.key,
@@ -1237,8 +1893,9 @@ export const mutants: {
       )
     ])
     const trialFor = (m: Mutant): Trial =>
-      O.getOrElse(HashMap.get(trials, m.key), () =>
-        Trial.cases.NoResult.make({ key: m.key, took: Duration.zero, notes: ["not run"] })
+      trials.pipe(
+        HashMap.get(m.key),
+        O.getOrElse(() => Trial.cases.NoResult.make({ key: m.key, took: Duration.zero, notes: ["not run"] }))
       )
 
     yield* repo.write(repo.join(home, "results.tsv"), trialTable(chosen, trialFor))
@@ -1282,7 +1939,7 @@ export const mutants: {
     const failing = A.filterMap(chosen, (m) => {
       const trial = trialFor(m)
       const verdict = verdictOf(m, trial)
-      return S.is(FailingVerdict)(verdict) ? Result.succeed({ m, trial, verdict }) : Result.failVoid
+      return FailingVerdict.is(verdict) ? Result.succeed({ m, trial, verdict }) : Result.failVoid
     })
     const failed = A.map(failing, ({ m, trial, verdict }) => {
       const gone = weakerRules(m, trial)
@@ -1294,6 +1951,8 @@ export const mutants: {
       const what = FailingVerdict.match(verdict, {
         Neither: () => "held by neither",
         Weaker: () => weaker,
+        Undecided: () =>
+          `not decided, so whether the rule still notices it is unknown: no full answer for ${A.join(gone, ", ")}`,
         TimedOut: () => "only ran out of time: nothing held it",
         NotApplied: () => "does not apply",
         NoResult: () => "no result"
@@ -1305,7 +1964,7 @@ export const mutants: {
         old: m.old,
         new: m.new,
         proof: m.proof,
-        said: `${A.join(whyOf(trial), "; ")} ${A.join(storiesOf(trial), " | ")} ${noteOf(trial)}`
+        said: `${A.join(Trial.whyOf(trial), "; ")} ${A.join(Trial.storiesOf(trial), " | ")} ${noteOf(trial)}`
       })
     })
     return [
@@ -1313,7 +1972,7 @@ export const mutants: {
       cases.Counted.make({ label: "trial", counts: trialCounts }),
       ...perTarget,
       cases.Wall.make({ took: wall, before: loadBefore, after: loadAfter }),
-      ...(A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []),
+      ...improvedFindings(improved),
       ...failed,
       ...A.map(strays, ({ mutant: m, reason }) =>
         cases.Failed.make({

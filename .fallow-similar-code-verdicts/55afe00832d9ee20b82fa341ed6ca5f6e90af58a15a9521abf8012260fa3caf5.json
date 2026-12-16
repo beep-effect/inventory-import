@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:55afe00832d9ee20b82fa341ed6ca5f6e90af58a15a9521abf8012260fa3caf5",
+  "review_key": "similar-code:review:v1:f483c5e486c71b3020f23b48e0642d06c8c2efb376f821fe441150ab13c2fdfb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks class parents; c16 checks identity-criterion properties. Different rules."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ea0e14bcc94d22eb0b90ff3239dae2d8673fbfbb38928a7f75d55bedc5958d3",
+  "review_key": "similar-code:review:v1:52c53a7f1cd4e1bf06d14f89a60eaa1b70100e14ec0a7ddd69ae9186435a802b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "fieldText formats a cell value for the data-table experiment (numbers, decimals, yes/no), while Okf.check valueSaid describes a wrong frontmatter value in an error message; only the type-switch shape is alike."
+}

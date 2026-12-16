@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a864f90e4f4b03f37f700979fb50c5b54f98dc9ea3b9c9347382fe267af2389a",
+  "review_key": "similar-code:review:v1:c0b784fe27c206eaa724b728aad1308db4c39795fb2f2c6f18c5c21ebefcdf88",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "saidPerCall in Stack.slow.test builds SessionSaidPerCall into the test's scope; built in inventory cli folder.ts builds any layer for one run and closes it with Effect.scoped."
+}

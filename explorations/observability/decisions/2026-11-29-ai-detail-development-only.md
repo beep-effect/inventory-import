@@ -3,6 +3,8 @@ type: Decision
 title: "The provider's text is logged in development only"
 date: 2026-11-29
 state: answered
+governs:
+  - apps/inventory/src/server/Model.layer.ts#modelLayer
 reversal: "Log ai.detail in every stage again."
 ---
 

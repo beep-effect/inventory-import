@@ -9,7 +9,6 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -28,12 +27,13 @@ import { MemberKey } from "@inventory/kernel/Member"
 
 /**
  * The member this page is for, as every call names it in `pageMemberHeader`: none where the page has no registry or
- * is for nobody (the sign-in page). The one owner of that rule, for the API's client here and the model calls
- * (./Models.runtime.ts).
+ * is for nobody (the sign-in page). The API client and the model clients both use this lookup.
+ *
+ * @category programs
  */
-export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = Effect.map(
-  Effect.serviceOption(AtomRegistry.AtomRegistry),
-  (registry) => O.flatMap(registry, (one) => one.get(memberKey))
+export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = AtomRegistry.AtomRegistry.pipe(
+  Effect.serviceOption,
+  Effect.map((registry) => O.flatMap(registry, (one) => one.get(memberKey)))
 )
 
 /**
@@ -43,29 +43,45 @@ export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = Effect.map(
 const sentForOf = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<O.Option<MemberKey>> =>
   O.match(Headers.get(request.headers, pageMemberHeader), {
     onNone: () => Effect.succeedNone,
-    onSome: (text) => Effect.option(S.decodeEffect(MemberKey)(text))
+    onSome: (text) => Effect.option(MemberKey.decodeEffect(text))
   })
 
-/** Adds the device zone and this registry's development preview to an outgoing HTTP request. */
+/**
+ * Adds the device zone and this registry's development preview to an outgoing HTTP request.
+ *
+ * @category combinators
+ */
 export const withReaderHeaders = (request: HttpClientRequest.HttpClientRequest) =>
-  Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (registry) =>
-    HttpClientRequest.setHeaders(
-      request,
-      browserZoneHeaders(
-        import.meta.env.DEV && O.exists(registry, (one) => one.get(readerLanguage) === readerTags.preview)
+  AtomRegistry.AtomRegistry.pipe(
+    Effect.serviceOption,
+    Effect.map((registry) =>
+      HttpClientRequest.setHeaders(
+        request,
+        browserZoneHeaders(
+          import.meta.env.DEV && O.exists(registry, (one) => one.get(readerLanguage) === readerTags.preview)
+        )
       )
     )
   )
 
-/** The request named for the member this page is for, when it has one. */
-const named = (request: HttpClientRequest.HttpClientRequest) =>
+/**
+ * The headers with `pageMemberHeader` set to the member this page is for, when it has one; unchanged when it has none.
+ * The API client names its requests with it, and the model clients' session middleware their calls.
+ *
+ * @category programs
+ */
+export const withPageMember = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =>
   Effect.map(
     pageMemberNow,
     O.match({
-      onNone: () => request,
-      onSome: (key) => HttpClientRequest.setHeader(request, pageMemberHeader, key)
+      onNone: () => headers,
+      onSome: (key) => Headers.set(headers, pageMemberHeader, key)
     })
   )
+
+/** The request named for the member this page is for, when it has one. */
+const named = (request: HttpClientRequest.HttpClientRequest) =>
+  Effect.map(withPageMember(request.headers), (headers) => HttpClientRequest.setHeaders(request, headers))
 
 /**
  * What every request of the API's client does for the page it is made on. It names the member the page is for (a
@@ -76,6 +92,8 @@ const named = (request: HttpClientRequest.HttpClientRequest) =>
  * the organization they left is never taken there, and is read again when they are back in it; a write's refusal is
  * handed on, and its atom fails it as `NotSentElsewhere`, a typed refusal (this client's failures are its own: it
  * cannot fail with another).
+ *
+ * @category combinators
  */
 export const ofThisPage = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   client.pipe(
@@ -84,12 +102,14 @@ export const ofThisPage = (client: HttpClient.HttpClient): HttpClient.HttpClient
     HttpClient.transform((response, request) => {
       const send = Effect.tap(response, (answer) => Effect.sync(() => serverAnswered(answer.status)))
       return Effect.flatMap(send, (answer) =>
-        Effect.flatMap(
-          Effect.serviceOption(AtomRegistry.AtomRegistry),
-          O.match({
-            onNone: () => Effect.succeed(answer),
-            onSome: (registry) => answeredFor({ registry, answer, request, send })
-          })
+        AtomRegistry.AtomRegistry.pipe(
+          Effect.serviceOption,
+          Effect.flatMap(
+            O.match({
+              onNone: () => Effect.succeed(answer),
+              onSome: (registry) => answeredFor({ registry, answer, request, send })
+            })
+          )
         )
       )
     })
@@ -106,25 +126,27 @@ const answeredFor = <E>(input: {
   if (answer.status !== 401) return Effect.succeed(answer)
   if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
   // Sent for nobody (the sign-in page): its answer is the page's to say.
-  return Effect.flatMap(
-    sentForOf(request),
-    O.match({
-      onNone: (): Effect.Effect<HttpClientResponse.HttpClientResponse, E> => Effect.succeed(answer),
-      onSome: (sentFor): Effect.Effect<HttpClientResponse.HttpClientResponse, E> =>
-        // After what is running now: an ask made while the registry is between two states is taken up first.
-        Effect.yieldNow.pipe(
-          Effect.andThen(onceSignedInKnown(registry)),
-          Effect.andThen(() => {
-            // Still that member (the cookie changed back meanwhile): nothing was done, and it is sent once more.
-            if (O.contains(registry.get(memberKey), sentFor)) return input.send
-            // The person switched organization: a read for the one they left is not taken here, and is sent again once
-            // the page is that member's again (never, if it is left); a write was refused before it did anything, and
-            // its refusal goes on to the write's atom, which says it as not sent (`asPressed`).
-            return request.method === "GET"
-              ? Effect.andThen(onceBackAs({ registry, key: sentFor }), input.send)
-              : Effect.succeed(answer)
-          })
-        )
-    })
+  return request.pipe(
+    sentForOf,
+    Effect.flatMap(
+      O.match({
+        onNone: (): Effect.Effect<HttpClientResponse.HttpClientResponse, E> => Effect.succeed(answer),
+        onSome: (sentFor): Effect.Effect<HttpClientResponse.HttpClientResponse, E> =>
+          // After what is running now: an ask made while the registry is between two states is taken up first.
+          Effect.yieldNow.pipe(
+            Effect.andThen(onceSignedInKnown(registry)),
+            Effect.andThen(() => {
+              // Still that member (the cookie changed back meanwhile): nothing was done, and it is sent once more.
+              if (O.contains(registry.get(memberKey), sentFor)) return input.send
+              // The person switched organization: a read for the one they left is not taken here, and is sent again once
+              // the page is that member's again (never, if it is left); a write was refused before it did anything, and
+              // its refusal goes on to the write's atom, which says it as not sent (`asPressed`).
+              return request.method === "GET"
+                ? Effect.andThen(onceBackAs({ registry, key: sentFor }), input.send)
+                : Effect.succeed(answer)
+            })
+          )
+      })
+    )
   )
 }

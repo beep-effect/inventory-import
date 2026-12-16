@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:49b082f568a6a9f4b2e3fc9c250ea5c2748545d511b5137df644be7e3cac4ff3",
+  "review_key": "similar-code:review:v1:202a29d749adc788f874745237d03fdcd5f4cd9b8cb7f2783bc1419da886e485",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertIdentityAnnotations checks that a schema's own annotations carry both an identifier and a description, while assertCheckAnnotations checks only a description on a reusable check, whose annotations need no identifier."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:806a93e01f6683e49af642d65d2988cff8bb500775f95738baab23f24dfc217e",
+  "review_key": "similar-code:review:v1:2cf33c3d56b8e210d50a0a79d2536c0500e77ee1a044031ddfcab64a5927b9bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "orDieCode readOrDie reports every orDie call; uncheckedCode readUnchecked reports disableChecks properties outside decode calls and Encoded makes, computing allowed ranges first."
+}

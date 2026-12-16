@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e3316c36fe322a416e9f687bbe292e41c9edb96d57d05ccbb849137206e4d23",
+  "review_key": "similar-code:review:v1:ffd9da37693ca3c2775c78c1951362e276bbdb1707884783b2286ad8337bd52d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "flowsOf picks the domain.correlation_id attribute of each named span; attributesOf returns every attribute record. Different projections."
+}

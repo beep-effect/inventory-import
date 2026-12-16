@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b748b0cff5c6ea6f18b39b0f47cd5578b9f016a48ed1bd940242d69925508b6a",
+  "review_key": "similar-code:review:v1:632b144ae018f86fa8d80e76d143906fb288b44f26f9a58f9f52760bc6d23032",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemCell ItemCellUnitCost renders the formatted cost; ItemCellQuantity renders the whole-number quantity with its unit. Different values and formats."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e80d79abc677a76c7ecd4c90a47aacb548346705857c7332645a146ace97fcc8",
+  "review_key": "similar-code:review:v1:803eba2eae42115decf5dd0e9ff4572079e1cff830ea5a7995da9003b5ee376b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FilterFieldSelector picks a filter's field; SelectFilterValue picks its value. Different controls."
+}

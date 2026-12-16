@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38f047c46f11df24b21cd21fa12d83cdc60c6e4f0e87f901ce3f31788ff2cba4",
+  "review_key": "similar-code:review:v1:4cf16a05d98a10437c616db15160839c1bf7c06bb4f929b7c7f013655138a586",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataGrid (data-grid/data-grid.tsx) renders `data-grid-wrapper` as <TData> with \"relative flex w-full flex-col\"; DataGridViewport (data-grid/data-grid.tsx) renders `data-grid` as <TData> with \", count: centerColumns.length, getScrollElement:\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

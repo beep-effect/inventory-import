@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bbe03399edac06733644b33d16e830d857ae71aa9ff94db965acbaad0720d2b",
+  "review_key": "similar-code:review:v1:2881cb22024626a25c8e8e9e562eeba0255018ac0686713a634fc58468f4b662",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode declaredBy returns the names a statement declares plus 'default', while shapesCode ownDeclaration returns the declaration node itself (unwrapping an export); names versus nodes."
+}

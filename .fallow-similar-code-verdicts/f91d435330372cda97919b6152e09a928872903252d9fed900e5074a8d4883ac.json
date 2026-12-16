@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f91d435330372cda97919b6152e09a928872903252d9fed900e5074a8d4883ac",
+  "review_key": "similar-code:review:v1:df072159b1797a35b4b5342abcc781dc5476be13895b3f06c92463b75b8d3c17",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two Better Auth tables of authColumns.ts: teamFields declares team's name, memberCount and a required createdAt; organizationRoleFields declares organizationRole's role, permission and base, with createdAt given by the caller so each database writes its own default. Only id, organizationId and updatedAt are shared, and those are already the shared column kinds."
+}

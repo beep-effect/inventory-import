@@ -1,0 +1,393 @@
+/**
+ * The pure reading of a window's refusals: edit-hook lines and CI jobs become one report, with the late checks' median
+ * taken only where both the write and the read are known.
+ *
+ * **Details**
+ *
+ * An edit that refused is one refusal per law that refused, timed from the call's start to its end: the record is
+ * written as the call returns, and the agent reads the hook's answer then. A failed or timed-out CI job is one
+ * refusal named by the job, refused when the job ended, with the write unknown. Its read is when the tell sent its
+ * refusal lines to the session that owns the pull request, the session's first sight of the log; a job the tell's
+ * record does not hold as sent keeps the read unknown. Without a write, a CI refusal stays out of the median. A job is late when its name is a late check, a partition, or a workflow job whose name is written in
+ * `ci.yml` and that holds a refusing step.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import type { CensusSpan, WorkflowJob } from "../Ci/Census.schema.ts"
+import { Conclusion } from "../Ci/Census.schema.ts"
+import type { EditRecord } from "../Hook/EditOnce.schema.ts"
+import { EditOutcome } from "../Hook/EditOnce.schema.ts"
+import { staticLateJobs } from "../Laws/LateChecks.check.ts"
+import type { ToldEntry } from "../Orchestrator/Tell.schema.ts"
+import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
+import { bareJobName } from "./CiPartition.schema.ts"
+import { ByFileLaw } from "./LawsByFile.schema.ts"
+import {
+  DiagnosticTiming,
+  FirstDiagnostic,
+  PressureReport,
+  PressureShare,
+  PressureStage,
+  PressureTake,
+  Refusal
+} from "./Pressure.schema.ts"
+
+/** Laws that ran as by-file ledger laws at the baseline before their ledgers were worked down and removed. */
+const baselineGraduatedLaws: ReadonlyArray<string> = ["comment-paths"]
+
+/**
+ * The names a refusal is late under: the committed late checks, the partition names GitHub shows for matrix jobs, and
+ * the workflow jobs whose names are written beside a refusing step. At the December 10 baseline the ledger laws
+ * ran only in CI. Keep counting them when the edit stage reports a law by its own name.
+ *
+ * @category converting
+ */
+export const lateNamesOf = (input: {
+  readonly workflow: string
+  readonly listed: ReadonlyArray<string>
+  readonly partitions: ReadonlyArray<string>
+}): HashSet.HashSet<string> =>
+  HashSet.fromIterable(
+    A.flatten([
+      input.listed,
+      input.partitions,
+      ByFileLaw.literals,
+      baselineGraduatedLaws,
+      staticLateJobs(input.workflow)
+    ])
+  )
+
+/**
+ * The value at a percentile of a sorted list, by nearest rank: `ceil(p / 100 * n) - 1`.
+ *
+ * **Details**
+ *
+ * The same rank as the baseline's "27th of 30" for the 90th percentile. None when the list is empty.
+ *
+ * @category getters
+ */
+export const nearestRank = (input: {
+  readonly sorted: ReadonlyArray<number>
+  readonly percentile: number
+}): O.Option<number> => {
+  if (A.isReadonlyArrayEmpty(input.sorted)) return O.none()
+  const index = Math.ceil((input.percentile / 100) * input.sorted.length) - 1
+  return A.get(input.sorted, index)
+}
+
+const ranked = (input: {
+  readonly durations: ReadonlyArray<Duration.Duration>
+  readonly percentile: number
+}): O.Option<Duration.Duration> =>
+  O.map(
+    nearestRank({
+      sorted: A.sort(A.map(input.durations, Duration.toMillis), Order.Number),
+      percentile: input.percentile
+    }),
+    Duration.millis
+  )
+
+/** The time from the write to the read, when both are known. */
+const spanOf = (refusal: Pick<Refusal, "written" | "read">): O.Option<Duration.Duration> =>
+  O.flatMap(refusal.written, (written) => O.map(refusal.read, (read) => DateTime.distance(written, read)))
+
+const highest = (peaks: ReadonlyArray<ByteSize.ByteSize>): O.Option<ByteSize.ByteSize> =>
+  A.last(A.sort(peaks, ByteSize.Order))
+
+const byCount = Order.mapInput(Order.Number, (share: PressureShare) => -share.count)
+const byName = Order.mapInput(Order.String, (share: PressureShare) => share.check)
+
+const sharesOf = (late: ReadonlyArray<Refusal>): ReadonlyArray<PressureShare> => {
+  const grouped = A.groupBy(late, (one) => one.check)
+  const rows = R.collect(grouped, (check, ones) => PressureShare.make({ check, count: ones.length, of: late.length }))
+  return A.sort(rows, Order.combine(byCount, byName))
+}
+
+/** One refusal per law an edit line refused, timed across the call. */
+const refusalsOfRecord = (record: EditRecord): ReadonlyArray<Refusal> => {
+  if (!EditOutcome.is.Refused(record.outcome)) return A.empty()
+  const refused = DateTime.addDuration(record.at, Duration.millis(record.ms.total))
+  const laws = A.filter(record.laws, (law) => law.refusedLines > 0)
+  const checks = A.match(laws, {
+    onEmpty: () => A.of("edit"),
+    onNonEmpty: (named) => A.map(named, (law) => law.law)
+  })
+  return A.map(checks, (check) =>
+    Refusal.make({
+      check,
+      stage: "edit",
+      harness: record.harness,
+      written: O.some(record.at),
+      refused,
+      read: O.some(refused)
+    })
+  )
+}
+
+/** The key a job and a told line share: the job's name and the instant it ended. */
+const jobKey = (input: { readonly name: string; readonly ended: DateTime.Utc }): string =>
+  `${DateTime.toEpochMillis(input.ended)} ${input.name}`
+
+/**
+ * When the tell first sent each job's refusal lines, keyed by the job's name and its end.
+ *
+ * **Details**
+ *
+ * Only a line the record holds as `Sent` counts: an `Unreachable` job reached no session. The earliest send wins.
+ *
+ * @category converting
+ */
+export const toldReads = (told: ReadonlyArray<ToldEntry>): HashMap.HashMap<string, DateTime.Utc> =>
+  A.reduce(
+    A.filter(told, (entry) => ToldOutcome.is.Sent(entry.outcome)),
+    HashMap.empty<string, DateTime.Utc>(),
+    (reads, entry) => {
+      const key = jobKey({ name: entry.job, ended: entry.endedAt })
+      const kept = HashMap.get(reads, key)
+      return O.isSome(kept) && DateTime.isLessThanOrEqualTo(kept.value, entry.toldAt)
+        ? reads
+        : HashMap.set(reads, key, entry.toldAt)
+    }
+  )
+
+/** A failed or timed-out job that has ended. The write is unknown; the read is the tell's send, when there was one. */
+const refusalOfJob =
+  (reads: HashMap.HashMap<string, DateTime.Utc>) =>
+  (job: WorkflowJob): O.Option<Refusal> => {
+    const ended = O.exists(job.conclusion, Conclusion.anyOf(["failure", "timed_out"]))
+    // Group both workflow generations together. The tell still identifies the exact job GitHub named.
+    const check = bareJobName(job.name)
+    if (!ended || O.isNone(job.completed_at) || Str.isEmpty(check)) return O.none()
+    const completed = job.completed_at.value
+    return O.some(
+      Refusal.make({
+        check,
+        stage: "ci",
+        harness: O.none(),
+        written: O.none(),
+        refused: completed,
+        read: HashMap.get(reads, jobKey({ name: job.name, ended: completed }))
+      })
+    )
+  }
+
+const byRefused: Order.Order<Refusal> = Order.mapInput(DateTime.Order, (refusal) => refusal.refused)
+
+const labelOf = (value: O.Option<string>) => O.getOrElse(value, () => "unknown")
+
+const harnessWord = (refusal: Pick<Refusal, "stage" | "harness">): string =>
+  PressureStage.is.ci(refusal.stage) ? "ci" : labelOf(refusal.harness)
+
+const unknownReply = (refusal: Refusal) => FirstDiagnostic.make({ refusal, useful: O.none() })
+
+// An edit may refuse several laws at once. All arrive in the same reply, in display order.
+// Keep the original per-law breakdown alongside this one-per-edit measure.
+const firstOf = (input: {
+  readonly record: EditRecord
+  readonly refusals: ReadonlyArray<Refusal>
+}): O.Option<FirstDiagnostic> => {
+  const { record, refusals } = input
+  const first = A.head(refusals)
+  if (O.isNone(first)) return O.none()
+  const measurement = record.diagnostic
+  if (O.isNone(measurement)) return O.some(unknownReply(first.value))
+  const { written, delivered, first: law } = measurement.value
+  if (DateTime.isLessThan(delivered, written)) return O.some(unknownReply(first.value))
+  const selected = O.match(law, {
+    onNone: () => first,
+    onSome: (name) => A.findFirst(refusals, (refusal) => refusal.check === name)
+  })
+  if (O.isNone(selected)) return O.some(unknownReply(first.value))
+  return O.some(
+    FirstDiagnostic.make({
+      refusal: Refusal.make(Struct.assign(selected.value, { written: O.some(written), read: O.some(delivered) })),
+      useful: O.some(O.isSome(law))
+    })
+  )
+}
+
+const timingOf = (observations: ReadonlyArray<FirstDiagnostic>): DiagnosticTiming => {
+  const measured = A.filter(observations, (one) => O.contains(one.useful, true))
+  const durations = A.getSomes(A.map(measured, (one) => spanOf(one.refusal)))
+  const generic = A.filter(observations, (one) => O.contains(one.useful, false)).length
+  return DiagnosticTiming.make({
+    samples: durations.length,
+    generic,
+    unknown: observations.length - durations.length - generic,
+    median: ranked({ durations, percentile: 50 }),
+    p90: ranked({ durations, percentile: 90 })
+  })
+}
+
+const groupedTiming = (observations: ReadonlyArray<FirstDiagnostic>) => {
+  const groups = A.groupBy(observations, ({ refusal }) => `${harnessWord(refusal)} ${refusal.check}`)
+  return R.collect(groups, (_, group) => {
+    const { refusal } = A.headNonEmpty(group)
+    return { check: refusal.check, harness: harnessWord(refusal), timing: timingOf(group) }
+  })
+}
+
+const editCost = (records: ReadonlyArray<EditRecord>) => ({
+  editCalls: records.length,
+  editP95: ranked({
+    durations: A.map(records, (record) => Duration.millis(record.ms.total)),
+    percentile: 95
+  }),
+  editPeak: highest(A.getSomes(A.map(records, (record) => record.peak)))
+})
+
+const costsByHook = (records: ReadonlyArray<EditRecord>) => {
+  const groups = A.groupBy(records, (record) => `${labelOf(record.hookDigest)} ${labelOf(record.harness)}`)
+  return R.collect(groups, (_, calls) => {
+    const { hookDigest, harness } = A.headNonEmpty(calls)
+    return { hookDigest, harness, ...editCost(calls) }
+  })
+}
+
+/**
+ * The report of edit lines and CI jobs already chosen for the window.
+ *
+ * @category converting
+ */
+export const reportOf = (input: {
+  readonly records: ReadonlyArray<EditRecord>
+  readonly jobs: ReadonlyArray<WorkflowJob>
+  readonly told: ReadonlyArray<ToldEntry>
+  readonly late: (check: string) => boolean
+}): PressureReport => {
+  const ofJob = refusalOfJob(toldReads(input.told))
+  const edits = A.map(input.records, (record) => ({ record, refusals: refusalsOfRecord(record) }))
+  const jobs = A.getSomes(A.map(input.jobs, ofJob))
+  const refusals = A.sort(
+    A.appendAll(
+      A.flatMap(edits, (edit) => edit.refusals),
+      jobs
+    ),
+    byRefused
+  )
+  const diagnostics = A.appendAll(A.getSomes(A.map(edits, firstOf)), A.map(jobs, unknownReply))
+  const late = A.filter(refusals, (one) => input.late(one.check))
+  const complete = A.getSomes(A.map(late, spanOf))
+  return PressureReport.make({
+    diagnostics,
+    useful: timingOf(diagnostics),
+    lateUseful: timingOf(A.filter(diagnostics, (one) => input.late(one.refusal.check))),
+    byCheck: groupedTiming(diagnostics),
+    refusals,
+    lateComplete: complete.length,
+    lateIncomplete: late.length - complete.length,
+    lateMedian: ranked({ durations: complete, percentile: 50 }),
+    lateP90: ranked({ durations: complete, percentile: 90 }),
+    shares: sharesOf(late),
+    byHook: costsByHook(input.records),
+    ...editCost(input.records)
+  })
+}
+
+const shown = (duration: O.Option<Duration.Duration>): string =>
+  O.match(duration, { onNone: () => "none", onSome: Duration.format })
+
+const unknownWhy = (refusal: Refusal): string => {
+  const write = O.isNone(refusal.written)
+  const read = O.isNone(refusal.read)
+  if (write && read) return "write or read unknown"
+  if (write) return "write unknown"
+  return "read unknown"
+}
+
+const timeWord = (refusal: Refusal): string =>
+  O.match(spanOf(refusal), { onNone: () => unknownWhy(refusal), onSome: Duration.format })
+
+interface Reading {
+  readonly repository: string
+  readonly span: CensusSpan
+  readonly asOf: DateTime.Utc
+  readonly report: PressureReport
+  readonly note: O.Option<string>
+}
+
+const weeklySampleOf = ({ span, asOf, report, note }: Reading): PressureTake["weekly"] => {
+  if (DateTime.isGreaterThan(span.until, asOf)) return "OpenWindow"
+  if (!span.since.pipe(DateTime.distance(span.until), Duration.equals(Duration.days(7)))) return "DifferentDuration"
+  if (O.isSome(note)) return "PartialCensus"
+  if (report.useful.samples === 0) return "NoUsefulReplies"
+  if (report.lateUseful.samples === 0) return "NoUsefulLateReplies"
+  return "Measured"
+}
+
+/**
+ * Keep the requested window and the census start with the observed counts.
+ * A complete census alone cannot establish a useful weekly sample.
+ *
+ * @category converting
+ */
+export const pressureTakeOf = (reading: Reading): PressureTake =>
+  PressureTake.make({ ...reading, complete: O.isNone(reading.note), weekly: weeklySampleOf(reading) })
+
+const timingLine = (timing: PressureReport["useful"]): string =>
+  `useful ${timing.samples}  generic ${timing.generic}  unknown ${timing.unknown}  median ${shown(timing.median)}  p90 ${shown(timing.p90)}`
+
+/**
+ * The lines `check pressure` prints for one take.
+ *
+ * @category formatting
+ */
+export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
+  const { report } = take
+  const late = A.filter(report.refusals, (one) => A.some(report.shares, (share) => share.check === one.check))
+  const reasons = A.groupBy(
+    A.filter(late, (one) => O.isNone(spanOf(one))),
+    unknownWhy
+  )
+  const refusalLines = A.match(report.refusals, {
+    onEmpty: () => ["no refusal in the window"],
+    onNonEmpty: (ones) => A.map(ones, (one) => `${one.check}  ${one.stage}  ${harnessWord(one)}  ${timeWord(one)}`)
+  })
+  const medianLines = take.complete
+    ? [
+        `first diagnostic  ${timingLine(report.useful)}`,
+        `first diagnostic, late checks  ${timingLine(report.lateUseful)}`,
+        ...A.map(report.byCheck, (row) => `${row.check}  ${row.harness}  ${timingLine(row.timing)}`),
+        `late with both ends: ${report.lateComplete}`,
+        `late median: ${shown(report.lateMedian)}`,
+        `late 90th: ${shown(report.lateP90)}`,
+        ...R.collect(reasons, (why, ones) => `late with an unknown end: ${ones.length} (${why})`)
+      ]
+    : ["The median is withheld until every run of the window is read."]
+  const shareLines = A.map(report.shares, (share) => `share  ${share.check}  ${share.count} of ${share.of}`)
+  const peak = (value: PressureReport["editPeak"]) =>
+    O.match(value, { onNone: () => "not measured", onSome: ByteSize.format })
+  const costs = A.map(
+    report.byHook,
+    (row) =>
+      `hook ${labelOf(row.hookDigest)}  ${labelOf(row.harness)}  calls ${row.editCalls}  p95 ${shown(row.editP95)}  peak ${peak(row.editPeak)}`
+  )
+  return A.flatten([
+    [
+      `${take.repository}  ${DateTime.formatIso(take.span.since)} to ${DateTime.formatIso(take.span.until)}  weekly sample: ${take.weekly}`
+    ],
+    O.match(take.note, { onNone: () => A.empty<string>(), onSome: (note) => [note] }),
+    refusalLines,
+    medianLines,
+    shareLines,
+    costs,
+    [
+      `edit calls: ${report.editCalls}`,
+      `edit call time, 95th: ${shown(report.editP95)}`,
+      `edit peak, highest: ${peak(report.editPeak)}`
+    ]
+  ])
+}

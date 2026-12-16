@@ -22,3 +22,7 @@ change to a question's expected rows names the question with its old and its new
   keep no active admin, a membership that names a source's workspace left out (decision 154); CQ-P03, `test_Pat` is
   billing contact at `test_Bakery` and receiving contact at `test_Mill`, and `test_Sam` a contact at `test_Bakery` with
   no purpose.
+- 0.3.0: catalog and value terms from report 20 (decision 180). Stored inventory items, offers, exact USD
+  costs at scale four, measured quantities and tenant-wide reported positions. CQ-C01 scopes item ids by tenant,
+  C04 and C05 keep named offers and count preferred offers per item, C06 reads the discontinuation date,
+  V01 and V02 preserve exact amounts and separate currencies, V03 and V04 retain units and complete dimensions.

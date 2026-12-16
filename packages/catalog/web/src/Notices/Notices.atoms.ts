@@ -20,7 +20,11 @@ import { keyOf, listOf, sameNotice } from "./Notices.rules.ts"
 import type { Notice } from "./values/Notice.value.ts"
 import { NoticesKept } from "./values/NoticesKept.value.ts"
 
-/** One tab's notices, kept in this browser under their key (`keyOf`). */
+/**
+ * One tab's notices, kept in this browser under their key (`keyOf`).
+ *
+ * @category constructors
+ */
 export const noticesOf = perKey((key: string) =>
   kept({ key, schema: NoticesKept, defaultValue: (): NoticesKept => O.none() })
 )
@@ -30,17 +34,28 @@ const noticesHere = Atom.readable((get): O.Option<string> =>
   O.map(O.all({ of: get(member), tab: get(thisTab) }), ({ of, tab }) => keyOf(MemberRef.of(of), tab))
 )
 
-/** What this tab says to the member signed in, until they dismiss it. */
+/**
+ * What this tab says to the member signed in, until they dismiss it.
+ *
+ * @category constants
+ */
 export const notices = Atom.readable((get): ReadonlyArray<Notice> =>
   O.match(get(noticesHere), { onNone: (): ReadonlyArray<Notice> => [], onSome: (key) => listOf(get(noticesOf(key))) })
 )
 
-/** The person dismissed one: it goes. */
+/**
+ * The person dismissed one: it goes.
+ *
+ * @category constants
+ */
 export const dismissNotice = Atom.writable(
   (): void => undefined,
   (ctx, notice: Notice) => {
     O.map(ctx.get(noticesHere), (key) => {
-      const left = A.filter(listOf(ctx.get(noticesOf(key))), (one) => !sameNotice(one, notice))
+      const left = ctx.get(noticesOf(key)).pipe(
+        listOf,
+        A.filter((one) => !sameNotice(one, notice))
+      )
       ctx.set(noticesOf(key), A.isReadonlyArrayNonEmpty(left) ? O.some(left) : O.none())
     })
   }

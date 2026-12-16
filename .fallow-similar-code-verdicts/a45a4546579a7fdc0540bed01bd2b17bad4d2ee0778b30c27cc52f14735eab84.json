@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a45a4546579a7fdc0540bed01bd2b17bad4d2ee0778b30c27cc52f14735eab84",
+  "review_key": "similar-code:review:v1:d1da8caf8d98615b5f185b94149ffa57747bc02c1dd670bbe87620b50496acc2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryPostOp posts an arbitrary query as the body. taxClassificationLevelOp gets classifications at one level, the level in the query string. Both return one query page; the request is not the same."
+}

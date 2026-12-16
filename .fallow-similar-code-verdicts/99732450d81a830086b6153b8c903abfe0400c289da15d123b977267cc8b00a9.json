@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:99732450d81a830086b6153b8c903abfe0400c289da15d123b977267cc8b00a9",
+  "review_key": "similar-code:review:v1:91ddf125e87fd6e39328613b16b4cae699c134b9339959c6fad6bdfd57d88995",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "formIssuesOfRequest maps request issues to form paths and messages; legacyRequestPaths extracts paths from legacy problems. Caller and callee."
+}

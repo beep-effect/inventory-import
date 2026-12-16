@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f481bff7df9f8c3d32fefa632294d945dabc645cf2f073801b4893f4f5aa0b79",
+  "review_key": "similar-code:review:v1:39c62606319ca245a4500c567c496bc55cd6dc4593b033962a86966bbd2fa91d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableSliderFilterContent is a toolbar slider chip over a TanStack column. The package's DataTableRangeFilter is the filter menu's two boxes, taking its bounds and ends as props and reporting through onChange, with no TanStack. Different controls over different models."
+}

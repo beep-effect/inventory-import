@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee4587857409c88245a727f5fb5f3794ec44105175ab093a29dc1308cc2d661f",
+  "review_key": "similar-code:review:v1:1b7d543a875afddb2f3b3d4209efa6051e35738075f95f16b53c073d6b65eaf9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apps support/view viewRequest returns the encoded wire form with one inline Name column; Endpoints.test request returns a made ViewRequest payload over the test's own column catalog."
+}

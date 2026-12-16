@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d5046c77a5011bebaccd329fe0b4b5b864eb0966ddef1dc8f192f3285cc731a9",
+  "review_key": "similar-code:review:v1:508ceaa62a05085a8157205376c4ea82fb655c42f0ed1bfdd5b4cf387032e1be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RadioGroupItem (vendored radio-group.tsx) wraps Radix RadioGroup.Item with an indicator icon; RadioItem (vendored data-grid-paste-dialog.tsx) is a native input type=radio drawn with a ::before dot for the paste dialog."
+}

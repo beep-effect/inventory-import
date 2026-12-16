@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { describe, expect, it } from "vitest"
 
@@ -11,17 +10,17 @@ import { sourceAndConfidence, sourceLead } from "@inventory/ui/ProposalSource.ru
 
 import { ProposalAttribution } from "../src/values/ProposalAttribution.value.ts"
 
-const read = S.decodeResult(ProposalAttribution)
-const write = S.encodeResult(ProposalAttribution)
-
 describe("proposal attribution", () => {
   it("generates valid attributions that survive a round trip", () => {
     const result = Effect.runSync(
       Arbitrary.checkEffect(
         Arbitrary.schema(ProposalAttribution),
         (attribution) =>
-          S.is(ProposalAttribution)(attribution) &&
-          Eq.equals(write(attribution).pipe(Result.flatMap(read)), Result.succeed(attribution))
+          ProposalAttribution.is(attribution) &&
+          Eq.equals(
+            ProposalAttribution.encodeResult(attribution).pipe(Result.flatMap(ProposalAttribution.decodeResult)),
+            Result.succeed(attribution)
+          )
       )
     )
     expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
@@ -29,8 +28,8 @@ describe("proposal attribution", () => {
 
   it("keeps both omitted keys absent when written", () => {
     const absent = ProposalAttribution.make({ by: O.none(), confidence: O.none() })
-    expect(read({})).toEqual(Result.succeed(absent))
-    expect(write(absent)).toEqual(Result.succeed({}))
+    expect(ProposalAttribution.decodeResult({})).toEqual(Result.succeed(absent))
+    expect(ProposalAttribution.encodeResult(absent)).toEqual(Result.succeed({}))
   })
 
   it.each([
@@ -40,7 +39,7 @@ describe("proposal attribution", () => {
   ] satisfies ReadonlyArray<readonly [ProposalAttribution.Encoded, string]>)(
     "formats the reason from %j",
     (input, expected) => {
-      expect(Result.map(read(input), sourceAndConfidence)).toEqual(Result.succeed(expected))
+      expect(Result.map(ProposalAttribution.decodeResult(input), sourceAndConfidence)).toEqual(Result.succeed(expected))
     }
   )
 
@@ -56,7 +55,7 @@ describe("proposal attribution", () => {
   ] satisfies ReadonlyArray<readonly [ProposalAttribution.Encoded, string]>)(
     "leads the Why answer from %j",
     (input, expected) => {
-      expect(Result.map(read(input), sourceLead)).toEqual(Result.succeed(expected))
+      expect(Result.map(ProposalAttribution.decodeResult(input), sourceLead)).toEqual(Result.succeed(expected))
     }
   )
 })

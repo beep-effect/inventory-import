@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94c45f2fb225baa5dd7ec3109497494636e03306df703f3c4ab3b001b000fff4",
+  "review_key": "similar-code:review:v1:b85d1c9814a6d35ac8dc45e7620cfb3f62fdf50c6f06159605da006926e82438",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useDerivedState is a React hook reading binding atoms for render; heldTableOf constructs the atom binding outside React."
+}

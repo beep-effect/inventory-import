@@ -1,8 +1,11 @@
 /**
- * The vocabulary literal decodes strictly through `Vocabulary`, and gate 4's rules find nothing in it when the
- * exception list holds `Role` (decision 97) and `Party` (decision 176) and the decision log answers 97, 111 and 176.
- * Gate 4's own test reads the real log and the committed list; this test holds the literal itself: the thread's terms
- * with the party slice's steps 9 to 12 (goals/party-slice PLAN), at version 0.2.0 (decision 144).
+ * Checks that the vocabulary decodes strictly and passes coherence with its ratified exceptions. The test supplies
+ * the accepted parentless classes and decision numbers explicitly. The coherence suite reads the committed log
+ * and exception list directly.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-accept-the-party-vocabulary
  *
  * @packageDocumentation
  */
@@ -38,12 +41,12 @@ describe("the vocabulary", () => {
   it.effect(
     "decodes strictly and is coherent with Role's and Party's exceptions and decisions 97, 111 and 176",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(Vocabulary, strict)(vocabulary)
-      const list = yield* S.decodeEffect(ExceptionList, strict)(exceptions)
-      expect(vocabulary.version).toBe("0.2.0")
-      expect(R.size(decoded.classes)).toBe(17)
-      expect([R.size(decoded.objectProperties), R.size(decoded.datatypeProperties)]).toStrictEqual([34, 28])
-      expect(R.size(decoded.schemes)).toBe(9)
+      const decoded = yield* Vocabulary.decodeEffect(vocabulary, strict)
+      const list = yield* ExceptionList.decodeEffect(exceptions, strict)
+      expect(vocabulary.version).toBe("0.3.0")
+      expect(R.size(decoded.classes)).toBe(29)
+      expect([R.size(decoded.objectProperties), R.size(decoded.datatypeProperties)]).toStrictEqual([62, 39])
+      expect(R.size(decoded.schemes)).toBe(18)
       expect(R.keys(decoded.gist.properties)).toStrictEqual([
         "isCategorizedBy",
         "isAbout",
@@ -52,7 +55,7 @@ describe("the vocabulary", () => {
         "hasAddress"
       ])
       expect(
-        coherenceFindings({ vocabulary: decoded, exceptions: list, decisions: HashSet.make(97, 111, 176) })
+        coherenceFindings({ vocabulary: decoded, exceptions: list, decisions: HashSet.make(97, 111, 176, 180) })
       ).toEqual([])
     })
   )

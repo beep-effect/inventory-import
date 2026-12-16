@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c0169e1454cfd43f4ece399a3ffc6deadbcd7aa9a6f629b4f8303ef5821ad406",
+  "review_key": "similar-code:review:v1:9f036e854131837caeea51104ecf9aaa988ff058fc665e32cf619389bb24d015",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarSubContent (menubar.tsx) renders `menubar-sub-content` as <MenubarPrimitive.SubContent> with \"z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden\"; DropdownMenuSubContent (dropdown-menu.tsx) renders `dropdown-menu-sub-content` as <DropdownMenuPrimitive.SubContent> with \"z-50 min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden\". The same SubContent wrapper over two different primitives (MenubarPrimitive.SubContent, DropdownMenuPrimitive.SubContent), kept as shadcn ships them."
+}

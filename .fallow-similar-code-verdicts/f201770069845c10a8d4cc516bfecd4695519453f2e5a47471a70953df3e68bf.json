@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f201770069845c10a8d4cc516bfecd4695519453f2e5a47471a70953df3e68bf",
+  "review_key": "similar-code:review:v1:a10075b308f71a8fd627de956c941a9cdd2622a96257e185c51949b6525980c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Base class method SectionDialect.spellings returns an empty array for ruled dialects; subclass override LiteralMarkerDialect.spellings returns its configured literal markers."
+}

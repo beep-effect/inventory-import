@@ -3,6 +3,8 @@ type: Decision
 title: "Pull requests merge through a check at merge, `bun run beep pr merge`"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Pr/Pr.command.ts
 ---
 
 Asked by dialog on 2026-11-30, after [the merge queue was set to wait for the move to

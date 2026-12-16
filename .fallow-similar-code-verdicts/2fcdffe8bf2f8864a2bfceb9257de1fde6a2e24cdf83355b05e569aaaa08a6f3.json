@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fcdffe8bf2f8864a2bfceb9257de1fde6a2e24cdf83355b05e569aaaa08a6f3",
+  "review_key": "similar-code:review:v1:84de1a4de91cce55f5815834f4cf4339dbefd2d0b143a29ca055c525e189cf2c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "savedSentence says 'to' between old and new; undoneSentence says 'back to'. Different words for different log lines."
+}

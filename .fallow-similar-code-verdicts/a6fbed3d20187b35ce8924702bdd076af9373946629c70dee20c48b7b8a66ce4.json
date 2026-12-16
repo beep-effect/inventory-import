@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6fbed3d20187b35ce8924702bdd076af9373946629c70dee20c48b7b8a66ce4",
+  "review_key": "similar-code:review:v1:4a4e3843b372e3d106647f46fa20720c3dfcaa50c12ae1ab3667aac4a85bdba6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "auditReason chooses between approvalReason and refusalReason from the approval fact; approvalReason words only the approved case. Caller and callee."
+}

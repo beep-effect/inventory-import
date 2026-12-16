@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9195111a5f07af34b78e10e88e2de4d201d8aee2aff3fb50798fbddcfc12814f",
+  "review_key": "similar-code:review:v1:60e4d17d7b67db52ece9a5967d1274819f815dd4c74c5d8012ab1adddb85a8d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testLayer makes a scoped temporary tool-cache root, exposes it as the TestRoot service and builds a caller's installer layer over it; liveWithFileSystem builds one installer over a mutated filesystem. One is a harness that takes a layer factory, the other one such factory."
+}

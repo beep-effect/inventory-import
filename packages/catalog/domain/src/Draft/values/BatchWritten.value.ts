@@ -118,8 +118,6 @@ export declare namespace BatchPlan {
   export type Encoded = ConfirmedPlan.Encoded | StoryPlan.Encoded
 }
 
-const isConfirmId = S.is(ConfirmId)
-
 /**
  * A confirm's items written: its outcomes, values, counts and line
  *
@@ -158,7 +156,7 @@ export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: uniqu
    * ```
    */
   static readonly planOf = (id: string): BatchPlan =>
-    isConfirmId(id) ? ConfirmedPlan.make({ id }) : StoryPlan.make({ id })
+    ConfirmId.is(id) ? ConfirmedPlan.make({ id }) : StoryPlan.make({ id })
 }
 export declare namespace BatchWritten {
   /**

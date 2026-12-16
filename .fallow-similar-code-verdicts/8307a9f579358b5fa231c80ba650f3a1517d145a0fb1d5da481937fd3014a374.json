@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8307a9f579358b5fa231c80ba650f3a1517d145a0fb1d5da481937fd3014a374",
+  "review_key": "similar-code:review:v1:6cd942f829181bbbdca9136f2c99f4e58070e0f66721905e8b8ee1dbf1c4ebc2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "positionOf selects the boundary table for a unit and builds a Position. It already calls rangeIn to obtain the start and end offsets."
+}

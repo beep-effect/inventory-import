@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca23a8dd5cf626b4dce4d929750b3e779bacfe00e6e355345506b276435c7f72",
+  "review_key": "similar-code:review:v1:e21f7cc304a9355098706bd43386b0755fa98dcf6989ebda9e89a25c2bba728b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderEntries and DataTableColumnHeaderSort are distinct sibling components with different props and responsibilities."
+}

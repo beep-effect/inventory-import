@@ -1,10 +1,12 @@
 /**
  * `vendor alchemy`: the Alchemy packages this repository keeps as files (`vendor/alchemy`, its README).
  *
+ * **Details**
+ *
  * - `vendor alchemy check [--install]`: the pin is consistent (`AlchemyCheck.check.ts`); with `--install`, then an
  *   install of a copy of the tree with an empty cache, refused the library's registry (`AlchemyInstall.task.ts`).
- * - `vendor alchemy repin <commit> [--no-full-check]`: moves the pin to that commit of the library's `main`
- *   (`AlchemyRepin.task.ts`).
+ * - `vendor alchemy repin <commit> [--no-full-check] [--no-local-proof]`: moves the pin to that commit of the
+ *   library's `main`, or to a pull request's (`pr:<number>`, `pr:<number>:<commit>`) (`AlchemyRepin.task.ts`).
  * - `vendor alchemy ceiling [--installed]`: whether npm's newest releases hold every block of Alchemy the code imports,
  *   the signal for the way out of the pin (`AlchemyCeiling.task.ts`).
  *
@@ -37,7 +39,11 @@ const install = Flag.Boolean("install").pipe(
   Flag.withDefault(false)
 )
 
-/** `vendor alchemy check [--install]`. */
+/**
+ * `vendor alchemy check [--install]`.
+ *
+ * @category programs
+ */
 export const alchemyCheckCommand = Command.make(
   "check",
   { install },
@@ -66,25 +72,43 @@ export const alchemyCheckCommand = Command.make(
 )
 
 const commit = Argument.String("commit").pipe(
-  Argument.withDescription("A commit of the library's main, at least its first seven characters, or main")
+  Argument.withDescription(
+    "A commit of the library, at least its first seven characters; main for the head of its main; pr:<number> for the head of one of its pull requests, or pr:<number>:<commit> for that pull request's commit"
+  )
 )
 const noFullCheck = Flag.Boolean("no-full-check").pipe(
   Flag.withDescription("Leave out the last step, bun run check:full -- --force"),
   Flag.withDefault(false)
 )
 
-/** `vendor alchemy repin <commit> [--no-full-check]`. */
-export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }, (flags) =>
-  alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck })
-).pipe(
-  Command.withShortDescription("Move the Alchemy packages kept as files to another commit of the library's main"),
-  Command.withDescription(
-    "Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands."
+const noLocalProof = Flag.Boolean("no-local-proof").pipe(
+  Flag.withDescription(
+    "Leave out the patches' proof and the full check, for CI to run on the pull request while local checks are off"
   ),
-  example({
-    words: "main",
-    does: "Moves the kept Alchemy packages to the library's current main, then runs check:full"
-  })
+  Flag.withDefault(false)
+)
+
+/**
+ * `vendor alchemy repin <commit> [--no-full-check] [--no-local-proof]`.
+ *
+ * @category programs
+ */
+export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck, noLocalProof }, (flags) =>
+  alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck, localProof: !flags.noLocalProof })
+).pipe(
+  Command.withShortDescription(
+    "Move the Alchemy packages kept as files to another commit of the library's main or of one of its pull requests"
+  ),
+  Command.withDescription(
+    "Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`, or of one of its pull requests (`pr:<number>` for its head, `pr:<number>:<commit>`; `sources.json` then names the pull request): the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands."
+  ),
+  examples([
+    { words: "main", does: "Moves the kept Alchemy packages to the library's current main, then runs check:full" },
+    {
+      words: "pr:3873 --no-local-proof",
+      does: "Moves them to the head of the library's pull request #3873 and leaves the patches' proof and check:full to CI"
+    }
+  ])
 )
 
 const installed = Flag.Boolean("installed").pipe(
@@ -94,7 +118,11 @@ const installed = Flag.Boolean("installed").pipe(
   Flag.withDefault(false)
 )
 
-/** `vendor alchemy ceiling [--installed]`. */
+/**
+ * `vendor alchemy ceiling [--installed]`.
+ *
+ * @category programs
+ */
 export const alchemyCeilingCommand = Command.make(
   "ceiling",
   { installed },
@@ -116,7 +144,11 @@ export const alchemyCeilingCommand = Command.make(
   ])
 )
 
-/** The `vendor alchemy` group. */
+/**
+ * The `vendor alchemy` group.
+ *
+ * @category programs
+ */
 export const alchemyCommand = Command.make("alchemy").pipe(
   Command.withDescription("The Alchemy packages kept as files in vendor/alchemy"),
   example({ words: "--help", does: "Lists the commands for the Alchemy packages kept as files" }),

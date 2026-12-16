@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f95ade5303b23687ad78943c6ac7dcf5422ca03a1b24234ebc6319d1631a5c1e",
+  "review_key": "similar-code:review:v1:7209729872221ed7ae7b89276155d77cb43f639221eead8e590e578b760e671f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "restrict narrows a document to a closed set of kinds and drops unused anchors and attribution; contains tells whether one annotation's span covers another's. A document transform versus a predicate."
+}

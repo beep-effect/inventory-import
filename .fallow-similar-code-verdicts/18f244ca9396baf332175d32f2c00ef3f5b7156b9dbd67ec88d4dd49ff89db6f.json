@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18f244ca9396baf332175d32f2c00ef3f5b7156b9dbd67ec88d4dd49ff89db6f",
+  "review_key": "similar-code:review:v1:69b55465971222a5c58a0c2b94dcd3a668eaac9158d53aad6bdf8b4bab3c7bb2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RadioGroup (radio-group.tsx) renders `radio-group` as <RadioGroupPrimitive.Root> with \"grid gap-3\"; ContextMenuRadioGroup (context-menu.tsx) renders `context-menu-radio-group` as <ContextMenuPrimitive.RadioGroup>. RadioGroup is a standalone Radix radio group in a grid; ContextMenuRadioGroup groups radio items inside a context menu. Same idea, different primitives, vendored."
+}

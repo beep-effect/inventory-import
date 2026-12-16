@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:419ee4f6f6dfa0e491613d8718975ceadeca22a8e4152ae662e9add554763b13",
+  "review_key": "similar-code:review:v1:78deec01409e36cb9061381caad21cc6efbd6a2c67cc1e9709ee93eaa647ba73",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "savedSentence says old to new; cannotUndoSentence says the value cannot be held and cannot be undone. Different sentences."
+}

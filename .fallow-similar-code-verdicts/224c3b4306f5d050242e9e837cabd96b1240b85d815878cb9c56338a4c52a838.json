@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:224c3b4306f5d050242e9e837cabd96b1240b85d815878cb9c56338a4c52a838",
+  "review_key": "similar-code:review:v1:3e30e46a3208c2c6c7b8504a4d12ace980c41cfeba64ed6d83896d63336b31e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importConfirm thisConfirm is an EXISTS for one batch by id; importTakeBack inForce selects the ids of an import's batches not taken back."
+}

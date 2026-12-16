@@ -30,12 +30,24 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
+import { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
+import { ProcessSignals } from "../src/commands/Check/ProcessSignals.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import type { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import type { TellGitHub } from "../src/commands/Orchestrator/TellGitHub.service.ts"
+import { TellGitHubLive } from "../src/commands/Orchestrator/TellGitHub.service.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import type { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
@@ -45,6 +57,13 @@ import type { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import type { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
+import type { PageSecretSource } from "../src/commands/Secrets/PageCapture.service.ts"
+import type {
+  CloudflareSecretProvider,
+  GitHubSecretProvider,
+  SecretVault
+} from "../src/commands/Secrets/SecretCapture.service.ts"
+import { secretCaptureLive } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 
 /** What bin.main.ts runs every command with, on Node's services. */
@@ -60,11 +79,27 @@ const services = Layer.mergeAll(
   Deflate.layer,
   RefusingProxy.layer,
   HostBudget.layer,
+  secretCaptureLive,
   // The recorder that records nothing: a test writes no line to the host's records.
   CheckRecorder.layerNone,
   // The meter that measures nothing, and the real process table, which `check history` asks whether a run lives.
   ProcessMeter.layerNone,
-  ProcessTable.layer
+  ProcessTable.layer,
+  // What `guard` signals its run through.
+  ProcessSignals.layer,
+  // What `leftovers` reads the host through, over its own process table.
+  LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
+  // What a turbo run's cache plan reads, and the cache Worker `cache` asks: none is asked for help.
+  TurboCache.layer,
+  CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+  // The orchestrator role's record, read and written with git, what its sweep asks GitHub, and the T3 CLI it sends
+  // and starts threads with.
+  RoleStore.layer,
+  SweepGitHubLive,
+  TellGitHubLive,
+  ToldRecord.layer,
+  ThreadSend.layer,
+  ThreadStart.layer
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -75,8 +110,11 @@ const services = Layer.mergeAll(
 const mounted = [
   "agents",
   "app",
+  "cache",
+  "changes",
   "check",
   "ci",
+  "commits",
   "config-sync",
   "conflicts",
   "create-package",
@@ -85,21 +123,28 @@ const mounted = [
   "docs",
   "effect-idioms",
   "goals",
+  "guard",
   "hook",
   "i18n",
   "infra",
   "laws",
+  "leftovers",
   "lint",
+  "map",
   "mutants",
   "ontology",
+  "orchestrator",
   "patches",
   "pr",
   "purge",
+  "push",
   "quality",
+  "quickbooks-online",
   "release",
   "schema-idioms",
   "scratch",
   "scripts",
+  "secrets",
   "vendor",
   "version-sync"
 ]
@@ -135,25 +180,39 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | CloudflareSecretProvider
+      | GitHubSecretProvider
+      | PageSecretSource
+      | SecretVault
       | HostBudget
+      | LeftoverHost
       | ProcessMeter
+      | ProcessSignals
       | ProcessTable
       | MergeCheck
       | MergeGitHub
       | Path.Path
       | RefusingProxy
       | Repo
+      | RoleStore
       | Scope.Scope
       | SessionSources
       | Stdio.Stdio
+      | SweepGitHub
+      | TellGitHub
       | Terminal.Terminal
+      | ThreadSend
+      | ThreadStart
+      | ToldRecord
       | Vitest
+      | TurboCache
       | Workstation
     > {
       const { out, err } = yield* printedBy(["--help"])
@@ -169,25 +228,39 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | CloudflareSecretProvider
+      | GitHubSecretProvider
+      | PageSecretSource
+      | SecretVault
       | HostBudget
+      | LeftoverHost
       | ProcessMeter
+      | ProcessSignals
       | ProcessTable
       | MergeCheck
       | MergeGitHub
       | Path.Path
       | RefusingProxy
       | Repo
+      | RoleStore
       | Scope.Scope
       | SessionSources
       | Stdio.Stdio
+      | SweepGitHub
+      | TellGitHub
       | Terminal.Terminal
+      | ThreadSend
+      | ThreadStart
+      | ToldRecord
       | Vitest
+      | TurboCache
       | Workstation
     > {
       const { err } = yield* printedBy(["laws", "--nope"])

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5bcc825ecb27489a80e52c434790668144c5152378832e1c287dd8bf95744a04",
+  "review_key": "similar-code:review:v1:f38a3aba6cd01dad51b7453b1fb55965706965445420dab8ee94c9b49a2dfa6e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c7 checks identity criteria by tag; c16 checks the properties they rest on. Different rules."
+}

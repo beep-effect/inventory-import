@@ -7,10 +7,13 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 // undo. Acts on groups of rows are in `Group.story.test.ts`. No rule of the model holds that a valid act is taken (a
 // `sometimes` rule only finds one sequence that takes it); these stories do. Every command is sent and every rejection
@@ -20,6 +23,8 @@ import * as Str from "effect/String"
 // nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
 import { Story } from "@alchemy.run/domain/Story"
 
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -44,10 +49,13 @@ import {
   NotWhatWasShown,
   PlanBehind
 } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as EndSuggestionPass from "@inventory/catalog-domain/Import/commands/EndSuggestionPass.command"
+import * as ExpireSuggestionPass from "@inventory/catalog-domain/Import/commands/ExpireSuggestionPass.command"
 import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import { SuggestionsStillRunning } from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -70,6 +78,7 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import * as SuggestionPassEnded from "@inventory/catalog-domain/Import/events/SuggestionPassEnded.event"
 import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -82,11 +91,24 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
+import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
+import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegun.event"
+import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 
 import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
 import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
+import { ImportChanges } from "../src/Import/ImportChanges.query.ts"
+import {
+  ConfirmPressed,
+  Confirmed,
+  ImportHistory,
+  TakeBackPressed,
+  TakenBack
+} from "../src/Import/ImportHistory.stream.ts"
+import { PastImports } from "../src/Import/PastImports.query.ts"
 import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
@@ -124,7 +146,7 @@ const admin: Actor = Actor.make({
   role: "admin",
   agent: O.none()
 })
-const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
+const anaViewer: Actor = Actor.make(Struct.assign(ana, { role: "viewer" } as const))
 // An admin of another organization: a role is no key to an organization's imports.
 const oli: Actor = Actor.make({
   organizationId: "org_other",
@@ -133,6 +155,9 @@ const oli: Actor = Actor.make({
   role: "admin",
   agent: O.none()
 })
+// The upload the import is staged from, begun by `ana`: it has the import's id.
+const upload = Upload.ref(id)
+const uploadBegun = UploadBegun.Event.make({ organizationId: "org_prairie", by: "ana", rows: 200, pieces: 1 })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   fileName: "items.csv",
@@ -140,6 +165,32 @@ const staged = ImportStaged.Event.make({
   columns: columnsByHeading,
   by: "ana"
 })
+// What a pass ends with when no file is held for the import: nothing to ask about, said in one line by the rules.
+const nothingToAsk = O.getOrThrow(
+  S.encodeOption(PassOutcomeText)(
+    PassOutcome.cases.Done.make({
+      made: 0,
+      answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.NoQuestions.make({}) }),
+      lines: [SuggestionLine.cases.NoQuestions.make({})]
+    })
+  )
+)
+/** Dana's press of Suggest fixes on an import never confirmed, as an editor: who acted for her, and which pass. */
+const suggestionAsked = (asked: {
+  readonly agent: O.Option<"Suggestions">
+  readonly pass: number
+}): SuggestionRecorded.Event =>
+  SuggestionRecorded.Event.make({
+    by: "dana",
+    agent: asked.agent,
+    byName: O.some("Dana"),
+    role: O.some("editor"),
+    pass: asked.pass,
+    opening: 0
+  })
+/** The end of Dana's pass, recorded by the pass as her. */
+const passEnded = (pass: number): SuggestionPassEnded.Event =>
+  SuggestionPassEnded.Event.make({ pass, by: "dana", outcome: nothingToAsk })
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
@@ -424,7 +475,9 @@ it.effect("a viewer may not stage a file; an editor stages it, once", () =>
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, ana),
+    Story.given(upload, uploadBegun),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
+    Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
     Story.then(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 12, columns: skuInA })),
@@ -436,7 +489,8 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.given(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() })),
+    // The press starts its pass, which ends at once: no file is held for this import, so there is nothing to ask.
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 1 }), passEnded(1)),
     // The next change is still number 1.
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.then(
@@ -448,6 +502,29 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
 )
+// A pass that has not ended, as history: the press is recorded and nothing has reported back.
+it.effect("a press while a pass runs is refused; the pass's own end frees the next press", () =>
+  story(
+    Story.given(life, staged, suggestionAsked({ agent: O.none(), pass: 1 })),
+    Story.provide(CurrentActor, dana),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.rejected(SuggestionsStillRunning.make({})),
+    Story.when(EndSuggestionPass.Command.make({ importId: id, pass: 1, opening: 0, outcome: nothingToAsk })),
+    Story.then(life, passEnded(1)),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
+  )
+)
+it.effect("the deadline's command ends the pass it was set for, and the next press is taken", () =>
+  story(
+    Story.given(life, staged, suggestionAsked({ agent: O.none(), pass: 1 })),
+    Story.provide(CurrentActor, dana),
+    Story.when(ExpireSuggestionPass.Command.make({ importId: id, pass: 1, outcome: nothingToAsk })),
+    Story.then(life, passEnded(1)),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
+  )
+)
 // The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestions`).
 const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 // An agent acts for the person: the suggestion is recorded as theirs and names the agent, a person's own ask names
@@ -455,18 +532,21 @@ const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 it.effect("a suggestion the Suggestions agent asks for names it beside the person; one asked alone names none", () =>
   story(
     Story.given(life, staged),
-    Story.provide(CurrentActor, { ...dana, agent: O.some(suggestions) }),
+    Story.provide(CurrentActor, Struct.assign(dana, { agent: O.some(suggestions) })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.some("Suggestions") })),
+    Story.then(life, suggestionAsked({ agent: O.some("Suggestions"), pass: 1 }), passEnded(1)),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() }))
+    Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
   )
 )
 it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>
   story(
     Story.given(life, staged),
-    Story.provide(CurrentActor, { ...dana, agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) }),
+    Story.provide(
+      CurrentActor,
+      Struct.assign(dana, { agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) })
+    ),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
@@ -751,6 +831,14 @@ it.effect("an import with items in force is not removed: a take-back that keeps 
 )
 
 // ---- the confirm
+/** Ana's confirm press as the import's history keeps it, before its line. */
+const anaPressed = ConfirmPressed.make({
+  organizationId: "org_prairie",
+  by: "ana",
+  byName: "Member ana",
+  plan: "confirm-3",
+  ...counts
+})
 it.effect("a plan built before the last act may not be confirmed after it", () =>
   story(
     Story.given(
@@ -763,7 +851,128 @@ it.effect("a plan built before the last act may not be confirmed after it", () =
     Story.when(confirm({ seen: 2, planAt: 1 })),
     Story.rejected(PlanBehind.make({ last: 2 })),
     Story.when(confirm({ seen: 2, planAt: 2 })),
-    Story.then(life, confirmed(3))
+    Story.then(life, confirmed(3)),
+    // The press is kept on the import's history at once, under the name the member record holds; its line follows the
+    // write of its items.
+    Story.streamed(ImportHistory, life, anaPressed)
+  )
+)
+// Ana of Example Works, as every line of the import's history she pressed names her.
+const anaInPrairie = { organizationId: "org_prairie", by: "ana", byName: "Member ana" }
+// What the second round of a reopened import confirms: ten more created over the first round's 155.
+const second = { created: 10, updated: 0, already: 155, notImported: 35 }
+// Ana confirms that second round, at change 3, and what it records.
+const confirmSecond = ConfirmImport.Command.make({
+  importId: id,
+  seen: 2,
+  planAt: 2,
+  planId: "confirm-3",
+  shown: "10",
+  plan: "10",
+  ...second
+})
+const confirmedSecond = ImportConfirmed.Event.make({ change: 3, plan: "confirm-3", ...second, by: "ana" })
+// The story's clock starts here and moves only when a story moves it.
+const storyStart = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
+// A minute after the story's start, when the story below has moved its clock once.
+const minuteIn = DateTime.makeUnsafe("2026-01-01T00:01:00.000Z")
+// A line is dated by its press, not by the write or walk it waits for: the clock moves a minute between the confirm
+// and its write, so the confirm's line reads the start and the take-back's, pressed after, the minute.
+it.effect("a confirm and its take-back are two lines of the import's history, in order, each with who pressed it", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.streamed(
+      ImportHistory,
+      life,
+      ConfirmPressed.make({
+        organizationId: "org_prairie",
+        by: "ana",
+        byName: "Member ana",
+        plan: "confirm-1",
+        ...counts
+      })
+    ),
+    // The confirm's line is written once its items are, a minute later, with what the write stored.
+    Story.advance("1 minute"),
+    Story.when(markWritten({ change: 1, created: 155, updated: 0 })),
+    Story.then(life, written({ change: 1, created: 155, updated: 0 })),
+    Story.streamed(
+      ImportHistory,
+      life,
+      Confirmed.make({
+        organizationId: "org_prairie",
+        by: "ana",
+        byName: "Member ana",
+        plan: "confirm-1",
+        at: storyStart,
+        created: 155,
+        updated: 0,
+        already: 0,
+        notImported: 45
+      })
+    ),
+    // Dana takes it back: her press, then her line once the walk is done, under her name, not Ana's. The story's walk
+    // finds no item to take out, so the line carries what that walk did, as every take-back line does.
+    Story.provide(CurrentActor, dana),
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 1, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "dana" }),
+      ItemsTakenBack.Event.make({ ...walk({ takeBack: 2, removed: 0 }), by: "dana" })
+    ),
+    Story.streamed(
+      ImportHistory,
+      life,
+      TakeBackPressed.make({ organizationId: "org_prairie", by: "dana", byName: "Member dana", change: 2 }),
+      TakenBack.make({
+        organizationId: "org_prairie",
+        by: "dana",
+        byName: "Member dana",
+        change: 2,
+        at: minuteIn,
+        removed: 0,
+        restored: 0,
+        kept: 0
+      })
+    ),
+    Story.streamed(ImportHistory, life)
+  )
+)
+// A take-back of two confirms in force is one line, after a line for each confirm.
+it.effect("a take-back of two confirms is one line of the import's history, after the two confirms' lines", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.when(markWritten({ change: 1, created: 155, updated: 0 })),
+    Story.then(life, written({ change: 1, created: 155, updated: 0 })),
+    Story.when(ReopenImport.Command.make({ importId: id, seen: 1 })),
+    Story.then(life, ImportReopened.Event.make({ change: 2, by: "ana" })),
+    Story.when(confirmSecond),
+    Story.then(life, confirmedSecond),
+    Story.when(markWritten({ change: 3, created: 10, updated: 0 })),
+    Story.then(life, written({ change: 3, created: 10, updated: 0 })),
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make({ change: 4, removed: 165, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+      walkedNothing(4)
+    ),
+    Story.streamed(
+      ImportHistory,
+      life,
+      ConfirmPressed.make({ ...anaInPrairie, plan: "confirm-1", ...counts }),
+      Confirmed.make({ ...anaInPrairie, plan: "confirm-1", at: storyStart, ...counts }),
+      ConfirmPressed.make({ ...anaInPrairie, plan: "confirm-3", ...second }),
+      Confirmed.make({ ...anaInPrairie, plan: "confirm-3", at: storyStart, ...second }),
+      TakeBackPressed.make({ ...anaInPrairie, change: 4 }),
+      TakenBack.make({ ...anaInPrairie, change: 4, at: storyStart, removed: 0, restored: 0, kept: 0 })
+    ),
+    Story.streamed(ImportHistory, life)
   )
 )
 it.effect("a plan that would do something else than the button said is refused: the stored items changed", () =>
@@ -939,32 +1148,8 @@ it.effect("a take-back takes back everything in force: the second round's items 
   story(
     Story.given(life, staged, confirmed(1), ImportReopened.Event.make({ change: 2, by: "ana" })),
     Story.provide(CurrentActor, ana),
-    Story.when(
-      ConfirmImport.Command.make({
-        importId: id,
-        seen: 2,
-        planAt: 2,
-        planId: "confirm-3",
-        shown: "10",
-        plan: "10",
-        created: 10,
-        updated: 0,
-        already: 155,
-        notImported: 35
-      })
-    ),
-    Story.then(
-      life,
-      ImportConfirmed.Event.make({
-        change: 3,
-        plan: "confirm-3",
-        created: 10,
-        updated: 0,
-        already: 155,
-        notImported: 35,
-        by: "ana"
-      })
-    ),
+    Story.when(confirmSecond),
+    Story.then(life, confirmedSecond),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
     Story.rejected(ItemsStillBeingWritten.make({})),
     Story.when(markWritten({ change: 3, created: 10, updated: 0 })),
@@ -1316,6 +1501,23 @@ it.effect("when someone else decided the row first, the act is refused with whos
   )
 )
 it.effect(
+  "use mine: an act refused for a decision made since is sent again naming that decision as seen, and is taken over it",
+  () =>
+    story(
+      Story.given(life, staged),
+      Story.provide(CurrentActor, dana),
+      Story.when(act({ row: "row-12", step: "d1", saw: 0, flags: kept })),
+      ...recorded({ change: 1, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
+      // Ana's screen showed row 12 empty: her act is refused, naming Dana's decision.
+      Story.provide(CurrentActor, ana),
+      Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: leftOut })),
+      Story.rejected(DecidedSince.make({ by: "dana", change: 1 })),
+      // She has seen Dana's decision and keeps her own: the same act, now naming Dana's as what she saw, is taken.
+      Story.when(act({ row: "row-12", step: "a1", saw: 1, flags: leftOut })),
+      ...recorded({ change: 2, by: "ana", step: "a1", flags: leftOut }, row12, "row-12")
+    )
+)
+it.effect(
   "when the decision its sender saw was taken back and an older one is there again, the refusal says so: Ana leaves row 12 out, Dana keeps it and takes that back, and the admin, who has not received the undo, types a name",
   () =>
     story(
@@ -1411,7 +1613,7 @@ it.effect("an undo may not bring a text of its sender's as another person's deci
         row: "row-12",
         undo: 3,
         step: "u2",
-        next: { ...level({ change: 1, by: "dana", step: "d1", flags: kept }), by: "dan", step: "ad1" }
+        next: Struct.assign(level({ change: 1, by: "dana", step: "d1", flags: kept }), { by: "dan", step: "ad1" })
       })
     ),
     Story.rejected(NotWhatWasUnder.make({}))
@@ -1828,5 +2030,22 @@ it.effect("a member reads what a take-back would do now; another organization re
     Story.provide(CurrentActor, oli),
     Story.query(TakeBackPreview, { importId: id }),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
+  )
+)
+// The confirmed imports and the values imports wrote, asked of the model after a confirm. A story's store of them reads
+// a state of today's tables that nothing here writes, so both lists are empty; `ImportLists.api.test.ts` and the D1
+// slow test hold the lines once today's tables hold a confirm. What a story holds is that a member is answered.
+it.effect("a member reads the organization's confirmed imports and the values its imports wrote", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.query(PastImports, {}, (read) => {
+      expect([read.imports, read.older]).toEqual([[], 0])
+    }),
+    Story.query(ImportChanges, {}, (read) => {
+      expect(read).toEqual([])
+    })
   )
 )

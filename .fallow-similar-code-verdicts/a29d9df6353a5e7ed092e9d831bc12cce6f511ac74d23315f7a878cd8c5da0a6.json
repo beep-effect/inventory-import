@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a29d9df6353a5e7ed092e9d831bc12cce6f511ac74d23315f7a878cd8c5da0a6",
+  "review_key": "similar-code:review:v1:1247a96789d1f11f9a9bfeabb9d66c44b414e76ba9d6bd79d4ef070464ce65e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftRows.projection knownOf decodes matched columns, own decisions and groups from facts; foldAt builds the projection's row from knownOf plus names, last group and opening. One calls the other."
+}

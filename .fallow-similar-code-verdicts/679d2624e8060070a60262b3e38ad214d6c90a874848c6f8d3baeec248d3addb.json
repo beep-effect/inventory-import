@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:679d2624e8060070a60262b3e38ad214d6c90a874848c6f8d3baeec248d3addb",
+  "review_key": "similar-code:review:v1:8cd8b9d161bdc203e4791fa14ead2840170a7df724db7f971ef5391f2b8b1f35",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalMatches yields matches for fixed literal begin/end marker pairs via capturing group indices; styleMatches yields matches for ruled comment-style markers using boundary cursors."
+}

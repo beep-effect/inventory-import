@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e1af14e6b655b86f80592d027b57c498b6fef1b1a9adb18581c1beb81f067e7",
+  "review_key": "similar-code:review:v1:8cad6cd945bb05969cd776fcdf0379ecfe40601398525bfd0b38dbbe38f0b638",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardArrow (hover-card.tsx) renders <HoverCardArrowPart> with \"size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l ...\"; ComboboxArrow (combobox.tsx) renders <ComboboxArrowPart> with \"absolute size-2.5 rotate-45 bg-popover side-bottom:-top-1.25 side-bottom:left-(--arrow-offset) ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e0f9979cb6946f0fde928d483fd03b3a59e5955e815d70967315e41edd76691",
+  "review_key": "similar-code:review:v1:80ec01dbfc9dd0a246a4d72868055d9a5b1aba55f2a9e9d87d8515d6327a178c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "In the scratchpad, SelectFilterValue picks options for one filter-menu row; DataTableFacetedFilter is the toolbar's faceted chip with its own words and selection props."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c1743695499f08b92d2dc5a9bc71772a68c9fe0301c6ee28c076d3cab250269",
+  "review_key": "similar-code:review:v1:3fd36abdedbc4a36349742095cee456e5958e3c3e8d85e5a90813057d55ffb7a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "InputGroupInput and InputGroup are two parts of input-group.tsx: InputGroupInput renders <Input> with \"flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 ...\"; InputGroup renders <InputGroupPart> with \"group/input-group relative flex w-full items-center rounded-md ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

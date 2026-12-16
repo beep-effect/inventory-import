@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:470c3602ae3187c3889ee0e6b48418d9c7851197d7a081b050af9cc169b9c8b1",
+  "review_key": "similar-code:review:v1:adb43098086a145ea1759db5bece0a72609bb594a6037ca56a709b5982a46e3c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identity writes the new package's src/internal/identity.ts; smokeTest writes its first test, importing that identity and the module data. Different generated files."
+}

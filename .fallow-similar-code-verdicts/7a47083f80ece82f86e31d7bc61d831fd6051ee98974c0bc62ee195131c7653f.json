@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a47083f80ece82f86e31d7bc61d831fd6051ee98974c0bc62ee195131c7653f",
+  "review_key": "similar-code:review:v1:842d857968120b4ef291c210534199e6d2fff42974098eeaca62bb073056bf4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitySendOp emails an entity by id, with an optional sendTo address. entityReadOp reads that entity by id. Both pass entityId as a path parameter; one sends a document, one returns a record."
+}

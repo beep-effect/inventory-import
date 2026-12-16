@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c88d7ba3f41cbe31913eed6de8ec5c55fc6f6cf526f4f6b36cb59810d11ada85",
+  "review_key": "similar-code:review:v1:5ff931cfc2c4bf51977d7434630fe896737329e1bd6fdc4a7f3e2d39596ff4b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints calleeMember reads a non-computed member callee's object and name; computedReceiver returns the call a computed member callee is taken from. Opposite computed cases with different outputs."
+}

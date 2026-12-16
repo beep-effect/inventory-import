@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -17,7 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The row of a confirm a create wrote: the confirm's id, the file's row and its part (0 for a row of one item).
+ *
  *
  * @category models
  */
@@ -77,7 +79,11 @@ export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLeng
       Tuple.make(confirm, "/", row, "/", part)
     )
   }),
-  $I.annotate("CreateVersion", { description: "The version a create gives an item: confirm/row/part" })
+  $I.annotate("CreateVersion", { description: "The version a create gives an item: confirm/row/part" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeUnknownEffect: S.encodeUnknownEffect(schema)
+  }))
 )
 export type CreateVersion = typeof CreateVersion.Type
 export declare namespace CreateVersion {

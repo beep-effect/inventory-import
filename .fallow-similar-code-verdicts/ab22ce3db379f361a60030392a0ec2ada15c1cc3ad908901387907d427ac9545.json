@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab22ce3db379f361a60030392a0ec2ada15c1cc3ad908901387907d427ac9545",
+  "review_key": "similar-code:review:v1:74ba11da565cd6a10651c7b4be54b43d12d5caeeb5b9ac053400f1fad10b671a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode exportedBy returns exported names including local specifiers, while ontologyTermsCode declared returns every declared name with its node and const flag, exported or not."
+}

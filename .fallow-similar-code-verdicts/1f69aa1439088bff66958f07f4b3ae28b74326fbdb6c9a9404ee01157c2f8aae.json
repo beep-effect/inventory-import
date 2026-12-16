@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f69aa1439088bff66958f07f4b3ae28b74326fbdb6c9a9404ee01157c2f8aae",
+  "review_key": "similar-code:review:v1:4a88e7d95bead2dedaac439300c0b07373c8966282b89aebb883d003d57a7b4d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode requiredOf reads a `import x = require(...)` declaration into namespace bindings only, while bindingsOf reads an ES import's namespace and named specifiers, skipping type-only ones."
+}

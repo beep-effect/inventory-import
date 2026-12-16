@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config"
 // nothing from the workspaces.
 export default defineConfig({
   test: {
-    include: ["experiments/**/*.test.{ts,tsx}"],
+    include: ["experiments/*/test/**/*.test.{ts,tsx}"],
     passWithNoTests: true,
     testTimeout: 30_000,
     hookTimeout: 60_000,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89084a7a93bd61bb173a86ac3e127b851834087b0d3f59d1d84acc9350ecca2b",
+  "review_key": "similar-code:review:v1:35839a195af93aa71dac3770338fee23a46e4352007725e137def0e1fff28475",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Artifact.test live builds the Artifact service on the native platform and keeps the dependencies in the output; BlobStore.test s3With builds the S3 blob store from an S3 config and a recording ActionOutputs. Different services, inputs and dependencies."
+}

@@ -1,5 +1,7 @@
 /**
- * Two rules on how code is shaped, each held by a law (`internal/listed.ts`).
+ * Two rules on how code is shaped, each held by a law (`listed.ts`).
+ *
+ * **Details**
  *
  * - Helpers take the value they act on first and are `dual`: dual and pipe friendly, with the parameters ordered so
  *   that `cause` comes first. The law
@@ -19,14 +21,14 @@
  *   `declare module "…"`, whose shape is not ours; a `declare namespace` of our own is read.
  *
  * Not read by either, each by name: vendored code that another check holds byte for byte to its source (each file a
- * kit manifest under `packages/foundation/` hashes, read from the manifests, `bun run beep vendor check`; a manifest's
+ * kit manifest of the foundation packages hashes, read from the manifests, `bun run beep vendor check`; a manifest's
  * `local` files are read; the Alchemy packages under `vendor/`, `bun run beep vendor alchemy check`), the agent skills (`.agents/`,
- * `.codex/`), and the scratchpad, where the laws apply when an experiment graduates. The components and hooks under
- * `packages/foundation/ui-system/ui/` came from registries, but every one has been changed here since it was first
+ * `.codex/`). The components and hooks of
+ * the kit, `@inventory/ui`, came from registries, but every one has been changed here since it was first
  * committed and nothing holds it to its registry, so they are read and listed like any other file.
  *
- * The readonly law's ledger (`ledgers/readonly.json`) names a file with the number of places it breaks its rule,
- * which only falls, held against the files there are and against main (`internal/ledger.ts`). The dual law's ledger
+ * The readonly law's ledger (`readonly.json`) names a file with the number of places it breaks its rule,
+ * which only falls, held against the files there are and against main (`ledger.ts`). The dual law's ledger
  * was emptied and deleted once every place was fixed, so it refuses every place.
  *
  * @packageDocumentation
@@ -35,17 +37,24 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { helpersNotDual, mutableProperties } from "./internal/shapesCode.ts"
 import type { Node } from "./internal/tryCode.ts"
 
-/** What neither law reads, from the root. */
-export const shapesLeftOut: ReadonlyArray<string> = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
+/**
+ * What neither law reads, from the root.
+ *
+ * @category constants
+ */
+export const shapesLeftOut: ReadonlyArray<string> = [".agents/", ".codex/", "vendor/"]
 
-/** What the dual-helper law is. */
+/**
+ * What the dual-helper law is.
+ *
+ * @category constants
+ */
 export const dualSpec: ListedSpec = {
   check: "dual:check",
   rule: "helpers naming their subject and multi-value service methods are dual, with self first and data-last calls",
@@ -58,7 +67,11 @@ export const dualSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the readonly law is. */
+/**
+ * What the readonly law is.
+ *
+ * @category constants
+ */
 export const readonlySpec: ListedSpec = {
   check: "readonly:check",
   rule: "every property, index signature, class field and mapped property is readonly, with readonly arrays",
@@ -74,19 +87,27 @@ export const readonlySpec: ListedSpec = {
 /**
  * `laws dual`: what `dualSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const dualHelpers = listedLaw(dualSpec)
 
 /**
  * `laws readonly`: what `readonlySpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const readonlyProperties = listedLaw(readonlySpec)
 
-/** The lines `laws dual` prints. */
+/**
+ * The lines `laws dual` prints.
+ *
+ * @category formatting
+ */
 export const dualSentence = listedSentence(dualSpec)
 
-/** The lines `laws readonly` prints. */
+/**
+ * The lines `laws readonly` prints.
+ *
+ * @category formatting
+ */
 export const readonlySentence = listedSentence(readonlySpec)

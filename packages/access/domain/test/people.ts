@@ -1,0 +1,205 @@
+/**
+ * The people of the access model's stories: two organizations, their members, the sessions they send from, and the
+ * history each story starts with. Prairie has two admins (ana and cy, cy made one after joining), an editor (bo) and
+ * a member removed (dee); Harbor has one admin (hal) and an editor (ivy). Each member who is in holds their account's
+ * claim, and dee's was released with the removal. Eve has an account and no history in Prairie, there to be added, and
+ * una is an admin of an organization no one founded.
+ *
+ * @packageDocumentation
+ */
+
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+
+import { Story } from "@alchemy.run/domain/Story"
+
+import { AccessHandlers } from "@inventory/access-domain/Access.model"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import type { OperatorPresence } from "@inventory/access-domain/Actor/Actor.context"
+import { Actor } from "@inventory/access-domain/Actor/Actor.context"
+import { Operator } from "@inventory/access-domain/Actor/Operator.context"
+import { Member } from "@inventory/access-domain/Member/Member.aggregate"
+import * as MemberJoined from "@inventory/access-domain/Member/events/MemberJoined.event"
+import * as MemberRemoved from "@inventory/access-domain/Member/events/MemberRemoved.event"
+import * as RoleChanged from "@inventory/access-domain/Member/events/RoleChanged.event"
+import { MemberAccount } from "@inventory/access-domain/MemberAccount/MemberAccount.aggregate"
+import * as AccountClaimed from "@inventory/access-domain/MemberAccount/events/AccountClaimed.event"
+import * as AccountReleased from "@inventory/access-domain/MemberAccount/events/AccountReleased.event"
+import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
+import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinCounted.event"
+import * as LeaveCounted from "@inventory/access-domain/Organization/events/LeaveCounted.event"
+import * as OrganizationFounded from "@inventory/access-domain/Organization/events/OrganizationFounded.event"
+import * as RoleChangeCounted from "@inventory/access-domain/Organization/events/RoleChangeCounted.event"
+import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
+import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
+import { AgentRun } from "@inventory/kernel/AgentRun"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import type { Role } from "@inventory/kernel/Role"
+
+/**
+ * The model's handlers on its memory twins: `MemberRows` writes the people's rows and lines through them, and `People`
+ * and `AuditTrail` read them back. What every story of the model, and Verify's, is given.
+ */
+export const accessHandlersInMemory = AccessHandlers.pipe(Layer.provide(AccessModelStoresMemory))
+
+/** The organization with two admins. */
+export const prairie = OrganizationId.make("org-prairie")
+/** The organization with one admin. */
+export const harbor = OrganizationId.make("org-harbor")
+/** An organization no founding was recorded for. */
+export const unfounded = OrganizationId.make("org-unfounded")
+
+/** The operator who founds organizations. */
+export const operator = Operator.make({ userId: UserId.make("u-op") })
+
+/** A member of the stories: their organization, their id there, and their account. */
+type Person = { readonly organizationId: OrganizationId; readonly memberId: MemberId; readonly userId: UserId }
+
+/** A member of the stories, by organization, member id and account. */
+const person = ({ organizationId, id }: { readonly organizationId: OrganizationId; readonly id: string }): Person => ({
+  organizationId,
+  memberId: MemberId.make(id),
+  userId: UserId.make(`u-${id}`)
+})
+
+/** Prairie's first admin. */
+export const ana = person({ organizationId: prairie, id: "ana" })
+/** Prairie's editor. */
+export const bo = person({ organizationId: prairie, id: "bo" })
+/** Prairie's second admin, made one after joining as an editor. */
+export const cy = person({ organizationId: prairie, id: "cy" })
+/** Prairie's member who was removed. */
+export const dee = person({ organizationId: prairie, id: "dee" })
+/** Harbor's only admin. */
+export const hal = person({ organizationId: harbor, id: "hal" })
+/** Harbor's editor. */
+export const ivy = person({ organizationId: harbor, id: "ivy" })
+/** A person with an account who is no member of Prairie yet. */
+export const eve = person({ organizationId: prairie, id: "eve" })
+/** A session's admin in the organization no one founded. */
+export const una = person({ organizationId: unfounded, id: "una" })
+
+/** The instance of a member: `<organizationId>/<memberId>`. */
+export const memberRef = (who: Pick<Person, "organizationId" | "memberId">) =>
+  Member.ref(`${who.organizationId}/${who.memberId}`)
+
+/** The claim of `who`'s account in their organization: `<organizationId>/<userId>`. */
+export const claimRef = (who: Pick<Person, "organizationId" | "userId">) =>
+  MemberAccount.ref(`${who.organizationId}/${who.userId}`)
+
+/** The event of `who` taking their account's claim. */
+export const claimed = (who: Pick<Person, "memberId">) => AccountClaimed.Event.make({ memberId: who.memberId })
+
+/** The event of `who`'s account's claim released with their removal. */
+export const released = (who: Pick<Person, "memberId">) => AccountReleased.Event.make({ memberId: who.memberId })
+
+/** The session `who` sends from, as their own person, with the role it says. */
+export const sessionOf = ({ who, role }: { readonly who: Person; readonly role: Role }): Actor =>
+  Actor.make({
+    organizationId: who.organizationId,
+    memberId: who.memberId,
+    role,
+    agent: O.none(),
+    operator: "None"
+  })
+
+/** A session of `who` as an admin with an operator at the keyboard, acting as them or under their own name. */
+export const operatorAs = ({
+  who,
+  operator
+}: {
+  readonly who: Person
+  readonly operator: Exclude<OperatorPresence, "None">
+}): Actor =>
+  Actor.make({
+    organizationId: who.organizationId,
+    memberId: who.memberId,
+    role: "admin",
+    agent: O.none(),
+    operator
+  })
+
+/** A session of `who` as an admin, with an agent acting for them. */
+export const agentFor = (who: Person): Actor =>
+  Actor.make({
+    organizationId: who.organizationId,
+    memberId: who.memberId,
+    role: "admin",
+    agent: O.some(AgentRun.make({ agent: "Assistant", maxRole: "admin" })),
+    operator: "None"
+  })
+
+/** The event of `who` joining with `role`. */
+export const joined = ({ who, role }: { readonly who: Person; readonly role: Role }) =>
+  MemberJoined.Event.make({
+    organizationId: who.organizationId,
+    memberId: who.memberId,
+    userId: who.userId,
+    role
+  })
+
+/** The add of `who`, as a member of their organization with `role`, sent by `by`. */
+export const addOf = ({ who, role, by }: { readonly who: Person; readonly role: Role; readonly by: Person }) =>
+  AddMember.Command.make({
+    organizationId: who.organizationId,
+    memberId: who.memberId,
+    by: by.memberId,
+    userId: who.userId,
+    role
+  })
+
+/** The removal of `who` from their organization, sent by `by`, naming `who`'s account. */
+export const removalOf = ({ who, by }: { readonly who: Person; readonly by: Person }) =>
+  RemoveMember.Command.make({
+    organizationId: who.organizationId,
+    memberId: who.memberId,
+    by: by.memberId,
+    userId: who.userId
+  })
+
+/**
+ * Prairie's history: founded with ana, bo, cy and dee added by ana, cy made an admin, dee removed; each member's
+ * account claimed, and dee's released.
+ */
+export const prairieHistory = [
+  Story.given(
+    Organization.ref(prairie),
+    OrganizationFounded.Event.make({
+      name: "Prairie Supply",
+      founder: ana.memberId,
+      account: ana.userId,
+      by: operator.userId
+    }),
+    JoinCounted.Event.make({ memberId: bo.memberId, userId: bo.userId, role: "editor", by: ana.memberId }),
+    JoinCounted.Event.make({ memberId: cy.memberId, userId: cy.userId, role: "editor", by: ana.memberId }),
+    JoinCounted.Event.make({ memberId: dee.memberId, userId: dee.userId, role: "editor", by: ana.memberId }),
+    RoleChangeCounted.Event.make({ memberId: cy.memberId, from: "editor", to: "admin", by: ana.memberId }),
+    LeaveCounted.Event.make({ memberId: dee.memberId, role: "editor", by: ana.memberId })
+  ),
+  Story.given(memberRef(ana), joined({ who: ana, role: "admin" })),
+  Story.given(memberRef(bo), joined({ who: bo, role: "editor" })),
+  Story.given(memberRef(cy), joined({ who: cy, role: "editor" }), RoleChanged.Event.make({ role: "admin" })),
+  Story.given(memberRef(dee), joined({ who: dee, role: "editor" }), MemberRemoved.Event.make({})),
+  Story.given(claimRef(ana), claimed(ana)),
+  Story.given(claimRef(bo), claimed(bo)),
+  Story.given(claimRef(cy), claimed(cy)),
+  Story.given(claimRef(dee), claimed(dee), released(dee))
+] as const
+
+/** Harbor's history: founded with hal, ivy added by hal; each account claimed. */
+export const harborHistory = [
+  Story.given(
+    Organization.ref(harbor),
+    OrganizationFounded.Event.make({
+      name: "Harbor Goods",
+      founder: hal.memberId,
+      account: hal.userId,
+      by: operator.userId
+    }),
+    JoinCounted.Event.make({ memberId: ivy.memberId, userId: ivy.userId, role: "editor", by: hal.memberId })
+  ),
+  Story.given(memberRef(hal), joined({ who: hal, role: "admin" })),
+  Story.given(memberRef(ivy), joined({ who: ivy, role: "editor" })),
+  Story.given(claimRef(hal), claimed(hal)),
+  Story.given(claimRef(ivy), claimed(ivy))
+] as const

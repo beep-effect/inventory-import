@@ -44,10 +44,11 @@ import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as RestoreItem from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+import { CallAllowanceTaken } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import { CatalogStoresD1, catalogLayerOptions } from "@inventory/model-app/CatalogHost"
 
 import { TestDatabase } from "./support/app.ts"
@@ -57,7 +58,8 @@ const NobodySignedIn = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = () =>
     Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedNone
-  return SessionLookup.of({ verdictOf, memberNow })
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 /** The catalog's projection whose store this test rebuilds, as the model lists it. */
@@ -97,7 +99,7 @@ const catalogOn = ({
   readonly raise: number
 }) =>
   Catalog.layer(handlersRaisedBy(raise), catalogLayerOptions).pipe(
-    Layer.provide(Layer.mergeAll(platform.layer, CatalogStoresD1, NobodySignedIn)),
+    Layer.provide(Layer.mergeAll(platform.layer, CatalogStoresD1, CallAllowanceTaken, NobodySignedIn)),
     Layer.orDie
   )
 
@@ -184,7 +186,7 @@ const recordHistory = Effect.gen(function* () {
 
 /** Runs every delivery and backfill job the platform holds, the clock moving on between. */
 const settle = (platform: ReturnType<typeof InMemory.make>) =>
-  Effect.repeat(Effect.andThen(platform.control.drain, TestClock.adjust("1 second")), { times: 20 })
+  platform.control.drain.pipe(Effect.andThen(TestClock.adjust("1 second")), Effect.repeat({ times: 20 }))
 
 class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }>()(
   S.Struct({

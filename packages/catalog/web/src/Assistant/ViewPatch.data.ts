@@ -4,11 +4,17 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ClearChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import type { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 
-/** Each comparison an assistant filter may use, in words. */
-export const operatorWords: Readonly<Record<ViewOperator, string>> = {
+/**
+ * Each comparison an assistant filter may use, in words.
+ *
+ * @category constants
+ */
+export const operatorWords: R.ReadonlyRecord<ViewOperator, string> = {
   iLike: "contains",
   notILike: "does not contain",
   eq: "is",
@@ -23,8 +29,12 @@ export const operatorWords: Readonly<Record<ViewOperator, string>> = {
   isNotEmpty: "is set"
 }
 
-/** The parts of a view the assistant can clear, in the words the person sees. */
-export const clearedWords: Readonly<Record<ClearChange["what"], string>> = {
+/**
+ * The parts of a view the assistant can clear, in the words the person sees.
+ *
+ * @category constants
+ */
+export const clearedWords: R.ReadonlyRecord<ClearChange["what"], string> = {
   Everything: "Cleared the search, the filters, the order and the hidden columns",
   Sorting: "Cleared the order",
   Filters: "Cleared the filters",

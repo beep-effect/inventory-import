@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42fc29e34f151966ca7c54fd03e35a71d8d947d48a02d2565310a21de45759a8",
+  "review_key": "similar-code:review:v1:a87d4bb9a38f7ca9bb418fbb5d9c802f62e8765fc82c2765d75a35bf09905e8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memberProperty reads a member's property, computed included; calledName reads an identifier or a dotted property only. Different inputs."
+}

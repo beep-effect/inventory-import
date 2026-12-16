@@ -21,6 +21,10 @@ const isWebOrigin = (url: URL): boolean =>
   (url.protocol === "http:" || url.protocol === "https:") && url.href === `${url.origin}/`
 
 /**
+ * The address people open the app at, as an http(s) origin
+ *
+ * **Details**
+ *
  * The address people open the app at, as an origin on the web (`https://app.example.com`). Better Auth trusts this
  * origin alone and makes cookies Secure exactly when it is `https:`, so anything past the origin would be dropped
  * without a word, and a `file:` or `data:` address has no origin at all ("null"): both are refused.
@@ -29,7 +33,7 @@ const isWebOrigin = (url: URL): boolean =>
  * Alchemy writes as a bare origin: `https://` and the first custom domain, or `https://<name>.<subdomain>.workers.dev`,
  * with no path and no trailing slash. This schema reads it as it is.
  *
- * @category schemas
+ * @category models
  */
 export const PublicUrl = S.URL.check(
   S.makeFilter(isWebOrigin, {
@@ -39,26 +43,21 @@ export const PublicUrl = S.URL.check(
   })
 ).pipe($I.annotate("PublicUrl", { description: "The address people open the app at, as an http(s) origin" }))
 
-/**
- * The decoded value of `PublicUrl`.
- *
- * @category models
- */
 export type PublicUrl = typeof PublicUrl.Type
 
-/**
- * `PublicUrl` as it is given.
- *
- * @category models
- */
 export declare namespace PublicUrl {
+  /**
+   * An HTTP or HTTPS origin represented by a URL value.
+   *
+   * @category models
+   */
   export type Encoded = URL
 }
 
 /**
- * The settings Better Auth is built from.
+ * The settings Better Auth is built from
  *
- * @category schemas
+ * @category models
  */
 export class BetterAuthSettings extends S.Opaque<BetterAuthSettings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -82,12 +81,12 @@ export class BetterAuthSettings extends S.Opaque<BetterAuthSettings, { readonly 
   }).pipe($I.annotate("BetterAuthSettings", { description: "The settings Better Auth is built from" }))
 ) {}
 
-/**
- * `BetterAuthSettings` as the host gives them.
- *
- * @category schemas
- */
 export declare namespace BetterAuthSettings {
+  /**
+   * The host's deployment mode, optional signing secret and optional public origin.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly secret?: Redacted.Redacted<string>
     readonly publicUrl?: PublicUrl.Encoded

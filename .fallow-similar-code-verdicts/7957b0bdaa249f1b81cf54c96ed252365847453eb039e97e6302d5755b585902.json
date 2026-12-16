@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7957b0bdaa249f1b81cf54c96ed252365847453eb039e97e6302d5755b585902",
+  "review_key": "similar-code:review:v1:829ef345ed1eb17f0e0c8aa1911d13af84d1cbe7fc01c202b4af8460b02670e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit reads TanStack leaf columns and updates table sorting with a desc flag. The controlled sort menu takes a list of column keys and reports Asc or Desc through its caller's onChange."
+}

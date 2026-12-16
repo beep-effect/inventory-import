@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98e2cc48aa621ba419978314e9d192c5e4a2026e4df9293cd989080d01031fc6",
+  "review_key": "similar-code:review:v1:7dace77a709d06bd4b5351cb719bf3963a7051ddbf43bd21f9aa2d37f9945ffd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "oldCallSlot and oldTemplateSlot read the two forms of an old composer, a call and a tagged template, from different nodes."
+}

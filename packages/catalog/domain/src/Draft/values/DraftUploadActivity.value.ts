@@ -8,7 +8,10 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { absentAsNone } from "@beep/schema/Wire"
+
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -27,7 +30,13 @@ export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonl
     kind: S.tag("Upload"),
     by: S.String.pipe(S.annotateKey({ description: "The member who staged the file" })),
     action: S.Literal("UploadedAFile").pipe(S.annotateKey({ description: "The title shown in Activity" })),
-    detail: S.String.pipe(S.annotateKey({ description: "The staged file name and row count shown in Activity" }))
+    detail: S.String.pipe(S.annotateKey({ description: "The staged file name and row count shown in Activity" })),
+    operator: DisplayName.pipe(
+      absentAsNone({
+        description: "The operator signed in as the member, left out when the member acted themselves"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("DraftUploadActivity", { description: "The Activity line for a staged upload" }))
 ) {}
 export declare namespace DraftUploadActivity {
@@ -42,5 +51,6 @@ export declare namespace DraftUploadActivity {
     readonly by: string
     readonly action: "UploadedAFile"
     readonly detail: string
+    readonly operator?: DisplayName.Encoded
   }
 }

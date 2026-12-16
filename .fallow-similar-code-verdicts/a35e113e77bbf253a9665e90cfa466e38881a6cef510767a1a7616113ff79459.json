@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a35e113e77bbf253a9665e90cfa466e38881a6cef510767a1a7616113ff79459",
+  "review_key": "similar-code:review:v1:eb68cc9b144351cdd60a1886c92f2f0ff720f04a03238765a133938bbda83c7d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0; Item.ARemovalIsOnlyOfAnUnchangedItem requires an item to become Removed only by RemoveItem on the version it names. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

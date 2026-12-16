@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d32ef2eebadb474b0e6a77a21218044c453269d1b643701f2bc72baa36ff3e06",
+  "review_key": "similar-code:review:v1:9e1934eac8d36a6685c1f52dff81328a04d6540916fbcdc973b03a05888f8628",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propsTypesFix commentsKept decides whether a place's comments stay put and calls docAbove as one of its three tests; docAbove is that one test. A caller and its helper."
+}

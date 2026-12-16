@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74726be6cb5eb2bef348436caa4372c7eb47497d3034ae3e446a18d307ba71ad",
+  "review_key": "similar-code:review:v1:20f366c3dee92f9566a222df3eb529b96978f564dc039301574b1ef5361bbc83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "callsHelper asks whether a callee is a named helper; schemaMake asks for make on a non-namespace object. Different questions."
+}

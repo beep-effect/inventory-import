@@ -46,7 +46,12 @@ export class Code extends Domain.Aggregate("Code", {
   commands: [Keep],
   keyOf: (cmd) => cmd.codeId,
   decide: {
-    Keep: (_kept, cmd) => (S.is(Capitals)(cmd.code) ? [Kept.make({ code: cmd.code })] : NotACode.make({}))
+    Keep: (_kept, cmd) =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must report an unsupported string-pattern guard. */ Capitals
+      )(cmd.code)
+        ? [Kept.make({ code: cmd.code })]
+        : NotACode.make({})
   },
   evolve: {
     Kept: (_kept, event) => ({ code: event.code })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2041b885049190f7607f64a32d5d1663ce5d15f21a0941f5431028a16024bb5",
+  "review_key": "similar-code:review:v1:f82a00fb5723ebe4d0ded72291641b0234f4edb7ceced8a4169f3599adc09966",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uncheckedColumn finds a column with no named check; repeatedColumn finds a column whose SQL name is repeated. Two separate rules of the same table check."
+}

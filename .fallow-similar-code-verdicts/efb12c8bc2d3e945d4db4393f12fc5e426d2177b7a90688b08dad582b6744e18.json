@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:efb12c8bc2d3e945d4db4393f12fc5e426d2177b7a90688b08dad582b6744e18",
+  "review_key": "similar-code:review:v1:83986cd0ad78e2b0fc6fe98765ea8dd6c06ed4867888b9e11e7b6578cf1959d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recording (better-auth driver test) returns a Tracer layer recording into an array; recordInto (model Spans test) returns the bare Tracer for Effect.withTracer. Different packages' tests with no shared test owner."
+}

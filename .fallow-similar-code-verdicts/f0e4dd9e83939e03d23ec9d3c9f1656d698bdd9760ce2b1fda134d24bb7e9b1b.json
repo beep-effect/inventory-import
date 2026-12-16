@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0e4dd9e83939e03d23ec9d3c9f1656d698bdd9760ce2b1fda134d24bb7e9b1b",
+  "review_key": "similar-code:review:v1:b60b2eae3f61148d4bc5c1e47ebdb52fc4c82fa52b114e0e93a1c213bf5ebc8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RangeSlider binds a column's range query and its bounds facet to the slider filter; DataTableSliderFilter is the slider filter itself. One renders the other."
+}

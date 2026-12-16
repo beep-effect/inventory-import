@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bc80b0bd91791dd63afe8554e1b9d22d44f9652bb6886e8789b63d649afa64bd",
+  "review_key": "similar-code:review:v1:512b41efe4da52168a3cfddd189036ed80abea82ffc3e1634146f7b57aa34680",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "supersededDependencies reports citations of superseded decisions from active goals, while packetProblems reports unread, malformed or missing-log defects in one goal packet."
+}

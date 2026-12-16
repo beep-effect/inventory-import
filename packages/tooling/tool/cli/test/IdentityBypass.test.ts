@@ -254,6 +254,14 @@ describe("files already using the composer", () => {
 })
 
 describe("what the law does hold (control cases)", () => {
+  it("accepts an eager static schema view and refuses the same name in a repeated initializer", () => {
+    const view = 'S.fromJsonString(S.String).pipe($I.annotate("ValueFromJson", { description: "Text" }))'
+    const withMember = (member: string) => fileIn("Value.ts")(`${composer}class Value { ${member} }`)
+    expect(rulesOf([withMember(`static readonly FromJson = ${view}`)])).toStrictEqual([])
+    expect(rulesOf([withMember(`readonly FromJson = ${view}`)])).toContain("R3")
+    expect(rulesOf([withMember(`static readonly build = () => ${view}`)])).toContain("R3")
+  })
+
   it("a Context.Service named through $I.id with another name is R3", () => {
     expect(
       rulesOf([fileIn("A.ts")(`${composer}export class Svc extends Context.Service<Svc, {}>()($I.id("Other")) {}`)])
@@ -285,6 +293,13 @@ describe("what the law does hold (control cases)", () => {
         )
       ])
     ).toStrictEqual(["R1", "R5"])
+  })
+  it("recognises the schema utility export by origin after the name annotation", () => {
+    const named = 'S.String.pipe($I.annotate("Name", { description: "A name" }), attach(() => ({})))'
+    const from = (module: string) =>
+      fileIn("Name.ts")(`${composer}import { withStatics as attach } from "${module}"\nexport const Name = ${named}`)
+    expect(rulesOf([from("@beep/schema/SchemaUtils")])).toStrictEqual([])
+    expect(rulesOf([from("./unrelated.ts")])).toStrictEqual(["R7"])
   })
   it("a check after the composer's annotation, and .annotate($I.named(...)) on a schema, are R7", () => {
     expect(
@@ -454,4 +469,82 @@ it("prints a working annotation line with the existing description", () => {
   const replacement = 'export const Word = S.String.pipe($I.annotate("Word", {description:"word"}))'
   expect(A.map(read.findings, (hit) => hit.instead)).toEqual([replacement])
   expect(rulesOf([fileIn("A.ts")(composer + replacement)])).toEqual([])
+})
+
+describe("service key ownership", () => {
+  const domain = composer + 'import * as D from "@alchemy.run/domain"\n'
+  const actor =
+    'class CurrentActor extends D.RequestContext<CurrentActor>()($I.requestContext("Actor", "CurrentActor"), S.String) {}'
+  it("uses both segments for uniqueness and reserves the method for request keys", () => {
+    expect(rulesOf([fileIn("A.ts")(domain + actor)])).toEqual([])
+    const curried = Str.replace('("Actor", "CurrentActor")', '("CurrentActor")("Actor")')(actor)
+    expect(rulesOf([fileIn("A.ts")(domain + curried)])).toEqual([])
+    expect(rulesOf([fileIn("A.ts")(domain + actor), fileIn("B.ts")(domain + actor)])).toContain("R4")
+    expect(
+      rulesOf([fileIn("A.ts")(domain + actor), fileIn("B.ts")(domain + Str.replace('"Actor"', '"Other"')(actor))])
+    ).toEqual([])
+    expect(rulesOf([fileIn("A.ts")(composer + 'const X = $I.requestContext("Actor", "X")')])).toContain("R7")
+  })
+
+  it("rejects extra arguments at either step of a request key", () => {
+    for (const args of [
+      '("Actor", "CurrentActor", "Extra")',
+      '("CurrentActor", "Extra")("Actor")',
+      '("CurrentActor")("Actor", "Extra")'
+    ]) {
+      const malformed = Str.replace('("Actor", "CurrentActor")', args)(actor)
+      expect(rulesOf([fileIn("A.ts")(domain + malformed)])).toContain("R5")
+    }
+  })
+
+  it("checks both pinned segments even when the key is otherwise well formed", () => {
+    for (const name of ["@inventory/catalog-domain", "@inventory/usage-domain"]) {
+      const files = [identityFile, fileIn("A.ts")(domain + Str.replace('"Actor"', '"Other"')(actor))]
+      const read = readPackage({ package: { ...pkg, name }, files })
+      expect(A.map(read.findings, (hit) => hit.rule)).toContain("R5")
+    }
+  })
+
+  it("only permits the known adapters to pass through the original parameter", () => {
+    for (const { file, source, parameter } of [
+      {
+        file: "packages/foundation/capability/config-file/src/ConfigFile.schema.ts",
+        source: "const Service = () => (id: string) => Context.Service()(",
+        parameter: "id"
+      },
+      {
+        file: "packages/foundation/capability/mcp-kit/src/SanitizedSpan.ts",
+        source: "const toolHandlerKey = (toolId: string) => Context.Service(",
+        parameter: "toolId"
+      }
+    ]) {
+      const adapter = head + source + parameter + ")"
+      expect(rulesOf([{ file, source: adapter }])).not.toContain("R5")
+      expect(rulesOf([{ file, source: head + source + '"literal")' }])).toContain("R5")
+      expect(rulesOf([fileIn("Other.ts")(adapter)])).toContain("R5")
+    }
+  })
+
+  it("checks the bound API in direct, curried, imported and aliased calls", () => {
+    for (const source of [
+      'const Gate = Context.Service<Gate>("Gate")',
+      'const bag = { service: Context.Service<Gate>("Gate") }',
+      'class Holder { static Gate = Context.Service<Gate>()("Gate") }',
+      'const build = Context.Service<Gate>(); const Gate = build("Gate")',
+      'const Gate = Context["Service"]<Gate>()("Gate")',
+      'const Gate = Context.Service<Gate>()("Gate")',
+      'const { Service: make } = Context; const Gate = make<Gate>()("Gate")',
+      'import { Service as make } from "effect/Context"; class Gate extends make<Gate>()("Gate") {}',
+      'const make = Context.Reference; const Gate = make("Gate", {})',
+      'import * as M from "effect/http-api/HttpApiMiddleware"; class Gate extends M.Service<Gate>()("Gate", {}) {}',
+      'import * as M from "effect/rpc/RpcMiddleware"; const Gate = M.Service<Gate>()("Gate", {})',
+      'import { ConfigFile as C } from "@beep/config-file/ConfigFile"; class Gate extends C.Service<Gate>()("Gate") {}',
+      'import { Journal as J } from "@beep/jsonl/Journal"; class Gate extends J.Service<Gate>()("Gate", {}) {}',
+      'const Gate = D.RequestContext<Gate>()("@inventory/probe/User/Gate", S.String)',
+      'class Gate extends D.RequestContext<Gate>()($I.requestContext("Actor", "Other"), S.String) {}'
+    ])
+      expect(rulesOf([fileIn("A.ts")(domain + source)]), source).toContain("R5")
+    expect(rulesOf([fileIn("A.ts")(composer + 'const Gate = Context.Service<Gate>()($I.id("Gate"))')])).toEqual([])
+    expect(rulesOf([fileIn("A.ts")('import * as Other from "other"; const Gate = Other.Service("Gate")')])).toEqual([])
+  })
 })

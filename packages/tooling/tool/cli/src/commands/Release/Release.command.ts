@@ -1,7 +1,7 @@
 /**
  * `release cut <major|minor|patch>` cuts a release and tags it, and never pushes; `release verify-head <branch>
  * <commit>` is the production deploy's guard, and `release verify <tag>` asks the same of one tag by hand
- * (`docs/releasing.md`).
+ * (Releasing and deploying).
  *
  * @packageDocumentation
  */
@@ -16,15 +16,7 @@ import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
-import {
-  ReleaseCheck,
-  deployable,
-  release,
-  releaseSentence,
-  tagSentence,
-  verifyHead,
-  verifyTag
-} from "./Release.task.ts"
+import { ReleaseCheck, ReleaseFinding, TagFinding, deployable, release, verifyHead, verifyTag } from "./Release.task.ts"
 
 // literal-case: typed on the command line (`beep release cut <kind>`), the ReleaseKind words
 const kind = Argument.ChoiceWithValue("kind", [
@@ -37,9 +29,13 @@ const kind = Argument.ChoiceWithValue("kind", [
   )
 )
 
-/** `release cut <kind>`. */
+/**
+ * `release cut <kind>`.
+ *
+ * @category programs
+ */
 export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
-  Effect.flatMap(release(args.kind), emit(releaseSentence))
+  Effect.flatMap(release(args.kind), emit(ReleaseFinding.releaseSentence))
 ).pipe(
   Command.provide(ReleaseCheck.layer),
   Command.withShortDescription(
@@ -56,9 +52,13 @@ export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
 
 const tag = Argument.String("tag").pipe(Argument.withDescription("A release tag, v<major>.<minor>.<patch>"))
 
-/** `release verify <tag>`: whether one tag may deploy, asked by hand. */
+/**
+ * `release verify <tag>`: whether one tag may deploy, asked by hand.
+ *
+ * @category programs
+ */
 export const releaseVerifyCommand = Command.make("verify", { tag }, (args) =>
-  Effect.flatMap(verifyTag(args.tag), emit(tagSentence))
+  Effect.flatMap(verifyTag(args.tag), emit(TagFinding.tagSentence))
 ).pipe(
   Command.withDescription(
     "Whether a tag may deploy production: an annotated v<major>.<minor>.<patch> on origin/release/<major>.<minor>"
@@ -77,6 +77,8 @@ const output = Flag.String("output").pipe(
  * `release verify-head <branch> <commit>`: the deploy workflow's guard, run from main's copy of the code after CI
  * passed on a release branch. It says whether that commit carries a release tag that may deploy, and tells the
  * workflow which.
+ *
+ * @category programs
  */
 export const releaseVerifyHeadCommand = Command.make(
   "verify-head",
@@ -90,7 +92,7 @@ export const releaseVerifyHeadCommand = Command.make(
       const before = (yield* repo.exists(file)) ? yield* repo.text(file) : ""
       yield* repo.write(file, `${before}tag=${tag.value}\n`)
     }
-    return yield* emit(tagSentence)(findings)
+    return yield* emit(TagFinding.tagSentence)(findings)
   })
 ).pipe(
   Command.withDescription(
@@ -102,7 +104,11 @@ export const releaseVerifyHeadCommand = Command.make(
   })
 )
 
-/** The `release` group. */
+/**
+ * The `release` group.
+ *
+ * @category programs
+ */
 export const releaseCommand = Command.make("release").pipe(
   Command.withDescription("Releases: cut one, and check the tag a production deploy starts from"),
   example({ words: "--help", does: "Lists the release commands" }),

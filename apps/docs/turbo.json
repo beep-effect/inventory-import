@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["transit"],
+      "cache": false,
+      "env": ["DOCS_WORKERS_DEV_HOSTNAME"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/**",
+        "$TURBO_ROOT$/{apps,packages}/**/src/**",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/{apps,packages}/**/tsconfig.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
+      ]
+    },
+    "test:reference": {
+      "dependsOn": ["build"],
+      "inputs": ["test/Reference.hosted.test.ts", "vitest.reference.config.ts", "$TURBO_ROOT$/vitest.shared.ts"]
+    }
+  }
+}

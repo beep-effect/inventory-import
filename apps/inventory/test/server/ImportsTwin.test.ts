@@ -25,9 +25,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type { SchemaError } from "effect/Schema"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -39,11 +39,11 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -53,12 +53,12 @@ import type {
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -68,6 +68,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { CatalogMemoryRef, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -79,20 +80,23 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import type { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -103,7 +107,10 @@ import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { pastImportsOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
+import { previews, requests } from "./supported/page.ts"
+import failures from "./supported/refusals.json"
 
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
@@ -122,17 +129,19 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
-        | HttpClientError,
+        | HttpClientError
+        | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items">
+        TestApiNeeds<"imports"> | ImportStore | ItemStore | CatalogMemoryRef
       > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
         const staged = yield* upload({ client, table })
         expect(staged.progress).toEqual({
@@ -172,50 +181,51 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const ordinary = yield* client.imports.get({ params, query: { row: [] }, responseMode: "response-only" })
         const ordinaryBody = yield* ordinary.json
         expect(ordinaryBody).not.toHaveProperty("rowDetails")
-        const saved = yield* client.imports.decide({
+        // The person's own decisions are saved before the confirm, as a confirm carrying decisions of its own is
+        // refused. The catalog's model records no upload of this app, so they land in the twins as a saved decision
+        // leaves them.
+        const memory = yield* CatalogMemoryRef
+        yield* decisionLanded({
+          memory,
+          id: staged.id,
+          row: "row-55",
+          decision: RowDecision.fromFlags({ accepted: ["unitCost"] }),
+          author: marcus
+        })
+        yield* decisionLanded({
+          memory,
+          id: staged.id,
+          row: "row-18",
+          decision: RowDecision.fromFlags({ reverted: ["uom"] }),
+          author: marcus
+        })
+        const decided = yield* client.imports.get({ params, query: { row: [] } })
+        const confirmed = yield* client.imports.commit({
           params,
-          payload: SaveRequest.make({
-            over: {},
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-              "row-18": decisionFromFlags({ reverted: ["uom"] })
-            },
+          payload: ConfirmRequest.make({
+            ...pressed(decided),
+            revision: decided.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
-        const confirmed = yield* client.imports.commit({
-          params,
-          payload: ConfirmRequest.make({ ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] })
-        })
-        const refused = yield* client.imports.decide({
-          params,
-          payload: SaveRequest.make({ over: {}, madeOn: {}, set: {}, clear: [] }),
-          responseMode: "response-only"
-        })
-        expect(refused.status).toBe(409)
-        const refusal = yield* refused.json
-        expect(refusal).toHaveProperty("_tag", "AlreadyImported")
-        expect(refusal).toHaveProperty(
-          "detail",
-          ReviewFailure.cases.AlreadyImported.make({ fileName: "items_messy.csv" })
-        )
-        expect(refusal).not.toHaveProperty("reason")
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
         const result = resultOption.value
         expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
         expect(result.fixed).toEqual({ rows: 16, cells: 19 })
         const row18 = A.findFirst(result.rows, (row) => row.rowNumber === 18)
-        expect(O.map(row18, (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))).toEqual(
+        expect(O.map(row18, (row) => (RowOutcome.guards.NotImported(row) ? [row.decidedBy, row.reason] : row))).toEqual(
           O.some([
             { kind: "Nobody" },
             OutcomeReason.cases.RowReasons.make({
-              reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })]
+              reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })],
+              unsettled: O.some("Decision")
             })
           ])
         )
-        const stored = yield* client.items.list()
+        const stored = yield* storedItems(marcus.organizationId)
         expect(stored.length).toBe(155)
         const crateOption = A.findFirst(stored, (item) => item.sku === "XRR-0266")
         assertTrue(O.isSome(crateOption), "expected crate to be present")
@@ -227,22 +237,26 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
           { kind: "Discontinued", on: DateTime.makeUnsafe("2025-02-26") },
           "3.87"
         ])
-        const past = yield* client.imports.past()
-        expect(A.map(past.imports, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
-        const facets = yield* client.items.facets()
+        const past = yield* pastImportsOf(marcus.organizationId)
+        expect(A.map(past, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
+        // The Items table's questions, on the twin of D1's store.
+        const items = yield* ItemStore
+        const prairie = marcus.organizationId
+        const facets = yield* items.facets(prairie)
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
-        const page = yield* client.items.page({
-          query: ItemQueryParams.make({
+        const page = yield* items.page(
+          ItemQuery.make({
             page: 1,
             perPage: 10,
-            sort: [ItemSort.make({ id: "unitCost", desc: true })],
+            sorting: [ItemSort.make({ id: "unitCost", desc: true })],
             filters: [
               ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
             ],
             joinOperator: "and",
             search: "oak"
-          })
-        })
+          }),
+          prairie
+        )
         expect(page.total).toBeGreaterThan(0)
         expect(A.every(page.data, (item) => item.category === "FinishedGoods" && Str.includes("Oak")(item.name))).toBe(
           true
@@ -265,7 +279,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) })
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
-        const left = yield* client.items.list()
+        const left = yield* storedItems(marcus.organizationId)
         expect([back.status, left.length]).toEqual(["TakenBack", 1])
       })
     )
@@ -296,7 +310,6 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
 )
 
 const organizationId = marcus.organizationId
-const itemText = S.fromJsonString(ItemFields)
 const firstImport = ImportId.make("00000000-0000-4000-8000-000000000025")
 const firstConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000026")
 const secondImport = ImportId.make("00000000-0000-4000-8000-000000000027")
@@ -332,14 +345,15 @@ const storedItemsOf = Effect.fnUntraced(function* (
   return yield* Effect.forEach(
     rows,
     (row, at) =>
-      Effect.map(S.decodeEffect(itemText)(row.fields), (fields) =>
-        StoredItem.make({
-          ...fields,
-          id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
-          createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
-          createdBy: marcus.name,
-          revision: 1
-        })
+      Effect.map(ItemFields.FromJson.decodeEffect(row.fields), (fields) =>
+        StoredItem.make(
+          Struct.assign(fields, {
+            id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
+            createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+            createdBy: marcus.name,
+            revision: 1
+          })
+        )
       ),
     { concurrency: 1 }
   )
@@ -354,10 +368,12 @@ it.effect(
     const verdictOf: SessionLookupShape["verdictOf"] = () =>
       Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedSome(marcus)
-    const directory = Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow }))
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    const directory = Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf }))
     const services = yield* Layer.build(
       Catalog.layer(CatalogHandlers).pipe(
         Layer.provide(memory.layer),
+        Layer.provide(suggestionPassTwins),
         Layer.provideMerge(
           Layer.mergeAll(
             Layer.succeedContext(drafts),
@@ -374,6 +390,25 @@ it.effect(
     const over = Context.add(services, Session, session)
     const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(over))
     const member = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(over))
+    for (const refusal of [
+      NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }),
+      StorageUnavailable.make({ during: "Read" })
+    ]) {
+      const refused = yield* CatalogMemberApi.clientInProcess.pipe(
+        Effect.provideContext(
+          Context.add(
+            services,
+            Session,
+            Session.of(() => Effect.fail(refusal))
+          )
+        )
+      )
+      const answer = yield* refused.ItemsPage(ItemQuery.make(requests.initial.input)).pipe(Effect.flip, Effect.orDie)
+      for (const preview of previews) {
+        const label = `CatalogMemberApi ItemsPage old caller -> candidate server ${preview.revision} ${refusal._tag}`
+        expect(answer, label).toMatchObject(NotSignedIn.is(refusal) ? failures.signedOut : failures.unavailable)
+      }
+    }
     /** What the screen opens an import with: `ImportReview`'s answer. */
     type Opened = Effect.Success<ReturnType<typeof member.ImportReview>>
     const imports = Context.get(services, Import)
@@ -387,7 +422,10 @@ it.effect(
             ImportState.guards.Open(state) || ImportState.guards.Imported(state) ? state.changes : 0
           )
         )
-    const storedRows = Effect.map(Ref.get(itemRows), (state) => state.rows.pipe(HashMap.values, A.fromIterable))
+    const storedRows = itemRows.pipe(
+      Ref.get,
+      Effect.map((state) => state.rows.pipe(HashMap.values, A.fromIterable))
+    )
 
     /** Stages the file as `importId`, its review compared against `storedItems`, and opens it as the screen does. */
     const opened = Effect.fnUntraced(function* (input: {
@@ -395,10 +433,11 @@ it.effect(
       readonly storedItems: ReadonlyArray<StoredItem>
     }): Effect.fn.Return<Opened> {
       const compared = { table, storedItems: A.map(input.storedItems, fieldsOf), createdIds: [], suggestions: [] }
-      yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
-        ...state,
-        compared: HashMap.set(state.compared, input.importId, compared)
-      }))
+      yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) =>
+        Struct.assign(state, {
+          compared: HashMap.set(state.compared, input.importId, compared)
+        })
+      )
       const initial = review({
         formatters: englishReviewFormatters,
         ...compared,
@@ -406,7 +445,8 @@ it.effect(
         choices: [],
         decisions: {}
       })
-      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
+      yield* server.BeginUpload({ uploadId: input.importId, rows: table.rows.length, pieces: 1 }).pipe(Effect.orDie)
       const staged = yield* server
         .StageImport({ importId: input.importId, fileName: table.fileName, rows: table.rows.length, columns })
         .pipe(Effect.orDie)
@@ -432,7 +472,7 @@ it.effect(
         suggestions: [],
         itemsOf: itemsOfRow,
         choices: input.read.choices,
-        decisions: R.fromEntries(A.map(input.read.decisions, (row) => [row.row, row.decision] as const))
+        decisions: R.fromIterableWith(input.read.decisions, (row) => [row.row, row.decision])
       })
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: input.storedItems })).pipe(
         Effect.orDie
@@ -445,6 +485,8 @@ it.effect(
         shown,
         readLastChange: changesOf(input.importId),
         readStoredItems: Effect.succeed(input.storedItems),
+        // The twin's items are all of imports the model does not hold.
+        readWriting: () => Effect.succeed(false),
         readAuthor: () => Effect.succeedSome(marcus.name)
       }).pipe(Effect.provideContext(services), Effect.orDie)
       const receipt = yield* server.ConfirmImport(prepared, { commandId: input.commandId }).pipe(Effect.orDie)
@@ -454,7 +496,7 @@ it.effect(
       const first = yield* imports
         .send(prepared, { commandId: input.commandId })
         .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
-      const said = yield* A.findFirst(first.events, S.is(ImportConfirmed.Event)).pipe(Effect.fromOption, Effect.orDie)
+      const said = yield* A.findFirst(first.events, ImportConfirmed.Event.is).pipe(Effect.fromOption, Effect.orDie)
       const result = yield* member
         .ImportResultCounts({ importId: input.importId }, { atLeast: receipt.commits })
         .pipe(Effect.orDie)
@@ -487,9 +529,9 @@ it.effect(
           notice: ""
         })
         .pipe(Effect.orDie)
-    const accepted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
+    const accepted = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
     yield* decide({ row: "row-55", step: "accept-55", flags: accepted, label: "Accept row 55 cost" })
-    const reverted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ reverted: ["uom"] })).pipe(Effect.orDie)
+    const reverted = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ reverted: ["uom"] })).pipe(Effect.orDie)
     const decided = yield* decide({ row: "row-18", step: "revert-18", flags: reverted, label: "Revert row 18 unit" })
     yield* memory.control.drain
     const read = yield* member.ImportReview({ importId: firstImport }, { atLeast: decided.commits }).pipe(Effect.orDie)
@@ -533,7 +575,7 @@ it.effect(
     const recorded = yield* imports
       .send(pressed, { commandId: "take-back-25" })
       .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
-    const taken = yield* A.findFirst(recorded.events, S.is(ImportTakenBack.Event)).pipe(Effect.fromOption, Effect.orDie)
+    const taken = yield* A.findFirst(recorded.events, ImportTakenBack.Event.is).pipe(Effect.fromOption, Effect.orDie)
     expect([taken.removed, taken.kept, taken.restored, taken.keptReplaced]).toEqual([155, 0, 0, 0])
     const walked = yield* imports.get(Import.ref(firstImport))
     expect(walked).toMatchObject({ status: "TakenBack", removed: 155, kept: 0 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3c8b4bad2de6534d1834eb037daed4d79a2c5b1abb1c5db5ff089f0c630a9a02",
+  "review_key": "similar-code:review:v1:089558034a44e9bc964f8e5f590e769ee63180d62c3b82af97c4ed014d1a6534",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "taxClassificationLevelOp queries tax classifications at one level, the level in the query string. queryNoArgOp runs a fixed query operation with no parameters at all. Both return one page from invokeQuery; the request differs."
+}

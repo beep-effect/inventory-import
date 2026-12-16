@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e04d90d77e1a98cfcafe377e71945b837273c28f0f78a5a6623bb21a7ae2226",
+  "review_key": "similar-code:review:v1:31b905bbe4c054b5a57d13a0e0d0e4fc4fc3352f821f6110e74f9311c9229ebc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Tooltip (tooltip.tsx) renders `tooltip` as <TooltipPrimitive.Root>; HoverCard (hover-card.tsx) renders `hover-card` as <HoverCardPrimitive.Root>. The same Root wrapper over two different primitives (TooltipPrimitive.Root, HoverCardPrimitive.Root), kept as shadcn ships them."
+}

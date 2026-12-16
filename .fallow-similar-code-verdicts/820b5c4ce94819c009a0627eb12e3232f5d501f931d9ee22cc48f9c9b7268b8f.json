@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:820b5c4ce94819c009a0627eb12e3232f5d501f931d9ee22cc48f9c9b7268b8f",
+  "review_key": "similar-code:review:v1:7eaab82d3cd5c8cd87c5615f7ba975c5349c39eb8ee49ebe809cfe23c1cc8bbf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loopLawsCode memberNames gives the owner and name of a non-computed member. ontologyTermsCode calledName gives the name a callee is called by, an identifier or a member's property. Owner and name against one name."
+}

@@ -5,6 +5,8 @@
  * state and tool results. A session belongs to an enrolled repository when the working directory its own lines record
  * is a clone of it or a folder under one; a session whose lines record none is left out and counted.
  *
+ * **Details**
+ *
  * Each project folder is two sources: its `.jsonl` files, appended to and captured by byte offset, and its other
  * files, rewritten whole. The one thing not to break: no session is read past its first lines unless the working
  * directory they record is under an enrolled clone.
@@ -24,11 +26,13 @@ import * as Str from "effect/String"
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import type { Enrollment } from "@beep/agent-record-model/Evidence"
-import { AppendOnly, CaptureMethod, Cursor, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
+import { AppendOnly, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
+import { FileType } from "@beep/schema/FileType"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { readLines } from "./CaptureFile.task.ts"
+import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
 /** How far into a transcript the reader looks for the working directory before it counts the session unjudged. */
@@ -38,26 +42,29 @@ const cwdWindow = 1024 * 1024
  * The name Claude Code gives the folder of a working directory: every character but a letter or a digit written as a
  * hyphen.
  *
- * @category combinators
+ * @category converting
  */
 export const projectFolder = (directory: string): string => Str.replace(/[^A-Za-z0-9]/g, "-")(directory)
 
 /** A line that records the working directory; every other key is read past. */
-const CwdLine = S.fromJsonString(S.Struct({ cwd: S.NonEmptyString }))
-const readCwd = S.decodeUnknownOption(CwdLine)
+const CwdLine = S.fromJsonString(S.Struct({ cwd: S.NonEmptyString })).pipe(
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /**
  * The working directory a transcript's first lines record, if one does within the window read.
  *
- * @category combinators
+ * @category getters
  */
 export const recordedCwd = (text: string): O.Option<string> =>
-  A.findFirst(Str.split(text, "\n"), (line) => O.map(readCwd(line), (decoded) => decoded.cwd))
+  A.findFirst(Str.split(text, "\n"), (line) => O.map(CwdLine.decodeUnknownOption(line), (decoded) => decoded.cwd))
 
 /**
  * Whether a working directory is a clone or a folder under one.
  *
- * @category combinators
+ * @category predicates
  */
 export const isUnder =
   (clones: ReadonlyArray<string>) =>
@@ -86,14 +93,6 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
-  const unreadable =
-    (file: string) =>
-    (error: { readonly message: string }): SourceUnreadable =>
-      SourceUnreadable.make({
-        file,
-        reason: Str.isNonEmpty(error.message) ? error.message : "the platform said nothing"
-      })
-
   const clonesOf = (repository: RepositoryName): ReadonlyArray<string> =>
     pipe(
       A.findFirst(options.enrollment.repositories, (enrolled) => enrolled.repository === repository),
@@ -106,7 +105,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     enrollment: Enrollment
   ): Effect.fn.Return<ReadonlyArray<Source>, SourceUnreadable> {
     const folders = (yield* exists(options.projects))
-      ? yield* fs.readDirectory(options.projects).pipe(Effect.mapError(unreadable(options.projects)))
+      ? yield* fs.readDirectory(options.projects).pipe(Effect.mapError(SourceUnreadable.fromError(options.projects)))
       : A.empty<string>()
     return A.flatMap(enrollment.repositories, (repository) => {
       const clones = clonesOf(repository)
@@ -125,9 +124,11 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   const cwdOf = Effect.fn("ClaudeCodeReader.cwdOf")(function* (
     file: string
   ): Effect.fn.Return<O.Option<string>, SourceUnreadable> {
-    const head = yield* Effect.scoped(
-      Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(cwdWindow, { position: BigInt(0) }))
-    ).pipe(Effect.mapError(unreadable(file)))
+    const head = yield* fs.open(file).pipe(
+      Effect.flatMap((handle) => handle.readAlloc(cwdWindow, { position: BigInt(0) })),
+      Effect.scoped,
+      Effect.mapError(SourceUnreadable.fromError(file))
+    )
     return O.flatMap(head, (bytes) => recordedCwd(new TextDecoder().decode(bytes)))
   })
 
@@ -139,14 +140,16 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     const { root, session } = where
     const folder = path.join(root, session)
     if (!(yield* exists(folder))) return A.empty<string>()
-    const entries = yield* fs.readDirectory(folder, { recursive: true }).pipe(Effect.mapError(unreadable(folder)))
+    const entries = yield* fs
+      .readDirectory(folder, { recursive: true })
+      .pipe(Effect.mapError(SourceUnreadable.fromError(folder)))
     const files = yield* Effect.filter(
       entries,
       (entry) =>
         fs.stat(path.join(folder, entry)).pipe(
           Effect.mapBoth({
-            onFailure: unreadable(path.join(folder, entry)),
-            onSuccess: (info) => info.type === "File"
+            onFailure: SourceUnreadable.fromError(path.join(folder, entry)),
+            onSuccess: (info) => FileType.is.File(info.type)
           })
         ),
       { concurrency: 1 }
@@ -158,7 +161,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     source: Source
   ): Effect.fn.Return<SourceFiles, SourceUnreadable> {
     const clones = clonesOf(source.repository)
-    const entries = yield* fs.readDirectory(source.root).pipe(Effect.mapError(unreadable(source.root)))
+    const entries = yield* fs.readDirectory(source.root).pipe(Effect.mapError(SourceUnreadable.fromError(source.root)))
     const transcripts = A.sort(A.filter(entries, isTranscript), Str.Order)
     const judged = yield* Effect.forEach(
       transcripts,
@@ -187,13 +190,10 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   ): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
     const file = path.join(request.source.root, request.file)
     if (CaptureMethod.guards.AppendOnly(request.source.capture)) {
-      const from = O.match(O.filter(request.after, Cursor.guards.Bytes), {
-        onNone: () => 0,
-        onSome: (cursor) => cursor.to
-      })
+      const from = bytesCaptured(request.after)
       return yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
-    const bytes = yield* fs.readFile(file).pipe(Effect.mapError(unreadable(file)))
+    const bytes = yield* fs.readFile(file).pipe(Effect.mapError(SourceUnreadable.fromError(file)))
     return O.some(Chunk.make({ cursor: WholeFile.make({}), bytes }))
   })
 

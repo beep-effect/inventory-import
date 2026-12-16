@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9303d5d1f8c3830c0feedf420226e4ae388bbc52a879233d24c02ad4b25a2310",
+  "review_key": "similar-code:review:v1:073a2b6d75eac5623353ba7550409ff06d276bafb82a6ed8547034ee67571a22",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

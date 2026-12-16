@@ -2,5 +2,5 @@
   // The app's lint: the shared rules for code with screens (../../.oxlintrc.web.jsonc), and the atoms rule (goals/atoms).
   "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
   "extends": ["../../.oxlintrc.web.jsonc", "../../.oxlintrc.atoms.jsonc"],
-  "ignorePatterns": ["dist/**", ".agents/**", ".claude/**", ".codex/**"]
+  "ignorePatterns": ["dist/**", ".cloudflare/**", ".agents/**", ".claude/**", ".codex/**"]
 }

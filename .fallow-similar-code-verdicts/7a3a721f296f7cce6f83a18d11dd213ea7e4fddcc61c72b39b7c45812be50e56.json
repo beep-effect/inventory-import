@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a3a721f296f7cce6f83a18d11dd213ea7e4fddcc61c72b39b7c45812be50e56",
+  "review_key": "similar-code:review:v1:f2f5a47a0fa9ef9316f8a5580f761aace73ce37f54aeec78b55f417da5cef770",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode memberCallees returns a call's non-computed member callee, while internalsCode valuesGiven collects the root value names referenced through calls, arguments, objects, arrays and spreads."
+}

@@ -23,6 +23,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -32,6 +33,7 @@ import * as English from "@beep/locale/English"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
@@ -268,8 +270,8 @@ const cases: ReadonlyArray<Case> = [
     },
     holds: (held) => {
       const outcomes = held.prairie.outcomes
-      expect(A.filter(outcomes, (row) => row.outcome === "TakenBack").length).toBe(154)
-      expect(A.filter(outcomes, (row) => row.outcome === "Created").length).toBe(1)
+      expect(A.filter(outcomes, (row) => OutcomeKind.is.TakenBack(row.outcome)).length).toBe(154)
+      expect(A.filter(outcomes, (row) => OutcomeKind.is.Created(row.outcome)).length).toBe(1)
       expect(A.map(held.prairie.batches, (batch) => O.flatMap(batch.takeBack, (back) => back.counts))).toEqual([
         O.some(TakeBackCounts.make({ removed: 154, restored: 0, kept: 1 }))
       ])
@@ -303,7 +305,7 @@ const cases: ReadonlyArray<Case> = [
       ]
     },
     holds: (held) => {
-      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "Created").length).toBe(155)
+      expect(A.filter(held.prairie.outcomes, (row) => OutcomeKind.is.Created(row.outcome)).length).toBe(155)
       // The first confirm is taken back, the second stands.
       expect(
         A.sort(
@@ -334,8 +336,8 @@ const cases: ReadonlyArray<Case> = [
       ]
     },
     holds: (held) => {
-      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "Created").length).toBe(155)
-      expect(A.filter(held.northline.outcomes, (row) => row.outcome === "TakenBack").length).toBe(155)
+      expect(A.filter(held.prairie.outcomes, (row) => OutcomeKind.is.Created(row.outcome)).length).toBe(155)
+      expect(A.filter(held.northline.outcomes, (row) => OutcomeKind.is.TakenBack(row.outcome)).length).toBe(155)
       expect(A.map(held.prairie.batches, (batch) => batch.takeBack)).toEqual([O.none()])
     }
   }
@@ -348,6 +350,7 @@ class StoredBatch extends S.Opaque<StoredBatch, { readonly brand: unique symbol 
     organizationId: S.String,
     confirmedById: S.String,
     confirmedByName: S.String,
+    confirmedOperator: S.OptionFromNullOr(S.String),
     confirmedAt: S.DateTimeUtcFromString,
     created: S.OptionFromNullOr(S.Int),
     updated: S.OptionFromNullOr(S.Int),
@@ -357,6 +360,7 @@ class StoredBatch extends S.Opaque<StoredBatch, { readonly brand: unique symbol 
     takeBackChange: S.OptionFromNullOr(S.Int),
     takenBackById: S.OptionFromNullOr(S.String),
     takenBackByName: S.OptionFromNullOr(S.String),
+    takenBackOperator: S.OptionFromNullOr(S.String),
     takenBackAt: S.OptionFromNullOr(S.DateTimeUtcFromString),
     removed: S.OptionFromNullOr(S.Int),
     restored: S.OptionFromNullOr(S.Int),
@@ -383,6 +387,8 @@ class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>
     organizationId: S.String,
     by: S.String,
     byName: S.String,
+    operator: S.OptionFromNullOr(S.String),
+    press: S.String,
     fact: S.Union([ActivityFact.cases.Imported, ActivityFact.cases.TookBack]).pipe(
       S.fromJsonString,
       S.OptionFromNullOr
@@ -408,6 +414,7 @@ const batchOf = (row: StoredBatch): ImportBatch =>
     organizationId: row.organizationId,
     confirmedBy: row.confirmedById,
     confirmedByName: row.confirmedByName,
+    confirmedOperator: row.confirmedOperator,
     confirmedAt: row.confirmedAt,
     counts: O.map(
       O.all({ created: row.created, updated: row.updated, already: row.already, notImported: row.notImported }),
@@ -424,6 +431,7 @@ const batchOf = (row: StoredBatch): ImportBatch =>
       (back) =>
         BatchTakeBack.make({
           ...back,
+          operator: row.takenBackOperator,
           counts: O.map(O.all({ removed: row.removed, restored: row.restored, kept: row.kept }), TakeBackCounts.make)
         })
     )
@@ -470,8 +478,9 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
   const stored = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: StoredLine,
-    execute: () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, action, detail, fact,
-        createdAt AS at
+    execute:
+      () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, operator, pressId AS press, action,
+        detail, fact, createdAt AS at
       FROM importLineRow WHERE organizationId = ${organizationId} AND id IN ${sql.in(lines)}`
   })(undefined)
   const marks = yield* SqlSchema.findAll({
@@ -488,7 +497,7 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
       byOutcome
     ),
     changes: A.sort(
-      A.map(changes, (row) => BatchChange.make({ ...row })),
+      A.map(changes, (row) => BatchChange.make(Struct.assign(row, {}))),
       byChange
     ),
     lines: A.sort(
@@ -497,7 +506,7 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
           onNone: () => ({ action: line.action, detail: line.detail }),
           onSome: (value) => ({ action: activityActionCode(value), detail: sayActivity(English.words)(value).detail })
         })
-        assertTrue(S.is(BatchAction)(words.action), "expected a persisted confirm or take-back")
+        assertTrue(BatchAction.is(words.action), "expected a persisted confirm or take-back")
         return BatchLine.make({
           ...line,
           fact,
@@ -542,7 +551,10 @@ const heldInMemory = (of: {
     ),
     outcomes: A.sort(
       A.flatMap(
-        A.filter(HashMap.toEntries(state.outcomes), ([importId]) => ours(importId)),
+        state.outcomes.pipe(
+          HashMap.toEntries,
+          A.filter(([importId]) => ours(importId))
+        ),
         ([, rows]): ReadonlyArray<BatchOutcome> => rows
       ),
       byOutcome
@@ -555,14 +567,11 @@ const heldInMemory = (of: {
       A.filter(state.lines, (line) => line.organizationId === organizationId),
       byLine
     ),
-    marks: A.sort(
-      A.map(
-        A.filter(A.fromIterable(state.marks), (mark) =>
-          A.some(imports, (importId) => mark.stream === `Import/${importId}`)
-        ),
-        (mark) => `${mark.stream}:${mark.seq}`
-      ),
-      Order.String
+    marks: state.marks.pipe(
+      A.fromIterable,
+      A.filter((mark) => A.some(imports, (importId) => mark.stream === `Import/${importId}`)),
+      A.map((mark) => `${mark.stream}:${mark.seq}`),
+      A.sort(Order.String)
     )
   }
 }

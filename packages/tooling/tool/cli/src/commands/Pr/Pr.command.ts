@@ -1,6 +1,6 @@
 /**
  * `pr open`, `pr body <n>` and `pr footer`: pull requests opened and kept with a provenance footer naming the session
- * that owns them (DECISIONS, 2026-11-29, "pull request provenance"). Nothing here pushes.
+ * that owns them, so a reader can tell which session to ask about one. Nothing here pushes.
  *
  * @packageDocumentation
  */
@@ -8,11 +8,15 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
+import { ProcessTable } from "../Check/ProcessTable.service.ts"
+import { PrePushLeases } from "../Ci/PrePushLeases.service.ts"
+import { mergeFence } from "../Orchestrator/MergeFence.task.ts"
 import { openerClaims } from "./OpenerClaims.task.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 import { mergeThroughGate } from "./PrMerge.task.ts"
@@ -27,7 +31,11 @@ const base = Flag.String("base").pipe(
   Flag.withDefault("main")
 )
 
-/** `pr open`. */
+/**
+ * `pr open`.
+ *
+ * @category programs
+ */
 export const prOpenCommand = Command.make(
   "open",
   {
@@ -41,6 +49,10 @@ export const prOpenCommand = Command.make(
     ),
     base,
     draft: Flag.Boolean("draft").pipe(Flag.withDescription("Open it as a draft"), Flag.withDefault(false)),
+    agentLoop: Flag.Boolean("agent-loop").pipe(
+      Flag.withDescription("Apply the agent-loop label to a new proposal opened by agents loop-proposal"),
+      Flag.withDefault(false)
+    ),
     sweep: Flag.Boolean("sweep").pipe(
       Flag.withDescription(
         "A sweep: labelled `sweep`, and refused while another sweep is open (docs/standards/sweeps.md)"
@@ -61,6 +73,7 @@ export const prOpenCommand = Command.make(
         bodyFile: args.bodyFile,
         base: args.base,
         draft: args.draft,
+        agentLoop: args.agentLoop,
         sweep: args.sweep,
         revert: args.revert
       })
@@ -81,7 +94,11 @@ export const prOpenCommand = Command.make(
   ])
 )
 
-/** `pr body <n>`. */
+/**
+ * `pr body <n>`.
+ *
+ * @category programs
+ */
 export const prBodyCommand = Command.make(
   "body",
   {
@@ -108,7 +125,11 @@ export const prBodyCommand = Command.make(
   })
 )
 
-/** `pr footer`. */
+/**
+ * `pr footer`.
+ *
+ * @category programs
+ */
 export const prFooterCommand = Command.make(
   "footer",
   {
@@ -132,8 +153,13 @@ export const prFooterCommand = Command.make(
 
 /** The `pr` group. */
 /**
- * `pr merge <n>`: merges through the gate, never `--auto` (explorations/ideal-architecture/decisions/
- * 2026-11-30-pull-requests-merge-through-a-check-at-merge.md).
+ * `pr merge <n>`: merges through the gate, never `--auto`.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-pull-requests-merge-through-a-check-at-merge
+ *
+ * @category programs
  */
 export const prMergeCommand = Command.make(
   "merge",
@@ -143,9 +169,7 @@ export const prMergeCommand = Command.make(
       Argument.withDescription("The pull request's number")
     ),
     wait: Flag.Boolean("wait").pipe(
-      Flag.withDescription(
-        "While the pull request's run is still running, wait for it, and while GitHub turns the request down because the pull request is not ready for the merge queue yet, ask again a minute later, instead of stopping"
-      ),
+      Flag.withDescription("While the pull request's run is still running, wait for it instead of stopping"),
       Flag.withDefault(false)
     ),
     head: Flag.String("head").pipe(
@@ -154,13 +178,16 @@ export const prMergeCommand = Command.make(
     )
   },
   (args) =>
-    mergeThroughGate({ number: args.number, wait: args.wait, head: args.head }).pipe(Effect.flatMap(Console.log))
+    mergeFence(args.number).pipe(
+      Effect.andThen(mergeThroughGate({ number: args.number, wait: args.wait, head: args.head })),
+      Effect.flatMap(Console.log)
+    )
 ).pipe(
   Command.withShortDescription(
-    "Submit a checked pull request for merge with --match-head-commit and report the result GitHub confirms"
+    "Submit a checked pull request to main's merge queue, or merge it where there is none, at its checked head, and report the result GitHub confirms"
   ),
   Command.withDescription(
-    "Submit pull request `<n>` to merge into `main` through the gate (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step \"The main this run tested, <sha>\", `bun run beep ci tested-main`), it submits the request. When the run tested an older `main`, or names none, and `main` has a merge queue (the pull request's `isMergeQueueEnabled`, which `gh pr merge` also acts on), it submits the request with no check here: the queue runs CI on the head merged with the current `main` before it lands (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-merge-queue-checks-the-merge-not-the-workstation.md). Where `main` has no merge queue, it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, it submits the request. The request is `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`; when GitHub turns it down only because the pull request is not ready for the merge queue yet, most often because a check of it has not reported (gh falls back to auto-merge, which the repository does not allow), the gate says so and stops, or with `--wait` asks again a minute later, five times at most. It then reads GitHub's result and prints the confirmed merge commit or says the pull request is still open. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line"
+    "Submit pull request `<n>` to merge into `main` through the gate (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI and its last finished nightly run of everything (`schedule`, or `workflow_dispatch` when the night was asked for again; a cancelled run passed over) and refuses while a job of either is red, unless the pull request's body names that job on a line `Mends main: <job>`: a red night is main red; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step \"The main this run tested, <sha>\", `bun run beep ci tested-main`), it submits the request. When the run tested an older `main`, or names none, and `main` has a merge queue (the pull request's `isMergeQueueEnabled`), it submits the request with no check here: the queue runs CI on the head merged with the current `main` before it lands (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-merge-queue-checks-the-merge-not-the-workstation.md). Where `main` has no merge queue, it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --stage reached --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, it submits the request. Where `main` has a merge queue, the request is GitHub's `enqueuePullRequest` (`gh api graphql`) with the head as `expectedHeadOid`, and the queue's own settings decide how it lands; it first reads where the pull request stands (`mergeQueueEntry`), says its place when it is in the queue already and asks nothing, refuses naming both heads when it was pushed since, and otherwise prints its place in the queue, or GitHub's words when GitHub refuses it (read again after a refusal, a push or a queueing since is said as such). Where `main` has none, the request is `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`, and it prints the confirmed merge commit or says the pull request is still open. Before any of it, only the session that owns the pull request (its provenance footer names it among the sessions that opened or pushed it) or the session that holds the current generation of the orchestrator role (`bun run beep orchestrator who`) goes on; any other session is refused, naming the pull request's owners and the role's holder, and so is one that owns nothing when the role's record cannot be read. A pull request opened with `gh` has no footer and so no owner: the session that opened or pushed it runs `bun run beep pr open` on its branch, which stamps it into the footer, and merges again. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line"
   ),
   example({
     words: '812 --wait --head "$(git rev-parse HEAD)"',
@@ -198,6 +225,7 @@ const prReadyCommand = Command.make(
   },
   ({ number }) => readyAfterPreflight(number).pipe(Effect.flatMap(Console.log))
 ).pipe(
+  Command.provide(PrePushLeases.layer.pipe(Layer.provide(ProcessTable.layer))),
   Command.withShortDescription("Mark a draft ready after a green preflight of its head and freshly fetched main"),
   Command.withDescription(
     "Checks the draft's exact head merged with freshly fetched main. After a green result, verifies the draft still has that head and marks it ready."
@@ -222,7 +250,11 @@ const openerClaimsCommand = Command.make(
   })
 )
 
-/** The pull request commands. */
+/**
+ * The pull request commands.
+ *
+ * @category programs
+ */
 export const prCommand = Command.make("pr").pipe(
   Command.withDescription("Pull requests with a provenance footer naming the session that owns them"),
   example({ words: "--help", does: "Lists the pull request commands" }),

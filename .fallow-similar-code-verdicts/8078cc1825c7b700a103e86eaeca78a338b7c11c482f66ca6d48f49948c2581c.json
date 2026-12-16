@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8078cc1825c7b700a103e86eaeca78a338b7c11c482f66ca6d48f49948c2581c",
+  "review_key": "similar-code:review:v1:cae3781fc85ea7a4558d2488172820f1824c1a687ad60024c55f341117a680f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\"; SidebarHeader (sidebar.tsx) renders `sidebar-header` as <div> with \"flex flex-col gap-2 p-2\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

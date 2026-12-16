@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4fb57ca682e7f1bd0b2d198d92b7292235155e51016e5649d1065b6974b13a5a",
+  "review_key": "similar-code:review:v1:8c1a6addbcdf7d3bea90ff8e23ce52052db841ac38b46d69e869bcce22f8936a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authColumns invitationFields and teamFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+}

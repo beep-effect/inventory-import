@@ -14,15 +14,16 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type { PlatformError } from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { corpusCheck, corpusSentence } from "../src/commands/Docs/Corpus.check.ts"
+import { CorpusFinding, corpusCheck } from "../src/commands/Docs/Corpus.check.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { docsGraph, graphSentence } from "../src/commands/Docs/Graph.task.ts"
+import { GraphFinding, docsGraph } from "../src/commands/Docs/Graph.task.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -43,7 +44,7 @@ const checked = (input: {
       yield* onMain()
       yield* input.then
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(corpusCheck(), render(corpusSentence)), corpus)
+      return yield* corpusCheck().pipe(Effect.map(render(CorpusFinding.corpusSentence)), Effect.provideContext(corpus))
     })
   )
 
@@ -111,7 +112,7 @@ describe("docs check, the corpus", () => {
     "refuses a block that is one value, a list or empty, each at the line its value is on",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | PlatformError> {
       const one = ({ file, text }: { readonly file: string; readonly text: string }) =>
-        checked({ tree: { ...whole, [file]: text }, then: Effect.void })
+        checked({ tree: R.set(whole, file, text), then: Effect.void })
       const scalar = yield* one({ file: "docs/scalar.md", text: "---\njust words\n---\n" })
       const list = yield* one({ file: "goals/g/list.md", text: "---\n\n- a\n- b\n---\n" })
       const empty = yield* one({ file: "decisions/2026-12-03-empty.md", text: "---\n---\n\nText.\n" })
@@ -253,7 +254,7 @@ describe("docs check, the corpus", () => {
         Effect.gen(function* () {
           yield* onMain()
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* Effect.provideContext(Effect.map(docsGraph(), render(graphSentence)), corpus)
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       const check = yield* checked({ tree, then: Effect.void })

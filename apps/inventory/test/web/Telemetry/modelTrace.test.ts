@@ -1,5 +1,5 @@
 /**
- * The page's trace context on a model's calls (web-08, src/web/Telemetry/TraceContext.layer.ts `traceContextHeld`). Until the
+ * The page's trace context on a model's calls under `traceContextHeld`. Until the
  * page's exporters are plugged in, a call and a live read of the usage model reach the model without the page's span,
  * so the model's spans name no parent that no collector received, and the page sends no span for them; once they are,
  * each carries the page's span, and the model's span for it is a child of a span the page sent. The usage model's
@@ -29,8 +29,10 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import { vi } from "vitest"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -84,9 +86,8 @@ const receiving: {
     protocol: Layer.Layer<RpcClient.Protocol, E, R>,
     received: Array<Received>
   ): Layer.Layer<RpcClient.Protocol, E, R> =>
-    Layer.effect(
-      RpcClient.Protocol,
-      Effect.map(RpcClient.Protocol, (inner) =>
+    RpcClient.Protocol.pipe(
+      Effect.map((inner) =>
         RpcClient.Protocol.of({
           ...inner,
           send: Effect.fnUntraced(function* (clientId, message, transferables): Effect.fn.Return<
@@ -102,8 +103,10 @@ const receiving: {
             return yield* inner.send(clientId, message, transferables)
           })
         })
-      )
-    ).pipe(Layer.provide(protocol))
+      ),
+      Layer.effect(RpcClient.Protocol),
+      Layer.provide(protocol)
+    )
 )
 
 type AllowanceReadError = Effect.Error<
@@ -143,11 +146,18 @@ it.live(
     const lookup = lookups.SessionLookup.of({
       verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (): Effect.fn.Return<SessionVerdict, never> {
         const at = yield* DateTime.now
-        return lookups.SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
+        return lookups.SessionVerdict.judged({
+          member: dana,
+          at,
+          sessionEnds: O.none(),
+          operator: false,
+          impersonator: O.none()
+        })
       }),
       memberNow: Effect.fn("SessionLookup.memberNow")(function* (): Effect.fn.Return<O.Option<Member>, never> {
         return yield* Effect.succeedSome(dana)
-      })
+      }),
+      operatorOf: lookups.noOperator
     })
     const page = recorder()
     const received: Array<Received> = []
@@ -157,12 +167,15 @@ it.live(
         sessions: Layer.succeed(lookups.SessionLookup, lookup),
         catalogStores: Layer.mergeAll(
           draftTwin.draftRowsMemory,
+          suggestionPassTwins,
           Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
           Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
-        )
+        ),
+        accessStores: AccessModelStoresMemory,
+        receipts: modelApp.processReceiptKey
       })
     )
-    const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
+    const hosted = yield* modelApp.HostedModels.pipe(Effect.service, Effect.provideContext(built))
     const served = Domain.protocolInProcess(memberApi.UsageMemberApi).pipe(
       Layer.provide(Layer.succeedContext(hosted.usage))
     )

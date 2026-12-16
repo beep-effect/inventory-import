@@ -1,7 +1,7 @@
 /**
- * `check packages` and `check laws` split `check:ci` between CI's `rest` and `laws` jobs (goals/ci-speed, step 12):
+ * `check packages` and `check laws` split `check:ci` between CI's `rest` and `laws` jobs:
  * `check packages` runs the `ci` tier's package tasks and `check laws` every root task of `turbo.json`, which are the
- * two halves `check run --tier ci` runs together (goals/merge-conflicts, step 5), so the split drops none. The longest
+ * two halves `check run --tier ci` runs together, so the split drops none. The longest
  * laws `check laws` starts in a run of their own are laws too.
  *
  * @packageDocumentation
@@ -22,12 +22,12 @@ import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { lawPackage, lawPackageDir, taskNameOf } from "../src/Turbo.schema.ts"
 import { longestLaws, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
-import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
+import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("tierTasks", () => {
   it("gives CI's tier its four package tasks, and no root law", () => {
-    expect(tierTasks("ci")).toEqual(["check", "lint", "test", "build"])
-    expect(A.some(tierTasks("full"), Str.startsWith("//#"))).toBe(false)
+    expect(CheckTier.tierTasks("ci")).toEqual(["check", "lint", "test", "build"])
+    expect(A.some(CheckTier.tierTasks("full"), Str.startsWith("//#"))).toBe(false)
   })
 })
 
@@ -45,13 +45,7 @@ layer(here)("on this repository", (it) => {
       expect(A.isReadonlyArrayNonEmpty(laws)).toBe(true)
       const atRoot = A.filter(laws, Str.startsWith("//#"))
       const inPackage = A.filter(laws, Str.startsWith(`${lawPackage}#`))
-      const findings = [
-        "doc-blocks:check",
-        "doc-layout:check",
-        "doc-links:check",
-        "doc-overloads:check",
-        "doc-tags:check"
-      ]
+      const findings = ["doc-findings", "doc-inputs"]
       expect(A.filter(inPackage, Str.startsWith(`${lawPackage}#doc-`))).toEqual([`${lawPackage}#doc-ledgers:check`])
       expect(R.get(own.scripts, "doc-ledgers:check")).toEqual(O.some("beep-cli laws doc-ledgers"))
       expect(atRoot.length + inPackage.length).toBe(laws.length)

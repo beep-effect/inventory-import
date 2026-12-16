@@ -8,6 +8,7 @@ import { FlexRender, Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import {
@@ -30,6 +31,11 @@ interface DataTableProps<TData extends RowData> extends React.ComponentProps<"di
   withPagination?: boolean
 }
 
+/**
+ * Browse rows with their column headings, sorting and selection state.
+ *
+ * @category constructors
+ */
 export function DataTable<TData extends RowData>({
   table,
   actionBar,
@@ -67,12 +73,7 @@ export function DataTable<TData extends RowData>({
   }
 
   return (
-    <div
-      data-slot="data-table"
-      dir={dir}
-      className={cn("flex w-full flex-col gap-2.5 overflow-auto", className)}
-      {...props}
-    >
+    <div data-slot="data-table" dir={dir} className={cn(tableParts.DataTable.className, className)} {...props}>
       {children}
       <div
         className={cn(
@@ -108,7 +109,7 @@ function DataTableLayout<TData extends RowData>({ table, children, ...props }: D
   return (
     <table.Subscribe selector={selectLayoutState}>
       {() => (
-        <Table className="table-fixed" style={getColumnSizingStyle(table)} {...props}>
+        <Table className={tableParts.DataTableLayout.className} style={getColumnSizingStyle(table)} {...props}>
           {children}
         </Table>
       )}
@@ -132,7 +133,7 @@ function DataTableHeader<TData extends RowData>({ table, stickyHeader }: DataTab
           )}
         >
           {A.map(table.getHeaderGroups(), (headerGroup) => (
-            <TableRow key={headerGroup.id} className="group/row">
+            <TableRow key={headerGroup.id} className={tableParts.DataTableHeader.className}>
               {A.map(headerGroup.headers, (header) => (
                 <DataTableHeadCell key={header.id} header={header} pinned={header.column.getIsPinned()} />
               ))}
@@ -161,7 +162,7 @@ function DataTableHeadCell<TData extends RowData>({ header, pinned }: DataTableH
           colSpan={header.colSpan}
           // Local change: a heading that is a sort menu fills its cell (the menu brings the padding), so its
           // label lines up with the values under it.
-          className={cn(getCellClassName(pinned), "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+          className={cn(getCellClassName(pinned), tableParts.DataTableHeadCell.className)}
           style={getColumnPinningStyle(header.column, { isPinned: pinned })}
         >
           {header.isPlaceholder ? null : <FlexRender header={header} />}
@@ -173,7 +174,7 @@ function DataTableHeadCell<TData extends RowData>({ header, pinned }: DataTableH
 
 function getCellClassName(pinned: ColumnPinningPosition) {
   return pinned !== false
-    ? "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
+    ? "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-selected/row:bg-muted"
     : "overflow-hidden"
 }
 
@@ -193,7 +194,7 @@ function DataTableBody<TData extends RowData>({ table, empty }: DataTableBodyPro
             <TableRow>
               <TableCell
                 colSpan={Math.max(table.getVisibleLeafColumns().length, 1)}
-                className="h-24 text-center whitespace-normal"
+                className={tableParts.DataTableBody.className}
               >
                 {empty}
               </TableCell>
@@ -244,7 +245,7 @@ function DataTableRowImpl<TData extends RowData>({ row }: DataTableRowProps<TDat
       })}
     >
       {({ isSelected }) => (
-        <TableRow data-state={isSelected ? "selected" : undefined} className="group/row">
+        <TableRow data-selected={isSelected ? "" : undefined} className={tableParts.DataTableRow.className}>
           {A.map(row.getVisibleCells(), (cell) => (
             <DataTableCell key={cell.id} cell={cell} pinned={cell.column.getIsPinned()} />
           ))}

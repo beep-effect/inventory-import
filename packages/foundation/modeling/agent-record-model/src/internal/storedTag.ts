@@ -7,7 +7,10 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-/** Read either spelling and construct and encode only the current one. */
+/** Read either spelling and construct and encode only the current one.
+ *
+ * @category constructors
+ */
 export const storedTag =
   <const Current extends string>(current: Current) =>
   <const Earlier extends string>(earlier: Earlier) =>

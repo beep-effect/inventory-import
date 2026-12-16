@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa7fd04fb5a11512300ac0c34167846466f11316ad36454ca6b7667d161a355b",
+  "review_key": "similar-code:review:v1:3b3fdc24977bad69c467d1359539880f3088f6799a0e057eef249d93127779ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxClear (combobox.tsx) renders <ComboboxClearPart> with \"pointer-events-none\"; SelectClear (select.tsx) renders <SelectClearPart> with \"inline-flex size-4 shrink-0 items-center justify-center rounded-xs ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

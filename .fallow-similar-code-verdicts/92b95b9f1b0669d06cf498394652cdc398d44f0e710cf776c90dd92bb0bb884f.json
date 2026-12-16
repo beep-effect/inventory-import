@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92b95b9f1b0669d06cf498394652cdc398d44f0e710cf776c90dd92bb0bb884f",
+  "review_key": "similar-code:review:v1:c3c3003aa834976e4fab05cec201c5a33df32e7ef1176c3069d1292e4f48d7a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useSortableContext and useSortableItemContext (vendored sortable.tsx) read two different contexts (the root's items and listeners versus one item's drag state) with their own error names."
+}

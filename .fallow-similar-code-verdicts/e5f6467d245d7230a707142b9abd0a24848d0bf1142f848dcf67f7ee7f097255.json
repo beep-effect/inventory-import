@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5f6467d245d7230a707142b9abd0a24848d0bf1142f848dcf67f7ee7f097255",
+  "review_key": "similar-code:review:v1:27255cc275ddb72044a37a2b22755391c2b0169f0931b6ac79de1126a2938063",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityReadOp reads one entity by id, passing entityId as a path parameter. readNoIdOp reads a singleton that has no id. Both call invokeEntity and return an envelope."
+}

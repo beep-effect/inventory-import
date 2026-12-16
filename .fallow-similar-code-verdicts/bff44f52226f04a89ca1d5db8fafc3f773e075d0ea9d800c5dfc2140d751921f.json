@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bff44f52226f04a89ca1d5db8fafc3f773e075d0ea9d800c5dfc2140d751921f",
+  "review_key": "similar-code:review:v1:952a984c56604c354ac8a8198ff02e98339c0175bdb164f5a9b7731255f29274",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax memberNames reads only the member expression it is given, while chainRoot walks a call chain through callees and nested objects and calls memberNames at each member; chainRoot is its caller, not a copy."
+}

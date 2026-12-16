@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67de1db371d8bcf25f5779bb1b7820a6ee81d91f5a70f91ffd13c527ed47147e",
+  "review_key": "similar-code:review:v1:2e2bd573a0db61f5a966db8c679d8671293bcd5ad4745f25e30829543fb4a784",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StoredKeys.test testPages schedules registry tasks on one shared set; SavedProgress.test testPages also tracks each page's pending tasks and removes them when the page is disposed."
+}

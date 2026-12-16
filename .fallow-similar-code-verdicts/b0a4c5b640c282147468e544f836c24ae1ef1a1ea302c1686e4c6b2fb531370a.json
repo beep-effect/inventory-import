@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0a4c5b640c282147468e544f836c24ae1ef1a1ea302c1686e4c6b2fb531370a",
+  "review_key": "similar-code:review:v1:d1f83faa3373ac7102f9de1aa0c483482f7aac9666bc0f460a2a184dc2cb856b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemContent (item.tsx) renders `item-content` as <div> with \"flex flex-1 flex-col gap-1\"; ItemHeader (item.tsx) renders `item-header` as <div> with \"flex basis-full items-center justify-between\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

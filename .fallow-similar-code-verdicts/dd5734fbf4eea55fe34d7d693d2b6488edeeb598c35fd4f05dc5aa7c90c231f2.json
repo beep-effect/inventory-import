@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd5734fbf4eea55fe34d7d693d2b6488edeeb598c35fd4f05dc5aa7c90c231f2",
+  "review_key": "similar-code:review:v1:514e1801be3c2894e904b7e1a6f263a308c0a1b85b6be2ee8b9d1df8caaaa239",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxChipRemove and ComboboxClear are two parts of combobox.tsx: ComboboxChipRemove renders <ComboboxChipRemovePart> with \"pointer-events-none\"; ComboboxClear renders <ComboboxClearPart> with \"pointer-events-none\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,26 +1,40 @@
 /**
- * A small status label with optional icon and a tone from the theme.
- * Keep the status in words so it can be read without colour.
+ * The status pill keeps its localized text visible and lets the theme choose the colours.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+
 import { cn } from "cn"
 import type * as React from "react"
 
-const tones = {
-  Success: "bg-success text-success-foreground",
-  Warning: "bg-warning text-warning-foreground",
-  Danger: "bg-danger text-danger-foreground",
-  Info: "bg-info text-info-foreground",
-  Neutral: "bg-secondary text-secondary-foreground",
-  // For "Draft" and anything not yet decided: outlined, no fill.
-  Outline: "border border-input bg-transparent text-foreground"
-} as const
+import type { StatusTone } from "@beep/kit-description/StatusPill"
+import { statusPill, statusPillWithLabel } from "@beep/kit-description/StatusPill"
 
-export type Tone = keyof typeof tones
+import { pillClasses } from "./Theme.data.ts"
 
-/** What `StatusPill` takes: its tone, an icon where it helps, and its words. */
+const common = A.map(statusPill.tokens, (token) => pillClasses[token])
+const treatments = R.fromIterableWith(
+  statusPill.states,
+  ([tone, tokens]) => [tone, A.map(tokens, (token) => pillClasses[token])] as const
+)
+
+/**
+ * The visual treatment available for a status pill.
+ *
+ * @category models
+ */
+export type Tone = StatusTone
+
+/**
+ * What `StatusPill` takes: its tone, an icon where it helps, and its words.
+ *
+ * @category models
+ */
 export type StatusPillProps = {
   readonly tone: Tone
   readonly icon?: React.ReactNode
@@ -28,18 +42,32 @@ export type StatusPillProps = {
   readonly className?: string
 }
 
-/** A small status label. Colour is never the only signal: always pass words, and an icon where it helps. */
+const visibleStatus = (children: React.ReactNode) => {
+  if (!P.isString(children)) return children
+  return statusPillWithLabel(children).pipe(
+    O.flatMap((description) => A.head(description.words)),
+    O.match({ onNone: () => children, onSome: ([, phrase]) => phrase })
+  )
+}
+
+/**
+ * Read a status in words, with colour and an optional icon as additional cues.
+ *
+ * @category constructors
+ */
 export function StatusPill(props: StatusPillProps) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1 rounded-chip px-1.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3",
-        tones[props.tone],
+        "inline-flex h-5 items-center gap-1",
+        common,
+        "px-1.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3",
+        treatments[props.tone],
         props.className
       )}
     >
       {props.icon}
-      {props.children}
+      {visibleStatus(props.children)}
     </span>
   )
 }

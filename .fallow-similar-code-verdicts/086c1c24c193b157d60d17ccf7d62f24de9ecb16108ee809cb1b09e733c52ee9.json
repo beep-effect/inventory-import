@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:086c1c24c193b157d60d17ccf7d62f24de9ecb16108ee809cb1b09e733c52ee9",
+  "review_key": "similar-code:review:v1:d33262b08ad2d2f9e6e250e68978132d57c5da6508fb78266f34aae19f3f457c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "fcRuns in utils/test/support/fcRuns.ts and fcRuns in schema/test/support/fcRuns.ts are identical stand-ins for beep-effect's @beep/fc-runs: each package's vendor.json lists its own copy under local and rewrites the vendored tests' import to ./support/fcRuns.ts, so bun run beep vendor sync owns where they live."
+}

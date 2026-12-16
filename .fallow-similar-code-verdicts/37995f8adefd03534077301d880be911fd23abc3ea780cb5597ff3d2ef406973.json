@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37995f8adefd03534077301d880be911fd23abc3ea780cb5597ff3d2ef406973",
+  "review_key": "similar-code:review:v1:7eb9ac849e00c459500a8403b5f942f821bf9a9bb2514bc0b4cc0629db0a70e7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reportOp runs a report through invokeReport with the report's parameters, none by default. genericQueryGetOp runs the caller's query through invokeQuery. A report and a query page."
+}

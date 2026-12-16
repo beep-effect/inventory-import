@@ -1,9 +1,7 @@
 /**
- * `lighthouse` run through the app's command line (`Command.runWith`, read through `TestConsole`), with Vite, its
- * preview, Lighthouse and the preview's address stood in for, for the cases step 2's proof compared: `LH_PORT=4291`,
- * mobile then desktop, each preset's report summed up and the reports' line last (exit 0), and `CHROME_PATH` naming no
- * file, which is handed on to Lighthouse as it is (Lighthouse finds Chromium anyway: exit 0 in the proof). The stand-in
- * Lighthouse writes a small report of its own; the real scores move between runs, and are not a test's to read.
+ * Exercises the mobile and desktop Lighthouse runs using a fixture preview server and reports. The assertions cover
+ * port selection, forwarding the configured browser path, and the order of the printed summaries. Scores come
+ * from the fixture so changes in machine performance cannot affect the expected output.
  *
  * @packageDocumentation
  */
@@ -14,10 +12,13 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as MutableRef from "effect/MutableRef"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { AppShape, ToolRun } from "../src/App.service.ts"
 import { ToolExited } from "../src/Cli.errors.ts"
@@ -52,9 +53,6 @@ const reportOf = (preset: string): unknown => ({
   }
 })
 
-/** A report as Lighthouse writes it: JSON text. */
-const asText = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 /** What the stand-ins were asked: every tool run, the preview started, and what was written to standard error. */
 interface Asked {
   readonly runs: MutableRef.MutableRef<ReadonlyArray<ToolRun>>
@@ -85,7 +83,7 @@ const standIns = (input: { readonly asked: Asked; readonly built: number }) =>
     ): Effect.fn.Return<number, S.SchemaError | PlatformError.PlatformError> {
       MutableRef.update(input.asked.runs, A.append(tool))
       const preset = A.contains(tool.args, "--preset=desktop") ? "desktop" : "mobile"
-      const text = yield* asText(reportOf(preset))
+      const text = yield* UnknownValue.FromJson.encodeEffect(reportOf(preset))
       yield* fs.writeFileString(`${root}/.scratch/lighthouse/${preset}.report.json`, text)
       return 0
     }, Effect.orDie)
@@ -126,7 +124,7 @@ describe("lighthouse, run through its command line", () => {
         tree: {},
         run: lighthouse(["lighthouse"]).pipe(Effect.provideService(HttpClient.HttpClient, answering(addresses))),
         tools: standIns({ asked: said, built: 0 }),
-        env: { LH_PORT: "4291" }
+        env: R.singleton("LH_PORT", "4291")
       })
       expect(ran.result).toEqual(Result.succeed(undefined))
       expect(ran.out).toEqual([
@@ -146,12 +144,12 @@ describe("lighthouse, run through its command line", () => {
         {
           command: "bunx",
           args: lighthouseWords({ url: "http://localhost:4291/", preset: "mobile" }),
-          env: { CHROME_PATH: "/usr/bin/chromium" }
+          env: R.singleton("CHROME_PATH", "/usr/bin/chromium")
         },
         {
           command: "bunx",
           args: lighthouseWords({ url: "http://localhost:4291/", preset: "desktop" }),
-          env: { CHROME_PATH: "/usr/bin/chromium" }
+          env: R.singleton("CHROME_PATH", "/usr/bin/chromium")
         }
       ])
     })
@@ -168,7 +166,7 @@ describe("lighthouse, run through its command line", () => {
           Effect.provideService(HttpClient.HttpClient, answering(addresses))
         ),
         tools: standIns({ asked: said, built: 0 }),
-        env: { CHROME_PATH: "/nope/chromium" }
+        env: R.singleton("CHROME_PATH", "/nope/chromium")
       })
       expect(ran.result).toEqual(Result.succeed(undefined))
       expect(A.length(ran.out)).toBe(4)

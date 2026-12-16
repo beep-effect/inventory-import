@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3fbdfacd9a1844348ac654d95ee7032e3ee233a8dbdca53ea5044c0f37b28440",
+  "review_key": "similar-code:review:v1:fd94a855a628fd562bab762bd9fd6c208eb4e599fd8a92e052d831fbe9c4943e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Different fields: an item's creation provenance (member, import, confirm, row, part, record) against a confirm row's place in the file (row, part, SKU)."
+}

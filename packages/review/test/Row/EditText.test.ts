@@ -1,4 +1,5 @@
-import { expect, it } from "@effect/vitest"
+import { it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -28,7 +29,7 @@ it.effect(
   "rejects a submission unrelated to the raw box",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, ReturnType<typeof EditText.shape.make>> {
     const error = yield* Effect.flip(S.decodeEffect(EditText.decoded)({ text: "", submission: O.some("pcs") }))
-    expect(S.isSchemaError(error)).toBe(true)
+    assertTrue(S.isSchemaError(error))
   })
 )
 

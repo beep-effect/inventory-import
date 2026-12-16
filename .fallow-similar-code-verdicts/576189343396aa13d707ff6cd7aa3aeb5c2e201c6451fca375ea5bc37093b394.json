@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:576189343396aa13d707ff6cd7aa3aeb5c2e201c6451fca375ea5bc37093b394",
+  "review_key": "similar-code:review:v1:f530e03c3b2082ce31d54df92ca7cc6c015f346c256920c504f1f559df8b1b4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepsFor builds the ordered setup Step cases for the chosen sizes, while sizesSaid returns the human description of each chosen size flag; steps versus prose."
+}

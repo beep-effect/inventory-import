@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e495923b9a6b90a6180b97a716171c0c098ae044fdb803a60805e4de6aaa3f5d",
+  "review_key": "similar-code:review:v1:f1b19e8a9d91b25116e984c7d0ebde2e3d2555d757749af1864fa36a8d912936",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "settleOnce in vendored stepper.tsx and settleOnce in vendored action-bar.tsx are the same microtask-coalescing helper, module-private in two registry components; vendored code is never edited, so both stay as shipped."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42b2e3b9361abbfb23f0adad55f43779e8fce3c098ed4f9342794a0a790fd404",
+  "review_key": "similar-code:review:v1:637cbb6625ab8cd20c8a5167509d8e7d033b4ba06d62570791355f412baac7ca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DropdownMenuSubContent (dropdown-menu.tsx) renders `dropdown-menu-sub-content` as <DropdownMenuPrimitive.SubContent> with \"z-50 min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden\"; DropdownMenuContent (dropdown-menu.tsx) renders `dropdown-menu-content` as <DropdownMenuPrimitive.Portal> with \"z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin)\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

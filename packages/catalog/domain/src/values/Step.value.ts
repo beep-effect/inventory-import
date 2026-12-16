@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -20,7 +22,10 @@ import { $I } from "../internal/identity.ts"
 export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("Step", {
     description: "The id the screen gives one act at the press; the rows of a group act share it"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type Step = typeof Step.Type
 export declare namespace Step {

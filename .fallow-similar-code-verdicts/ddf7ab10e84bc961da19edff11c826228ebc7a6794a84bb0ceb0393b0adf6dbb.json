@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ddf7ab10e84bc961da19edff11c826228ebc7a6794a84bb0ceb0393b0adf6dbb",
+  "review_key": "similar-code:review:v1:39c4424862b260889ce0146674aedeb401f81b93597b00f46f5784e139a475db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders `tooltip-trigger` as <TooltipPrimitive.Trigger>; HoverCardTrigger (hover-card.tsx) renders `hover-card-trigger` as <HoverCardPrimitive.Trigger>. The same Trigger wrapper over two different primitives (TooltipPrimitive.Trigger, HoverCardPrimitive.Trigger), kept as shadcn ships them."
+}

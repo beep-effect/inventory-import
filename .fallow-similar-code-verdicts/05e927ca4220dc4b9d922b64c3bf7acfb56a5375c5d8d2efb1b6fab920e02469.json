@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05e927ca4220dc4b9d922b64c3bf7acfb56a5375c5d8d2efb1b6fab920e02469",
+  "review_key": "similar-code:review:v1:a58b18a70830729e34b7469aa0299b33d387cf86f5301174a8d0766cacc55b77",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "usePrimaryAnswer chooses the main action a row's problem offers; useProposalExplanation draws why a fix is proposed. Different questions about a row."
+}

@@ -1,5 +1,5 @@
 /**
- * A routine refusal is one log line with no stack (Benjamin, 2026-11-29): a 403 and a 409 sent to the app over HTTP,
+ * A routine refusal is one log line with no stack: a 403 and a 409 sent to the app over HTTP,
  * each read back from the console the app's logger writes to. The claim that would hurt if wrong: a refusal writes a
  * stack, or two lines, or no line that says who was refused what.
  *
@@ -22,7 +22,16 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { Member } from "@inventory/kernel/Member"
 
-import { TestFetch, inMemoryApp, logMark, loggedSince, noNetwork, send, testSettings } from "./support/app.ts"
+import {
+  TestFetch,
+  inMemoryApp,
+  logMark,
+  loggedSince,
+  noNetwork,
+  send,
+  testOrigin,
+  testSettings
+} from "./support/app.ts"
 import { dana, priya } from "./support/members.ts"
 
 /**
@@ -76,7 +85,7 @@ layer(appAs(priya))("a viewer's write", (it) => {
       // The refusal is counted once, by its short name.
       const after = yield* counted
       expect(after.count - before.count).toBe(1)
-      // Nothing secret the request carried, and none of its content beyond ids (docs/standards/config-and-logs.md), in
+      // Nothing secret the request carried, and none of its content beyond ids, in
       // any line the request wrote: the refusal, and the HTTP layer's own line for the response sent.
       const logged = yield* loggedSince(mark)
       expect(logged).toContain("Sent HTTP response")
@@ -105,6 +114,43 @@ layer(appAs(dana))("the last admin made a viewer", (it) => {
       expect(lines[0]).toContain("Refused POST /api/v1/people/mem_dana/role: LastAdmin")
       expect(lines[0]).toContain('"actor.id":"mem_dana"')
       expect(lines[0]).not.toContain("    at ")
+    })
+  )
+})
+
+layer(appAs(dana))("a model request's response log", (it) => {
+  it.effect(
+    "keeps the legacy member and the query values out when the origin guard refuses an upgrade",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const fetch = yield* TestFetch
+      const mark = yield* logMark
+      const member = "mem_private_legacy"
+      const read = "private-live-read"
+      const url = `${testOrigin}/api/model/usage/member/${member}?read=${read}`
+      const answer = yield* fetch.handle(
+        new Request(url, { headers: { upgrade: "websocket", "sec-fetch-site": "cross-site" } })
+      )
+      expect(answer.status).toBe(403)
+      const logged = yield* loggedSince(mark)
+      expect(logged).toContain("Refused a write from another site")
+      expect(logged).toContain('"http.url":"/api/model/usage/member/REDACTED"')
+      expect(logged).not.toContain(member)
+      expect(logged).not.toContain(read)
+    })
+  )
+  it.effect(
+    "keeps the unmatched suffix out of the early refusal and response log",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const fetch = yield* TestFetch
+      const mark = yield* logMark
+      const path = "/api/model/catalog/member/private-legacy/extra"
+      const answer = yield* fetch.handle(new Request(`${testOrigin}${path}?member=private-query&read=private-read`))
+      expect(answer.status).toBe(404)
+      const logged = yield* loggedSince(mark)
+      expect(logged).toContain('"http.url":"/api/model/catalog/member/REDACTED"')
+      expect(logged).not.toContain("private-legacy")
+      expect(logged).not.toContain("private-query")
+      expect(logged).not.toContain("private-read")
     })
   )
 })

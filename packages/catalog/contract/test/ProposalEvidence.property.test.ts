@@ -36,8 +36,8 @@ describe("proposal schemas", () => {
     "Proposal round-trips every existing wire field",
     [Proposal.pipe(S.toEncoded, Arbitrary.schema)],
     ([wire]) =>
-      S.decodeEffect(Proposal)(wire).pipe(
-        Effect.flatMap(S.encodeEffect(Proposal)),
+      Proposal.decodeEffect(wire).pipe(
+        Effect.flatMap(Proposal.encodeEffect),
         Effect.map((written) => expect(written).toEqual(wire))
       )
   )
@@ -59,6 +59,11 @@ it.effect("group keys keep punctuation and older values", () => {
     ["name:suggested:row-9", group.Suggested.make({ field: "name", row: "row-9" })],
     ["discontinued:ask:row-9", group.Discontinued.make({ row: "row-9" })],
     ["vendors:preferred:row-9", group.Preferred.make({ row: "row-9" })],
+    ["category:ask:steel:near", group.NearCategory.make({ value: "ask:steel" })],
+    ["name:ask:steel:form", group.Ask.make({ field: "name", text: "steel:form" })],
+    ["name:suggested:steel:form", group.Suggested.make({ field: "name", row: "steel:form" })],
+    ["vendors:preferred:steel:form", group.Preferred.make({ row: "steel:form" })],
+    ["discontinued:ask:steel:form", group.Discontinued.make({ row: "steel:form" })],
     ["original", group.Legacy.make({ key: "original" })],
     ["unknown:form", group.Legacy.make({ key: "unknown:form" })],
     ["name:original", group.Legacy.make({ key: "name:original" })]
@@ -84,31 +89,30 @@ it.effect(
       group: ProposalGroup.cases.Legacy.make({ key: "suggested" }),
       basis: ProposalEvidence.cases.NameFirstWords.make({ row: 2, description: "Bolt 80mm" })
     } satisfies Pick<Proposal, "field" | "kind" | "to" | "by" | "group" | "basis">
-    const withId = yield* S.encodeEffect(Proposal)(
+    const withId = yield* Proposal.encodeEffect(
       Proposal.make({
         ...traits,
         reading: ProposalReading.cases.Suggested.make({ suggestionId: id, confidence: "Low" })
       })
     )
     expect(withId.suggestionId).toBe(id)
-    const withoutId = yield* S.encodeEffect(Proposal)(
+    const withoutId = yield* Proposal.encodeEffect(
       Proposal.make({ ...traits, reading: ProposalReading.cases.Question.make({}) })
     )
     expect(withoutId).not.toHaveProperty("suggestionId")
 
-    const read = S.decodeEffect(Proposal)
-    const suggested = yield* read(withId)
+    const suggested = yield* Proposal.decodeEffect(withId)
     expect(suggested.reading).toEqual(ProposalReading.cases.Suggested.make({ suggestionId: id, confidence: "Low" }))
-    const question = yield* read(withoutId)
+    const question = yield* Proposal.decodeEffect(withoutId)
     expect(question.reading).toEqual(ProposalReading.cases.Question.make({}))
-    const form = yield* read({ ...withoutId, confidence: "High", lossless: true })
+    const form = yield* Proposal.decodeEffect({ ...withoutId, confidence: "High", lossless: true })
     expect(form.reading).toEqual(ProposalReading.cases.Form.make({}))
-    const likely = yield* read({ ...withoutId, confidence: "Medium" })
+    const likely = yield* Proposal.decodeEffect({ ...withoutId, confidence: "Medium" })
     expect(likely.reading).toEqual(ProposalReading.cases.Likely.make({}))
     const legacy = { ...withId, lossless: true, alternatives: ["Pin"] }
-    const decoded = yield* read(legacy)
+    const decoded = yield* Proposal.decodeEffect(legacy)
     expect(ProposalReading.guards.Legacy(decoded.reading)).toBe(true)
-    const encoded = yield* S.encodeEffect(Proposal)(decoded)
+    const encoded = yield* Proposal.encodeEffect(decoded)
     expect(encoded).toEqual(legacy)
   })
 )

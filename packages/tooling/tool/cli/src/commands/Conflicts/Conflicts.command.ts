@@ -1,6 +1,6 @@
 /**
- * `conflicts census [--at <rev>] [--after <rev>] [--limit <n>]`: every merge replayed, its conflicted files counted by
- * kind (goals/merge-conflicts, step 7), and with `--after`, the goal's count of the merges after a commit.
+ * Replays merge commits and counts conflicting files by kind. Use `--at` to select a revision, `--after` to
+ * measure merges after a baseline, and `--limit` to bound the sample.
  *
  * @packageDocumentation
  */
@@ -19,7 +19,11 @@ import { census } from "./Conflicts.task.ts"
 import { runDriver, runInstall } from "./Driver.task.ts"
 import { regeneratePages } from "./Regenerate.task.ts"
 
-/** `conflicts census`. */
+/**
+ * `conflicts census`.
+ *
+ * @category programs
+ */
 export const conflictsCensusCommand = Command.make(
   "census",
   {
@@ -55,7 +59,11 @@ export const conflictsCensusCommand = Command.make(
   ])
 )
 
-/** `conflicts merge <base> <ours> <theirs> <path>`: the merge driver, as git runs it. */
+/**
+ * `conflicts merge <base> <ours> <theirs> <path>`: the merge driver, as git runs it.
+ *
+ * @category programs
+ */
 export const conflictsMergeCommand = Command.make(
   "merge",
   {
@@ -82,13 +90,17 @@ export const conflictsMergeCommand = Command.make(
   ])
 )
 
-/** `conflicts install`: the merge driver and a push's SSH keepalive in this clone's git configuration. */
+/**
+ * `conflicts install`: the merge driver and a push's SSH keepalive in this clone's git configuration.
+ *
+ * @category programs
+ */
 export const conflictsInstallCommand = Command.make("install", {}, () => runInstall()).pipe(
   Command.withShortDescription(
-    "Register the merge driver, documentation hooks and Lefthook publication adapter, and set a push's SSH keepalive"
+    "Register the merge driver, the documentation and orphaned-folder hooks and Lefthook, and set the SSH keepalive"
   ),
   Command.withDescription(
-    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It also sets `core.sshCommand` to `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6`, so a push's connection stays alive while the pre-push hook runs: only where no git configuration it reads (the clone's, the person's, the system's) has a `core.sshCommand`; one already set is left as it is, and the line says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over it, and a `GIT_SSH` in the environment no longer applies once it is written. A keepalive git could not write is a sentence on standard error, never a failed install. It writes the same values each time, and outside a git clone it says so and writes nothing."
+    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. It registers the post-checkout and post-merge hooks too, which run `leftovers folders --hook --remove`: a checkout, a merge or a rebase that takes a package away has what it left of the package removed, in that checkout only; they do nothing where nothing is installed and never fail a checkout. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It also sets `core.sshCommand` to `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6`, so a push's connection stays alive while the pre-push hook runs: only where no git configuration it reads (the clone's, the person's, the system's) has a `core.sshCommand`; one already set is left as it is, and the line says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over it, and a `GIT_SSH` in the environment no longer applies once it is written. A keepalive git could not write is a sentence on standard error, never a failed install. It writes the same values each time, and outside a git clone it says so and writes nothing."
   ),
   examples([{ does: "Registers the merge driver and sets a push's SSH keepalive in this clone" }])
 )
@@ -108,7 +120,11 @@ const regenerateCommand = Command.make(
   example({ does: "Regenerates and stages the commands and map pages" })
 )
 
-/** The `conflicts` group. */
+/**
+ * The `conflicts` group.
+ *
+ * @category programs
+ */
 export const conflictsCommand = Command.make("conflicts").pipe(
   Command.withDescription("Where merges conflict, measured from git"),
   example({ words: "--help", does: "Lists the commands that measure merge conflicts" }),

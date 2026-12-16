@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74c51d3b6756e831aa1206f997c0d3c59b88b75f9717b545cd633f9883455c09",
+  "review_key": "similar-code:review:v1:fdc96b10bf2011b10135e49a2bb9c6f33c07ca6fccfab118ebf00988d16f3fe3",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EmptyContent branches between an empty source and a filtered-out result, delegating the latter to NoMatch."
+}

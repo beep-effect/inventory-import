@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:608b9b826edf32af65b283a15c763c2ba00a048ec8980663514dd5a6c4f37c81",
+  "review_key": "similar-code:review:v1:202d11dcab9339433a43e01e7c174d6a8d70673997ba25a1d36418df279f1262",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "matchInlineLink checks for '(' and rewinds scanner.pos if parsing fails, while inlineLinkTail parses the link destination, optional title, and closing ')' inside ReferenceScanner."
+}

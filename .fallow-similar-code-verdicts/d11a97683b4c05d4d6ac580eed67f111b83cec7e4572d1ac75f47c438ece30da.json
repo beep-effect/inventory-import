@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d11a97683b4c05d4d6ac580eed67f111b83cec7e4572d1ac75f47c438ece30da",
+  "review_key": "similar-code:review:v1:44af5b2393317601a28baca5a1e1157e4c7ecab44d98f822de716c7d825d1b76",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

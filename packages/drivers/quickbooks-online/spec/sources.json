@@ -1,0 +1,61 @@
+{
+  "reviewDate": "2026-12-09",
+  "minorVersion": 75,
+  "distilledReference": {
+    "repository": "distilled",
+    "provider": "gusto",
+    "revision": "1287940a8",
+    "patternsAdopted": [
+      "Derived typed operations from a pinned upstream model with deterministic offline generation",
+      "Shared protocol service resolving fiber-scoped credentials per request",
+      "Shared typed error hierarchy, retry policy service and pagination helpers",
+      "Injected HttpClient and connection services via Effect Context and Layer"
+    ]
+  },
+  "upstreamFiles": [
+    {
+      "file": "QboMinorVersions.json",
+      "url": "https://static.developer.intuit.com/JSONObjects/QboMinorVersions.json",
+      "fetchedAt": "2026-12-09",
+      "sha256": "a9d2462c72c98b72ee4919938b6becd122b98bbdb8bca283755e2ce0252cd14c",
+      "role": "Pinned supported minor version catalog (defaultMinorVersion = 75; minor versions 1-74 discontinued 2025-08-01)"
+    },
+    {
+      "file": "TocJsonObject_v1.json",
+      "url": "https://static.developer.intuit.com/JSONObjects/TocJsonObject_v1.json",
+      "fetchedAt": "2026-12-09",
+      "sha256": "926d8928ea35a64b0fba5848c96975cd42a771ce342b8bf8e1cc9cb7d3e6bdeb",
+      "role": "Official Accounting API v3 resource table of contents (74 resources across all-entities, most-commonly-used, ecommerce, report-entities)"
+    },
+    {
+      "file": "EntityJsonObject_v1.json",
+      "url": "https://static.developer.intuit.com/JSONObjects/EntityJsonObject_v1.json",
+      "fetchedAt": "2026-12-09",
+      "sha256": "5d5ffaed8610a3db68c81b4bf6944133fdf7107e67df84da4970ba873a03d648",
+      "role": "Official Accounting API v3 per-resource operation definitions (237 raw operation entries across 74 resources)"
+    },
+    {
+      "file": "openid_sandbox_configuration.json",
+      "url": "https://developer.api.intuit.com/.well-known/openid_sandbox_configuration",
+      "fetchedAt": "2026-12-09",
+      "sha256": "5143b629f1866377691b1b621d6284c9833b3a63279de4d13ce4bbb865b9e0c2",
+      "role": "Intuit OAuth 2.0 / OIDC sandbox discovery metadata"
+    },
+    {
+      "file": "openid_configuration.json",
+      "url": "https://developer.api.intuit.com/.well-known/openid_configuration",
+      "fetchedAt": "2026-12-09",
+      "sha256": "9926f3797fe452f079db64fe5f0e524009c754735d4795830f258bf2cac5b7c9",
+      "role": "Intuit OAuth 2.0 / OIDC production discovery metadata"
+    }
+  ],
+  "documentationReferences": [
+    "https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/account",
+    "https://developer.intuit.com/quickbooks-online/docs/learn/explore-the-quickbooks-online-api/minor-versions",
+    "https://developer.intuit.com/quickbooks-online/docs/learn/explore-the-quickbooks-online-api/data-queries",
+    "https://developer.intuit.com/quickbooks-online/docs/learn/rest-api-features",
+    "https://developer.intuit.com/quickbooks-online/docs/learn/learn-basic-field-definitions",
+    "https://developer.intuit.com/quickbooks-online/docs/learn/limits-and-throttles",
+    "https://developer.intuit.com/quickbooks-online/docs/develop/troubleshooting/error-codes"
+  ]
+}

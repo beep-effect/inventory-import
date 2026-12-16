@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea4a09a938bc147ca4e827da606e1aa4004a6f5869a499999986f9ed0f86808b",
+  "review_key": "similar-code:review:v1:558b9b4797066a1cacbaa791b6fdbac4a03bab814a542c6e323a094429d6523a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "tsconfig's roundTrips tests single-schema round-tripping while package-json's roundTripsWith accepts an explicit generation schema and custom equivalence; each package keeps its own local test support."
+}

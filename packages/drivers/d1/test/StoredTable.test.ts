@@ -46,11 +46,11 @@ describe("the stored shape's schemas", () => {
   it.effect(
     "read a type or an action in capitals, SQL in its written form, and fill the defaults SQLite leaves out",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const type = yield* S.decodeEffect(SqlWord)("text")
+      const type = yield* SqlWord.decodeEffect("text")
       expect(type).toBe("TEXT")
-      const condition = yield* S.decodeEffect(SqlText)("\"role\"  IN ( 'a','b' )")
+      const condition = yield* SqlText.decodeEffect("\"role\"  IN ( 'a','b' )")
       expect(condition).toBe("\"role\" IN ('a', 'b')")
-      const key = yield* S.decodeEffect(StoredForeignKey)({
+      const key = yield* StoredForeignKey.decodeEffect({
         columns: ["userId"],
         foreignTable: "user",
         foreignColumns: ["id"],
@@ -58,7 +58,7 @@ describe("the stored shape's schemas", () => {
       })
       expect([key.onDelete, key.onUpdate]).toEqual(["CASCADE", "NO ACTION"])
       expect(IndexPart.cases.Column.make({ name: "sku", descending: false }).collation).toBe("BINARY")
-      const part = yield* S.decodeEffect(IndexPart)(
+      const part = yield* IndexPart.decodeEffect(
         IndexPart.cases.Column.make({ name: "sku", collation: "nocase", descending: false })
       )
       expect(part).toEqual(IndexPart.cases.Column.make({ name: "sku", collation: "NOCASE", descending: false }))

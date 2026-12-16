@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8435ba4e7ad6facc9017ea3d6ad9ebe2da64769b6e4f34b19143e5b882c0d130",
+  "review_key": "similar-code:review:v1:5c097e224a56fc16bed9154be5281c47a6699aa8a9303457020b62fe0713a4bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two property-graph databases over different protocols: Bolt through neo4j-driver over TCP, and Neo4j's Query API over HTTP; they already share the login read (loginOf)."
+}

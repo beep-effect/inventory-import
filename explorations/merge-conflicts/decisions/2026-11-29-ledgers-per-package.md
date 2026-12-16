@@ -4,6 +4,8 @@ title: "A law's ledger is one file per package, in the package it counts"
 date: 2026-11-29
 state: answered
 reversal: "Have the writer join the shards back into packages/tooling/tool/cli/ledgers/<law>.json."
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts
 ---
 
 Question: how the ledgers are stored. Twelve files in `packages/tooling/tool/cli/ledgers`, one per law for the whole

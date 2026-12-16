@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac7a87605770f6a12b12e58c3b7c995242021046db589b517094531bd0d8dd85",
+  "review_key": "similar-code:review:v1:34e9287ea6c95a637915470fd757ec86c7a68239ceae5c2efd373c13681070fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

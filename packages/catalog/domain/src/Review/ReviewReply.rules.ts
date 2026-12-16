@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as S from "effect/Schema"
 
 import type * as GroupState from "../Group/Group.state.ts"
 import type * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -39,7 +38,7 @@ const replyWithChange = <State, Event>(
 export const replyToRow = replyWithChange<
   { readonly life: ImportState.State; readonly row: RowState.State },
   RowDecided.Event | StepUndone.Event | ActCounted.Event
->(S.is(ActCounted.Event))
+>(ActCounted.Event.is)
 
 /**
  * Read the change the import counted for a group act. Zero means it recorded nothing.
@@ -49,4 +48,4 @@ export const replyToRow = replyWithChange<
 export const replyToGroup = replyWithChange<
   { readonly life: ImportState.State; readonly group: GroupState.State },
   GroupDecided.Event | GroupUndone.Event | GroupCounted.Event
->(S.is(GroupCounted.Event))
+>(GroupCounted.Event.is)

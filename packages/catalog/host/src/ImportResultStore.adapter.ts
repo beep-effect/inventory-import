@@ -1,13 +1,16 @@
 /**
- * `ImportResultStore` on D1: the Result step's numbers and rows read from the tables `ImportBatches` writes,
- * `importBatchRow`, `importOutcomeRow` and `importChangeRow` (decision of 2026-11-30, "Tables of its own"), as its
- * memory twin reads the batches' twin. Today's `importBatch`, `importOutcome` and `importChange`, which the Result step
- * still reads through `ImportView`, are not read here.
+ * Reads import results from the ImportBatches projection's `importBatchRow`, `importOutcomeRow` and
+ * `importChangeRow` tables. The memory store reads the corresponding in-memory projection.
  *
- * The one thing not to break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until
- * written"): a confirm whose counts are not written yet reads as being written, with no row, and once they are the
- * numbers are tallied from the stored outcome rows, so they add up to the file's rows. Every read names the
- * organization first, so one organization's rows are never handed to another.
+ * **Details**
+ *
+ * decision: 2026-11-30-import-batches-writes-tables-of-its-own
+ *
+ * **Gotchas**
+ *
+ * A confirm whose counts are still being written returns the writing state without a result row.
+ * Once written, counts come from the stored outcome rows so the totals match the file. Every query
+ * scopes the result to the requesting organization.
  *
  * @packageDocumentation
  */
@@ -19,13 +22,14 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { outcomesPageOf, rowOutcomeOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
@@ -46,7 +50,7 @@ import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
 import { importChangeRow } from "./ImportChangeRow.table.ts"
 import { importOutcomeRow } from "./ImportOutcomeRow.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
+import { outcomeRowsOf } from "./internal/outcomeRows.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
@@ -90,7 +94,6 @@ class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
  * step reads this query.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client.D1Client> = Layer.effect(
   ImportResultStore,
@@ -119,24 +122,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
     const findRows = SqlSchema.findAll({
       Request: Asked,
       Result: S.Unknown,
-      execute: ({ organizationId, importId }) =>
-        query((db) =>
-          db
-            .select({
-              importId: importOutcomeRow.importId,
-              rowNumber: importOutcomeRow.rowNumber,
-              part: importOutcomeRow.part,
-              sku: importOutcomeRow.sku,
-              name: importOutcomeRow.name,
-              outcome: importOutcomeRow.outcome,
-              reason: importOutcomeRow.reason,
-              reasonFormat: importOutcomeRow.reasonFormat,
-              decidedBy: importOutcomeRow.decidedBy
-            })
-            .from(importOutcomeRow)
-            .where(and(eq(importOutcomeRow.organizationId, organizationId), eq(importOutcomeRow.importId, importId)))
-            .orderBy(importOutcomeRow.rowNumber, importOutcomeRow.part)
-        )
+      execute: (asked) => query(outcomeRowsOf(asked))
     })
     const decodeOutcomes = decodeStoredRows({ row: StoredOutcome, step: "ImportResultStore.rowsOf" })
     // A value a rule wrote counts where its row was created or replaced: each row once, each value once, and only
@@ -191,7 +177,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
         const { created, id, ...stamp } = newest.value
         if (O.isNone(created)) return WritingResult.make(stamp)
         const outcomes = yield* rowsOf(at)
-        const fixed = yield* findFixed(InForce.make({ ...at, batch: id }))
+        const fixed = yield* findFixed(InForce.make(Struct.assign(at, { batch: id })))
         return WrittenResult.make({ ...stamp, outcomes, fixed })
       },
       storageRefused({ step: "ImportResultStore.latest", during: "Read" })

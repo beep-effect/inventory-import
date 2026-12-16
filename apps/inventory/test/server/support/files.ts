@@ -11,11 +11,9 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 
-/** A CSV made in the test, named items.csv. */
-export const textFile = (text: string): File => new File([text], "items.csv")
-
 /** Reads and stages a file exactly as the upload screen does. */
 export const stage = (file: File): Effect.Effect<StagedTable> =>
-  Effect.orDie(
-    Effect.map(readSpreadsheet({ file, sheet: O.none(), onProgress: () => {} }), (table) => stageTable({ table }))
+  readSpreadsheet({ file, sheet: O.none(), onProgress: () => {} }).pipe(
+    Effect.map((table) => stageTable({ table })),
+    Effect.orDie
   )

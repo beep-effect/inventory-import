@@ -6,12 +6,18 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { Confidence } from "./values/Confidence.value.ts"
 import type { ProposalSource } from "./values/ProposalSource.value.ts"
 import { SourceWords } from "./values/SourceWords.value.ts"
 
-/** The words for each source the caller can name. */
-export const known: Readonly<Record<ProposalSource, SourceWords>> = {
+/**
+ * The words for each source the caller can name.
+ *
+ * @category constants
+ */
+export const known: R.ReadonlyRecord<ProposalSource, SourceWords> = {
   Rule: SourceWords.make({
     tag: "Rule",
     hidden: "read by a rule",
@@ -25,15 +31,27 @@ export const known: Readonly<Record<ProposalSource, SourceWords>> = {
   Person: SourceWords.make({ tag: "You", hidden: "typed or chosen by you", tip: "Typed or chosen by you" })
 }
 
-/** The words when the caller did not say who made the suggestion: true whoever it was. */
+/**
+ * The words when the caller did not say who made the suggestion: true whoever it was.
+ *
+ * @category constants
+ */
 export const unknownSource: SourceWords = SourceWords.make({
   tag: "Suggested",
   hidden: "a suggestion",
   tip: "A suggestion. Check it before you accept"
 })
 
-/** Each confidence a source can give, as the Why card says it. */
-export const confidenceWords: Readonly<Record<Confidence, string>> = { High: "High", Medium: "Medium", Low: "Low" }
+/**
+ * Each confidence a source can give, as the Why card says it.
+ *
+ * @category constants
+ */
+export const confidenceWords: R.ReadonlyRecord<Confidence, string> = { High: "High", Medium: "Medium", Low: "Low" }
 
-/** Each confidence as a sentence reads it, after the source ("Model's suggestion, medium confidence"). */
-export const confidenceInSentence: Readonly<Record<Confidence, string>> = { High: "high", Medium: "medium", Low: "low" }
+/**
+ * Each confidence as a sentence reads it, after the source ("Model's suggestion, medium confidence").
+ *
+ * @category constants
+ */
+export const confidenceInSentence: R.ReadonlyRecord<Confidence, string> = { High: "high", Medium: "medium", Low: "low" }

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b50da06cf193bdf13fe8c913999cca9ece185da4e8677eb2be513aeba65c1e5",
+  "review_key": "similar-code:review:v1:3c58cc58143c42a5f61ede3dee0ba1703ca1d5eebe8e40248510c3b3cfbe22ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemHeader (item.tsx) renders <div> (slot `item-header`) with \"flex basis-full items-center justify-between gap-2\"; DrawerHeader (drawer.tsx) renders <div> (slot `drawer-header`) with \"flex flex-col gap-1.5 p-4 group-[[data-side=bottom]]/drawer-content:gap-0.5 group-[[data-side=bottom]]/drawer-content:text-center ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

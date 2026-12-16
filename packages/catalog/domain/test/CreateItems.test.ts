@@ -13,11 +13,12 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -57,7 +58,7 @@ import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import type { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -72,7 +73,7 @@ import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
-import { as, marcus, stage, stagedTableOf } from "./support.ts"
+import { as, heldItemRows, marcus, nudgeOf, stage, stagedTableOf, storedOfActor } from "./support.ts"
 
 class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   aggregates: [Import, Item],
@@ -138,7 +139,7 @@ it.effect(
       )
       .pipe(Effect.orDie)
     const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
-    const fields = yield* S.encodeEffect(S.fromJsonString(ItemFields))(ready.item).pipe(Effect.orDie)
+    const fields = yield* ItemFields.FromJson.encodeEffect(ready.item).pipe(Effect.orDie)
     yield* items
       .send(
         CreateItem.Command.make({
@@ -201,7 +202,7 @@ it.effect(
     const organizationId = "org_prairie"
     const by = "ana"
     const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
-    const editor = Actor.make({ ...owner, memberId: "dana" })
+    const editor = Actor.make(Struct.assign(owner, { memberId: "dana" }))
     const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
     const otherImport = ImportId.make("00000000-0000-4000-8000-000000000020")
     const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
@@ -215,11 +216,10 @@ it.effect(
       Effect.fromOption,
       Effect.orDie
     )
-    const itemText = S.fromJsonString(ItemFields)
-    const original = yield* S.encodeEffect(itemText)(fieldsOf(before)).pipe(Effect.orDie)
-    const edited = yield* S.encodeEffect(itemText)(ItemFields.make({ ...before, name: "Hex bolt M8 zinc" })).pipe(
-      Effect.orDie
-    )
+    const original = yield* ItemFields.FromJson.encodeEffect(fieldsOf(before)).pipe(Effect.orDie)
+    const edited = yield* ItemFields.FromJson.encodeEffect(
+      ItemFields.make(Struct.assign(before, { name: "Hex bolt M8 zinc" }))
+    ).pipe(Effect.orDie)
     const sku = before.sku
     yield* items
       .send(
@@ -322,7 +322,7 @@ it.effect(
     const takenBack = yield* imports
       .send(TakeBackImport.Command.make({ importId, seen: 2, kept: 0, keptReplaced: 0 }))
       .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-    expect(A.filter(takenBack.events, S.is(ImportTakenBack.Event))).toEqual([
+    expect(A.filter(takenBack.events, ImportTakenBack.Event.is)).toEqual([
       ImportTakenBack.Event.make({ change: 3, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })
     ])
   }, Effect.scoped)
@@ -341,15 +341,108 @@ const manyTable = stagedTableOf({
   }))
 })
 
+const manyImport = ImportId.make("00000000-0000-4000-8000-000000000028")
+const manyConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000029")
+
+/** Seventy items confirmed and their writer started, on `rows`: what a test of the writer reads. */
+type ManyConfirmed = {
+  readonly imports: Context.Service.Shape<typeof Import>
+  readonly items: Context.Service.Shape<typeof Item>
+  readonly rows: Context.Service.Shape<typeof ItemRowsMemory>
+  /** The writer's status, read when it is run. */
+  readonly status: Effect.Effect<unknown, StorageUnavailable, Scope.Scope>
+  /** The first ready row's item, to make a nudge from. */
+  readonly first: ItemFields
+}
+
+/**
+ * Builds the writer's model on `memory` over `rows`, stages and confirms the seventy items of `manyTable` and starts
+ * `CreateItems` for the confirm. Nothing is delivered yet: the caller drains.
+ */
+const manyConfirmed = Effect.fnUntraced(function* (input: {
+  readonly memory: ReturnType<typeof InMemory.make>
+  readonly rows: Layer.Layer<ItemRowStore | ItemRowsMemory>
+}): Effect.fn.Return<ManyConfirmed, StorageUnavailable, Scope.Scope> {
+  const model = yield* Layer.build(
+    CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
+      Layer.provide(input.memory.layer),
+      Layer.provideMerge(Layer.merge(ConfirmPlanStoreMemory, input.rows))
+    )
+  ).pipe(Effect.orDie)
+  const imports = Context.get(model, Import)
+  const organizationId = "org_prairie"
+  const by = "ana"
+  const plan = confirmPlan({
+    draft: manyImport,
+    review: review({
+      formatters: englishReviewFormatters,
+      table: manyTable,
+      itemsOf: itemsOfRow,
+      choices: [],
+      createdIds: [],
+      suggestions: [],
+      decisions: {},
+      storedItems: []
+    }),
+    authors: {}
+  })
+  const ready = A.filter(plan.rows, PlannedRow.guards.Ready)
+  expect(ready).toHaveLength(70)
+  const first = yield* Effect.fromOption(A.head(ready)).pipe(Effect.orDie)
+  yield* Context.get(model, ConfirmPlanStore).stage({
+    organizationId,
+    plan: StagedConfirmPlan.make({
+      commandId: manyConfirm,
+      seen: 0,
+      planAt: 0,
+      shown: "the plan",
+      digest: "the plan",
+      plan,
+      replacements: []
+    })
+  })
+  yield* imports
+    .import(
+      Import.ref(manyImport),
+      [
+        ImportStaged.Event.make({ organizationId, fileName: "many.csv", rows: 70, columns: "by heading", by }),
+        ImportConfirmed.Event.make({
+          change: 1,
+          plan: manyConfirm,
+          by,
+          created: 70,
+          updated: 0,
+          already: 0,
+          notImported: 0
+        })
+      ],
+      { commandId: "prepare-many" }
+    )
+    .pipe(Effect.orDie)
+  const run = yield* Context.get(model, CreateItems).start(`${organizationId}/${manyConfirm}`, {
+    importId: manyImport,
+    organizationId,
+    confirmId: manyConfirm,
+    by
+  })
+  return {
+    imports,
+    items: Context.get(model, Item),
+    rows: Context.get(model, ItemRowsMemory),
+    status: run.status,
+    first: first.item
+  }
+})
+
 it.effect(
   "writes a piece's items side by side and waits for their stored rows once a piece, not once an item",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
     const memory = InMemory.make({ manual: true })
     // How many commits each write of `ItemRows` finds already made.
     const commitsAtWrite = yield* Ref.make<ReadonlyArray<number>>([])
-    const countedRows = Layer.effect(
-      ItemRowStore,
-      Effect.map(Effect.service(ItemRowStore), (inner) =>
+    const countedRows = ItemRowStore.pipe(
+      Effect.service,
+      Effect.map((inner) =>
         ItemRowStore.of({
           ...inner,
           write: dual(
@@ -363,82 +456,101 @@ it.effect(
             })
           )
         })
-      )
-    ).pipe(Layer.provideMerge(itemRowsMemory))
-    const model = yield* Layer.build(
-      CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
-        Layer.provide(memory.layer),
-        Layer.provideMerge(Layer.merge(ConfirmPlanStoreMemory, countedRows))
-      )
-    ).pipe(Effect.orDie)
-    const imports = Context.get(model, Import)
-    const sagas = Context.get(model, CreateItems)
-    const plans = Context.get(model, ConfirmPlanStore)
-    const importId = ImportId.make("00000000-0000-4000-8000-000000000028")
-    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000029")
-    const organizationId = "org_prairie"
-    const by = "ana"
-    const plan = confirmPlan({
-      draft: importId,
-      review: review({
-        formatters: englishReviewFormatters,
-        table: manyTable,
-        itemsOf: itemsOfRow,
-        choices: [],
-        createdIds: [],
-        suggestions: [],
-        decisions: {},
-        storedItems: []
-      }),
-      authors: {}
-    })
-    expect(A.filter(plan.rows, PlannedRow.guards.Ready)).toHaveLength(70)
-    yield* plans.stage({
-      organizationId,
-      plan: StagedConfirmPlan.make({
-        commandId: confirmId,
-        seen: 0,
-        planAt: 0,
-        shown: "the plan",
-        digest: "the plan",
-        plan,
-        replacements: []
-      })
-    })
-    yield* imports
-      .import(
-        Import.ref(importId),
-        [
-          ImportStaged.Event.make({ organizationId, fileName: "many.csv", rows: 70, columns: "by heading", by }),
-          ImportConfirmed.Event.make({
-            change: 1,
-            plan: confirmId,
-            by,
-            created: 70,
-            updated: 0,
-            already: 0,
-            notImported: 0
-          })
-        ],
-        { commandId: "prepare-many" }
-      )
-      .pipe(Effect.orDie)
-    const run = yield* sagas.start(`${organizationId}/${confirmId}`, { importId, organizationId, confirmId, by })
+      ),
+      Layer.effect(ItemRowStore),
+      Layer.provideMerge(itemRowsMemory)
+    )
+    const many = yield* manyConfirmed({ memory, rows: countedRows })
     // Each round delivers what was sent to `ItemRows` and lets the waits look again.
     const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
     yield* Effect.repeat(round, { times: 6 })
-    const status = yield* run.status
+    const status = yield* many.status
     expect(status).toMatchObject({
       result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
     })
-    const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+    const stored = yield* Ref.get(many.rows.ref)
     expect(HashMap.size(stored.rows)).toBe(70)
-    const written = yield* imports.get(Import.ref(importId))
+    const written = yield* many.imports.get(Import.ref(manyImport))
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })
     // The first row is written once the whole first piece is sent: an item does not wait for the one before it.
     const seen = yield* Ref.get(commitsAtWrite)
     expect(seen).toHaveLength(70)
     expect(A.head(seen)).toEqual(O.some(64))
+  }, Effect.scoped)
+)
+
+it.effect(
+  "an import is not marked written before ItemRows has the rows of the items written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+    const memory = InMemory.make({ manual: true })
+    const held = yield* heldItemRows()
+    yield* held.hold
+    const many = yield* manyConfirmed({ memory, rows: held.layer })
+    const owner = Actor.make({
+      organizationId: "org_prairie",
+      memberId: "ana",
+      name: "Ana",
+      role: "editor",
+      agent: O.none()
+    })
+    // Six rounds of a tenth of a second: far inside the writer's minute of patience for a piece's rows.
+    const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+    yield* Effect.repeat(round, { times: 6 })
+    // Every item of the first piece is stored, but `ItemRows` has none of their rows: the writer still waits.
+    const waiting = yield* many.imports.get(Import.ref(manyImport))
+    expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
+    const early = yield* many.imports
+      .send(ReopenImport.Command.make({ importId: manyImport, seen: 1 }))
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.result)
+    expect(early).toEqual(Result.fail(TakeBackImport.ItemsStillBeingWritten.make({})))
+    // `ItemRows` let through: the organization's next item event hands it the refused batch again.
+    yield* held.letThrough
+    const nudge = yield* nudgeOf({ organizationId: "org_prairie", item: many.first })
+    yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    yield* Effect.repeat(round, { times: 6 })
+    const written = yield* many.imports.get(Import.ref(manyImport))
+    expect(written).toMatchObject({ writtenAt: 1, created: 70 })
+    const stored = yield* Ref.get(many.rows.ref)
+    expect(HashMap.size(stored.rows)).toBe(71)
+  }, Effect.scoped)
+)
+
+it.effect(
+  "a piece whose rows ItemRows held past its minute of patience is tried again, and the import is marked written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+    const memory = InMemory.make({ manual: true })
+    const held = yield* heldItemRows()
+    yield* held.hold
+    const many = yield* manyConfirmed({ memory, rows: held.layer })
+    const owner = Actor.make({
+      organizationId: "org_prairie",
+      memberId: "ana",
+      name: "Ana",
+      role: "editor",
+      agent: O.none()
+    })
+    // The retry's 10 s wait is a sleep inside an activity, which `drain` waits out: it drains on its own fiber while
+    // this one moves the clock, each step yielding to the drain.
+    const moment = Effect.yieldNow
+    yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
+    // Twenty steps of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
+    // again 10 s later. Before the retry schedule, that give-up failed the run and the import was never marked written.
+    yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 20 })
+    const waiting = yield* many.imports.get(Import.ref(manyImport))
+    expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
+    // `ItemRows` let through within the second try's minute: the organization's next item event hands it the batch.
+    yield* held.letThrough
+    const nudge = yield* nudgeOf({ organizationId: "org_prairie", item: many.first })
+    yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    const written = yield* many.imports.get(Import.ref(manyImport)).pipe(
+      Effect.tap(() => TestClock.adjust("100 millis").pipe(Effect.andThen(moment))),
+      Effect.repeat({ until: (state) => P.hasProperty(state, "writtenAt") && state.writtenAt === 1, times: 300 })
+    )
+    expect(written).toMatchObject({ writtenAt: 1, created: 70 })
+    const status = yield* many.status
+    expect(status).toMatchObject({
+      result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
+    })
   }, Effect.scoped)
 )
 
@@ -448,11 +560,12 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof stage>> | StorageUnavailable,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | Effect.Services<typeof itemsEndpoints>
+      | Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor>
+      | Effect.Services<typeof itemsEndpoints>
+      | ImportStore
     > {
       const staged = yield* stage(confirmTable).pipe(as(marcus))
       const store = yield* ImportStore
-      const items = yield* itemsEndpoints
       const itemIds = [
         ItemId.make("00000000-0000-4000-8000-000000000091"),
         ItemId.make("00000000-0000-4000-8000-000000000092"),
@@ -471,6 +584,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
       })
       yield* store.commit(
         ConfirmWrite.make({
+          line: "WithTheWrite",
           stamp: stampFor(English.words.tag),
           draft: staged.id,
           fileName: confirmTable.fileName,
@@ -483,7 +597,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
           audit
         })
       )
-      const stored = yield* items.list().pipe(as(marcus))
+      const stored = yield* storedOfActor().pipe(as(marcus))
       expect(A.map(stored, (item) => [item.sku, item.id])).toEqual([
         ["AAA-0001", itemIds[0]],
         ["AAA-0002", itemIds[1]],

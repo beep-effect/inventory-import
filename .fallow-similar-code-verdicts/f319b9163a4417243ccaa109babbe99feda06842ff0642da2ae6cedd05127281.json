@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f319b9163a4417243ccaa109babbe99feda06842ff0642da2ae6cedd05127281",
+  "review_key": "similar-code:review:v1:0c94a4048d3b18fd21e6e8ee644103c38dcbd5c491cc0ac8d33eeffb4abefef7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableFilterMenuContent edits the table's columnFilters and join state from a TanStack table; the scratchpad's DataTableFilterMenu keeps rows of query conditions and drafts the screen writes into the query (FilterMenu.rules.ts)."
+}

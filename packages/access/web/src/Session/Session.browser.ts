@@ -18,7 +18,9 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials } from "@beep/better-auth/ClientSchema"
+import type { BrowserStorage } from "@beep/browser/Storage"
 import { sharedStorage, tabStorage } from "@beep/browser/Storage"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { forgetReads } from "@inventory/client/Api.runtime"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -46,44 +48,60 @@ const StoredFlag = S.Option(S.String).pipe(
       encode: (set: boolean): O.Option<string> => (set ? O.some("yes") : O.none())
     })
   ),
-  $I.annotate("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
+  $I.annotate("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
-const readFlag = S.decodeOption(StoredFlag)
-const flagText = S.encodeOption(StoredFlag)
 
 /**
  * Whether this browser was signed in when it last asked. It decides only what is drawn before the session answer
  * comes (the sign-in page at once, or a placeholder for the app); it grants nothing, and the answer always wins.
+ *
+ * @category predicates
  */
-export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read(signedInKey)), true)
+export const wasSignedIn = (): boolean =>
+  sharedStorage.read(signedInKey).pipe(StoredFlag.decodeOption, O.contains(true))
+
+/** Keeps a flag under its key in one storage: written while it encodes, removed when it does not. */
+const rememberedFlag =
+  ({ storage, key }: { readonly storage: BrowserStorage; readonly key: string }) =>
+  (flag: boolean) =>
+    StoredFlag.encodeOption(flag).pipe(
+      O.flatten,
+      O.match({
+        onNone: () => storage.remove(key),
+        onSome: (text) => storage.write(key, text)
+      })
+    )
 
 /**
  * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
  * then drawn until the answer comes. Outside this file, for `Session.runtime.ts` only: the app reads who is signed in
  * through the atoms.
+ *
+ * @category programs
  */
-export const rememberSignedIn = (signedIn: boolean) =>
-  O.match(O.flatten(flagText(signedIn)), {
-    onNone: () => sharedStorage.remove(signedInKey),
-    onSome: (text) => sharedStorage.write(signedInKey, text)
-  })
+export const rememberSignedIn = rememberedFlag({ storage: sharedStorage, key: signedInKey })
 
 /**
  * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
  * (the app's sign-in gate); after a sign-out it does not, so the sign-in page can be seen and another account chosen there.
+ *
+ * @category predicates
  */
-export const signedOutHere = (): boolean => O.contains(readFlag(tabStorage.read(signedOutKey)), true)
+export const signedOutHere = (): boolean =>
+  tabStorage.read(signedOutKey).pipe(StoredFlag.decodeOption, O.contains(true))
 
 // Without storage a sign-out in development is followed by the first test account again: nothing is lost.
-const rememberSignedOut = (signedOut: boolean) =>
-  O.match(O.flatten(flagText(signedOut)), {
-    onNone: () => tabStorage.remove(signedOutKey),
-    onSome: (text) => tabStorage.write(signedOutKey, text)
-  })
+const rememberSignedOut = rememberedFlag({ storage: tabStorage, key: signedOutKey })
 
 /**
  * Tells the other tabs of this browser that who is signed in may have changed. Outside this file, for
  * `Session.atoms.ts` only.
+ *
+ * @category programs
  */
 export const sayChanged = (): void => {
   // Storage refused: the other tabs ask again when they are next shown.
@@ -112,42 +130,60 @@ const EndedSession = S.String.pipe(
       encode: ({ of, at }) => `${O.getOrElse(of, () => "")}\n${at}`
     })
   ),
-  $I.annotate("EndedSession", { description: "The two lines kept when a session ends." })
+  $I.annotate("EndedSession", { description: "The two lines kept when a session ends." }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
-const readEnded = S.decodeOption(EndedSession)
-const writeEnded = S.encodeOption(EndedSession)
-const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/))
+const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/)).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
  * they were, for them alone. Two lines: the member, and the address. Outside this file, for `Session.atoms.ts` only.
+ *
+ * @category programs
  */
 export const rememberEnded = (who: O.Option<Member>) => {
   sayChanged()
   // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
   // no address to read (no window), nothing is kept either.
   O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)().pipe(
-    O.flatMap((at) => writeEnded({ of: keyOfMember(who), at })),
+    O.flatMap((at) => EndedSession.encodeOption({ of: keyOfMember(who), at })),
     O.map((stored) => tabStorage.write(endedKey, stored))
   )
 }
 
-/** Whether this tab's last page was left because its member's session had ended. */
+/** Whether this tab's last page was left because its member's session had ended.
+ *
+ * @category predicates
+ */
 export const sessionEnded = (): boolean => O.isSome(tabStorage.read(endedKey))
 
 /**
  * Where `who` was when their session ended in this tab, taken once; none for anybody else, who lands on the first
  * screen. Outside this file, for `Session.runtime.ts` only.
+ *
+ * @category programs
  */
 export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   const kept = tabStorage.read(endedKey)
   // Where the browser refuses to forget it, it is not taken: nothing is said, and the first screen is the landing.
   if (O.isNone(tabStorage.remove(endedKey))) return O.none()
   return kept.pipe(
-    O.flatMap(readEnded),
+    O.flatMap(EndedSession.decodeOption),
     // Kept for a member, and that member is `who`: an ending kept for nobody leads nowhere, whoever signs in.
-    O.filter(({ of }) => O.exists(keyOfMember(who), (mine) => O.contains(of, mine))),
-    O.flatMap(({ at }) => S.decodeOption(ReturnPath)(at))
+    O.filter(({ of }) =>
+      who.pipe(
+        keyOfMember,
+        O.exists((mine) => O.contains(of, mine))
+      )
+    ),
+    O.flatMap(({ at }) => ReturnPath.decodeOption(at))
   )
 }
 
@@ -155,6 +191,8 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
  * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory, and a
  * browser that brings the page back as it was (its back button) loads it again instead. Outside this file, for
  * `Session.atoms.ts` only: the app leaves the page through `signOut`, `signInAs` or the atoms.
+ *
+ * @category programs
  */
 export const leavePage = (): void => {
   forgetReads()
@@ -183,9 +221,15 @@ const refusedAs =
  * Signs in as another account (a test account, from the person's menu): out of this one, into that one, then a full
  * reload, so nothing the previous person saw stays in memory. A sign-out Better Auth refused does not stop it: the
  * sign-in that follows replaces the session either way. When the sign-out went through and the sign-in is refused,
- * nobody is signed in any more: the page lands signed out, and so do the other tabs (Benjamin, 2026-12-01, "a failed
- * sign in as lands signed out"). Only when both are refused is the first account still signed in, and the refusal is
- * the caller's to say, in the app's sentence for its code. A client that did not load signs nobody out or in.
+ * the page returns to sign-in and the other tabs refresh their sessions. If both requests fail, the original account
+ * remains signed in and the caller displays the app's wording for the refusal. A client that did not load changes
+ * no session.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-a-failed-sign-in-as-lands-on-a-plain-sign-in-page
+ *
+ * @category programs
  */
 export const signInAs = Effect.fn("Session.signInAs")(function* (
   account: Pick<Credentials, "email" | "password"> & { readonly forgetProgress: Effect.Effect<void> }
@@ -251,6 +295,8 @@ export const signOut = signOutAfter(Effect.void)
 /**
  * Signs in with an email and a password through Better Auth's own sign-in: a real session, the one the sign-in page
  * makes. For the app's development sign-in as the first test account; the page then asks who is signed in again.
+ *
+ * @category programs
  */
 export const signInWithPassword = Effect.fn("Session.signInWithPassword")(function* (
   account: Pick<Credentials, "email" | "password">

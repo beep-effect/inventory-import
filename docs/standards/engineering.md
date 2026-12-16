@@ -11,8 +11,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 
 ## Working
 
-- **It runs from the README with one command and no key**: `bun install && bun run dev`, and nothing to sign up for,
-  set up or pay for. Check: on a fresh clone with no `.dev.vars`, that command reaches the first screen.
+- **It runs from the README with one command and no key.** After workstation setup, `bun install && bun run dev`
+  reaches the first screen with a local test account. Check: on a fresh clone with no `.dev.vars`, follow the one-time
+  [workstation setup](../local-development.md) and run the command.
 - **Look before building**: this project, a module it does not have yet, then a reference repository I named
   (`CLAUDE.md` "Use what exists before building"). Check: the write-up's reuse table names what was used.
 - **Design in this order**: Schema, then the `Context.Service` contract, then the Layer, the handler and the screen.
@@ -30,6 +31,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `bun run check` (`collections:check`).
 - **No deprecated API is used**, a library's or our own ([deprecated APIs](deprecated-apis.md)). Check: `bun run
   check` (`deprecated:check`).
+- **No spread loses what it copies**: a class instance is copied with `Struct.assign`, never spread
+  ([misused spread](misused-spread.md)). Check: `bun run check` (`misused-spread:check`).
 - **No `try` statement**, in any code file or a doc comment's example: `Effect.try` or `Effect.tryPromise` with a
   typed `catch` inside an Effect, `Result.try` or `Option.liftThrowable` outside one, `Effect.ensuring` or
   `Effect.acquireUseRelease` for a `finally` ([no try statement](no-try.md)). `apps/inventory/public/theme-init.js`
@@ -99,39 +102,94 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   decision: `vitest.shared.ts` at the root (30 s for a test, 60 s for a hook, 120 s for a `*.slow.test.ts`), which
   every package's `vitest.config.ts` spreads in. A test never asserts how long something took on the clock; a budget
   is held in processor time (`packages/tooling/tool/cli/test/Startup.test.ts`).
-- **A pull request runs what its change can fail** (`goals/change-classification`). Each job asks
-  `bun run beep check profile <job>` and skips its work, green, when the change is documents only or reaches nothing
-  the job runs: Markdown under `docs/`, `goals/`, `explorations/` or at the root is a document, unless a package's
-  task names it as an input; any file the command does not know is code. On documents only no package task runs
-  and no preview is deployed; the root laws run on every change, in the `laws` job, which asks no profile. A change to the install, a workflow or the rules themselves
-  runs everything, and so does every push to main. A job added to a workflow is added to the `jobs` table in
+- **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
+  partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
+  change is documents only or reaches nothing it runs; the jobs of their own a pull request starts beside the check
+  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `ci.yml` the plan lists in `started`,
+  and one it leaves out takes no runner: Markdown under `docs/`, `goals/`, `explorations/`, the root's
+  `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
+  command does not know is code. Tracked root files outside workspaces (`.oxlintrc*`, `.oxfmtrc.json`,
+  `vitest.shared.ts`, `.fallowrc.jsonc`, `alchemy.run.ts`, `tsconfig.json`, and the remaining root config files) are
+  mapped in `rootSettings` (`CheckProfile.schema.ts`) to the task kinds (`TaskKind`) and explicit workspace tasks
+  (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint and the root laws without tests, builds,
+  proofs, or deploys; an unmapped root file still runs everything and is named by `bun run beep ci relevance`. Weekly CI
+  waste tracking (`bun run beep ci relevance-weekly`) warms its cache each `03:17 UTC` night under `--budget 800` and
+  opens or comments on an advisory `ci-relevance` issue on Mondays UTC if irrelevant minutes exceed 10% or
+  documents-only median exceeds 5 billed minutes. On
+  documents only no package task runs and no preview is deployed; the root laws run on every change, in the `laws`
+  job. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
+  workflow or the rule files themselves (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their
+  imports) runs everything, and so does every non-queue push to main. A workspace's `package.json` is a change to that workspace,
+  read on the base's graph and the branch's together; the root's runs everything. `bun.lock` reaches the workspaces
+  whose resolved packages changed, and runs everything when it reaches the root's own tools or a section the root
+  manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
-  (`bun run beep check replay`).
+  (`bun run beep check replay --last 100`, from the branch that holds it).
 - **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
   `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
-  wrong. The slow job gives each task two workers: its one long task, the app's slow tests, ran its files one after
-  another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once, each on a runner of its own under that same rule: the catalog's
-  screens (`web`), the slow tests with the live one and the data grid (`slow`), every other package task (`rest`,
-  `bun run beep check packages`) and the root laws (`laws`, `bun run beep check laws`, on every change, documents
-  included); the job the rule on main requires waits for them, and each job keeps turbo's own time for every task
-  with the run (`goals/ci-speed`). The laws matrix gives the five documentation ledgers a runner of their own.
+  wrong. The slow tests give each task two workers: their one long task, the app's slow tests, ran its files one after
+  another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once under that same rule, each
+  runner a row of a matrix the plan job publishes: the root laws (`laws`, `bun run beep check laws`, on every change,
+  documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in four
+  parts, `bun run beep check packages` (the CLI with the catalog's domain, the documentation site, the app with the
+  workspaces whose tests take longest after it, and the rest), the CLI's second set of fast tests (`test:second`: its tests are two sets of
+  files, named by globs in its `vitest.config.ts`, and `test/TestSets.test.ts` holds each file in exactly one), the
+  catalog's screens, the slow tests in three (the app's two halves, the second with the live test, and every other
+  workspace's with the data grid),
+  and the browser journeys), the model's four (`model`) and the reasoner (`reason`); the jobs the rule on main
+  requires wait for them, and each runner keeps turbo's own time for every task with the run (`goals/ci-speed`). The
+  laws matrix gives the five documentation ledgers a runner of their own.
   It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
-  The other runner uses `check laws --shard root`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
+  The root laws are four partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
+  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the configs with the
+  schemas' laws, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
+  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
-  `vitest.shared.ts` and hashed by the `test` task); a push to main and the nightly leave it unset and run today's
-  counts. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
-  stack has written its settings (`packages/infra/src/TurboCache.rules.ts`): a pull request only reads; a push to
-  main runs the check's tasks again with `--force` and writes, through an environment only main may use; the proofs
-  replay there too, and the nightly forces them. Until then each run keeps turbo's local cache. A job given more
+  `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
+  today's counts. The search of the catalog's model (`verify`) runs today's counts on every event, a pull request
+  included. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
+  stack has written its settings (`packages/infra/src/TurboCache.rules.ts`): a pull request only reads; a merge group runs the
+  check's tasks again with `--force` and writes, through an environment only main and the merge queue's branches
+  (`gh-readonly-queue/main/*`) may use, so a result a pull request replayed from a workstation is made again on CI
+  before it reaches main. The queue then pushes the group's own commit to main, and that push selects the partitions
+  and tasks the landed diff reaches, replays them from the shared cache, and only reads; a push to main the queue did not make (its pusher is not `github-merge-queue[bot]`, or is missing)
+  forces and writes as a group does; a release branch only reads. The proofs replay on every run, and the nightly forces
+  them. Before the stack has written the settings, each run keeps turbo's local cache. A job given more
   than that is timed over several runs first. The runner has four cores; turbo's own ten tasks at once, each test run with a worker per core, made tests
   several times slower than they are (ten at once on four pinned cores: 117 s, and red on three tests' limits).
   To see what the runner sees:
   `VITEST_MAX_WORKERS=1 taskset -c 0-3 bun run check:full -- --force --continue --concurrency=2` (green three times
   in a row on four pinned cores, 168 to 192 s, and once on two, 342 s; the table is in the exploration's
   `DECISIONS.md`, 2026-11-22).
+  **The plan, first stage, and nightly backstop** (`goals/ci-plan`, step 3; `goals/check-selection`, steps 1–5). The
+  work is the partition table (`packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`, its schemas in
+  `CiPartition.schema.ts`): for each partition its name, the required name it answers to, what it runs and on which
+  settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
+  alone, the reason. The first job of `ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
+  `bun run beep ci plan --github [--pr <n>] HEAD^1`: pull requests, merge groups (against `origin/main` / `GROUP_BASE`),
+  and merge-queue landing pushes onto `main` (`QUEUE_PUSH == 'true'`, against `PUSH_BASE` / `HEAD^1`) allocate each
+  partition and task their change reaches by profile rules and declared `turbo.json` task inputs/dependencies
+  (`TaskSpec` in `TaskInputs.schema.ts`, with `!test/**` keeping unit tests off `transit`/`build` and `apps/docs`
+  `test:reference` separated from `build`; passing via `PLAN` to `beep check packages --part`), with workspace
+  manifests, workspace `turbo.json` exceptions, `bun.lock`, non-rule CLI files, root settings, and
+  `decisions/`/`.agents/` markdown separated cleanly from run-everything; non-queue pushes and nights allocate every
+  non-PR-only partition. On documents-only pull requests (`runsLawsInPlan`), `plan`
+  connects to the shared cache read-only and runs `laws-root` inline before any heavy job takes a runner, leaving the
+  5-runner `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
+  pushes (keeping `LEDGER_BASE` ledger comparisons in `laws`), and nights keep the `laws` matrix. `ci plan --github` writes the plan's computed marks
+  (`lane:documents`/`lane:selected`/`lane:full`, `skipped:*`) and partition tables to `GITHUB_STEP_SUMMARY` and mirrors
+  the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
+  runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and
+  build" and "Proofs and search of the model" pass a job skipped by the plan and fail on a failed `plan` or any planned
+  job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
+  runs every task forced on `main` including `similar-code-review` (`ci similar-code-full` + `ci similar-code`); a red
+  night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
+  `bun run beep laws ci-partitions` refuses a table that leaves a package task or a half of the laws out or holds one
+  twice, and `bun run check:changed` and the pre-push hook run the plan's first stage alone (`firstStage`).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
-  the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, and the tiers
+  the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, the root's
+  `bun run test`, `bun run lint` and `bun run build` (`check tests`, `check lint`, `check build`), and the tiers
   `bun run check`, `bun run beep check run --tier ci` and `bun run check:full`), which gives each turbo run two widths: the tasks turbo starts at once
   (`--concurrency`) and the workers each vitest run starts (`VITEST_MAX_WORKERS`, set for every task; vitest reads no percentage from it, so `50%` there is passed over). Each is taken,
   first found: a width the caller gave (`-- --concurrency=<n>`, and CI's above), the environment (`TURBO_CONCURRENCY`,
@@ -159,9 +217,22 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   under a 10-CPU quota (2026-12-03). `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
-  `HostBudget.schema.ts` holds the rule.
+  `HostBudget.schema.ts` holds the rule. A `vitest run` started outside the runner (by hand, in a package) is bounded
+  by `vitest.shared.ts`: with no `VITEST_MAX_WORKERS` and not on GitHub's runner, every project of the run starts 4
+  workers, at most the CPUs less one; Vitest's own default is a worker for every CPU but one, 47 to 63 on a 64-CPU
+  host. `VITEST_MAX_WORKERS=<n>` and `--maxWorkers=<n>` still win, since Vitest applies both after the config. The
+  budget file is not read for a bare run: a config could read a file only with a Promise or `node:fs`.
+  Before starting Turbo, the workstation runner reads available memory and free swap from `/proc/meminfo`.
+  Below 24 GiB available it reports the reading and checks again every five seconds. Above the floor it can lower
+  the shared Turbo task count using a budget of 3 GiB per task. The estimate includes the task's test workers.
+  A caller can set the floor in GiB with `BEEP_MEMORY_FLOOR_GIB`. A hook step uses its push's host budget and
+  waits up to ten minutes. A hosted CI job uses its explicit widths and has no workstation floor by default.
+  The hook runs the first stage of the plan for the prospective merge, its law partitions, and `ci preflight` every
+  check selected, in a lease-owned clone. Its short temporary
+  directory holds Turbo's restore manifests when the hook replays shared archives. The receipt records each
+  step's replay count and the total for the push. [Publication checks](../publication.md)
   Every such run also leaves a record, on a workstation and on GitHub's runner alike: `bun run check`, `check:changed`, `check run`, `check laws`,
-  `check packages`, `check types`, `check proofs`, `ci preflight` and the pre-push hook (the push and each of its
+  `check packages`, `check types`, `check proofs`, `bun run test`, `lint` and `build`, `ci preflight` and the pre-push hook (the push and each of its
   steps) append a `Started` and an `Ended` line to `~/.cache/beep/check-records/<host>.ndjson` (`XDG_CACHE_HOME` in
   place of `~/.cache` when it is set; past 8 MiB the file moves to an archive beside it, three kept). A record holds
   what ran, the worktree and commit, start and end, each width and where it came from, the other runs beside it, the
@@ -208,6 +279,6 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Development runs as production does as far as it can**: the Worker in workerd, a local D1, the API's headers.
   Check: `bun run dev` serves the API with its production headers.
 - **`bun run start` is the parity check for headers**: the production build, served with every header
-  ([security](security.md)). Check: `curl -sI localhost:4173` under `bun run start`.
-- **`bun run dev:https` is optional**: local certificates, so secure cookies and HSTS behave as deployed. The README
-  says how, marked optional. Check: the README's section exists and says "optional".
+  ([security](security.md)). Check: `curl -sI` against the HTTPS URL printed by `bun run start`.
+- **Ordinary development uses trusted HTTPS.** Check: open the URL Portless prints under `bun run dev` in the
+  browser with the workstation CA installed.

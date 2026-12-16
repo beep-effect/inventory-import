@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:81b6bd2495bb86dbed75874f927f69c8c545ce0e1d17a0000b4b3e947e32f0ee",
+  "review_key": "similar-code:review:v1:9035f3bb5b58c2558575e1a2b87fc6b1625abb3ae774a6997062edaa08fbc5a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "searchable is request with searchable set to true; it calls request. Caller and callee."
+}

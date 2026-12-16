@@ -16,19 +16,18 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Scope from "effect/Scope"
+import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
-import * as HttpClient from "effect/http/HttpClient"
-import * as HttpServerRequest from "effect/http/HttpServerRequest"
-import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
-import type { HttpEffect } from "alchemy/Http"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -39,18 +38,19 @@ import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImp
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import { workerOn } from "@inventory/model-app/Models"
+import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
+import { processReceiptKey, workerOn } from "@inventory/model-app/Models"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
-import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 
 import { sessionsOver } from "../../src/SignIn.layer.ts"
 import type { SignUp, SiteAuthError } from "./signIn.ts"
 import { authStore, signedInMember } from "./signIn.ts"
+import { throughBinding } from "./throughBinding.ts"
 
 /** An editor of one organization, and an admin of another. */
 export const ana: Actor = Actor.make({
@@ -80,7 +80,7 @@ const memberOf = (actor: Actor): Member =>
   })
 
 /** The headers of a call made as `actor`. */
-export const as = (actor: Actor) => ({ headers: { [header]: actor.memberId } })
+export const as = (actor: Actor) => ({ headers: R.singleton(header, actor.memberId) })
 
 /**
  * The kernel's `SessionLookup` the tests run the Worker's own sessions over: a call's verdict is the person its header
@@ -95,18 +95,26 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
       Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     )
     const at = yield* DateTime.now
-    return SessionVerdict.judged({ member: memberOf(named), at, sessionEnds: O.none() })
+    return SessionVerdict.judged({
+      member: memberOf(named),
+      at,
+      sessionEnds: O.none(),
+      operator: false,
+      impersonator: O.none()
+    })
   })
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (asked): Effect.fn.Return<O.Option<Member>> {
-      return yield* Effect.succeed(
-        O.filter(HashMap.get(people, asked.id), (actor) => actor.organizationId === asked.organizationId).pipe(
-          O.map(memberOf)
-        )
+      return yield* people.pipe(
+        HashMap.get(asked.id),
+        O.filter((actor) => actor.organizationId === asked.organizationId),
+        O.map(memberOf),
+        Effect.succeed
       )
     }
   )
-  return SessionLookup.of({ verdictOf, memberNow })
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 /**
@@ -114,31 +122,10 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
  * Worker's composition gives `modelsOn` in place of the D1 stores.
  */
 export const CatalogTwins = Layer.mergeAll(
-  draftRowsMemory,
+  Layer.provideMerge(suggestionPassMemory, draftRowsMemory),
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
-
-/**
- * A client whose requests the Worker's `fetch` answers in process, in its own child of `scope`. The
- * test owns those child scopes so a response body can be read after its request returns.
- */
-export const throughBinding = ({ fetch, scope }: { readonly fetch: HttpEffect; readonly scope: Scope.Scope }) =>
-  HttpClient.make((request) =>
-    fetch.pipe(
-      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(request)),
-      Effect.provideServiceEffect(Scope.Scope, Scope.fork(scope)),
-      Effect.map((response) => HttpServerResponse.toClientResponse(response, { request })),
-      Effect.orDie
-    )
-  )
-
-/**
- * Runs `effect` with the client half of `Session` that adds nothing (`SessionSaidPerCall`): every call of these tests
- * names who acts in its own headers, a test person's or a cookie. A client cannot be built without a half.
- */
-export const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Layer.build(SessionSaidPerCall), (half) => Effect.provideContext(effect, half))
 
 /** A membership as the directory holds it for a signed-in account. */
 export const membershipOf = ({
@@ -172,7 +159,7 @@ export const signedInWorker = Effect.fnUntraced(function* ({
   readonly store: MemoryDB
   readonly memberships: ReadonlyArray<MemoryMembership>
 }): Effect.fn.Return<HttpClient.HttpClient, never, Scope.Scope> {
-  const seeds = yield* S.encodeEffect(S.Array(MemoryMembership))(memberships).pipe(Effect.orDie)
+  const seeds = yield* MemoryMembership.Collection.encodeEffect(memberships).pipe(Effect.orDie)
   const { fetch } = yield* workerOn({
     platform: Domain.InMemory,
     sessions: sessionsOver({
@@ -181,6 +168,8 @@ export const signedInWorker = Effect.fnUntraced(function* ({
       secureCookies: false
     }),
     catalogStores: CatalogTwins,
+    accessStores: AccessModelStoresMemory,
+    receipts: processReceiptKey,
     telemetry: Layer.empty
   })
   const scope = yield* Effect.scope
@@ -207,7 +196,7 @@ export const workerForMember = Effect.fnUntraced(function* ({
     store,
     memberships: [membershipOf({ member, userId, name, organizationName })]
   })
-  return { client, headers: { cookie } }
+  return { client, headers: R.singleton("cookie", cookie) }
 })
 
 /** The address of an Api on the test binding, which accepts any host. */
@@ -217,7 +206,7 @@ export const at = (path: string): string => `http://model${path}`
 export const stageRequest = Effect.fnUntraced(function* (
   importId: ImportId
 ): Effect.fn.Return<StageImport.Command, S.SchemaError> {
-  const columns = yield* S.encodeEffect(ColumnsText)(
+  const columns = yield* ColumnsText.encodeEffect(
     fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
   )
   return yield* StageImport.Command.makeEffect({ importId, fileName: "items.csv", rows: 3, columns }).pipe(

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9cf29e3d92592b467f49dcdcd332690ae1a4b0a79df7f8281309a26702fe5c0d",
+  "review_key": "similar-code:review:v1:e22c28fb08aaf05580e89e4ba395441726bf9371f016c968991680ed8b884ddf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupNeverChangesImportOrOrganization compares a Group's importId and organizationId across two touched GroupStates; UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

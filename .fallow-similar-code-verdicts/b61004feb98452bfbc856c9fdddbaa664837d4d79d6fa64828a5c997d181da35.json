@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b61004feb98452bfbc856c9fdddbaa664837d4d79d6fa64828a5c997d181da35",
+  "review_key": "similar-code:review:v1:6d88f7d8d2d8ea3e4b3bcb5c3283c7537e0cd44096a494716e66255c3cd87019",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionIdentityFix draftsOf drafts every place, and calls groupDrafts for the places that share one import. A caller and its helper."
+}

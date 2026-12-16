@@ -14,7 +14,7 @@ import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { consoleLines } from "./support/console.ts"
 import { inTree } from "./support/tree.ts"
 
-// What the CLI prints at its root when a run fails (src/Ending.rules.ts, before runMain, which prints nothing). The
+// What the CLI prints at its root when a run fails (`Ending.rules.ts`, before runMain, which prints nothing). The
 // claims that would hurt most if wrong: a failure no command names ends the run with exit 1 and no word, a defect is
 // printed without its stack, and a rule's findings are followed by a second report of the same failure.
 
@@ -84,9 +84,9 @@ describe("the end of a failed run", () => {
   })
 
   it("prints the whole cause when a defect stands beside a command's own failure", () => {
-    const both = Cause.combine(
-      Cause.fail(unread),
-      Cause.die(new DOMException("The command broke", "InvalidStateError"))
+    const both = unread.pipe(
+      Cause.fail,
+      Cause.combine(Cause.die(new DOMException("The command broke", "InvalidStateError")))
     )
     const text = endingText(both)
     expect(O.map(text, (text) => Str.includes("beep.json could not be read")(text))).toEqual(O.some(true))

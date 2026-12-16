@@ -7,6 +7,8 @@
  * that is new there or raises its count passes only when its line names an answered decision,
  * `{ "count": n, "decision": "<file>" }`, written from the repository's root.
  *
+ * **Details**
+ *
  * The decision is a file git's index holds as a file at stage 0 (a link, a folder, a file never added and one still
  * unmerged are refused, each in its sentence), in a decisions log: the root's, an exploration's or a goal's. Read as
  * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each
@@ -43,7 +45,9 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
 import * as P from "effect/Predicate"
@@ -55,11 +59,10 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -80,15 +83,28 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import { isBombadilSpec, ledgerSaidCase, silencedCase } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
-import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
+import { children, isNode, namespaceImports, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
-/** The configuration oxlint runs the ban with, from the root. */
+/**
+ * The configuration oxlint runs the ban with, from the root.
+ *
+ * @category constants
+ */
 export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 
-/** The sole file allowed to make a compiler claim with a type assertion. */
+/**
+ * The sole file allowed to make a compiler claim with a type assertion.
+ *
+ * @category constants
+ */
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
-/** Approved library typing gaps, each exact reason counted within its source file. */
+/**
+ * Approved library typing gaps, each exact reason counted within its source file.
+ *
+ * @category constants
+ */
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 
 /** A number of calls an approval holds: one at least, since a reason at none comes off. */
@@ -162,7 +178,11 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
 type UnsafeApproval = typeof UnsafeApproval.Type
 
 /** One part of the unsafe-asserts ledger: file, then exact reason, then its approval. */
-const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, UnsafeApproval)))
+const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, UnsafeApproval))).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /** What one part of the unsafe-asserts ledger holds, in words. */
 const unsafeLedgerWhat =
@@ -176,9 +196,11 @@ const ApprovingDecisionPath = S.String.check(
 ).pipe(
   $I.annotate("ApprovingDecisionPath", {
     description: "A decision file an unsafe-assert approval may name, from the root"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-const isApprovingDecisionPath = S.is(ApprovingDecisionPath)
 
 /**
  * What the decision an approval names says of it, read only for an approval that is new against the base or raises
@@ -209,33 +231,34 @@ const DecisionStanding = Data.taggedEnum<DecisionStanding>()
  */
 const UnsafeModuleSpecifier = S.String.check(
   S.isPattern(/(?:^@beep\/unsafe-assert$|(?:^|\/)unsafe-assert(?:\/|$)|\/unsafeAssert(?:\.[cm]?[jt]s)?$)/)
-).pipe($I.annotate("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }))
+).pipe(
+  $I.annotate("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
-const isUnsafeModule = S.is(UnsafeModuleSpecifier)
-
-/** Every node under `root`, depth first, with the parent of each. */
-const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
-  const nodes: Array<Node> = []
-  const parents = new WeakMap<Node, Node>()
-  const left: Array<Node> = [root]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    nodes.push(node)
-    for (const next of children(node)) {
-      parents.set(next, node)
-      left.push(next)
-    }
+/** The root and its descendants, in depth-first order with the last child visited first. */
+function* walk(root: Node): Generator<readonly [node: Node, parent: Node | undefined]> {
+  const pending: Array<readonly [Node, Node | undefined]> = [[root, undefined]]
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const [node] = next
+    yield next
+    for (const child of children(node)) pending.push([child, node])
   }
-  return { nodes, parents }
 }
 
-/**
- * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
- * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
- *
- * @category models
- */
+/** Every node under `root` and its parent by object identity. */
+const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
+  const entries = A.fromIterable(walk(root))
+  return {
+    nodes: A.map(entries, ([node]) => node),
+    parents: new WeakMap(
+      A.flatMap(entries, ([node, parent]) => (parent === undefined ? [] : [[node, parent] as const]))
+    )
+  }
+}
+
 export type UnsafeCall = Data.TaggedEnum<{
   readonly Literal: { readonly reason: string }
   readonly Indirect: {}
@@ -244,118 +267,184 @@ export type UnsafeCall = Data.TaggedEnum<{
 /**
  * The constructors and guards of `UnsafeCall`.
  *
- * @category models
+ * **Details**
+ *
+ * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
+ * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
+ *
+ * @category constructors
  */
 export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
 const indirectCall: UnsafeCall = UnsafeCall.Indirect()
 
-/** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
+/** The parents of a walked tree's nodes. */
+interface ParentsOf {
+  readonly get: (node: Node) => Node | undefined
+}
+
+/** A use of a name the unsafe helper goes by: the identifier, its parent, and the names and namespaces it has. */
+interface UseRead {
+  readonly node: Node
+  readonly parent: Node
+  readonly name: unknown
+  readonly names: ReadonlyArray<string>
+  readonly namespaces: ReadonlyArray<string>
+  readonly parents: ParentsOf
+}
+
+/** A value re-export of the unsafe module, named or with `export *`. */
+const exportsUnsafeModule = (node: Node): boolean =>
+  (node.type === "ExportAllDeclaration" || node.type === "ExportNamedDeclaration") &&
+  isNode(node["source"]) &&
+  UnsafeModuleSpecifier.is(node["source"]["value"]) &&
+  node["exportKind"] !== "type"
+
+/** Whether a node is a call of `require`. */
+const isRequireCall = (parent: Node): boolean =>
+  parent.type === "CallExpression" && isNode(parent["callee"]) && parent["callee"]["name"] === "require"
+
+/** The unsafe module loaded by `import(...)` or `require(...)`. */
+const importsUnsafeModule = ({ node, parent }: { readonly node: Node; readonly parent: Node }): boolean =>
+  node.type === syntaxNodeTypes.Literal &&
+  UnsafeModuleSpecifier.is(node["value"]) &&
+  (parent.type === "ImportExpression" || isRequireCall(parent))
+
+/** An import, a type query, a type reference or a type-only export: where a name is no value use. */
+const isTypeOrImport = (ancestor: Node): boolean =>
+  ancestor.type === "ImportDeclaration" ||
+  ancestor.type === "TSTypeQuery" ||
+  ancestor.type === "TSTypeReference" ||
+  ancestor["exportKind"] === "type"
+
+/** Whether a node stands under an import or a type, climbing from its parent. */
+const underTypeOrImport = ({ parent, parents }: { readonly parent: Node; readonly parents: ParentsOf }): boolean => {
+  let ancestor: Node | undefined = parent
+  while (ancestor !== undefined) {
+    if (isTypeOrImport(ancestor)) return true
+    ancestor = parents.get(ancestor)
+  }
+  return false
+}
+
+/** Whether a member's property is `unsafeAssert`, by name when not computed or by its literal. */
+const isUnsafeAssertProperty = (member: Node): boolean => {
+  const property = member["property"]
+  return (
+    isNode(property) &&
+    ((property["name"] === "unsafeAssert" && member["computed"] !== true) || property["value"] === "unsafeAssert")
+  )
+}
+
+/** Whether a use is a namespace's object of a member. */
+const isNamespaceObject = ({ node, parent, name, namespaces }: UseRead): boolean =>
+  A.some(namespaces, (known) => known === name) && parent.type === "MemberExpression" && parent["object"] === node
+
+/** A namespace's own call of the helper: `U.unsafeAssert(...)` or `U["unsafeAssert"](...)`. */
+const namespaceCall = (use: UseRead): boolean => {
+  if (!isNamespaceObject(use)) return false
+  const { parent, parents } = use
+  const call = parents.get(parent)
+  return isUnsafeAssertProperty(parent) && call?.type === "CallExpression" && call["callee"] === parent
+}
+
+/** Uses of a helper's name that hand nothing on: a declared name, a property's name or key, a call, a namespace's call. */
+const harmlessUses: ReadonlyArray<(use: UseRead) => boolean> = [
+  ({ node, parent }) => parent["id"] === node,
+  ({ node, parent }) =>
+    parent.type === "MemberExpression" && parent["property"] === node && parent["computed"] !== true,
+  ({ node, parent }) =>
+    parent.type === syntaxNodeTypes.Property &&
+    parent["key"] === node &&
+    parent["value"] !== node &&
+    parent["computed"] !== true,
+  ({ node, parent, name, names }) =>
+    parent.type === "CallExpression" && parent["callee"] === node && A.some(names, (known) => known === name),
+  namespaceCall
+]
+
+/** Whether a member's property is named `unsafeAssert`, by name or by its literal. */
+const namesUnsafeAssert = (property: unknown): boolean =>
+  isNode(property) && (property["name"] === "unsafeAssert" || property["value"] === "unsafeAssert")
+
+/** Whether a callee is the helper, under a name it was imported as or on a namespace. */
+const callsHelper = ({
+  callee,
+  names,
+  namespaces
+}: {
+  readonly callee: Node
+  readonly names: ReadonlyArray<string>
+  readonly namespaces: ReadonlyArray<string>
+}): boolean => {
+  const direct = callee.type === syntaxNodeTypes.Identifier && A.some(names, (name) => name === callee["name"])
+  const object = callee["object"]
+  const member =
+    callee.type === "MemberExpression" &&
+    isNode(object) &&
+    A.some(namespaces, (name) => name === object["name"]) &&
+    namesUnsafeAssert(callee["property"])
+  return direct || member
+}
+
+/** A call of the helper: with a nonempty literal reason, or indirect when its reason is anything else. */
+const callOf = (node: Node): UnsafeCall => {
+  const args = node["arguments"]
+  const reason = A.isArray(args) ? args[1] : undefined
+  return isNode(reason) &&
+    reason.type === syntaxNodeTypes.Literal &&
+    P.isString(reason["value"]) &&
+    Str.isNonEmpty(Str.trim(reason["value"]))
+    ? UnsafeCall.Literal({ reason: reason["value"] })
+    : indirectCall
+}
+
+/**
+ * Reads calls to the unsafe helper, following named import aliases and namespace imports.
+ *
+ * @category getters
+ */
 export const unsafeCalls = (input: { readonly file: string; readonly source: string }): ReadonlyArray<UnsafeCall> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
   const { nodes, parents } = walked(read.program.value)
-  const names: Array<string> = ["unsafeAssert"]
-  const namespaces: Array<string> = []
-  for (const node of nodes) {
-    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || !isUnsafeModule(node["source"]["value"]))
-      continue
-    for (const specifier of children(node)) {
-      if (!isNode(specifier["local"])) continue
-      const name = specifier["local"]["name"]
-      if (!P.isString(name)) continue
-      if (specifier.type === "ImportNamespaceSpecifier") namespaces.push(name)
-      if (
-        specifier.type === "ImportSpecifier" &&
-        isNode(specifier["imported"]) &&
-        specifier["imported"]["name"] === "unsafeAssert"
-      )
-        names.push(name)
-    }
-  }
+  const specifiers = A.flatMap(nodes, (node) =>
+    node.type === "ImportDeclaration" && isNode(node["source"]) && UnsafeModuleSpecifier.is(node["source"]["value"])
+      ? children(node)
+      : []
+  )
+  const localName = (specifier: Node): ReadonlyArray<string> =>
+    isNode(specifier["local"]) && P.isString(specifier["local"]["name"]) ? [specifier["local"]["name"]] : []
+  const namespaces = A.flatMap(specifiers, (specifier) =>
+    specifier.type === "ImportNamespaceSpecifier" ? localName(specifier) : []
+  )
+  const names = A.prepend(
+    A.flatMap(specifiers, (specifier) =>
+      specifier.type === "ImportSpecifier" &&
+      isNode(specifier["imported"]) &&
+      specifier["imported"]["name"] === "unsafeAssert"
+        ? localName(specifier)
+        : []
+    ),
+    "unsafeAssert"
+  )
   // A helper value may not escape into a wrapper, assignment or re-export, where its calls could evade accounting.
   // Type references describe the function rather than invoking it and are outside this value-use restriction.
   const indirect = A.filter(nodes, (node) => {
     const parent = parents.get(node)
     if (parent === undefined) return false
-    if (
-      (node.type === "ExportAllDeclaration" || node.type === "ExportNamedDeclaration") &&
-      isNode(node["source"]) &&
-      isUnsafeModule(node["source"]["value"]) &&
-      node["exportKind"] !== "type"
-    )
-      return true
-    if (
-      node.type === syntaxNodeTypes.Literal &&
-      isUnsafeModule(node["value"]) &&
-      (parent.type === "ImportExpression" ||
-        (parent.type === "CallExpression" && isNode(parent["callee"]) && parent["callee"]["name"] === "require"))
-    )
-      return true
+    if (exportsUnsafeModule(node) || importsUnsafeModule({ node, parent })) return true
     if (node.type !== syntaxNodeTypes.Identifier) return false
     const name = node["name"]
     if (!A.some(A.appendAll(names, namespaces), (known) => known === name)) return false
-    let ancestor: Node | undefined = parent
-    while (ancestor !== undefined) {
-      if (
-        ancestor.type === "ImportDeclaration" ||
-        ancestor.type === "TSTypeQuery" ||
-        ancestor.type === "TSTypeReference" ||
-        ancestor["exportKind"] === "type"
-      )
-        return false
-      ancestor = parents.get(ancestor)
-    }
-    if (parent["id"] === node) return false
-    if (parent.type === "MemberExpression" && parent["property"] === node && parent["computed"] !== true) return false
-    if (
-      parent.type === syntaxNodeTypes.Property &&
-      parent["key"] === node &&
-      parent["value"] !== node &&
-      parent["computed"] !== true
-    )
-      return false
-    if (parent.type === "CallExpression" && parent["callee"] === node && A.some(names, (known) => known === name))
-      return false
-    if (
-      A.some(namespaces, (known) => known === name) &&
-      parent.type === "MemberExpression" &&
-      parent["object"] === node
-    ) {
-      const property = parent["property"]
-      const call = parents.get(parent)
-      if (
-        isNode(property) &&
-        ((property["name"] === "unsafeAssert" && parent["computed"] !== true) ||
-          property["value"] === "unsafeAssert") &&
-        call?.type === "CallExpression" &&
-        call["callee"] === parent
-      )
-        return false
-    }
-    return true
+    if (underTypeOrImport({ parent, parents })) return false
+    const use: UseRead = { node, parent, name, names, namespaces, parents }
+    return !A.some(harmlessUses, (harmless) => harmless(use))
   })
   const calls = A.filterMap(nodes, (node) => {
     const callee = node["callee"]
     if (node.type !== "CallExpression" || !isNode(callee)) return Result.failVoid
-    const direct = callee.type === syntaxNodeTypes.Identifier && A.some(names, (name) => name === callee["name"])
-    const object = callee["object"]
-    const member =
-      callee.type === "MemberExpression" &&
-      isNode(object) &&
-      A.some(namespaces, (name) => name === object["name"]) &&
-      isNode(callee["property"]) &&
-      (callee["property"]["name"] === "unsafeAssert" || callee["property"]["value"] === "unsafeAssert")
-    if (!direct && !member) return Result.failVoid
-    const args = node["arguments"]
-    const reason = A.isArray(args) ? args[1] : undefined
-    return Result.succeed(
-      isNode(reason) &&
-        reason.type === syntaxNodeTypes.Literal &&
-        P.isString(reason["value"]) &&
-        Str.isNonEmpty(Str.trim(reason["value"]))
-        ? UnsafeCall.Literal({ reason: reason["value"] })
-        : indirectCall
-    )
+    if (!callsHelper({ callee, names, namespaces })) return Result.failVoid
+    return Result.succeed(callOf(node))
   })
   return A.appendAll(
     calls,
@@ -374,13 +463,22 @@ const nameOf = (node: unknown): O.Option<string> =>
  * The lines where `source` reaches `cast` of effect/Function: a named import (under any alias), a re-export, or a
  * namespace import's `.cast`, `["cast"]` or `{ cast }`.
  *
- * @example castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // [1]
+ * **Example** (Finding a cast imported from Effect)
+ *
+ * ```ts
+ * import { castUses } from "./Assertions.check.ts"
+ *
+ * castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // => [1]
+ * ```
+ *
+ * @category getters
  */
 export const castUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
   const { nodes, parents } = walked(read.program.value)
-  const namespaces = A.flatMap(nodes, functionNamespaces)
+  // The names the file gives effect/Function as a namespace (`import * as F`).
+  const namespaces = namespaceImports(A.filter(nodes, fromFunction))
   const found = A.filter(
     nodes,
     (node) => reachesCastDirectly(node, parents.get(node)) || reachesCastThrough(node, namespaces)
@@ -392,13 +490,11 @@ const isCast = (node: unknown): boolean => O.contains(nameOf(node), "cast")
 
 const fromFunction = (node: Node): boolean => isNode(node["source"]) && isFunctionModule(node["source"]["value"])
 
-/** The names a file gives effect/Function as a namespace (`import * as F`). */
-const functionNamespaces = (node: Node): ReadonlyArray<string> =>
-  node.type === "ImportDeclaration" && fromFunction(node)
-    ? A.flatMap(children(node), (specifier) =>
-        specifier.type === "ImportNamespaceSpecifier" ? O.toArray(nameOf(specifier["local"])) : []
-      )
-    : []
+/** A specifier of `cast` in an import or a named re-export from effect/Function. */
+const namesCastIn = ({ node, parent }: { readonly node: Node; readonly parent: Node }): boolean => {
+  if (node.type === "ImportSpecifier") return parent.type === "ImportDeclaration" && isCast(node["imported"])
+  return node.type === "ExportSpecifier" && parent.type === "ExportNamedDeclaration" && isCast(node["local"])
+}
 
 /** A named import of `cast`, under any alias, or a re-export of it, named or with `export *`. */
 const reachesCastDirectly: {
@@ -407,8 +503,7 @@ const reachesCastDirectly: {
 } = dual(2, (node: Node, parent: Node | undefined): boolean => {
   if (node.type === "ExportAllDeclaration") return fromFunction(node) && node["exportKind"] !== "type"
   if (parent === undefined || !fromFunction(parent)) return false
-  if (node.type === "ImportSpecifier") return parent.type === "ImportDeclaration" && isCast(node["imported"])
-  return node.type === "ExportSpecifier" && parent.type === "ExportNamedDeclaration" && isCast(node["local"])
+  return namesCastIn({ node, parent })
 })
 
 /** A namespace's `.cast`, `["cast"]`, or `{ cast }` taken from it. */
@@ -430,8 +525,8 @@ const reachesCastThrough: {
   )
 })
 
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
-const ownFiles = PathFilter.select(["**", "!.agents/**", "!.codex/**", `!${scratchpadFolder}/**`, "!vendor/**"], {
+const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome) && !isBombadilSpec(file)
+const ownFiles = PathFilter.select(["**", "!.agents/**", "!.codex/**", "!vendor/**"], {
   dot: true
 })
 
@@ -508,8 +603,6 @@ const Profile = jsoncOf(
       // literal-case: file glob in the oxlint configuration
       S.Literal(".codex/**"),
       // literal-case: file glob in the oxlint configuration
-      S.Literal("scratchpad/**"),
-      // literal-case: file glob in the oxlint configuration
       S.Literal("vendor/**"),
       // literal-case: file glob in the oxlint configuration
       S.Literal("**/node_modules/**"),
@@ -536,6 +629,10 @@ const Profile = jsoncOf(
       })
     )
   }).pipe($I.annotate("AssertionsProfile", { description: "The type-assertion ban's configuration, as it must be" }))
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** Whether a directive turns the rule off: it names it, under either plugin's spelling. */
@@ -548,7 +645,15 @@ const silences = (rules: ReadonlyArray<string>) =>
 /**
  * Whether `source` holds a type assertion: `x as T` with any type but `const`, or `<T>x`.
  *
- * @example holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // false
+ * **Example** (Whether source holds a type assertion: x as T with any type but const, or <T>x)
+ *
+ * ```ts
+ * import { holdsAssertion } from "./Assertions.check.ts"
+ *
+ * holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const holdsAssertion = (input: { readonly file: string; readonly source: string }): boolean =>
   countAssertions(input) > 0
@@ -556,7 +661,15 @@ export const holdsAssertion = (input: { readonly file: string; readonly source: 
 /**
  * How many type assertions `source` holds: `x as T` with any type but `const`, and `<T>x`.
  *
- * @example countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // 2
+ * **Example** (Counting two nested `as` assertions)
+ *
+ * ```ts
+ * import { countAssertions } from "./Assertions.check.ts"
+ *
+ * countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // => 2
+ * ```
+ *
+ * @category getters
  */
 export const countAssertions = (input: { readonly file: string; readonly source: string }): number => {
   const read = parsedAs(input)
@@ -570,21 +683,19 @@ export const countAssertions = (input: { readonly file: string; readonly source:
       type["typeName"]["name"] === "const"
     )
   }
-  let count = 0
-  const left: Array<Node> = [read.program.value]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (node.type === "TSTypeAssertion" || (node.type === "TSAsExpression" && !asConst(node))) count += 1
-    for (const next of children(node)) left.push(next)
-  }
-  return count
+  return Iterable.reduce(walk(read.program.value), 0, (count, [node]) =>
+    node.type === "TSTypeAssertion" || (node.type === "TSAsExpression" && !asConst(node)) ? count + 1 : count
+  )
 }
 
 /**
+ * The type-assertion ban's lists only shrink and name only files that still hold one
+ *
+ * **Details**
+ *
  * What `laws assertions` finds: the lists hold, or each way they do not.
  *
- * @category schemas
+ * @category models
  */
 export const AssertionsFinding = S.TaggedUnion({
   Clean: {
@@ -603,88 +714,227 @@ export const AssertionsFinding = S.TaggedUnion({
       S.annotateKey({ description: "A listed file with no number held, or a number for no listed file" })
     )
   },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  },
+  Ledger: ledgerSaidCase(),
+  Silenced: silencedCase(),
   Cast: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line that reaches `cast`, as file:line" }))
   }
 }).pipe(
   $I.annotate("AssertionsFinding", {
     description: "The type-assertion ban's lists only shrink and name only files that still hold one"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    assertionsSentence: schema.match({
+      Clean: ({ listed }) =>
+        out(`assertions:check OK  the type-assertion ban's lists name ${listed} files, each still holding one`),
+      Refused: () => err(`assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`),
+      Unreadable: ({ why }) => err(`  ${why}`),
+      Standing: ({ file, words }) => err(`  ${file}  ${words}`),
+      Uncounted: ({ file }) =>
+        err(
+          `  ${file}  is in one of the lists of ${assertionsConfig} or in its ledger but not both: the two name the same files`
+        ),
+      Ledger: ({ said }) => err(`  ${said}`),
+      Silenced: ({ directive, place }) =>
+        err(`  ${place}  a comment that turns the type-assertion rule off (${directive}): no comment does. Remove it`),
+      Cast: ({ place }) =>
+        err(
+          `  ${place}  reaches \`cast\` of effect/Function, a type assertion no rule sees: decode, narrow, or use unsafeAssert with a reason in ${unsafeAssertionsLedger}`
+        )
+    })
+  }))
 )
 
-/**
- * The decoded value of `AssertionsFinding`.
- *
- * @category models
- */
 export type AssertionsFinding = typeof AssertionsFinding.Type
 
-/** The encoded value of `AssertionsFinding`, written out, and each of its cases. */
 export declare namespace AssertionsFinding {
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Clean"`. Read the decoded payload from `listed`.
+   *
+   * @category models
+   */
   export type Clean = Extract<AssertionsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `AssertionsFinding` in its serialized form, with `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly listed: number
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<AssertionsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `AssertionsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<AssertionsFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `AssertionsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<AssertionsFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `AssertionsFinding` in its serialized form, with `file`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
       readonly words: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Uncounted"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Uncounted = Extract<AssertionsFinding, { readonly _tag: "Uncounted" }>
+  /**
+   * The wire representation of the `Uncounted` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncounted {
+    /**
+     * The `Uncounted` case of `AssertionsFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncounted"
       readonly file: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<AssertionsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `AssertionsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<AssertionsFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `AssertionsFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Cast"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type Cast = Extract<AssertionsFinding, { readonly _tag: "Cast" }>
+  /**
+   * The wire representation of the `Cast` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Cast {
+    /**
+     * The `Cast` case of `AssertionsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Cast"
       readonly place: string
     }
   }
+  /**
+   * The encoded form accepted by the `AssertionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -697,37 +947,17 @@ export declare namespace AssertionsFinding {
 }
 
 /**
- * The line each finding prints.
+ * The assertions law's ledger file, relative to the repository root.
  *
- * @category rendering
+ * @category constants
  */
-export const assertionsSentence: (finding: AssertionsFinding) => Line = AssertionsFinding.match({
-  Clean: ({ listed }) =>
-    out(`assertions:check OK  the type-assertion ban's lists name ${listed} files, each still holding one`),
-  Refused: () => err(`assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`),
-  Unreadable: ({ why }) => err(`  ${why}`),
-  Standing: ({ file, words }) => err(`  ${file}  ${words}`),
-  Uncounted: ({ file }) =>
-    err(
-      `  ${file}  is in one of the lists of ${assertionsConfig} or in its ledger but not both: the two name the same files`
-    ),
-  Ledger: ({ said }) => err(`  ${said}`),
-  Silenced: ({ directive, place }) =>
-    err(`  ${place}  a comment that turns the type-assertion rule off (${directive}): no comment does. Remove it`),
-  Cast: ({ place }) =>
-    err(
-      `  ${place}  reaches \`cast\` of effect/Function, a type assertion no rule sees: decode, narrow, or use unsafeAssert with a reason in ${unsafeAssertionsLedger}`
-    )
-})
-
-/** The ledger's file, from the root. */
 export const assertionsLedger = ledgerShard("assertions")
 
 /**
  * Reads the configuration's lists and every code file git would commit, holding each listed file to the ledger at
  * `ledgerPath` (`assertionsLedger`; a test hands its own).
  *
- * @category rules
+ * @category programs
  */
 export const assertions = Effect.fn("Assertions.assertions")(function* (
   ledgerPath: string
@@ -736,7 +966,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const refused = (problems: ReadonlyArray<AssertionsFinding>) =>
     A.prepend<AssertionsFinding, AssertionsFinding>(problems, AssertionsFinding.cases.Refused.make({}))
   const text = yield* repo.text(repo.join(repo.root, assertionsConfig))
-  const config = S.decodeOption(Profile, { onExcessProperty: "error" })(text)
+  const config = Profile.decodeOption(text, { onExcessProperty: "error" })
   if (O.isNone(config)) {
     return refused([
       AssertionsFinding.cases.Unreadable.make({
@@ -832,13 +1062,13 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
 })
 
 /** The unsafe approvals as a part of their ledger holds them. */
-type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, UnsafeApproval>>>>
+type UnsafeApprovals = R.ReadonlyRecord<string, R.ReadonlyRecord<string, UnsafeApproval>>
 
 const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> =>
-  S.decodeOption(UnsafeLedger, { onExcessProperty: "error" })(text)
+  UnsafeLedger.decodeOption(text, { onExcessProperty: "error" })
 
 /** Each reason of an approval with its count. */
-const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<Record<string, number>> =>
+const countsOf = (reasons: R.ReadonlyRecord<string, UnsafeApproval>): R.ReadonlyRecord<string, number> =>
   R.map(reasons, (approval) => approval.count)
 
 /** The modes git gives a file of text in its index; a link is 120000 and a submodule 160000. */
@@ -902,9 +1132,33 @@ const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
  * that starts with it, nor a path by a longer path that ends with it. Every place is tried, places that overlap
  * included, by one regular expression made from the path as literal text, read once over the text. An empty path
  * names nothing. Both sides are read as `holdsWords` reads them.
+ *
+ * @category predicates
  */
 export const holdsPath: {
+  /**
+   * Data-last. Rejecting a longer path with the same prefix.
+   *
+   * **Example** (Rejecting a longer path with the same prefix)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("src/reader.ts")("src/reader.tsx is approved") // => false
+   * ```
+   */
   (path: string): (text: string) => boolean
+  /**
+   * Data-first. Matching the approved source file as a whole.
+   *
+   * **Example** (Matching the approved source file as a whole)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("Approved: src/reader.ts.", "src/reader.ts") // => true
+   * ```
+   */
   (text: string, path: string): boolean
 } = dual(2, (text: string, path: string): boolean => {
   const name = collapsedSpace(path)
@@ -912,6 +1166,67 @@ export const holdsPath: {
   const whole = new RegExp(`(?<!${carriesPathOn})${literally(name)}(?!${goesOnAfter})`, "u")
   return whole.test(collapsedSpace(text))
 })
+
+/** One entry of git's index: its mode, its object and its stage. */
+interface IndexEntry {
+  readonly mode: string
+  readonly object: string
+  readonly stage: string
+}
+
+/**
+ * The index's entries at exactly the decision's path. Each entry is "<mode> <object> <stage>\t<path>", split at its
+ * first tab, since a path may hold one; a folder's files are listed under it, never at its own path.
+ */
+const entriesAt = ({
+  entries,
+  decision
+}: {
+  readonly entries: ReadonlyArray<string>
+  readonly decision: string
+}): ReadonlyArray<IndexEntry> =>
+  A.filterMap(entries, (one) => {
+    const tab = Str.indexOf("\t")(one)
+    if (O.isNone(tab) || Str.slice(tab.value + 1)(one) !== decision) return Result.failVoid
+    const [mode, object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
+    return Result.succeed({ mode, object, stage })
+  })
+
+/** A decision with no stage-0 entry: unmerged when git holds its conflict, else untracked or missing from the tree. */
+const unstagedStanding = Effect.fn("Assertions.unstagedStanding")(function* ({
+  atPath,
+  decision
+}: {
+  readonly atPath: ReadonlyArray<IndexEntry>
+  readonly decision: string
+}): Effect.fn.Return<DecisionStanding, RepoError, Repo> {
+  if (A.isReadonlyArrayNonEmpty(atPath)) return DecisionStanding.Unmerged({ decision })
+  const repo = yield* Repo
+  const there = yield* repo.exists(repo.join(repo.root, decision))
+  return there ? DecisionStanding.Untracked({ decision }) : DecisionStanding.Missing({ decision })
+})
+
+/** What a committed decision's text says: not a decision, not answered, or whether it holds the path and reason. */
+const standingOfText = ({
+  text,
+  decision,
+  file,
+  reason
+}: {
+  readonly text: string
+  readonly decision: string
+  readonly file: string
+  readonly reason: string
+}): DecisionStanding => {
+  const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
+  if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
+  const { state } = read.value
+  if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
+  const seen = uncommented(text)
+  const path = holdsPath(seen, file)
+  const said = holdsWords(seen, reason)
+  return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
+}
 
 /**
  * What the decision `approval` names says of it: the file's place, then the stage-0 entry git's index holds at that
@@ -935,40 +1250,41 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   const repo = yield* Repo
   if (UnsafeApproval.guards.Counted(approval)) return DecisionStanding.Unnamed()
   const { decision } = approval
-  if (!isApprovingDecisionPath(decision)) return DecisionStanding.Outside({ decision })
+  if (!ApprovingDecisionPath.is(decision)) return DecisionStanding.Outside({ decision })
   const listed = yield* repo.run("git", ["--literal-pathspecs", "ls-files", "-z", "-s", "--", decision], {
     cwd: repo.root
   })
   const entries = listed.code === 0 ? yield* readEntries(listed.stdout) : []
-  // Each entry is "<mode> <object> <stage>\t<path>", split at its first tab, since a path may hold one; a folder's
-  // files are listed under it, never at its own path.
-  const atPath = A.filterMap(entries, (one) => {
-    const tab = Str.indexOf("\t")(one)
-    if (O.isNone(tab) || Str.slice(tab.value + 1)(one) !== decision) return Result.failVoid
-    const [mode = "", object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
-    return Result.succeed({ mode, object, stage })
-  })
+  const atPath = entriesAt({ entries, decision })
   // Only a stage-0 entry is the file as git will commit it; stages 1 to 3 are the sides of a conflict not yet settled.
   const entry = A.findFirst(atPath, (one) => one.stage === "0")
-  if (O.isNone(entry)) {
-    if (A.isReadonlyArrayNonEmpty(atPath)) return DecisionStanding.Unmerged({ decision })
-    const there = yield* repo.exists(repo.join(repo.root, decision))
-    return there ? DecisionStanding.Untracked({ decision }) : DecisionStanding.Missing({ decision })
-  }
+  if (O.isNone(entry)) return yield* unstagedStanding({ atPath, decision })
   const { mode, object } = entry.value
   if (!A.contains(indexFileModes, mode)) return DecisionStanding.Linked({ decision })
   const shown = yield* repo.run("git", ["cat-file", "blob", object], { cwd: repo.root })
   if (shown.code !== 0) return DecisionStanding.Untracked({ decision })
-  const text = shown.stdout
-  const read = O.filter(decisionOf({ file: decision, text }), () => O.contains(field("type")(text), "Decision"))
-  if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
-  const { state } = read.value
-  if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
-  const seen = uncommented(text)
-  const path = holdsPath(seen, file)
-  const said = holdsWords(seen, reason)
-  return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
+  return standingOfText({ text: shown.stdout, decision, file, reason })
 })
+
+/** What an answered decision lacks of an entry, its path, its reason or both, and what to add to it. */
+const unboundWords = ({
+  path,
+  said,
+  file
+}: {
+  readonly path: boolean
+  readonly said: boolean
+  readonly file: string
+}): { readonly lacks: string; readonly add: string } => {
+  if (!path && !said)
+    return {
+      lacks: `holds neither the path ${file} nor the reason`,
+      add: `the path ${file} and the reason, word for word`
+    }
+  return path
+    ? { lacks: "does not hold the reason word for word", add: "the reason, word for word" }
+    : { lacks: `does not hold the path ${file}`, add: `the path ${file}` }
+}
 
 /**
  * Why an approval that is new against the base, or raised there, is refused: what is wrong with the decision it
@@ -1017,18 +1333,7 @@ const approvalRefusal = (input: {
     Unanswered: ({ decision, state }) =>
       O.some(`${head} and names ${decision}, whose state is ${state}, not answered; ${asStaged}. ${write}`),
     Unbound: ({ decision, path, reason: said }) => {
-      const lacks =
-        !path && !said
-          ? `holds neither the path ${file} nor the reason`
-          : path
-            ? "does not hold the reason word for word"
-            : `does not hold the path ${file}`
-      const add =
-        !path && !said
-          ? `the path ${file} and the reason, word for word`
-          : path
-            ? "the reason, word for word"
-            : `the path ${file}`
+      const { lacks, add } = unboundWords({ path, said, file })
       const reading = said
         ? "an HTML comment is not read"
         : "a line break or an indent there counts as one space, and an HTML comment is not read"
@@ -1051,25 +1356,35 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
   readonly base: AtBase
   readonly ledger: UnsafeApprovals
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const problems: Array<string> = []
   if (atBaseIs.Refused(base)) return [base.problem]
-  if (atBaseIs.NoBase(base)) return problems
+  if (atBaseIs.NoBase(base)) return []
   const joined = yield* joinedAt(decodeUnsafe)({ commit: base.commit, shard: unsafeAssertionsLedger })
-  if (Result.isFailure(joined)) return A.append(problems, joined.failure)
+  if (Result.isFailure(joined)) return [joined.failure]
   // A base with no part anywhere holds no approval, so each entry is new there and needs its decision.
   const before = O.getOrElse(joined.success, (): UnsafeApprovals => ({}))
-  for (const [file, reasons] of R.toEntries(ledger)) {
-    const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
-    for (const [reason, approval] of R.toEntries(reasons)) {
-      const wasCount = O.getOrElse(R.get(held, reason), () => 0)
-      if (approval.count <= wasCount) continue
-      const standing = yield* decisionStandingOf({ approval, file, reason })
-      const refusal = approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
-      if (O.isSome(refusal)) problems.push(refusal.value)
-    }
-  }
-  return problems
+  const byFile = yield* Effect.forEach(
+    R.toEntries(ledger),
+    ([file, reasons]) => {
+      const was = O.getOrElse(R.get(base.renamed, file), () => file)
+      const held = R.get(before, was).pipe(
+        O.getOrElse(() => ({})),
+        countsOf
+      )
+      return Effect.forEach(
+        R.toEntries(reasons),
+        ([reason, approval]) => {
+          const wasCount = O.getOrElse(R.get(held, reason), () => 0)
+          if (approval.count <= wasCount) return Effect.succeed(O.none<string>())
+          return Effect.map(decisionStandingOf({ approval, file, reason }), (standing) =>
+            approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
+          )
+        },
+        { concurrency: 1 }
+      )
+    },
+    { concurrency: 1 }
+  )
+  return A.getSomes(A.flatten(byFile))
 })
 
 const unsafeCallCounts = ({
@@ -1079,20 +1394,27 @@ const unsafeCallCounts = ({
   readonly file: string
   readonly calls: ReadonlyArray<UnsafeCall>
 }): { readonly counts: Record<string, number>; readonly invalid: ReadonlyArray<string> } => {
-  const invalid: Array<string> = []
-  let counts: Record<string, number> = {}
-  for (const call of calls)
-    UnsafeCall.$match(call, {
-      Indirect: () => {
-        invalid.push(
+  const reasons = A.filterMap(
+    calls,
+    Filter.fromPredicateOption((call) =>
+      UnsafeCall.$match(call, { Indirect: () => O.none<string>(), Literal: ({ reason }) => O.some(reason) })
+    )
+  )
+  return {
+    counts: R.map(
+      A.groupBy(reasons, (reason) => reason),
+      (group) => group.length
+    ),
+    invalid: A.flatMap(
+      calls,
+      UnsafeCall.$match({
+        Indirect: () => [
           `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
-        )
-      },
-      Literal: ({ reason }) => {
-        counts = { ...counts, [reason]: O.getOrElse(R.get(counts, reason), () => 0) + 1 }
-      }
-    })
-  return { counts, invalid }
+        ],
+        Literal: () => []
+      })
+    )
+  }
 }
 
 /**
@@ -1112,31 +1434,48 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   )
   if (Result.isFailure(decoded)) return [decoded.failure]
   const ledger = decoded.success
-  const actual: Record<string, Record<string, number>> = {}
-  let problems: Array<string> = []
-  let total = 0
-  for (const file of files) {
-    const calls = unsafeCalls({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-    if (A.isReadonlyArrayEmpty(calls)) continue
-    const { counts, invalid } = unsafeCallCounts({ file, calls })
-    total += calls.length
-    problems = A.appendAll(problems, invalid)
-    actual[file] = counts
-  }
-  if (total >= 15) problems.push(`unsafeAssert has ${total} calls: fewer than 15 are allowed`)
-  for (const file of A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger)))) {
+  const examined = yield* Effect.forEach(
+    files,
+    (file) =>
+      repo.text(repo.join(repo.root, file)).pipe(
+        Effect.map((source) => {
+          const calls = unsafeCalls({ file, source })
+          return O.liftPredicate(calls, A.isReadonlyArrayNonEmpty).pipe(
+            O.map((calls) => ({ file, total: calls.length, ...unsafeCallCounts({ file, calls }) }))
+          )
+        })
+      ),
+    { concurrency: 1 }
+  )
+  const called = A.getSomes(examined)
+  const actual = R.fromIterableWith(called, ({ file, counts }) => [file, counts] as const)
+  const total = A.reduce(called, 0, (sum, file) => sum + file.total)
+  const mismatches = A.flatMap(A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger))), (file) => {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
-    const approved = countsOf(O.getOrElse(R.get(ledger, file), () => ({})))
-    if (R.size(approved) === 0 && R.has(ledger, file)) problems.push(`${file} has an empty unsafe approval: remove it`)
-    for (const reason of A.dedupe(A.appendAll(R.keys(now), R.keys(approved)))) {
-      const count = O.getOrElse(R.get(now, reason), () => 0)
-      const held = O.getOrElse(R.get(approved, reason), () => 0)
-      if (count !== held)
-        problems.push(
-          `${file} unsafeAssert reason ${reason}: source has ${count}, ledger has ${held}; unlisted and stale approvals are refused`
-        )
-    }
-  }
+    const approved = R.get(ledger, file).pipe(
+      O.getOrElse(() => ({})),
+      countsOf
+    )
+    return [
+      ...(R.isEmptyReadonlyRecord(approved) && R.has(ledger, file)
+        ? [`${file} has an empty unsafe approval: remove it`]
+        : []),
+      ...A.flatMap(A.dedupe(A.appendAll(R.keys(now), R.keys(approved))), (reason) => {
+        const count = O.getOrElse(R.get(now, reason), () => 0)
+        const held = O.getOrElse(R.get(approved, reason), () => 0)
+        return count === held
+          ? []
+          : [
+              `${file} unsafeAssert reason ${reason}: source has ${count}, ledger has ${held}; unlisted and stale approvals are refused`
+            ]
+      })
+    ]
+  })
+  const problems = [
+    ...A.flatMap(called, ({ invalid }) => invalid),
+    ...(total >= 15 ? [`unsafeAssert has ${total} calls: fewer than 15 are allowed`] : []),
+    ...mismatches
+  ]
   const base = yield* atBase(unsafeAssertionsLedger, files)
   const sinceBase = yield* unsafeBaseProblems({ base, ledger })
   return A.appendAll(problems, sinceBase)

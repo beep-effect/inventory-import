@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d10a420b8de1ba40923b152479eec252bb1c92a3103ae46d255cdc981bebae71",
+  "review_key": "similar-code:review:v1:e2d9b11e6755bdebf50d16ea38016823aeb3910eeb50db42cc76186b538628e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -8,20 +8,39 @@ import * as S from "effect/Schema"
 
 import { RepositoryName } from "@beep/agent-record-model/Common"
 import { CommitId, UnitOfWork } from "@beep/agent-record-model/Outcome"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Maps each supported document address to the unit kind chosen by the repository. */
+/**
+ * Repository names for graph address kinds
+ *
+ * **Details**
+ *
+ * Maps each supported document address to the unit kind chosen by the repository.
+ *
+ * @category models
+ */
 export class UnitKinds extends S.Opaque<UnitKinds, { readonly brand: unique symbol }>()(
   S.Struct({
     Exploration: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for exploration packets" })),
     Goal: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for goal specifications" })),
     Step: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for numbered plan steps" }))
   }).pipe($I.annotate("UnitKinds", { description: "Repository names for graph address kinds" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(UnitKinds).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace UnitKinds {
-  /** The declaration as stored by the repository. */
+  /**
+   * The declaration as stored by the repository.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly Exploration: string
     readonly Goal: string
@@ -29,7 +48,15 @@ export declare namespace UnitKinds {
   }
 }
 
-/** A first-parent commit, its units, and the identifiers for which the diff supplies evidence. */
+/**
+ * Units present at a commit and touched by its first-parent diff
+ *
+ * **Details**
+ *
+ * A first-parent commit, its units, and the identifiers for which the diff supplies evidence.
+ *
+ * @category models
+ */
 export class UnitSnapshot extends S.Opaque<UnitSnapshot, { readonly brand: unique symbol }>()(
   S.Struct({
     repository: RepositoryName.pipe(S.annotateKey({ description: "The enrolled repository" })),
@@ -43,10 +70,20 @@ export class UnitSnapshot extends S.Opaque<UnitSnapshot, { readonly brand: uniqu
   }).pipe(
     $I.annotate("UnitSnapshot", { description: "Units present at a commit and touched by its first-parent diff" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(UnitSnapshot).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace UnitSnapshot {
-  /** The reader's JSON payload. */
+  /**
+   * The reader's JSON payload.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly merge: string

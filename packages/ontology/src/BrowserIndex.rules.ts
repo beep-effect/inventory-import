@@ -68,30 +68,34 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
     ])
 
   return [
-    ...A.map(R.toEntries(source.classes), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.classes, (key, term): Term.Encoded => ({
       ...localFields({ key, iriKey: key, words: term }),
       kind: "Class",
       relations: classRelations(term)
     })),
-    ...A.map(R.toEntries(source.objectProperties), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.objectProperties, (key, term): Term.Encoded => ({
       ...localFields({ key, iriKey: key, words: term }),
       kind: "ObjectProperty",
       relations: [
         ...propertyRelations(term),
-        RangeTarget.match(term.range, {
-          Class: ({ key }): Relation.Encoded<"Range"> => ({ kind: "Range", target: local(key) }),
-          Scheme: ({ key }): Relation.Encoded<"ValueScheme"> => ({ kind: "ValueScheme", target: local(key) })
+        ...RangeTarget.match(term.range, {
+          External: ({ key }): ReadonlyArray<Relation.Encoded<"Range">> =>
+            key === "Unspecified" ? [] : [{ kind: "Range", target: external(key) }],
+          Class: ({ key }): ReadonlyArray<Relation.Encoded<"Range">> => [{ kind: "Range", target: local(key) }],
+          Scheme: ({ key }): ReadonlyArray<Relation.Encoded<"ValueScheme">> => [
+            { kind: "ValueScheme", target: local(key) }
+          ]
         })
       ]
     })),
-    ...A.map(R.toEntries(source.datatypeProperties), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.datatypeProperties, (key, term): Term.Encoded => ({
       ...localFields({ key, iriKey: key, words: term }),
       kind: "DatatypeProperty",
       relations: [...propertyRelations(term), { kind: "Datatype", target: term.datatype }]
     })),
     ...A.flatMap(R.toEntries(source.schemes), ([schemeKey, scheme]): ReadonlyArray<Term.Encoded> => [
       { ...localFields({ key: schemeKey, iriKey: schemeKey, words: scheme }), kind: "Scheme", relations: [] },
-      ...A.map(R.toEntries(scheme.concepts), ([notation, concept]): Term.Encoded => {
+      ...R.collect(scheme.concepts, (notation, concept): Term.Encoded => {
         const membership: Relation.Encoded<"InScheme"> = { kind: "InScheme", target: local(schemeKey) }
         return {
           ...localFields({ key: notation, iriKey: `${schemeKey}-${notation}`, words: concept }),
@@ -102,14 +106,15 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
         }
       })
     ]),
-    ...A.map(R.toEntries(source.gist.classes), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.gist.classes, (key, term): Term.Encoded => ({
       ...externalFields(key),
       kind: "Class",
-      relations: O.toArray(
-        O.map(term.parent, (name): Relation.Encoded<"Parent"> => ({ kind: "Parent", target: external(name) }))
+      relations: term.parent.pipe(
+        O.map((name): Relation.Encoded<"Parent"> => ({ kind: "Parent", target: external(name) })),
+        O.toArray
       )
     })),
-    ...A.map(R.toEntries(source.gist.properties), ([key, term]): Term.Encoded =>
+    ...R.collect(source.gist.properties, (key, term): Term.Encoded =>
       GistProperty.match(term, {
         Object: (): Term.Encoded => ({ ...externalFields(key), kind: "ObjectProperty", relations: [] }),
         Datatype: (): Term.Encoded => ({ ...externalFields(key), kind: "DatatypeProperty", relations: [] })
@@ -118,10 +123,14 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
   ]
 }
 
-/** Strictly decode the canonical vocabulary and construct the field-allow-listed browser snapshot. */
+/**
+ * Strictly decode the canonical vocabulary and construct the field-allow-listed browser snapshot.
+ *
+ * @category programs
+ */
 export const publicIndex = Effect.gen(function* () {
   const parseOptions = { onExcessProperty: "error", errors: "all" } as const
-  const source = yield* S.decodeEffect(Vocabulary, parseOptions)(vocabulary)
+  const source = yield* Vocabulary.decodeEffect(vocabulary, parseOptions)
   return yield* S.decodeEffect(
     Taxonomy,
     parseOptions

@@ -3,6 +3,9 @@ type: Decision
 title: "a house compound component is spelled flat, as shadcn writes it"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/componentNamesCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Raised by Benjamin's question of 2026-11-29: how the UI and client packages reach the consistency of the domain and

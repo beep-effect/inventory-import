@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:59623a423c8ba492e837bc14b22f9c75b017b739c14dc3d0a10949336f689ead",
+  "review_key": "similar-code:review:v1:fa964c33e679706f64a636a59919ee63e9d7a4ceff9b2a6165dd83741078e632",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedRequest wraps an unchecked ViewRequest.make in a payload; viewRequest returns an encoded ViewRequest object with a fixed Name column. Different form and different checking."
+}

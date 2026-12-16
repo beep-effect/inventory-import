@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f33c3b3722046da8f33471eb1e4b3cfd83c1c36bad08541cb234404160b4b9d",
+  "review_key": "similar-code:review:v1:ed5a9e918734e1e8946d7119ae90a6e43cc2ceb66f0082887f7bf1ff1196f8fc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "builderAt recognises an atom builder name or member directly, while buildOf finds a builder through calls and pipe chains by recursing and falling back to builderAt."
+}

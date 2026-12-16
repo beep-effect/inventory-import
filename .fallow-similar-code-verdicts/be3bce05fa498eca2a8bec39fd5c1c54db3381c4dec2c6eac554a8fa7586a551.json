@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be3bce05fa498eca2a8bec39fd5c1c54db3381c4dec2c6eac554a8fa7586a551",
+  "review_key": "similar-code:review:v1:6e64a7f5274ddf15aa3981edae0b1e627cc6719cf575328d2681a6806da8920d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseXR accepts `x`, `X` or `*` as a wildcard (null) and otherwise delegates to parseNumericIdentifier, which reads a numeric component only."
+}

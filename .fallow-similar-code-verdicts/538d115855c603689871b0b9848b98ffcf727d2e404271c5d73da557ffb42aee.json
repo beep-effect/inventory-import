@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:538d115855c603689871b0b9848b98ffcf727d2e404271c5d73da557ffb42aee",
+  "review_key": "similar-code:review:v1:c5b2e945d8bd70721d2a17e1d2e7cf7721e176964c2614a16cc9a456f8ad9170",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourNext (tour.tsx) renders `tour-next` as <NextElement>; StepperNext (stepper.tsx) renders `stepper-next` as <HTMLButtonElement>. The same Next part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

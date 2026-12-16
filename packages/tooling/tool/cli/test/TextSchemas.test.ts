@@ -1,5 +1,5 @@
 /**
- * The CLI's text codecs of schema-and-unions step 7: a tool's lines and NUL-ended entries, one trimmed line, a quoted
+ * The CLI's text codecs: a tool's lines and NUL-ended entries, one trimmed line, a quoted
  * line collapsed, a path taken apart, JSON with comments, a file's frontmatter and a row of a Markdown table, each
  * read as the hand code it replaces read it.
  *
@@ -86,7 +86,7 @@ describe("a quoted line", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const texts = ["", " ", "a", "  a\n  b ", "\t(x:\r\n number)\u00a0=>\u2003y\n", "one  two\n\nthree", "\n\n"]
       for (const text of texts) {
-        const decoded = yield* S.decodeEffect(CollapsedLine)(text)
+        const decoded = yield* CollapsedLine.decodeEffect(text)
         expect(decoded).toBe(collapsedLine(text))
       }
     })

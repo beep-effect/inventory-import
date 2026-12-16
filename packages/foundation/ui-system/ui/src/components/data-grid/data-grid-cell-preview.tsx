@@ -1,7 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * The value is read with `useCellValue`, which follows the table's cell with an atom (data-grid-cell.tsx); React's types
- * are imported by name. Nothing drawn here changed.
+ * Renders the grid’s read-only cell preview. It follows the table cell’s current value through an atom.
  *
  * @packageDocumentation
  */
@@ -16,6 +14,7 @@ import { cn } from "cn"
 import { Check } from "lucide-react"
 import type * as React from "react"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { badgeVariants } from "@inventory/ui/components/badge"
 import { useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -69,6 +68,11 @@ interface DataGridCellPreviewProps<TData extends RowData> {
   showEndBorder: boolean
 }
 
+/**
+ * Read the displayed value in a preview of a grid cell.
+ *
+ * @category constructors
+ */
 export function DataGridCellPreview<TData extends RowData>({
   cell,
   columnIndex,
@@ -104,7 +108,7 @@ export function DataGridCellPreview<TData extends RowData>({
       data-preview=""
       data-row-id={cell.row.id}
       data-column-id={columnId}
-      className={cn("h-full cursor-default px-2 pt-1.75 pb-2 text-start text-sm", className, {
+      className={cn(gridParts.DataGridCellPreview.className, className, {
         grow,
         "border-s": showStartBorder,
         "border-e": showEndBorder,
@@ -172,12 +176,9 @@ function getPreviewContent<TData extends RowData>({
     }),
     Match.when({ variant: "select" }, (meta): CellPreview => {
       const selectedValue = getOptionCellValue(value)
-      const label = O.getOrElse(
-        O.map(
-          A.findFirst(meta.options, (option) => option.value === selectedValue),
-          (option) => option.label
-        ),
-        () => selectedValue
+      const label = A.findFirst(meta.options, (option) => option.value === selectedValue).pipe(
+        O.map((option) => option.label),
+        O.getOrElse(() => selectedValue)
       )
 
       return {
@@ -194,12 +195,9 @@ function getPreviewContent<TData extends RowData>({
       if (A.isReadonlyArrayEmpty(values)) return { content: null }
 
       const labels = A.map(values, (item) =>
-        O.getOrElse(
-          O.map(
-            A.findFirst(meta.options, (option) => option.value === item),
-            (option) => option.label
-          ),
-          () => item
+        A.findFirst(meta.options, (option) => option.value === item).pipe(
+          O.map((option) => option.label),
+          O.getOrElse(() => item)
         )
       )
       const { visibleItems, hiddenCount } = getBadgeOverflow({

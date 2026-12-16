@@ -1,5 +1,5 @@
 /**
- * A file read as text by the test runner (`import text from "./file.md?raw"`), where `node:fs` is refused.
+ * Raw imports give the test runner the contents of a fixture as text without filesystem access.
  *
  * @packageDocumentation
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d07e0f01122e8d4b57798245bec28f1265c22309699cde9a2a39523928429b88",
+  "review_key": "similar-code:review:v1:1c2854a40f558bc4a7787828f41f945d4532fb20bd4ab3d00a143f2602516994",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "codeRoutes in the sign-in-code test builds Better Auth with sign-in codes only; codeRoutes in the email-code-flows test also turns on the breach check on request and the outbound delivery for invitations. Different options for different flows."
+}

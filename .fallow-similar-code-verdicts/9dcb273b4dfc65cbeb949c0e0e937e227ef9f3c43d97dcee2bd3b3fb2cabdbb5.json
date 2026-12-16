@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9dcb273b4dfc65cbeb949c0e0e937e227ef9f3c43d97dcee2bd3b3fb2cabdbb5",
+  "review_key": "similar-code:review:v1:a588f50041d46d9af71a7ce83ab435252c79fe3a103aa9741f6f78c2f73fc1c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ofAConfirmThatCloses is a guard family for a ConfirmImport closing an open import; Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

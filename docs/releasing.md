@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Releasing and deploying
-description: "How a change reaches people: work lands on main, which deploys staging; a release is a branch cut from main and a tag on its head, pushed together, which deploys production once CI passed on the branch and Benjamin approves; a fix to a released version is cherry-picked from main and tagged with the next patch."
+description: "How passing changes reach staging after cutover, how an approved release branch and tag reach production, and how to publish a patch release."
 tags: [tooling, deploy, release]
 ---
 
@@ -14,7 +14,7 @@ production.
 | What happens | What it deploys |
 | --- | --- |
 | A pull request is opened or pushed to | Its preview, `pr-<number>`, destroyed when it closes |
-| A push to `main` passes CI, and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
+| After [staging cutover](#staging), a push to `main` passes CI and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
 | A push to `release/<major>.<minor>` passes CI, and the branch's head carries its tag `v<major>.<minor>.<patch>` | Production, at that commit, once the `production` environment's reviewer approves |
 
 Agents can deploy staging, previews and the GitHub stack. Use Alchemy or the API first, and record the change in
@@ -33,6 +33,34 @@ package is ever published. The "(v0.6.1)" in `README.md` names the version that 
 highest release there is, and adds its own. A patch made on an older line after that highest release was cut is in
 the older line's file only: `release/0.9`'s file has no entry for a `v0.7.1` made after `v0.8.0`.
 
+## Preparing a minor release on GitHub Actions
+
+For a minor release, review a short summary on `main` in `releases/v<major>.<minor>.0.txt`. Write one change
+per line in commit subject form. Use `feat: ` for a feature, `fix: ` for a fix and `chore: ` for an upgrade step.
+The release command reads the file from the checked commit. It uses those lines for both the changelog entry
+and the annotated tag. An empty summary stops the cut. The older changelog entries stay in place.
+
+Run [Prepare a minor release](../.github/workflows/prepare-release.yml) on `main`. Supply its full commit hash
+and the expected tag. The job runs the release command below on a GitHub runner. It has read access to the
+repository, receives no deployment secrets and can neither publish the branch and tag nor deploy the app.
+It checks the commit's parent, files, branch and annotated tag, then uploads a Git bundle for seven days.
+The bundle needs the checked main commit. Its two refs and SHA-256 appear in the job log.
+
+The release owner downloads `release.bundle` from that run and compares its SHA-256 with the log. In a clean
+checkout with the approved commit, use the matching branch and tag. For v0.8.0 the commands are
+
+```bash
+git fetch origin main --tags
+git bundle verify /path/to/release.bundle
+git bundle list-heads /path/to/release.bundle
+git fetch --no-tags /path/to/release.bundle refs/heads/release/0.8:refs/heads/release/0.8 refs/tags/v0.8.0:refs/tags/v0.8.0
+git show --stat v0.8.0
+```
+
+Confirm the approved parent and release notes before using the protected atomic push below. If the source,
+refs or digest differ, discard the bundle. Release-branch CI, the deploy guard and the production review
+still run after the push.
+
 ## Cutting a release
 
 From `main`, clean and exactly where the remote's `main` is:
@@ -50,8 +78,9 @@ bun run beep release cut minor
 4. takes the next version after the highest anywhere (every `v*` tag and the app's own version);
 5. runs `bun run check:full` on that commit, writing to the terminal as it runs, and makes nothing if it fails;
 6. makes `release/<major>.<minor>` from `main` (or takes up one a stopped run left, if it is still where `main` is);
-7. writes the version (the app's file and `bun.lock`'s copy), and the release notes at the top of `CHANGELOG.md`:
-   the subjects of the commits the highest release does not carry, grouped as Added (`feat`), Fixed (`fix`), and so
+7. writes the version (the app's file and `bun.lock`'s copy) and the release notes at the top of `CHANGELOG.md`.
+   A major or minor release uses its reviewed summary when present. Otherwise it groups the subjects of
+   commits the highest release does not carry as Added (`feat`), Fixed (`fix`), and so
    on. Commits are compared by their change, so a fix that release already carries as it landed is not listed
    again. Two kinds of fix are listed again: one a patch carried with changes, and one an older line released
    after the highest release was cut;
@@ -64,8 +93,13 @@ it on the release branch before anything deploys.
 It pushes nothing. It prints one command, which sends the branch and the tag together or neither:
 
 ```bash
-git push --atomic origin release/0.7 v0.7.0
+BEEP_KEPT_PUSH=1 git push --atomic origin release/0.7 v0.7.0
 ```
+
+The pre-push step refuses a push of `main`, a `release/*` branch or a tag from any harness, a tag named alone
+included ([one repository guard](../explorations/agent-autonomy/decisions/2026-12-05-protected-pushes-are-refused-by-one-repository-guard.md)).
+`BEEP_KEPT_PUSH=1` is how Benjamin says the push is his own. An agent never sets it, and the Claude Code hook refuses
+the command whatever it sets.
 
 Production's gate is CI on the release branch (Benjamin's choice of 2026-11-22). The push starts CI on the branch.
 When it passes, the deploy workflow starts from `main`'s copy of the file, whatever the release branch holds. Its
@@ -157,7 +191,7 @@ A patch never goes the other way: nothing lands on a release branch first.
   release branch's with a branch on the remote whose name only ends as the real one does, and production's also
   with the branch's head as the commit checked and only a tag whose name ends as the release's does on it. What an
   action does inside is not read. The workflow files are inputs of that test in `turbo.json`, and so are the two
-  sources of the model's Worker it reads (`apps/model/src/ModelWorker.main.ts`, `apps/model/src/BackfillWait.data.ts`), so a
+  sources of the model's Worker it reads (`apps/model/src/ModelRuntime.host.ts`, `apps/model/src/BackfillWait.data.ts`), so a
   change to one always runs it (`test/TurboCache.test.ts` holds that each file it reads is one).
   It holds each job's time limit too: 45 minutes for each of the three deploy jobs (Benjamin, 2026-11-26), longer
   than the 30 minutes a deploy waits for the model's new views to be filled. That wait is the model Worker's own
@@ -186,31 +220,16 @@ and nothing needs undoing.
 What GitHub has shown so far (read with `gh` on 2026-11-22, nothing changed there): after CI passed on the pushes
 of `main` at 3bc2522, 0c4c5e5 and c1322d6, a "Deploy" run started each time with the event `workflow_run`. In each,
 "Preview", "Remove the preview", "Check the release" and "Production" were skipped, and "Staging" ran: its step
-"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword`, as the
-Staging section below expects. So the trigger and staging's condition work as written for `main`. Nothing has run
+"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword` under the old configuration. Those runs verified the trigger and staging's condition for `main`. Nothing has run
 for a release branch: no release has been cut.
 
 ## Staging
 
-`staging` is a rehearsal, like a preview, and is wiped and rebuilt freely: nothing on it is carried across a deploy
-(Benjamin, 2026-11-29). It is on `workers.dev`, has the two test organizations and the test
-accounts, and has no model key. Sign-up is closed unless the `staging` environment's `SIGN_UP` secret names
-emails (decision "staging, invited sign-up"); an email named there may make a real account. The rules answer, since decision I5 gives a key to production
-only. Its test accounts take the one password the previews share. It runs on the previews' Cloudflare account, from
-the `staging` environment, which only `main` may deploy to. Staging needs the repository's stack to create its GitHub environment. Run `bun run beep infra setup --staging`
-from a workstation terminal. Setup uses the PATH `op` shim to find or generate the preview password and stores
-its `op://` reference. It checks the two Cloudflare accounts and shows the stack's plan for confirmation.
-Use `--dry-run` to print the steps. If a shim call fails, run `op-doctor` and address the failing line before
-retrying. Benjamin still approves production releases.
+Staging runs on workers.dev. It has two test organizations and can also hold accounts for people on the staging sign-up list. Its model calls use the rules. Only main can use the staging GitHub environment.
 
-Until then every push to `main` that passes CI is followed by a failed "Deploy" run: the `staging` job stops with
-`MissingPreviewPassword` ("Stage "staging" has no password for its test accounts"), because the environment that
-gives it the password does not exist yet. Seen on GitHub on 2026-11-22, after the first push. Nothing is deployed
-by that run, and it is left failing on purpose: a staging that cannot deploy is a failure whatever the cause, and a
-job that skipped quietly when its secrets are missing would also skip quietly if they were ever removed. The run
-goes green by itself on the first push after the stack is deployed.
+The [staging isolation decision](../explorations/ideal-architecture/decisions/2026-12-04-isolate-staging-from-pull-request-previews.md) requires a separate Cloudflare account, deploy token and test account password for staging. A preview job receives only preview credentials. Existing deployments in the preview account need a cutover. Changing a GitHub variable does not move D1 records, Durable Objects or the site's address. The [security audit plan](../goals/security-audit/PLAN.md) records the migration steps and the evidence still needed.
 
-It deploys each commit of `main` that passes CI, unless a newer commit of `main` has passed CI already (Benjamin,
+After cutover, staging deploys each commit of `main` that passes CI, unless a newer commit of `main` has passed CI already (Benjamin,
 2026-12-03, [decision](../explorations/ideal-architecture/decisions/2026-12-03-staging-deploys-a-passing-commit-unless-a-newer-one-passed.md)).
 The guard, `bun run beep ci staging-turn`, asks GitHub for the head of `main`'s last passing push run and asks git
 which of the two commits is the newer. A CI run that is run again for an older commit, or that finishes after a
@@ -224,17 +243,36 @@ Two things it does not mend. GitHub keeps one waiting run for the `deploy-stagin
 run arrives while a newer one's waits, the newer one's is cancelled and the older one deploys nothing: staging
 then waits for the next commit that passes. And two runs never deploy at once: the group still holds them in turn.
 
-Its token is the previews' token, and stays so (Benjamin's choice of 2026-11-22: keep sharing, and say so). A
-Cloudflare token's Workers and D1 permissions cover a whole account, so every preview job holds a token that can
-change or remove staging, and a pull request's run uses the pull request's own copy of the workflow. The `staging`
-environment's "only main" rule therefore says which run may use that environment, not who can reach staging: anyone
-who can push a branch to this repository can. Staging holds test accounts only and no model key.
+Keep `STAGING_DEPLOY_ENABLED` unset at the environment, repository and organization scopes during migration.
+GitHub's `vars` context can use a broader setting when the environment has none. After cutover is authorized,
+verify the account binding, token scope and restored records. Verify that Alchemy manages the restored database
+and model Worker under `Database` and `ModelWorker`. Then set the flag to `true` only in the protected `staging`
+environment, with no broader definition. Keep the legacy resources until migration and access verification are recorded.
 
-That token is Benjamin's own (his choice of 2026-11-22: "Use my own token"). The repository's stack does not make
-it: production's login does not reach the previews' account, so he made an account-owned token there, and the stack
-asks 1Password for it and writes it to the `preview` and `staging` environments. Said plainly: it is broader than a
-token made for the purpose, since it allows whatever he gave it in the dashboard and not only the five permissions a
-deploy needs. Every preview and staging job holds it. To rotate it, mint the replacement in the previews' account
-and send its value directly to the existing 1Password item through the PATH `op` shim on stdin. Run
-`bun run beep infra setup --staging` and verify that the plan changes the two token secrets. Revoke the old token
-after the update. If the vault write fails, run `op-doctor` and address the failing line before retrying. Production's token is still made by the stack, narrow, in production's account.
+Use the same retention flags as the workflow for an authorized staging deployment from a workstation, with the
+[staging settings loaded](operations.md#which-account-a-command-reaches). Leave out `--yes` to review and approve the plan interactively.
+
+```bash
+bunx alchemy deploy --stage staging \
+  --retain-protected-resource Database=Cloudflare.D1Database \
+  --retain-protected-resource ModelWorker=Cloudflare.Worker
+```
+
+The flags make Alchemy check the plan it will apply under the stage's lease. They require both names to retain
+their existing protected resources. The providers compare the saved D1 UUID, Worker identity and Durable Object namespace IDs with Cloudflare.
+Keep dashboard, Wrangler and other direct provider writes to these resources paused throughout cutover and deployment.
+Cloudflare's Worker upload can recreate a script if another writer removes it between the identity check and upload.
+See the [provider retention checks](patches.md). For staging drift, inspect and choose **Cancel** at the repair prompt.
+Omit `--repair`, `--yes` and deploy's `--detect-drift`. If protected storage differs, stop deployment and use the
+[staging restore and state reconciliation procedure](../goals/security-audit/PLAN.md#staging-cutover). The
+workflow also shows a dry-run plan earlier in the job. An intentional migration and adoption before activation
+uses the separate cutover procedure.
+
+
+To configure the three GitHub environments, place separate `op://` references for `STAGING_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_API_TOKEN` and `STAGING_TEST_ACCOUNT_PASSWORD` in the ignored `packages/infra/env/op.env.local`. Use `bun run beep infra setup --staging --dry-run` to preview the setup steps. Review the actual Alchemy plan at the confirmation prompt when running authorized interactive setup. Setup leaves activation to the migration operator. Confirm the protected staging environment contains the new settings and has removed the previous generic deploy credentials before permitting deployment.
+
+When rotating or replacing a preview or staging credential, inspect its token policies with the account administrator
+before applying the new secret to GitHub. Verify that every allow policy restricts its resources to the intended account.
+Reject wildcard account grants and any grant that includes another environment. Confirm that the token has the required
+deploy permissions and that the preview, staging and production IDs remain distinct. Setup checks token activity and
+reads the preview permission-group names when available. The administrator's resource-scope check is a separate step.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2785f5e8e72f7ead576045bc1b3e8a874ca35889b4e6ba1d47106fc81bda7f96",
+  "review_key": "similar-code:review:v1:5e6ecefc386054e3026e4757e44b4a048c153a10e8fd1daf4dcc8894a15cb5bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "verdictLine reports one ledger law passed or FAILED with its time; runLine reports the whole run of ledger laws, OK or naming the failed ones."
+}

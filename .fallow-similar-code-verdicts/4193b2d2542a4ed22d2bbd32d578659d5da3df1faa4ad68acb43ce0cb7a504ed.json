@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4193b2d2542a4ed22d2bbd32d578659d5da3df1faa4ad68acb43ce0cb7a504ed",
+  "review_key": "similar-code:review:v1:8085e552940ace577887a3532d4f1ff326f6bf0168d13489b7c452e6b26b8cb5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemTitle (item.tsx) renders `item-title` as <div> with \"flex w-fit items-center gap-2\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

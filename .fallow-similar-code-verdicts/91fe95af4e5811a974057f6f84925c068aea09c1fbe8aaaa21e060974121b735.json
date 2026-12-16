@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91fe95af4e5811a974057f6f84925c068aea09c1fbe8aaaa21e060974121b735",
+  "review_key": "similar-code:review:v1:f628f9b397945a393ea1ea5a289e83115a6ba5ca455ebf3dd3ba6ea74be7f090",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.story.test undoGroup makes an UndoGroup command (step, undo, opening, seen); group makes a DecideGroup command with patch, rows, count and label. Different commands."
+}

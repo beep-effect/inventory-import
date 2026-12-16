@@ -43,7 +43,7 @@ const part = Effect.fnUntraced(function* (input: {
   const digest = yield* Digest.Digest
   const bytes = new TextEncoder().encode(input.text)
   const sha256 = yield* digest.digestHex(Digest.sha256, bytes)
-  const segment = yield* S.decodeEffect(Segment)({
+  const segment = yield* Segment.decodeEffect({
     source: {
       harness: "claude-code",
       repository: "invented/widgets",
@@ -90,7 +90,7 @@ layer(services)("Witness rebuild", (it) => {
           segments: [segment],
           redactions: []
         })
-        const json = yield* S.encodeEffect(S.fromJsonString(Manifest))(manifest)
+        const json = yield* Manifest.FromJson.encodeEffect(manifest)
         yield* fs.writeFileString(path.join(folder, "manifest.json"), json)
         return bytes.length
       })
@@ -112,7 +112,7 @@ layer(services)("Witness rebuild", (it) => {
       const context = yield* Layer.build(layer)
       const reader = Context.get(context, TableReader)
       const request = (input: TableRequest.Encoded) =>
-        S.decodeEffect(TableRequest)(input).pipe(Effect.flatMap(reader.rows))
+        TableRequest.decodeEffect(input).pipe(Effect.flatMap(reader.rows))
       const all = Effect.forEach(WitnessTable.literals, (table) => request({ table }), { concurrency: 1 })
       const summary = yield* rebuild(data)
       assertInclude(summary, "Read 2 sessions")

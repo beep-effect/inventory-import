@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:521c25d4086b65c64920728bc9a2c0cb6d1b80662e6da5adaf23d86e22db65c2",
+  "review_key": "similar-code:review:v1:9a6ed0ae195a482e053e1df2c59c0c8079a96dbb762ebf7e05ae10843ed8ea64",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuCheckboxItem (context-menu.tsx) renders `context-menu-checkbox-item` as <ContextMenuPrimitive.CheckboxItem> with \"relative flex cursor-default items-center\"; DropdownMenuCheckboxItem (dropdown-menu.tsx) renders `dropdown-menu-checkbox-item` as <DropdownMenuPrimitive.CheckboxItem> with \"relative flex cursor-default items-center\". The same CheckboxItem part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

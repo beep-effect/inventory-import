@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec4a11b2192b6f3375bb09d98e4abe93ee0895d15581e05250252df165c6db4c",
+  "review_key": "similar-code:review:v1:a8d2aa4dd667b5838829808a61c1f904f59172f4c427e2fc981521ec2c9ff7bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AWalkSaysWhatItDid requires the ItemsTakenBack event's four counts to equal MarkItemsTakenBack's; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

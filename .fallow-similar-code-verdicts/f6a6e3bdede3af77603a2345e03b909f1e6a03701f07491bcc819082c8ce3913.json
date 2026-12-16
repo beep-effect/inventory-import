@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6a6e3bdede3af77603a2345e03b909f1e6a03701f07491bcc819082c8ce3913",
+  "review_key": "similar-code:review:v1:7a0fac5d3764fc728a0734e770f2fdc859c49e7deb913beafcfdca2bf01292ca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode rootOf walks qualified names and member objects to their root identifier, while tryCode identifierName reads the name of a node only when it is itself an identifier."
+}

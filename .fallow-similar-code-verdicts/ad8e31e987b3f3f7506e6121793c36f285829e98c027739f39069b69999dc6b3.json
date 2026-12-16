@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad8e31e987b3f3f7506e6121793c36f285829e98c027739f39069b69999dc6b3",
+  "review_key": "similar-code:review:v1:f62c6198ee1052c1e29daecf19937fb7dc6ad9e983cd2a1ec5da274919d79df0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Access.ports handlersOf and Catalog.ports handlersOf are both identity functions, but the type bound is the whole point: each is bounded by its own context's PureHandler (AccessHandlerContext vs CatalogHandlerContext), so a handler using another context's port fails to type-check."
+}

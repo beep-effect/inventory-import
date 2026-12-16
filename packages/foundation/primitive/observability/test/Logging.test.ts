@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import * as Logging from "@beep/observability/Logging"
@@ -86,6 +87,21 @@ layer(logging({}), { buildPerTest: true })("the logging layer, a production buil
       })
       yield* Effect.logInfo("Imported 149 items").pipe(Effect.withSpan("Imports.commit"), Effect.withTracer(recording))
       expect(A.flatMap(ended, (native) => A.map(native.events, ([name]) => name))).toEqual(["Imported 149 items"])
+    })
+  )
+
+  it.effect(
+    "uses the diagnostic path for a structured refusal without logging the original path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestConsole.TestConsole> {
+      const request = HttpServerRequest.fromWeb(new Request("https://example.test/read/private-address"))
+      yield* ErrorReporter.report(Cause.fail(new Error("The request was refused"))).pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+        Effect.provideService(Logging.RequestLogPath, () => O.some("/read/REDACTED"))
+      )
+      const lines = yield* written
+      expect(lines.length).toBe(1)
+      expect(lines[0]).toContain("Refused GET /read/REDACTED: Error")
+      expect(lines[0]).not.toContain("private-address")
     })
   )
 

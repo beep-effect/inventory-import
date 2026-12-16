@@ -3,7 +3,7 @@
  * stand-in reads the copied package it is given, as the patch's test would, and fails a test when the guard it reads
  * says yes to everything. Every other step is the real one: the mutants files are found and read, the package and the
  * test folder copied, the change made and parsed with `node --check`, the report read and the line printed. What is
- * held, line for line as `packages/patches/mutants/run.py` printed them: the list, an unknown key (exit 1), a baseline
+ * held, line for line as the patches package's old `run.py` printed them: the list, an unknown key (exit 1), a baseline
  * that fails (exit 2), and a run with a mutant held, one let through, one that does not apply and one that is no
  * longer code (exit 1).
  *
@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -98,7 +98,7 @@ const run = ({
   inTree(
     tree,
     Effect.gen(function* () {
-      const services = yield* Layer.build(Layer.merge(standIn(baselineFails), TestConsole.layer))
+      const services = yield* standIn(baselineFails).pipe(Layer.merge(TestConsole.layer), Layer.build)
       const exit = yield* Command.runWith(Command.make("beep").pipe(Command.withSubcommands([mutantsCommand])), {
         version: "0.0.0"
       })(["mutants", "patches", ...args]).pipe(Effect.provideContext(services), Effect.result)
@@ -174,7 +174,7 @@ describe("mutants patches, its rules", () => {
 
   it("gives no result for a file that ran no test", () => {
     const empty = TestFile.make({ name: "a", status: "failed", message: "did not load", assertionResults: [] })
-    expect(O.isNone(resultOf(VitestReport.make({ testResults: [empty] })))).toBe(true)
+    assertNone(resultOf(VitestReport.make({ testResults: [empty] })))
   })
 
   it("prints a missing result as Python printed None", () => {

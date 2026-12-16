@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f540b22c28d1d95bfddb7c7588565ba69098f340e99ec97f8cf214bcb6d4c5a9",
+  "review_key": "similar-code:review:v1:f6abd5846ad4134cc342ef503f612c957e647224800586121a052d3bee788eb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode memberProperty reads a member expression's `property`, bracketed strings and plain templates included, while uncheckedCode keyOf reads an object property's `key`, refuses every computed key and accepts a plain string-literal key."
+}

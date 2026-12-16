@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9223078e7ac56f9e9cf57bb0a283e1290db519d39ae7151b4f751e7598247fc",
+  "review_key": "similar-code:review:v1:89c68ee67dba36c9a7a9af8dc1e7dffa84a59683912f0dddd01dcd0b3c36dfc2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdsTables decides whether a file's package layer may hold data tables, while isWordsRead selects the UI sources the words law reads; a layer permission versus a file filter."
+}

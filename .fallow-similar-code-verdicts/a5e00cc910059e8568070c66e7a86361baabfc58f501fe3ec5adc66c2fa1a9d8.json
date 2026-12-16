@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a5e00cc910059e8568070c66e7a86361baabfc58f501fe3ec5adc66c2fa1a9d8",
+  "review_key": "similar-code:review:v1:9b428b310bed0ef4da6f732264f515dcf2df31f4ef97e87d376d988e4a72dccb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "knownAsRecord plants a knownAs property; partyGrantRecord plants a party-grant path. Different planted records."
+}

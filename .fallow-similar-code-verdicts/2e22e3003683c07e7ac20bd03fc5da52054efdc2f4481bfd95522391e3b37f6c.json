@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e22e3003683c07e7ac20bd03fc5da52054efdc2f4481bfd95522391e3b37f6c",
+  "review_key": "similar-code:review:v1:a6deb58baf59707df3a52b6b97cd0e3ea035c4bf241fd442a4fb105d9683967c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MemoryFloor.test meminfo takes GiB figures with a fixed 48 GiB swap and a computed MemFree; support/proc meminfoText takes raw kB figures including swap total. Different inputs and fixed lines."
+}

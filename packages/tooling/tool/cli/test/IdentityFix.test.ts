@@ -93,7 +93,7 @@ export class ShelfMissing extends S.TaggedError<ShelfMissing>($I\`ShelfMissing\`
 ) {}
 
 /** The shelves. */
-export class Shelves extends Context.Service<Shelves, {}>()($I\`Shelves\`) {}
+export class Shelves extends Context.Service<Shelves, {}>()("@inventory/probe/Shelves") {}
 
 const isEven = S.makeFilter((n: number) => n % 2 === 0, $I.annote("Even", { description: "An even number" }))
 
@@ -172,7 +172,7 @@ import { Count } from "../values/Count.value.ts"
 import { Row } from "./Row.ts"
 
 /** The shelves. */
-export class Shelves extends Context.Service<Shelves, {}>()("@inventory/probe/Shelf/Shelves") {}
+export class Shelves extends Context.Service<Shelves, {}>()("@inventory/probe/Shelves") {}
 
 /** Verbose. */
 export const Verbose = Context.Reference<boolean>("@inventory/probe/Verbose", { defaultValue: () => false })
@@ -452,8 +452,33 @@ describe("identity:fix", () => {
   it("preserves a request context's persisted key", () => {
     const before =
       'import * as Domain from "@alchemy.run/domain"\nclass Actor extends Domain.RequestContext<Actor>()("@inventory/probe/User/Actor", User) {}'
-    expect(fix("packages/probe/src/Actor.ts", before).source).toBe(before)
-    expect(findings("packages/probe/src/Actor.ts", before)).toEqual([])
+    const file = "packages/probe/src/Actor.ts"
+    const after = fix(file, before).source
+    expect(after).toContain('$I.requestContext("User", "Actor")')
+    expect(findings(file, after)).toEqual([])
+    expect(fix(file, after).source).toBe(after)
+  })
+
+  it("leaves a legacy service tag whose group would be lost", () => {
+    const before = [
+      'import * as Context from "effect/Context"',
+      'import { $ProbeId } from "./internal/identity.ts"',
+      'const $I = $ProbeId.create("Shelf")',
+      "class Shelves extends Context.Service<Shelves, {}>()($I`Shelves`) {}"
+    ]
+    const source = A.join(before, "\n")
+    expect(fix("packages/probe/src/Shelf.ts", source).source).toBe(source)
+  })
+
+  it("never shortens a service key or changes its owner", () => {
+    const before = `import * as Context from "effect/Context"
+import * as Rpc from "effect/rpc/RpcMiddleware"
+class Shelves extends Context.Service<Shelves, {}>()("@inventory/probe/Shelf/Shelves") {}
+class Gate extends Rpc.Service<Gate>()("@inventory/other/Gate", {}) {}
+const Verbose = Context.Reference("@inventory/probe/Settings/Verbose", {})`
+    const result = fix("packages/probe/src/Services.ts", before)
+    expect(result.source).toBe(before)
+    expect(result.left).toHaveLength(3)
   })
 
   it("writes a relative path as IM-5 does", () => {

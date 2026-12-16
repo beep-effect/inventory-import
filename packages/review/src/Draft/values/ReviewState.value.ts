@@ -8,12 +8,22 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { UndoStep } from "./UndoStep.value.ts"
 
-/** Everything the person has decided so far, with the history that takes it back and puts it in force again. */
+/**
+ * The person's decisions and the history behind them
+ *
+ * **Details**
+ *
+ * Everything the person has decided so far, with the history that takes it back and puts it in force again.
+ *
+ * @category models
+ */
 export const ReviewState = S.Struct({
   decisions: S.HashMap(RowKey, ReviewDecision).pipe(S.annotateKey({ description: "Each decided row's decision" })),
   undo: S.Array(UndoStep).pipe(
@@ -28,12 +38,18 @@ export const ReviewState = S.Struct({
     }),
     S.withConstructorDefault(Effect.succeed([]))
   )
-}).pipe($I.annotate("ReviewState", { description: "The person's decisions and the history behind them" }))
+}).pipe(
+  $I.annotate("ReviewState", { description: "The person's decisions and the history behind them" }),
+  withStatics((schema) => ({ empty: schema.make({ decisions: HashMap.empty() }) }))
+)
 
-/** The decoded value of `ReviewState`. */
 export type ReviewState = typeof ReviewState.Type
-/** `ReviewState` as it is encoded. */
 export declare namespace ReviewState {
+  /**
+   * `ReviewState` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decisions: HashMap.HashMap<RowKey.Encoded, ReviewDecision.Encoded>
     readonly undo: ReadonlyArray<UndoStep.Encoded>

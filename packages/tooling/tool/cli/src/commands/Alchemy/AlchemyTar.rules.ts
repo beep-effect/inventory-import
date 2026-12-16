@@ -1,24 +1,29 @@
 /**
- * A package's tarball as the Python script the repin replaced read and wrote it with Python's `tarfile` and `gzip`, byte for
- * byte: the members read from the registry's archive, and the archive written back out in the pax format with no pax
- * header of the reader's own, then framed as Python's `GzipFile` frames it (no name, no time, level 6's flags, the
- * CRC-32 and the size). The deflate between the frame's ends is not here: it is `Deflate.service.ts`.
+ * Reads registry tarballs and writes reproducible pax archives and gzip frames compatible with Python's tarfile and gzip.
  *
- * What the reader takes is what the registry serves: ustar headers of regular files (type `0`, or the old NUL), each
- * with its prefix joined to its name as `tarfile` joins them. Any other member (a directory, a link, a pax or GNU
- * header) stops the move by name, where `tarfile` would have read it: no build of the library has held one
- * (2026-11-29, all nineteen packages of commit 449ba5c).
+ * **Details**
+ *
+ * The reader joins each ustar prefix to its file name and accepts regular files with type zero or NUL.
+ * It reports the name of any unsupported member, including directories, links, and pax or GNU headers.
+ * The writer omits the gzip name and timestamp. Its caller supplies the compressed stream.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { TarMember } from "./Alchemy.schema.ts"
 
@@ -69,7 +74,10 @@ const OctalNumber = S.String.pipe(
       decode: (digits: string) => (Str.isEmpty(digits) ? 0 : Number.parseInt(digits, 8)),
       encode: (value: number) => value.toString(8)
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** A number field, as `tarfile`'s `nti` reads it: base 256 after a 0o200 or 0o377 byte, otherwise octal text. */
@@ -82,7 +90,7 @@ const numberAt: {
     const value = A.reduce(A.drop(bytesAt(header, field), 1), 0, (n, byte) => n * 256 + byte)
     return O.some(first === 0o377 ? -(256 ** (field.length - 1) - value) : value)
   }
-  return S.decodeOption(OctalNumber)(textAt(header, field))
+  return OctalNumber.decodeOption(textAt(header, field))
 })
 
 /** The two sums `tarfile` accepts for a header: its bytes unsigned and signed, the checksum field read as spaces. */
@@ -115,34 +123,46 @@ const blocksOf = (size: number): number => Math.ceil(size / blockSize) * blockSi
  * The members of an uncompressed tar archive, in order, as `tarfile` lists them, up to the first block of zeros; or
  * the sentence that says why it is not one this reader takes.
  *
- * @example tarMembers(new Uint8Array(1024)) // Result.succeed([])
+ * **Example** (Reading the end of an empty archive)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { tarMembers } from "./AlchemyTar.rules.ts"
+ *
+ * Result.getOrThrow(tarMembers(new Uint8Array(1024))).length // => 0
+ * ```
+ *
+ * @category converting
  */
 export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMember>, string> => {
-  const found: Array<TarMember> = []
-  let offset = 0
-  while (offset + blockSize <= tar.length) {
+  const members = Iterable.unfold(0, (offset): O.Option<readonly [Result.Result<TarMember, string>, number]> => {
+    if (offset + blockSize > tar.length) return O.none()
     const header = tar.subarray(offset, offset + blockSize)
-    if (zeroBlock(header)) break
+    if (zeroBlock(header)) return O.none()
     const read = headerRead({ header, offset })
-    if (Result.isFailure(read)) return Result.fail(read.failure)
+    if (Result.isFailure(read)) return O.some([Result.fail(read.failure), tar.length])
     const { numbers, full, type } = read.success
     const start = offset + blockSize
-    if (start + numbers.size > tar.length) return Result.fail(`${full}: the archive ends inside it`)
-    found.push(
-      TarMember.make({
-        ...numbers,
-        name: full,
-        type,
-        linkname: textAt(header, names.linkname),
-        uname: textAt(header, names.uname),
-        gname: textAt(header, names.gname),
-        content: O.some(new Uint8Array(tar.subarray(start, start + numbers.size)))
-      })
-    )
-    offset = start + blocksOf(numbers.size)
-  }
-  return Result.succeed(found)
+    if (start + numbers.size > tar.length) {
+      return O.some([Result.fail(`${full}: the archive ends inside it`), tar.length])
+    }
+    const member = TarMember.make({
+      ...numbers,
+      name: full,
+      type,
+      linkname: textAt(header, names.linkname),
+      uname: textAt(header, names.uname),
+      gname: textAt(header, names.gname),
+      content: O.some(new Uint8Array(tar.subarray(start, start + numbers.size)))
+    })
+    return O.some([Result.succeed(member), start + blocksOf(numbers.size)])
+  })
+  return Result.all(members)
 }
+
+/** A regular file entry cannot have a directory name. */
+const regularMember = ({ type, name }: { readonly type: number; readonly name: string }): boolean =>
+  isRegularFile(type) && !Str.endsWith("/")(name)
 
 /** The numbers of one header (its checksum checked), its full name and its type; or why it is not a member taken. */
 const headerRead = ({
@@ -178,9 +198,9 @@ const headerRead = ({
     devminor: numberAt(header, { at: 337, length: 8 })
   }
   const at = `the member at byte ${offset}`
-  const numbers = O.all(fields)
+  const numbers = O.flatMap(O.all(fields), (values) => R.pop(values, "chksum"))
   if (O.isNone(numbers)) return Result.fail(`${at} has a number field that is not one`)
-  const { chksum, ...read } = numbers.value
+  const [chksum, read] = numbers.value
   if (!A.contains(checksums(header), chksum)) return Result.fail(`${at} has a bad checksum`)
   const type = header[156] ?? 0
   const name = textAt(header, { at: 0, length: 100 })
@@ -188,7 +208,7 @@ const headerRead = ({
   const textual = A.every([names.name, names.linkname, names.uname, names.gname, names.prefix], asciiAt(header))
   const full = Str.isEmpty(prefix) ? name : `${prefix}/${name}`
   if (!textual) return Result.fail(`${full}: a name in its header is not ASCII`)
-  if (!isRegularFile(type) || Str.endsWith("/")(name))
+  if (!regularMember({ type, name }))
     return Result.fail(`${full}: a member of type ${`'${String.fromCharCode(type)}'`}, not a regular file`)
   return Result.succeed({ numbers: read, full, type })
 }
@@ -198,7 +218,7 @@ const textField: { (length: number): (text: string) => Uint8Array; (text: string
   2,
   (text: string, length: number): Uint8Array => {
     const field = new Uint8Array(length)
-    field.set(encoder.encode(Str.replace(/[^\u0000-\u007f]/gu, "?")(text)).subarray(0, length))
+    field.set(encoder.encode(Str.replace(/\P{ASCII}/gu, "?")(text)).subarray(0, length))
     return field
   }
 )
@@ -257,10 +277,10 @@ const overflows = ({ value, digits }: { readonly value: number; readonly digits:
 
 /** A record of a pax header, `"<length> <keyword>=<value>\n"`, its length counted as `tarfile` counts it. */
 const paxRecord = ([keyword, value]: readonly [string, string]): Uint8Array => {
-  const body = encoder.encode(`${keyword}=${value}\n`)
-  const own = body.length + 1
+  const body = `${keyword}=${value}\n`
+  const own = Utf8.byteLength(body) + 1
   const length = A.reduce(A.range(1, 8), 0, (p) => own + `${p}`.length)
-  return encoder.encode(`${length} ${keyword}=${value}\n`)
+  return encoder.encode(`${length} ${body}`)
 }
 
 /**
@@ -282,9 +302,7 @@ const paxFields = (member: TarMember): ReadonlyArray<readonly [string, string]> 
   ]
   return [
     ...A.filterMap(strings, ([keyword, text, length]) =>
-      !/^[\u0000-\u007f]*$/u.test(text) || text.length > length
-        ? Result.succeed([keyword, text] as const)
-        : Result.failVoid
+      !/^\p{ASCII}*$/u.test(text) || text.length > length ? Result.succeed([keyword, text] as const) : Result.failVoid
     ),
     ...A.filterMap(numbers, ([keyword, value, digits]) =>
       overflows({ value, digits }) ? Result.succeed([keyword, `${value}`] as const) : Result.failVoid
@@ -300,19 +318,10 @@ const padded = (bytes: Uint8Array): Uint8Array => {
 }
 
 /** Chunks of bytes as one array. */
-const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const whole = new Uint8Array(A.reduce(chunks, 0, (size, chunk) => size + chunk.length))
-  A.reduce(chunks, 0, (at, chunk) => {
-    whole.set(chunk, at)
-    return at + chunk.length
-  })
-  return whole
-}
-
 /** One member as `addfile` writes it in the pax format: its pax header if it needs one, its header, its bytes. */
 const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
   const pax = paxFields(member)
-  const records = joined(A.map(pax, paxRecord))
+  const records = Bytes.concat(A.map(pax, paxRecord))
   const paxHeader = A.isReadonlyArrayEmpty(pax)
     ? []
     : [
@@ -332,13 +341,14 @@ const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
         }),
         padded(records)
       ]
-  const header = ustarHeader({
-    ...member,
-    uid: overflows({ value: member.uid, digits: 8 }) ? 0 : member.uid,
-    gid: overflows({ value: member.gid, digits: 8 }) ? 0 : member.gid,
-    size: overflows({ value: member.size, digits: 12 }) ? 0 : member.size,
-    mtime: overflows({ value: member.mtime, digits: 12 }) ? 0 : member.mtime
-  })
+  const header = ustarHeader(
+    Struct.assign(member, {
+      uid: overflows({ value: member.uid, digits: 8 }) ? 0 : member.uid,
+      gid: overflows({ value: member.gid, digits: 8 }) ? 0 : member.gid,
+      size: overflows({ value: member.size, digits: 12 }) ? 0 : member.size,
+      mtime: overflows({ value: member.mtime, digits: 12 }) ? 0 : member.mtime
+    })
+  )
   const content = O.match(member.content, { onNone: () => [], onSome: (bytes) => [padded(bytes)] })
   return [...paxHeader, header, ...content]
 }
@@ -347,12 +357,20 @@ const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
  * The archive `tarfile` writes in the pax format from these members, with no pax header of the reader's own: each
  * member, two blocks of zeros, and zeros to a whole record of twenty blocks.
  *
- * @example tarArchive([]).length // 10240
+ * **Example** (Padding an empty tar archive)
+ *
+ * ```ts
+ * import { tarArchive } from "./AlchemyTar.rules.ts"
+ *
+ * tarArchive([]).length // => 10240
+ * ```
+ *
+ * @category converting
  */
 export const tarArchive = (members: ReadonlyArray<TarMember>): Uint8Array => {
-  const body = joined(A.flatMap(members, memberBytes))
+  const body = Bytes.concat(A.flatMap(members, memberBytes))
   const ended = body.length + 2 * blockSize
-  return joined([body, new Uint8Array(Math.ceil(ended / recordSize) * recordSize - body.length)])
+  return Bytes.concat([body, new Uint8Array(Math.ceil(ended / recordSize) * recordSize - body.length)])
 }
 
 /** The CRC-32 table of the polynomial gzip uses. */
@@ -363,7 +381,15 @@ const crcTable = A.map(A.range(0, 255), (n) =>
 /**
  * The CRC-32 of some bytes, as gzip's trailer holds it.
  *
- * @example crc32(new TextEncoder().encode("123456789")) // 0xcbf43926
+ * **Example** (Computing the gzip checksum for nine ASCII digits)
+ *
+ * ```ts
+ * import { crc32 } from "./AlchemyTar.rules.ts"
+ *
+ * crc32(new TextEncoder().encode("123456789")) // => 0xcbf43926
+ * ```
+ *
+ * @category converting
  */
 export const crc32 = (bytes: Uint8Array): number =>
   (A.reduce(A.fromIterable(bytes), 0xffffffff, (c, byte) => (crcTable[(c ^ byte) & 0xff] ?? 0) ^ (c >>> 8)) ^
@@ -378,10 +404,19 @@ const littleEndian = (n: number): Uint8Array => Uint8Array.of(n & 0xff, (n >>> 8
  * no flags, no time, no extra flags, an unknown system (255); then the stream; then the CRC-32 and size of what was
  * deflated.
  *
- * @example gzipFramed({ raw, deflated }).subarray(0, 10) // 1f 8b 08 00 00 00 00 00 00 ff
+ * **Example** (Framing an empty deflate stream without a timestamp)
+ *
+ * ```ts
+ * import { gzipFramed } from "./AlchemyTar.rules.ts"
+ *
+ * const frame = gzipFramed({ raw: new Uint8Array(0), deflated: Uint8Array.of(3, 0) })
+ * Array.from(frame.subarray(0, 10)) // => [31, 139, 8, 0, 0, 0, 0, 0, 0, 255]
+ * ```
+ *
+ * @category converting
  */
 export const gzipFramed = ({ raw, deflated }: { readonly raw: Uint8Array; readonly deflated: Uint8Array }) =>
-  joined([
+  Bytes.concat([
     Uint8Array.of(0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff),
     deflated,
     littleEndian(crc32(raw)),

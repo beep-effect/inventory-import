@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -19,12 +19,6 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import * as HttpApi from "effect/http-api/HttpApi"
-import * as HttpApiClient from "effect/http-api/HttpApiClient"
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
-import * as HttpClientError from "effect/http/HttpClientError"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
@@ -32,18 +26,14 @@ import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/Cata
 import { Text, ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
-import { ImportsApi, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import {
-  RowDecision,
-  RowDecisionFlags,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision, RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
@@ -77,7 +67,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 
 const runs = { arbitrary: { runs: 50 } }
-const schemas: Readonly<Record<string, S.Top>> = {
+const schemas: R.ReadonlyRecord<string, S.Top> = {
   ImportId,
   ItemId,
   ConfirmId,
@@ -118,7 +108,7 @@ describe("every schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )
@@ -150,8 +140,8 @@ describe("the wire", () => {
   it.effect(
     "a cost is a decimal in code and its shortest digits on the wire",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const cost = yield* S.decodeEffect(UnitCost)("012.50")
-      const wire = yield* S.encodeEffect(UnitCost)(cost)
+      const cost = yield* UnitCost.decodeEffect("012.50")
+      const wire = yield* UnitCost.encodeEffect(cost)
       expect(wire).toBe("12.5")
     })
   )
@@ -159,10 +149,10 @@ describe("the wire", () => {
   it.effect(
     "a row's decision travels as its flags and reads back the same",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decided = decisionFromFlags({ accepted: ["unitCost"], out: true })
-      const wire = yield* S.encodeEffect(RowDecision)(decided)
+      const decided = RowDecision.fromFlags({ accepted: ["unitCost"], out: true })
+      const wire = yield* RowDecision.encodeEffect(decided)
       expect(wire).toEqual({ accepted: ["unitCost"], out: true })
-      const back = yield* S.decodeEffect(RowDecision)(wire)
+      const back = yield* RowDecision.decodeEffect(wire)
       expect(back).toEqual(decided)
     })
   )
@@ -170,8 +160,8 @@ describe("the wire", () => {
   it.effect(
     "a stored suggestion's columns read back as the suggestion, and a change's as the change",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const id = yield* S.decodeEffect(SuggestionId)("00000000-0000-4000-8000-000000000001")
-      const rowId = yield* S.decodeEffect(RowId)("row-7")
+      const id = yield* SuggestionId.decodeEffect("00000000-0000-4000-8000-000000000001")
+      const rowId = yield* RowId.decodeEffect("row-7")
       const suggestion = storedSuggestion({
         id,
         made: {
@@ -194,7 +184,7 @@ describe("the wire", () => {
         O.none()
       ])
       assertSome(suggestionFromStored(stored), suggestion)
-      const change = yield* S.decodeEffect(Change)({ how: "Typed", field: "name", from: "", to: "Nylon Coil" })
+      const change = yield* Change.decodeEffect({ how: "Typed", field: "name", from: "", to: "Nylon Coil" })
       expect(changeFromStored(changeToStored(change))).toEqual(change)
     })
   )
@@ -421,35 +411,6 @@ describe("stored change provenance", () => {
   })
 })
 
-describe("the published decide response", () => {
-  it.effect(
-    "defaults an older response and preserves a current conflict with no stored decision",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      HttpApiEndpoint.Errors<typeof ImportsApi.endpoints.decide> | HttpClientError.HttpClientError | S.SchemaError
-    > {
-      const decode = HttpApiClient.decodeResponse(HttpApi.make("decideTest").add(ImportsApi), {
-        group: "imports",
-        endpoint: "decide"
-      })
-      const request = HttpClientRequest.put("/imports/550e8400-e29b-41d4-a716-446655440000/decisions")
-      const older = yield* decode(
-        HttpClientResponse.fromWeb(request, new Response('{"revision":7,"changed":false,"notApplied":[]}'))
-      )
-      expect(older.decidedSince).toEqual([])
-      const current = yield* decode(
-        HttpClientResponse.fromWeb(
-          request,
-          new Response(
-            '{"revision":8,"changed":false,"notApplied":[],"decidedSince":[{"rowId":"row-7","theirs":null}]}'
-          )
-        )
-      )
-      expect(current.decidedSince).toEqual([{ rowId: "row-7", theirs: O.none() }])
-    })
-  )
-})
-
 describe("a decision invalidated by a rematch", () => {
   it.effect(
     "defaults an older response to accept and preserves an explicit undo",
@@ -497,8 +458,8 @@ describe("the table assistant request", () => {
   )
 
   it("leaves the table's between operator out of the assistant vocabulary", () => {
-    expect(S.is(FilterOperator)("isBetween")).toBe(true)
-    expect(S.is(ViewOperator)("isBetween")).toBe(false)
+    expect(FilterOperator.is("isBetween")).toBe(true)
+    assertFalse(S.is(ViewOperator)("isBetween"))
   })
 })
 
@@ -537,7 +498,7 @@ describe("the Items GET query", () => {
         ["sort", "[", ["sort"]],
         ["filters", '[{"id":"unknown","value":"steel","variant":"text","operator":"iLike"}]', ["filters", 0, "id"]]
       ] as const) {
-        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...input, [field]: invalid }))
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect(R.set(input, field, invalid)))
         expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([path])
       }
     })
@@ -548,18 +509,17 @@ describe("exact cost totals", () => {
   it.effect(
     "keeps four fractional digits through integer multiplication and formats whole dollars with cents",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decode = S.decodeEffect(UnitCost)
       for (const [digits, units, text] of [
         ["0", 0n, "0.00"],
         ["12.50", 125_000n, "12.50"],
         ["0.1234", 1_234n, "0.1234"],
         ["999999999999.9876", 9_999_999_999_999_876n, "999999999999.9876"]
       ] as const) {
-        const cost = yield* decode(digits)
+        const cost = yield* UnitCost.decodeEffect(digits)
         expect(decimalUnits(cost)).toBe(units)
         expect(unitsToDecimal(units)).toBe(text)
       }
-      const cost = yield* decode("0.1234")
+      const cost = yield* UnitCost.decodeEffect("0.1234")
       expect(unitsToDecimal(decimalUnits(cost) * 3n)).toBe("0.3702")
       expect(unitsToDecimal(120_000n)).toBe("12.00")
     })
@@ -595,19 +555,22 @@ describe("the Items address", () => {
   )
 
   it.effect("reads an address with no search, as a client older than the search box writes it, as no search", () =>
-    params.decoding().succeedEffect(Struct.omit(address, ["search"]), ItemQueryParams.make({ ...asked, search: "" }))
+    params
+      .decoding()
+      .succeedEffect(Struct.omit(address, ["search"]), ItemQueryParams.make(Struct.assign(asked, { search: "" })))
   )
 
   it.effect("is written as the same address", () => params.encoding().succeedEffect(asked, address))
 
   it.effect("writes a filter with no name of its own without one", () =>
     params.encoding().succeedEffect(
-      ItemQueryParams.make({
-        ...asked,
-        filters: [
-          { id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: undefined }
-        ]
-      }),
+      ItemQueryParams.make(
+        Struct.assign(asked, {
+          filters: [
+            { id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: undefined }
+          ]
+        } as const)
+      ),
       { ...address, filters: '[{"id":"category","value":["components"],"variant":"select","operator":"inArray"}]' }
     )
   )
@@ -631,7 +594,7 @@ describe("the Items address", () => {
     },
     { refused: "filters that are not JSON", input: { ...address, filters: "category=components" } },
     { refused: "a join that is neither and nor or", input: { ...address, joinOperator: "xor" } }
-  ])("refuses an address with $refused", ({ input }) => S.decodeUnknownEffect(ItemQueryParams)(input).pipe(Effect.flip))
+  ])("refuses an address with $refused", ({ input }) => ItemQueryParams.decodeUnknownEffect(input).pipe(Effect.flip))
 })
 
 describe("the keys", () => {

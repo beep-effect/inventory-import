@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6cc821c52e2b0b0f659bcc2453163728251c30ff6d8c5ff0384381b3872d0b6d",
+  "review_key": "similar-code:review:v1:0ef7b61f95f4d9d4ed60544e951d6acab1aae3ce8dcbb489628123ec8cd251ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "termRatifications (test) pairs terms with ratification decisions; termsOf lists term names. Different outputs."
+}

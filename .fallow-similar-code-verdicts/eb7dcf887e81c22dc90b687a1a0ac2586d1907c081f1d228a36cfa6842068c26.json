@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb7dcf887e81c22dc90b687a1a0ac2586d1907c081f1d228a36cfa6842068c26",
+  "review_key": "similar-code:review:v1:b14a74dfe7b9f0751be244aac2f42ecb64b5e51533cfd98db8d92baa1252d386",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalogClientOver builds CatalogMemberApi's client with CatalogSessionClient; usageClientOver builds UsageMemberApi's client with UsageSessionClient. Two different RPC groups and session middlewares over the same protocol wiring."
+}

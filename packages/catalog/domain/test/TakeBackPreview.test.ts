@@ -21,7 +21,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -50,11 +49,12 @@ import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/value
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 
 import type { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
-import { as, confirmPress, dana, elena, fiveLines, marcus, stage, tableOf } from "./support.ts"
+import { as, confirmPress, dana, elena, fiveLines, marcus, stage, storedOfActor, tableOf } from "./support.ts"
 
 /** Marcus, who staged and confirmed the file, as the model's session names him. */
 const asMarcus = Actor.make({
@@ -78,8 +78,7 @@ const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c71")
 /** What a read answered, as plain data: its refusal's tag and words, or what it read. */
 const answer = <E>(read: Effect.Effect<TakeBackPreviewRead, E>): Effect.Effect<unknown> =>
   Effect.match(read, {
-    onFailure: (refusal) =>
-      S.is(ImportNotFound)(refusal) ? { refused: refusal._tag, reason: refusal.reason } : refusal,
+    onFailure: (refusal) => (ImportNotFound.is(refusal) ? { refused: refusal._tag, reason: refusal.reason } : refusal),
     onSuccess: (read) => ({ read })
   })
 
@@ -108,6 +107,7 @@ const ports = Layer.mergeAll(
   EveryoneStillIn,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   draftRowsMemory,
+  suggestionPassTwins,
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
 
@@ -180,10 +180,11 @@ const editOnItemsPage: {
   2,
   Effect.fnUntraced(function* (self: Hosted, sku: string): Effect.fn.Return<void, Cause.NoSuchElementError> {
     const items = yield* itemsEndpoints.pipe(Effect.provide(self.twins))
-    const stored = yield* items.list().pipe(as(dana), Effect.provide(self.twins), Effect.orDie)
+    const stored = yield* storedOfActor().pipe(as(dana), Effect.provide(self.twins), Effect.orDie)
     const item = yield* Effect.fromOption(A.findFirst(stored, (one) => one.sku === sku))
     const edit = ItemEdit.make({
       revision: item.revision,
+      sku: item.sku,
       name: `${item.name}, edited`,
       description: item.description,
       category: item.category,
@@ -193,7 +194,8 @@ const editOnItemsPage: {
       reorderPoint: item.reorderPoint,
       stocking: item.stocking,
       lotTracked: item.lotTracked,
-      firstReceivedOn: item.firstReceivedOn
+      firstReceivedOn: item.firstReceivedOn,
+      aisleLabel: item.aisleLabel
     })
     yield* items
       .edit({ params: { id: item.id }, payload: edit })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdd18b844eb1f643e687d7cdf3cb2c7ab1667fcd2631bee71330a02375d043aa",
+  "review_key": "similar-code:review:v1:8303376387bf1afe5b2836e3a400791c61a45b13cd4c5f7598a92c25e081197f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "importPathsCode specifierNodes collects module-path literals of all import/export forms, while SchemaIdiomHints schemaAliases returns namespace aliases of effect/Schema value imports."
+}

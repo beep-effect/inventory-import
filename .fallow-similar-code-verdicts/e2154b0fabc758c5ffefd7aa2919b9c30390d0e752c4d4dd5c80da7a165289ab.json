@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e2154b0fabc758c5ffefd7aa2919b9c30390d0e752c4d4dd5c80da7a165289ab",
+  "review_key": "similar-code:review:v1:24c1c79c44dc834a109f7adac7410a4ea864e074d627212a7e3126b59a8fedbe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored SelectFilterValue picks a filter's option values; the scratchpad's FilterFieldSelector picks which query column a row filters. Different controls of the filter row."
+}

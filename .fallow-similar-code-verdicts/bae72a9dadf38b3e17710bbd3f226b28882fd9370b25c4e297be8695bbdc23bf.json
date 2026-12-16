@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bae72a9dadf38b3e17710bbd3f226b28882fd9370b25c4e297be8695bbdc23bf",
+  "review_key": "similar-code:review:v1:920abe849e51664ab78b830829b79d386d7d12774464be7631b2f7faba60543b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MenubarRadioGroup (menubar.tsx) renders `menubar-radio-group` as <MenubarPrimitive.RadioGroup>; MenubarGroup (menubar.tsx) renders `menubar-group` as <MenubarPrimitive.Group>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2abd7d0210d6d68dfa94948346caabf542e3770bca0ea76242448ff0880e91ae",
+  "review_key": "similar-code:review:v1:f8e065fef8ff32b19665721e0932185934ad0213c6282d790183dd7f29b52585",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ContextMenu (context-menu.tsx) renders `context-menu` as <ContextMenuPrimitive.Root>; MenubarMenu (menubar.tsx) renders `menubar-menu` as <MenubarPrimitive.Menu>. Both are a menu's root wrapper: ContextMenu over the context-menu Root opened by right-click, MenubarMenu over one menu of a menubar; vendored, never edited."
+}

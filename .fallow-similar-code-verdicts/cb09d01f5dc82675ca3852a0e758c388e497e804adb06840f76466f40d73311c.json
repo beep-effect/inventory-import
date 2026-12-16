@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb09d01f5dc82675ca3852a0e758c388e497e804adb06840f76466f40d73311c",
+  "review_key": "similar-code:review:v1:e40a2c30fbc4ff93ca76d94df541f2b5adfbc73c26fb6a3502d9aa360a91d7e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarMenuAction (sidebar.tsx) renders `sidebar-menu-action` as <Comp> with \"absolute top-1.5 right-1 flex\"; SidebarMenuSubButton (sidebar.tsx) renders `sidebar-menu-sub-button` as <Comp> with \"flex h-7 min-w-0 -translate-x-px\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

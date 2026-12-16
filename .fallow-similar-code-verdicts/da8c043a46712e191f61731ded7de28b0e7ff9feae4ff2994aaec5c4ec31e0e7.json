@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da8c043a46712e191f61731ded7de28b0e7ff9feae4ff2994aaec5c4ec31e0e7",
+  "review_key": "similar-code:review:v1:8f205cc4eff780e811e6c9178d829a9b96ca81f209adee1c1ae2b5861c288704",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runLines maps each comment in a line-comment run and delegates a block to blockText. blockText strips the leading stars of one block and rejects malformed multiline blocks. Passing the opening comment alone would lose later line comments."
+}

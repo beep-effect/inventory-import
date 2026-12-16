@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae8cb580e14eca704b39d9631c1c82723ec804d178bfc7e8b80f965d1f5570a3",
+  "review_key": "similar-code:review:v1:ad84b602c68c6ae3ccfe6507c26c73798209156bfb22af933e4327496dc72be5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propsTypesFix touching asks whether at most one line break lies between a comment's end and a place; startsLine asks whether a comment starts its own line. Opposite sides of the comment, different tests."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3027d599a26f0e16dcf1e0ae0ebcc5f112b1d4237e0b5a7b0a0c8174bfd2c90",
+  "review_key": "similar-code:review:v1:6f8117a15413e1070f60d88ca2ad53a1a139b8c833b66ec3fa339b19329a6989",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "file in Evaluate.ts files one subject and value pair under a key in a two-level index. slot in Store.ts returns the inner map for a key, creating it when absent. Storing an entry against getting a map, in two modules of the experiment."
+}

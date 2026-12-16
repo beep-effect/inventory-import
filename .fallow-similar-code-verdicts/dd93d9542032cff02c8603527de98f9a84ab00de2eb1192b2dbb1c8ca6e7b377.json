@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd93d9542032cff02c8603527de98f9a84ab00de2eb1192b2dbb1c8ca6e7b377",
+  "review_key": "similar-code:review:v1:e02597497f0f9c6fd37a816a9df19488815c90627e71ca51ca3b35ac85367048",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders `dialog-title` as <DialogPrimitive.Title> with \"text-lg leading-none font-semibold\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

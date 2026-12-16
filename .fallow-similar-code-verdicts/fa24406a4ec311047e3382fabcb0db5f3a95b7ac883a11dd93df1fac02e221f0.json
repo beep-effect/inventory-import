@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa24406a4ec311047e3382fabcb0db5f3a95b7ac883a11dd93df1fac02e221f0",
+  "review_key": "similar-code:review:v1:a4524cbdb0f59f1210893a35f1e95b95b0f3597d4678e920801298a30f730c80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Their shared startup (settings, operators, providers, usernames, One Tap, billing, Dub, keys) is already one function, authStartup. What remains differs: signIn builds one Better Auth on D1 with sign-up, the stage password and background tasks; trialSignIn builds on PostgreSQL per request, splits browser and SCIM directory handlers, adds account recovery and passkeys, and refuses sign-up."
+}

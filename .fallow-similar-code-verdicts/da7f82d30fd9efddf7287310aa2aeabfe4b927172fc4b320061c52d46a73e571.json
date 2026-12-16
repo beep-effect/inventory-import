@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da7f82d30fd9efddf7287310aa2aeabfe4b927172fc4b320061c52d46a73e571",
+  "review_key": "similar-code:review:v1:0aa496bb1e1f92886c26a7da953d129ebda171d7c455909a8bae72ddaaa8582c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

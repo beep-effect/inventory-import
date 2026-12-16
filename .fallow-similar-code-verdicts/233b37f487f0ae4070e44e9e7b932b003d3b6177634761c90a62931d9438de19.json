@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:233b37f487f0ae4070e44e9e7b932b003d3b6177634761c90a62931d9438de19",
+  "review_key": "similar-code:review:v1:5550ea0a02b97481bb934b20aa46622053c9c62c56965ef1ee6aa3d832a45833",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableColumnHeaderMenu drives TanStack Table; @inventory/data-table's DataTableColumnHeaderEntries drives the schema-driven table package's own query and view state. Different packages and state models."
+}

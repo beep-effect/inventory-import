@@ -8,7 +8,9 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -83,7 +85,7 @@ export const Patch = StoredPatch.pipe(
                 onSome: (column) =>
                   FilterRestore.cases.Column.make({
                     column,
-                    filters: O.match(columnFilters, { onNone: A.empty, onSome: (filters) => filters })
+                    filters: O.match(columnFilters, { onNone: A.empty, onSome: identity })
                   })
               })
           })
@@ -105,12 +107,17 @@ export const Patch = StoredPatch.pipe(
 )
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
+  /**
+   * The encoded form accepted by the `Patch` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sorting?: ReadonlyArray<Sort.Encoded>
     readonly column?: string
     readonly columnFilters?: ReadonlyArray<ViewFilter.Encoded>
     readonly filters?: ReadonlyArray<ViewFilter.Encoded>
-    readonly visibility?: Readonly<Record<string, boolean>>
+    readonly visibility?: R.ReadonlyRecord<string, boolean>
     readonly search?: string
   }
 }

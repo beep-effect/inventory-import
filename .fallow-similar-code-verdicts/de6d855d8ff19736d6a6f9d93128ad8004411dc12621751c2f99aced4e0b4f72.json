@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de6d855d8ff19736d6a6f9d93128ad8004411dc12621751c2f99aced4e0b4f72",
+  "review_key": "similar-code:review:v1:3461b940f014a55dc22aef0ee9f11e1a001f004257c5b427210f7d251cbc15a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Uploads.slow.test rowsAt builds a row of the long cells then the last; euroRows builds 20 euro-text cells then the last. Different cell sets for two size limits."
+}

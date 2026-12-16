@@ -1,7 +1,8 @@
 /**
  * `pr open`, `pr body` and `pr footer`: a pull request opened and stamped with its provenance footer, a body
- * replaced with the footer kept, and the footer this session would write, printed (DECISIONS, 2026-11-29, "pull
- * request provenance").
+ * replaced with the footer kept, and the footer this session would write, printed.
+ *
+ * **Details**
  *
  * Must not break: nothing here pushes; `pr open` refuses a branch whose head is not on origin, naming the push to
  * run; an open pull request's title and body text are never changed by `pr open`; a stamp with nothing new makes no
@@ -17,11 +18,16 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { loopLabel } from "@beep/agent-record-model/LoopProposal"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine, readLines, readRepoPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { withRolledUpTrailers } from "../Commits/Commits.rules.ts"
+import { rollupRange } from "../Commits/Commits.task.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import { KeptRef, keptRef } from "./PrHook.schema.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
@@ -36,8 +42,6 @@ import type { Detected } from "./Session.task.ts"
 import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
 import type { PullRequest } from "./Sources.schema.ts"
-
-const decodePlace = S.decodeOption(NamedPlace)
 
 /** git in the repository; its trimmed output, or a `RepoError` naming the step. */
 const git = Effect.fn("Pr.git")(function* (call: {
@@ -68,7 +72,7 @@ const workspaceName: Effect.Effect<O.Option<NamedPlace>, RepoError, Repo> = Effe
     args: ["rev-parse", "--path-format=absolute", "--git-common-dir"]
   })
   const clone = yield* readRepoPath(repo.dirname(common))
-  return decodePlace(clone.name)
+  return NamedPlace.decodeOption(clone.name)
 })
 
 /** The packets the branch's diff against `origin/<base>` touches; none, said, when the diff cannot be read. */
@@ -112,24 +116,40 @@ const PrOutcome = S.TaggedUnion({
   Current: existing,
   Replaced: outcomeEvidence,
   BodyCurrent: outcomeEvidence
-}).pipe($I.annotate("PrOutcome", { description: "The action taken on the pull request and its evidence" }))
+}).pipe(
+  $I.annotate("PrOutcome", { description: "The action taken on the pull request and its evidence" }),
+  withStatics((schema) => ({
+    outcomeSentence: schema.match({
+      Opened: ({ number, url }) => `Opened #${number} with its provenance footer: ${url.href}`,
+      Replaced: ({ number, url }) => `Replaced the body of #${number}, footer kept: ${url.href}`,
+      Stamped: ({ number, url }) => `Stamped the provenance footer of #${number}: ${url.href}`,
+      Current: ({ number, url }) =>
+        `The provenance footer of #${number} already names this session; nothing written: ${url.href}`,
+      BodyCurrent: ({ number, url }) =>
+        `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
+    })
+  }))
+)
 type PrOutcome = typeof PrOutcome.Type
+/**
+ * The action taken on the pull request and its evidence
+ *
+ * @category models
+ */
 export type { PrOutcome }
 
-/** Distinguishes the actions for consumers of the command result. */
+/**
+ * Distinguishes the actions for consumers of the command result.
+ *
+ * @category predicates
+ */
 export const prOutcomeIs = PrOutcome.guards
 
-const outcomeSentence = PrOutcome.match({
-  Opened: ({ number, url }) => `Opened #${number} with its provenance footer: ${url.href}`,
-  Replaced: ({ number, url }) => `Replaced the body of #${number}, footer kept: ${url.href}`,
-  Stamped: ({ number, url }) => `Stamped the provenance footer of #${number}: ${url.href}`,
-  Current: ({ number, url }) =>
-    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`,
-  BodyCurrent: ({ number, url }) =>
-    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
-})
-
-/** The lines a command prints for what it did, the detection's sentences first. */
+/**
+ * The lines a command prints for what it did, the detection's sentences first.
+ *
+ * @category formatting
+ */
 export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
   ...outcome.notes,
   ...(outcome.twin === "Unreadable"
@@ -140,7 +160,7 @@ export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
         `pr open: #${outcome.number} is already open; its title and body were left as they are (replace the body with \`bun run beep pr body ${outcome.number} --body-file <file.md>\`)`
       ]
     : []),
-  outcomeSentence(outcome)
+  PrOutcome.outcomeSentence(outcome)
 ]
 /** The context of a stamp: the session, the clone, the packets of the diff against `base`, and now. */
 const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
@@ -160,7 +180,7 @@ const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
   return {
     context: stampContext({
       pr: target.pr,
-      branch: decodePlace(target.branch),
+      branch: NamedPlace.decodeOption(target.branch),
       workspace,
       packets: diff.packets,
       facts: detected.facts,
@@ -236,6 +256,11 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
     bodyFile: S.Option(S.String).pipe(S.annotateKey({ description: "Body file relative to the starting directory" })),
     base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
     draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" })),
+    agentLoop: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether this is a new proposal from the agent loop" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultKey(Effect.succeed(false))
+    ),
     sweep: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the pull request is a sweep, which opens only while no other is open" })
     ),
@@ -245,14 +270,25 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
   }).pipe($I.annotate("OpenRequest", { description: "A request to open or stamp a pull request" }))
 ) {}
 
+/**
+ * A request to open or stamp a pull request
+ *
+ * @category models
+ */
 export type { OpenRequest }
 
-/** Builds a request to open or stamp a pull request. */
+/**
+ * Builds a request to open or stamp a pull request.
+ *
+ * @category constructors
+ */
 export const openRequest = (input: (typeof OpenRequest)["~type.make.in"]) => OpenRequest.make(input)
 
 /**
- * The refusal when a sweep is asked for while another sweep's pull request is open: one at a time
- * (explorations/merge-conflicts, decision "sweep protocol"; docs/standards/sweeps.md).
+ * The refusal when a sweep is asked for while another sweep's pull request is open: one at a time (the standard "One
+ * sweep at a time").
+ *
+ * decision: 2026-11-29-sweep-protocol
  */
 const oneSweep = Effect.fn("Pr.oneSweep")(function* (branch: string): Effect.fn.Return<void, RepoError, GitHub> {
   const github = yield* GitHub
@@ -269,7 +305,7 @@ const oneSweep = Effect.fn("Pr.oneSweep")(function* (branch: string): Effect.fn.
 
 /**
  * The refusal when the branch holds a file as it was before a change its base already has, which merging it would
- * undo (goals/merge-conflicts; pull request 263 put 13 files back that way).
+ * undo (one branch parented on an older `main` put 13 files back that way).
  */
 const notReverting = Effect.fn("Pr.notReverting")(function* (base: string): Effect.fn.Return<void, RepoError, Repo> {
   const reverted = yield* revertedOnto(base)
@@ -291,22 +327,55 @@ const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Re
   )
 })
 
+const isLoopTarget = (input: { readonly base: string; readonly branch: string }) =>
+  input.base === "main" && /^agent-loop\/proposal-[a-f0-9]{40}$/.test(input.branch)
+
+const verifyOpenTarget = Effect.fn("Pr.verifyOpenTarget")(function* (input: {
+  readonly request: OpenRequest
+  readonly branch: string
+}): Effect.fn.Return<void, RepoError, Repo | GitHub> {
+  const { request, branch } = input
+  if (request.agentLoop && !isLoopTarget({ base: request.base, branch }))
+    return yield* RepoError.make({
+      path: branch,
+      message: "Open a loop proposal into main from its prepared branch through agents loop-proposal."
+    })
+  yield* pushed(branch)
+  if (!request.revert) yield* notReverting(`origin/${request.base}`)
+  if (request.sweep) yield* oneSweep(branch)
+})
+
+const openingLabels = (request: OpenRequest): ReadonlyArray<string> => [
+  ...(request.sweep ? [SWEEP_LABEL] : []),
+  ...(request.agentLoop ? [loopLabel] : [])
+]
+
+/** Appends the branch's rolled-up Change-Class and Advances trailers to `body`, leaving `body` untouched on git error. */
+const rolledUpBody = Effect.fnUntraced(function* (input: {
+  readonly body: string
+  readonly base: string
+}): Effect.fn.Return<string, never, Repo> {
+  const rolled = yield* rollupRange(`origin/${input.base}..HEAD`).pipe(Effect.option)
+  return O.match(rolled, {
+    onNone: () => input.body,
+    onSome: (record) => withRolledUpTrailers({ body: input.body, record })
+  })
+})
+
 /**
  * `pr open`: refuses unless the branch's head is on origin, a branch that puts a file back to its copy before a change
  * its base has (unless `revert`), and a sweep while another sweep is open; opens the pull
- * request with the body (labelled `sweep` when it is one) and stamps it `opened`, or, when one is open for the branch,
+ * request with the body and labels and stamps it `opened`, or, when one is open for the branch,
  * leaves its title, body text and labels alone and stamps it again.
  *
- * @category commands
+ * @category programs
  */
 export const openPr = Effect.fn("Pr.open")(function* (
   request: OpenRequest
 ): Effect.fn.Return<PrOutcome, RepoError, Repo | GitHub | SessionSources> {
   const github = yield* GitHub
   const branch = yield* currentBranch
-  yield* pushed(branch)
-  if (!request.revert) yield* notReverting(`origin/${request.base}`)
-  if (request.sweep) yield* oneSweep(branch)
+  yield* verifyOpenTarget({ request, branch })
   const open = yield* github.openFor(branch)
   if (O.isSome(open)) {
     const result = yield* stampLive({ pr: open.value, role: "Pushed", replacement: O.none() })
@@ -326,7 +395,8 @@ export const openPr = Effect.fn("Pr.open")(function* (
       message: `pr open: no pull request is open for ${branch}; opening one needs --title and --body-file.`
     })
   }
-  const body = yield* bodyText(asked.value.bodyFile)
+  const rawBody = yield* bodyText(asked.value.bodyFile)
+  const body = yield* rolledUpBody({ body: rawBody, base: request.base })
   const number = yield* github.create(
     newPullRequest({
       title: asked.value.title,
@@ -334,7 +404,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
       base: request.base,
       head: branch,
       draft: request.draft,
-      labels: request.sweep ? [SWEEP_LABEL] : []
+      labels: openingLabels(request)
     })
   )
   const created = yield* github.view(number)
@@ -350,7 +420,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
 /**
  * `pr body <n>`: the body's text replaced by the file's, the footer kept and stamped for this session.
  *
- * @category commands
+ * @category programs
  */
 export const replaceBody = Effect.fn("Pr.body")(function* (request: {
   readonly number: PrNumber
@@ -373,7 +443,7 @@ export const replaceBody = Effect.fn("Pr.body")(function* (request: {
  * `pr footer`: the footer this session would write for the branch checked out, as a pull request with no footer
  * yet would get it. Reads git and the session's sources; reaches GitHub not at all.
  *
- * @category commands
+ * @category programs
  */
 export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
   readonly pr: O.Option<PrNumber>
@@ -381,7 +451,9 @@ export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | SessionSources> {
   const branch = yield* currentBranch
   const { context, notes } = yield* contextFor({ pr: request.pr, branch, base: request.base, role: "Opened" })
-  const footer = yield* renderFooter(merged(O.none(), context)).pipe(
+  const footer = yield* O.none().pipe(
+    merged(context),
+    renderFooter,
     Effect.catchTag("SchemaError", () =>
       Effect.die(Unencodable.make({ message: "the provenance footer did not encode" }))
     )

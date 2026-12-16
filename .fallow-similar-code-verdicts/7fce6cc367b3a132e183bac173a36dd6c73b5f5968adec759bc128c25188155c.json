@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7fce6cc367b3a132e183bac173a36dd6c73b5f5968adec759bc128c25188155c",
+  "review_key": "similar-code:review:v1:42bc9be078c68d3b3da89a756922c8e6be4e74d912c16f5d8ceada737a6ce022",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "browser in the authenticator test keeps a cookie jar across calls and returns the raw response; post in the email-code-flows test sends one given cookie and returns the status, body and cookies. Different sessions of a fake browser."
+}

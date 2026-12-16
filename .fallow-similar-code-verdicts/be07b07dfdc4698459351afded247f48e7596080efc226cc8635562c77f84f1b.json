@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be07b07dfdc4698459351afded247f48e7596080efc226cc8635562c77f84f1b",
+  "review_key": "similar-code:review:v1:f3008f758098d8507b4b1c9aeb2e3885ebe3cfd3dc0f985b3ca133d7303e43a0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classStep handles one character of a bracket class and calls consumePosixClass, which only tries the POSIX [:name:] classes at the cursor; the second is one branch of the first."
+}

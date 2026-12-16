@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e2b48661d3b6ac8b1f8ec96304da10ce9a414b68a32d66ee3e4e5d92a16680a1",
+  "review_key": "similar-code:review:v1:8192ad52b3905dc66ba8c3d4f9af4e7518bd0aa684faf397b7b3af02010c8881",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Private 4-line SchemaError factory duplicated between @beep/rdf's SemanticSchemaMetadata and @beep/schema's internal Conformance.collector so @beep/rdf does not depend on @beep/schema's private collector helper."
+}

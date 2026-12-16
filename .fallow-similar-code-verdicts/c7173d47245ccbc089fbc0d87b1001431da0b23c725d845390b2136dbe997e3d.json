@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7173d47245ccbc089fbc0d87b1001431da0b23c725d845390b2136dbe997e3d",
+  "review_key": "similar-code:review:v1:e02cdba87bb2bce8cd18b4efc841b0867bf8ce9939178714a3f355d965f3d78f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "InputGroup wraps the group container and layout; InputGroupInput wraps the inner Input control with figures alignment."
+}

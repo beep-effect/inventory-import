@@ -2,20 +2,22 @@
  * A version or a date written in more than one place has one source, named here, and every other place is made
  * equal to it.
  *
+ * **Details**
+ *
  * | What | Its one source | The places that follow it |
  * | --- | --- | --- |
  * | bun | `.bun-version` | `packageManager`; a `bun-version:` in a workflow; "Bun 1.2.3" in the standing documents |
  * | Node | `engines.node` of the root's package.json (its major) | the major of the exact version `.tool-versions` pins, which the workflows and a version manager run; a `node-version:` in a workflow; "Node 22 or newer" in the documents; the major of every `@types/node` (a problem, since only the registry knows the newest of a major) |
  * | Effect | the `effect` every package.json states (the root's `catalog` when there is one) | every `@effect/*` package that is released with it; "Effect 4.1" and "effect 4.1.4" in the documents; the versions `vendor sync` writes into a vendored package |
  * | `@effect/tsgo`, TypeScript, Better Auth | the one version the package.json files state | their name followed by a version in the documents |
- * | Alchemy | `alchemy` in the package.json files; `vendor/alchemy/sources.json` when the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
- * | the Cloudflare compatibility date | the app's `wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibility: { date }` in a package that declares `alchemy` |
- * | a GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
- * | the CLI's version | its package.json | `version` in its `src/bin.main.ts` |
+ * | Alchemy | `alchemy` in the package.json files; the vendored Alchemy folder's `sources.json` when the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
+ * | the Cloudflare compatibility date | the app's `wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibilityDate` in a `cloudflare.config.ts`; `compatibility: { date }` in a package that declares `alchemy` |
+ * | a GitHub action's version | the CI workflow, `ci.yml` | the same action in every other workflow |
+ * | the CLI's version | its package.json | `version` in its `bin.main.ts` |
  * | the Effect language service's schema | the installed `@effect/tsgo` | a `$schema` that names the library's repository instead |
  *
- * The standing documents are `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` (its evidence folders `docs/qa` and
- * `docs/session` left out) and `.claude/agents`. A version is read only after its own name, and after a name written
+ * The standing documents are `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs` (its evidence folders `qa` and
+ * `session` left out) and the Claude agents' folder. A version is read only after its own name, and after a name written
  * small only when it is whole: "Effect 4.1" and "effect 4.1.4" are versions, "no effect 1.5 s later" is not. `explorations/`, `goals/` and the root's `DECISIONS.md` are records
  * of what was true when they were written, and are never rewritten.
  *
@@ -38,6 +40,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -60,9 +63,13 @@ import { $I } from "../../internal/identity.ts"
 const versions = S.Record(S.String, S.String)
 
 /**
+ * A version as written, read into its lead and version
+ *
+ * **Details**
+ *
  * A version as a `package.json` writes it: what leads it (`^`, `~`, `>=`, spaces, or nothing) and the version.
  *
- * @category schemas
+ * @category models
  */
 export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -71,8 +78,12 @@ export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: u
   }).pipe($I.annotate("WrittenVersion", { description: "A version as written, read into its lead and version" }))
 ) {}
 
-/** The encoded value of `WrittenVersion`, written out. */
 export declare namespace WrittenVersion {
+  /**
+   * The encoded value of `WrittenVersion`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lead: string
     readonly version: string
@@ -86,10 +97,25 @@ const writtenVersionOf = (text: string): WrittenVersion => {
 }
 
 /**
+ * A version as written, read into its lead and version
+ *
+ * **Details**
+ *
  * A version as a `package.json` writes it, read into its lead and version; written back as the same text.
  *
- * @example S.decodeOption(VersionSpec)(">=22") // Some({ lead: ">=", version: "22" })
- * @category schemas
+ * **Example** (Keeping the comparison operator when parsing a version)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { VersionSpec } from "./VersionSync.task.ts"
+ *
+ * const requested = Result.getOrThrow(S.decodeResult(VersionSpec)(">=22"))
+ * requested.lead // => ">="
+ * requested.version // => "22"
+ * ```
+ *
+ * @category models
  */
 export const VersionSpec = S.String.pipe(
   S.decodeTo(S.toType(WrittenVersion), {
@@ -99,11 +125,14 @@ export const VersionSpec = S.String.pipe(
   $I.annotate("WrittenVersionSpec", { description: "A version as written, read into its lead and version" })
 )
 
-/** The decoded value of `VersionSpec`. */
 export type VersionSpec = typeof VersionSpec.Type
 
-/** The encoded value of `VersionSpec`, written out. */
 export declare namespace VersionSpec {
+  /**
+   * The encoded value of `VersionSpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -115,13 +144,20 @@ const TypesLead = LiteralKit(["^", "~", ""]).pipe(
 
 /** A spec that names no registry version: a workspace's own package, or the catalog's. */
 const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pipe(
-  $I.annotate("ReferenceSpec", { description: "A dependency spec that is a workspace or catalog reference" })
+  $I.annotate("ReferenceSpec", { description: "A dependency spec that is a workspace or catalog reference" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
+ * A package.json's own version, its Node and the versions it asks for
+ *
+ * **Details**
+ *
  * The parts of a `package.json` a version is read from.
  *
- * @category schemas
+ * @category models
  */
 export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand: unique symbol }>(
   $I.id("VersionedPackage")
@@ -156,8 +192,12 @@ export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand
   },
   { description: "A package.json's own version, its Node and the versions it asks for" }
 ) {}
-/** `VersionedPackage` on the wire. */
 export declare namespace VersionedPackage {
+  /**
+   * `VersionedPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly catalog?: { readonly [key: string]: string }
     readonly version?: string
@@ -171,10 +211,14 @@ export declare namespace VersionedPackage {
 }
 
 /**
+ * The commit and files the Alchemy packages are pinned to
+ *
+ * **Details**
+ *
  * The record of the Alchemy packages kept as files: the commit they were built from, and each package's version and
  * file.
  *
- * @category schemas
+ * @category models
  */
 export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique symbol }>($I.id("KeptPackages"))(
   {
@@ -189,8 +233,12 @@ export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique
   },
   { description: "The commit and files the Alchemy packages are pinned to" }
 ) {}
-/** `KeptPackages` on the wire. */
 export declare namespace KeptPackages {
+  /**
+   * `KeptPackages` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly packages: ReadonlyArray<{ readonly package: string; readonly version: string; readonly file: string }>
@@ -207,7 +255,7 @@ const blocks = ["dependencies", "devDependencies", "peerDependencies", "optional
 const nothing = Plan.make({ checked: 0 })
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
 const numbered = (spec: string) => writtenVersionOf(spec).version
-const isRegistryVersion = (spec: string) => !S.is(ReferenceSpec)(spec)
+const isRegistryVersion = (spec: string) => !ReferenceSpec.is(spec)
 
 /**
  * The one version the package.json files state for a dependency: the spec they agree on, the problem of their
@@ -228,7 +276,7 @@ const unstatedPlan = (source: Exclude<Stated, { readonly _tag: "Agreed" }>): Pla
  * The places of one file where a pattern's capture, which ends the match, states a value, each compared with what
  * belongs there.
  *
- * @category rules
+ * @category getters
  */
 export const places =
   (site: {
@@ -280,7 +328,7 @@ const movesWithEffect = (name: string): boolean =>
  * the file's own: `//` and `/* *\/` in JSON with comments and in code, `#` to the end of a line in YAML. A document's
  * text is read whole: its sentences are the places.
  *
- * @category rules
+ * @category combinators
  */
 export const withoutComments =
   (file: string) =>
@@ -302,7 +350,7 @@ export const withoutComments =
 /**
  * A name followed by a version in a sentence: "Effect 4.1", "`effect` 4.1.4's source", "Better Auth 1.7.22".
  *
- * @category rules
+ * @category constructors
  */
 export const named = (names: ReadonlyArray<string>): RegExp =>
   new RegExp(
@@ -322,11 +370,16 @@ const aFigure: {
 /**
  * A version as precisely as a sentence states it: "4.1" stays two numbers, anything longer is the whole version.
  *
- * @example
- * asWritten("4.2.0")("4.1") // "4.2"
- * asWritten("4.2.0")("4.1.4") // "4.2.0"
+ * **Example** (Updating the version while preserving its written precision)
  *
- * @category rules
+ * ```ts
+ * import { asWritten } from "./VersionSync.task.ts"
+ *
+ * asWritten("4.2.0")("4.1") // => "4.2"
+ * asWritten("4.2.0")("4.1.4") // => "4.2.0"
+ * ```
+ *
+ * @category converting
  */
 export const asWritten =
   (version: string) =>
@@ -336,7 +389,7 @@ export const asWritten =
 /**
  * Compares every place a version or date is repeated with its source, and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
@@ -541,9 +594,9 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   // `.tool-versions` (turbo hashes that file into every task, so a result is never replayed under another Node);
   // its major is the major `engines.node` names.
   const nodePlan = Effect.fn("VersionSync.node")(function* (): Effect.fn.Return<Plan, RepoError> {
-    const major = O.flatMap(
-      O.flatMap(rootPackage.decoded.engines, (engines) => engines.node),
-      (range) => O.map(Str.match(/^\d+/)(range.version), (found) => found[0])
+    const major = rootPackage.decoded.engines.pipe(
+      O.flatMap((engines) => engines.node),
+      O.flatMap((range) => O.map(Str.match(/^\d+/)(range.version), (found) => found[0]))
     )
     if (O.isNone(major)) return nothing
     const pinned = yield* readIfThere(repo.join(repo.root, ".tool-versions"))
@@ -569,7 +622,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     const typesProblems = A.flatMap(types, ({ at, found }) => {
       // Their major is read from a version led by `^`, `~` or nothing, as `bun add` writes one.
       const written = writtenVersionOf(found.value)
-      const typesMajor = S.is(TypesLead)(written.lead)
+      const typesMajor = TypesLead.is(written.lead)
         ? O.map(Str.match(/^(\d+)\./)(written.version), (parts) => `${parts[1]}`)
         : O.none()
       return O.contains(typesMajor, major.value)
@@ -739,16 +792,25 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       }),
       { concurrency: 1 }
     )
+    // The Cloudflare Vite plugin's own configuration of a Worker.
+    const viteConfigs = yield* Effect.forEach(
+      workspaces,
+      (workspace) => filesIn(workspace.dir, (name) => name === "cloudflare.config.ts"),
+      { concurrency: 1 }
+    )
     return mergePlans(
-      A.appendAll(
+      A.flatten([
         A.map(
           A.filter(stating, (at) => at.file !== source.value.file),
           (at) => places({ at: at, what: what, expected: same })(/"compatibility_date"\s*:\s*"([^"]+)(?=")/g)
         ),
         A.map(A.flatten(stacks), (at) =>
           places({ at: at, what: what, expected: same })(/\bcompatibility:\s*\{\s*date:\s*"([^"]+)(?=")/g)
+        ),
+        A.map(A.flatten(viteConfigs), (at) =>
+          places({ at: at, what: what, expected: same })(/\bcompatibilityDate:\s*"([^"]+)(?=")/g)
         )
-      )
+      ])
     )
   })
 
@@ -756,16 +818,20 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   // An action pinned by a commit is left alone: its version comment would go stale, and a commit is a choice.
   const uses = /\buses:\s*([\w./-]+)@(?![0-9a-f]{40}\b)([\w.-]+)/g
   const actionsPlan = (): Plan => {
-    const source = A.findFirst(workflows, (at) => Str.endsWith("/ci.yml")(at.file))
-    if (O.isNone(source)) return nothing
-    const pinned = R.fromEntries(
-      A.map(A.fromIterable(Str.matchAll(uses)(source.value.text)), (match) => [match[1] ?? "", match[2] ?? ""] as const)
+    const source = O.orElse(
+      A.findFirst(workflows, (at) => Str.endsWith("/fleet-ci.yml")(at.file)),
+      () => A.findFirst(workflows, (at) => Str.endsWith("/ci.yml")(at.file))
     )
+    if (O.isNone(source)) return nothing
+    const pinned = R.fromIterableWith(Str.matchAll(uses)(source.value.text), (match) => [
+      match[1] ?? "",
+      match[2] ?? ""
+    ])
     return mergePlans(
       A.flatMap(
         A.filter(workflows, (at) => at.file !== source.value.file),
         (at: SyncText) =>
-          A.map(R.toEntries(pinned), ([action, version]) =>
+          R.collect(pinned, (action, version) =>
             places({ at: at, what: `${action}'s version, from ${source.value.file}`, expected: () => version })(
               new RegExp(`\\buses:\\s*${literally(action)}@(?![0-9a-f]{40}\\b)([\\w.-]+)`, "g")
             )
@@ -838,7 +904,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
 /**
  * `version-sync`: plans, then names, writes or lists what differs, as the mode asks.
  *
- * @category rules
+ * @category programs
  */
 export const versionSync = Effect.fn("VersionSync.versionSync")(function* (
   mode: Mode

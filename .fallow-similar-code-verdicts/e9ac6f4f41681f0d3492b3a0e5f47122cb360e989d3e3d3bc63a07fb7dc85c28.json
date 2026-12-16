@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9ac6f4f41681f0d3492b3a0e5f47122cb360e989d3e3d3bc63a07fb7dc85c28",
+  "review_key": "similar-code:review:v1:81890c63d7d061315412dbe9a556af2cf9bcdb1d57ea95eac40e3aa6265953b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalCaseCode callMembers reads the members a schema or Data call declares; taggedEnumMembers reads the cases of a Data.TaggedEnum type. Sibling readers of two syntaxes, split out of one function."
+}

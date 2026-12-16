@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f48852806f72173ac4ca407f597f156086ce2c69208746d3bdc5daaa45f5a51",
+  "review_key": "similar-code:review:v1:48bd6519ef84f1be94dd2af57389b9fde6fe4f720d62fd5926a303ac483531dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's faceted filter (data-table) (DataTableFacetedFilterContent) reads options and the selection from a TanStack column; the scratchpad's faceted filter (DataTableFacetedFilter) is handed options and the selected values as props, with words it can be given. The scratchpad experiment stays apart from the kit until it graduates."
+}

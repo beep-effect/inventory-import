@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:960f0b3a4bb1a9eb529037822302b94d0995bd0ea720c43583c9123214a73f23",
+  "review_key": "similar-code:review:v1:66bff7e221f4488327ec291f4704c1803b3ef0da95ac29774cf2a86159e110e7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "allocatedTo returns the partitions a plan gives one matrix job; jobsFor calls it for each MatrixJob and returns the jobs that get any. One is built on the other: a filter over partitions versus a filter over jobs."
+}

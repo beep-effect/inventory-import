@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad397210c636f56df216255610d5f43d8efebe0a59e6143dab50b72e437576ab",
+  "review_key": "similar-code:review:v1:edc6d54728f458e3991a8228f27631c2a49a32fa3a9fd9a4ceefb7aab415b96b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\"; DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

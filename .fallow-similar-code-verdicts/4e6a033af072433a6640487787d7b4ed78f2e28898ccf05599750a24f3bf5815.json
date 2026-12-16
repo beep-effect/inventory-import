@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e6a033af072433a6640487787d7b4ed78f2e28898ccf05599750a24f3bf5815",
+  "review_key": "similar-code:review:v1:e68df79052354c0b863ea8e361c82d86a0a206103a1de0b9310d264a490a8179",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "realmSpec writes a Playwright spec that runs the realm attacks and reports their outcomes. idleSpec writes one that only opens the page and waits for the guard to be killed. Different specs for different trials."
+}

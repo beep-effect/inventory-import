@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e592a21fdae352c43f29a291156424e8a423037710c0a8c29c4382482940c6e6",
+  "review_key": "similar-code:review:v1:053d491f7b32f1f70aa4200b2033aad442f8a29f83bc1fc1a335132ff2602c3a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionDetectionSnapshot builds the snapshot over detection beliefs; makeDetectionBelief builds one detection belief. One builds the item, the other the collection."
+}

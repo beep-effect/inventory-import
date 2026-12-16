@@ -16,7 +16,7 @@
     // the root: an edit to a rule (`.rules.ts`) or a test that is not a proof does not run it again.
     "prove": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit"
       ],
@@ -57,7 +57,7 @@
       // never replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK"],
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit"
       ],
@@ -87,16 +87,16 @@
     },
     // The mutants of the allowance (`mutants/mutants.json`, read by the repository's runner, `beep-cli mutants`;
     // packages/catalog/domain/mutants/README.md says how a run works): each one change to `TakeCall`'s `decide`, to
-    // `CallTaken`'s `evolve`, to the view's fold or its `validate`, or to `leftOn` and `dayOf`, run against the
-    // proof and the three test files the mutants file names (the stories, the rule of what is left and the Apis'
-    // test), which must notice it. The sample is in `bun run check:full`; all of them run every night. Both read what
+    // `CallTaken`'s `evolve`, to a view's fold or its `validate`, or to `leftOn` and `dayOf`, run against the proof
+    // and the four test files the mutants file names (the stories of the allowance and of its closed days, the rule of
+    // what is left and the Apis' test), which must notice it. The sample is in `bun run check:full`; all of them run every night. Both read what
     // the proof and the search read, those test files and what they import (the rule of what is left, the test
     // session), and the mutants themselves, and are replayed until one changes. `bun run beep laws model-inputs` holds
     // each list against the model and every file the mutants file names. The CLI's `transit` brings the runner's
     // source; the kernel's and the contract's bring what they are built on.
     "mutants:sample": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit",
         "@beep/repo-cli#transit"
@@ -131,7 +131,7 @@
     },
     "mutants": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit",
         "@beep/repo-cli#transit"

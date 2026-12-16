@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a751d7faa6653f231f50db424a7042969b14f9826b72dcf45c60f9483467eea7",
+  "review_key": "similar-code:review:v1:7e11f885e783671bbe3789a237ea2ffdfaf3e351f6d2816453237763dfc00c5c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "globPieceBackslash either writes a literal escaped backslash at the end of the pattern or starts an escape, while globPieceStar writes the star source once per run and marks the pattern as magic."
+}

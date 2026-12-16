@@ -10,7 +10,6 @@ import { it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { vi } from "vitest"
 
@@ -26,9 +25,9 @@ it.effect(
     yield* betterAuthClient.preload
     const error = yield* Effect.flip(
       betterAuthClient.signIn(
-        Result.getOrThrow(S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "typed" }))
+        Result.getOrThrow(Credentials.decodeResult({ email: "dana@example-works.test", password: "typed" }))
       )
     )
-    assertTrue(S.is(BetterAuthClientNotLoaded)(error))
+    assertTrue(BetterAuthClientNotLoaded.is(error))
   })
 )

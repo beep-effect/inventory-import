@@ -8,17 +8,27 @@
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { Role } from "./Role.schema.ts"
+import { Role, roleWithArticle } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The access decision whose words the reader sees. */
+/**
+ * The access decision explained to the person making the request
+ *
+ * **Details**
+ *
+ * The access decision whose words the reader sees.
+ *
+ * @category models
+ */
 export const AccessReason = S.TaggedUnion({
   SignIn: {},
   NoOrganization: {},
@@ -30,10 +40,23 @@ export const AccessReason = S.TaggedUnion({
   MemberRole: { role: Role, organization: S.String, required: Role },
   AgentRole: { agent: S.String, maxRole: Role, required: Role },
   NeedsEditor: { organization: S.String },
-  FinishUpload: { organization: S.String }
-}).pipe($I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }))
+  FinishUpload: { organization: S.String },
+  OperatorMembership: { organization: S.String },
+  RoleNow: { held: Role, organization: S.String },
+  LeftNow: { organization: S.String }
+}).pipe(
+  $I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 export type AccessReason = typeof AccessReason.Type
 export declare namespace AccessReason {
+  /**
+   * A tagged reason for refusing access, with the facts needed to explain it.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "SignIn" }
     | { readonly _tag: "NoOrganization" }
@@ -56,6 +79,9 @@ export declare namespace AccessReason {
       }
     | { readonly _tag: "NeedsEditor"; readonly organization: string }
     | { readonly _tag: "FinishUpload"; readonly organization: string }
+    | { readonly _tag: "OperatorMembership"; readonly organization: string }
+    | { readonly _tag: "RoleNow"; readonly held: Role.Encoded; readonly organization: string }
+    | { readonly _tag: "LeftNow"; readonly organization: string }
 }
 /**
  * Messages explaining why a request needs a different sign-in or organization.
@@ -76,7 +102,11 @@ export const accessReasons = {
     AgentRole:
       "{$agent} acts for you with at most the {$maxRole} role. This needs the {$required} role. Do this yourself to continue.",
     NeedsEditor: "Your role does not allow this in {$organization}. This needs the editor role: ask an admin there.",
-    FinishUpload: "Finishing an upload in {$organization} needs the editor role: ask an admin there."
+    FinishUpload: "Finishing an upload in {$organization} needs the editor role: ask an admin there.",
+    OperatorMembership:
+      "An operator cannot change memberships in {$organization}. Ask another admin of {$organization} to make the change.",
+    RoleNow: "You are now {$held} in {$organization}. This needs the admin role: ask an admin there.",
+    LeftNow: "You are no longer a member of {$organization}, so this was not done."
   },
   es: {
     SignIn: modelEntry({
@@ -155,18 +185,38 @@ export const accessReasons = {
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
       reviewed: false
+    }),
+    OperatorMembership: modelEntry({
+      text: "Un operador no puede cambiar las pertenencias en {$organization}. Pida a otro administrador de {$organization} que haga el cambio.",
+      sourceHash: "1d1e95fd84d87df847136c82fe623aaac04f2b62d1d6257bbabcbf6971a39eb0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-05",
+      reviewed: false
     })
   },
-  "es-MX": {}
+  "es-MX": {},
+  parameters: {
+    held: ({ value }) => roleWithArticle(value)
+  }
 } satisfies Book<typeof AccessReason>
+/**
+ * Write the access refusal in the app's own words.
+ *
+ * @category formatting
+ */
 export const sayAccessReason = English.words.say(accessReasons)
 
 /**
- * Why no member was resolved (Benjamin, 2026-11-29, "NotSignedIn keeps its tag and gains a cause"): no session,
- * or a page opened for another member than the session's now (somebody signed in, out or switched in another tab of
- * the same browser). Traces, logs and the person's words tell the two apart.
+ * Why no member was resolved: no session, or a page opened for another member than the session's.
  *
- * @category schemas
+ * **Details**
+ *
+ * When a sign-in changes in another tab, the open page can name a different person from the current session.
+ * Traces, logs and the person's words distinguish that case from a missing session.
+ *
+ * decision: 2026-11-29-not-signed-in-cause
+ *
+ * @category models
  */
 export const NotSignedInCause = LiteralKit(["NoSession", "AnotherMember"]).pipe(
   $I.annotate("NotSignedInCause", {
@@ -175,23 +225,22 @@ export const NotSignedInCause = LiteralKit(["NoSession", "AnotherMember"]).pipe(
   })
 )
 
-/**
- * One of the two causes of `NotSignedIn`.
- *
- * @category models
- */
 export type NotSignedInCause = typeof NotSignedInCause.Type
 
-/**
- * `NotSignedInCause` on the wire.
- *
- * @category models
- */
 export declare namespace NotSignedInCause {
+  /**
+   * The two causes that can require the person to sign in again.
+   *
+   * @category models
+   */
   export type Encoded = "NoSession" | "AnotherMember"
 }
 
 /**
+ * The request has no session, its person is in no organization yet, or its page was opened for another member.
+ *
+ * **Details**
+ *
  * No member could be resolved for this request. The reason says what to do, without echoing what was sent; the cause
  * says which case it is, "NoSession" unless it is made otherwise.
  *
@@ -221,13 +270,13 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
   get reason(): string {
     return sayAccessReason(this.detail)
   }
-  /** A refusal: one Info line naming what was refused and why, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming what was refused and why, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
 
   /** Which case it is, on the line the reporter writes. */
-  override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
+  override get [ErrorReporter.attributes](): R.ReadonlyRecord<string, unknown> {
     return {
       "app.not_signed_in.cause": NotSignedInCause.match(this.cause, {
         NoSession: () => "no session",
@@ -235,14 +284,22 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
       })
     }
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
+
+  /** The refusal as a JSON value for the API. */
+  static readonly JsonValue = S.toCodecJson(this).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
 }
 
-/**
- * `NotSignedIn` on the wire.
- *
- * @category errors
- */
 export declare namespace NotSignedIn {
+  /**
+   * A session refusal with its cause and the wording offered to the person.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "NotSignedIn"
     readonly detail: Extract<
@@ -254,6 +311,10 @@ export declare namespace NotSignedIn {
 }
 
 /**
+ * The member's role is too low for this action.
+ *
+ * **Details**
+ *
  * The member is known but their role is too low for this action. `required` is the role that would be allowed.
  *
  * @category errors
@@ -265,7 +326,10 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
       AccessReason.cases.MemberRole,
       AccessReason.cases.AgentRole,
       AccessReason.cases.NeedsEditor,
-      AccessReason.cases.FinishUpload
+      AccessReason.cases.FinishUpload,
+      AccessReason.cases.OperatorMembership,
+      AccessReason.cases.RoleNow,
+      AccessReason.cases.LeftNow
     ]),
     required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this." }))
   },
@@ -277,29 +341,45 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
   get reason(): string {
     return sayAccessReason(this.detail)
   }
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
 }
 
-/**
- * `Forbidden` on the wire.
- *
- * @category errors
- */
 export declare namespace Forbidden {
+  /**
+   * A role refusal with the role required for the action.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Forbidden"
     readonly detail: Extract<
       AccessReason.Encoded,
-      { readonly _tag: "MemberRole" | "AgentRole" | "NeedsEditor" | "FinishUpload" }
+      {
+        readonly _tag:
+          | "MemberRole"
+          | "AgentRole"
+          | "NeedsEditor"
+          | "FinishUpload"
+          | "OperatorMembership"
+          | "RoleNow"
+          | "LeftNow"
+      }
     >
     readonly required: Role.Encoded
   }
 }
 
 /**
+ * A write that did not come from this app's own pages.
+ *
+ * **Details**
+ *
  * A write that a page on another site asked the browser to send. Refused before identity is read, so it never acts
  * as anyone. The reason says what to do instead.
  *
@@ -318,24 +398,30 @@ export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly
   get reason(): string {
     return sayAccessReason(AccessReason.cases.CrossSite.make({}))
   }
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-/**
- * `CrossSiteRequest` on the wire.
- *
- * @category errors
- */
 export declare namespace CrossSiteRequest {
+  /**
+   * The response explaining that a cross-site request was refused.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CrossSiteRequest"
   }
 }
 
 /**
+ * One address asked too often within a minute.
+ *
+ * **Details**
+ *
  * One address sent more sign-ins, sign-ups and model requests in a minute than the coarse limit lets through.
  * Refused before sign-in or the model is reached; the exact limits behind it (Better Auth's, the day's model calls)
  * were not touched. The reason says how long to wait.
@@ -355,18 +441,20 @@ export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly b
   get reason(): string {
     return sayAccessReason(AccessReason.cases.TooOften.make({}))
   }
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-/**
- * `TooManyRequests` on the wire.
- *
- * @category errors
- */
 export declare namespace TooManyRequests {
+  /**
+   * An address-rate refusal with the wait before trying again.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "TooManyRequests"
   }

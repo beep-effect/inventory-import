@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -18,7 +19,6 @@ import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -31,11 +31,13 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { onTestFinished } from "vitest"
 
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
-import { keptOfMember, ofMember } from "@inventory/client/Member.atoms"
+import { keptOfMember, memberKey, ofMember, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import {
   NotSentElsewhere,
   notSentElsewhere,
+  onceBackAs,
+  onceSignedInKnown,
   provideMember,
   provideWhoIsSignedInAsked
 } from "@inventory/client/Member.runtime"
@@ -44,6 +46,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { registryOnTestClock, settle } from "./TestWorld.fixture"
+import { assertedValue } from "./support"
 
 const someone: {
   (organization: string): (id: string) => O.Option<Member>
@@ -96,6 +99,46 @@ const world = Effect.gen(function* () {
   return { registry, who, asked, got, save }
 })
 
+describe("waiting for the session", () => {
+  it.effect(
+    "checks the session when the wait runs and releases its subscription on interruption",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { registry, asked } = yield* world
+      const wait = onceSignedInKnown(registry)
+      registry.set(asked, true)
+      const fiber = yield* Effect.forkChild(wait)
+      yield* settle
+      const node = registry.getNodes().get(whoIsSignedInAsked)
+      assertDefined(node)
+      expect(node.listeners.size).toBe(1)
+      yield* Fiber.interrupt(fiber)
+      expect(node.listeners.size).toBe(0)
+      registry.set(asked, false)
+      yield* wait
+      expect(registry.getNodes().get(whoIsSignedInAsked)?.listeners.size).toBeFalsy()
+    })
+  )
+
+  it.effect(
+    "waits for the original member and organization, then releases the listener",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { registry, who } = yield* world
+      const key = assertedValue(registry.get(memberKey))
+      registry.set(who, marcus)
+      const fiber = yield* Effect.forkChild(onceBackAs({ registry, key }))
+      yield* settle
+      registry.set(who, someone("mem_dana", "org_northline"))
+      yield* settle
+      const node = registry.getNodes().get(memberKey)
+      assertDefined(node)
+      expect(node.listeners.size).toBe(1)
+      registry.set(who, dana)
+      yield* Fiber.join(fiber)
+      expect(node.listeners.size).toBe(0)
+    })
+  )
+})
+
 describe("a write pressed while who is signed in is asked again", () => {
   it.effect(
     "waits for the answer, and goes once it is the member who pressed it",
@@ -125,7 +168,7 @@ describe("a write pressed while who is signed in is asked again", () => {
       const result = t.registry.get(t.save)
       expect(t.got).toEqual([])
       expect(
-        AsyncResult.isFailure(result) && S.is(NotSentElsewhere)(result.cause.pipe(Cause.squash)) && !result.waiting
+        AsyncResult.isFailure(result) && NotSentElsewhere.is(result.cause.pipe(Cause.squash)) && !result.waiting
       ).toBe(true)
     })
   )
@@ -304,10 +347,10 @@ describe("a session's answer, as a page takes it", () => {
   it.effect(
     "requires a reason on the wire",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSentElsewhere> {
-      const encoded = yield* S.encodeEffect(NotSentElsewhere)(notSentElsewhere()).pipe(Effect.orDie)
+      const encoded = yield* NotSentElsewhere.encodeEffect(notSentElsewhere()).pipe(Effect.orDie)
       const missingReason = R.remove(encoded, "reason")
       // This Effect version requires an expected issue string. Obtain its formatter's text without freezing it here.
-      const error = yield* S.decodeUnknownEffect(NotSentElsewhere)(missingReason).pipe(Effect.flip)
+      const error = yield* NotSentElsewhere.decodeUnknownEffect(missingReason).pipe(Effect.flip)
       yield* new TestSchema.Asserts(NotSentElsewhere)
         .decoding()
         .failEffect(missingReason, SchemaIssue.makeFormatterDefault()(error.issue))

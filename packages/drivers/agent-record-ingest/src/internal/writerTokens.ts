@@ -15,7 +15,11 @@ import type { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
 
 import { $I } from "./identity.ts"
 
-/** A credential is revealed only at the transport and digest boundaries. */
+/**
+ * A credential is revealed only at the transport and digest boundaries.
+ *
+ * @category services
+ */
 export interface WriterTokensShape {
   readonly issue: (input: {
     readonly credential: Redacted.Redacted<string>
@@ -36,5 +40,9 @@ export interface WriterTokensShape {
   }) => Effect.Effect<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict>
 }
 
-/** The administrative and writer capabilities over one bucket. */
+/**
+ * The administrative and writer capabilities over one bucket.
+ *
+ * @category services
+ */
 export class WriterTokens extends Context.Service<WriterTokens, WriterTokensShape>()($I.id("WriterTokens")) {}

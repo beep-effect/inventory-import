@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b076a95705d30b9e80e770d362f9477712bade0b71aae62c015a7fbbe7b3e4d",
+  "review_key": "similar-code:review:v1:effe4e43557cfe2dbae2d5bf0f80d6da395bea1c055b33c496120b9e7ca5d644",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialMailProblem checks a mail trial's bindings and calls senderProblem for the sender. Caller and callee."
+}

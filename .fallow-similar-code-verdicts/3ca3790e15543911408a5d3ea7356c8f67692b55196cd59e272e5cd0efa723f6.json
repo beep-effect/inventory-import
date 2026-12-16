@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ca3790e15543911408a5d3ea7356c8f67692b55196cd59e272e5cd0efa723f6",
+  "review_key": "similar-code:review:v1:4e6defb7f10271c0d778c2aaeaf635f327f53eb60f48f33b4a6620652d47c68c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "declaredConsts extracts initialized identifier constants; lexicalDeclarations recognizes lexical declarations including classes and functions."
+}

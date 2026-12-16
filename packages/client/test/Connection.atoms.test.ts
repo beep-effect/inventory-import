@@ -198,6 +198,7 @@ describe("a read that could not be made", () => {
       })
       assertDefined(observed)
       const { input, init } = observed
+      expect(init.body).toBe("request body")
       const forwardedRequest = new Request(input, init)
       expect(forwardedRequest.url).toBe("http://localhost/api/v1/items")
       expect(forwardedRequest.method).toBe("POST")
@@ -224,7 +225,9 @@ describe("a read that could not be made", () => {
       const reread = yield* Effect.exit(
         Effect.tryPromise({ try: () => response.text(), catch: (cause) => new Cause.UnknownError(cause) })
       )
-      expect(Exit.isFailure(reread) && O.exists(Cause.findErrorOption(reread.cause), Cause.isUnknownError)).toBe(true)
+      expect(Exit.isFailure(reread) && reread.cause.pipe(Cause.findErrorOption, O.exists(Cause.isUnknownError))).toBe(
+        true
+      )
       yield* settle
       expect(AsyncResult.value(t.read())).toEqual(O.some("fresh rows"))
     })
@@ -514,7 +517,9 @@ it.effect(
     const left = api.query(() => row, { keep: "Unwatched", reactivityKeys: O.none() })
     const stub = Layer.sync(WatchServer, () => {
       const total: WatchServerShape["total"] = () =>
-        Stream.concat(Stream.fromEffect(Effect.sync(() => ++opened)), Stream.never).pipe(
+        Effect.sync(() => ++opened).pipe(
+          Stream.fromEffect,
+          Stream.concat(Stream.never),
           Stream.ensuring(
             Effect.sync(() => {
               closed++

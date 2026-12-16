@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1024a926051cfa01e0e2a7d578be5a7f54467204bc363ce1d0dc8801fb5f91d",
+  "review_key": "similar-code:review:v1:88c6e4f32caf975a9c37a7e499a039d8f871100146db357e36bbafb36f6fc76c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Mutants.test mutantsJson encodes a MutantsFile to JSON text; wireMutant encodes one Mutant to its wire form. Different schemas and outputs."
+}

@@ -27,7 +27,19 @@ const states = perKey((form: StateHolder<unknown>) =>
 /**
  * A mounted form's state as an atom, so another atom reads what TanStack's store holds. One atom for each form.
  *
- * @example registry.get(formStateOf(form)).isSubmitting
+ * **Example** (Reading a form's submission state)
+ *
+ * ```ts
+ * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+ * import { formStateOf } from "@inventory/form/Form.atoms"
+ *
+ * const form = { store: { state: { isSubmitting: true }, subscribe: () => ({ unsubscribe() {} }) } }
+ * const registry = AtomRegistry.make()
+ * registry.get(formStateOf(form)).isSubmitting // => true
+ * registry.dispose()
+ * ```
+ *
+ * @category getters
  */
 export function formStateOf<State>(form: StateHolder<State>): Atom.Atom<State>
 // The atoms are keyed by the form, so the atom answered for a form holds that form's state and no other: the signature
@@ -52,5 +64,7 @@ const boxRef =
 /**
  * The ref every bound box of a form is given, held by an atom: one function for the form, so React does not call it
  * on every draw. Keyed by the form itself, as `formStateOf` is.
+ *
+ * @category getters
  */
 export const boxRefOf = perKey((form: object) => Atom.make(() => ({ ref: boxRef(form) })))

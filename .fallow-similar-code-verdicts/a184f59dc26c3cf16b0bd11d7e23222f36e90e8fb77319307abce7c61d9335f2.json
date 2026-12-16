@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a184f59dc26c3cf16b0bd11d7e23222f36e90e8fb77319307abce7c61d9335f2",
+  "review_key": "similar-code:review:v1:6013e08fafcb6966ca710390a36d866bf969e63e2897dab865e656cda83e199c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnItsMatching requires the decided row to hold the command's madeOn; Undoing.NothingIsBelowWhatWasTheLastKept requires an empty below after undoing a decision with nothing kept below. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

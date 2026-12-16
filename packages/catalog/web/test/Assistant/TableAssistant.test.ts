@@ -12,6 +12,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -25,18 +26,16 @@ import { askingFrom, stillAsked } from "@inventory/catalog-web/Assistant/TableAs
 import { suggestionsFor, tableView, whoAnswered } from "@inventory/catalog-web/Assistant/TableView.rules"
 import { AskedFrom } from "@inventory/catalog-web/Assistant/values/AskedFrom.value"
 import { AssistantScreen } from "@inventory/catalog-web/Assistant/values/AssistantScreen.value"
-import { emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+import { Conversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
 import { Sort } from "@inventory/catalog-web/Assistant/values/Sort.value"
 import { ViewFilter } from "@inventory/catalog-web/Assistant/values/ViewFilter.value"
 import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
 import { keptColumns } from "@inventory/catalog-web/Items/ItemColumns.atoms"
 import { provideMember } from "@inventory/client/Member.runtime"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { writeConversation } from "../../src/Assistant/Conversation.browser.ts"
+import { memberOf as signedInAs } from "../support/session.ts"
 
 // The page's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {
@@ -55,18 +54,16 @@ vi.hoisted(() => {
     window: { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined }
   })
 })
-vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(() => "1", { dismiss: () => undefined, error: () => "1" }),
+  Toaster: () => null
+}))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 const memberOf = ({ organization, id }: { readonly organization: string; readonly id: string }) =>
-  O.some(
-    Member.make({
-      id: MemberId.make(id),
-      name: DisplayName.make(id === "mem_dana" ? "Dana Whitfield" : "Marcus Reed"),
-      role: "admin",
-      organizationId: OrganizationId.make(organization),
-      organizationName: DisplayName.make(organization)
-    })
-  )
+  signedInAs({ id, organization, account: id === "mem_dana" ? "Dana Whitfield" : "Marcus Reed" })
 
 const table = "Items"
 
@@ -142,10 +139,12 @@ describe("an assistant's answer", () => {
   it("hides and shows columns for the person in the organization it was asked in, and for nobody else", () => {
     const t = world()
     const hidden = { vendors: false }
-    writeConversation(conversationKey({ organizationId: "org_prairie", memberId: "mem_dana" }, table), {
-      ...emptyConversation,
-      visibility: hidden
-    })
+    writeConversation(
+      conversationKey({ organizationId: "org_prairie", memberId: "mem_dana" }, table),
+      Struct.assign(Conversation.empty, {
+        visibility: hidden
+      })
+    )
     // The Items table stays drawn through a switch of organization answered at once.
     t.registry.mount(keptColumns)
     expect(t.registry.get(keptColumns)).toEqual(O.some(hidden))
@@ -168,7 +167,7 @@ describe("the assistant's table state boundary", () => {
       operator: "inArray" as const,
       filterId: "category-0"
     })
-    const held: ReadonlyArray<unknown> = [valid, { ...valid, value: 42 }]
+    const held: ReadonlyArray<unknown> = [valid, Struct.assign(valid, { value: 42 })]
     let search: unknown = "washer"
     const setters = {
       setSorting: vi.fn(),
@@ -212,8 +211,8 @@ describe("the assistant's table state boundary, written", () => {
       setGlobalFilter: vi.fn()
     })
     const before = ViewState.make({ sorting: [], filters: [], visibility: {}, search: "" })
-    const sorted = ViewState.make({ ...before, sorting: [Sort.make({ id: "name", desc: true })] })
-    const hidden = ViewState.make({ ...before, visibility: { vendors: false }, search: "oak" })
+    const sorted = ViewState.make(Struct.assign(before, { sorting: [Sort.make({ id: "name", desc: true })] }))
+    const hidden = ViewState.make(Struct.assign(before, { visibility: { vendors: false }, search: "oak" }))
     const same = made()
     tableView(same, true).write(before, before)
     expect(same.setSorting).not.toHaveBeenCalled()
@@ -303,8 +302,8 @@ describe("what the assistant offers and keeps", () => {
         description: "The member and drawing in effect when the assistant was asked"
       })
       const screen = AssistantScreen.make({ table: "Items", drawing: 3 })
-      const drawn = yield* S.encodeEffect(AssistantScreen)(screen)
-      const asked = yield* S.encodeEffect(AskedFrom)(AskedFrom.make({ member: O.none(), screen: O.some(screen) }))
+      const drawn = yield* AssistantScreen.encodeEffect(screen)
+      const asked = yield* AskedFrom.encodeEffect(AskedFrom.make({ member: O.none(), screen: O.some(screen) }))
       expect(drawn).toEqual({ table: "Items", drawing: 3 })
       expect(asked).toEqual({
         member: "",

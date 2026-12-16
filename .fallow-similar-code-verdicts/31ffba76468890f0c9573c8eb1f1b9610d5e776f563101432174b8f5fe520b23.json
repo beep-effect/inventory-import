@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:31ffba76468890f0c9573c8eb1f1b9610d5e776f563101432174b8f5fe520b23",
+  "review_key": "similar-code:review:v1:690c326b6479e8d74a440af8294117388c6e10dea58990abf5689e1226bf5db5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "calleeName unwraps TypeScript expressions and reads identifier or property names; calledName reads noncomputed member or identifier names from the law parser's nodes."
+}

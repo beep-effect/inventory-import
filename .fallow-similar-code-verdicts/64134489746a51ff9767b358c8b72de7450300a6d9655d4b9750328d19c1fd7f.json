@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64134489746a51ff9767b358c8b72de7450300a6d9655d4b9750328d19c1fd7f",
+  "review_key": "similar-code:review:v1:5d80a56df700fd5310635dd167d4555ba55e59ec0196b1e62467d1518444a9d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Mutants text is an annotated String field defaulting to the empty string, while Kinds blockKinds is an annotated Array(String) field defaulting to the empty list; different schemas."
+}

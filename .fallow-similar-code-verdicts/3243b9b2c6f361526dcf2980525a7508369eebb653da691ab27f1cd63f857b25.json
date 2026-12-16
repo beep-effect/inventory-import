@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3243b9b2c6f361526dcf2980525a7508369eebb653da691ab27f1cd63f857b25",
+  "review_key": "similar-code:review:v1:b531a0486f9cb8c097dd359f8bf3fec53e71a524178865dc9cc47be6f0bd6f87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

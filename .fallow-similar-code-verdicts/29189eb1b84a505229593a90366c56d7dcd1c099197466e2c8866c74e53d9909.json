@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29189eb1b84a505229593a90366c56d7dcd1c099197466e2c8866c74e53d9909",
+  "review_key": "similar-code:review:v1:01f7c839bec2b92cf9b2bfa220a01f4958c06676598f77b49a7ad98f00d3dcaa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sameArrays and sameObjects are the array and object cases of one structural comparison."
+}

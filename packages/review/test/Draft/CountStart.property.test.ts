@@ -9,10 +9,10 @@ import { FacetStart } from "@inventory/review/Draft/values/FacetStart.value"
 
 describe("new facet groups and comparison text", () => {
   it.prop("count starts generate valid values", [Arbitrary.schema(CountStart)], ([value]) => {
-    strictEqual(S.is(CountStart)(value), true)
+    strictEqual(CountStart.is(value), true)
   })
   it.prop("facet starts generate valid values", [Arbitrary.schema(FacetStart)], ([value]) => {
-    strictEqual(S.is(FacetStart)(value), true)
+    strictEqual(FacetStart.is(value), true)
   })
   it.prop("comparison transforms every typed string into trimmed text", [Arbitrary.schema(S.String)], ([text]) => {
     strictEqual(S.is(S.Trimmed)(ReviewText.comparison(text)), true)

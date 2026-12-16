@@ -21,10 +21,14 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
+
+import { SuggestOnAsk } from "../src/Suggestion/SuggestOnAsk.policy.ts"
+import { SuggestionDeadline } from "../src/Suggestion/SuggestionDeadline.policy.ts"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
@@ -49,11 +53,6 @@ export const noSession: Layer.Layer<Session> = Layer.succeed(Session, () =>
  * about is still in their organization. Its `verdictOf` refuses every call: the test's session names who acts.
  */
 export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
-    function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-    }
-  )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
     asked: Pick<Member, "id" | "organizationId">
   ): Effect.fn.Return<O.Option<Member>> {
@@ -67,8 +66,17 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
       })
     )
   })
-  return SessionLookup.of({ verdictOf, memberNow })
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
+
+/** The model's handlers on a member record where everyone is still in, over the twins of the results and the items. */
+const stillInOverTwins = CatalogHandlers.pipe(
+  Layer.provide(EveryoneStillIn),
+  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
+  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
+)
 
 /**
  * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and its projections' handlers), on
@@ -76,9 +84,19 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
  * from them) and the draft rows in memory: what a
  * story, Verify and an Api test that removes nobody give `Story.make` or `Catalog.layer`.
  */
-export const CatalogHandlersAnyone = CatalogHandlers.pipe(
-  Layer.provide(EveryoneStillIn),
-  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
-  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
-  Layer.provide(draftRowsMemory)
+export const CatalogHandlersAnyone = stillInOverTwins.pipe(
+  Layer.provide(Layer.provideMerge(suggestionPassMemory, draftRowsMemory))
+)
+
+/**
+ * `CatalogHandlersAnyone` with the two policies a press of "Suggest fixes" starts doing nothing: what Verify replays
+ * each sequence of its search on. The search skips `SuggestOnAsk` and `SuggestionDeadline` (the test's
+ * `allow.skipped` names both), so the events it expects of a sequence have no pass ended by them; a replay on the real
+ * policies would end each pass and fail on that event. The pass, its end and its deadline are
+ * checked by the deadline's story and the pass's Api test.
+ */
+export const CatalogHandlersSearched = Layer.mergeAll(
+  CatalogHandlersAnyone,
+  SuggestOnAsk.toLayer(Effect.succeed(() => Effect.void)),
+  SuggestionDeadline.toLayer(Effect.succeed(() => Effect.void))
 )

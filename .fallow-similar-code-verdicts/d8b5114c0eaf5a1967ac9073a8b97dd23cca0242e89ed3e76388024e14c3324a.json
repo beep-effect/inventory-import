@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8b5114c0eaf5a1967ac9073a8b97dd23cca0242e89ed3e76388024e14c3324a",
+  "review_key": "similar-code:review:v1:b00e07b3c24c03b1d15999e4e2b3654a4c785b294143894d80971128e7c1dd64",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "idiomsCode readsLength matches a `.length` member read or an `A.length(...)` style call, while componentNamesCode isWrapperCall matches a call to memo or forwardRef; only the callee-inspection shape is alike."
+}

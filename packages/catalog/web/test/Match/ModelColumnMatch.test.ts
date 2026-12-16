@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -46,9 +47,10 @@ import { makeApi } from "@inventory/client/Call.runtime"
 import { settle } from "@inventory/client/TestWorld"
 
 import { catalogClientWith } from "../support/catalog.ts"
-import { stage, textFile } from "../support/files.ts"
+import { textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { memberOf, memberStart } from "../support/session.ts"
+import { stage } from "../support/stage.ts"
 
 const importId = ImportId.make("00000000-0000-4000-8000-000000000024")
 
@@ -58,7 +60,7 @@ describe("a model column match", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const table = yield* stage(textFile("SKU,Name,Description\nA-1,Chair,Wooden"))
       const head = StagedHead.make(table)
-      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] })))
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(matchColumns({ table, choices: [] })))
       const state = Open.make({ organizationId: "org_prairie", rows: 1, columns, matching: 3, confirms: 2 })
       const examples = O.map(modelColumnMapping({ state, head, table }), (matches) =>
         A.map(matches, (match) => ({
@@ -77,7 +79,7 @@ describe("a model column match", () => {
           { field: "name", examples: ["Chair"] }
         ])
       )
-      assertNone(modelColumnMapping({ state: Open.make({ ...state, columns: "{" }), head, table }))
+      assertNone(modelColumnMapping({ state: Open.make(Struct.assign(state, { columns: "{" })), head, table }))
     })
   )
 
@@ -86,7 +88,7 @@ describe("a model column match", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const table = yield* stage(textFile("SKU,Name,Description\nA-1,Chair,Wooden"))
       const head = StagedHead.make(table)
-      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] })))
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(matchColumns({ table, choices: [] })))
       const state = Open.make({ organizationId: "org_prairie", rows: 1, columns, matching: 3, confirms: 2 })
       const pick = { importId, state, head, field: "name" } as const
       const same = yield* modelColumnPick({ ...pick, column: O.some(1) })
@@ -94,13 +96,13 @@ describe("a model column match", () => {
       expect({ saw: same.saw, opening: same.opening }).toEqual({ saw: 3, opening: 2 })
 
       const moved = yield* modelColumnPick({ ...pick, column: O.some(2) })
-      const after = yield* S.decodeEffect(ColumnsText)(moved.columns)
+      const after = yield* ColumnsText.decodeEffect(moved.columns)
       expect(after.name).toEqual({ kind: "Column", index: 2 })
       expect(after.description).toEqual({ kind: "NotMatched" })
       expect(after.sku).toEqual({ kind: "Column", index: 0 })
 
       const missing = yield* modelColumnPick({ ...pick, column: O.some(99) })
-      const cleared = yield* S.decodeEffect(ColumnsText)(missing.columns)
+      const cleared = yield* ColumnsText.decodeEffect(missing.columns)
       expect(cleared.name).toEqual({ kind: "NoneOnPurpose" })
     })
   )
@@ -116,10 +118,13 @@ describe("a model column match", () => {
             Object.assign(new EventTarget(), {
               localStorage: {
                 getItem: (key: string) =>
-                  O.match(MutableHashMap.get(storage, key), {
-                    onNone: () => null,
-                    onSome: (value) => value
-                  }),
+                  storage.pipe(
+                    MutableHashMap.get(key),
+                    O.match({
+                      onNone: () => null,
+                      onSome: (value) => value
+                    })
+                  ),
                 setItem: (key: string, value: string) => MutableHashMap.set(storage, key, value),
                 removeItem: (key: string) => MutableHashMap.remove(storage, key)
               }
@@ -145,12 +150,12 @@ describe("a model column match", () => {
         apiPrefix: "/api/v1",
         model: O.some({
           liveClient: (member) =>
-            Layer.effect(
-              CatalogMemberApi.Client,
-              O.match(member, {
+            member.pipe(
+              O.match({
                 onNone: () => world.memberAs(owner),
                 onSome: world.memberAs
-              })
+              }),
+              Layer.effect(CatalogMemberApi.Client)
             )
         })
       })
@@ -162,10 +167,13 @@ describe("a model column match", () => {
         client: {
           ...client,
           MatchColumn: (...sent: Parameters<typeof client.MatchColumn>) =>
-            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-              keptAlive.push(O.exists(init, (given) => given.keepalive === true))
-              return client.MatchColumn(...sent)
-            })
+            FetchHttpClient.RequestInit.pipe(
+              Effect.serviceOption,
+              Effect.flatMap((init) => {
+                keptAlive.push(O.exists(init, (given) => given.keepalive === true))
+                return client.MatchColumn(...sent)
+              })
+            )
         }
       })
       const colleague = yield* world.memberAs(other)
@@ -180,9 +188,12 @@ describe("a model column match", () => {
       registry.mount(followMatchReviewOf(importId))
       registry.mount(followLiveReviewOf(importId))
       yield* settle
-      const open = (state: unknown): state is Open => S.is(Open)(state)
+      const open = (state: unknown): state is Open => Open.is(state)
       const shownState = () =>
-        O.flatMap(AsyncResult.value(registry.get(shown)), ({ state }) => O.liftPredicate(state, open))
+        registry.get(shown).pipe(
+          AsyncResult.value,
+          O.flatMap(({ state }) => O.liftPredicate(state, open))
+        )
       const initial = yield* Effect.fromOption(shownState())
       const head = StagedHead.make(table)
       const first = yield* modelColumnPick({ importId, state: initial, head, field: "sku", column: O.some(0) })
@@ -198,7 +209,7 @@ describe("a model column match", () => {
       yield* settle
       expect(registry.get(pending)).toEqual([])
       const entries = yield* client.ImportStatus.list(importId, { atLeast: receipt.commits })
-      const matches = A.filter(entries.entries, ({ event }) => S.is(ColumnMatched.Event)(event))
+      const matches = A.filter(entries.entries, ({ event }) => ColumnMatched.Event.is(event))
       expect(A.map(matches, ({ envelope }) => envelope.commandId)).toEqual(ids)
 
       yield* client.DecideRow({

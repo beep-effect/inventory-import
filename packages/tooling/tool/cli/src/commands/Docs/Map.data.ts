@@ -11,14 +11,14 @@ import * as A from "effect/Array"
 /**
  * The page, from the repository's root.
  *
- * @category data
+ * @category constants
  */
 export const mapPage = "docs/map.md"
 
 /**
  * The page before its first section: its frontmatter, its heading and how it is written.
  *
- * @category data
+ * @category constants
  */
 export const mapStart: string = A.join(
   [
@@ -38,7 +38,7 @@ export const mapStart: string = A.join(
 /**
  * The module kinds' section: its heading and the words before its table.
  *
- * @category data
+ * @category constants
  */
 export const kindsBefore: string = A.join(
   [
@@ -52,7 +52,7 @@ export const kindsBefore: string = A.join(
 /**
  * The laws' section: its heading and the words before its table, with what each reach means.
  *
- * @category data
+ * @category constants
  */
 export const lawsBefore: string = A.join(
   [
@@ -66,7 +66,7 @@ export const lawsBefore: string = A.join(
 /**
  * The standards' section: its heading and the words before its table.
  *
- * @category data
+ * @category constants
  */
 export const standardsBefore: string = A.join(
   [
@@ -81,7 +81,7 @@ export const standardsBefore: string = A.join(
  * Where the goals and explorations are described: their own indexes, linked, never listed here, so a new goal or
  * exploration leaves the map as it is.
  *
- * @category data
+ * @category constants
  */
 export const foldersSection: string = A.join(
   [

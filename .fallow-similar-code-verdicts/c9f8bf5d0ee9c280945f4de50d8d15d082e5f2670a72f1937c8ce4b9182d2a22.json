@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9f8bf5d0ee9c280945f4de50d8d15d082e5f2670a72f1937c8ce4b9182d2a22",
+  "review_key": "similar-code:review:v1:1b89017d3808af30d818cdc42daafa95ff11755e4507c8194f524795afd604e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderControl and SliderValue are two parts of slider.tsx: SliderControl renders <SliderControlPart> with \"relative flex w-full touch-none items-center select-none ...\"; SliderValue renders <SliderValuePart> with \"text-sm text-muted-foreground tabular-nums\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

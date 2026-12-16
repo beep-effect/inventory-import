@@ -13,9 +13,9 @@ import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
 import { vi } from "vitest"
 
 import { readerTags } from "@beep/locale/LocaleTag"
@@ -28,7 +28,7 @@ import {
 } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -57,13 +57,14 @@ import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
 import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
-import { emptyState, restored } from "@inventory/review/Draft/DraftStart.rules"
+import { restored } from "@inventory/review/Draft/DraftStart.rules"
 import { kindsOf, reasonOf } from "@inventory/review/Draft/DraftWords.rules"
 import { visible } from "@inventory/review/Draft/Groups.rules"
 import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
-import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { saveHeldRows } from "@inventory/review/Region/HeldDownload.browser"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
@@ -73,6 +74,7 @@ import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { ReviewScreen, reviewScreen } from "../../src/Review/ReviewScreen.catalog.ts"
 // What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
@@ -81,7 +83,8 @@ import { ReviewScreen, reviewScreen } from "../../src/Review/ReviewScreen.catalo
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
 // own layout check.
 import { registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
+import { stage } from "../support/stage.ts"
 
 vi.mock("@inventory/ui/SaveFile.browser", () => ({ saveCsv: vi.fn() }))
 
@@ -159,7 +162,10 @@ describe("who is behind a suggestion", () => {
     Effect.map(sampleRows("items_messy.csv", []), ({ rows }) => {
       const fixes = A.flatMap(rows, (row) => [
         ...row.applied,
-        ...O.toArray(O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.fixOf(problem)))
+        ...ReviewRow.problemOf(row).pipe(
+          O.flatMap((problem) => Problem.fixOf(problem)),
+          O.toArray
+        )
       ])
       const questions = A.filter(fixes, (fix) => O.contains(fix.confidence, "Low"))
       expect(questions.length).toBeGreaterThan(0)
@@ -184,7 +190,7 @@ describe("a second load after a confirm that took accepted proposals", () => {
           "row-186": { accepted: ["quantityOnHand"] },
           "row-191": { accepted: ["unitCost"] }
         },
-        decisionFromFlags
+        RowDecision.fromFlags
       )
       const first = review({
         formatters: englishReviewFormatters,
@@ -226,7 +232,7 @@ describe("a second load after a confirm that took accepted proposals", () => {
           fixable: fixableBy([]),
           rejects: false,
           rows: toRegionRows(current, {}),
-          state: emptyState
+          state: ReviewState.empty
         })
       )
       expect([counts.stored, counts.needs, counts.cannot, counts.ready, counts.out, counts.total]).toEqual([
@@ -270,7 +276,10 @@ describe("every row says why", () => {
       expect(open.length).toBe(current.counts.needs)
       // A row with an empty SKU has no fix, only a refusal: it still says why, in the domain's own sentence.
       const noFix = A.filter(open, (view) =>
-        O.isNone(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+        RowView.openProblem(view).pipe(
+          O.flatMap((problem) => Problem.fixOf(problem)),
+          O.isNone
+        )
       )
       expect(noFix.length).toBeGreaterThan(0)
       for (const view of open) {
@@ -322,7 +331,7 @@ describe("rows that cannot be fixed here", () => {
     })
   ]
   const fixable = fixableBy(kinds)
-  const views = viewRows({ columns, recheck: O.none(), rejects: false, rows, state: emptyState, fixable })
+  const views = viewRows({ columns, recheck: O.none(), rejects: false, rows, state: ReviewState.empty, fixable })
 
   it("are counted apart from the decisions, with their reason, and never offer an answer", () => {
     const counts = count(views)
@@ -342,7 +351,7 @@ describe("rows that cannot be fixed here", () => {
           recheck: O.none(),
           rejects: false,
           rows,
-          state: emptyState,
+          state: ReviewState.empty,
           action: { type: "LeaveOut" as const, rowIds: ["row-3"] },
           fixable
         })
@@ -382,7 +391,7 @@ describe("a button that could do nothing is never offered", () => {
             )
           })
         ],
-        state: emptyState
+        state: ReviewState.empty
       })
     )
     expect(
@@ -397,7 +406,7 @@ describe("a button that could do nothing is never offered", () => {
         recheck: O.none(),
         rejects: false,
         rows: [unknownItem(2)],
-        state: emptyState,
+        state: ReviewState.empty,
         fixable: fixableBy(kinds)
       })
     )
@@ -418,7 +427,7 @@ describe("a button that could do nothing is never offered", () => {
       expect(items.length).toBe(25)
       const { rows } = yield* sampleRows("items_clean.csv", items)
       const counts = count(
-        viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: emptyState })
+        viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: ReviewState.empty })
       )
       expect(counts.stored).toBe(25)
       expect(
@@ -444,7 +453,7 @@ describe("status words", () => {
       fixable: fixableBy([]),
       rejects: false,
       rows,
-      state: emptyState,
+      state: ReviewState.empty,
       action: { type: "LeaveOut" as const, rowIds: ["row-3"] }
     }).state
     const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: left })
@@ -465,7 +474,7 @@ describe("status words", () => {
         fixable: fixableBy([]),
         rejects: false,
         rows,
-        state: emptyState,
+        state: ReviewState.empty,
         action: { type: "LeaveOut", rowIds: ["row-3"] }
       }).state
       const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state })
@@ -513,12 +522,20 @@ describe("status words", () => {
       yield* Deferred.await(recorded)
       expect(receipt).toHaveBeenCalledExactlyOnceWith(
         view.id,
-        expect.objectContaining({
-          revision: view.revision,
-          ...stampFor(readerTags.spanish),
-          csvHash,
-          rows: 1
-        })
+        expect.objectContaining(
+          Struct.assign(
+            Struct.assign(
+              {
+                revision: view.revision
+              },
+              stampFor(readerTags.spanish)
+            ),
+            {
+              csvHash,
+              rows: 1
+            }
+          )
+        )
       )
       expect(saveCsv).not.toHaveBeenCalled()
       yield* Deferred.succeed(release, undefined)
@@ -607,8 +624,8 @@ describe("a cost, the dimensions and the vendors in the review", () => {
   })
 
   it.effect("is how the sample's cost column shows, with no second currency sign in its header", () =>
-    Effect.map(
-      Effect.map(stage(sample("items_messy.csv")), (table) => ({
+    stage(sample("items_messy.csv")).pipe(
+      Effect.map((table) => ({
         table,
         current: review({
           formatters: englishReviewFormatters,
@@ -619,7 +636,7 @@ describe("a cost, the dimensions and the vendors in the review", () => {
           storedItems: []
         })
       })),
-      ({ table, current }) => {
+      Effect.map(({ table, current }) => {
         const found = A.findFirst(
           regionColumns(current.mapping, current.unusedColumns, table),
           (column) => column.id === "unitCost"
@@ -628,7 +645,7 @@ describe("a cost, the dimensions and the vendors in the review", () => {
         const cost = found.value
         expect(cost.unit).toEqual(O.none())
         expect(cost.display("31.4")).toBe("$31.40")
-      }
+      })
     )
   )
 

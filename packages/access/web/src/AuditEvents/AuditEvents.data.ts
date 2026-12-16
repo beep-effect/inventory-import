@@ -15,7 +15,11 @@ import type { ListColumn } from "@inventory/ui/ListTable.component"
 
 import { AuditEventsTableDetailCell, AuditEventsTableWhenCell } from "./AuditEventsTable.component.tsx"
 
-/** The columns of the audit trail's list: what was done, who did it, the sentence, and when. */
+/**
+ * The columns of the audit trail's list: what was done, who did it, the sentence, and when.
+ *
+ * @category constants
+ */
 export const auditEventColumns: ReadonlyArray<ListColumn<AuditTrail[number]>> = [
   {
     title: O.none(),
@@ -32,7 +36,12 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditTrail[number]>> = 
     id: "who",
     label: "Who",
     width: O.some(200),
-    value: O.some((event) => event.actorName),
+    value: O.some((event) =>
+      O.match(event.operator, {
+        onNone: () => event.actorName,
+        onSome: (operator) => `${event.actorName} (signed in by ${operator})`
+      })
+    ),
     facet: true
   },
   // A confirm or take-back that failed on our side carries its reference, under its detail, for the person to quote;
@@ -64,5 +73,9 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditTrail[number]>> = 
   }
 ]
 
-/** What the audit trail's list is called, for its table and for the placeholder shown while it loads. */
+/**
+ * What the audit trail's list is called, for its table and for the placeholder shown while it loads.
+ *
+ * @category constants
+ */
 export const auditEventsCaption = "Uploads and imports"

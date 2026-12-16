@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:792886df8325e4dfc5f0eba4179c72a15c0ae56eb87680b3746208fde46b8a6d",
+  "review_key": "similar-code:review:v1:62cc4956cc00c1138b16e52082c24f87ba2beeb8f09c5abd91843106cec338ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

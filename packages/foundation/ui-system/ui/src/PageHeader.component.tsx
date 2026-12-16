@@ -12,49 +12,76 @@ import { useAtomValue } from "@effect/atom-react"
 import type * as React from "react"
 
 import { isNarrow } from "./ContentWidth.atoms.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { Skeleton } from "./components/skeleton.tsx"
 
-/** The parts of the page header. */
+/**
+ * The parts of the page header.
+ *
+ * @category models
+ */
 export type PageHeaderProps = { readonly children: React.ReactNode }
 
 /**
  * The top of a screen: its content (the job as the `h1`, one grey line of facts under it) and the actions at the
  * right. The content asks for 15rem before the actions may sit beside it: on a phone the actions go under it instead
  * of cutting the title short.
+ *
+ * @category constructors
  */
 export function PageHeader(props: PageHeaderProps) {
   return (
-    <div data-slot="page-header" className="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9">
+    <div data-slot="page-header" className={screenParts.PageHeader.className}>
       {props.children}
     </div>
   )
 }
 
-/** The title and the line under it. */
+/**
+ * The title and the line under it.
+ *
+ * @category models
+ */
 export type PageHeaderContentProps = { readonly children: React.ReactNode }
 
-/** The column that holds the title and its line, beside the actions while there is room. */
+/**
+ * The column that holds the title and its line, beside the actions while there is room.
+ *
+ * @category constructors
+ */
 export function PageHeaderContent(props: PageHeaderContentProps) {
   return (
-    <div data-slot="page-header-content" className="min-w-0 flex-1 basis-60">
+    <div data-slot="page-header-content" className={screenParts.PageHeaderContent.className}>
       {props.children}
     </div>
   )
 }
 
-/** The job the page does, in words. */
+/**
+ * The job the page does, in words.
+ *
+ * @category models
+ */
 export type PageHeaderTitleProps = { readonly children: React.ReactNode }
 
-/** The page's `h1`: the job ("Review records"), never the file name. */
+/**
+ * The page's `h1`: the job ("Review records"), never the file name.
+ *
+ * @category constructors
+ */
 export function PageHeaderTitle(props: PageHeaderTitleProps) {
   return (
-    <h1 data-slot="page-header-title" className="truncate text-xl font-semibold tracking-tight">
+    <h1 data-slot="page-header-title" className={screenParts.PageHeaderTitle.className}>
       {props.children}
     </h1>
   )
 }
 
-/** The facts the line states, or `loading` while they are on their way. */
+/**
+ * The facts the line states, or `loading` while they are on their way.
+ *
+ * @category models
+ */
 export type PageHeaderLineProps = { readonly children?: React.ReactNode; readonly loading?: boolean }
 
 /**
@@ -62,12 +89,14 @@ export type PageHeaderLineProps = { readonly children?: React.ReactNode; readonl
  * line holds its place, so the table under it does not move when the facts arrive. Where the page has a phone's room
  * (`isNarrow`) the line wraps, so who, when and what was fixed are all read; with more room it stays one line, cut
  * short at the edge.
+ *
+ * @category constructors
  */
 export function PageHeaderLine({ children, loading = false }: PageHeaderLineProps) {
   const narrow = useAtomValue(isNarrow)
   if (loading) {
     return (
-      <div data-slot="page-header-line" className="mt-0.5 flex h-5 items-center">
+      <div data-slot="page-header-line" className={screenParts.PageHeaderLine.className}>
         <Skeleton className="h-3.5 w-24" />
       </div>
     )
@@ -83,19 +112,31 @@ export function PageHeaderLine({ children, loading = false }: PageHeaderLineProp
   )
 }
 
-/** The page's buttons, the one filled button last. */
+/**
+ * The page's buttons, the one filled button last.
+ *
+ * @category models
+ */
 export type PageHeaderActionsProps = { readonly children: React.ReactNode }
 
-/** The actions at the right of the title, or under it on a phone. */
+/**
+ * The actions at the right of the title, or under it on a phone.
+ *
+ * @category constructors
+ */
 export function PageHeaderActions(props: PageHeaderActionsProps) {
   return (
-    <div data-slot="page-header-actions" className="flex flex-wrap items-center gap-2">
+    <div data-slot="page-header-actions" className={screenParts.PageHeaderActions.className}>
       {props.children}
     </div>
   )
 }
 
-/** What the page already knows while its code is on its way: the title, whether it has a line, whether an action. */
+/**
+ * What the page already knows while its code is on its way: the title, whether it has a line, whether an action.
+ *
+ * @category models
+ */
 export type PageHeaderSkeletonProps = {
   readonly title?: string
   readonly line?: boolean
@@ -105,13 +146,15 @@ export type PageHeaderSkeletonProps = {
 /**
  * A page's top while the page's code is on its way, drawn with the header's own parts: its title (a bar when even
  * that depends on data), the grey line while it loads and the place of an action.
+ *
+ * @category constructors
  */
 export function PageHeaderSkeleton(props: PageHeaderSkeletonProps) {
   return (
     <PageHeader>
       <PageHeaderContent>
         {props.title === undefined ? (
-          <div className="flex h-7 items-center">
+          <div className={screenParts.PageHeaderSkeleton.className}>
             <Skeleton className="h-5 w-56" />
           </div>
         ) : (

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9fd9fd8b9fe2083fe87b6883d91bdb496356ce8ff5ab265e5626e017bbdaee72",
+  "review_key": "similar-code:review:v1:1b6f4a957177a5f194faff70431fe53b222726c9c7d7df2444d302adafe75206",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

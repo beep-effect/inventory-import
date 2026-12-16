@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:017ae1d910833646da2f8d6efc6ae4879567393a946098e39206ce583b18c175",
+  "review_key": "similar-code:review:v1:bf5dbb963ad7042e886685762d340b22ceaab015d818454d72824f0bd04ffd8f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Production npm importer builder (importerOf) versus test-only specifier reclassification helper (canonicalImporter)."
+}

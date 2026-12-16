@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:25c977b05d2e3e5bd20f52b774b54660fdf71ebec236032c476a2955265c9812",
+  "review_key": "similar-code:review:v1:30aae6143917c51fb4d4f7c57d192916488f0bb721680c7d4fc473c78ce7f2eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "staticFunction reads a class's static member; memberFunction reads an object or class member that is not an accessor. Different member kinds."
+}

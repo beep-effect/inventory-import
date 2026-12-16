@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b3513ddc19b0523c704e55b260ffd67b2b191a1301a170030c203eb5800b2183",
+  "review_key": "similar-code:review:v1:b6f74e89edf70b71ece7f33eded6b8757fe8bc62cb884d2a7481b26bc39eb91c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "wink's failureReason reads the reason of a failure but treats an engine error as none; m365's reasonOf reads every M365Error's reason through the test's failureOf. Different error unions and rules."
+}

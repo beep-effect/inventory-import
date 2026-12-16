@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af7e5236078d6c5e8ba57be1d5431796ed54b2525194c22c7863150571b86ecf",
+  "review_key": "similar-code:review:v1:29bf5ff56bdbfd53e0678b718cec759cf85476a2fa51dd72c25dac73e25befc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuGroup (dropdown-menu.tsx) renders `dropdown-menu-group` as <DropdownMenuPrimitive.Group>; ContextMenuGroup (context-menu.tsx) renders `context-menu-group` as <ContextMenuPrimitive.Group>. The same Group wrapper over two different primitives (DropdownMenuPrimitive.Group, ContextMenuPrimitive.Group), kept as shadcn ships them."
+}

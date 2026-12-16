@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28fbb2a37d99ac6b7af2b125dce99e4f6aa29c55d8d9293abd6b533389ea256f",
+  "review_key": "similar-code:review:v1:78ca96427b9cb649642bceeedb3610f0843fb6a1b4fafb45d0be59629d074267",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StepperNext selects the next step value through the stepper's controller and is disabled at the end; TourNext moves the tour on by index and reads Finish on the last step. Different scopes and step models."
+}

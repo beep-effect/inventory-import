@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e323546c848bcc5fc0439f5bc07eed01f958fbb0275f9db491e4f9147aa4323f",
+  "review_key": "similar-code:review:v1:eeb726ab8e2c3251dcbfee4bcb7682fab2610e1b74cd16a841e47fd421b2892b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode boundNames collects every top-level bound name, while eventPropsCode declaredTypesOf returns only type alias and interface declarations with their nodes."
+}

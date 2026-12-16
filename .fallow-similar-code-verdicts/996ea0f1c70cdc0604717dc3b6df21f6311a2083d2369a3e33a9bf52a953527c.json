@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:996ea0f1c70cdc0604717dc3b6df21f6311a2083d2369a3e33a9bf52a953527c",
+  "review_key": "similar-code:review:v1:455f21cadbfe69db22106e1b72821286226eaaf0133b628f9effe7f919b66efa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before; UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -4,8 +4,9 @@
  * change and the member of the act that last shaped it; the parts the import's matches took back; the columns at each
  * matching and the choices a person made, read back from them; what its review is compared against (the stored items
  * under the file's keys, the rows an earlier confirm created, the stored suggestions); what `review` makes of all of
- * it (the mapping, the columns no field reads, the progress); and the place, the last change all of it includes. It
- * is one answer, not paged:
+ * it (the mapping, the columns no field reads, the progress); the press, what a Confirm pressed on this answer names
+ * (the last change it includes and the digest of what every row becomes); and the place, the last change all of it
+ * includes. It is one answer, not paged:
  * the screen reads the rows once, with their place (whether a file of 50,000 decided rows fits one answer is measured
  * on a stage, and the fallback is a paged query with the place on its first page).
  *
@@ -16,6 +17,11 @@
  * decision" is the number every other screen works out from the same rows. It never judges a row of its own. The
  * table's rows are not in the answer: `GET /imports/:id/table` stays HTTP (decision 31). A query has no total, so the
  * count is `review`'s.
+ *
+ * The press's digest is made from that same review's rows by the functions the confirm's plan is made with
+ * (`confirmPicture`, `digestOf`), over the stored items as `DraftStore.stored` gives them with their ids and
+ * revisions. A confirm that names it is refused only when the import, or a stored item a row is compared with, changed
+ * after this answer was read.
  *
  * Who may read it: every member of the import's organization, whatever their role, while the organization's record
  * still holds them, as `ImportStatus` lets them. A query's handler does its own check: it reads the import's
@@ -31,10 +37,12 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -44,11 +52,12 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { CurrentActor } from "../Actor/Actor.context.ts"
+import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
+import { confirmPicture, digestOf } from "../Confirm/ConfirmDigest.rules.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
-import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
@@ -96,7 +105,9 @@ export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: u
       description: "How far the review is: rows that needed the person at first, and now"
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 export declare namespace ReviewProgress {
   /**
    * The `ReviewProgress` shape as it is encoded.
@@ -122,11 +133,14 @@ export declare namespace ReviewProgress {
  *
  * One import's review as it is stored, up to its place: every row that holds a decision, the parts its matches took
  * back, the columns at each matching and the choices read from them, what its review is compared against, what
- * `review` makes of it, and the place.
+ * `review` makes of it, the press a confirm of it names, and the place.
  *
  * **Gotchas**
  *
- * `place`, `columnsAt` and `progress` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct. An
+ * `press.seen` is `place.change`, said again as what a press sends. `press.shown` is as old as this answer: a screen
+ * that changes the answer it holds without asking again (stored suggestions laid on it) keeps the digest it was given.
+ *
+ * `place`, `press`, `columnsAt` and `progress` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct. An
  * act on a group is two events that may arrive in either order, and the rows a group names are written when its rows
  * arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it is on its way.
  *
@@ -135,6 +149,7 @@ export declare namespace ReviewProgress {
 export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly brand: unique symbol }>()(
   S.Struct({
     place: DraftPlace,
+    press: PressPicture,
     decisions: S.Array(DecisionRow).pipe(
       S.annotateKey({ description: "Every row that holds a decision, as it reads through the groups in force" })
     ),
@@ -200,20 +215,19 @@ export declare namespace ImportReviewRead {
    */
   export interface Encoded {
     readonly place: DraftPlace.Encoded
+    readonly press: PressPicture.Encoded
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
-    readonly own: Readonly<
-      Record<
-        string,
-        {
-          readonly change: Change.Encoded
-          readonly madeOn: number
-          readonly by: string
-          readonly decision: RowDecision.Encoded
-        }
-      >
+    readonly own: R.ReadonlyRecord<
+      string,
+      {
+        readonly change: Change.Encoded
+        readonly madeOn: number
+        readonly by: string
+        readonly decision: RowDecision.Encoded
+      }
     >
-    readonly namesByChange: Readonly<Record<string, string>>
-    readonly undone: Readonly<Record<string, Change.Encoded>>
+    readonly namesByChange: R.ReadonlyRecord<string, string>
+    readonly undone: R.ReadonlyRecord<string, Change.Encoded>
     readonly lastGroup: Change.Encoded
     readonly opening: number
     readonly groups: ReadonlyArray<{
@@ -237,7 +251,7 @@ export declare namespace ImportReviewRead {
 }
 
 /**
- * One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes, with its own row decisions and the groups in force
+ * One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, the last change it includes with the digest of what a confirm would do, and its own row decisions and the groups in force
  *
  * **Details**
  *
@@ -264,7 +278,7 @@ export class ImportReview extends Domain.Query(
   },
   $I.named("ImportReview", {
     description:
-      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes, with its own row decisions and the groups in force"
+      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, the last change it includes with the digest of what a confirm would do, and its own row decisions and the groups in force"
   })
 ) {}
 
@@ -284,9 +298,7 @@ export const ImportReviewLive = ImportReview.toLayer(
     return Effect.fn("ImportReview.read")(function* ({
       importId
     }): Effect.fn.Return<ImportReviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
-      const actor = yield* CurrentActor
-      const life = yield* imports.get(Import.ref(importId))
-      if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
+      yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       const written = yield* store.read(importId)
       const facts = yield* store.facts(importId)
       // Before DraftRows writes the draft, read the upload named by the committed event.
@@ -298,15 +310,15 @@ export const ImportReviewLive = ImportReview.toLayer(
         > {
           const page = yield* status.list(Import.ref(importId), { take: 1 })
           const first = A.head(page.entries)
-          if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere
+          if (O.isNone(first) || !ImportStaged.Event.is(first.value.event)) return yield* notThere
           return O.some(first.value.event)
         })
       })
       const compared = yield* store.compared({ importId, staging: staged })
       // `staged` is read exactly when nothing is written of the start, so the start or the staging names the file.
-      const named = O.orElse(
-        O.map(written.start, (start) => start.fileName),
-        () => O.map(staged, (event) => event.fileName)
+      const named = written.start.pipe(
+        O.map((start) => start.fileName),
+        O.orElse(() => O.map(staged, (event) => event.fileName))
       )
       if (O.isNone(named)) return yield* notThere
       const fileName = named.value
@@ -315,8 +327,12 @@ export const ImportReviewLive = ImportReview.toLayer(
         onNone: () => needsAtStartOf(compared.table)
       })
       const { current, columnsAt, choices } = reviewDraft({ written, facts, compared })
+      // What a confirm would do now, as its plan reads it: the same rows, against the stored items whole.
+      const storedItems = yield* store.stored(importId)
+      const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems }))
       return ImportReviewRead.make({
         place: written.place,
+        press: PressPicture.make({ seen: written.place.change, shown }),
         decisions: written.decisions,
         ...reviewFoldAt(facts, written.place.change),
         takenBack: written.takenBack,

@@ -6,6 +6,8 @@
  * outside one, `Result.try` or `Option.liftThrowable`; for a `finally`, `Effect.ensuring` or
  * `Effect.acquireUseRelease`.
  *
+ * **Details**
+ *
  * What is refused: every `try` statement, with a `catch`, a `finally` or both, nested or not, in a function, a method
  * or an arrow, in every code file git would commit (TypeScript and JavaScript, sources, tests, scripts and the
  * vendored kit alike), and in the code examples of doc comments (an `@example`, or a fenced block of code): an example
@@ -17,13 +19,11 @@
  * `no-restricted-syntax`, a rule named `no-try…`, or no rule at all), as the deprecated-API law refuses one for its
  * rule.
  *
- * Three paths are not read, each by name and each a named exception (`tryLeftOut`): `.agents/`, the agent skills, as
- * for the deprecated-API law; `scratchpad/`, where an idea is tried under the type-checker only and this law applies
- * when its code graduates into a package; and `apps/inventory/public/theme-init.js`,
+ * Two paths are excluded: the agent skills and the app's public `theme-init.js`,
  * which "runs before the app loads and cannot import Effect without loading the library before first paint".
  *
  * A file nested too deep (brackets, chained operators, or statements nested without braces), one too large, or one
- * the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in words
+ * the parser reads with errors (`budget.ts`) is refused as a whole, once, at the line being read, in words
  * that say which: never handed to a parser that would die on it, never passed in silence. "Every file git would commit"
  * is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -33,8 +33,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
-import { scratchpadFolder } from "../../Repo.schema.ts"
-import type { Line } from "../../Report.schema.ts"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
@@ -44,16 +44,13 @@ import { TryForm, formField, readTry } from "./internal/tryCode.ts"
 /**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. `.agents/` holds
  * the agent skills, copied as they were published and run by no part of the app or its checks, left out as for the
- * deprecated-API law. The scratchpad is where an experiment is tried, and this law applies to it when it graduates
- * into a package. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
- * before first paint" (explorations/ideal-architecture/DECISIONS.md, 2026-11-22): the one file allowed a `try`.
+ * deprecated-API law. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
+ * before first paint": the one file allowed a `try`.
  * Anything else git would commit is read, a new folder included.
+ *
+ * @category constants
  */
-export const tryLeftOut: ReadonlyArray<string> = [
-  ".agents/",
-  `${scratchpadFolder}/`,
-  "apps/inventory/public/theme-init.js"
-]
+export const tryLeftOut: ReadonlyArray<string> = [".agents/", "apps/inventory/public/theme-init.js"]
 
 /** The paths not read, as the output names them each time. */
 const notRead = notReadOf(tryLeftOut)
@@ -62,9 +59,13 @@ const notRead = notReadOf(tryLeftOut)
 const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-try[\w-]*)$/)
 
 /**
+ * No `try` statement is written, or a refusal and each place one is, or why that could not be told
+ *
+ * **Details**
+ *
  * What `laws try` finds: nothing, or a refusal and each `try` statement; and what keeps it from being sure.
  *
- * @category schemas
+ * @category models
  */
 export const TryFinding = S.TaggedUnion({
   ...statementFindings,
@@ -78,39 +79,114 @@ export const TryFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TryFinding", {
     description: "No `try` statement is written, or a refusal and each place one is, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    trySentence: schema.match({
+      Clean: () => out(`try:check OK  no try statement is written (${notRead})`),
+      Refused: () => err(`try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ form, inExample, place }) =>
+        err(
+          inExample
+            ? `${place}  a try statement ${TryForm.formWords(form)} in a doc comment's example: show ${insteadOf(form)}`
+            : `${place}  a try statement ${TryForm.formWords(form)}: write ${insteadOf(form)}`
+        ),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns a rule against try off (${directive}): no comment does. Remove it`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `TryFinding`.
- *
- * @category models
- */
 export type TryFinding = typeof TryFinding.Type
 
-/** The encoded value of `TryFinding`, written out, and each of its cases. */
 export declare namespace TryFinding {
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TryFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TryFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<TryFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `TryFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<TryFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TryFinding` in its serialized form, with `place`, `form`, `inExample`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
@@ -118,22 +194,57 @@ export declare namespace TryFinding {
       readonly inExample: boolean
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<TryFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `TryFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<TryFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `TryFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `TryFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -154,36 +265,10 @@ const insteadOf: (form: TryForm) => string = TryForm.match({
   Both: () => `${forCatch}; ${forFinally}`
 })
 
-const formWords: (form: TryForm) => string = TryForm.match({
-  Catch: () => "with a catch",
-  Finally: () => "with a finally",
-  Both: () => "with a catch and a finally"
-})
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const trySentence: (finding: TryFinding) => Line = TryFinding.match({
-  Clean: () => out(`try:check OK  no try statement is written (${notRead})`),
-  Refused: () => err(`try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ form, inExample, place }) =>
-    err(
-      inExample
-        ? `${place}  a try statement ${formWords(form)} in a doc comment's example: show ${insteadOf(form)}`
-        : `${place}  a try statement ${formWords(form)}: write ${insteadOf(form)}`
-    ),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns a rule against try off (${directive}): no comment does. Remove it`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
-
 /**
  * Reads every code file git would commit, from the repository's root, but what `tryLeftOut` names.
  *
- * @category rules
+ * @category programs
  */
 export const tryStatements = statementLawOf<TryFinding, TryForm>({
   name: "Try.tryStatements",

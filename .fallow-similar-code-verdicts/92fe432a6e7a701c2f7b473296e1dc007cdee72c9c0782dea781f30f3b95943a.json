@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92fe432a6e7a701c2f7b473296e1dc007cdee72c9c0782dea781f30f3b95943a",
+  "review_key": "similar-code:review:v1:d547981e3619c2c920ba4e582c1cc62dcce3986ae072d480d8bbdb405996b742",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loopLawsCode callOf returns any call's unwrapped callee and arguments, while refCallbacksCode elementCallback finds the callback and list of an iterator member call such as map or forEach."
+}

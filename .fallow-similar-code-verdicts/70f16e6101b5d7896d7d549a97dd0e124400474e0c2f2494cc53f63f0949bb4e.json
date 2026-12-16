@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70f16e6101b5d7896d7d549a97dd0e124400474e0c2f2494cc53f63f0949bb4e",
+  "review_key": "similar-code:review:v1:06a99400fed184da993b6f3d61a4f77392564924c1295d2a6a1e038d7f9c36f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "localeCode offsetsIn applies a reader to each node picked by nodesIn and keeps the found offsets, while nativeCollections dispatches each node to a reader keyed by node type from its own table."
+}

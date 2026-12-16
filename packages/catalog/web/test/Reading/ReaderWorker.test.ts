@@ -142,8 +142,8 @@ describe("the reader worker", () => {
       expect(said).toHaveLength(3)
       // Its progress reaches the page too, posted by the same worker before the head.
       expect(ReadMessage.$is("Progress")(scope.posted[0])).toBe(true)
-      const head = yield* S.decodeEffect(StagedHead)(headMessage.head)
-      const rows = yield* S.decodeEffect(StagedRows)(chunkMessage.rows)
+      const head = yield* StagedHead.decodeEffect(headMessage.head)
+      const rows = yield* StagedRows.decodeEffect(chunkMessage.rows)
       expect(head.fileName).toBe("items.csv")
       expect(A.map(head.columns, (column) => column.label)).toEqual(["SKU", "Item"])
       expect(headMessage.chunkSizes).toEqual([1])
@@ -212,7 +212,7 @@ describe("the reader worker", () => {
       expect(ReadMessage.$is("Chunk")(chunkMessage)).toBe(true)
       expect(ReadMessage.$is("Done")(done)).toBe(true)
 
-      const head = yield* S.decodeEffect(StagedHead)(headMessage.head)
+      const head = yield* StagedHead.decodeEffect(headMessage.head)
       expect(A.map(head.columns, (column) => column.label)).toEqual(["SKU", heading, `${heading} (column C)`])
       const duplicate = A.findFirst(head.notes, (note) => note.kind === "DuplicateHeader")
       assertSome(
@@ -242,8 +242,8 @@ describe("the reader worker", () => {
           failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
       })
       const said = yield* readIn({ csv: "Built", file: gone })
-      const moved = yield* S.decodeEffect(FileMoved)(onlyOne({ said, tag: "Moved" }).error)
-      assertTrue(S.is(FileMoved)(moved))
+      const moved = yield* FileMoved.decodeEffect(onlyOne({ said, tag: "Moved" }).error)
+      assertTrue(FileMoved.is(moved))
     })
   )
 
@@ -251,8 +251,8 @@ describe("the reader worker", () => {
     "says a chunk of its code that did not load as a newer version, never a crash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
       const said = yield* readIn({ csv: "Missing", file: csvFile() })
-      const outdated = yield* S.decodeEffect(ChunkNotLoaded)(onlyOne({ said, tag: "Outdated" }).error)
-      assertTrue(S.is(ChunkNotLoaded)(outdated))
+      const outdated = yield* ChunkNotLoaded.decodeEffect(onlyOne({ said, tag: "Outdated" }).error)
+      assertTrue(ChunkNotLoaded.is(outdated))
     })
   )
 
@@ -261,7 +261,7 @@ describe("the reader worker", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
       const said = yield* readIn({ csv: "Broken", file: csvFile() })
       const crashed = onlyOne({ said, tag: "Crashed" })
-      const crash = yield* S.decodeEffect(ReaderCause)(crashed.cause)
+      const crash = yield* ReaderCause.decodeEffect(crashed.cause)
       const pretty = Cause.pretty(crash)
       expect(Cause.hasDies(crash)).toBe(true)
       expect(pretty).toContain("The reader broke on a cell")

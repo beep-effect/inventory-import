@@ -6,14 +6,17 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { SubscriptionPlan, subscriptionSession } from "@beep/agent-record-model/AgentRouting"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { docGotchas } from "../src/commands/Docs/DocBlock.rules.ts"
@@ -88,7 +91,7 @@ describe("documentation loop findings", () => {
   it.effect(
     "refuses instructions outside the proposed excerpt",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const unrelated = { ...finding, suggestion: "Remove the whole Gotchas section." }
+      const unrelated = Struct.assign(finding, { suggestion: "Remove the whole Gotchas section." })
       const result = yield* Effect.result(validateDocFindings({ targets: [block], payload: { findings: [unrelated] } }))
       assertFailure(
         Result.mapError(result, (error) =>
@@ -102,9 +105,9 @@ describe("documentation loop findings", () => {
   it.effect(
     "refuses marked hazards, Gotchas, and proposals spanning a warning",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const warning = { ...finding, evidence: "A fractional quantity in Each is refused." }
-      const removeBlock = { ...finding, evidence: block.text }
-      const removeHazard = { ...finding, targetId: hazard.id, evidence: hazard.text }
+      const warning = Struct.assign(finding, { evidence: "A fractional quantity in Each is refused." })
+      const removeBlock = Struct.assign(finding, { evidence: block.text })
+      const removeHazard = Struct.assign(finding, { targetId: hazard.id, evidence: hazard.text })
       const results = yield* Effect.forEach(
         [warning, removeBlock, removeHazard],
         (proposal) =>
@@ -166,10 +169,10 @@ describe("documentation loop findings", () => {
   it.effect(
     "refuses invented, missing, repeated, and overlapping evidence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const unknown = { ...finding, targetId: "invented" }
-      const missing = { ...finding, evidence: "changed without rounding" }
-      const overlapping = { ...finding, id: "overlap", evidence: "Rounds the quantity" }
-      const repeated = { ...finding, id: "repeated", evidence: "quantity" }
+      const unknown = Struct.assign(finding, { targetId: "invented" })
+      const missing = Struct.assign(finding, { evidence: "changed without rounding" })
+      const overlapping = Struct.assign(finding, { id: "overlap", evidence: "Rounds the quantity" })
+      const repeated = Struct.assign(finding, { id: "repeated", evidence: "quantity" })
       const results = yield* Effect.forEach(
         [[unknown], [missing], [finding, finding], [finding, overlapping], [repeated]],
         (findings) => Effect.result(validateDocFindings({ targets: [block], payload: { findings } })),
@@ -254,4 +257,44 @@ layer(NodeServices.layer)("documentation review providers", (it) => {
       Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" }))
     )
   )
+})
+
+describe("documentation isolation", () => {
+  it.effect(
+    "accepts first-party OAuth only on a named tool-free subscription and still requires isolation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
+      const auth = '{"loggedIn":true,"authMethod":"oauth_token","apiProvider":"firstParty"}'
+      const help =
+        "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --json-schema --output-format --system-prompt"
+      const input = { auth, help, files: false }
+      const refused = Result.fail("A Claude Code subscription sign-in is required.")
+      expect(SubscriptionPlan.is("../claude")).toBe(false)
+      expect(subscriptionSession(input)).toEqual(refused)
+      expect(subscriptionSession({ ...input, plan: "Active" })).toEqual(refused)
+      expect(subscriptionSession({ ...input, plan: "Oip", files: true })).toEqual(refused)
+      expect(subscriptionSession({ ...input, plan: "Oip", auth: Str.replace("firstParty", "proxy")(auth) })).toEqual(
+        refused
+      )
+      expect(subscriptionSession({ ...input, plan: "Oip", auth: Str.replace("oauth_token", "apiKey")(auth) })).toEqual(
+        refused
+      )
+      expect(subscriptionSession({ ...input, plan: "Oip", help: "" })).toEqual(
+        Result.fail("The installed adapter lacks required isolation controls.")
+      )
+      const active = yield* Effect.fromResult(
+        subscriptionSession({ ...input, auth: Str.replace("oauth_token", "claude.ai")(auth) })
+      )
+      assertSuccess(subscriptionSession({ ...input, plan: "Oip" }), active)
+    })
+  )
+
+  it("refuses missing controls and API authentication before preparing a prompt", () => {
+    const auth = '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}'
+    expect(subscriptionSession({ auth, help: "--tools", files: false })).toEqual(
+      Result.fail("The installed adapter lacks required isolation controls.")
+    )
+    expect(subscriptionSession({ auth: Str.replace("claude.ai", "apiKey")(auth), help: "", files: false })).toEqual(
+      Result.fail("A Claude Code subscription sign-in is required.")
+    )
+  })
 })

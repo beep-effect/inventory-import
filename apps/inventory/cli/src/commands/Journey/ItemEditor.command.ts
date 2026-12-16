@@ -77,9 +77,7 @@ const play = Effect.fnUntraced(function* ({
   yield* step(() => dialog.waitFor({ state: "hidden" }))
 
   const request = yield* Deferred.await(pending)
-  const problem = yield* S.encodeEffect(HttpApiError.BadRequestProblem)(refused).pipe(
-    Effect.mapError((thrown) => StepThrew.make({ thrown }))
-  )
+  const problem = yield* S.encodeEffect(HttpApiError.BadRequestProblem)(refused).pipe(StepThrew.mapError())
   yield* step(() => request.fulfill({ status: 400, contentType: "application/problem+json", json: problem }))
   yield* step(() => edit.waitFor())
   const refusal = page.getByRole("listitem").filter({ hasText: `${name} was not saved.` })

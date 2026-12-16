@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e58b13c85ba981fd7d39cb1daf3ac256d4b75200d8419dbe7579830e2a3e55e4",
+  "review_key": "similar-code:review:v1:9952be63f919ee184cc1115997dbcee65c0100c33a1078e6908e53c2e0f88f57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the old topGroup; Catalog.rules AGroupBelongsToItsImportsOrganization checks a group shares its import's organization."
+}

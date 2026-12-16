@@ -1,10 +1,12 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { Str, Struct } from "@beep/utils";
 import { assert, describe, expect, expectTypeOf } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import * as A from "effect/Array";
+import * as Formatter from "effect/Formatter";
 import { identity, pipe } from "effect/Function";
+import * as Num from "effect/Number";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
@@ -120,7 +122,7 @@ describe("@beep/utils Struct.mapPath", () => {
 
   it("forwards runtime undefined the same way as dotGet", () => {
     const runtimeMismatch = { profile: {} } as unknown as { profile: { name: string } };
-    const fallback = (value: unknown) => (value === undefined ? "anonymous" : String(value));
+    const fallback = (value: unknown) => (value === undefined ? "anonymous" : P.isString(value) ? value : Formatter.format(value));
 
     expect(Struct.mapPath(runtimeMismatch, fallback, { path: "profile.name" })).toBe("anonymous");
   });
@@ -133,10 +135,7 @@ describe("@beep/utils Struct.mapPathLazy", () => {
     const dataFirst = Struct.mapPathLazy(source, (value: unknown) => Str.toUpperCase(String(value)), {
       path: "profile.name",
     });
-    const dataLast = pipe(
-      source,
-      Struct.mapPathLazy((value: number) => value + 1, { path: "count" })
-    );
+    const dataLast = pipe(source, Struct.mapPathLazy(Num.increment, { path: "count" }));
 
     expect(dataFirst()).toBe("BEEP");
     expect(dataLast()).toBe(2);

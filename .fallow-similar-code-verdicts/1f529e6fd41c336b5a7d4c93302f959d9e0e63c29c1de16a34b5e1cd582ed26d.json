@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f529e6fd41c336b5a7d4c93302f959d9e0e63c29c1de16a34b5e1cd582ed26d",
+  "review_key": "similar-code:review:v1:9ee824695ea7d8035d91d1107a4bff95a5d87ed95bcf509f7feea03608849b1b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "skipWhile is a generic predicate-advancing loop; closingQuoteRefusingLineBreaks specifically distinguishes a closing double quote (returning its index) from a line break or EOF (returning REFUSED_INDEX)."
+}

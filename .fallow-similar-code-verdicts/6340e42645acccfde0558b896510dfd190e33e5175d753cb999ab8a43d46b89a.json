@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6340e42645acccfde0558b896510dfd190e33e5175d753cb999ab8a43d46b89a",
+  "review_key": "similar-code:review:v1:8488241bd7cb993a82eeecdabe9034b804bd85d3bb48243e3639232ce871159d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Source verification registers a source-text snapshot; anchor verification registers a copied anchor and source in a separate WeakMap under a different proof class."
+}

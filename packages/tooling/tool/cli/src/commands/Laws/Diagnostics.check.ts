@@ -1,21 +1,13 @@
 /**
- * No Effect diagnostic suppression comment is written.
- * Such a comment turns one of the Effect language service's rules off for a file or a line, so what
- * the type-check says of that code is no longer what it says of every other: the code is changed until the rule
- * holds. A layer is built at the entry point (`Layer.build`, then `Effect.provideContext`, or
- * `Effect.provideServiceEffect`), a file is read through the `FileSystem` service, a request through `HttpClient`.
+ * Finds Effect diagnostic suppression directives in code that Git would commit. The scan includes string
+ * literals because the language service recognizes directive text there too. Fixtures that need a directive
+ * assemble it from separate strings.
  *
- * What is refused: the diagnostic directive, optionally with its next-line suffix, followed by a rule and a setting
- * (`strictEffectProvide:off`), in every code file git would commit. The text is matched, not parsed, because the
- * checker reads the directive in a string too: a test that needs one puts it together (`ScratchTemplates.data.ts`,
- * `diagnosticDirective`), so its file holds none.
+ * **Details**
  *
- * Not read, each by name: `.agents/`, `vendor/` and `docs/`, as the rule has it; and `scratchpad/`, whose own
- * check (`scratch:check`) refuses every directive.
- * `ledgers/diagnostics.json` names the files that hold one today, each with how many, which only falls, held against
- * the files there are and against main (`internal/ledger.ts`).
- * A listed file with none left is refused
- * until its line is taken off, and `test/Diagnostics.test.ts` holds the list at its length.
+ * The law excludes agent configuration, vendored files and documentation; scratchpad code is read like any other.
+ * For the remaining files, the ledger records the exact count per file and permits only
+ * decreases against main. Remove the entry when a file 19s last suppression is gone.
  *
  * @packageDocumentation
  */
@@ -27,19 +19,30 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
-import { readLedgerScope } from "./internal/listed.ts"
+import {
+  grewFindingFields,
+  ledgerFindingLines,
+  ledgerSaidCase,
+  placeAtCase,
+  readLedgerScope,
+  unlistedCase
+} from "./internal/listed.ts"
 
-/** What is not read, each from the root, a folder with its closing slash. */
-export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
+/**
+ * What is not read, each from the root, a folder with its closing slash.
+ *
+ * @category constants
+ */
+export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/"]
 
 const isLeftOut = (file: string): boolean => A.some(diagnosticsLeftOut, (path) => Str.startsWith(path)(file))
 
@@ -52,17 +55,33 @@ const directive = new RegExp(
 /**
  * The lines of `text` that hold a directive, from 1.
  *
- * @example directiveLines("const a = 1\n") // []: a directive is not written out here, since the checker would read it
+ * **Example** (Finding a diagnostic directive on its 1-based line)
+ *
+ * ```ts
+ * import { directiveLines } from "./Diagnostics.check.ts"
+ *
+ * directiveLines("const a = 1") // => []
+ * directiveLines("const a = 1\n// @effect-" + "diagnostics-next-line anyRule:off") // => [2]
+ * ```
+ *
+ * @category getters
  */
 export const directiveLines = (text: string): ReadonlyArray<number> => {
   const lineAt = linesOf(text)
   // One line for each directive, so two on one line count as two: the ledger counts places, not lines.
   return A.map(A.fromIterable(Str.matchAll(directive)(text)), (found) =>
-    lineAt(O.getOrElse(O.fromUndefinedOr(found.index), () => 0))
+    O.fromUndefinedOr(found.index).pipe(
+      O.getOrElse(() => 0),
+      lineAt
+    )
   )
 }
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const diagnosticsLedger = ledgerShard("diagnostics")
 
 /** The paths not read, as the output names them each time. */
@@ -75,7 +94,7 @@ const notRead = `${A.join(diagnosticsLeftOut, ", ")} are not read; the files in 
  *
  * A finding can also report a file that still has a ledger entry after its last directive was removed.
  *
- * @category schemas
+ * @category models
  */
 export const DiagnosticsFinding = S.TaggedUnion({
   Clean: {},
@@ -84,66 +103,144 @@ export const DiagnosticsFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether a directive is among what is refused, or only the ledger" })
     )
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of directives moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
-    ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Unlisted: unlistedCase(),
+  At: placeAtCase(),
+  Standing: grewFindingFields("A listed file whose number of directives moved"),
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("DiagnosticsFinding", {
     description: "Whether a diagnostic directive was found, and each place it appears."
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    diagnosticsSentence: schema.match({
+      Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
+      Refused: ({ directive }) =>
+        directive
+          ? err(
+              `diagnostics:check FAIL  an ${diagnosticDirective} directive turns a rule off. Change the code until it holds (${notRead}):`
+            )
+          : err(`diagnostics:check FAIL  its ledger does not hold (${notRead}):`),
+      Unlisted: ledgerFindingLines.Unlisted,
+      At: ({ place }) =>
+        err(`${place}  an ${diagnosticDirective} directive: remove it and write the code the rule asks for`),
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
+    })
+  }))
 )
 
-/**
- * The decoded value of `DiagnosticsFinding`.
- *
- * @category models
- */
 export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
 
-/** The encoded value of `DiagnosticsFinding`, written out, and each of its cases. */
 export declare namespace DiagnosticsFinding {
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DiagnosticsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `DiagnosticsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `directive`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DiagnosticsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `DiagnosticsFinding` in its serialized form, with `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly directive: boolean
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DiagnosticsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `DiagnosticsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<DiagnosticsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `DiagnosticsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<DiagnosticsFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `DiagnosticsFinding` in its serialized form, with `file`, `grew`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -151,13 +248,33 @@ export declare namespace DiagnosticsFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<DiagnosticsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `DiagnosticsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `DiagnosticsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -168,29 +285,9 @@ export declare namespace DiagnosticsFinding {
 }
 
 /**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = DiagnosticsFinding.match({
-  Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
-  Refused: ({ directive }) =>
-    directive
-      ? err(
-          `diagnostics:check FAIL  an ${diagnosticDirective} directive turns a rule off. Change the code until it holds (${notRead}):`
-        )
-      : err(`diagnostics:check FAIL  its ledger does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place }) =>
-    err(`${place}  an ${diagnosticDirective} directive: remove it and write the code the rule asks for`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said)
-})
-
-/**
  * Reads every code file git would commit, from the repository's root, but what `diagnosticsLeftOut` names.
  *
- * @category rules
+ * @category programs
  */
 export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Effect.fn.Return<
   ReadonlyArray<DiagnosticsFinding>,

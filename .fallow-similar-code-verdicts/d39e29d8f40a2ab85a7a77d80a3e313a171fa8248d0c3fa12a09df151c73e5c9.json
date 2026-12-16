@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d39e29d8f40a2ab85a7a77d80a3e313a171fa8248d0c3fa12a09df151c73e5c9",
+  "review_key": "similar-code:review:v1:07d873e8de654b5add4dd016f0b7e9984d33f11802453713699fe3a28b8f4c56",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectGroup (select.tsx) renders `select-group` as <SelectPrimitive.Group>; ContextMenuGroup (context-menu.tsx) renders `context-menu-group` as <ContextMenuPrimitive.Group>. The same Group wrapper over two different primitives (SelectPrimitive.Group, ContextMenuPrimitive.Group), kept as shadcn ships them."
+}

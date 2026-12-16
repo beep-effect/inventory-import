@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11f6782d4b8c19f1b3bfbdb924de0cd046bc9fb98ae082446ea911c1f292412c",
+  "review_key": "similar-code:review:v1:a95ff8f0278f2e941ea88d871a901c4988628000590952eef8a212bd8fd80bba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "outranking lists environment variable names to clear for setup sizes; setupRoles selects the Cloudflare account roles needed."
+}

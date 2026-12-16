@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:66ac5ade1cba4fcb5312ea623dd8256c6c76120d60cedd5f44d4d533d5a3c945",
+  "review_key": "similar-code:review:v1:2ca07a56670a25c202bd8ea762a21fdacd4aa1712afcc2f61a9f278ebc0d8e08",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "generatorsNotDual counts Effect.fn generators with two or more values; plainHelpersNotDual counts plain functions the two earlier lists did not. Separate rules of the dual law."
+}

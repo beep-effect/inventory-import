@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de19a06268bb5af8b424d0380b14d510994907f0f996548afdd9060118d4dfbc",
+  "review_key": "similar-code:review:v1:1bb8aa0e45a62ca69f82f5385faaa567adae4a10bb709e4d8d1b26425d43c539",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only parent-path helpers in separate modeling packages (jsonl memoryFileSystem versus sbom Sbom.coverage.test) kept local to each test suite."
+}

@@ -12,14 +12,17 @@
 
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
-import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
@@ -201,17 +204,28 @@ export const applyPatch: {
    */
   (before: O.Option<RowDecision>, patch: Patch): RowDecision
 } = dual(2, (before: O.Option<RowDecision>, patch: Patch): RowDecision => {
-  const d = O.match(before, { onNone: () => nothingDecided, onSome: identity })
+  const d = O.match(before, { onNone: () => RowDecision.empty, onSome: identity })
   return Patch.match(patch, {
     Accept: ({ column }) =>
-      decisionOf({ ...d, reverted: without(d.reverted, column), accepted: [...without(d.accepted, column), column] }),
-    Edit: ({ column, value }) => decisionOf({ ...d, edits: { ...d.edits, [column]: value } }),
-    LeaveOut: () => decisionOf({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
-    Keep: () => decisionOf({ ...d, place: RowPlace.cases.Kept.make({}) }),
-    PutBack: () => decisionOf({ ...d, place: putBack(d.place) }),
+      RowDecision.fromParts(
+        Struct.assign(d, {
+          reverted: without(d.reverted, column),
+          accepted: [...without(d.accepted, column), column]
+        })
+      ),
+    Edit: ({ column, value }) => RowDecision.fromParts(Struct.assign(d, { edits: R.set(d.edits, column, value) })),
+    LeaveOut: () =>
+      RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) })),
+    Keep: () => RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.Kept.make({}) })),
+    PutBack: () => RowDecision.fromParts(Struct.assign(d, { place: putBack(d.place) })),
     Revert: ({ column }) =>
-      decisionOf({ ...d, reverted: [...without(d.reverted, column), column], accepted: without(d.accepted, column) }),
-    Stored: ({ choice }) => decisionOf({ ...d, stored: StoredChoice.cases[choice].make({}) })
+      RowDecision.fromParts(
+        Struct.assign(d, {
+          reverted: [...without(d.reverted, column), column],
+          accepted: without(d.accepted, column)
+        })
+      ),
+    Stored: ({ choice }) => RowDecision.fromParts(Struct.assign(d, { stored: StoredChoice.cases[choice].make({}) }))
   })
 })
 
@@ -314,7 +328,7 @@ export const foldRow: {
   A.reduce(
     patchesOver(instances, row),
     O.map(R.get(instances.own, row), (own) => own.decision),
-    (decision, patch) => O.some(applyPatch(decision, patch))
+    (decision, patch) => decision.pipe(applyPatch(patch), O.some)
   )
 )
 
@@ -357,23 +371,39 @@ export const coveredIn: {
 } = dual(2, (instances: Instances, row: string): boolean => A.isReadonlyArrayNonEmpty(patchesOver(instances, row)))
 
 /**
- * Every row's decision, read through its groups: what `foldRow` gives each row an instance names, with the groups
- * walked once, so a file's 50,000 rows are not each asked of every group.
+ * Every row's decision, read through its groups: what `foldRow` gives each row an instance names, by visiting only the
+ * rows the groups name. A file's 50,000 rows are not each asked of every group.
  *
  * @category getters
  */
 export const fold = (instances: Instances): SavedDecisions => {
-  const decisions = MutableHashMap.fromIterable(
-    A.map(R.toEntries(instances.own), ([row, own]) => [row, own.decision] as const)
+  const own = R.collect(instances.own, (row, own) => [row, own.decision] as const)
+  const patches = Iterable.flatMap(A.sort(instances.groups, byChange), (group) =>
+    group.undoneAt === 0
+      ? Iterable.flatMap(group.parts, ({ rows, patch }) =>
+          HashSet.fromIterable(rows).pipe(
+            Iterable.filter((row) => !decidedSince(instances, row, group)),
+            Iterable.map((row) => [row, patch] as const)
+          )
+        )
+      : []
   )
-  for (const group of A.sort(instances.groups, byChange)) {
-    if (group.undoneAt !== 0) continue
-    for (const part of group.parts) {
-      for (const row of HashSet.fromIterable(part.rows)) {
-        if (decidedSince(instances, row, group)) continue
-        MutableHashMap.set(decisions, row, applyPatch(MutableHashMap.get(decisions, row), part.patch))
-      }
-    }
-  }
-  return R.fromEntries(decisions)
+  const decisions = Iterable.reduce(patches, HashMap.fromIterable(own), (held, [row, patch]) =>
+    HashMap.set(held, row, held.pipe(HashMap.get(row), applyPatch(patch)))
+  )
+  // Visit keys in write order so the record keeps the first position of each row.
+  return R.fromEntries(
+    Iterable.filterMap(
+      Iterable.appendAll(
+        Iterable.map(own, ([row]) => row),
+        Iterable.map(patches, ([row]) => row)
+      ),
+      (row) =>
+        decisions.pipe(
+          HashMap.get(row),
+          O.map((decision) => [row, decision] as const),
+          Result.fromOption(() => row)
+        )
+    )
+  )
 }

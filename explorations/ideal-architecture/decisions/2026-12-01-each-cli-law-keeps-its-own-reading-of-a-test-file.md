@@ -3,6 +3,8 @@ type: Decision
 title: "Each of the CLI's laws keeps its own reading of a test file; one reading for all is left for later"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/Text.schema.ts#TestFile
 ---
 
 Schema-and-unions step 7, the CLI's lane, cluster C04. The census proposed one shared reading of a test file, used by

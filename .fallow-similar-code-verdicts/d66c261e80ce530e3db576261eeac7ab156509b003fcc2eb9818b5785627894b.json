@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d66c261e80ce530e3db576261eeac7ab156509b003fcc2eb9818b5785627894b",
+  "review_key": "similar-code:review:v1:8963fa0b78c45cd85a66bd883432a920ff2fffe78c6c08f238dd4d02383848b5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Provenance withoutFooter calls findFooter and rebuilds the body without the footer it located; caller and helper, not two copies."
+}

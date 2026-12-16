@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51ac0e65bb199a0acdf1c1dc934630e0bc6d2b4a023852df7c8afba97ba52ed5",
+  "review_key": "similar-code:review:v1:26b0504ccf74c0cca19ced8778ea5218d429bffe102e4005d43ebd8832473465",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mapEntrySetter builds an arity-3 dual HashMap.set mutator while mapEntryRemover builds an arity-2 dual HashMap.remove mutator; opposite collection operations with different arities."
+}

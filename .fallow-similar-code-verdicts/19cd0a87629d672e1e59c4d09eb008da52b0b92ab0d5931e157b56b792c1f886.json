@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:19cd0a87629d672e1e59c4d09eb008da52b0b92ab0d5931e157b56b792c1f886",
+  "review_key": "similar-code:review:v1:53a6e6649bf19a0fadf8fd61b2864a3394be92e7264b29c90589e40a88a0251b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertReadmeComments checks the comments a parser attaches to the README sample, while assertReadmeRoundtrip stringifies and reparses it and checks that value, comments and rendering survive the round trip."
+}

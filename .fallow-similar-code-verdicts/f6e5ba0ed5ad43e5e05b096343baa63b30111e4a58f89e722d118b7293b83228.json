@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6e5ba0ed5ad43e5e05b096343baa63b30111e4a58f89e722d118b7293b83228",
+  "review_key": "similar-code:review:v1:48241c34e6ddcd2c6477d39514c876bc66281fb1aba8c8a9d8cae435faf415ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AttachmentMedia (attachment.tsx) renders `attachment-media` as <div>; EmptyMedia (empty.tsx) renders `empty-icon` as <div>. The same Media part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

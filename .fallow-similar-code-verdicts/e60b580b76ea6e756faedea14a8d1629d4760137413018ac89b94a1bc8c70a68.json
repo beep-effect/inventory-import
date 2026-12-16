@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e60b580b76ea6e756faedea14a8d1629d4760137413018ac89b94a1bc8c70a68",
+  "review_key": "similar-code:review:v1:922e9c03e2903893c9086ebf0b3456a0bc644bbb63e15b26b9479b81d898b7fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both return zero followed by offsets after LF. Git exposes a nonempty array for its position lookup, and its parser should not depend on managed-section internals."
+}

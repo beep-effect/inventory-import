@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2ac2f5ce3d250c61cbc3001b8d1b0bae4dca21c9afb482babd72e8c4610d1227",
+  "review_key": "similar-code:review:v1:c41182d65ddd63bce56a597d6bc4ca5350d856e4b1335a1b6c923840bcc7415b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isScratchSource selects non-test code under scratchpad experiments outside artifact folders, while FastRefresh isRead adds screen folders minus the fast-refresh exclusions on top of it."
+}

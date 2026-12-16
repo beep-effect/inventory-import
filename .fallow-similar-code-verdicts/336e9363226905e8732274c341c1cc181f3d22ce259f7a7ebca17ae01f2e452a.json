@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:336e9363226905e8732274c341c1cc181f3d22ce259f7a7ebca17ae01f2e452a",
+  "review_key": "similar-code:review:v1:9845716ce0fb0610b5f445183dfdb8986ce207bb0fd0e8f2001d6cbf927ae354",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

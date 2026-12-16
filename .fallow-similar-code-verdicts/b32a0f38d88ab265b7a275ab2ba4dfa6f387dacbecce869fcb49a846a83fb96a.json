@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b32a0f38d88ab265b7a275ab2ba4dfa6f387dacbecce869fcb49a846a83fb96a",
+  "review_key": "similar-code:review:v1:19721f074b8056f43a1c1652644e3c7bc0959105e2649b2c48597b88f41b93c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TablePageSkeleton lays out the entire loading screen including views and heading. TableSkeleton chooses a card or table frame from the column definitions."
+}

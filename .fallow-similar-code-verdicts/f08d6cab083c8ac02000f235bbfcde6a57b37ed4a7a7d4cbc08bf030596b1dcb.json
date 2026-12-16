@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f08d6cab083c8ac02000f235bbfcde6a57b37ed4a7a7d4cbc08bf030596b1dcb",
+  "review_key": "similar-code:review:v1:16db4093df82ed7358966dee6878df3a043b09b541d9d760df87035e4d2712cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

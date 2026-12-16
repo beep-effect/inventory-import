@@ -1,6 +1,6 @@
 /**
  * `mutants <package>`: a domain package's mutants, each one change to its source that its proof or its stories must
- * notice, run in copies of the package (`Mutants.task.ts`; the catalog's `packages/catalog/domain/mutants/README.md`).
+ * notice, run in copies of the package (`Mutants.task.ts`; the catalog's mutants note, Mutants of the review's model).
  * `mutants patches` runs the patches' mutants instead (`PatchMutants.command.ts`).
  *
  * @packageDocumentation
@@ -16,7 +16,7 @@ import * as Flag from "effect/cli/Flag"
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
-import { mutants, mutantsSentence } from "./Mutants.task.ts"
+import { MutantsFinding as MutantsFindingSchema, mutants } from "./Mutants.task.ts"
 import { patchMutantsCommand } from "./PatchMutants.command.ts"
 
 const folder = Argument.String("package").pipe(
@@ -35,6 +35,10 @@ const only = Flag.String("only").pipe(Flag.withDescription("The mutants named, k
 const except = Flag.String("except").pipe(
   Flag.withDescription("Keys to leave out, comma-separated: a slow one, run apart"),
   Flag.withDefault("")
+)
+const shard = Flag.String("shard").pipe(
+  Flag.withDescription("Run one slice of the chosen mutants, as <index>/<total> (e.g. 1/4)"),
+  Flag.optional
 )
 const jobs = Flag.Int("jobs").pipe(Flag.withDescription("Mutants run at once"), Flag.withDefault(2))
 const keep = Flag.Boolean("keep").pipe(
@@ -63,15 +67,19 @@ const proofLimit = Flag.Int("proof-limit").pipe(
 )
 
 const said = (finding: MutantsFinding) => {
-  const line = mutantsSentence(finding)
+  const line = MutantsFindingSchema.mutantsSentence(finding)
   return line.to === "Out" ? Console.log(line.text) : Console.error(line.text)
 }
 
-/** `mutants <package> --all | --sample | --only <keys> | --list`, and `mutants patches` for the patches' mutants. */
+/**
+ * `mutants <package> --all | --sample | --only <keys> | --list`, and `mutants patches` for the patches' mutants.
+ *
+ * @category programs
+ */
 export const mutantsCommand = Command.make(
   "mutants",
-  { folder, all, sample, list, only, except, jobs, keep, baseline, nice, timeout, proofLimit },
-  (flags) => Effect.flatMap(mutants(flags, said), emit(mutantsSentence))
+  { folder, all, sample, list, only, except, shard, jobs, keep, baseline, nice, timeout, proofLimit },
+  (flags) => Effect.flatMap(mutants(flags, said), emit(MutantsFindingSchema.mutantsSentence))
 ).pipe(
   Command.withShortDescription(
     "Run a domain package's mutants, each one change to its source in a copy, against its proof and the stories"

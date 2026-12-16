@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b1119f45da2f9b834da97a6374f69b5b8f11616db4d45186692b0ab809301a3",
+  "review_key": "similar-code:review:v1:04611641b09e65cc8f8bbdd22b5e1c9225c9d61277a431c11fb21d5ed20b1c44",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct state-transition helpers in managed-section scan.ts: closeOpenSection finalizes an open section when its matching end marker is seen; placeSection records a completed section span into the document state."
+}

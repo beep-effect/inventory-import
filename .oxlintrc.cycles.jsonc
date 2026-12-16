@@ -7,7 +7,6 @@
     ".agents/**",
     ".codex/**",
     ".claude/**",
-    "scratchpad/**",
     "vendor/**",
     "**/.scratch/**",
     "**/.alchemy/**",

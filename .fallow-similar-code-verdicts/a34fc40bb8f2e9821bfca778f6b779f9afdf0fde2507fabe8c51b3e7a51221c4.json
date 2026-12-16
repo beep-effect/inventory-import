@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a34fc40bb8f2e9821bfca778f6b779f9afdf0fde2507fabe8c51b3e7a51221c4",
+  "review_key": "similar-code:review:v1:1768ef9faa8d35434af0117423bf470210f54cfff4e12db74ce18c1be91774b3",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "advanceNextNonspace moves offset/column to the already-computed nextNonspace position, while findNextNonspace scans spaces and tabs from offset to compute nextNonspace and blank."
+}

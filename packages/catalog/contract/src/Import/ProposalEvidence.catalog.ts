@@ -217,7 +217,11 @@ export const quantities = {
   "es-MX": {}
 } satisfies Book<typeof Quantity>
 
-/** The facts are rendered only when a reader or the English D1 writer needs words. */
+/**
+ * The facts are rendered only when a reader or the English D1 writer needs words.
+ *
+ * @category constants
+ */
 export const proposalEvidence = {
   cases: ProposalEvidence,
   en: {
@@ -527,11 +531,23 @@ export const proposalEvidence = {
   }
 } satisfies Book<typeof ProposalEvidence>
 
-/** A proposal said for today's English Review. */
+/**
+ * A proposal said for today's English Review.
+ *
+ * @category formatting
+ */
 export const englishEvidence = englishWords.say(proposalEvidence)
 
-/** Existing D1 columns hold the original English until the storage step. */
+/**
+ * Existing D1 columns hold the original English until the storage step.
+ *
+ * @category formatting
+ */
 export const storedEvidence = englishEvidence
 
-/** The catalogs used when rendering this case and its nested parameters. */
+/**
+ * The catalogs used when rendering this case and its nested parameters.
+ *
+ * @category constants
+ */
 export const proposalEvidenceBooks = { proposalEvidence, quantities, fieldInSentence }

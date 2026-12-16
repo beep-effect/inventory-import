@@ -3,6 +3,8 @@ type: Decision
 title: "Settings are decoded at start-up and a refusal names the variable"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/infra/src/internal/deployment.ts#Workflow
 ---
 
 **Decision:** 9 findings where a setting is accepted at start-up and fails later, for example infra Stage.schema.ts:547: a collector address with port 65536 reaches Cloudflare and both Workers. A Turbo cache API with no scheme is written to GitHub (GitHub.stack.ts:285). Blank Cloudflare account ids fail late with a provider error (:149). CI='github' is read two ways (Inventory.stack.ts:195). A blank OpenRouter key fails start-up instead of turning AI off (OpenRouter.config.ts:50). An infinite model timeout is accepted (:89). PublicUrl accepts 'https://app.example?'. Namespace IRIs accept unparseable hosts. Which rule? Held by the package quality loop; shortlist round 6 ([shortlist](../../../goals/package-quality-loop/shortlist.md), "Settings").

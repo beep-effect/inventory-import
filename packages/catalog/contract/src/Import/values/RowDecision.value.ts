@@ -2,6 +2,10 @@
  * What the person decided for one row of a file, as code holds it and as it is stored and sent (its flags). The one
  * thing not to break: a decision saved by an older build still reads, and one saved now looks the same.
  *
+ * **Details**
+ *
+ * decision: 2026-11-29-store-edits-in-item-field-order
+ *
  * @packageDocumentation
  */
 
@@ -15,8 +19,10 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
@@ -43,12 +49,15 @@ const editsByField = S.Record(fieldName, bounded(32767)).check(S.isMaxProperties
 // the key out otherwise, as it always has, so a draft saved by any build reads, and one saved now looks the same.
 const noFlag = { empty: false, isEmpty: (flag: boolean) => !flag }
 const noFields = { empty: [], isEmpty: A.isReadonlyArrayEmpty }
-/** A record says something only when it holds something: its stored form leaves the key out otherwise. */
-export const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
+/**
+ * A record says something only when it holds something: its stored form leaves the key out otherwise.
+ *
+ * @category constants
+ */
+export const noEdits = { empty: {}, isEmpty: R.isEmptyReadonlyRecord }
 
 // What the stored `stored` flag can say. Left out, the person has not said (`undecided`).
 const StoredFlag = StoredChoiceKind.pick(["Keep", "Replace"])
-const isStoredFlag = S.is(StoredFlag)
 const storedFlag = S.optionalKey(
   StoredFlag.annotateKey({
     description:
@@ -57,15 +66,21 @@ const storedFlag = S.optionalKey(
 ).pipe(
   S.decodeTo(StoredChoiceKind.pick(StoredChoiceKind.literals), {
     decode: SchemaGetter.withDefault<StoredChoiceKind>(Effect.succeed("Undecided")),
-    encode: SchemaGetter.transformOptional(O.filter(isStoredFlag))
+    encode: SchemaGetter.transformOptional(O.filter(StoredFlag.is))
   }),
   S.withConstructorDefault(Effect.succeed<StoredChoiceKind>("Undecided"))
 )
 
 /**
+ * What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced
+ *
+ * **Details**
+ *
  * A row's decision as it is stored and sent, the flags a draft has always held: left out, kept over
  * another row with the same SKU, proposals accepted or undone by field, values typed by field, and, for a row whose
  * SKU is stored with other values, whether the stored item stays or the file's row replaces it.
+ *
+ * @category models
  */
 export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -115,9 +130,16 @@ export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly bran
         "What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced"
     })
   )
-) {}
-/** A row's flags as they are written and sent: only the flags that say something. */
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 export declare namespace RowDecisionFlags {
+  /**
+   * A row's flags as they are written and sent: only the flags that say something.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly out?: boolean
     readonly kept?: boolean
@@ -130,10 +152,17 @@ export declare namespace RowDecisionFlags {
 
 /**
  * The values typed, one pair a field, in the order of the item's fields (`fields`: Name before Unit cost), the order
- * columns have everywhere on screen, whatever order they were typed in (Benjamin, 2026-11-29: "The item's field
- * order"). The one order a decision's typed values are stored, sent and said in.
+ * columns have everywhere on screen, whatever order they were typed in. The one order a decision's typed values are stored, sent and said in.
  *
- * @example editsInFieldOrder({ unitCost: "4.58", name: "Steel Tube" }) // [["name", "Steel Tube"], ["unitCost", "4.58"]]
+ * **Example** (Showing item edits in field order)
+ *
+ * ```ts
+ * import { editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ *
+ * editsInFieldOrder({ unitCost: "4.58", name: "Steel Tube" }) // => [["name", "Steel Tube"], ["unitCost", "4.58"]]
+ * ```
+ *
+ * @category converting
  */
 export const editsInFieldOrder = (edits: {
   readonly [field: string]: string
@@ -164,8 +193,7 @@ const flagsOf = (parts: S.Struct.Encoded<typeof RowDecisionParts.fields>): RowDe
  * undone (the review region takes a field out of `accepted` when it is undone, and leaves an undone proposal in
  * `reverted` when it is taken again, so the last act was the accept), and the review reads it as accepted (`inForce`
  * in the model's review), so a decision holds it once, as accepted.
- *
- * @example undoneOnly(["uom", "name"], ["uom"]) // ["name"]
+ * For example, when unit and name were undone and unit was accepted again, only name stays undone.
  */
 const undoneOnly: {
   (accepted: ReadonlyArray<string>): (reverted: ReadonlyArray<string>) => ReadonlyArray<string>
@@ -246,7 +274,7 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
       S.link<RowDecisionParts>()(DrawnDecision, {
         decode: SchemaGetter.transform((drawn: DrawnDecision) =>
           // Checked: no field is both accepted and undone once the undone are only the drawn ones not accepted.
-          RowDecisionParts.make({ ...drawn, reverted: undoneOnly(drawn.reverted, drawn.accepted) })
+          RowDecisionParts.make(Struct.assign(drawn, { reverted: undoneOnly(drawn.reverted, drawn.accepted) }))
         ),
         encode: SchemaGetter.forbiddenEncoding
       })
@@ -260,6 +288,10 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
  * **Details**
  *
  * The codec reads and writes the flags a draft has always held (`RowDecisionFlags`), so an older saved decision still reads.
+ *
+ *
+ *
+ * @category models
  */
 export const RowDecision = RowDecisionFlags.pipe(
   S.decodeTo(
@@ -272,38 +304,34 @@ export const RowDecision = RowDecisionFlags.pipe(
   $I.annotate("RowDecision", {
     description:
       "What the person has decided about one row: where it stands, what happens to a stored item with its SKU, the proposals accepted or undone by field, and the values typed by field."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    empty: RowDecisionParts.make({}),
+    encodeEffect: S.encodeEffect(schema),
+    equivalence: S.toEquivalence(schema),
+    /** Build a decision from typed or accepted values. The unspecified parts start empty. */
+    fromParts: (parts: (typeof RowDecisionParts)["~type.make.in"]): RowDecisionParts => RowDecisionParts.make(parts),
+    /** Build the decision named by stored flags. Omitted flags start empty. */
+    fromFlags: (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecisionParts =>
+      RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags))),
+    /** The decision as its stored flags, with typed fields in item field order. */
+    toFlags: (decision: RowDecisionParts): RowDecisionFlags => flagsOf(decision)
+  }))
 )
-/** The decoded value of `RowDecision`: what the person decided about one row. */
 export type RowDecision = typeof RowDecision.Type
-/** `RowDecision` on the wire. */
 export declare namespace RowDecision {
+  /**
+   * `RowDecision` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = RowDecisionFlags.Encoded
 }
 
 /**
- * A decision from the parts that say something; the rest start empty.
+ * The decision of a row the person has said nothing about.
  *
- * @example decisionOf({ accepted: ["uom"] }).place.kind // "Open"
+ * @category constants
  */
-export const decisionOf = (parts: (typeof RowDecisionParts)["~type.make.in"]): RowDecision =>
-  RowDecisionParts.make(parts)
-
-/** The decision of a row the person has said nothing about. */
-export const nothingDecided: RowDecision = decisionOf({})
-
-/**
- * A decision as its stored flags: the inverse of `decisionFromFlags`.
- *
- * @example decisionToFlags(decisionOf({ accepted: ["uom"] })).accepted // ["uom"]
- */
-export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flagsOf(decision)
-
-/**
- * The decision the flags say, read as the wire's are (`partsOfFlags`): for the browser's code that builds a decision
- * in the wire's form, and for tests. A flag left out starts empty.
- *
- * @example decisionFromFlags({ out: true, Kept: true }).place // { kind: "LeftOut", wasKept: true }
- */
-export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision =>
-  RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags)))
+export const nothingDecided: RowDecision = RowDecision.empty

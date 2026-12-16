@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2035a8213c19fc23f5cf63c43abe1e76a4e320400c41dff5130d3e5108c350bc",
+  "review_key": "similar-code:review:v1:c6348a570896a7216da8f3ceb8f6275786d04b74f05b1dd1811a7836889c9390",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertTaggedEmptyValue only checks that a Node item reads as the empty string when present, while assertEmptyTaggedNode requires a Node item and also checks its !!str tag."
+}

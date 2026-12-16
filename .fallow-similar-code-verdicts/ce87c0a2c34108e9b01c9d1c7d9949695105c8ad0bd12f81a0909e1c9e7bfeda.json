@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce87c0a2c34108e9b01c9d1c7d9949695105c8ad0bd12f81a0909e1c9e7bfeda",
+  "review_key": "similar-code:review:v1:9b1602a403fd5b97c56c5350cf5e273ee92bd8ec719a78139a63e84f6585cfaa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

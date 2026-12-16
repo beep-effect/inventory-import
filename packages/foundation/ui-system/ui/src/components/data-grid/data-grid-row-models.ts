@@ -1,7 +1,6 @@
 /**
- * Local change: its native Set moved to Effect's collections (collections:check, 2026-11-29): the compare functions
- * that sort alphanumerically are a `HashSet` (a function is hashed by reference), and the changed rows a re-sort moves
- * a `MutableHashSet`.
+ * Builds sorted grid row models and tracks the rows affected by re-sorting. Alphanumeric comparators are
+ * identified by function reference.
  *
  * @packageDocumentation
  */
@@ -14,6 +13,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { Row, RowData, RowModel, SortFn, SortFnDef, Table, TableFeatures } from "@tanstack/react-table"
@@ -38,18 +38,38 @@ import {
 
 import { getColumnValueReader } from "@inventory/ui/components/data-grid/data-grid-utils"
 
+/**
+ * Tracks row objects that have already received the grid’s row behavior.
+ *
+ * @category constants
+ */
 export const patchedRows = new WeakSet()
 
+/**
+ * Identifies the previous row array and the removed and inserted positions of an update.
+ *
+ * @category models
+ */
 export interface RowChangeHint {
   from: readonly RowData[]
   removedIndexes: number[]
   insertedIndexes: number[]
 }
 
+/**
+ * Associates updated row arrays with the insertion and removal hints for rebuilding the model.
+ *
+ * @category constants
+ */
 export const rowChangeHints = new WeakMap<readonly RowData[], RowChangeHint>()
 
 type CoreRow = Row<TableFeatures, RowData>
 
+/**
+ * Build the grid’s row model for filtering the current data.
+ *
+ * @category constructors
+ */
 export function createDataGridFilteredRowModel<TFeatures extends TableFeatures, TData extends RowData>(): (
   table: Table<TFeatures, TData>
 ) => () => RowModel<TFeatures, TData> {
@@ -75,6 +95,11 @@ export function createDataGridFilteredRowModel<TFeatures extends TableFeatures, 
   }
 }
 
+/**
+ * Build the grid’s base row model with support for incremental row changes.
+ *
+ * @category constructors
+ */
 export function createDataGridCoreRowModel<TFeatures extends TableFeatures, TData extends RowData>(): (
   table: Table<TFeatures, TData>
 ) => () => RowModel<TFeatures, TData> {
@@ -144,6 +169,11 @@ interface SortCaches {
   filtered: Pick<SortCache, "rows" | "sorting" | "order"> | null
 }
 
+/**
+ * Build the grid’s row model for applying its current sort order.
+ *
+ * @category constructors
+ */
 export function createDataGridSortedRowModel<TFeatures extends TableFeatures, TData extends RowData>(): (
   table: Table<TFeatures, TData>
 ) => () => RowModel<TFeatures, TData> {
@@ -212,7 +242,7 @@ const getShiftedRowModel: {
         if (row.index !== index) row.index = index
       } else {
         row = constructRow(table, table.getRowId(originalRow, index), originalRow, index, 0)
-        rowsById[row.id] = row
+        R.assignProperty(rowsById, row.id, row)
       }
       rows[index] = row
     }
@@ -267,7 +297,7 @@ const getCoreRowModel: {
 
       if (isSameShape) {
         const rowsById = previous.rowsById
-        for (const row of changedRows) rowsById[row.id] = row
+        for (const row of changedRows) R.assignProperty(rowsById, row.id, row)
         return { rows, flatRows: A.copy(rows), rowsById }
       }
     }
@@ -316,7 +346,7 @@ const getCoreRowModel: {
                   parentRow?.id
                 )
           rowModel.flatRows.push(row)
-          rowModel.rowsById[row.id] = row
+          R.assignProperty(rowModel.rowsById, row.id, row)
           rows.push(row)
 
           if (getSubRows != null) {
@@ -794,7 +824,13 @@ function getAlphanumericSortKey(value: unknown) {
     if (code === 0 || code >= 0xff) return null
     const isNumeric = getIsDigit(code)
     let end = index + 1
-    while (end < value.length && getIsDigit(O.getOrElse(Str.charCodeAt(value, end), () => Number.NaN)) === isNumeric) {
+    while (
+      end < value.length &&
+      Str.charCodeAt(value, end).pipe(
+        O.getOrElse(() => Number.NaN),
+        getIsDigit
+      ) === isNumeric
+    ) {
       end++
     }
     if (isNumeric) {
@@ -812,7 +848,7 @@ function getAlphanumericSortKey(value: unknown) {
 }
 
 function getIsDigit(code: number) {
-  return code >= 48 && code <= 57
+  return Num.between(code, { minimum: 48, maximum: 57 })
 }
 
 const compareBasic: {

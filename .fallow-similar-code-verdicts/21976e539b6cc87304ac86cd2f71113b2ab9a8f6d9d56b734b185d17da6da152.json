@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21976e539b6cc87304ac86cd2f71113b2ab9a8f6d9d56b734b185d17da6da152",
+  "review_key": "similar-code:review:v1:2ce4d99635845c4c34ea187f24efce23e78b84a270ee1c21c8154de87d21866c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "The same literal-parts projection over two libraries' literal types, N3.Literal and Oxigraph.Literal. The n3 and oxigraph drivers do not depend on each other, so each keeps its own three-line reader."
+}

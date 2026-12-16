@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { flow } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { SpanKey } from "@beep/observability/Keys"
@@ -22,7 +23,7 @@ const escape = flow(
   Str.replace(/'/g, "&#39;")
 )
 
-const labels: { readonly [K in SpanKey]?: string } = {
+const labels: Partial<R.ReadonlyRecord<SpanKey, string>> = {
   "agent.session.id": "Session ID",
   "agent.session.harness": "Harness",
   "agent.turn.index": "Turn index",
@@ -40,14 +41,18 @@ const spanRow = (span: ViewerSpan) => {
     A.map(
       span.attributes,
       ({ key, value }) =>
-        `<div><dt>${escape(labels[key] ?? key)}</dt><dd>${escape(value.stringValue ?? value.intValue ?? "unknown")}</dd></div>`
+        `<div><dt>${escape(R.get<string, string>(labels, key).pipe(O.getOrElse(() => key)))}</dt><dd>${escape(value.stringValue ?? value.intValue ?? "unknown")}</dd></div>`
     ),
     ""
   )
   return `<div class="span"><strong>${escape(span.name)}</strong><time datetime="${formatted}">${formatted}</time><dl>${fields}</dl></div>`
 }
 
-/** Render the spans received over OTLP, with calls nested under their recorded turn. */
+/**
+ * Render the spans received over OTLP, with calls nested under their recorded turn.
+ *
+ * @category formatting
+ */
 export const viewerPage = (trace: ViewerTrace): string => {
   const spans = A.flatMap(trace.resourceSpans, (resource) => A.flatMap(resource.scopeSpans, (scope) => scope.spans))
   const root = A.findFirst(spans, (span) => span.parentSpanId === undefined)

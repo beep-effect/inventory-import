@@ -7,4 +7,9 @@
 
 import { localStack } from "./InventoryLocal.stack.ts"
 
+/**
+ * The isolated inventory stack used by the preview entry point.
+ *
+ * @category programs
+ */
 export default localStack("inventory-preview")

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:431e15fd54d5f228f09db10bec2604d155e8bde7f9edc43785ecc035f20bae1a",
+  "review_key": "similar-code:review:v1:a3e49dd2ea29190b78d2cae05aa2619f45eab90af28a216f14518158b8b774be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MessageScrollerContent (message-scroller.tsx) renders `message-scroller-content` as <MessageScrollerPrimitive.Content> with \"flex h-max min-h-full flex-col\"; MessageScroller (message-scroller.tsx) renders `message-scroller` as <MessageScrollerPrimitive.Root> with \"group/message-scroller relative flex size-full\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

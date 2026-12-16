@@ -1,11 +1,7 @@
 /**
- * The model Worker's D1 client (host-02) on a test database in workerd: `D1.layerFromClient` over Alchemy's
- * `SQL.D1Layer`, given a bare Effect of the test's binding as a Worker would give it the bound database. What it holds:
- * a statement passes its Schemas both ways, and a batch whose second statement fails writes neither row, so a port
- * written against `D1` keeps its batch all or none on this Worker too. `Drizzle` (`@beep/d1/Drizzle`) sits on the same
- * deferred client unchanged: it builds inside an execution beside a hand-written write. A batch refused by a named
- * check dies with `D1CheckRefused` naming the table and the check, writing nothing. Each run is in a scope of its own,
- * as each event of a Worker is: the client opens once per execution and is never reached outside one.
+ * Exercises the Worker’s deferred D1 client inside workerd. Statements encode and decode through their schemas,
+ * and a failing second statement rolls back the entire batch. A named check reports its table and constraint.
+ * Each scope represents one Worker execution and opens its own client.
  *
  * @packageDocumentation
  */
@@ -132,9 +128,7 @@ describe("the model Worker's D1 client", () => {
         const d1 = yield* D1
         yield* Drizzle
         const { insert, all } = yield* statements
-        // apps/model/test may not import drizzle-orm or a table (TB-4), and Drizzle hands a read only its select
-        // builders, so no Drizzle query runs here: a select built with Drizzle on this client was shown by probe (d)
-        // of goals/drizzle step 4, and returns as a test with the model Worker's first table (step 13).
+        // Resolving Drizzle and using D1 in the same scope exercises their shared deferred client.
         const four = Note.make({ id: NoteId.make("four"), body: "Fourth", writtenAt })
         yield* d1.run(insert(four))
         const rows = yield* all(undefined)

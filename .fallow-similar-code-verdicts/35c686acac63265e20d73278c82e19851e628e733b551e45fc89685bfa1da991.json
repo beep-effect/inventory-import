@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35c686acac63265e20d73278c82e19851e628e733b551e45fc89685bfa1da991",
+  "review_key": "similar-code:review:v1:d7ce4a59c8c7b69a6f9048e46327b73b8dd569ee7f423f022192e6ae45ce83ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageGroup (message.tsx) renders `message-group` as <div> with \"flex min-w-0 flex-col gap-2\"; BubbleGroup (bubble.tsx) renders `bubble-group` as <div> with \"flex min-w-0 flex-col gap-2\". The same Group part with the same markup in two vendored components, kept as shadcn ships them."
+}

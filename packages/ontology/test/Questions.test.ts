@@ -27,6 +27,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as oxigraph from "oxigraph"
 
@@ -268,8 +269,7 @@ describe("gate 8, the questions", () => {
         [n.works, n.person, "", n.raviWorks, raviEmail, n.admin],
         [n.second, n.person, "", n.raviSecond, raviEmail, n.viewer]
       ])
-      // The rejected reading, the name required as step 11 built it: the same graph loses both members. The near miss,
-      // the committed graph with its name, gives the same rows either way.
+      // Requiring a name drops both memberships on the nameless graph. The named graph returns both either way.
       const required = Str.replace("OPTIONAL { ?person inv:name ?name }", "?person inv:name ?name .")(membersAndRoles)
       expect(required).not.toBe(membersAndRoles)
       const lost = yield* asked(nameless, required, membersVariables)
@@ -366,7 +366,7 @@ const ties: {
   (query: string, variables: ReadonlyArray<string>): (rows: ReadonlyArray<ReadonlyArray<string>>) => boolean
   (rows: ReadonlyArray<ReadonlyArray<string>>, query: string, variables: ReadonlyArray<string>): boolean
 } = dual(3, (rows: ReadonlyArray<ReadonlyArray<string>>, query: string, variables: ReadonlyArray<string>): boolean => {
-  const keys = A.flatMap(A.fromOption(O.flatMap(Str.match(/ORDER BY((?:\s+\?\w+)+)/)(query), A.get(1))), (found) =>
+  const keys = A.flatMap(Str.match(/ORDER BY((?:\s+\?\w+)+)/)(query).pipe(O.flatMap(A.get(1)), A.fromOption), (found) =>
     A.map(A.filter(Str.split(/\s+/)(found), Str.startsWith("?")), Str.slice(1))
   )
   const keyOf = (row: ReadonlyArray<string>) =>
@@ -536,14 +536,13 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const context = yield* threadContext
       const n = yield* names
-      const members = S.Array(Member)
-      const rows = yield* S.decodeUnknownEffect(members)(threadRows)
+      const rows = yield* Member.Collection.decodeUnknownEffect(threadRows)
       const changed = A.map(rows, (row) =>
-        row.id === "test_RaviWorks" ? Member.make({ ...row, role: "editor" }) : row
+        row.id === "test_RaviWorks" ? Member.make(Struct.assign(row, { role: "editor" } as const)) : row
       )
       expect(A.map(rows, (row) => row.role)).toStrictEqual(["admin", "viewer"])
       expect(A.map(changed, (row) => row.role)).toStrictEqual(["editor", "viewer"])
-      const encoded = yield* S.encodeEffect(members)(changed)
+      const encoded = yield* Member.Collection.encodeEffect(changed)
       const graph = yield* graphOf(context, Member, encoded, threadHandWritten)
       const answer = yield* asked(graph, membersAndRoles, membersVariables)
       expect(answer).toStrictEqual([
@@ -717,7 +716,7 @@ it.effect(
         expect(answered).toBe(true)
         expect(dispose).toHaveBeenCalledTimes(2)
         const refusal = yield* Effect.flip(askWhether([], "not a query")).pipe(Effect.orDie)
-        expect(S.is(NotAsked)(refusal)).toBe(true)
+        expect(NotAsked.is(refusal)).toBe(true)
         expect(refusal.reason).toBe("Error: error at 1:10: expected CONSTRUCT")
         expect(dispose).toHaveBeenCalledTimes(3)
       }),
@@ -2290,7 +2289,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
     "guard 2: the graph less the hand-written triples is the lift of the two rows, triple for triple",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { context, graph, written, lifted } = yield* parts
-      const decoded = yield* Effect.forEach(threadRows, (row) => S.decodeUnknownEffect(Member)(row), { concurrency: 1 })
+      const decoded = yield* Effect.forEach(threadRows, (row) => Member.decodeUnknownEffect(row), { concurrency: 1 })
       const direct = yield* Effect.forEach(decoded, (value) => lift(context, Member, value), { concurrency: 1 })
       expect(decoded).toHaveLength(2)
       expect(linesOf(lifted)).toStrictEqual(linesOf(A.flatten(direct)))
@@ -2299,10 +2298,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
     })
   )
 
-  // The forward plant of step 5 (PLAN, Steps 9 to 12): the party fixtures state forty-six properties no other text
-  // states, so guard 3 fed CQ-P06's text alone, as before step 5, reports them; CQ-P04's fixture alone states the six
-  // of step 10, CQ-P07's and model-call.ttl the four of step 11, and CQ-P03's and sutton-party.ttl twenty-seven of step
-  // 12's twenty-nine, so with one left out guard 3 reports its own.
+  // Removing one fixture at a time isolates the properties for which it supplies the only evidence.
   it.effect(
     "guard 3 reads every hand-written fixture text: with CQ-P06's alone or left out, a property is unshown",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
@@ -2318,7 +2314,9 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "model-call.ttl",
         "CQ-P07.fixture.ttl",
         "CQ-P03.fixture.ttl",
-        "sutton-party.ttl"
+        "sutton-party.ttl",
+        "catalog.fixture.ttl",
+        "catalog-days.fixture.ttl"
       ])
       const texts = yield* Effect.forEach(
         handWrittenFixtures,
@@ -2363,6 +2361,17 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "accountStatus",
         "membershipWorkspace",
         "memberContactPoint",
+        "issuedBy",
+        "width",
+        "height",
+        "costPerUnit",
+        "costBasis",
+        "currency",
+        "unit",
+        "hasDimension",
+        "positionBasis",
+        "reportedIn",
+        "measureKind",
         "sourceSystem",
         "sourceType",
         "sourceId",
@@ -2384,7 +2393,11 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "familyName",
         "jobTitle",
         "profileImage",
-        "profileText"
+        "profileText",
+        "identifierKey",
+        "discontinuedOn",
+        "minorUnitScale",
+        "asOf"
       ])
       const notIdentity = A.filter(texts, ({ name }) => name !== "CQ-P04.fixture.ttl")
       const withoutIdentity = A.flatMap(notIdentity, ({ graph }) => graph)
@@ -2397,9 +2410,8 @@ describe("gate 8, the guards on the fixture's two parts", () => {
         "eventTime",
         "evidenceText"
       ])
-      // Step 11's two fixtures: CQ-P07's states the stage, as sutton-party.ttl does from step 12 for the Sutton member
-      // (report 18 section 4.1), so with both left out guard 3 reports it, and with CQ-P07's alone left out nothing;
-      // model-call.ttl alone states the model call's three.
+      // Both the stewardship and Sutton fixtures state membership status. Only the model-call fixture supplies
+      // the three model-call properties.
       const notStewardship = A.filter(texts, ({ name }) => name !== "CQ-P07.fixture.ttl")
       const withoutStewardship = A.flatMap(notStewardship, ({ graph }) => graph)
       expect(withoutStewardship).not.toStrictEqual([])
@@ -2418,8 +2430,8 @@ describe("gate 8, the guards on the fixture's two parts", () => {
       const withoutCalls = A.flatMap(notCalls, ({ graph }) => graph)
       expect(withoutCalls).not.toStrictEqual([])
       expect(unshown(context.vocabulary, withoutCalls)).toStrictEqual(["callPurpose", "calledFor", "calledAt"])
-      // Step 12's two fixtures: CQ-P03's alone states the assignment's four, and sutton-party.ttl alone the coverage's
-      // twenty-three; the point a record gives and its text both state.
+      // The contacts fixture supplies the four assignment properties. The Sutton fixture supplies the coverage
+      // properties. Both demonstrate the contact point.
       const notContacts = A.filter(texts, ({ name }) => name !== "CQ-P03.fixture.ttl")
       const withoutContacts = A.flatMap(notContacts, ({ graph }) => graph)
       expect(withoutContacts).not.toStrictEqual([])

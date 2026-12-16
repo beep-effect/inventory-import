@@ -4,15 +4,15 @@
  * @packageDocumentation
  */
 
-import { foreignKey, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
+import { index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
-import { member } from "@inventory/access-host/Member.table"
-import { organization } from "@inventory/access-host/Organization.table"
+import { catalogChecks } from "./internal/catalogChecks.ts"
+import { actorKeys } from "./internal/organizationLinks.ts"
 
 /**
  * An unfinished upload's header, expected chunks and idempotency key.
  *
- * @category tables
+ * @category models
  */
 export const importUpload = sqliteTable(
   "importUpload",
@@ -29,9 +29,8 @@ export const importUpload = sqliteTable(
     createdAt: text("createdAt").notNull()
   },
   (t) => [
-    primaryKey({ columns: [t.organizationId, t.id] }),
-    foreignKey({ columns: [t.organizationId, t.actorId], foreignColumns: [member.organizationId, member.id] }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...catalogChecks({ table: "importUpload", columns: t }),
+    ...actorKeys(t),
     index("importUpload_org").on(t.organizationId, t.createdAt),
     unique().on(t.organizationId, t.actorId, t.requestKey)
   ]

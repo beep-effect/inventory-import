@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ced76f7c86c649a71659488a47468a1f846d718f1e9c0ee96d98e51956e93ea6",
+  "review_key": "similar-code:review:v1:e1a765d3fac67ad02bfd47de3b3bd9921231e40dbd1c93fc991f65a6daf83ba7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findMemberOne wraps DBTransactionAdapter.findOne returning T | null with a null/object guard before hydration; findMemberMany wraps DBTransactionAdapter.findMany returning Array<T> and hydrates the array in one batch."
+}

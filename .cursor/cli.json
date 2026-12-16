@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Shell(bun:run beep push)", "Shell(bun:run beep push --no-verify)"],
+    "deny": ["Shell(gh:pr merge *)", "Shell(gh:pr merge)"]
+  }
+}

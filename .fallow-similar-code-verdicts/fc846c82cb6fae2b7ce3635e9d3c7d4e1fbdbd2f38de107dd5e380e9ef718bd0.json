@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fc846c82cb6fae2b7ce3635e9d3c7d4e1fbdbd2f38de107dd5e380e9ef718bd0",
+  "review_key": "similar-code:review:v1:a0ea4c144c2e25fead3aede286a4539de272fc2d1cc2dd1de3de0d07e9366265",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "quoted escapes a string for a Turtle literal; unescapeBraces turns a glob's escaped braces and commas back into characters. Only the chain of replacements is shared."
+}

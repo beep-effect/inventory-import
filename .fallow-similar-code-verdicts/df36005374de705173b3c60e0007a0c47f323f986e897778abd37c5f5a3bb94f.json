@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df36005374de705173b3c60e0007a0c47f323f986e897778abd37c5f5a3bb94f",
+  "review_key": "similar-code:review:v1:e3affa96f2e490a528638376b1843162aa37aa3ce1e87a492b65c08c10e00321",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectionsCode isGlobalRead matches reads of listed values on global objects, while componentNamesCode isWrapperCall matches calls of memo or forwardRef."
+}

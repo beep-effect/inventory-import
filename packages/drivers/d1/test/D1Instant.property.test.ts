@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -16,8 +17,6 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { D1Instant } from "@beep/d1/D1Instant"
 
 const runs = { arbitrary: { runs: 500 } }
-const bound = S.encodeEffect(D1Instant)
-const read = S.decodeEffect(D1Instant)
 const instants = new TestSchema.Asserts(D1Instant)
 
 describe("a moment as D1 stores it", () => {
@@ -35,10 +34,10 @@ describe("a moment as D1 stores it", () => {
   it.effect.each(["-000001-12-31T23:59:59.999Z", "+010000-01-01T00:00:00.000Z"])(
     "refuses to read %s, or to bind it",
     Effect.fnUntraced(function* (text: string): Effect.fn.Return<void, DateTime.Utc | string> {
-      const unread = yield* Effect.flip(read(text))
-      const unbound = yield* DateTime.makeUnsafe(text).pipe(bound, Effect.flip)
-      expect(S.isSchemaError(unread)).toBe(true)
-      expect(S.isSchemaError(unbound)).toBe(true)
+      const unread = yield* Effect.flip(D1Instant.decodeEffect(text))
+      const unbound = yield* DateTime.makeUnsafe(text).pipe(D1Instant.encodeEffect, Effect.flip)
+      assertTrue(S.isSchemaError(unread))
+      assertTrue(S.isSchemaError(unbound))
     })
   )
 
@@ -52,7 +51,7 @@ describe("a moment as D1 stores it", () => {
   ])(
     "refuses to read %s, which is not the form a moment is written in",
     Effect.fnUntraced(function* (text: string): Effect.fn.Return<void, DateTime.Utc> {
-      const unread = yield* Effect.flip(read(text))
+      const unread = yield* Effect.flip(D1Instant.decodeEffect(text))
       expect(unread.message).toContain("an instant written as YYYY-MM-DDTHH:mm:ss.sssZ in UTC")
     })
   )
@@ -61,7 +60,7 @@ describe("a moment as D1 stores it", () => {
     "two moments compare as text the way they compare in time",
     [Arbitrary.schema(D1Instant), Arbitrary.schema(D1Instant)],
     Effect.fnUntraced(function* ([a, b]: readonly [D1Instant, D1Instant]): Effect.fn.Return<void, S.SchemaError> {
-      const [textA, textB] = [yield* bound(a), yield* bound(b)]
+      const [textA, textB] = [yield* D1Instant.encodeEffect(a), yield* D1Instant.encodeEffect(b)]
       // SQLite's BINARY collation on ASCII text is the order of code units, shorter first on a common prefix.
       expect(Str.Order(textA, textB)).toBe(DateTime.Order(a, b))
     }),

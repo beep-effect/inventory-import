@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { literalCase, literalCaseSentence } from "../src/commands/Laws/LiteralCase.check.ts"
+import { LiteralCaseFinding, literalCase } from "../src/commands/Laws/LiteralCase.check.ts"
 import { pascalWord, quoted, readLiteralCase } from "../src/commands/Laws/internal/literalCaseCode.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -25,7 +25,7 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
 const inRepository = Effect.fn("inRepository")(function* (): Effect.fn.Return<Report, RepoError, Repo> {
   yield* onMain()
   const found = yield* literalCase()
-  return render(literalCaseSentence)(found)
+  return render(LiteralCaseFinding.literalCaseSentence)(found)
 })
 
 /** Each printed line up to its place: the stream and the file, with its line where there is one. */
@@ -46,7 +46,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 `
 
 const notRead =
-  "apps/ and packages/ are read, tests included, but the vendored ui components and hooks, the packages with a vendor.json and the kit's hashed files"
+  "apps/ and packages/ and scratchpad/ are read, tests included, but the vendored ui components and hooks, the packages with a vendor.json and the kit's hashed files"
 
 const clean = `out: literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`
 

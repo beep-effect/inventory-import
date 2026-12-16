@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f382e8adf9b35458962fd7415d6d380b4aa1e7034eb75aca43acb8a7af74265f",
+  "review_key": "similar-code:review:v1:a046c7220d87b6a196ee1cb38f2a92b0b032d26fc515e050d726779739f851d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeAttribution encodes PROV Attribution (entity -> agent); encodeAssociation encodes PROV Association (activity -> agent with optional hadPlan)."
+}

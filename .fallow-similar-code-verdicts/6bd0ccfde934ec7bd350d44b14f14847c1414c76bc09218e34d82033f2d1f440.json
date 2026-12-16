@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6bd0ccfde934ec7bd350d44b14f14847c1414c76bc09218e34d82033f2d1f440",
+  "review_key": "similar-code:review:v1:e58db9d532ffe2382cbe0faf583b9ac6dacb2d798978a6db268fa446e069d168",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterMenu is the package's filter menu; FilterMenuRows binds it to the held table's query state and draft rows. One renders the other."
+}

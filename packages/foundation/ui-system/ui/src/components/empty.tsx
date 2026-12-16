@@ -2,47 +2,29 @@ import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="empty"
-      className={cn(
-        "flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { feedbackParts } from "@inventory/ui/components/FeedbackParts.data"
 
-function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="empty-header"
-      className={cn("flex max-w-sm flex-col items-center gap-2 text-center", className)}
-      {...props}
-    />
-  )
-}
+const Empty = styledPart("div")({ ...feedbackParts.Empty, attributes: { "data-slot": "empty" } })
 
-const emptyMediaVariants = cva(
-  "mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
-  {
-    variants: {
-      variant: {
-        default: "bg-transparent",
-        icon: "flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-6"
-      }
-    },
-    defaultVariants: {
-      variant: "default"
-    }
+const EmptyHeader = styledPart("div")({ ...feedbackParts.EmptyHeader, attributes: { "data-slot": "empty-header" } })
+
+const emptyMediaVariants = cva(feedbackParts.EmptyMediaSurface.className, {
+  variants: {
+    variant: kitChoices.emptyMediaVariant.bind({
+      default: "bg-transparent",
+      icon: "flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-6"
+    })
+  },
+  defaultVariants: {
+    variant: kitChoices.emptyMediaVariant.initial
   }
-)
+})
 
 function EmptyMedia({
   className,
-  variant = "default",
+  variant = kitChoices.emptyMediaVariant.initial,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>) {
   return (
@@ -55,31 +37,50 @@ function EmptyMedia({
   )
 }
 
-function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="empty-title" className={cn("text-lg font-medium tracking-tight", className)} {...props} />
-}
+const EmptyTitle = styledPart("div")({ ...feedbackParts.EmptyTitle, attributes: { "data-slot": "empty-title" } })
 
-function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return (
-    <div
-      data-slot="empty-description"
-      className={cn(
-        "text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+const EmptyDescription = styledPart("div")({
+  ...feedbackParts.EmptyDescription,
+  attributes: { "data-slot": "empty-description" }
+})
 
-function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="empty-content"
-      className={cn("flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance", className)}
-      {...props}
-    />
-  )
-}
+const EmptyContent = styledPart("div")({ ...feedbackParts.EmptyContent, attributes: { "data-slot": "empty-content" } })
 
-export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia }
+export {
+  /**
+   * Learn why a view is empty and find an action to take next.
+   *
+   * @category constructors
+   */
+  Empty,
+  /**
+   * Find the heading and explanation for an empty view.
+   *
+   * @category constructors
+   */
+  EmptyHeader,
+  /**
+   * Identify what is missing from the empty view.
+   *
+   * @category constructors
+   */
+  EmptyTitle,
+  /**
+   * Read why content is absent or how to add it.
+   *
+   * @category constructors
+   */
+  EmptyDescription,
+  /**
+   * Find actions or supporting content beneath the empty-state explanation.
+   *
+   * @category constructors
+   */
+  EmptyContent,
+  /**
+   * See an icon or illustration associated with the empty state.
+   *
+   * @category constructors
+   */
+  EmptyMedia
+}

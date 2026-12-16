@@ -1,8 +1,10 @@
 /**
  * What the merge gate checks on the workstation: the commit `origin/main` names after a fetch, and, where `main` has no
  * merge queue to check it, a pull request's head merged with that `main` in a scratch worktree
- * (`.claude/worktrees/pr-merge-<n>`), where `check changed` runs every task the difference from the `main` its run
+ * named for the pull request, where `check changed` runs every task the difference from the `main` its run
  * tested reaches, both sides, two tasks at a time as CI does.
+ *
+ * **Details**
  *
  * The one thing not to break: the scratch worktree is removed however the check ends, and nothing of it is pushed.
  *
@@ -108,7 +110,7 @@ export const MergeCheckLive: Layer.Layer<MergeCheck, never, Repo | ChildProcessS
             .spawn(
               ChildProcess.make(
                 "bun",
-                ["run", "beep", "check", "changed", "--base", run.base, "--", "--concurrency=2"],
+                ["run", "beep", "check", "changed", "--stage", "reached", "--base", run.base, "--", "--concurrency=2"],
                 { cwd: run.dir, stdin: "ignore", stdout: "inherit", stderr: "inherit", extendEnv: true }
               )
             )

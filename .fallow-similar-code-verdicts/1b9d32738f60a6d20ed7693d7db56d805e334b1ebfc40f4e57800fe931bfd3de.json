@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b9d32738f60a6d20ed7693d7db56d805e334b1ebfc40f4e57800fe931bfd3de",
+  "review_key": "similar-code:review:v1:3d16c62178c61c67d233d8f265bbf2c7f4736542d27631e261e0864e3e6ea58e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "generatesOnlyValid in better-auth test support limits it.prop to 50 runs; generates in PrMerge.property.test uses prop with the default run count and takes {name, schema}."
+}

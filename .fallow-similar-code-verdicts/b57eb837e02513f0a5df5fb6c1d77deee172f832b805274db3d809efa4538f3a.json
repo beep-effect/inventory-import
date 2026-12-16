@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b57eb837e02513f0a5df5fb6c1d77deee172f832b805274db3d809efa4538f3a",
+  "review_key": "similar-code:review:v1:61270b49070731e21ece31a00e8690fc56c3e86d334fd5303ea561d6a06dae14",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "brokenAt recovers the preceding successful rewrites after a parse failure; outcomeOf constructs a synthetic fix outcome for lint tests."
+}

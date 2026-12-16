@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { exactExports, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
+import { ExportsFinding, exactExports } from "../src/commands/Laws/Exports.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const manifest = (exports: Record<string, unknown>) => json({ name: "@inventory/ui", exports })
@@ -21,7 +21,7 @@ describe("laws exports", () => {
           "packages/foundation/ui-system/ui/src/components/button.tsx": "",
           "packages/foundation/ui-system/ui/src/hooks/use-thing.ts": ""
         },
-        Effect.map(exactExports(), render(exportsSentence)),
+        Effect.map(exactExports(), render(ExportsFinding.exportsSentence)),
         "packages/foundation/ui-system/ui"
       )
       expect(printed(report)).toEqual(["out: check-exports OK  @inventory/ui: 2 exact entries"])
@@ -29,8 +29,8 @@ describe("laws exports", () => {
     })
   )
 
-  // The kit's house files take pattern keys (2026-11-29, the kit's house files get pattern keys, the vendored files
-  // stay): `laws pattern-keys` holds those, so this law refuses a wildcard only into the vendored folders.
+  // The kit's house files take pattern keys: `laws pattern-keys` holds those, so this law refuses a wildcard only into the vendored folders.
+  // decision: 2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay
   it.effect(
     "leaves a pattern key into the kit's house files to laws pattern-keys",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -42,7 +42,7 @@ describe("laws exports", () => {
           }),
           "packages/foundation/ui-system/ui/src/components/button.tsx": ""
         },
-        Effect.map(exactExports(), render(exportsSentence)),
+        Effect.map(exactExports(), render(ExportsFinding.exportsSentence)),
         "packages/foundation/ui-system/ui"
       )
       expect(printed(report)).toEqual(["out: check-exports OK  @inventory/ui: 2 exact entries"])
@@ -60,7 +60,7 @@ describe("laws exports", () => {
           }),
           "packages/foundation/ui-system/ui/src/components/button.tsx": ""
         },
-        Effect.map(exactExports(), render(exportsSentence)),
+        Effect.map(exactExports(), render(ExportsFinding.exportsSentence)),
         "packages/foundation/ui-system/ui"
       )
       expect(printed(report)).toEqual(["out: check-exports OK  @inventory/ui: 2 exact entries"])
@@ -80,7 +80,7 @@ describe("laws exports", () => {
           }),
           "packages/foundation/ui-system/ui/src/components/nested/card.tsx": ""
         },
-        Effect.map(exactExports(), render(exportsSentence)),
+        Effect.map(exactExports(), render(ExportsFinding.exportsSentence)),
         "packages/foundation/ui-system/ui"
       )
       expect(report.failed).toBe(true)

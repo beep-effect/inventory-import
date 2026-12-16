@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b425d0d97b6971ffb739da2510293f77f5699755c616066684a4ba44edfbd15a",
+  "review_key": "similar-code:review:v1:5c791984f15844b638b3c6c60d619343af76d03a406fae201d4cf5f69675b540",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerFooter (drawer.tsx) renders `drawer-footer` as <div> with \"mt-auto flex flex-col gap-2\"; CardFooter (card.tsx) renders `card-footer` as <div> with \"flex items-center px-6 [.border-t]:pt-6\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

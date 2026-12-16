@@ -2,6 +2,24 @@
   "$schema": "../../node_modules/turbo/schema.json",
   "extends": ["//"],
   "tasks": {
+    // What is in node_modules holds what every registered patch writes (`beep patches installed`). The patch files
+    // are in every task's hash and node_modules is in none, so a task run after a patch changed and before
+    // `bun install` would run on the package as it was and be stored under the new patch's hash, then replayed
+    // after the install. So every task that runs or type-checks code waits for this one, whichever script started
+    // it (`bun run test` and `bun run beep check proofs` too), and a failure here runs none of them: every package
+    // task and every law (`beep patches check` refuses one that does not), and the root tasks that read installed
+    // types. Never replayed; under a second. A waiting task takes this one's hash into its own: the files bun
+    // applies, which every task has already, and the root's package.json, which says which file bun applies to which
+    // package. So an edit to the root's package.json runs every task again: without it, a line taken out of
+    // `patchedDependencies` would replay results made with the patch.
+    // It is this folder's task and not the CLI's because turbo adds a package's own package.json and turbo.json to
+    // each of its tasks, and so to every task that waits for it: in the CLI, every new law gave every task a new
+    // hash (explorations/ideal-architecture/decisions/2026-12-05-patches-installed-moves-to-the-patches-package.md).
+    // This folder's own two files change about as often as its patches do. `TurboCache.test.ts` holds the inputs.
+    "patches:installed": {
+      "cache": false,
+      "inputs": ["*.patch", "$TURBO_ROOT$/package.json"]
+    },
     // A patch's test proves a small model with the patched package. What it reads beyond this folder (the patches
     // are here, and the file bun applies): the kept file the patches are applied to, and the root's package.json,
     // which says which file bun applies to which package. bun.lock holds a patch's path and never its content.
@@ -18,7 +36,7 @@
     // (docs/patches.md). The runner is the repository's own command (`beep-cli mutants patches`): the CLI's
     // `transit` brings its source, as the catalog's mutants have it. What else it reads is what the tests read.
     "mutants": {
-      "dependsOn": ["@beep/repo-cli#patches:installed", "@beep/repo-cli#transit"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@beep/repo-cli#transit"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.shared.ts",

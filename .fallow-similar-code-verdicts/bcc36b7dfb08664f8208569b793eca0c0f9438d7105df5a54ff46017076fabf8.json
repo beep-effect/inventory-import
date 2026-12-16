@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bcc36b7dfb08664f8208569b793eca0c0f9438d7105df5a54ff46017076fabf8",
+  "review_key": "similar-code:review:v1:0148348ab70adff430e6f43b3084aa76daa81dd30454ee66f8ff259e89ea22c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode boundNames lists every top-level name a file binds outside its Effect imports, so the law can tell when a module's own name is taken. processExitsCode importMeanings classifies each specifier of one import as the process module, its exit, or something else. Names in scope against the meaning of one import."
+}

@@ -75,7 +75,7 @@ const longest = (lines: ReadonlyArray<ReadonlyArray<string>>): number => {
   })
   // The plan is made, and is one a store can be handed: no reason in it is past the bound.
   const plan = confirmPlan({ draft, review: current, authors: {} })
-  expect(S.is(ConfirmPlan)(plan)).toBe(true)
+  expect(ConfirmPlan.is(plan)).toBe(true)
   return Math.max(0, ...A.map(current.rows, (row) => A.join(A.map(row.reasons, englishReason), " ").length))
 }
 
@@ -157,7 +157,7 @@ describe("the reasons of a row, whatever its cells hold", () => {
     })
     const bases = A.flatMap(current.rows, (row) => A.map(row.proposals, (proposed) => englishEvidence(proposed.basis)))
     expect(bases.length).toBe(2)
-    expect(Math.max(...A.map(bases, (basis) => basis.length))).toBeLessThan(600)
+    expect(A.every(bases, (basis) => basis.length < 600)).toBe(true)
   })
 
   it("say a long value by its first characters and its length, and a short one whole", () => {

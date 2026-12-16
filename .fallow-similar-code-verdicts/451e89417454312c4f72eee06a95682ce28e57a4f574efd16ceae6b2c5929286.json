@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:451e89417454312c4f72eee06a95682ce28e57a4f574efd16ceae6b2c5929286",
+  "review_key": "similar-code:review:v1:a89ac11a49f8a23717e1f7171a0c438bc23865c47fd1f1b954ecbc662800ff1c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromN3Graph reads an N3 graph term into an RDF graph term, refusing variables; toN3Graph writes an RDF graph term to N3, accepting only the default graph. Opposite directions with different refusals."
+}

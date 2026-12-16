@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40ce78939be89d3402b5dc34d4fc4349d7dc5acc3f72929d5994f548926aa4ff",
+  "review_key": "similar-code:review:v1:b330709ccc5e8a564812c33c7d40fbcec1af6d31c1e4a6122d21e1029d38fd71",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "credential builds a stored Better Auth credential account row; membership builds a stored member row. Two tables of the SSO test's store; only the record-builder shape is shared."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ed11584b323fc21d82c8ec970735998c3bcea4c680cce74b5d155ef714d2db5",
+  "review_key": "similar-code:review:v1:57aeb76a260f911da8121d7855806941d5d1c2433b0d31bd237ce0f17e58c891",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "processExitsCode isLexical asks whether an oxc declaration is block-scoped (function, class, enum, namespace, let or const). SchemaIndexExtract isValueDeclaration asks whether a ts-morph node declares a value, var included. Different syntax trees and different sets."
+}

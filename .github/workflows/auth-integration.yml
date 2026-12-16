@@ -1,0 +1,31 @@
+name: Authentication integration trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      proof:
+        type: choice
+        description: Trial to run on the preview account
+        default: providers
+        options:
+          - providers
+          - plugin-checks
+          - stripe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-integration
+  cancel-in-progress: false
+
+jobs:
+  fleet:
+    name: Fleet
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    uses: beep-effect/inventory-import/.github/workflows/fleet-auth-integration.yml@main
+    permissions:
+      contents: read
+    with:
+      proof: ${{ inputs.proof }}
+    secrets: inherit

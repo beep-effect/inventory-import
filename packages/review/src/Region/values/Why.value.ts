@@ -13,7 +13,11 @@ import * as S from "effect/Schema"
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`. */
+/**
+ * Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`.
+ *
+ * @category models
+ */
 export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
   S.Struct({
     basis: S.String.pipe(S.annotateKey({ description: "The rule or the model behind the fix" })),
@@ -62,7 +66,35 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
 
   /** First position of the choice in the fix's primary value and alternatives. */
   static readonly choicePosition: {
+    /**
+     * Data-first. Finding an alternative after the suggested value.
+     *
+     * **Example** (Finding an alternative after the suggested value)
+     *
+     * ```ts
+     * import { Why } from "@inventory/review/Region/values/Why.value"
+     * import * as O from "effect/Option"
+     *
+     * const fix = { to: "EA", why: Why.make({ basis: "File heading", alternatives: ["BOX"] }) }
+     *
+     * O.getOrNull(Why.choicePosition(fix, "BOX")) // => 1
+     * ```
+     */
     (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }, value: string): O.Option<number>
+    /**
+     * Data-last. Looking for an unlisted choice.
+     *
+     * **Example** (Looking for an unlisted choice)
+     *
+     * ```ts
+     * import { Why } from "@inventory/review/Region/values/Why.value"
+     * import * as O from "effect/Option"
+     *
+     * const fix = { to: "EA", why: Why.make({ basis: "File heading", alternatives: ["BOX"] }) }
+     *
+     * O.isNone(Why.choicePosition("SET")(fix)) // => true
+     * ```
+     */
     (value: string): (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }) => O.Option<number>
   } = dual(
     2,
@@ -70,8 +102,12 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
       A.findFirstIndex(Why.choiceValues(fix), (candidate) => candidate === value)
   )
 }
-/** `Why` as it is encoded. */
 export declare namespace Why {
+  /**
+   * `Why` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly basis: string
     readonly detail?: string

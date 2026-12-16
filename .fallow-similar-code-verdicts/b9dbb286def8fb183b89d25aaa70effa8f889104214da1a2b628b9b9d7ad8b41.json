@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b9dbb286def8fb183b89d25aaa70effa8f889104214da1a2b628b9b9d7ad8b41",
+  "review_key": "similar-code:review:v1:84b76db5362b8a490f7a1fefe3e74e3924be4a64f32e02054f9c8d021fcb55ea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandInput and Command are two parts of command.tsx: CommandInput renders <div> (slot `command-input-wrapper`) with \"flex h-10 w-full rounded-md bg-transparent py-3 ...\"; Command renders <CommandPart> with \"flex h-full w-full flex-col overflow-hidden rounded-md ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

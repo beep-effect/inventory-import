@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d23695f3fada74d3bb07df1714a40c7160181d9449ae13c9824a456c32e72735",
+  "review_key": "similar-code:review:v1:8498b68957f4d7db2ef0af7716829fd8c0d84cff6d1615faa92a49b5a775c2b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectHeaderState (vendored data-table.tsx) picks column order, pinning and visibility for the header; selectTableState (hooks/use-data-table.ts) picks filters, paging and sorting for URL sync. Disjoint state slices."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:911113109663998f7858b28230c7c7fe88faeb14b66666ec0db8565f78ceb6db",
+  "review_key": "similar-code:review:v1:6ce8431fd34427f7384b27953e15ce5a1a846a89bddf3aa230c3b571961f7460",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedBadge (faceted.tsx) renders `faceted-badge` as <Comp> with \"flex h-[calc(--spacing(5.25))] w-fit max-w-full\"; AvatarBadge (avatar.tsx) renders `avatar-badge` as <span> with \"absolute right-0 bottom-0 z-10\". The same Badge part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

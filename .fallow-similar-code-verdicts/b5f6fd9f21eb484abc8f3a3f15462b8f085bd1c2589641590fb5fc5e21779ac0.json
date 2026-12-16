@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5f6fd9f21eb484abc8f3a3f15462b8f085bd1c2589641590fb5fc5e21779ac0",
+  "review_key": "similar-code:review:v1:7dd76cf0175cbba91012544f593de91db745a57f868c259387631465ace80679",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "description (cli-help) is an optional String with a --help annotation; optionalDefectMessage (vendored schema) is an optional NonEmptyString. Different schemas in different packages."
+}

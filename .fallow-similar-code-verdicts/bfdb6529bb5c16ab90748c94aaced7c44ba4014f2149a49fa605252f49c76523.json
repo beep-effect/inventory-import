@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bfdb6529bb5c16ab90748c94aaced7c44ba4014f2149a49fa605252f49c76523",
+  "review_key": "similar-code:review:v1:ff04fab0ee0f383baa6503afc06e3487247355d4e77acc257a6abb5cd4e5537e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryGetOp returns one page of a given query. entityQueryStreamOp streams every page of an entity query, defaulting to SELECT * FROM the entity. A page of any query and a stream of an entity."
+}

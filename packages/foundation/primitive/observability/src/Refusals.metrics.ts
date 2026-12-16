@@ -11,7 +11,7 @@ import * as Metric from "effect/Metric"
 /**
  * Refusals reported, by `error.type`.
  *
- * @category metrics
+ * @category constants
  */
 export const refusals = Metric.counter("app_refusals", {
   description: "Typed failures reported, by the failure's name",

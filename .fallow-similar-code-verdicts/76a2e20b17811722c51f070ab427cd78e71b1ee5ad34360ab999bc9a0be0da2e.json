@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76a2e20b17811722c51f070ab427cd78e71b1ee5ad34360ab999bc9a0be0da2e",
+  "review_key": "similar-code:review:v1:10c2edfe92ffa8982a2b9232163ae2422924457585cd50b68afa9ddcd9acc4ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "boundText in the app's i18n fill reads only the argument of a bindings.text(\"...\") call; literalText in the docs facets reads any string literal, template without substitution, or literals joined with +. Different expressions accepted for different jobs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7c81506954f3ce8e7819183eb651ae16970f19fd489d3dd7fe8d499fe97ef3b",
+  "review_key": "similar-code:review:v1:9c846f192fcc9f1988899eb403b97cc7dd3214997b5deb011d7426bdff70c42f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Format-specific dependency section extractors for npm package entries versus bun package info tuples."
+}

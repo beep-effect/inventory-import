@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c5511481dbf9105dfdf37cf243e07cfce04f084d45dcdde27da15721a6690cb",
+  "review_key": "similar-code:review:v1:aa0bb349299365c2b2dd918903faf02b2e606df6a99b863f73d86301398df654",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CorpusCheck.test checked runs corpusCheck after an extra setup step and renders corpus sentences; Okf.test checked runs okfCheck and renders OKF sentences with no setup step. Each test drives its own check."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cbe8b722e781d4249c1a8eaf62275aae62f097aa852deb3067a847888302cf31",
+  "review_key": "similar-code:review:v1:b73b7cb9c55256eef9a682b375561b58a788db0c308b4076e2c629b656a1dc6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdSpec writes a Playwright spec that posts a write and reports whether the guard held it. idleSpec writes one that only opens the page and waits, for a session the guard is killed in. Different specs for different trials."
+}

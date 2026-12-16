@@ -9,13 +9,18 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A generated idiom index folder: the repository root and the folder under it.
+ *
+ * **Details**
+ *
  * Where a generated index lives: the repository root and the folder under it.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomIndexDirectory extends S.Opaque<IdiomIndexDirectory, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -30,12 +35,12 @@ export class IdiomIndexDirectory extends S.Opaque<IdiomIndexDirectory, { readonl
   )
 ) {}
 
-/**
- * `IdiomIndexDirectory` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomIndexDirectory {
+  /**
+   * The encoded form accepted by the `IdiomIndexDirectory` schema, with `repoRoot`, `directory`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repoRoot: string
     readonly directory: string
@@ -43,9 +48,13 @@ export declare namespace IdiomIndexDirectory {
 }
 
 /**
+ * One generated file of an idiom index folder: its name, how many index rows it holds and its full text.
+ *
+ * **Details**
+ *
  * One generated Markdown file.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomIndexFile extends S.Opaque<IdiomIndexFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -60,12 +69,12 @@ export class IdiomIndexFile extends S.Opaque<IdiomIndexFile, { readonly brand: u
   )
 ) {}
 
-/**
- * `IdiomIndexFile` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomIndexFile {
+  /**
+   * The encoded form accepted by the `IdiomIndexFile` schema, with `file`, `entries`, `content`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly entries: number
@@ -74,32 +83,46 @@ export declare namespace IdiomIndexFile {
 }
 
 /**
- * How a committed file differs from the generated one.
+ * How a committed idiom index file differs from the generated one: missing, changed, or extra (committed but no longer generated).
  *
- * @category schemas
+ * **Details**
+ *
+ * The `idiomIndexDriftWords` static gives the word a drift line prints for each change: "missing", "changed", or "extra".
+ *
+ * @category models
  */
 export const IdiomIndexDriftChange = LiteralKit(["Missing", "Changed", "Extra"]).pipe(
   $I.annotate("IdiomIndexDriftChange", {
     description:
       "How a committed idiom index file differs from the generated one: missing, changed, or extra (committed but no longer generated)."
-  })
+  }),
+  withStatics((schema) => ({
+    /** What a drift line says of a change. */
+    idiomIndexDriftWords: schema.match({
+      Missing: () => "missing",
+      Changed: () => "changed",
+      Extra: () => "extra"
+    })
+  }))
 )
 export type IdiomIndexDriftChange = typeof IdiomIndexDriftChange.Type
 export declare namespace IdiomIndexDriftChange {
+  /**
+   * `IdiomIndexDriftChange` encodes as `"Missing"`, `"Changed"`, or `"Extra"`.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Changed" | "Extra"
 }
 
-/** What a drift line says of a change. */
-export const idiomIndexDriftWords: (change: IdiomIndexDriftChange) => string = IdiomIndexDriftChange.match({
-  Missing: () => "missing",
-  Changed: () => "changed",
-  Extra: () => "extra"
-})
-
 /**
+ * One difference between a committed idiom index folder and what its generator produces.
+ *
+ * **Details**
+ *
  * One difference between a committed index folder and what its generator produces.
  *
- * @category schemas
+ * @category models
  */
 export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -114,12 +137,12 @@ export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand:
   )
 ) {}
 
-/**
- * `IdiomIndexDrift` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomIndexDrift {
+  /**
+   * The encoded form accepted by the `IdiomIndexDrift` schema, with `file`, `change`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly change: IdiomIndexDriftChange.Encoded

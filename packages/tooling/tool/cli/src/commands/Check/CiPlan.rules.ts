@@ -1,0 +1,1069 @@
+/**
+ * The plan a run of CI allocates from the partition table, the check each allocated job runs again on it, the packing
+ * of short partitions by weight into each job's matrix, and the plan's lines for a person and for the workflow.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+import { isDocLedgerTask } from "../../Turbo.schema.ts"
+import type { ProfileJob, ProfilePackage, SettingTouch, TaskKind } from "./CheckProfile.schema.ts"
+import {
+  ChangeKind,
+  ChangeRead,
+  ChangeTaskScope,
+  LockReach,
+  changeTaskScope,
+  changedSettingReach,
+  profileOfRead,
+  skipsWork
+} from "./CheckProfile.schema.ts"
+import { CheckTier } from "./CheckTier.schema.ts"
+import type {
+  LawsShard,
+  Partition,
+  PartitionExtra,
+  PartitionId,
+  PlanEvent,
+  RequiredName
+} from "./CiPartition.schema.ts"
+import {
+  Allocation,
+  CiPlan,
+  LawSelection,
+  LeftOut,
+  LeftOutReason,
+  MatrixJob,
+  MatrixRow,
+  PackageSelection,
+  PartitionBin,
+  PartitionReach,
+  PartitionWork,
+  PlanGap,
+  StartedJob
+} from "./CiPartition.schema.ts"
+import { workspaceTaskReached } from "./TaskInputs.schema.ts"
+
+const inAnyFolder = (input: { readonly dir: string; readonly folders: ReadonlyArray<string> }): boolean =>
+  A.some(input.folders, (folder) => input.dir === folder || Str.startsWith(`${folder}/`)(input.dir))
+
+const selectionTakesPackage = (pkg: ProfilePackage): ((selection: PackageSelection) => boolean) =>
+  PackageSelection.match({
+    All: () => true,
+    Named: ({ packages: names }) => A.contains(names, pkg.name),
+    Under: ({ folders, except }) => inAnyFolder({ dir: pkg.dir, folders }) && !A.contains(except, pkg.name),
+    AllBut: ({ packages: excluded, folders }) =>
+      !A.contains(excluded, pkg.name) && !inAnyFolder({ dir: pkg.dir, folders })
+  })
+
+/**
+ * The workspaces a partition's selection takes.
+ *
+ * @category getters
+ */
+export const partitionWorkspaces = (input: {
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly selection: PackageSelection
+}): ReadonlyArray<ProfilePackage> => A.filter(input.packages, (pkg) => selectionTakesPackage(pkg)(input.selection))
+
+const partitionExtraTargets: ReadonlyArray<{
+  readonly partitionId: PartitionId
+  readonly task: string
+  readonly workspace: string
+  readonly targetTask: string
+}> = [
+  { partitionId: "rest-docs", task: "build", workspace: "@inventory/docs", targetTask: "test:reference" },
+  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/app", targetTask: "transit" }
+]
+
+const extraTaskTargets = (input: {
+  readonly partitionId: PartitionId
+  readonly task: string
+}): ReadonlyArray<{ readonly workspace: string; readonly task: string }> =>
+  A.map(
+    A.filter(partitionExtraTargets, (entry) => entry.partitionId === input.partitionId && entry.task === input.task),
+    (entry) => ({ workspace: entry.workspace, task: entry.targetTask })
+  )
+
+const workSelection = PartitionWork.match({
+  Packages: ({ selection }) => O.some(selection),
+  Turbo: ({ selection }) => O.some(selection),
+  Laws: () => O.none(),
+  Journeys: () => O.none(),
+  Started: () => O.none()
+})
+
+const allocationForKeptTasks = (input: {
+  readonly partitionId: PartitionId
+  readonly allocation: Allocation
+  readonly allTasks: ReadonlyArray<string>
+  readonly kept: ReadonlyArray<string>
+}): Result.Result<Allocation, LeftOut> => {
+  if (!A.isReadonlyArrayNonEmpty(input.kept)) {
+    return Result.fail(
+      LeftOut.make({
+        partition: input.partitionId,
+        reason: LeftOutReason.cases.NotReached.make({
+          sentence: `skips: no task of ${input.partitionId} declares any changed file as an input.`
+        })
+      })
+    )
+  }
+  const allKept = input.kept.length === input.allTasks.length
+  return Result.succeed(
+    Allocation.make({
+      partition: input.partitionId,
+      why: allKept
+        ? input.allocation.why
+        : `runs ${A.join(input.kept, ", ")}: declared task inputs read a changed file.`,
+      tasks: allKept ? O.none() : O.some(input.kept)
+    })
+  )
+}
+
+const partitionTaskReached = (input: {
+  readonly partitionId: PartitionId
+  readonly selection: PackageSelection
+  readonly change: ChangeRead.Read
+  readonly workspaces: ReadonlyArray<ProfilePackage>
+  readonly lockNames: ReadonlyArray<string>
+  readonly settingKinds: ReadonlyArray<TaskKind>
+  readonly settingTouches: ReadonlyArray<SettingTouch>
+  readonly task: string
+}): boolean => {
+  const { partitionId, selection, change, workspaces, lockNames, settingKinds, settingTouches, task } = input
+  if (O.exists(taskKindOfPartitionTask(task), (kind) => A.contains(settingKinds, kind))) return true
+  if (selectionHitsTouchForTask({ packages: change.packages, selection, touches: settingTouches, task })) return true
+  const targets = [
+    ...A.map(
+      A.filter(workspaces, (pkg) => A.contains(pkg.scripts, task)),
+      (pkg) => ({ workspace: pkg.name, task })
+    ),
+    ...extraTaskTargets({ partitionId, task })
+  ]
+  return A.some(targets, (target) =>
+    workspaceTaskReached({
+      workspace: target.workspace,
+      task: target.task,
+      changedFiles: change.changedFiles,
+      packages: change.packages,
+      lockNames,
+      specs: change.taskSpecs
+    })
+  )
+}
+
+const codeTaskPartition = (input: {
+  readonly change: ChangeRead.Read
+  readonly partition: Partition
+  readonly allocation: Allocation
+}): Result.Result<Allocation, LeftOut> => {
+  const { change, partition, allocation } = input
+  const selection = workSelection(partition.work)
+  if (O.isNone(selection)) return Result.succeed(allocation)
+  const allTasks = partitionTasks(partition)
+  const workspaces = partitionWorkspaces({ packages: change.packages, selection: selection.value })
+  const lockNames = LockReach.guards.Workspaces(change.lock) ? change.lock.names : A.empty<string>()
+  const settingReach = changedSettingReach(change)
+  const kept = A.filter(allTasks, (task) =>
+    partitionTaskReached({
+      partitionId: partition.id,
+      selection: selection.value,
+      change,
+      workspaces,
+      lockNames,
+      settingKinds: settingReach.kinds,
+      settingTouches: settingReach.touches,
+      task
+    })
+  )
+  return allocationForKeptTasks({ partitionId: partition.id, allocation, allTasks, kept })
+}
+
+/** The allocation of one partition by a job's profile rule, or its leaving out with the profile's reason. */
+const byProfile =
+  (input: { readonly change: ChangeRead; readonly partition: Partition }) =>
+  (job: ProfileJob): Result.Result<Allocation, LeftOut> => {
+    const profile = profileOfRead(job)(input.change)
+    if (!skipsWork(profile)) {
+      const allocation = Allocation.make({ partition: input.partition.id, why: profile.sentence })
+      return ChangeKind.guards.Code(profile.change) &&
+        ChangeRead.guards.Read(input.change) &&
+        A.isReadonlyArrayNonEmpty(input.change.taskSpecs)
+        ? codeTaskPartition({ change: input.change, partition: input.partition, allocation })
+        : Result.succeed(allocation)
+    }
+    const reason = ChangeKind.guards.Documents(profile.change)
+      ? LeftOutReason.cases.DocumentsOnly.make({ files: profile.change.files })
+      : LeftOutReason.cases.NotReached.make({ sentence: profile.sentence })
+    return Result.fail(LeftOut.make({ partition: input.partition.id, reason }))
+  }
+
+const partitionTaskKindMap: R.ReadonlyRecord<string, TaskKind> = {
+  check: "Types",
+  lint: "Lint",
+  test: "Test",
+  "test:second": "Test",
+  "test:slow": "Test",
+  "test:live": "Test",
+  build: "Build",
+  prove: "Proof",
+  verify: "Proof",
+  fold: "Proof",
+  "mutants:sample": "Proof"
+}
+
+/**
+ * The `TaskKind` of a turbo task inside a partition (`reason` has none and runs on workspace or rule reach alone).
+ *
+ * @category getters
+ */
+export const taskKindOfPartitionTask = (task: string): O.Option<TaskKind> => R.get(partitionTaskKindMap, task)
+
+/**
+ * The turbo tasks a partition runs when allocated whole, empty for laws, journeys, and started jobs.
+ *
+ * @category getters
+ */
+export const partitionTasks = (partition: Partition): ReadonlyArray<string> =>
+  PartitionWork.match({
+    Packages: () => CheckTier.tierTasks("ci"),
+    Turbo: ({ tasks }) => tasks,
+    Laws: () => A.empty<string>(),
+    Journeys: () => A.empty<string>(),
+    Started: () => A.empty<string>()
+  })(partition.work)
+
+const extraRequiredTask: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
+  StaticReference: O.some("build"),
+  StartupCpu: O.some("build"),
+  DataGrid: O.some("test:slow"),
+  UiVerification: O.some("test"),
+  Ripgrep: O.some("test:second"),
+  JavaFromPin: O.some("reason")
+}
+
+/**
+ * The extra steps a runner runs for a partition given its allocated tasks (all extras when `tasks` is none).
+ *
+ * @category getters
+ */
+export const partitionExtrasFor = (input: {
+  readonly partition: Partition
+  readonly tasks: O.Option<ReadonlyArray<string>>
+}): ReadonlyArray<PartitionExtra> => {
+  const extras =
+    PartitionWork.guards.Packages(input.partition.work) || PartitionWork.guards.Turbo(input.partition.work)
+      ? input.partition.work.extras
+      : A.empty<PartitionExtra>()
+  return O.match(input.tasks, {
+    onNone: () => extras,
+    onSome: (selected) =>
+      A.filter(extras, (extra) =>
+        O.match(extraRequiredTask[extra], {
+          onNone: () => false,
+          onSome: (requiredTask) => A.contains(selected, requiredTask)
+        })
+      )
+  })
+}
+
+/** True when a partition's workspace selection holds a workspace whose task reads one of the changed settings. */
+const selectionHitsTouchForTask = (input: {
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly selection: PackageSelection
+  readonly touches: ReadonlyArray<SettingTouch>
+  readonly task: string
+}): boolean => {
+  const hitsWorkspace = (workspace: string): boolean =>
+    PackageSelection.match({
+      All: () => true,
+      Named: ({ packages: names }) => A.contains(names, workspace),
+      Under: () =>
+        A.some(input.packages, (pkg) => pkg.name === workspace && selectionTakesPackage(pkg)(input.selection)),
+      AllBut: () =>
+        A.some(input.packages, (pkg) => pkg.name === workspace && selectionTakesPackage(pkg)(input.selection))
+    })(input.selection)
+  return A.some(
+    input.touches,
+    (touch) => (O.isNone(touch.task) || O.contains(touch.task, input.task)) && hitsWorkspace(touch.workspace)
+  )
+}
+
+/** Allocates or leaves out a partition when only root settings files (and optionally documents) changed. */
+const settingsPartition = (input: {
+  readonly scope: ChangeTaskScope.SettingsOnly
+  readonly change: ChangeRead.Read
+  readonly partition: Partition
+}): Result.Result<Allocation, LeftOut> => {
+  const { scope, change, partition } = input
+  const { kinds, touches, firstSetting } = scope
+  const skip = (sentence: string) =>
+    Result.fail(LeftOut.make({ partition: partition.id, reason: LeftOutReason.cases.NotReached.make({ sentence }) }))
+  const runAll = (why: string) => Result.succeed(Allocation.make({ partition: partition.id, why }))
+  if (PartitionReach.guards.Every(partition.reach)) {
+    return runAll("every change runs it, root settings included")
+  }
+  const filterTasks = ({
+    allTasks,
+    selection
+  }: {
+    readonly allTasks: ReadonlyArray<string>
+    readonly selection: PackageSelection
+  }): Result.Result<Allocation, LeftOut> => {
+    const kept = A.filter(
+      allTasks,
+      (task) =>
+        O.exists(taskKindOfPartitionTask(task), (k) => A.contains(kinds, k)) ||
+        selectionHitsTouchForTask({ packages: change.packages, selection, touches, task })
+    )
+    if (!A.isReadonlyArrayNonEmpty(kept)) {
+      return skip(`skips: ${firstSetting} reaches no task in ${partition.id}.`)
+    }
+    const narrow = kept.length === allTasks.length ? O.none() : O.some(kept)
+    return Result.succeed(
+      Allocation.make({
+        partition: partition.id,
+        why: `runs ${A.join(kept, ", ")}: ${firstSetting} reaches it.`,
+        tasks: narrow
+      })
+    )
+  }
+  return PartitionWork.match({
+    Packages: ({ selection }) => filterTasks({ allTasks: CheckTier.tierTasks("ci"), selection }),
+    Turbo: ({ tasks: allTasks, selection }) => filterTasks({ allTasks, selection }),
+    Laws: ({ shard }) => {
+      if (shard === "Documentation") return skip(`skips: ${firstSetting} reaches no documentation ledger.`)
+      const runs =
+        A.contains(kinds, "Laws") ||
+        A.contains(kinds, "Format") ||
+        (partition.id === "laws-scratch" && A.contains(kinds, "Lint"))
+      return runs
+        ? runAll(`runs: ${firstSetting} reaches the root laws.`)
+        : skip(`skips: ${firstSetting} reaches no root law in ${partition.id}.`)
+    },
+    Journeys: () => skip(`skips: ${firstSetting} reaches no browser journey.`),
+    Started: ({ job }) =>
+      job === "preview"
+        ? A.contains(kinds, "Preview")
+          ? runAll(`runs: ${firstSetting} reaches the preview deployment.`)
+          : skip(`skips: ${firstSetting} reaches no preview deployment.`)
+        : A.contains(kinds, "Fallow")
+          ? runAll(`runs: ${firstSetting} reaches Fallow.`)
+          : skip(`skips: ${firstSetting} reaches no Fallow check.`)
+  })(partition.work)
+}
+
+/** The allocation of one partition on a selected event (`pull_request`, `merge_group`, or queue `push`). */
+const onSelectedEvent =
+  (input: { readonly event: PlanEvent; readonly change: ChangeRead; readonly scope: ChangeTaskScope }) =>
+  (partition: Partition): Result.Result<Allocation, LeftOut> => {
+    if (PartitionReach.guards.PullRequests(partition.reach) && input.event !== "pull_request") {
+      return Result.fail(
+        LeftOut.make({
+          partition: partition.id,
+          reason: LeftOutReason.cases.PullRequestsOnly.make({ event: input.event })
+        })
+      )
+    }
+    if (ChangeTaskScope.guards.SettingsOnly(input.scope) && ChangeRead.guards.Read(input.change)) {
+      return settingsPartition({ scope: input.scope, change: input.change, partition })
+    }
+    return PartitionReach.match({
+      Every: (): Result.Result<Allocation, LeftOut> =>
+        Result.succeed(Allocation.make({ partition: partition.id, why: "every change runs it, documents included" })),
+      Profiled: ({ job }) => byProfile({ change: input.change, partition })(job),
+      PullRequests: ({ job }) => byProfile({ change: input.change, partition })(job),
+      GroupChange: ({ job }) => byProfile({ change: input.change, partition })(job)
+    })(partition.reach)
+  }
+
+/**
+ * The allocation of one partition on an unselected run (`schedule`, `workflow_dispatch`, or non-queue `push`):
+ * every one, except those that start on a pull request alone.
+ */
+const onOtherEvent =
+  (input: { readonly event: PlanEvent }) =>
+  (partition: Partition): Result.Result<Allocation, LeftOut> => {
+    const { event } = input
+    if (PartitionReach.guards.PullRequests(partition.reach))
+      return Result.fail(
+        LeftOut.make({ partition: partition.id, reason: LeftOutReason.cases.PullRequestsOnly.make({ event }) })
+      )
+    return Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
+  }
+
+/**
+ * `main` as the checkout fetched it: the base of a merge group's change.
+ *
+ * @category constants
+ */
+export const MAIN_BASE = "origin/main"
+
+/**
+ * The commit a run's change is read against: the base the step gives, except for a merge group, whose base is `main`
+ * (`MAIN_BASE`), never the group ahead of it.
+ *
+ * **Details**
+ *
+ * The queue builds a group stacked on another as the merge of its pull request onto the group ahead, so the group's
+ * `HEAD^1` is that group's head. Read against it, the change would leave out what the group ahead changed, and that
+ * group may yet leave the queue without landing. Read against `main`, it holds both.
+ *
+ * **Example** (A stacked group's base)
+ *
+ * ```ts
+ * import { planBase } from "./CiPlan.rules.ts"
+ *
+ * planBase({ event: "merge_group", given: "HEAD^1" }) // => "origin/main"
+ * planBase({ event: "pull_request", given: "HEAD^1" }) // => "HEAD^1"
+ * ```
+ *
+ * @category getters
+ */
+export const planBase = (input: { readonly event: PlanEvent; readonly given: string }): string =>
+  input.event === "merge_group" ? MAIN_BASE : input.given
+
+const eventSelectsByProfile = (input: { readonly event: PlanEvent; readonly selectPush?: boolean }): boolean =>
+  input.event === "pull_request" ||
+  input.event === "merge_group" ||
+  (input.event === "push" && input.selectPush === true)
+
+/**
+ * The plan of one run: a pull request, merge group, or queue-pushed `main` run (`selectPush: true`) allocates each
+ * partition its change reaches by the partition's profile rule and declared task inputs, leaving out the rest with the
+ * reason; a non-queue push and the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocate every
+ * non-PR partition whatever the change.
+ *
+ * @category getters
+ */
+export const planFor = (input: {
+  readonly event: PlanEvent
+  readonly change: ChangeRead
+  readonly table: ReadonlyArray<Partition>
+  readonly selectPush?: boolean
+}): CiPlan => {
+  const { event, change, table, selectPush } = input
+  const selects = eventSelectsByProfile(selectPush === undefined ? { event } : { event, selectPush })
+  const scope = selects ? changeTaskScope(change) : ChangeTaskScope.cases.All.make({})
+  const entries: ReadonlyArray<Result.Result<Allocation, LeftOut>> = selects
+    ? A.map(table, onSelectedEvent({ event, change, scope }))
+    : A.map(table, onOtherEvent({ event }))
+  const allocated = A.flatMap(entries, (entry) => entry.pipe(Result.getSuccess, O.toArray))
+  const leftOut = A.flatMap(entries, (entry) => entry.pipe(Result.getFailure, O.toArray))
+  return CiPlan.make({ event, allocated, leftOut })
+}
+
+/** The partitions a plan allocates, by id. */
+const held = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, (entry) => entry.partition)
+
+/**
+ * The check an allocated job runs before its work: the plan derived again from the same event and change, compared
+ * with the plan the job was given. A gap is the asking partition missing from the given plan, a partition the plan
+ * derived again allocates and the given one does not, or a task the derived plan requires inside an allocated
+ * partition that the given plan left out. None when the plan holds.
+ *
+ * @category getters
+ */
+export const leftOut = (input: {
+  readonly plan: CiPlan
+  readonly partition: PartitionId
+  readonly change: ChangeRead
+  readonly table: ReadonlyArray<Partition>
+  readonly selectPush?: boolean
+}): ReadonlyArray<PlanGap> => {
+  const given = held(input.plan)
+  const derivedPlan = planFor(
+    input.selectPush === undefined
+      ? { event: input.plan.event, change: input.change, table: input.table }
+      : { event: input.plan.event, change: input.change, table: input.table, selectPush: input.selectPush }
+  )
+  const derived = held(derivedPlan)
+  const missing = A.contains(given, input.partition)
+    ? A.empty<PlanGap>()
+    : A.of<PlanGap>(PlanGap.cases.NotHeld.make({ partition: input.partition }))
+  const withWork = A.map(
+    A.filter(derived, (id) => !A.contains(given, id)),
+    (partition): PlanGap => PlanGap.cases.LeftOutWithWork.make({ partition })
+  )
+  const tasksOf = (alloc: Allocation): O.Option<ReadonlyArray<string>> =>
+    O.orElse(alloc.tasks, () => partitionIn(input.table)(alloc.partition).pipe(O.map(partitionTasks)))
+  const missingTasks = A.flatMap(derivedPlan.allocated, (want): ReadonlyArray<PlanGap> =>
+    O.match(
+      A.findFirst(input.plan.allocated, (have) => have.partition === want.partition),
+      {
+        onNone: () => A.empty<PlanGap>(),
+        onSome: (have) =>
+          O.match(O.all({ wantTasks: tasksOf(want), haveTasks: tasksOf(have) }), {
+            onNone: () => A.empty<PlanGap>(),
+            onSome: ({ wantTasks, haveTasks }) =>
+              A.map(
+                A.filter(wantTasks, (task) => !A.contains(haveTasks, task)),
+                (task) => PlanGap.cases.LeftOutTask.make({ partition: want.partition, task })
+              )
+          })
+      }
+    )
+  )
+  return [...missing, ...withWork, ...missingTasks]
+}
+
+const heaviestFirst = Order.mapInput(Order.flip(Order.Number), (partition: Partition) => partition.weight)
+
+/** One partition in a bin of its own. */
+const binOf = (partition: Partition): PartitionBin =>
+  PartitionBin.make({ partitions: [partition.id], weight: partition.weight })
+
+/** A bin with one more partition in it. */
+const added = (partition: Partition) => (bin: PartitionBin) =>
+  PartitionBin.make({ partitions: A.append(bin.partitions, partition.id), weight: bin.weight + partition.weight })
+
+/** The bins with a partition placed in the first that has room under the ceiling, or in a new one. */
+const placed = (ceiling: number) => (partition: Partition) => (bins: ReadonlyArray<PartitionBin>) =>
+  O.match(
+    A.findFirstIndex(bins, (bin) => bin.weight + partition.weight <= ceiling),
+    {
+      onNone: () => A.append(bins, binOf(partition)),
+      onSome: (at) => A.map(bins, (bin, index) => (index === at ? added(partition)(bin) : bin))
+    }
+  )
+
+/**
+ * Packs partitions onto runners by weight, first fit, heaviest first: each goes into the first bin whose weight it
+ * keeps at or under the ceiling, in seconds, or opens a new one. A partition with a recorded reason to run alone, or
+ * heavier than the ceiling by itself, is a bin of its own; the bins that run alone come after the packed ones, in the
+ * order they were given.
+ *
+ * @category constructors
+ */
+export const packByWeight = (input: {
+  readonly partitions: ReadonlyArray<Partition>
+  readonly ceiling: number
+}): ReadonlyArray<PartitionBin> => {
+  const shared = A.sort(
+    A.filter(input.partitions, (partition) => O.isNone(partition.alone)),
+    heaviestFirst
+  )
+  const packed = A.reduce(shared, A.empty<PartitionBin>(), (bins, partition) => placed(input.ceiling)(partition)(bins))
+  const alone = A.map(
+    A.filter(input.partitions, (partition) => O.isSome(partition.alone)),
+    binOf
+  )
+  return A.appendAll(packed, alone)
+}
+
+/** A partition of the table by id. */
+const partitionIn = (table: ReadonlyArray<Partition>) => (id: PartitionId) =>
+  A.findFirst(table, (partition) => partition.id === id)
+
+/** A partition's name, or its id where the table does not hold it. */
+const nameIn = (table: ReadonlyArray<Partition>) => (id: PartitionId) =>
+  O.match(partitionIn(table)(id), { onNone: () => id, onSome: (partition) => partition.name })
+
+/**
+ * The plan as a person reads it: a heading with the event and the count, each partition it allocates with its job's
+ * name, required name, weight and reason, and each it leaves out with its reason.
+ *
+ * @category formatting
+ */
+export const planLines = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<string> => {
+  const { plan, table } = input
+  const total = plan.allocated.length + plan.leftOut.length
+  const runs = A.map(plan.allocated, (entry) => {
+    const taskNote = O.match(entry.tasks, {
+      onNone: () => "",
+      onSome: (tasks) => ` [tasks: ${A.join(tasks, ", ")}]`
+    })
+    return O.match(partitionIn(table)(entry.partition), {
+      onNone: () => `  runs      ${entry.partition}: ${entry.why}${taskNote}`,
+      onSome: (partition) =>
+        `  runs      ${partition.name} [${partition.id}, ${partition.required}, ${partition.weight} s]: ${entry.why}${taskNote}`
+    })
+  })
+  const skips = A.map(
+    plan.leftOut,
+    (entry) =>
+      `  left out  ${nameIn(table)(entry.partition)} [${entry.partition}]: ${LeftOutReason.leftOutSentence(entry.reason)}`
+  )
+  return [`ci plan (${plan.event}): ${plan.allocated.length} of ${total} partitions allocated`, ...runs, ...skips]
+}
+
+/**
+ * The partitions a plan allocates that answer to one required name, by id, in the table's order.
+ *
+ * @category getters
+ */
+export const allocatedFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly required: RequiredName
+}): ReadonlyArray<PartitionId> =>
+  A.filter(held(input.plan), (id) =>
+    O.exists(partitionIn(input.table)(id), (partition) => partition.required === input.required)
+  )
+
+/** The job each required name's partitions run in, the root laws' halves apart. */
+const jobOfRequired: R.ReadonlyRecord<RequiredName, MatrixJob> = {
+  Check: "parts",
+  Proofs: "model",
+  Itself: "reason",
+  Neither: "reason"
+}
+
+/**
+ * The job of `ci.yml` whose matrix holds a partition: none for a started job, which runs its own steps; the root laws'
+ * halves in `laws`, which alone reads the workflow runs; every other partition by the required name it answers to,
+ * "Check, test and build" in `parts`, "Proofs and search of the model" in `model`, no other name in `reason`.
+ *
+ * @category getters
+ */
+export const jobOf = (partition: Partition): O.Option<MatrixJob> => {
+  if (PartitionWork.guards.Started(partition.work)) return O.none()
+  return O.some(PartitionWork.guards.Laws(partition.work) ? "laws" : jobOfRequired[partition.required])
+}
+
+/**
+ * The started job a partition is, none for a partition a matrix holds.
+ *
+ * @category getters
+ */
+export const startedOf = (partition: Partition): O.Option<StartedJob> =>
+  PartitionWork.guards.Started(partition.work) ? O.some(partition.work.job) : O.none()
+
+/**
+ * The started jobs a plan allocates, in the table's order: each starts when it is listed, and is left out otherwise.
+ *
+ * @category getters
+ */
+export const startedFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<StartedJob> =>
+  A.flatMap(held(input.plan), (id) => partitionIn(input.table)(id).pipe(O.flatMap(startedOf), O.toArray))
+
+/** The partitions of the table a plan allocates to one job, in the table's order. */
+const allocatedTo = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly job: MatrixJob
+}): ReadonlyArray<Partition> =>
+  A.flatMap(held(input.plan), (id) =>
+    partitionIn(input.table)(id).pipe(
+      O.filter((partition) => O.contains(jobOf(partition), input.job)),
+      O.toArray
+    )
+  )
+
+/** The longest a job may be given, in minutes: GitHub's own limit for a hosted runner. */
+const longestTimeout = 360
+
+/** The artifact a bin's turbo times are kept under: its one partition's that keeps times, or one named by them all. */
+const timesOf = (bin: ReadonlyArray<Partition>): string => {
+  const kept = A.flatMap(bin, (partition) => O.toArray(partition.runner.times))
+  return kept.length === 1 && A.isReadonlyArrayNonEmpty(kept)
+    ? A.headNonEmpty(kept)
+    : `turbo-runs-${A.join(
+        A.map(bin, (partition) => partition.id),
+        "-"
+      )}`
+}
+
+/**
+ * The rows of one job's matrix: the partitions the plan allocates to it, packed onto runners by weight up to the
+ * ceiling (`packByWeight`), a row a runner. A row of one partition carries its name, timeout and artifact as the job
+ * had them; a row of several names them all, joined by " + ", and adds their timeouts, up to `longestTimeout`.
+ *
+ * @category getters
+ */
+export const matrixFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly job: MatrixJob
+  readonly ceiling: number
+}): ReadonlyArray<MatrixRow> => {
+  const bins = packByWeight({ partitions: allocatedTo(input), ceiling: input.ceiling })
+  const tasksForId = (id: PartitionId): O.Option<ReadonlyArray<string>> =>
+    O.flatMap(
+      A.findFirst(input.plan.allocated, (entry) => entry.partition === id),
+      (entry) => entry.tasks
+    )
+  return A.map(bins, (bin) => {
+    const members = A.flatMap(bin.partitions, (id) => O.toArray(partitionIn(input.table)(id)))
+    const extras = A.dedupe(
+      A.flatMap(members, (partition) => partitionExtrasFor({ partition, tasks: tasksForId(partition.id) }))
+    )
+    const webTasksList = O.match(tasksForId("web"), {
+      onNone: () => ["check", "lint", "test"] as const,
+      onSome: (tasks) => (A.isReadonlyArrayNonEmpty(tasks) ? tasks : (["check", "lint", "test"] as const))
+    })
+    const webTasks = A.join(webTasksList, " ")
+    return MatrixRow.make({
+      partitions: bin.partitions,
+      name: A.join(
+        A.map(members, (partition) => partition.name),
+        " + "
+      ),
+      timeoutMinutes: Math.min(
+        longestTimeout,
+        A.reduce(members, 0, (total, partition) => total + partition.runner.timeoutMinutes)
+      ),
+      times: timesOf(members),
+      extras,
+      webTasks: Str.isNonEmpty(webTasks) ? webTasks : "check lint test"
+    })
+  })
+}
+
+/**
+ * Whether the `plan` job runs the first-stage laws inline on this run instead of allocating the 5-runner `laws`
+ * matrix job.
+ *
+ * **Details**
+ *
+ * True on a documents-only pull request (change was read, `leftOut` is non-empty, and every left-out partition is
+ * `DocumentsOnly`). On code pull requests, merge groups (forced), pushes (retaining `LEDGER_BASE` comparisons against
+ * the last passing push), and nights the `laws` matrix runs instead.
+ *
+ * @category predicates
+ */
+export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: ChangeRead }): boolean =>
+  input.plan.event === "pull_request" &&
+  ChangeRead.guards.Read(input.change) &&
+  A.isReadonlyArrayNonEmpty(input.plan.leftOut) &&
+  A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
+
+/**
+ * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the
+ * plan, and the required name that waits for it passes that skip. When `lawsInPlan` is true, the `plan` job itself
+ * runs the first-stage laws before any heavy job starts, so the separate `laws` matrix job is left out.
+ *
+ * @category getters
+ */
+export const jobsFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly lawsInPlan: boolean
+}): ReadonlyArray<MatrixJob> =>
+  A.filter(
+    MatrixJob.literals,
+    (job) =>
+      !(input.lawsInPlan && job === "laws") &&
+      A.isReadonlyArrayNonEmpty(allocatedTo({ plan: input.plan, table: input.table, job }))
+  )
+
+/**
+ * What the plan left out of one required name's work, in words: each partition's name and the reason, or "nothing"
+ * where it left out none. The required name's job prints it beside the results it waited for.
+ *
+ * @category formatting
+ */
+export const skippedFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly required: RequiredName
+}): string => {
+  const skipped = A.filter(input.plan.leftOut, (entry) =>
+    O.exists(partitionIn(input.table)(entry.partition), (partition) => partition.required === input.required)
+  )
+  return A.isReadonlyArrayNonEmpty(skipped)
+    ? A.join(
+        A.map(
+          skipped,
+          (entry) => `${nameIn(input.table)(entry.partition)} (${LeftOutReason.leftOutSentence(entry.reason)})`
+        ),
+        "; "
+      )
+    : "nothing"
+}
+
+const folderFilter = (folder: string): string => `./${folder}/**`
+
+/**
+ * The turbo filters of a selection of workspaces: none for every workspace, `--filter=<name>` for each named one and
+ * `--filter=!<name>` for each left out, as words handed to turbo with no shell between.
+ *
+ * @category formatting
+ */
+export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
+  All: (): ReadonlyArray<string> => [],
+  Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
+  Under: ({ folders, except }): ReadonlyArray<string> => [
+    ...A.map(folders, (folder) => `--filter=${folderFilter(folder)}`),
+    ...A.map(except, (name) => `--filter=!${name}`)
+  ],
+  AllBut: ({ packages, folders }): ReadonlyArray<string> => [
+    ...A.map(packages, (name) => `--filter=!${name}`),
+    ...A.map(folders, (folder) => `--filter=!${folderFilter(folder)}`)
+  ]
+})
+
+/**
+ * The partition of the table by id, none where the table does not hold it.
+ *
+ * @category getters
+ */
+export const partitionOf = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly partition: PartitionId
+}): O.Option<Partition> => partitionIn(input.table)(input.partition)
+
+/**
+ * The workspaces a partition's turbo run takes, none where its work is not a turbo run (the laws, the journeys).
+ *
+ * @category getters
+ */
+export const selectionOf = (partition: Partition): O.Option<PackageSelection> =>
+  PartitionWork.guards.Packages(partition.work) || PartitionWork.guards.Turbo(partition.work)
+    ? O.some(partition.work.selection)
+    : O.none()
+
+/**
+ * Whether a plan allocates a partition.
+ *
+ * @category predicates
+ */
+export const allocates = (input: { readonly plan: CiPlan; readonly partition: PartitionId }): boolean =>
+  A.contains(held(input.plan), input.partition)
+
+/**
+ * Whether a plan left a partition out because the change is documents only.
+ *
+ * @category predicates
+ */
+export const documentsOnlyFor = (input: { readonly plan: CiPlan; readonly partition: PartitionId }): boolean =>
+  A.some(
+    input.plan.leftOut,
+    (entry) => entry.partition === input.partition && LeftOutReason.guards.DocumentsOnly(entry.reason)
+  )
+
+/**
+ * The laws a partition names: none where it takes the rest of its half or runs no laws.
+ *
+ * @category getters
+ */
+export const lawNamesOf = (partition: Partition): ReadonlyArray<string> =>
+  PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
+    ? partition.work.laws.laws
+    : A.empty<string>()
+
+/** The laws the partitions of one half name, but the one partition given. */
+const namedLaws = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly shard: LawsShard
+  readonly except: PartitionId
+}): ReadonlyArray<string> =>
+  A.flatMap(input.table, (partition) =>
+    PartitionWork.guards.Laws(partition.work) && partition.work.shard === input.shard && partition.id !== input.except
+      ? lawNamesOf(partition)
+      : A.empty<string>()
+  )
+
+/**
+ * The laws a partition runs, among the laws turbo runs for the check (`lawTasks`): none where its work is not laws;
+ * the laws of its half it names; or, where it takes the rest, every law of its half no other partition of the table
+ * names. A name that is not a law of its half is passed over here and refused by the partition table's law.
+ *
+ * @category getters
+ */
+export const lawsHeldBy = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly laws: ReadonlyArray<string>
+  readonly partition: Partition
+}): ReadonlyArray<string> => {
+  const { table, laws, partition } = input
+  if (!PartitionWork.guards.Laws(partition.work)) return A.empty<string>()
+  const shard = partition.work.shard
+  const ofHalf = A.filter(laws, (law) => isDocLedgerTask(law) === (shard === "Documentation"))
+  return LawSelection.match({
+    Named: ({ laws: names }): ReadonlyArray<string> => A.filter(ofHalf, (law) => A.contains(names, law)),
+    Rest: (): ReadonlyArray<string> => {
+      const named = namedLaws({ table, shard, except: partition.id })
+      return A.filter(ofHalf, (law) => !A.contains(named, law))
+    }
+  })(partition.work.laws)
+}
+
+/**
+ * The first stage of a plan for one half of the laws: the law partitions of that half the plan allocates, in the
+ * table's order. It is what a change is checked with before any heavy job: the laws it touches, each replayed by turbo
+ * while the files it reads are unchanged. The local commands run it, and every other partition stays CI's.
+ *
+ * @category getters
+ */
+export const firstStage = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly shard: LawsShard
+}): ReadonlyArray<PartitionId> =>
+  A.flatMap(input.table, (partition) =>
+    PartitionWork.guards.Laws(partition.work) &&
+    partition.work.shard === input.shard &&
+    allocates({ plan: input.plan, partition: partition.id })
+      ? A.of(partition.id)
+      : A.empty<PartitionId>()
+  )
+
+/**
+ * Formats a list of law partition ids as `--part <id>` flags for `check laws`, or empty when none are allocated.
+ *
+ * @category formatting
+ */
+export const lawPartFlags = (parts: ReadonlyArray<PartitionId>): string =>
+  A.join(
+    A.map(parts, (part) => `--part ${part}`),
+    " "
+  )
+
+/**
+ * The label prefixes managed by CI plan marks (`lane:` and `skipped:`). Human workflow labels outside these prefixes
+ * are never touched.
+ *
+ * @category constants
+ */
+// literal-case: GitHub label prefixes for computed CI plan marks
+export const markPrefixes: ReadonlyArray<string> = ["lane:", "skipped:"]
+
+/**
+ * Whether a GitHub label is a computed CI plan mark managed by `ci plan`.
+ *
+ * @category predicates
+ */
+export const isPlanMarkLabel = (label: string): boolean =>
+  A.some(markPrefixes, (prefix) => Str.startsWith(prefix)(label))
+
+const skippedMarksOf = (input: {
+  readonly hasParts: boolean
+  readonly hasModel: boolean
+  readonly hasReason: boolean
+  readonly hasPreview: boolean
+  readonly hasFallow: boolean
+}): ReadonlyArray<string> => {
+  // literal-case: GitHub label names for skipped CI job groups
+  const entries: ReadonlyArray<readonly [boolean, string]> = [
+    [input.hasParts, "skipped:parts"],
+    [input.hasModel, "skipped:model"],
+    [input.hasReason, "skipped:reason"],
+    [input.hasPreview, "skipped:preview"],
+    [input.hasFallow, "skipped:fallow"]
+  ]
+  return A.flatMap(entries, ([present, label]) => (present ? A.empty<string>() : A.of(label)))
+}
+
+const laneOf = (input: { readonly plan: CiPlan; readonly anyHeavy: boolean }): string => {
+  // literal-case: GitHub label names for computed CI plan marks
+  if (A.isReadonlyArrayEmpty(input.plan.leftOut)) return "lane:full"
+  const onlyDocuments =
+    !input.anyHeavy && A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
+  return onlyDocuments ? "lane:documents" : "lane:selected"
+}
+
+/**
+ * The computed pull request marks derived from a plan: one `lane:*` label (`lane:documents`, `lane:selected`, or
+ * `lane:full`) plus one `skipped:*` label for each major job group the plan leaves out. Advisory only; no gate reads
+ * labels.
+ *
+ * @category getters
+ */
+export const planMarks = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<string> => {
+  const { plan, table } = input
+  const hasParts = A.isReadonlyArrayNonEmpty(allocatedTo({ plan, table, job: "parts" }))
+  const hasModel = A.isReadonlyArrayNonEmpty(allocatedTo({ plan, table, job: "model" }))
+  const hasReason = A.isReadonlyArrayNonEmpty(allocatedTo({ plan, table, job: "reason" }))
+  const started = startedFor({ plan, table })
+  const hasPreview = A.contains(started, "preview")
+  const hasFallow = A.contains(started, "audit") || A.contains(started, "similar-code-review")
+  const anyHeavy = hasParts || hasModel || hasReason || hasPreview || hasFallow
+  return [laneOf({ plan, anyHeavy }), ...skippedMarksOf({ hasParts, hasModel, hasReason, hasPreview, hasFallow })]
+}
+
+/**
+ * The label additions and removals needed to sync a pull request's managed CI plan marks (`lane:*`, `skipped:*`)
+ * without touching any other label.
+ *
+ * @category getters
+ */
+export const markLabelDiff = (input: {
+  readonly current: ReadonlyArray<string>
+  readonly desired: ReadonlyArray<string>
+}): { readonly toAdd: ReadonlyArray<string>; readonly toRemove: ReadonlyArray<string> } => ({
+  toAdd: A.filter(input.desired, (label) => !A.contains(input.current, label)),
+  toRemove: A.filter(input.current, (label) => isPlanMarkLabel(label) && !A.contains(input.desired, label))
+})
+
+const escapeCell = (text: string): string => Str.replaceAll("|", "\\|")(text)
+
+const stageOf = (input: { readonly lawsInPlan: boolean; readonly partition: Partition }): string =>
+  PartitionWork.guards.Laws(input.partition.work) && input.lawsInPlan
+    ? "plan (first stage)"
+    : O.getOrElse(jobOf(input.partition), () => O.getOrElse(startedOf(input.partition), () => "plan"))
+
+/**
+ * The plan formatted as Markdown for `GITHUB_STEP_SUMMARY`, including its computed marks, allocated partitions (with
+ * their stage or job), and left-out partitions with reasons.
+ *
+ * @category formatting
+ */
+export const planSummaryMarkdown = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly lawsInPlan: boolean
+}): string => {
+  const { plan, table, lawsInPlan } = input
+  const total = plan.allocated.length + plan.leftOut.length
+  const marks = A.join(
+    A.map(planMarks({ plan, table }), (mark) => `\`${mark}\``),
+    ", "
+  )
+  const allocatedRows = A.map(plan.allocated, (entry) => {
+    const taskNote = O.match(entry.tasks, {
+      onNone: () => "",
+      onSome: (tasks) => ` (tasks: ${A.join(tasks, ", ")})`
+    })
+    return O.match(partitionIn(table)(entry.partition), {
+      onNone: () => `| ${escapeCell(entry.partition)} | - | - | ${escapeCell(`${entry.why}${taskNote}`)} |`,
+      onSome: (partition) =>
+        `| ${escapeCell(partition.name)} (\`${partition.id}\`) | ${escapeCell(stageOf({ lawsInPlan, partition }))} | ${partition.required} | ${escapeCell(`${entry.why}${taskNote}`)} |`
+    })
+  })
+  const leftOutSection = A.isReadonlyArrayEmpty(plan.leftOut)
+    ? []
+    : [
+        "",
+        "### Left out",
+        "",
+        "| Partition | Reason |",
+        "| --- | --- |",
+        ...A.map(
+          plan.leftOut,
+          (entry) =>
+            `| ${escapeCell(nameIn(table)(entry.partition))} (\`${entry.partition}\`) | ${escapeCell(LeftOutReason.leftOutSentence(entry.reason))} |`
+        )
+      ]
+  return `${A.join(
+    [
+      `## CI Plan (\`${plan.event}\`): ${plan.allocated.length} of ${total} partitions allocated`,
+      "",
+      `Marks: ${marks}`,
+      "",
+      "### Allocated",
+      "",
+      "| Partition | Job / Stage | Required | Why |",
+      "| --- | --- | --- | --- |",
+      ...allocatedRows,
+      ...leftOutSection
+    ],
+    "\n"
+  )}\n`
+}

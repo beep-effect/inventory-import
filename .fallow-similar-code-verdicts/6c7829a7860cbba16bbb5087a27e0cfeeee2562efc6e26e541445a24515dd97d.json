@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c7829a7860cbba16bbb5087a27e0cfeeee2562efc6e26e541445a24515dd97d",
+  "review_key": "similar-code:review:v1:9630a433c23df4c166928ed56ca9f32ee10ba466edf74838a1a6d92631dbe653",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tsconfig's roundTrips accepts an optional canonicalize transform and generates from schema, whereas npm-spec's roundTripsWith accepts a separate generation schema with no canonicalization hook."
+}

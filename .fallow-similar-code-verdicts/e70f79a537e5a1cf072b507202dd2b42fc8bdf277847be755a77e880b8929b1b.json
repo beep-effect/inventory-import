@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e70f79a537e5a1cf072b507202dd2b42fc8bdf277847be755a77e880b8929b1b",
+  "review_key": "similar-code:review:v1:6930d179fbc86f519d17f77f0e6ffd9d6cea3b4a4dec91da0e6099cf5cda9489",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "getInputValue in the package's DataTableRangeFilter takes an Option of the typed text; getInputValue in the kit's data-table-range-filter.tsx takes the text itself. Both keep a blank or numeric draft and blank anything else. The kit's copy is module-private in a vendored file kept as shipped, so the package cannot import it."
+}

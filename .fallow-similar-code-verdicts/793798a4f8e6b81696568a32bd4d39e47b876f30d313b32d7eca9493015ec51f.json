@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:793798a4f8e6b81696568a32bd4d39e47b876f30d313b32d7eca9493015ec51f",
+  "review_key": "similar-code:review:v1:c78e798502948067d79ad2726e33c208ad21143f6c23386dd1909ebc7757aeba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFacetedFilter is a column's quick filter in the toolbar, with its badges and Clear, writing the ticked values. SelectFilterValue is the value list inside one filter menu row, writing a row draft. Different places and different writes."
+}

@@ -3,6 +3,10 @@ type: Decision
 title: "An item's name, preferred vendor and tags are enforced on writes, stored items read as they are"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/catalog/contract/src/Item/values/ItemFields.value.ts
+  - packages/catalog/contract/src/Item/Item.read.ts
+  - packages/catalog/contract/test/ItemFieldsOnWrites.test.ts
 ---
 
 **Decision:** 3 findings on one kind of record, an item's own fields (catalog-contract ItemFields.value.ts). The name is promised trimmed, but ' Bolt ' is kept (:42). Vendors promise at most one preferred, but two can be stored (:90). Tags promise lower case, each once, but ['Fragile', 'Fragile', ''] is stored (:78). The Items page shows what is stored. Which rule? Held by the package quality loop; shortlist round 3 ([shortlist](../goals/package-quality-loop/shortlist.md), "Item fields").

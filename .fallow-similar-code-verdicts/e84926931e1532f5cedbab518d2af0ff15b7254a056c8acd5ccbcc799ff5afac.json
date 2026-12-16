@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e84926931e1532f5cedbab518d2af0ff15b7254a056c8acd5ccbcc799ff5afac",
+  "review_key": "similar-code:review:v1:e19e6229ff8849500a7d3e1d9c4f57bc50b05f58938286918861ec2d73bfe1fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sequenceWidth returns a lead byte's width; maxSecondByte returns its second-byte upper bound. Different rules."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:019eba189cd0bf2d2a20020cfbf919bea99c4592bafe8cbd781d770f9538b405",
+  "review_key": "similar-code:review:v1:ddbef374a37e21c43547d3e2ed7e31bfe830e1a4b007453a1e5f9e72a0f56952",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "misnamedChecks finds checks whose names do not match their column; checkSql (test fixture) lists check SQL text. Different results."
+}

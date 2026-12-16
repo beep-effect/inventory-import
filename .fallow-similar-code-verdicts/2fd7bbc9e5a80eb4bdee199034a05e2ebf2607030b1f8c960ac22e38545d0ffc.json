@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
+  "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resultAgrees checks that the Result step's Imported and Updated add up to what the confirm said; confirmAgrees checks that the confirm's number is the Review's Ready count. Two separate checks of the sample journey."
+}

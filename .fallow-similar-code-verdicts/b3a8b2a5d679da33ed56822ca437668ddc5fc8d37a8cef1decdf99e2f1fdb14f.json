@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b3a8b2a5d679da33ed56822ca437668ddc5fc8d37a8cef1decdf99e2f1fdb14f",
+  "review_key": "similar-code:review:v1:e506038ffba78be65881510ec4bea7f8c3cb3ead14b368138be345c72313671f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

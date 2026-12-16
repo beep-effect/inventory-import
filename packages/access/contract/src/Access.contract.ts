@@ -20,12 +20,21 @@ import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { AuditTrail } from "./Activity/AuditTrail.read.ts"
+import { AddTeamMember, CreateTeam, DefineRole, GrantDefinedRole, RenameTeam } from "./People/Groups.payload.ts"
+import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/Groups.rejection.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
 import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
+import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
+import { ListBehind } from "./People/values/ListBehind.value.ts"
 import { Person } from "./People/values/Person.value.ts"
+import { Team, TeamId } from "./People/values/Team.value.ts"
 import { SessionState } from "./Session/SessionState.read.ts"
 
-/** The request header the test identity reads. The Worker ignores it: the session cookie alone names the actor. */
+/**
+ * The request header the test identity reads. The Worker ignores it: the session cookie alone names the actor.
+ *
+ * @category constants
+ */
 export const actingAsHeader = "x-acting-as"
 
 /**
@@ -35,10 +44,16 @@ export const actingAsHeader = "x-acting-as"
  * the one named here, the request is refused with `NotSignedIn` before anything is read or written: nothing a page
  * pressed is done as somebody else, and no page is answered with somebody else's data. A request without it is served
  * as the session's member, as before.
+ *
+ * @category constants
  */
 export const pageMemberHeader = "x-page-member"
 
-/** Who the caller is, and the people in their organization. */
+/**
+ * Who the caller is, and the people in their organization.
+ *
+ * @category models
+ */
 // literal-case: HttpApi accessor name
 export class IdentityApi extends HttpApiGroup.make("identity")
   .add(
@@ -85,9 +100,20 @@ const memberId = {
   )
 }
 
+const teamId = {
+  teamId: TeamId.pipe(
+    S.annotateKey({
+      description: "The team's id, as `people.listTeams` gives it",
+      examples: [TeamId.make("team_floor")]
+    })
+  )
+}
+
 /**
  * Who is in the organization. Every member can read the list; adding a person, changing a role and removing a
  * member need the admin role. A person is added by the email they signed up with: no email is sent.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class PeopleApi extends HttpApiGroup.make("people")
@@ -107,37 +133,100 @@ export class PeopleApi extends HttpApiGroup.make("people")
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,
-      success: AddPersonOutcome,
+      success: [ListBehind, AddPersonOutcome],
       error: [Forbidden, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Add a person who has signed up, with a role")
       .annotate(
         OpenApi.Description,
-        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). Needs the admin role."
+        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). In an organization the access model holds, an add recorded before the list showed it answers 202 `ListBehind`, with the person and a sentence saying the list follows. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("setRole", "/:memberId/role", {
       params: memberId,
       payload: ChangeRole,
-      success: Person,
+      success: [ListBehind, Person],
       error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Change a person's role")
       .annotate(
         OpenApi.Description,
-        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. Needs the admin role."
+        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. In an organization the access model holds, a change recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.delete("remove", "/:memberId", {
       params: memberId,
-      success: HttpApiSchema.NoContent,
+      success: [ListBehind, HttpApiSchema.NoContent],
       error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Remove a person from the organization")
       .annotate(
         OpenApi.Description,
-        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. Needs the admin role."
-      )
+        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. In an organization the access model holds, a removal recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
+      ),
+    HttpApiEndpoint.get("listTeams", "/teams", {
+      success: S.Array(Team).annotate({ description: "The organization's teams" }),
+      error: StorageUnavailable
+    }).annotate(OpenApi.Summary, "List this organization's teams"),
+    HttpApiEndpoint.post("createTeam", "/teams", {
+      payload: CreateTeam,
+      success: Team,
+      error: [Forbidden, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Create a team. Needs the admin role."),
+    HttpApiEndpoint.post("renameTeam", "/teams/:teamId", {
+      params: teamId,
+      payload: RenameTeam,
+      success: Team,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Rename a team. Needs the admin role."),
+    HttpApiEndpoint.delete("deleteTeam", "/teams/:teamId", {
+      params: teamId,
+      success: HttpApiSchema.NoContent,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Delete a team. Needs the admin role."),
+    HttpApiEndpoint.post("addTeamMember", "/teams/:teamId/members", {
+      params: teamId,
+      payload: AddTeamMember,
+      success: Team,
+      error: [Forbidden, GroupNotFound, TeamMemberRefused, StorageUnavailable]
+    }).annotate(
+      OpenApi.Summary,
+      "Add a member of this organization to a team. A member of another organization is refused."
+    ),
+    HttpApiEndpoint.delete("removeTeamMember", "/teams/:teamId/members/:memberId", {
+      params: { ...teamId, ...memberId },
+      success: Team,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Remove a member from a team. Needs the admin role."),
+    HttpApiEndpoint.get("listRoles", "/roles", {
+      success: S.Array(DefinedRole).annotate({ description: "The organization's defined roles" }),
+      error: StorageUnavailable
+    }).annotate(OpenApi.Summary, "List roles an admin defined for this organization"),
+    HttpApiEndpoint.post("defineRole", "/roles", {
+      payload: DefineRole,
+      success: DefinedRole,
+      error: [Forbidden, DefinedRoleRefused, StorageUnavailable]
+    }).annotate(
+      OpenApi.Summary,
+      "Define a role under admin, editor or viewer. It can only keep permissions that base already has."
+    ),
+    HttpApiEndpoint.get("listGrants", "/roles/grants", {
+      success: S.Array(DefinedRoleGrant).annotate({ description: "Who holds a defined role here" }),
+      error: StorageUnavailable
+    }).annotate(OpenApi.Summary, "Who holds a defined role in this organization"),
+    HttpApiEndpoint.post("grantRole", "/roles/grants", {
+      payload: GrantDefinedRole,
+      success: DefinedRoleGrant,
+      error: [Forbidden, GroupNotFound, DefinedRoleRefused, StorageUnavailable]
+    }).annotate(
+      OpenApi.Summary,
+      "Grant a defined role. The stored role stays the base. Another organization is unchanged."
+    ),
+    HttpApiEndpoint.delete("revokeRole", "/roles/grants/:memberId", {
+      params: memberId,
+      success: HttpApiSchema.NoContent,
+      error: [Forbidden, GroupNotFound, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Revoke a defined role. The stored admin, editor or viewer role stays.")
   )
   .middleware(Identity)
   .prefix("/people")
@@ -149,8 +238,10 @@ export class PeopleApi extends HttpApiGroup.make("people")
 
 /**
  * The audit trail of the current member's organization: who did what, newest first. It is written only by the
- * things it records (an upload, an import, a take-back, a change of role), in the same batch, never by a request of
- * its own.
+ * things it records (an upload, an import, a take-back, a change of role), never by a request of its own: most in
+ * the write they record, and an import's confirm by the catalog's record of it once its items are written.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class ActivityApi extends HttpApiGroup.make("activity")
@@ -163,7 +254,7 @@ export class ActivityApi extends HttpApiGroup.make("activity")
       .annotate(OpenApi.Summary, "The organization's audit trail, newest first")
       .annotate(
         OpenApi.Description,
-        "Who did what in the caller's organization, newest first. A line is written only by the thing it records (an upload, an import, a take-back, an edit, a change of role), in the same batch; no request writes one of its own. Any member may read it."
+        "Who did what in the caller's organization, newest first. A line is written only by the thing it records (an upload, an import, a take-back, an edit, a change of role); no request writes one of its own. Most are written with the change they record; an import's confirm is written by the catalog once its items are stored. Any member may read it."
       )
   )
   .middleware(Identity)
@@ -171,5 +262,5 @@ export class ActivityApi extends HttpApiGroup.make("activity")
   .annotate(OpenApi.Title, "Activity")
   .annotate(
     OpenApi.Description,
-    "The audit trail of the caller's organization: who did what, newest first. It is written only by the things it records, in the same batch, never by a request of its own."
+    "The audit trail of the caller's organization: who did what, newest first. It is written only by the things it records, never by a request of its own."
   ) {}

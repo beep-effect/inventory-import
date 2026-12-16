@@ -9,20 +9,20 @@ import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+import { confirmedColumns } from "./internal/sharedColumns.ts"
+
 /**
  * A projected confirm, with counts populated when the item write or take-back finishes.
  *
- * @category tables
+ * @category models
  */
 export const importBatchRow = sqliteTable(
   "importBatchRow",
   {
     organizationId: text("organizationId").notNull(),
     id: text("id").notNull(),
-    importId: text("importId").notNull(),
-    confirmedById: text("confirmedById").notNull(),
-    confirmedByName: text("confirmedByName").notNull(),
-    confirmedAt: text("confirmedAt").notNull(),
+    ...confirmedColumns(),
     created: integer("created"),
     updated: integer("updated"),
     already: integer("already"),
@@ -34,9 +34,12 @@ export const importBatchRow = sqliteTable(
     takenBackAt: text("takenBackAt"),
     removed: integer("removed"),
     restored: integer("restored"),
-    kept: integer("kept")
+    kept: integer("kept"),
+    confirmedOperator: text("confirmedOperator"),
+    takenBackOperator: text("takenBackOperator")
   },
   (t) => [
+    ...catalogChecks({ table: "importBatchRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("importBatchRow_import").on(t.organizationId, t.importId, t.confirmedAt),

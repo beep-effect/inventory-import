@@ -7,6 +7,8 @@
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -15,7 +17,11 @@ import { $I } from "./internal/identity.ts"
  * @category models
  */
 export const T3ThreadId = S.String.check(S.isPattern(/^[A-Za-z0-9_:-]+$/)).pipe(
-  $I.annotate("T3ThreadId", { description: "A T3 Code thread identifier safe in an evidence path" })
+  $I.annotate("T3ThreadId", { description: "A T3 Code thread identifier safe in an evidence path" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    is: S.is(schema)
+  }))
 )
 export type T3ThreadId = typeof T3ThreadId.Type
 export declare namespace T3ThreadId {
@@ -44,7 +50,9 @@ export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol
     ),
     branch: S.NonEmptyString.pipe(S.annotateKey({ description: "Git branch recorded by T3 Code" }), S.OptionFromNullOr)
   }).pipe($I.annotate("T3Thread", { description: "T3 Code thread identity and start time" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(T3Thread)
+}
 
 export declare namespace T3Thread {
   /**
@@ -77,7 +85,12 @@ class T3PageData extends S.Opaque<T3PageData, { readonly brand: unique symbol }>
  */
 export const T3Page = T3PageData.pipe(
   S.fromJsonString,
-  $I.annotate("T3Page", { description: "JSON evidence for a page of T3 Code events or provider identities" })
+  $I.annotate("T3Page", { description: "JSON evidence for a page of T3 Code events or provider identities" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type T3Page = typeof T3Page.Type
 export declare namespace T3Page {

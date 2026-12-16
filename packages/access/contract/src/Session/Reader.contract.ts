@@ -12,7 +12,11 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
 
-/** Resolves the request's language and time zone before its handler runs. */
+/**
+ * Resolves the request's language and time zone before its handler runs.
+ *
+ * @category services
+ */
 export class ReaderMiddleware extends HttpApiMiddleware.Service<
   ReaderMiddleware,
   { readonly provides: ReaderLocale; readonly requires: never }

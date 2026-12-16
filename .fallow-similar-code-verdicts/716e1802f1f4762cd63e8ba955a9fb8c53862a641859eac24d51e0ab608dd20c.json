@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:716e1802f1f4762cd63e8ba955a9fb8c53862a641859eac24d51e0ab608dd20c",
+  "review_key": "similar-code:review:v1:d5d976cdcfade1d9b498062e791f9ac890b0ebebffff53e282258045b7006f11",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "filesOf lists every file a new package gets; moduleData writes just the first module's data file, one of the parts filesOf collects."
+}

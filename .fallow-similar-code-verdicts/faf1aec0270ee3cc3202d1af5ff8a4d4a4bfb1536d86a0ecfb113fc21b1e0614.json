@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:faf1aec0270ee3cc3202d1af5ff8a4d4a4bfb1536d86a0ecfb113fc21b1e0614",
+  "review_key": "similar-code:review:v1:c5e0ba7831060c0af5561f28dc6042a1eed4b9be49520bb4d0d833e2d00ca390",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "useStore in vendored stepper.tsx reads the stepper's root atom with a selector; useStore in vendored file-upload.tsx selects from the file-upload context store. Each registry component's own store hook."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ba48b83ff297dad883c563dda6d02fcbffd52f78bea0e6ce1834d9f644dfea5",
+  "review_key": "similar-code:review:v1:3bb7897395ea023e375f17a84bc7241960518ec780bc8d1123f38cba31003125",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "exportedBy lists the names one top-level export statement declares or re-exports. lexicalDeclarations returns the declaration node a statement binds in its block, for the process-exit scope walk. One answers names, the other a node."
+}

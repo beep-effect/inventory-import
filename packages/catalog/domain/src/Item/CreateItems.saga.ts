@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
@@ -20,6 +21,7 @@ import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
@@ -30,19 +32,17 @@ import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { storageInBackground } from "../internal/storageInBackground.ts"
+import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import { Item } from "./Item.aggregate.ts"
-import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
+import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
 
-// Written through `toWrite`: an item with two preferred vendors is refused here, though one stored so still reads.
-const itemText = S.fromJsonString(ItemFields.toWrite)
 const pieceSize = 64
 // How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
 // writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.
@@ -88,7 +88,7 @@ export class CreateItems extends Domain.Saga(
 ) {}
 
 /**
- * Create ready rows and mark completion after their receipts have committed.
+ * Create ready rows, replace update rows and mark completion after their receipts have committed.
  *
  * @category layers
  */
@@ -120,7 +120,7 @@ export const CreateItemsLive = CreateItems.toLayer(
         return yield* Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
       }
       const { rows } = staged.value.plan
-      const versions = R.fromEntries(A.map(staged.value.replacements, ({ row, version }) => [row, version] as const))
+      const versions = R.fromIterableWith(staged.value.replacements, ({ row, version }) => [row, version] as const)
       const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
       const writes = A.filter(rows, PlannedRow.isAnyOf(["Ready", "Update"]))
       type Receipt = Parameters<typeof itemRows.caughtUp>[0]
@@ -135,13 +135,13 @@ export const CreateItemsLive = CreateItems.toLayer(
           CurrentActor
         > {
           // The version the create gives the item, and the command's id: the take-back names it to remove the item.
-          const commandId = yield* S.encodeUnknownEffect(CreateVersion)({
+          const commandId = yield* CreateVersion.encodeUnknownEffect({
             confirm: confirmId,
             row: row.rowNumber,
             part: row.part
           })
           const key = rowId({ rowNumber: row.rowNumber, part: splitPartOf(row.part) })
-          const fields = yield* S.encodeEffect(itemText)(row.item)
+          const fields = yield* ItemFields.WriteFromJson.encodeEffect(row.item)
           const input = {
             organizationId,
             sku: skuKey(row.item),
@@ -189,7 +189,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       // its item's events to the organization's key of `ItemRows` and holds until that key has handled them.
       const writePiece = Effect.fn("CreateItems.writePiece")(function* (
         rows: ReadonlyArray<PlannedReady | PlannedUpdate>
-      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>> {
+      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>, Domain.ConsistencyTimeout> {
         const bySku = A.groupBy(
           A.map(rows, (row, place) => [place, row] as const),
           ([, row]) => skuKey(row.item)
@@ -203,21 +203,20 @@ export const CreateItemsLive = CreateItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(bySkuSent)
-        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
-          concurrency: sendsAtOnce,
-          discard: true
-        }).pipe(
-          stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" })
-        )
+        yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
       })
       const pieces = yield* Effect.forEach(
         A.chunksOf(writes, pieceSize),
+        // A piece whose rows `ItemRows` had not written in its patience is tried again on `stepSchedule`: its sends
+        // carry their command ids, so a second try sends nothing twice and waits again.
         (rows, index) =>
-          Activity.make({
+          retriedStep({
             name: `CreateItems.rows/${index}`,
             success: pieceResult,
-            execute: writePiece(rows)
+            execute: writePiece(rows),
+            why: "ItemRows had not written the piece's rows in time",
+            schedule: stepSchedule
           }),
         { concurrency: 1 }
       )
@@ -230,25 +229,24 @@ export const CreateItemsLive = CreateItems.toLayer(
       yield* Activity.make({
         name: "CreateItems.finished",
         execute: imports
-          .send(MarkItemsWritten.Command.make({ importId, plan: confirmId, ...totals }), {
+          .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
             commandId: `items-written/${confirmId}`
           })
           .pipe(
             Effect.provideService(CurrentActor, actor),
             stepDefect({ step: "CreateItems.finished", why: "the confirmed import refused being marked written" }),
             Effect.flatMap((receipt) =>
-              A.some(receipt.events, S.is(ItemsWritten.Event))
+              A.some(receipt.events, ItemsWritten.Event.is)
                 ? Effect.void
                 : Effect.die(Invariant.make({ message: "The confirmed import did not record item write completion" }))
             )
           )
       })
       const skipped = skippedWrites(totals)
-      return {
-        ...totals,
+      return Struct.assign(totals, {
         already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
         notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
-      }
+      })
     })
   })
 )

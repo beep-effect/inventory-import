@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:43137899cd73dc7b350233f5504c3195f446d58d1627b479403142819181d1d0",
+  "review_key": "similar-code:review:v1:d0a22a64eb20607332166d2da2ebfc378be3f112d384febe4226a3adc19857b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "machineFileOf locates the configuration file under a config home; localFolderOf locates the turbo cache under a cache home or explicit override."
+}

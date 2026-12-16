@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:702f580e268ce7d0f450eeddf10d84e98a6ad2f981855dae431fbae7bb121b67",
+  "review_key": "similar-code:review:v1:d81a6b08ba56a048ded4b314755f56cb4ea5d8e637ef9938cbf4033ef8fdf140",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableHead draws a heading cell with its sort state, menu and resize handle; DataTableSubhead draws the small line under it. Different rows, alike in the place style every cell of the table takes."
+}

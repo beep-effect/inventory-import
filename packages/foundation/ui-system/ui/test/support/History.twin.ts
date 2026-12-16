@@ -18,7 +18,7 @@ export class HistoryWindow extends EventTarget {
   }
 
   get location() {
-    return A.getUnsafe(MutableRef.get(this.entries), MutableRef.get(this.index))
+    return this.entries.pipe(MutableRef.get, A.getUnsafe(MutableRef.get(this.index)))
   }
 
   readonly history = {
@@ -44,9 +44,13 @@ export class HistoryWindow extends EventTarget {
 
   private move(delta: number) {
     const next = MutableRef.get(this.index) + delta
-    O.map(A.get(MutableRef.get(this.entries), next), () => {
-      MutableRef.set(this.index, next)
-      this.dispatchEvent(new Event("popstate"))
-    })
+    this.entries.pipe(
+      MutableRef.get,
+      A.get(next),
+      O.map(() => {
+        MutableRef.set(this.index, next)
+        this.dispatchEvent(new Event("popstate"))
+      })
+    )
   }
 }

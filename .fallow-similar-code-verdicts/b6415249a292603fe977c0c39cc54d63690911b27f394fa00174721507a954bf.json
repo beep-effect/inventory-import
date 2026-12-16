@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6415249a292603fe977c0c39cc54d63690911b27f394fa00174721507a954bf",
+  "review_key": "similar-code:review:v1:2fbb90282ce665439b47995a9cf3110772383d118181d4e9c63fd4f65a19580d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DerivedTable is the data table's component and calls useSlots; useSlots computes the held and shown column slots it draws. A caller and the hook it uses, not two copies."
+}

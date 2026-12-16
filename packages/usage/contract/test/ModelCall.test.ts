@@ -8,7 +8,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Order from "effect/Order"
-import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
@@ -21,7 +20,7 @@ describe("ModelCallPurpose", () => {
 
   it("is the three purposes, and nothing else", () => {
     expect(A.sort(ModelCallPurpose.literals, Order.String)).toEqual(["Check", "Suggest", "View"])
-    expect(A.map(["View", "Check", "Suggest", "other", ""], S.is(ModelCallPurpose))).toEqual([
+    expect(A.map(["View", "Check", "Suggest", "other", ""], ModelCallPurpose.is)).toEqual([
       true,
       true,
       true,

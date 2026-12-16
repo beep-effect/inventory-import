@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b8bd2ff89c88b23455e8f8263b68b43d8d0fcd3b05cabe0bd1da7f066f048ef",
+  "review_key": "similar-code:review:v1:a55ebb37d579850740b695d7e09ef829d6da9d05085f90231a3ae28075b2c204",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableDateFilterContent (vendored data-table-date-filter.tsx) is the toolbar's date chip that writes the column filter directly; DateFilterValue (vendored data-table-filter-menu.tsx) is a filter-menu row's date popover that updates that row via onFilterUpdate."
+}

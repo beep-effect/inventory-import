@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:944b926dc85b69da181ccbb0e95ecd234ec3bea9d7ec8a2bf74d8d191a297481",
+  "review_key": "similar-code:review:v1:0de4381f64c9d0d3f971cd8756ddaa0cf28f7d2c24e98bc730bf0443764f480c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "setupRoles chooses account roles from setup sizes; sizesSaid explains those sizes to the operator."
+}

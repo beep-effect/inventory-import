@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7080091859773a8c136ff82cd568ad6913fd475142e98588ef6200195baf52d",
+  "review_key": "similar-code:review:v1:bf739607c028f3f9f52d4aaa21841dd224ed872a3c016445f18369884c202262",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ruleEndBeforeSuffix locates the marker gap end before a comment suffix and delegates to literalSuffixGap when the suffix has non-empty content; one calls the other."
+}

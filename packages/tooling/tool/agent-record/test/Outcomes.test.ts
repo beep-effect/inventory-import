@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -19,6 +20,9 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
+
+import { PullEvidence } from "@beep/agent-record-model/PullEvidence"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { workerScript } from "./support/Worker.fixture.ts"
 
@@ -91,7 +95,7 @@ layer(NodeServices.layer)("scheduled outcome sweep", (it) => {
       )
       const url = (yield* Effect.promise(() => worker.ready)).origin
       const enrollment = path.join(root, "enrollment.json")
-      const enrollmentText = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      const enrollmentText = yield* UnknownValue.FromJson.encodeEffect({
         worker: url,
         person: "test",
         machine: "test",
@@ -99,22 +103,38 @@ layer(NodeServices.layer)("scheduled outcome sweep", (it) => {
       })
       yield* fs.writeFileString(enrollment, enrollmentText)
       const gh = path.join(root, "gh")
-      // Run the production jq projection on the same paginated response shape gh --slurp returns.
+      // Run the production jq projection once per page, as gh does with --paginate.
       yield* fs.writeFileString(
         gh,
         `#!/bin/sh
-case "$6" in
+[ "$4" = "--paginate" ] && [ "$6" = "--jq" ] || exit 1
+case "$5" in
+  *widgets/pulls*) data='[[{"merged_at":"2031-01-01","base":{"ref":"main"},"merge_commit_sha":"${merge}","body":"private fixture"}],[{"merged_at":"2031-01-02","base":{"ref":"main"},"merge_commit_sha":"${initial}"}]]' ;;
   *${merge}/pulls*) data='[[{"number":17,"head":{"sha":"${topic}"},"base":{"ref":"main"},"merged_at":"2031-01-01","merge_commit_sha":"${merge}"}]]' ;;
   */pulls*) data='[[]]' ;;
   *${initial}/check-runs*) exit 1 ;;
   *${topic}/check-runs*) data='[{"check_runs":[{"name":"lint","conclusion":"success"}]}]' ;;
   *) data='[{"check_runs":[{"name":"verify","conclusion":"timed_out"}]},{"check_runs":[{"name":"queued","conclusion":null}]}]' ;;
 esac
-echo "$data" | jq -c "$8"
+echo "$data" | jq -c '.[]' | jq -r "$7"
 `
       )
       yield* fs.chmod(gh, 0o700)
       const searchPath = yield* Config.String("PATH")
+      const claims = yield* proc.string(
+        ChildProcess.make(
+          "bun",
+          ["run", "beep", "pr", "opener-claims", "invented/widgets", "--enrollment", enrollment],
+          {
+            cwd: path.resolve(import.meta.dirname, "../../../../.."),
+            extendEnv: true,
+            env: R.set(env, "PATH", `${root}:${searchPath}`)
+          }
+        )
+      )
+      const pulls = yield* PullEvidence.Collection.FromJson.decodeEffect(claims)
+      strictEqual(pulls.length, 2)
+      assertTrue(!Str.includes("private fixture")(claims))
       const command = ChildProcess.make("bun", ["run", "beep", "agents", "outcomes", "--enrollment", enrollment], {
         cwd: path.resolve(import.meta.dirname, "../../../../.."),
         extendEnv: true,
@@ -159,7 +179,7 @@ echo "$data" | jq -c "$8"
       const last = yield* git(repo)("rev-parse", "HEAD")
 
       // Another sweep commits the first pending row between our checkpoint read and our PUT.
-      const competingRow = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      const competingRow = yield* UnknownValue.FromJson.encodeEffect({
         kind: "Merge",
         repository: "invented/widgets",
         merge: next,
@@ -171,7 +191,8 @@ echo "$data" | jq -c "$8"
       yield* fs.writeFileString(
         gh,
         `#!/bin/sh
-case "$6" in
+[ "$4" = "--paginate" ] && [ "$6" = "--jq" ] || exit 1
+case "$5" in
   *${next}/pulls*) curl -fsS -X PUT -H 'Content-Type: application/json' -H 'Authorization: Bearer ${credential}' --data-binary @'${rivalPayload}' '${url}/outcomes/merge?previous=${merge}' >/dev/null || exit 1 ;;
   */pulls*) exit 1 ;;
 esac

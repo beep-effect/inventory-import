@@ -19,13 +19,15 @@ import * as R from "effect/Record"
 import type * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import type { AppShape } from "../../src/App.service.ts"
+import type { AppShape, ToolRun } from "../../src/App.service.ts"
 import { App } from "../../src/App.service.ts"
+import { ToolUnstarted } from "../../src/Cli.errors.ts"
 
 /** File contents by path from the app's folder. */
-export type Tree = Readonly<Record<string, string>>
+export type Tree = R.ReadonlyRecord<string, string>
 
 /** What a command run in a folder gave: what it printed on each stream, and how it ended. */
 export interface Ran<A, E> {
@@ -75,21 +77,41 @@ export const printed = Effect.gen(function* () {
 
 /**
  * The app's command line for one group, as `bin.main.ts` runs it (`inventory <group> <command>`), its version aside.
- *
- * @example
- * const build = cliOf(buildCommand)
- * build(["build", "identity"])
+ * A test gives it the group's command, then runs the result with the words typed after `inventory`.
  */
 export const cliOf = <const Name extends string, Input, ContextInput, E, Requires>(
   group: Command.Command<Name, Input, ContextInput, E, Requires>
 ) => Command.runWith(Command.make("inventory").pipe(Command.withSubcommands([group])), { version: "0.0.0" })
 
+/**
+ * Runs one command of a hosted check, typed as `words` after `inventory`, on an empty folder: `env` is the whole
+ * environment and `fetch` answers every request it sends, to the deployed site and to a provider alike.
+ */
+export const ranAgainst = <
+  const Name extends string,
+  Input,
+  ContextInput,
+  E,
+  Requires extends App | NodeServices.NodeServices
+>(input: {
+  readonly command: Command.Command<Name, Input, ContextInput, E, Requires>
+  readonly words: ReadonlyArray<string>
+  readonly env: R.ReadonlyRecord<string, string>
+  readonly fetch: typeof globalThis.fetch
+}) =>
+  ranIn({
+    tree: {},
+    env: input.env,
+    run: cliOf(input.command)(input.words).pipe(Effect.provideService(FetchHttpClient.Fetch, input.fetch))
+  })
+
 /** The app on `root`, with the tools a test stands in for in place of its own. */
 const appWith = (input: { readonly root: string; readonly tools: Partial<AppShape> }) =>
-  Layer.effect(
-    App,
-    Effect.map(App, (app) => App.of({ ...app, ...input.tools }))
-  ).pipe(Layer.provide(App.inFolder(input.root)))
+  App.pipe(
+    Effect.map((app) => App.of({ ...app, ...input.tools })),
+    Layer.effect(App),
+    Layer.provide(App.inFolder(input.root))
+  )
 
 /**
  * Runs a command line (`run`) with the App service on a temporary folder that holds `tree`, the tools `tools` gives
@@ -99,10 +121,10 @@ export const ranIn = Effect.fnUntraced(function* <E>(input: {
   readonly tree: Tree
   readonly run: Effect.Effect<void, E, App | NodeServices.NodeServices>
   readonly tools?: (root: string) => Effect.Effect<Partial<AppShape>, never, FileSystem.FileSystem | Path.Path>
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<RanIn<E>, never, Scope.Scope> {
   // Fresh, so each run has a console of its own, also when a case runs several.
-  const context = yield* Layer.build(Layer.merge(NodeServices.layer, TestConsole.layer).pipe(Layer.fresh))
+  const context = yield* NodeServices.layer.pipe(Layer.merge(TestConsole.layer), Layer.fresh, Layer.build)
   return yield* Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-cli-" }).pipe(Effect.orDie)
@@ -122,3 +144,13 @@ export const ranIn = Effect.fnUntraced(function* <E>(input: {
     return { out, err, result, root }
   }).pipe(Effect.provideContext(context))
 }, Effect.scoped)
+
+/** The App's tools for a case that starts none: attaching, capturing or running any tool fails, naming it. */
+export const noTools = (_root: string): Effect.Effect<Partial<AppShape>> => {
+  const asked = (tool: ToolRun) =>
+    Effect.fail(ToolUnstarted.make({ tool: tool.command, reason: "a case here starts no tool" }))
+  const attach: AppShape["attach"] = asked
+  const capture: AppShape["capture"] = asked
+  const running: AppShape["running"] = asked
+  return Effect.succeed({ attach, capture, running })
+}

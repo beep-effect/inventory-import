@@ -73,13 +73,13 @@ describe("MemberKeyOrEmpty", () => {
 
 describe("sameMemberKey", () => {
   it("holds two pages of nobody, or of the same member, as the same", () => {
-    assertTrue(sameMemberKey(O.none(), O.none()))
-    assertTrue(sameMemberKey(O.some(dana), O.some(MemberKey.make("mem_dana/org_prairie"))))
+    O.none().pipe(sameMemberKey(O.none()), assertTrue)
+    O.some(dana).pipe(sameMemberKey(O.some(MemberKey.make("mem_dana/org_prairie"))), assertTrue)
   })
 
   it("holds another organization, another member or nobody as another page", () => {
-    assertFalse(sameMemberKey(O.some(dana), O.some(MemberKey.make("mem_dana/org_northline"))))
-    assertFalse(sameMemberKey(O.some(dana), O.some(MemberKey.make("mem_marcus/org_prairie"))))
-    assertFalse(sameMemberKey(O.some(dana), O.none()))
+    O.some(dana).pipe(sameMemberKey(O.some(MemberKey.make("mem_dana/org_northline"))), assertFalse)
+    O.some(dana).pipe(sameMemberKey(O.some(MemberKey.make("mem_marcus/org_prairie"))), assertFalse)
+    O.some(dana).pipe(sameMemberKey(O.none()), assertFalse)
   })
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:86f1384bcfc19dce98bcb4a5225b032363c57aa1f7bd1c62837634df18ea971b",
+  "review_key": "similar-code:review:v1:5410209c845d3b2c299e837b5948b276a820e5c6863432844eee7beb75a80829",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectFilterValue and DataTableFacetedFilter are distinct sibling components with different props and responsibilities."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5cdeb5fb22a39938d64c9987823018c85c1cdb259226118b73a253d96e807ece",
+  "review_key": "similar-code:review:v1:94f8a21826fb725cc92c8b70889991cd0d670a742d0f64b373433c966cd60cdb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "The same round-trip law (encode, decode, compare by the schema's equivalence, re-encode and compare) registered as an it.effect.prop suite; each package keeps it in its own tests, and packages do not share test support, so each owns its copy."
+}

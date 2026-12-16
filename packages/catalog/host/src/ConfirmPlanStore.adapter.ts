@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { and, asc, eq, lt, notExists, sql } from "drizzle-orm"
 
@@ -62,7 +63,11 @@ class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>
   )
 ) {}
 
-/** First-write-wins confirm plans over the D1 binding. */
+/**
+ * First-write-wins confirm plans over the D1 binding.
+ *
+ * @category layers
+ */
 export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Client.D1Client> = Layer.effect(
   ConfirmPlanStore,
   Effect.gen(function* () {
@@ -145,7 +150,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
             // The piece's JSON is written before the statement is built, so one it cannot write is refused at encode.
             encodePiece(value).pipe(
               Effect.mapError(D1Error.during("Encode", 0)),
-              Effect.flatMap((text) => insert({ ...key, position, payload: text }))
+              Effect.flatMap((text) => insert(Struct.assign(key, { position, payload: text })))
             )
           )
         )
@@ -195,12 +200,12 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
               eq(confirmPlan.kept, 0),
               lt(confirmPlan.stagedAt, before),
               // After the last plan of the page before, in the page's order: a row value, which no builder writes.
-              ...A.fromOption(
+              ...O.fromUndefinedOr(after).pipe(
                 O.map(
-                  O.fromUndefinedOr(after),
                   ({ organizationId, stagedAt, commandId }) =>
                     sql`(${confirmPlan.organizationId}, ${confirmPlan.stagedAt}, ${confirmPlan.commandId}) > (${organizationId}, ${stagedAt}, ${commandId})`
-                )
+                ),
+                A.fromOption
               )
             )
           )
@@ -262,7 +267,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
         yield* batch([
           ...rowPieces.write(key, rows),
           ...replacementPieces.write(key, compared),
-          seal({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest })
+          seal(Struct.assign(key, { importId: plan.draft, stagedAt, seen, shown, planAt, digest }))
         ])
         const saved = yield* get(key)
         return yield* O.match(saved, {

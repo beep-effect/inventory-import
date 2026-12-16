@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:378d87bcdd18dc95aa3efafeec696dc426545a12c0a2437c2cf0709c98f89213",
+  "review_key": "similar-code:review:v1:0b95967bee5619cc73ef9364a45aebb83a80aa6ca21b0842762999f68d332b6b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodePrimarySource encodes PROV PrimarySource (entity -> source entity); encodeDerivation encodes PROV Derivation (generatedEntity -> usedEntity with PROV_DERIVATION/PROV_WAS_DERIVED_FROM)."
+}

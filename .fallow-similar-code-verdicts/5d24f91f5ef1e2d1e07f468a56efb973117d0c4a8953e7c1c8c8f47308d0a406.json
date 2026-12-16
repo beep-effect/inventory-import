@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d24f91f5ef1e2d1e07f468a56efb973117d0c4a8953e7c1c8c8f47308d0a406",
+  "review_key": "similar-code:review:v1:21a48fcce2f11518ca6072f9c0da183e107c7eda4e94e17e9ae93364f4aac7e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "property in Manchester.ts writes a property expression in Manchester syntax (\"inverse (p)\", chains joined by \" o \"). functionalProperty in Owl.ts writes it in functional syntax (ObjectInverseOf, ObjectPropertyChain) through the ontology's names. One expression, two syntaxes."
+}

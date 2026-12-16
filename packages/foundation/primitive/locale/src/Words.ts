@@ -23,7 +23,7 @@ import { MessageFormat } from "messageformat"
 import type { Book, ParameterContext, ParameterGiven, Sayable } from "./Catalog.ts"
 import type * as Formatters from "./Formatters.ts"
 import type { Translated } from "./LocaleTag.schema.ts"
-import { LocaleTag, intlLocaleOf } from "./LocaleTag.schema.ts"
+import { LocaleTag } from "./LocaleTag.schema.ts"
 import { pseudo } from "./Pseudo.rules.ts"
 import { ReaderLocale } from "./ReaderLocale.ts"
 import { $I } from "./internal/identity.ts"
@@ -31,11 +31,9 @@ import { $I } from "./internal/identity.ts"
 /** A book as `say` reads it, whatever its cases: a parameter's words take any value its case holds. */
 type SayingBook = {
   readonly cases: Sayable
-  readonly en: { readonly [Case in string]: string }
-  readonly parameters?: {
-    readonly [Name in string]?: (given: ParameterGiven<unknown>) => string
-  }
-} & { readonly [Language in Translated]: { readonly [Case in string]?: { readonly text: string } } }
+  readonly en: R.ReadonlyRecord<string, string>
+  readonly parameters?: Partial<R.ReadonlyRecord<string, (given: ParameterGiven<unknown>) => string>>
+} & R.ReadonlyRecord<Translated, Partial<R.ReadonlyRecord<string, { readonly text: string }>>>
 
 /**
  * What the words service gives: the language, and a case said in it.
@@ -47,9 +45,63 @@ export interface WordsShape {
   readonly tag: LocaleTag
   /** A case in that language, from its book. */
   readonly say: {
-    /** Data-last: the book first, for a pipe or a list of cases. */
+    /**
+     * Data-last. Capture the book to render several cases.
+     *
+     * **Example** (Use the same words for two save states)
+     *
+     * ```ts
+     * import { LiteralKit } from "@beep/schema/LiteralKit"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Book } from "@beep/locale/Catalog"
+     * import type { WordsShape } from "@beep/locale/Words"
+     *
+     * const State = LiteralKit(["Ready", "Saved"])
+     * const states = {
+     *   cases: State,
+     *   en: { Ready: "Ready to save", Saved: "Changes saved" },
+     *   es: {},
+     *   "es-MX": {}
+     * } satisfies Book<typeof State>
+     * const words: WordsShape = English.words
+     *
+     *
+     * const sayState = words.say(states)
+     *
+     * sayState("Ready")
+     * // => "Ready to save"
+     * sayState("Saved")
+     * // => "Changes saved"
+     * ```
+     */
     <Cases extends Sayable>(book: Book<Cases>): (self: Cases["Type"]) => string
-    /** Data-first: the case and its book. */
+    /**
+     * Data-first. Render a case with its book immediately.
+     *
+     * **Example** (Write the confirmation for a saved change)
+     *
+     * ```ts
+     * import { LiteralKit } from "@beep/schema/LiteralKit"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Book } from "@beep/locale/Catalog"
+     * import type { WordsShape } from "@beep/locale/Words"
+     *
+     * const State = LiteralKit(["Ready", "Saved"])
+     * const states = {
+     *   cases: State,
+     *   en: { Ready: "Ready to save", Saved: "Changes saved" },
+     *   es: {},
+     *   "es-MX": {}
+     * } satisfies Book<typeof State>
+     * const words: WordsShape = English.words
+     *
+     *
+     * words.say("Saved", states)
+     * // => "Changes saved"
+     * ```
+     */
     <Cases extends Sayable>(self: Cases["Type"], book: Book<Cases>): string
   }
 }
@@ -74,7 +126,7 @@ export interface WordsShape {
  */
 export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
   const tag: WordsShape["tag"] = formatters.reader.tag
-  const locale = intlLocaleOf(tag)
+  const locale = LocaleTag.intlLocale(tag)
   const compiled = MutableHashMap.empty<string, O.Option<MessageFormat>>()
   const compiledOf = (text: string): O.Option<MessageFormat> => {
     if (!MutableHashMap.has(compiled, text)) {
@@ -90,7 +142,7 @@ export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
         )
       )
     }
-    return O.flatten(MutableHashMap.get(compiled, text))
+    return compiled.pipe(MutableHashMap.get(text), O.flatten)
   }
 
   const written = (value: unknown): unknown => {
@@ -113,18 +165,21 @@ export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
     const params = P.isString(self)
       ? {}
       : R.map({ ...self }, (value, name) =>
-          O.match(
-            O.flatMap(O.fromUndefinedOr(book.parameters), (words) => O.flatMap(R.get(words, name), O.fromUndefinedOr)),
-            {
+          O.fromUndefinedOr(book.parameters).pipe(
+            O.flatMap((words) => O.flatMap(R.get(words, name), O.fromUndefinedOr)),
+            O.match({
               onNone: () => written(value),
               onSome: (word) => word({ ...context, value })
-            }
+            })
           )
         )
     const textsOf = (name: string): ReadonlyArray<O.Option<string>> => {
       const english = R.get(book.en, name)
       const translated = (language: Translated): O.Option<string> =>
-        O.map(O.flatMap(R.get(book[language], name), O.fromUndefinedOr), (entry) => entry.text)
+        R.get(book[language], name).pipe(
+          O.flatMap(O.fromUndefinedOr),
+          O.map((entry) => entry.text)
+        )
       return LocaleTag.match(tag, {
         en: () => [english],
         es: () => [translated("es"), english],

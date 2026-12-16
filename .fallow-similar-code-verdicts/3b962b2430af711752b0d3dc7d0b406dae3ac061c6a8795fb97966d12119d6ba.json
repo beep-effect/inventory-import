@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b962b2430af711752b0d3dc7d0b406dae3ac061c6a8795fb97966d12119d6ba",
+  "review_key": "similar-code:review:v1:eda34da0d104a8fe7cb2a3502dc78b6c3c8fe7d6d6e984b83231c8b8f7ca49b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode typesNotDual flags function types of two values in type aliases, annotations and type literals; plainHelpersNotDual flags untyped top-level function declarations of two values not already counted by the other dual laws."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa89ce0a304ac65cb7aa6dbb79343e3e1e694032a00d278d1facbff0368ebe78",
+  "review_key": "similar-code:review:v1:72423172aac85baec3b9b440ce94c045093ba3648496da76a95f50db7750b323",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate package-local schema round-trip property helpers in @beep/github-reporting and @beep/markdown with no cross-package test dependency."
+}

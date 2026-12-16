@@ -4,10 +4,11 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { syncSentence } from "../src/Sync.schema.ts"
+import { SyncFinding } from "../src/Sync.schema.ts"
 import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
@@ -28,7 +29,7 @@ const run: {
   (options: RunOptions): (tree: Record<string, string>) => ReturnType<typeof cycle>
   (tree: Record<string, string>, options: RunOptions): ReturnType<typeof cycle>
 } = dual(2, (tree: Record<string, string>, { files = [] }: RunOptions): ReturnType<typeof cycle> =>
-  cycle({ tree, command: (mode) => configSync(mode, install), sentence: syncSentence, files })
+  cycle({ tree, command: (mode) => configSync(mode, install), sentence: SyncFinding.syncSentence, files })
 )
 
 // A package that already has every script turbo runs in it, so a test of something else stays about that.
@@ -50,20 +51,24 @@ describe("config-sync", () => {
           "turbo.json": json({
             tasks: {
               "@beep/repo-cli#doc-ledgers:check": { dependsOn: ["gone#doc-findings"] },
-              "doc-links:check": { dependsOn: ["docs:model", "gone#docs:model"] },
+              "doc-findings": { dependsOn: ["docs:model", "gone#docs:model"] },
               "docs:model": {}
             }
           }),
-          [manifest]: json({ name: "@fixture/next", scripts: { ...scripts, "doc-blocks:check": "true" } }),
+          [manifest]: json({ name: "@fixture/next", scripts: { ...scripts, "doc-inputs": "true" } }),
           "packages/next/tsconfig.json": "{}",
           "packages/asset/package.json": json({ name: "@fixture/asset", scripts })
         },
         { files: [manifest, "turbo.json"] }
       )
       expect(result.files[manifest]).toContain("beep-cli docs model --package . --force")
-      expect(result.files[manifest]).toContain("beep-cli laws doc-blocks --local")
+      expect(result.files[manifest]).toContain("beep-cli laws doc-findings")
+      expect(result.files[manifest]).toContain("beep-cli docs model --package . --inputs-only")
+      expect(result.files[manifest]).not.toContain('"doc-inputs": "true"')
       expect(result.files["turbo.json"]).toMatch(/"docs:model",\s*"@fixture\/next#docs:model"/)
-      expect(result.files["turbo.json"]).toMatch(/"@beep\/repo-cli#patches:installed",\s*"@fixture\/next#doc-findings"/)
+      expect(result.files["turbo.json"]).toMatch(
+        /"@inventory\/patches#patches:installed",\s*"@fixture\/next#doc-findings"/
+      )
       expect(result.files["turbo.json"]).not.toContain("gone#doc-findings")
       expect(result.files["turbo.json"]).not.toContain("gone#docs:model")
       expect(result.files["turbo.json"]).not.toContain("@fixture/asset#docs:model")
@@ -207,7 +212,7 @@ describe("config-sync", () => {
       const root = json({
         name: "root",
         workspaces: ["packages/*"],
-        catalog: R.fromEntries(A.map(names, (name) => [name, "1.0.0"] as const))
+        catalog: R.fromIterableWith(names, (name) => [name, "1.0.0"] as const)
       })
       const config = (group: ReadonlyArray<string>) =>
         lines([
@@ -581,6 +586,36 @@ describe("config-sync", () => {
   )
 
   it.effect(
+    "asks no program of a main project its test project holds with the same options, and asks one where they differ",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const project = (config: { readonly include: ReadonlyArray<string>; readonly types: ReadonlyArray<string> }) =>
+        json({ extends: "../../tsconfig.base.json", include: config.include, compilerOptions: { types: config.types } })
+      const result = yield* run(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+          "tsconfig.base.json": "{}",
+          "packages/one/package.json": json({
+            name: "@x/one",
+            scripts: { ...scripts, check: "tsrs -p tsconfig.test.json" }
+          }),
+          "packages/one/tsconfig.json": project({ include: ["src"], types: ["node"] }),
+          "packages/one/tsconfig.test.json": project({ include: ["src", "test"], types: ["node"] }),
+          "packages/two/package.json": json({
+            name: "@x/two",
+            scripts: { ...scripts, check: "tsrs -p tsconfig.test.json" }
+          }),
+          "packages/two/tsconfig.json": project({ include: ["src"], types: [] }),
+          "packages/two/tsconfig.test.json": project({ include: ["src", "test"], types: ["node"] })
+        },
+        { files: ["packages/two/package.json"] }
+      )
+      expect(A.filter(result.before, Str.includes("packages/"))).toEqual([
+        "err:   packages/two/package.json:1  the `check` script, from the package's projects and ceiling file: found without tsrs -p tsconfig.json, expected with tsrs -p tsconfig.json"
+      ])
+    })
+  )
+
+  it.effect(
     "gives a package the scripts turbo runs for what it holds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
@@ -766,8 +801,8 @@ describe("config-sync", () => {
     })
   )
 
-  // explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md: the exact pins and the two
-  // pairs are held by config-sync, which bun run check runs, not by deps:lint, which no check runs.
+  // decision: 2026-12-03-config-sync-holds-the-exact-pins
+  // The exact pins and the two pairs are held by config-sync, which bun run check runs, not by deps:lint, which no check runs.
   describe("the pins", () => {
     const catalogRoot = (entries: ReadonlyArray<readonly [string, string]>) =>
       lines([

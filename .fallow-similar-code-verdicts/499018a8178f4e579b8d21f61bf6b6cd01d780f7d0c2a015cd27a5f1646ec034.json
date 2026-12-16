@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:499018a8178f4e579b8d21f61bf6b6cd01d780f7d0c2a015cd27a5f1646ec034",
+  "review_key": "similar-code:review:v1:92132a5f6280e92035c90e097556d0f8785f890ba4231d8865acd9a666d1ba06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "glossaryDescription is the experiment's optional text field with a fixed description. optionalDefect is the schema package's optional Defect field, with its stack kept and its equivalence overridden. Both are optional keys read as Option with a None default; the value and its rules differ."
+}

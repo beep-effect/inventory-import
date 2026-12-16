@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0667bf53c79673f5d690441799aca1756439146706181bcba57864758f3b4953",
+  "review_key": "similar-code:review:v1:fad564888e1890851a44987280d9ba747fe20c0047137465d28c012cc1185e1e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tsconfig's roundTrips registers an it.effect.prop test suite supporting an optional canonicalize transform, whereas jsonl's roundTrip returns a composable Effect helper returning the decoded value T."
+}

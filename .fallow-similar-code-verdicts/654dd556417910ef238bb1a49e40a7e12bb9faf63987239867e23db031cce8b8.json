@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:654dd556417910ef238bb1a49e40a7e12bb9faf63987239867e23db031cce8b8",
+  "review_key": "similar-code:review:v1:0535e35a3b7e408efb3dccd1e75e9d2f2707a06b024828162f29d59faca7a715",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.ARestoreIsOnlyOfAnUnchangedItemAndExact checks RestoreItem against command.after (the version since the replace); Item.ARemovalIsOnlyOfAnUnchangedItem requires an item to become Removed only by RemoveItem on the version it names. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

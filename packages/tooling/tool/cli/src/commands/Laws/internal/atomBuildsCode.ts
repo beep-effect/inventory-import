@@ -1,14 +1,19 @@
 /**
  * What the law of where an atom is built (`AtomBuilds.check.ts`) reads in one file, from its syntax tree alone: no other
- * file is opened and no type is asked for (explorations/module-taxonomy/decisions/2026-11-29-atoms-are-built-only-in-an-
- * atoms-file.md, as refined after the dry run, and 2026-11-29-perkey-is-the-one-way-to-key-an-atom.md). The one thing a
- * reader must not break: a call is a build by what the file's own imports and declarations say it is, never by its
- * name alone, so `Effect.fn`, `vi.fn` and a `Schema`'s `make` are never builds.
+ * file is opened and no type is asked for. The one thing a reader must not break: a call is a build by what the file's
+ * own imports and declarations say it is, never by its name alone, so `Effect.fn`, `vi.fn` and a `Schema`'s `make` are
+ * never builds.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-atoms-are-built-only-in-an-atoms-file
+ * decision: 2026-11-29-the-atoms-rule-refined-after-the-dry-run
+ * decision: 2026-11-29-perkey-is-the-one-way-to-key-an-atom
  *
  * A build is a reference to one of these, called or handed on as a value (`atoms.map(Atom.make)` builds when it is
  * called), read through a namespace import of its module or a name picked out of it (a type import binds nothing):
  *
- * - `effect/reactivity/Atom` (effect 4.1.7, `src/reactivity/Atom.ts`), each export that answers a new atom, a runtime
+ * - `effect/reactivity/Atom` (effect 4.1.7, its `Atom` module), each export that answers a new atom, a runtime
  *   or a runtime factory: the constructors `make`, `readable`, `writable`, `fn`, `fnSync`, `pull`, `family`,
  *   `subscriptionRef`, `kvs`, `searchParam`, `context` and `runtime`, and the combinators that answer a copy of an atom
  *   or a new one over it: `transform`, `map`, `mapResult`, `debounce`, `withRefresh`, `swr`, `optimistic`,
@@ -66,47 +71,55 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
   child,
   children,
   isNode,
+  isPipe,
   nameOf,
   nodes,
-  parsedAs,
+  readProgram,
   sourceOf,
   specifierName,
   syntaxNodeTypes
 } from "./tryCode.ts"
 
 /**
+ * What is wrong with one build of an atom
+ *
+ * **Details**
+ *
  * What is wrong with a build: it sits outside an atoms or a runtime file, it keys an atom with `Atom.family` outside
  * the package that holds `perKey`, or both.
  *
- * @category schemas
+ * @category models
  */
 export const AtomBuildFault = LiteralKit(["Outside", "Family", "FamilyOutside"]).pipe(
   $I.annotate("AtomBuildFault", { description: "What is wrong with one build of an atom" })
 )
 
-/**
- * The decoded value of `AtomBuildFault`.
- *
- * @category models
- */
 export type AtomBuildFault = typeof AtomBuildFault.Type
 
-/** The encoded value of `AtomBuildFault`, written out. */
 export declare namespace AtomBuildFault {
+  /**
+   * The encoded value of `AtomBuildFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Outside" | "Family" | "FamilyOutside"
 }
 
 /**
+ * One build of an atom that breaks the rule
+ *
+ * **Details**
+ *
  * One build that breaks the rule: where, the builder as the file writes it, and what is wrong.
  *
- * @category schemas
+ * @category models
  */
 export class AtomBuildAt extends S.Opaque<AtomBuildAt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -116,8 +129,12 @@ export class AtomBuildAt extends S.Opaque<AtomBuildAt, { readonly brand: unique 
   }).pipe($I.annotate("AtomBuildAt", { description: "One build of an atom that breaks the rule" }))
 ) {}
 
-/** The encoded value of `AtomBuildAt`, written out. */
 export declare namespace AtomBuildAt {
+  /**
+   * The encoded value of `AtomBuildAt`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly built: string
@@ -125,18 +142,34 @@ export declare namespace AtomBuildAt {
   }
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type AtomBuildsRead = LawRead<AtomBuildAt>
 
 /**
  * Whether a file, by its name, may build atoms: its ending is `atoms` or `runtime`.
  *
- * @example isBuildFile("packages/catalog/web/src/Notices/Notices.runtime.ts") // true
+ * **Example** (Whether a file, by its name, may build atoms: its ending is atoms or runtime)
+ *
+ * ```ts
+ * import { isBuildFile } from "./atomBuildsCode.ts"
+ *
+ * isBuildFile("packages/catalog/web/src/Notices/Notices.runtime.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isBuildFile = (file: string): boolean =>
   O.exists(endingOf(file), (ending) => ending === "atoms" || ending === "runtime")
 
-/** The exports of `effect/reactivity/Atom` that answer a new atom, a runtime or a runtime factory. */
+/**
+ * The exports of `effect/reactivity/Atom` that answer a new atom, a runtime or a runtime factory.
+ *
+ * @category constants
+ */
 export const atomBuilders: ReadonlyArray<string> = [
   "make",
   "readable",
@@ -183,14 +216,26 @@ const builderModules: ReadonlyArray<{ readonly module: string; readonly names: R
   { module: "effect/reactivity/AtomRpc", names: ["Service"] }
 ]
 
-/** The members of `Atom.AtomRuntime` that answer an atom. */
+/**
+ * The members of `Atom.AtomRuntime` that answer an atom.
+ *
+ * @category constants
+ */
 export const runtimeBuilders: ReadonlyArray<string> = ["atom", "fn", "pull", "subscriptionRef"]
 
 /**
  * Whether a module specifier names a runtime file: its last part ends `.runtime`, or `.runtime` and a TypeScript
  * extension.
  *
- * @example isRuntimeSpecifier("@/Runtime/Api.runtime") // true
+ * **Example** (Recognizing a runtime import through an alias)
+ *
+ * ```ts
+ * import { isRuntimeSpecifier } from "./atomBuildsCode.ts"
+ *
+ * isRuntimeSpecifier("@/Runtime/Api.runtime") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isRuntimeSpecifier = S.is(
   S.String.check(S.isPattern(/\.runtime(\.(m|c)?tsx?)?$/)).pipe(
@@ -259,18 +304,20 @@ const joinBuilders = (all: ReadonlyArray<Builders>): Builders => ({
   runtimes: A.flatMap(all, (one) => one.runtimes)
 })
 
+/** The nodes that wrap an expression without changing what it stands for. */
+const wrappers: ReadonlyArray<string> = [
+  "ParenthesizedExpression",
+  "ChainExpression",
+  "TSNonNullExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+  "TSInstantiationExpression"
+]
+
 /** The node an expression stands for, read through brackets, `!`, `as`, `satisfies` and type arguments. */
 const bare = (value: unknown): unknown =>
-  isNode(value) &&
-  (value.type === "ParenthesizedExpression" ||
-    value.type === "ChainExpression" ||
-    value.type === "TSNonNullExpression" ||
-    value.type === "TSAsExpression" ||
-    value.type === "TSSatisfiesExpression" ||
-    value.type === "TSTypeAssertion" ||
-    value.type === "TSInstantiationExpression")
-    ? bare(value["expression"])
-    : value
+  isNode(value) && A.contains(wrappers, value.type) ? bare(value["expression"]) : value
 
 /** An identifier's name, or "" for any other node. */
 const identifier = (value: unknown): string =>
@@ -307,13 +354,6 @@ const builderAt =
         : O.none()
     )
   }
-
-/** Whether a callee is `<something>.pipe`. */
-const isPipe = (callee: unknown): callee is Node =>
-  isNode(callee) &&
-  callee.type === "MemberExpression" &&
-  callee["computed"] !== true &&
-  O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
 
 /**
  * The builder an expression builds with, when it is a build: a builder itself, a call of one (or of a call of one, as
@@ -407,28 +447,31 @@ const readChildren = (node: Node): ReadonlyArray<Node> => {
     ])
   }
   return A.filter(
-    A.flatMap(R.toEntries(node), ([key, value]) =>
-      A.contains(notRead, key) || key === "parent"
-        ? []
-        : A.contains(bindings, key)
-          ? A.flatMap(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], defaultsIn)
-          : A.isArray(value)
-            ? A.filter(value, isNode)
-            : isNode(value)
-              ? [value]
-              : []
-    ),
+    A.flatMap(R.toEntries(node), readEntry),
     (part) => !Str.startsWith("TS")(part.type) || A.contains(typedExpressions, part.type)
   )
+}
+
+/** The nodes a field holds: each node of a list, or the field's own node. */
+const nodesHeld = (value: unknown): ReadonlyArray<Node> =>
+  A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
+
+/** The nodes of one field the law reads: none of a field it leaves out, and only the defaults of a binding. */
+const readEntry = ([key, value]: readonly [string, unknown]): ReadonlyArray<Node> => {
+  if (A.contains(notRead, key) || key === "parent") return []
+  return A.contains(bindings, key) ? A.flatMap(nodesHeld(value), defaultsIn) : nodesHeld(value)
 }
 
 /** Every variable declarator under a node, at any depth, with its name and its value. */
 const declaratorsIn = (node: Node): ReadonlyArray<{ readonly name: string; readonly init: unknown }> =>
   node.type === "VariableDeclarator"
-    ? A.prepend(O.match(child(node, "init"), { onNone: () => [], onSome: declaratorsIn }), {
-        name: O.match(child(node, "id"), { onNone: () => "", onSome: identifier }),
-        init: node["init"]
-      })
+    ? child(node, "init").pipe(
+        O.match({ onNone: () => [], onSome: declaratorsIn }),
+        A.prepend({
+          name: O.match(child(node, "id"), { onNone: () => "", onSome: identifier }),
+          init: node["init"]
+        })
+      )
     : A.flatMap(children(node), declaratorsIn)
 
 /**
@@ -476,7 +519,23 @@ const bindsOnly = (node: Node): boolean => node.type === "ImportDeclaration" || 
  * build (an atoms or a runtime file), and `family` whether it may call `Atom.family` (it is in the package that
  * declares `perKey`).
  *
- * @example atomBuildsOf({ program, source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", builds: false, family: false }) // [line 2, Atom.make, outside]
+ * **Example** (Locating an atom constructed outside a build file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { atomBuildsOf } from "./atomBuildsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const places = atomBuildsOf({ program, source, builds: false, family: false })
+ * A.map(places, (p) => [p.line, p.built, p.fault]) // => [[2, "Atom.make", "Outside"]]
+ * ```
+ *
+ * @category getters
  */
 export const atomBuildsOf = (input: {
   readonly program: Node
@@ -498,12 +557,10 @@ export const atomBuildsOf = (input: {
   const written = (node: Node): string => Str.slice(node.start, node.end)(source)
   // The first `Atom.family` at a node or under it, in the order of the tree.
   const familyIn = (node: Node): O.Option<Node> =>
-    O.orElse(
-      O.map(
-        O.filter(builderOf(node), (builder) => builder.family),
-        (builder) => builder.node
-      ),
-      () => A.findFirst(A.map(readChildren(node), familyIn), O.isSome).pipe(O.flatten)
+    builderOf(node).pipe(
+      O.filter((builder) => builder.family),
+      O.map((builder) => builder.node),
+      O.orElse(() => A.findFirst(A.map(readChildren(node), familyIn), O.isSome).pipe(O.flatten))
     )
   // Every outermost build under a node, in the order of the tree: one that holds `Atom.family` outside perKey's
   // package names the `Atom.family`, the call that keys an atom.
@@ -531,9 +588,9 @@ export const atomBuildsOf = (input: {
   const families = (node: Node): ReadonlyArray<AtomBuildAt> =>
     bindsOnly(node)
       ? []
-      : O.match(
-          O.filter(builderOf(node), (builder) => builder.family),
-          {
+      : builderOf(node).pipe(
+          O.filter((builder) => builder.family),
+          O.match({
             onNone: () => A.flatMap(readChildren(node), families),
             onSome: (builder) => [
               AtomBuildAt.make({
@@ -542,7 +599,7 @@ export const atomBuildsOf = (input: {
                 fault: AtomBuildFault.Enum.Family
               })
             ]
-          }
+          })
         )
   const found = input.builds ? (input.family ? [] : A.flatMap(body, families)) : A.flatMap(body, outermost)
   return A.sort(found, byLine)
@@ -552,7 +609,21 @@ export const atomBuildsOf = (input: {
  * Whether a module's own statements export a value named `perKey` (`export const perKey`, `export function perKey`,
  * or `export { perKey }` of its own declaration): what makes its package the one where `Atom.family` may be called.
  *
- * @example declaresPerKey(program of "export const perKey = (make) => make") // true
+ * **Example** (Recognizing the exported per-key builder declaration)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { declaresPerKey } from "./atomBuildsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "export const perKey = (make) => make"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * declaresPerKey(program) // => true
+ * ```
+ *
+ * @category predicates
  */
 export const declaresPerKey = (program: Node): boolean => {
   const body = nodes(program["body"])
@@ -583,21 +654,21 @@ export const declaresPerKey = (program: Node): boolean => {
 }
 
 /** A file's tree, or where and why it could not be read. */
-const treeOf = (input: { readonly file: string; readonly source: string }): Result.Result<Node, Stopped> => {
-  const refused = O.fromUndefinedOr(unreadable(input.source))
-  if (O.isSome(refused)) return Result.fail(refused.value)
-  const whole = parsedAs(input)
-  if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
-  return Result.fromOption(whole.program, (): Stopped => ({
-    at: 0,
-    unread: Unread.cases.Unparsed.make({ message: "no program" })
-  }))
-}
+const treeOf = (input: { readonly file: string; readonly source: string }): Result.Result<Node, Stopped> =>
+  Result.map(readProgram(input), (whole) => whole.program)
 
 /**
  * Whether a file's source declares and exports `perKey`; a file the parser cannot read declares nothing.
  *
- * @example sourceDeclaresPerKey({ file: "a.atoms.ts", source: "export const perKey = 1" }) // true
+ * **Example** (Finding a per-key atom declaration)
+ *
+ * ```ts
+ * import { sourceDeclaresPerKey } from "./atomBuildsCode.ts"
+ *
+ * sourceDeclaresPerKey({ file: "a.atoms.ts", source: "export const perKey = 1" }) // => true
+ * ```
+ *
+ * @category predicates
  */
 export const sourceDeclaresPerKey = (input: { readonly file: string; readonly source: string }): boolean =>
   Result.match(treeOf(input), { onFailure: () => false, onSuccess: declaresPerKey })
@@ -606,7 +677,18 @@ export const sourceDeclaresPerKey = (input: { readonly file: string; readonly so
  * Every build of a file that breaks the rule, or where and why it was not read. `home` is the folder (from the root,
  * with its closing slash) of the package that declares `perKey`.
  *
- * @example readAtomBuilds({ file: "a.screen.tsx", source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", home: "packages/foundation/browser/browser/" }).found // [line 2, Atom.make, outside]
+ * **Example** (Reporting a screen that constructs its own atom)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readAtomBuilds } from "./atomBuildsCode.ts"
+ *
+ * const report = readAtomBuilds({ file: "sample.screen.tsx", source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", home: "packages/foundation/browser/browser/" })
+ * const places = report._tag === "Read" ? report.found : []
+ * A.map(places, (p) => [p.line, p.built, p.fault]) // => [[2, "Atom.make", "Outside"]]
+ * ```
+ *
+ * @category getters
  */
 export const readAtomBuilds = (input: {
   readonly file: string

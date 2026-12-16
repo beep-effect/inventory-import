@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d19f2d61f198d9b1ff4769da24f5b1f413fb9cfc10357ec126961b99b73d1ee1",
+  "review_key": "similar-code:review:v1:96651410d22f033843c2649eb5ec8df2e0cfbb795035e11c7328c8f91ffe0372",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both map the dataset's quads through mapQuads; rename swaps one IRI in the subject, object and graph positions of every quad, while replaceWhere applies a caller's replacement only to the quads with a given predicate."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa91400e2f6916e98ce20793a1ff9ab0d3be5b38f647a51cdcfe6cf6f6517cff",
+  "review_key": "similar-code:review:v1:57d17bef7569ff95499133cccfa17a268641c8a022022f5c7a601e37aa308a02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unreachableStates reports states the start cannot reach. transitionProblems reports an unknown end or a repeated state and event. Each writes a different DefinitionProblem."
+}

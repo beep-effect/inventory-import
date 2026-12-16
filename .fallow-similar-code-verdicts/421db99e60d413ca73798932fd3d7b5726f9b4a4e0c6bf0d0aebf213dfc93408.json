@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:421db99e60d413ca73798932fd3d7b5726f9b4a4e0c6bf0d0aebf213dfc93408",
+  "review_key": "similar-code:review:v1:b34845aa5d7bf515887e06a368d955b88c46a91e88913437bb34e6fb1918b637",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax propertyName reads an object property's key as an Option, while refCallbacksCode writtenKey reads a member expression's property and turns a bracketed number into text."
+}

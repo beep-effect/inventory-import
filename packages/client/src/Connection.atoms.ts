@@ -27,8 +27,10 @@ const askAgainEvery = Duration.seconds(30)
 /**
  * Asks a read again by itself, for as long as this is mounted: when the browser says it is online, when the server has
  * answered any other request, and every `askAgainEvery` while its last try stays failed. Only a read whose last try
- * failed, and is not being asked now; of those, the ones `mayPass` says (by default the network, a server error, "too
+ * failed, and is not being asked now; of those, the ones `mayPass` says (such as the network, a server error, "too
  * many requests"). The timer runs on the API's runtime, so its clock is the one the app (or a test) provides.
+ *
+ * @category constructors
  */
 export const askedAgainWhenBack = <A, E>(input: {
   readonly read: Atom.Atom<AsyncResult.AsyncResult<A, E>>
@@ -38,7 +40,7 @@ export const askedAgainWhenBack = <A, E>(input: {
   const mayPass = input.mayPass
   /** Whether the read stands failed, with a failure that may pass, and nothing is asking it now. */
   const standsFailed = (now: AsyncResult.AsyncResult<A, E>): boolean =>
-    AsyncResult.isFailure(now) && !now.waiting && O.exists(failureOf(now.cause), mayPass)
+    AsyncResult.isFailure(now) && !now.waiting && now.cause.pipe(failureOf, O.exists(mayPass))
   // Started again each time the read changes: a new failure waits the whole time again, and an answer stops it.
   const timer = apiRuntime.atom((get) =>
     standsFailed(get(input.read))

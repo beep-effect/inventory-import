@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93ae3f5d6acbcad2181f4345b7fa2715244673f1b009d0754f3bd8af6d7ff018",
+  "review_key": "similar-code:review:v1:1dfd32b907e12a3214e362448d6e0ea441921bd2b49c0121479bfef61fa3c95a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourPrev (tour.tsx) renders `tour-prev` as <PrevElement>; StepperPrev (stepper.tsx) renders `stepper-prev` as <HTMLButtonElement>. The same Prev part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

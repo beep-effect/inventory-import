@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f808b2269f2492b90d023de7cd9627622839962919bdcbc643cd062bcf573d60",
+  "review_key": "similar-code:review:v1:0a4d0da49e5a24c7cb779d068ea18fcd7c5a1889bdc4623f1c6e989359e59818",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Conflict matches HTTP 409 or duplicate and conflict codes 6140, 6240 and 630. Authentication also inspects the Intuit fault type and accepts a different status and code set. A caller handles these failures differently."
+}

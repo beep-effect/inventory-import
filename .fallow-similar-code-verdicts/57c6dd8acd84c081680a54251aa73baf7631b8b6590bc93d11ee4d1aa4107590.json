@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57c6dd8acd84c081680a54251aa73baf7631b8b6590bc93d11ee4d1aa4107590",
+  "review_key": "similar-code:review:v1:b36c7989807b6b7eb82e1e5c13c03106d753f4c99a930083efc8b678ee4c469f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reportingFix draftsOf and testAssertsFix draftsOf each choose per-place drafts or one grouped draft with import edits, but the test fix also requires every helper import kept read. Each fix's own drafting rule."
+}

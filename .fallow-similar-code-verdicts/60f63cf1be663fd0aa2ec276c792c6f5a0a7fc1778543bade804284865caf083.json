@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60f63cf1be663fd0aa2ec276c792c6f5a0a7fc1778543bade804284865caf083",
+  "review_key": "similar-code:review:v1:1c8c64fb12ad0643efe8bdc219c97c6109ca5a9ce6b09113b7aaa13caac15ab4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "handleNode (vendored sortable.tsx) registers only the drag activator node of a handle; itemNode registers the item node and, when the item is its own handle, the activator too."
+}

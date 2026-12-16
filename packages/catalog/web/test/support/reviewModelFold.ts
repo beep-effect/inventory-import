@@ -1,8 +1,7 @@
 /**
  * What the fold tests share: the model in memory under `Story`, the translation of a screen's presses into the model's
  * commands, a walk of seeded presses by one or two people with `act` as the reference, and the tallies a walk keeps.
- * The tests are `test/Review/ReviewModelFold*.fold.test.ts`, one file for each long property, so Vitest runs them side by side
- * (goals/ci-speed, step 16).
+ * Each long property runs independently so the test runner can schedule them in parallel.
  *
  * @packageDocumentation
  */
@@ -11,19 +10,24 @@ import { expect } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -71,6 +75,7 @@ import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ActStandingFromUndoneAt } from "@inventory/catalog-domain/values/ActStanding.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
@@ -81,11 +86,10 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/Review/ImportReview.rules"
-import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
 import { act, changedOf } from "@inventory/review/Draft/Act.rules"
 import { appliedGroups } from "@inventory/review/Draft/Counts.rules"
 import { saved } from "@inventory/review/Draft/DraftStart.rules"
@@ -99,8 +103,7 @@ import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { isLeftOut } from "@inventory/review/Draft/values/RowPlace.value"
-import type { RowView } from "@inventory/review/Draft/values/RowView.value"
-import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import type { UndoStep } from "@inventory/review/Draft/values/UndoStep.value"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
@@ -123,10 +126,8 @@ export const reviewColumns: ReadonlyArray<ReviewColumn> = []
 // undone, where the region can list a field under both.
 export type GroupUnit = ReviewFold.GroupUnit
 export const { GroupUnit } = ReviewFold
-const samePatch = S.toEquivalence(Patch)
 
 const undecided = ReviewDecision.make({})
-const sameStored = S.toEquivalence(RowDecision)
 
 /** One decision as the server holds it. */
 const toServer = (decision: ReviewDecision): RowDecision =>
@@ -137,7 +138,9 @@ const toRegion = (decision: RowDecision): ReviewDecision =>
 const sameDecision: {
   (other: ReviewDecision): (one: ReviewDecision) => boolean
   (one: ReviewDecision, other: ReviewDecision): boolean
-} = dual(2, (one: ReviewDecision, other: ReviewDecision): boolean => sameStored(toServer(one), toServer(other)))
+} = dual(2, (one: ReviewDecision, other: ReviewDecision): boolean =>
+  RowDecision.equivalence(toServer(one), toServer(other))
+)
 
 /** A value typed in a column, as the model's patch: the answer for a stored item is a patch of its own. */
 const typedIn: {
@@ -168,7 +171,7 @@ const applyPatch: {
   (patch: Patch): (before: O.Option<ReviewDecision>) => ReviewDecision
   (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision
 } = dual(2, (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision =>
-  toRegion(ReviewFold.applyPatch(O.map(before, toServer), patch))
+  before.pipe(O.map(toServer), ReviewFold.applyPatch(patch), toRegion)
 )
 
 /** A decision equal to another, a row with none counting as one that says nothing. */
@@ -186,7 +189,7 @@ interface Own {
 }
 /** The model's instances as a screen holds them: each decided row's own decision, and every group act. */
 export interface Instances {
-  readonly own: Readonly<Record<string, Own>>
+  readonly own: R.ReadonlyRecord<string, Own>
   readonly groups: ReadonlyArray<GroupUnit>
 }
 /** The same instances as the model's fold takes them. */
@@ -211,7 +214,7 @@ const coveredIn: {
 } = dual(2, (instances: Instances, row: string): boolean => ReviewFold.coveredIn(asModel(instances), row))
 
 /** Every row's decision, read through its groups by the model's fold. */
-export const fold = (instances: Instances): Readonly<Record<string, ReviewDecision>> =>
+export const fold = (instances: Instances): R.ReadonlyRecord<string, ReviewDecision> =>
   toRegionDecisions(ReviewFold.fold(asModel(instances)))
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -235,66 +238,77 @@ export const patchesFor = (input: {
   readonly decisions: HashMap.HashMap<string, ReviewDecision>
   readonly action: Action
 }): Unit => {
-  const byId = R.fromEntries(A.map(input.views, (view) => [view.row.id, view] as const))
+  const byId = R.fromIterableBy(input.views, (view) => view.row.id)
   const decisionOf = (row: string): O.Option<ReviewDecision> => HashMap.get(input.decisions, row)
   const accept = (view: RowView): O.Option<Patch> =>
-    O.map(
-      O.flatMap(
-        O.liftPredicate(view, (view) => view.status === "Needs"),
-        (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
-      ),
-      (fix) =>
+    O.liftPredicate(view, (view) => view.status === "Needs").pipe(
+      O.flatMap((view) => O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))),
+      O.map((fix) =>
         Patch.cases.Accept.make({
           kind: "Accept",
           column: fix.column,
           lift: A.some(view.row.applied, (applied) => applied.column === fix.column)
         })
+      )
     )
   const each: {
     (patchOf: (view: RowView) => O.Option<Patch>): (rows: ReadonlyArray<string>) => Unit
     (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit
   } = dual(2, (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit =>
-    A.getSomes(A.map(rows, (row) => O.map(O.flatMap(R.get(byId, row), patchOf), (patch): Written => ({ row, patch }))))
+    A.getSomes(
+      A.map(rows, (row) =>
+        R.get(byId, row).pipe(
+          O.flatMap(patchOf),
+          O.map((patch): Written => ({ row, patch }))
+        )
+      )
+    )
   )
-  const groupRows = (group: {
-    readonly rowIds: ReadonlyArray<string>
-    readonly except: ReadonlyArray<string> | undefined
-  }) =>
-    A.filter(group.rowIds, (row) => !O.exists(O.fromUndefinedOr(group.except), (excluded) => A.contains(excluded, row)))
   const waiting = waitingGroups({ kind: O.none(), views: input.views })
+  // The rows of the waiting group a press on a group names, less those it excepts, each given the patch `patchOf`
+  // gives it in that group; a group no longer waiting writes nothing.
+  const onGroup = (press: {
+    readonly groupId: string
+    readonly except: ReadonlyArray<string> | undefined
+    readonly patchOf: (group: (typeof waiting)[number]) => (view: RowView) => O.Option<Patch>
+  }): Unit =>
+    O.match(
+      A.findFirst(waiting, (group) => group.id === press.groupId),
+      {
+        onNone: A.empty,
+        onSome: (group) =>
+          each(
+            A.filter(
+              group.rowIds,
+              (row) => !O.exists(O.fromUndefinedOr(press.except), (excluded) => A.contains(excluded, row))
+            ),
+            press.patchOf(group)
+          )
+      }
+    )
   const leaving = Patch.cases.LeaveOut.make({ kind: "LeaveOut" })
   const candidates = Action.match(input.action, {
     Undo: (): Unit => A.empty(),
     Redo: (): Unit => A.empty(),
     Accept: ({ rowIds }) => each(rowIds, accept),
-    AcceptGroup: ({ groupId, except }) =>
-      O.match(
-        A.findFirst(waiting, (group) => group.id === groupId),
-        {
-          onNone: A.empty,
-          onSome: (group) => each(groupRows({ rowIds: group.rowIds, except }), accept)
-        }
-      ),
+    AcceptGroup: ({ groupId, except }) => onGroup({ groupId, except, patchOf: () => accept }),
     ChooseGroup: ({ groupId, value, except }) =>
-      O.match(
-        A.findFirst(waiting, (group) => group.id === groupId),
-        {
-          onNone: A.empty,
-          onSome: (group) =>
-            each(groupRows({ rowIds: group.rowIds, except }), (view) => {
-              const fix = O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
-              if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
-              const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-              return O.some(typedIn(column, value))
-            })
+      onGroup({
+        groupId,
+        except,
+        patchOf: (group) => (view) => {
+          const fix = O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))
+          if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
+          const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
+          return O.some(typedIn(column, value))
         }
-      ),
+      }),
     Keep: ({ rowId }) =>
       each([rowId], (view) =>
         view.status === "Needs"
-          ? O.map(
-              O.flatMap(openProblem(view), (problem) => problem.rivals),
-              () => Patch.cases.Keep.make({ kind: "Keep" })
+          ? RowView.openProblem(view).pipe(
+              O.flatMap((problem) => problem.rivals),
+              O.map(() => Patch.cases.Keep.make({ kind: "Keep" }))
             )
           : O.none()
       ),
@@ -303,14 +317,13 @@ export const patchesFor = (input: {
         O.liftPredicate(leaving, () => view.status !== "Out" && view.status !== "Stored" && view.status !== "Cannot")
       ),
     PutBack: ({ rowId }) =>
-      O.toArray(
-        O.map(
-          O.filter(decisionOf(rowId), (decision) => isLeftOut(decision.place)),
-          () => ({
-            row: rowId,
-            patch: Patch.cases.PutBack.make({ kind: "PutBack" })
-          })
-        )
+      decisionOf(rowId).pipe(
+        O.filter((decision) => isLeftOut(decision.place)),
+        O.map(() => ({
+          row: rowId,
+          patch: Patch.cases.PutBack.make({ kind: "PutBack" })
+        })),
+        O.toArray
       ),
     Edit: ({ rowId, column, value }) =>
       each([rowId], (view) =>
@@ -318,9 +331,9 @@ export const patchesFor = (input: {
       ),
     Revert: ({ rowId, column }) =>
       each([rowId], (view) =>
-        O.map(
-          O.filter(R.get(view.marks, column), (mark) => !isTypedMark(mark) && view.status !== "Stored"),
-          () => Patch.cases.Revert.make({ kind: "Revert", column })
+        R.get(view.marks, column).pipe(
+          O.filter((mark) => !isTypedMark(mark) && view.status !== "Stored"),
+          O.map(() => Patch.cases.Revert.make({ kind: "Revert", column }))
         )
       ),
     RevertGroup: ({ groupId }) =>
@@ -337,7 +350,7 @@ export const patchesFor = (input: {
       )
   })
   const order = A.dedupe(A.map(candidates, (entry) => entry.row))
-  const patches = R.fromEntries(A.map(candidates, ({ row, patch }) => [row, patch] as const))
+  const patches = R.fromIterableWith(candidates, ({ row, patch }) => [row, patch] as const)
   return A.getSomes(A.map(order, (row) => O.map(R.get(patches, row), (patch): Written => ({ row, patch }))))
 }
 
@@ -365,12 +378,12 @@ const isGroupAct: {
 export const partsOf = (unit: Unit): ReadonlyArray<Part> =>
   A.reduce(unit, A.empty<Part>(), (parts, written) =>
     O.match(
-      A.findFirstIndex(parts, (part) => samePatch(part.patch, written.patch)),
+      A.findFirstIndex(parts, (part) => Patch.equivalence(part.patch, written.patch)),
       {
         onNone: () => A.append(parts, Part.make({ patch: written.patch, rows: [written.row] })),
         onSome: (at) =>
           A.map(parts, (part, index) =>
-            index === at ? Part.make({ ...part, rows: A.append(part.rows, written.row) }) : part
+            index === at ? Part.make(Struct.assign(part, { rows: A.append(part.rows, written.row) })) : part
           )
       }
     )
@@ -387,23 +400,21 @@ const life = Import.ref(importId)
  * that holds nobody and answers no session: nothing here asks it.
  */
 const NobodyAsked = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
-    function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-    }
-  )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (): Effect.fn.Return<O.Option<never>, never> {
       return yield* Effect.succeedNone
     }
   )
-  return SessionLookup.of({ verdictOf, memberNow })
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 export const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(
     Layer.provide(NobodyAsked),
     Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+    Layer.provide(suggestionPassMemory),
     Layer.provide(draftRowsMemory)
   )
 })
@@ -424,10 +435,18 @@ export const ana: Actor = Actor.make({
 })
 
 /** Every decided row's decision as the text the model holds: the flags the contract's `RowDecision` is stored as. */
-const Texts = S.Record(S.String, S.fromJsonString(RowDecision))
-const Flags = S.fromJsonString(RowDecision)
-const textsOf = (decisions: SavedDecisions): Effect.Effect<Readonly<Record<string, string>>> =>
-  Effect.orDie(S.encodeEffect(Texts)(decisions))
+const Texts = S.Record(S.String, S.fromJsonString(RowDecision)).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
+const Flags = S.fromJsonString(RowDecision).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
+const textsOf = (decisions: SavedDecisions): Effect.Effect<R.ReadonlyRecord<string, string>> =>
+  Effect.orDie(Texts.encodeEffect(decisions))
 /** Both sides of one independent-oracle comparison; an unwritten decision is the existing empty decision text. */
 class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -443,7 +462,7 @@ class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol 
   }).pipe($I.annotate("ComparedRow", { description: "A complete comparison of one row's independent decision texts" }))
 ) {}
 /** The region's decisions as the texts the server is sent. */
-export const regionTexts = (decisions: Readonly<Record<string, ReviewDecision>>) =>
+export const regionTexts = (decisions: R.ReadonlyRecord<string, ReviewDecision>) =>
   textsOf(toServerDecisions(decisions))
 
 /** What a press sent: nothing, one row's act, or one group act. */
@@ -484,8 +503,8 @@ interface Sending {
 /** The instances as read back after one press, before they are decoded. */
 interface Reading {
   readonly change: number
-  readonly rows: Readonly<Record<string, RowState.State>>
-  readonly groups: Readonly<Record<string, GroupState.State>>
+  readonly rows: R.ReadonlyRecord<string, RowState.State>
+  readonly groups: R.ReadonlyRecord<string, GroupState.State>
 }
 
 /**
@@ -495,10 +514,10 @@ interface Reading {
 interface Seen {
   readonly lastGroup: number
   readonly changes: number
-  readonly tops: Readonly<Record<string, number>>
-  readonly undone: Readonly<Record<string, number>>
+  readonly tops: R.ReadonlyRecord<string, number>
+  readonly undone: R.ReadonlyRecord<string, number>
   /** Each row's own decisions and the groups, as that screen holds them: what it says of a row is read from these. */
-  readonly own: Readonly<Record<string, ReadonlyArray<Held>>>
+  readonly own: R.ReadonlyRecord<string, ReadonlyArray<Held>>
   readonly groups: ReadonlyArray<KnownGroup>
 }
 /**
@@ -543,6 +562,24 @@ export const sealed = (levels: ReadonlyArray<Level>): string =>
   A.reduce(levels, "", (below, level) => seal({ level, below }))
 
 /**
+ * What an undo brings back under a row's history three or more decisions deep: its third-last level, and the levels
+ * below that sealed. A shallower history brings back no level and nothing below. `what` names the history in the
+ * assertion.
+ */
+const keptBelow = ({
+  stack,
+  what
+}: {
+  readonly stack: ReadonlyArray<Held>
+  readonly what: string
+}): { readonly next: Level; readonly below: string } => {
+  if (stack.length < 3) return { next: noLevel, below: "" }
+  const thirdLast = A.get(stack, stack.length - 3)
+  assertTrue(O.isSome(thirdLast), `${what} has its third-last level`)
+  return { next: thirdLast.value.level, below: sealed(A.map(A.take(stack, stack.length - 3), (held) => held.level)) }
+}
+
+/**
  * The model as a live screen holds it. Each command is written with the events the model must record for it, worked
  * out from what the screen received (a story fails on any other event and on a rejection), and after each press the
  * instances it touched are read back from the model itself: the fold reads those, never this bookkeeping.
@@ -575,14 +612,15 @@ export const modelSide = (input: {
   let changes = 0
   let lastGroup = 0
   let topGroup = 0
-  let own: Readonly<Record<string, ReadonlyArray<Held>>> = R.fromEntries(
-    A.map(input.rowIds, (row) => [row, A.empty<Held>()])
-  )
+  let own: R.ReadonlyRecord<string, ReadonlyArray<Held>> = R.fromIterableWith(input.rowIds, (row) => [
+    row,
+    A.empty<Held>()
+  ])
   let groups: ReadonlyArray<KnownGroup> = []
   let touchedRows: ReadonlyArray<string> = []
   let touchedGroups: ReadonlyArray<string> = []
-  let readRows: Readonly<Record<string, RowState.State>> = {}
-  let readGroups: Readonly<Record<string, GroupState.State>> = {}
+  let readRows: R.ReadonlyRecord<string, RowState.State> = R.empty<string, RowState.State>()
+  let readGroups: R.ReadonlyRecord<string, GroupState.State> = R.empty<string, GroupState.State>()
   // Group undos taken while a row the group names holds a row act made after the group (N1), and row undos taken on a
   // row three or more decisions deep, which bring a sealed level back.
   let behindRowActs = 0
@@ -594,7 +632,7 @@ export const modelSide = (input: {
   let noChangeCovered = 0
   // Presses from a screen that is behind, by the command and what the model answered; group undos sent from one.
   // Every observed refusal category starts at zero before the first press.
-  let behindAnswers: Readonly<Record<string, number>> = {
+  let behindAnswers: R.ReadonlyRecord<string, number> = {
     "DecideRow GroupedSince": 0,
     "DecideRow DecidedSince": 0,
     "DecideRow PutBackSince": 0,
@@ -611,9 +649,7 @@ export const modelSide = (input: {
   let behindCoveredOtherwise = 0
   let behindGroupUndos = 0
   // Each row's last undo taken: the change it took back and whose undo it was.
-  let undoneOf: Readonly<Record<string, LastUndo>> = R.fromEntries(
-    A.map(input.rowIds, (row) => [row, LastUndo.make({})])
-  )
+  let undoneOf: R.ReadonlyRecord<string, LastUndo> = R.fromIterableWith(input.rowIds, (row) => [row, LastUndo.make({})])
   const lastUndo = (row: string): LastUndo => {
     const undone = undoneOf[row]
     assertDefined(undone)
@@ -636,7 +672,7 @@ export const modelSide = (input: {
         lastGroup,
         changes,
         tops: R.map(own, topOf),
-        undone: R.fromEntries(A.map(input.rowIds, (row) => [row, undoneChange(row)])),
+        undone: R.fromIterableWith(input.rowIds, (row) => [row, undoneChange(row)]),
         own,
         groups
       }
@@ -660,9 +696,9 @@ export const modelSide = (input: {
     (command: string, answer: BehindAnswer): void
   } = dual(2, (command: string, answer: BehindAnswer): void => {
     const key = `${command} ${answer}`
-    const count = R.get(behindAnswers, key)
-    assertTrue(O.isSome(count), `the observed answer category is initialized: ${key}`)
-    behindAnswers = R.set(behindAnswers, key, count.value + 1)
+    const next = R.modify(behindAnswers, key, Num.increment)
+    assertTrue(O.isSome(next), `the observed answer category is initialized: ${key}`)
+    behindAnswers = next.value
   })
   const as = (actor: Actor): void => {
     if (actor.memberId === acting.memberId) return
@@ -671,14 +707,13 @@ export const modelSide = (input: {
   }
   /** The instances a screen holds: each row's top decision, and the groups. */
   const instancesOf = (held: {
-    readonly own: Readonly<Record<string, ReadonlyArray<Held>>>
+    readonly own: R.ReadonlyRecord<string, ReadonlyArray<Held>>
     readonly groups: ReadonlyArray<KnownGroup>
   }): Instances => ({
-    own: R.fromEntries(
-      A.getSomes(
-        A.map(R.toEntries(held.own), ([row, stack]) =>
-          O.map(A.last(stack), (top) => [row, { change: top.level.change, decision: top.decision }] as const)
-        )
+    own: R.filterMap(
+      held.own,
+      Filter.fromPredicateOption((stack) =>
+        O.map(A.last(stack), (top) => ({ change: top.level.change, decision: top.decision }))
       )
     ),
     groups: held.groups
@@ -707,33 +742,28 @@ export const modelSide = (input: {
     }))
     const noChangeHere = { name: "NoChange" as const, step: O.none() }
     if (seen.sawGroup !== lastGroup) return refused("GroupedSince", Story.rejected(GroupedSince.make({})))
+    /** Whether the screen already shows the act on a row whose flags are `flagsNow`: as it reads where covered. */
+    const readsAs = (flagsNow: string): boolean => (covered ? input.asItReads : flags === flagsNow)
+    /** "No change" where the screen already shows what the act asks; otherwise nothing is said here. */
+    const noChangeWhen = (same: boolean) => (same ? O.some(noChangeHere) : O.none())
+    /** The answer to a screen that saw another decision on top than the one the row holds, `level`. */
+    const decidedOver = (level: Level) =>
+      !covered && flags === level.flags && level.change > lastGroup
+        ? noChangeHere
+        : seen.saw > level.change
+          ? refused("PutBackSince", Story.rejected(PutBackSince.make({ by: level.by, change: level.change })))
+          : refused("DecidedSince", Story.rejected(DecidedSince.make({ by: level.by, change: level.change })))
     const onRow = O.match(top, {
       onNone: () =>
-        seen.saw !== 0
-          ? !covered && flags === NO_DECISION && lastGroup === 0
-            ? O.some(noChangeHere)
-            : O.some(refused("NoLongerThere", Story.rejected(NoLongerThere.make({}))))
-          : covered
-            ? input.asItReads
-              ? O.some(noChangeHere)
-              : O.none()
-            : flags === NO_DECISION
-              ? O.some(noChangeHere)
-              : O.none(),
+        seen.saw === 0
+          ? noChangeWhen(readsAs(NO_DECISION))
+          : O.some(
+              !covered && flags === NO_DECISION && lastGroup === 0
+                ? noChangeHere
+                : refused("NoLongerThere", Story.rejected(NoLongerThere.make({})))
+            ),
       onSome: ({ level }) =>
-        seen.saw !== level.change
-          ? !covered && flags === level.flags && level.change > lastGroup
-            ? O.some(noChangeHere)
-            : seen.saw > level.change
-              ? O.some(
-                  refused("PutBackSince", Story.rejected(PutBackSince.make({ by: level.by, change: level.change })))
-                )
-              : O.some(
-                  refused("DecidedSince", Story.rejected(DecidedSince.make({ by: level.by, change: level.change })))
-                )
-          : (covered ? input.asItReads : flags === level.flags)
-            ? O.some(noChangeHere)
-            : O.none()
+        seen.saw === level.change ? noChangeWhen(readsAs(level.flags)) : O.some(decidedOver(level))
     })
     return O.match(onRow, {
       onSome: identity,
@@ -763,7 +793,7 @@ export const modelSide = (input: {
       { actor, step, decision, screen }: RowActOptions
     ): Effect.fn.Return<Extract<Sent, { readonly _tag: "Nothing" | "RowAct" }>, never> {
       as(actor)
-      const texts = yield* regionTexts({ [row]: decision })
+      const texts = yield* regionTexts(R.singleton(row, decision))
       const flags = texts[row]
       assertDefined(flags)
       const stack = stackOf(row)
@@ -771,7 +801,7 @@ export const modelSide = (input: {
       const saw = topOf(stack)
       const covered = coveredIn(known(), row)
       // On a covered row the screen says whether the press leaves it reading as it reads through its groups: then it is
-      // no change, and recorded as nobody's (Benjamin, 2026-11-22: "No change, Ana's undo applies").
+      // no change, and recorded as nobody's.
       const asItReads = covered && holdsAlready(foldRow(known(), row), decision)
       const sawUndone = undoneChange(row)
       const command = (seen: {
@@ -934,14 +964,13 @@ export const modelSide = (input: {
       // screen has not received (another person decided over it and took that back): held, with whose undo it was.
       const undone = lastUndo(row)
       if (mine && sawUndone === undone.change) return
-      const keptThen = then.length >= 3
-      const thirdLastThen = A.get(then, then.length - 3)
-      const nextThen = keptThen
-        ? (() => {
-            assertTrue(O.isSome(thirdLastThen), "the stale kept history has its third-last level")
-            return thirdLastThen.value.level
-          })()
-        : noLevel
+      const keptThen = keptBelow({ stack: then, what: "the stale kept history" })
+      const why = mine
+        ? {
+            name: "UndoneSince" as const,
+            rejected: Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change }))
+          }
+        : { name: "NotYourStep" as const, rejected: Story.rejected(notYours()) }
       steps.push(
         when(
           UndoRowStep.Command.make({
@@ -954,14 +983,14 @@ export const modelSide = (input: {
             madeOn: 0,
             sawUndone,
             opening: 0,
-            next: nextThen,
-            below: keptThen ? sealed(A.map(A.take(then, then.length - 3), (held) => held.level)) : ""
+            next: keptThen.next,
+            below: keptThen.below
           })
         ),
-        mine ? Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change })) : Story.rejected(notYours()),
+        why.rejected,
         ...nothingNew
       )
-      heldBack("UndoRowStep", mine ? "UndoneSince" : "NotYourStep")
+      heldBack("UndoRowStep", why.name)
     })
     // Someone else decided the row since: it holds no decision of the sender's to take back.
     if (!mine) {
@@ -1021,8 +1050,8 @@ export const modelSide = (input: {
       { actor, step, screen }: GroupActOptions
     ): Effect.fn.Return<Extract<Sent, { readonly _tag: "GroupAct" }>, S.SchemaError> {
       as(actor)
-      const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, (part) => part.patch))
-      const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, (part) => part.rows))
+      const patch = yield* GroupPatches.encodeEffect(A.map(parts, (part) => part.patch))
+      const rows = yield* GroupRows.encodeEffect(A.map(parts, (part) => part.rows))
       const count = A.reduce(parts, 0, (n, part) => n + part.rows.length)
       const command = (seen: number) =>
         DecideGroup.Command.make({ importId, step, opening: 0, seen, madeOn: 0, patch, rows, count, label: "group" })
@@ -1064,13 +1093,15 @@ export const modelSide = (input: {
           GroupCounted.Event.make({ change, step, rows: count, label: "group", by: actor.memberId, top: change })
         )
       )
-      groups = A.append(groups, {
-        ...GroupUnit.make({ change, undoneAt: 0, parts }),
-        step,
-        by: actor.memberId,
-        under: topGroup,
-        count
-      })
+      groups = A.append(
+        groups,
+        Struct.assign(GroupUnit.make({ change, undoneAt: 0, parts }), {
+          step,
+          by: actor.memberId,
+          under: topGroup,
+          count
+        })
+      )
       topGroup = change
       lastGroup = change
       touchedGroups = A.append(touchedGroups, step)
@@ -1200,7 +1231,7 @@ export const modelSide = (input: {
       const named = A.flatMap(inForce, (group) => A.dedupe(A.flatMap(group.parts, (part) => part.rows)))
       return {
         inForce: inForce.length,
-        deepest: A.reduce(R.values(own), 0, (most, stack) => Math.max(most, stack.length)),
+        deepest: R.reduce(own, 0, (most, stack) => Math.max(most, stack.length)),
         stacked:
           inForce.length < 2
             ? []
@@ -1256,13 +1287,14 @@ type ModelSide = ReturnType<typeof modelSide>
 export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn.Return<Instances, never> {
   const own = yield* Effect.forEach(
     R.toEntries(reading.rows),
-    Effect.fnUntraced(function* ([row, state]): Effect.fn.Return<O.Option<readonly [string, Own]>, never> {
-      if (!RowState.guards.Decided(state)) return O.none<readonly [string, Own]>()
-      const decision = yield* Effect.orDie(S.decodeEffect(Flags)(state.flags))
-      return O.map(
-        R.get(toRegionDecisions({ [row]: decision }), row),
-        (region) => [row, { change: state.change, decision: region }] as const
-      )
+    Effect.fnUntraced(function* ([row, state]): Effect.fn.Return<readonly [string, O.Option<Own>], never> {
+      if (!RowState.guards.Decided(state)) return [row, O.none()] as const
+      const decision = yield* Effect.orDie(Flags.decodeEffect(state.flags))
+      const instance = O.map(R.get(toRegionDecisions(R.singleton(row, decision)), row), (region) => ({
+        change: state.change,
+        decision: region
+      }))
+      return [row, instance] as const
     }),
     { concurrency: 1 }
   )
@@ -1270,28 +1302,28 @@ export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn
     R.values(reading.groups),
     Effect.fnUntraced(function* (state): Effect.fn.Return<O.Option<GroupUnit>, S.SchemaError> {
       if (!GroupState.guards.Decided(state)) return O.none<GroupUnit>()
-      const patches = yield* S.decodeEffect(GroupPatches)(state.patch)
-      const rows = yield* S.decodeEffect(GroupRows)(state.rows)
+      const patches = yield* GroupPatches.decodeEffect(state.patch)
+      const rows = yield* GroupRows.decodeEffect(state.rows)
       const parts = A.zipWith(patches, rows, (patch, named): Part => Part.make({ patch, rows: named }))
       // The group's standing as the fold's unit says it: 0 in force, else the change that undid it.
-      const undoneAt = yield* S.encodeEffect(ActStandingFromUndoneAt)(state.standing)
+      const undoneAt = yield* ActStandingFromUndoneAt.encodeEffect(state.standing)
       return O.some<GroupUnit>(GroupUnit.make({ change: state.change, undoneAt, parts }))
     }, Effect.orDie),
     { concurrency: 1 }
   )
-  const instances: Instances = { own: R.fromEntries(A.getSomes(own)), groups: A.getSomes(groups) }
+  const instances: Instances = { own: R.getSomes(R.fromEntries(own)), groups: A.getSomes(groups) }
   return instances
 })
 
 /** The rows where the fold of the model's instances and the decisions `act` holds say different things. */
 const apartFrom: {
-  (expected: Readonly<Record<string, string>>): (reading: Reading) => Effect.Effect<ReadonlyArray<string>>
-  (reading: Reading, expected: Readonly<Record<string, string>>): Effect.Effect<ReadonlyArray<string>>
+  (expected: R.ReadonlyRecord<string, string>): (reading: Reading) => Effect.Effect<ReadonlyArray<string>>
+  (reading: Reading, expected: R.ReadonlyRecord<string, string>): Effect.Effect<ReadonlyArray<string>>
 } = dual(
   2,
   Effect.fnUntraced(function* (
     reading: Reading,
-    expected: Readonly<Record<string, string>>
+    expected: R.ReadonlyRecord<string, string>
   ): Effect.fn.Return<ReadonlyArray<string>, never> {
     const instances = yield* decoded(reading)
     const folded = yield* regionTexts(fold(instances))
@@ -1310,7 +1342,7 @@ const apartFrom: {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Which step last named each row: an undo or a redo has an answer only while its rows still carry the touch it left. */
-type Touches = Readonly<Record<string, number>>
+type Touches = R.ReadonlyRecord<string, number>
 
 /** A press as it was translated and sent, kept for its undo, with the touches it found on its rows and left there. */
 interface Done {
@@ -1374,17 +1406,17 @@ interface Pressed {
  */
 export const liveReview = (input: {
   readonly side: ModelSide
-  readonly rows: (decisions: Readonly<Record<string, ReviewDecision>>) => ReadonlyArray<ReviewRow>
+  readonly rows: (decisions: R.ReadonlyRecord<string, ReviewDecision>) => ReadonlyArray<ReviewRow>
   readonly recheck: Recheck
   /** Which steps count as naming a row: any whose rows hold it (the default), or only one that changed it. */
   readonly touching: "Named" | "Changed"
 }) => {
   let decisions = HashMap.empty<string, ReviewDecision>()
-  let people: Readonly<Record<string, Person>> = { [dana.memberId]: nobody, [ana.memberId]: nobody }
-  let touch: Touches = R.fromEntries(A.map(input.rows({}), (row) => [row.id, 0]))
+  let people: R.ReadonlyRecord<string, Person> = { [dana.memberId]: nobody, [ana.memberId]: nobody }
+  let touch: Touches = R.fromIterableWith(input.rows({}), (row) => [row.id, 0])
   let tick = 0
   let presses = 0
-  const expected: Array<O.Option<Readonly<Record<string, string>>>> = []
+  const expected: Array<O.Option<R.ReadonlyRecord<string, string>>> = []
   const apart: Array<string> = []
   const checking = { recheck: input.recheck }
   const stateOf = (steps: Person["steps"]): ReviewState => ({ decisions, undo: steps.undo, redo: steps.redo })
@@ -1432,17 +1464,24 @@ export const liveReview = (input: {
       before: HashMap.HashMap<string, ReviewDecision>
     ): { readonly prior: Touches; readonly after: Touches } => {
       const rows = rowsOf(step)
-      const prior: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
+      const prior: Touches = R.fromIterableWith(rows, (row) => [row, touchOf(row)] as const)
       for (const row of rows) {
-        const unchanged = O.match(HashMap.get(decisions, row), {
-          onNone: () => !O.exists(HashMap.get(before, row), (decision) => !ReviewDecision.isEmpty(decision)),
-          onSome: (now) => holdsAlready(HashMap.get(before, row), now)
-        })
+        const unchanged = decisions.pipe(
+          HashMap.get(row),
+          O.match({
+            onNone: () =>
+              !before.pipe(
+                HashMap.get(row),
+                O.exists((decision) => !ReviewDecision.isEmpty(decision))
+              ),
+            onSome: (now) => before.pipe(HashMap.get(row), holdsAlready(now))
+          })
+        )
         if (input.touching === "Changed" && unchanged) continue
         tick += 1
         touch = R.set(touch, row, tick)
       }
-      const after: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
+      const after: Touches = R.fromIterableWith(rows, (row) => [row, touchOf(row)] as const)
       return { prior, after }
     }
   )
@@ -1459,10 +1498,13 @@ export const liveReview = (input: {
     decisions = HashMap.fromIterable(R.toEntries(fold(input.side.known())))
     const rows = A.dedupe([...HashMap.keys(before), ...HashMap.keys(decisions), ...also])
     for (const row of rows) {
-      const moved = O.match(HashMap.get(decisions, row), {
-        onNone: () => !holdsAlready(HashMap.get(before, row), undecided),
-        onSome: (now) => !holdsAlready(HashMap.get(before, row), now)
-      })
+      const moved = decisions.pipe(
+        HashMap.get(row),
+        O.match({
+          onNone: () => !before.pipe(HashMap.get(row), holdsAlready(undecided)),
+          onSome: (now) => !before.pipe(HashMap.get(row), holdsAlready(now))
+        })
+      )
       if (moved || A.contains(also, row)) {
         tick += 1
         touch = R.set(touch, row, tick)
@@ -1477,7 +1519,7 @@ export const liveReview = (input: {
   } = dual(2, (before: HashMap.HashMap<string, ReviewDecision>, also: ReadonlyArray<string>): UndoStep => {
     const rows = A.filter(A.dedupe([...HashMap.keys(before), ...HashMap.keys(decisions), ...also]), (row) => {
       const now = HashMap.get(decisions, row)
-      return A.contains(also, row) || O.isNone(now) || !holdsAlready(HashMap.get(before, row), now.value)
+      return A.contains(also, row) || O.isNone(now) || !before.pipe(HashMap.get(row), holdsAlready(now.value))
     })
     return {
       label: "as the model has it",
@@ -1501,11 +1543,11 @@ export const liveReview = (input: {
   } = dual(
     2,
     Effect.fnUntraced(function* (unit: Unit, { actor, step, action, how }: SendOptions): Effect.fn.Return<Sent, never> {
-      const after = (written: Written) => applyPatch(HashMap.get(decisions, written.row), written.patch)
+      const after = (written: Written) => decisions.pipe(HashMap.get(written.row), applyPatch(written.patch))
       const sending =
         how.rows === "Written"
           ? unit
-          : A.filter(unit, (written) => !holdsAlready(HashMap.get(decisions, written.row), after(written)))
+          : A.filter(unit, (written) => !decisions.pipe(HashMap.get(written.row), holdsAlready(after(written))))
       if (!A.isReadonlyArrayNonEmpty(sending)) return Sent.cases.Nothing.make({})
       if (isGroupAct(action, sending.length)) {
         return yield* input.side.decideGroup(partsOf(sending), { actor, step, screen: how.screen })
@@ -1526,13 +1568,16 @@ export const liveReview = (input: {
       apart.push(`${step}: the translation wrote ${A.join(rows, ",")}, act ${A.join(written, ",")}`)
     }
     for (const w of unit) {
-      const ours = applyPatch(HashMap.get(decisions, w.row), w.patch)
-      O.match(HashMap.get(next.decisions, w.row), {
-        onNone: () => apart.push(`${step} ${w.row}: the patch is not act's`),
-        onSome: (acts) => {
-          if (!sameDecision(ours, acts)) apart.push(`${step} ${w.row}: the patch is not act's`)
-        }
-      })
+      const ours = decisions.pipe(HashMap.get(w.row), applyPatch(w.patch))
+      next.decisions.pipe(
+        HashMap.get(w.row),
+        O.match({
+          onNone: () => apart.push(`${step} ${w.row}: the patch is not act's`),
+          onSome: (acts) => {
+            if (!sameDecision(ours, acts)) apart.push(`${step} ${w.row}: the patch is not act's`)
+          }
+        })
+      )
     }
   })
 
@@ -1684,17 +1729,17 @@ export const liveReview = (input: {
  */
 export const verdict: {
   (
-    expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>
+    expected: ReadonlyArray<O.Option<R.ReadonlyRecord<string, string>>>
   ): (side: ModelSide) => Effect.Effect<ReadonlyArray<string>, StoryFailure>
   (
     side: ModelSide,
-    expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>
+    expected: ReadonlyArray<O.Option<R.ReadonlyRecord<string, string>>>
   ): Effect.Effect<ReadonlyArray<string>, StoryFailure>
 } = dual(
   2,
   Effect.fnUntraced(function* (
     side: ModelSide,
-    expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>
+    expected: ReadonlyArray<O.Option<R.ReadonlyRecord<string, string>>>
   ): Effect.fn.Return<ReadonlyArray<string>, StoryFailure> {
     yield* story(...side.steps)
     expect(side.readings.length).toBe(expected.length)
@@ -1736,8 +1781,8 @@ export const screenReads = Effect.fnUntraced(function* (input: {
   const screen = yield* world.memberAs(owner)
   const colleague = yield* world.memberAs(other)
   const { pressed, readings } = input.side
-  const checkpoint = input.pick % (pressed.length + 1)
-  const apart: Array<string> = []
+  const pickedCheckpoint = input.pick % (pressed.length + 1)
+  const checkpoint = Number.isInteger(pickedCheckpoint) && pickedCheckpoint > 0 ? pickedCheckpoint : 0
   const entriesAfter = Effect.fnUntraced(function* (after: number): Effect.fn.Return<StreamEntries> {
     const page = yield* screen.ImportActs.list(importId, { after, take: 10_000 }).pipe(Effect.orDie)
     expect(page.cursor).toBeNull()
@@ -1763,22 +1808,33 @@ export const screenReads = Effect.fnUntraced(function* (input: {
     yield* world.drain
     return yield* screen.ImportReview({ importId }, { atLeast: A.flatten(commits) }).pipe(Effect.orDie)
   })
-  let snapshot = yield* read([])
-  let cursor = 0
-  for (const [index, press] of A.zip(A.range(0, pressed.length), pressed)) {
-    const current = yield* read(press)
-    const expected = readings[index]
-    assertDefined(expected)
-    expect(current.place.change).toBe(expected.change)
-    const texts = yield* textsOf(R.fromEntries(A.map(current.decisions, (row) => [row.row, row.decision] as const)))
-    const differs = yield* apartFrom(expected, texts)
-    apart.push(...A.map(differs, (row) => `press ${index}, ImportReview at change ${current.place.change}: ${row}`))
-    if (index + 1 === checkpoint) {
-      snapshot = current
+  const initialSnapshot = yield* read([])
+  const replay = yield* Effect.forEach(
+    pressed,
+    Effect.fnUntraced(function* (press, index): Effect.fn.Return<{
+      readonly apart: ReadonlyArray<string>
+      readonly saved: O.Option<{ readonly snapshot: ReviewSnapshot; readonly cursor: number }>
+    }> {
+      const current = yield* read(press)
+      const expected = readings[index]
+      assertDefined(expected)
+      expect(current.place.change).toBe(expected.change)
+      const texts = yield* textsOf(R.fromIterableWith(current.decisions, (row) => [row.row, row.decision] as const))
+      const differs = yield* apartFrom(expected, texts)
+      const apart = A.map(differs, (row) => `press ${index}, ImportReview at change ${current.place.change}: ${row}`)
+      if (index + 1 !== checkpoint) return { apart, saved: O.none() }
       const before = yield* entriesAfter(0)
-      cursor = O.match(A.last(before), { onNone: () => 0, onSome: ({ envelope }) => envelope.seq })
-    }
-  }
+      const cursor = O.match(A.last(before), { onNone: () => 0, onSome: ({ envelope }) => envelope.seq })
+      return { apart, saved: O.some({ snapshot: current, cursor }) }
+    }),
+    { concurrency: 1 }
+  )
+  const saved =
+    checkpoint === 0
+      ? O.some({ snapshot: initialSnapshot, cursor: 0 })
+      : O.flatMap(A.get(replay, checkpoint - 1), ({ saved }) => saved)
+  const { snapshot, cursor } = yield* Effect.fromOption(saved).pipe(Effect.orDie)
+  const apart = A.flatMap(replay, ({ apart }) => apart)
 
   const tail = yield* entriesAfter(cursor)
   const all = yield* entriesAfter(0)
@@ -1792,11 +1848,9 @@ export const screenReads = Effect.fnUntraced(function* (input: {
   const last = A.lastNonEmpty(readings)
   const initial = {
     own: R.map(snapshot.own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })),
-    groups: R.fromEntries(
-      A.map(
-        snapshot.groups,
-        ({ step, change, parts }) => [step, GroupUnit.make({ change, parts, undoneAt: 0 })] as const
-      )
+    groups: R.fromIterableWith(
+      snapshot.groups,
+      ({ step, change, parts }) => [step, GroupUnit.make({ change, parts, undoneAt: 0 })] as const
     )
   }
   const resumed = yield* Effect.reduce(
@@ -1814,7 +1868,7 @@ export const screenReads = Effect.fnUntraced(function* (input: {
             return yield* O.match(holds, {
               onNone: () => Effect.succeed({ ...held, own: R.remove(held.own, row) }),
               onSome: (change) =>
-                Effect.map(S.decodeEffect(FlagsText)(flags), (decision) => ({
+                Effect.map(FlagsText.decodeEffect(flags), (decision) => ({
                   ...held,
                   own: R.set(held.own, row, ReviewFold.Own.make({ change, decision }))
                 }))
@@ -1826,8 +1880,8 @@ export const screenReads = Effect.fnUntraced(function* (input: {
             patch,
             rows
           }): Effect.fn.Return<typeof initial, S.SchemaError> {
-            const patches = yield* S.decodeEffect(GroupPatches)(patch)
-            const named = yield* S.decodeEffect(GroupRows)(rows)
+            const patches = yield* GroupPatches.decodeEffect(patch)
+            const named = yield* GroupRows.decodeEffect(rows)
             const parts = A.zipWith(patches, named, (patch, rows) => Part.make({ patch, rows }))
             return { ...held, groups: R.set(held.groups, step, GroupUnit.make({ change, parts, undoneAt: 0 })) }
           }, Effect.orDie),
@@ -1847,7 +1901,7 @@ export const screenReads = Effect.fnUntraced(function* (input: {
 })
 
 /** The decisions as plain flags, to compare by value. */
-export const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => R.map(decisions, (d) => toFlags(d))
+export const flagsOf = (decisions: R.ReadonlyRecord<string, ReviewDecision>) => R.map(decisions, (d) => toFlags(d))
 
 // ---------------------------------------------------------------------------------------------------------------
 // 2 and 3. One person on a live screen, on the messy sample
@@ -1857,13 +1911,13 @@ export const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => 
 const messy = (table: StagedTable) => {
   const input = { ...noHistory, table, choices: [], storedItems: [] }
   const check = recheckRow({ ...input, formatters: englishReviewFormatters })
-  const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
+  const recheck = (asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
     if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
     return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
   }
-  const rows = (decisions: Readonly<Record<string, ReviewDecision>>) => {
+  const rows = (decisions: R.ReadonlyRecord<string, ReviewDecision>) => {
     const server = toServerDecisions(decisions)
     return toRegionRows(review({ formatters: englishReviewFormatters, ...input, decisions: server }), server)
   }
@@ -1884,38 +1938,32 @@ const BUSY_ROWS = 12
 const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
   A.flatMap(A.take(views, BUSY_ROWS), (view): ReadonlyArray<Action> => {
     const id = view.row.id
-    const column = O.flatMap(openProblem(view), (problem) => Problem.columnOf(problem))
+    const column = O.flatMap(RowView.openProblem(view), (problem) => Problem.columnOf(problem))
     return [
       ...(view.status === "Needs" || view.status === "Ready" ? [{ type: "LeaveOut" as const, rowIds: [id] }] : []),
       ...(view.status === "Out" ? [{ type: "PutBack" as const, rowId: id }] : []),
-      ...O.match(
-        O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)),
-        {
+      ...RowView.openProblem(view).pipe(
+        O.flatMap((problem) => Problem.fixOf(problem)),
+        O.match({
           onNone: A.empty,
           onSome: () => (view.status === "Needs" ? [{ type: "Accept" as const, rowIds: [id] }] : [])
-        }
+        })
       ),
-      ...O.match(
-        O.flatMap(openProblem(view), (problem) => problem.rivals),
-        { onNone: A.empty, onSome: () => [{ type: "Keep" as const, rowId: id }] }
+      ...RowView.openProblem(view).pipe(
+        O.flatMap((problem) => problem.rivals),
+        O.match({ onNone: A.empty, onSome: () => [{ type: "Keep" as const, rowId: id }] })
       ),
       ...O.match(column, {
         onNone: A.empty,
         onSome: (column) =>
           view.status === "Needs"
-            ? A.map(
-                A.append(
-                  A.map(
-                    openProblem(view).pipe(
-                      O.flatMap((problem) => Problem.choicesOf(problem)),
-                      O.toArray,
-                      A.flatten
-                    ),
-                    (choice) => choice.value
-                  ),
-                  "ZZZ-9999"
-                ),
-                (value) => ({ type: "Edit" as const, rowId: id, column, value })
+            ? RowView.openProblem(view).pipe(
+                O.flatMap((problem) => Problem.choicesOf(problem)),
+                O.toArray,
+                A.flatten,
+                A.map((choice) => choice.value),
+                A.append("ZZZ-9999"),
+                A.map((value) => ({ type: "Edit" as const, rowId: id, column, value }))
               )
             : []
       }),
@@ -1937,7 +1985,12 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
   const open = A.filter(busy, (view) => view.status === "Needs" || view.status === "Ready")
   const fixable = A.filter(
     busy,
-    (view) => view.status === "Needs" && O.isSome(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+    (view) =>
+      view.status === "Needs" &&
+      RowView.openProblem(view).pipe(
+        O.flatMap((problem) => Problem.fixOf(problem)),
+        O.isSome
+      )
   )
   return [
     ...(open.length > 1 ? [{ type: "LeaveOut" as const, rowIds: A.map(A.take(open, 3), (view) => view.row.id) }] : []),
@@ -1952,6 +2005,40 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
     ]),
     ...A.map(appliedGroups(views), (group) => ({ type: "RevertGroup" as const, groupId: group.id }))
   ]
+}
+
+/** An undo for turns under 30 while there is a step to undo, a redo for turns under 40 while there is one to put back. */
+const historyPress = ({
+  turn,
+  history
+}: {
+  readonly turn: number
+  readonly history: Person["steps"]
+}): O.Option<Action> =>
+  turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)
+    ? O.some({ type: "Undo" as const })
+    : turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)
+      ? O.some({ type: "Redo" as const })
+      : O.none()
+
+/**
+ * The presses the screen offers for a turn: on one row (the followed rows first) for turns under 80, on several rows
+ * otherwise, or the other kind when the screen offers none of the first.
+ */
+const screenPresses = ({
+  turn,
+  views,
+  focus
+}: {
+  readonly turn: number
+  readonly views: ReadonlyArray<RowView>
+  readonly focus: ReadonlyArray<string>
+}): ReadonlyArray<Action> => {
+  const onFocus = rowPresses(A.filter(views, (view) => A.contains(focus, view.row.id)))
+  const one = A.isReadonlyArrayNonEmpty(onFocus) ? onFocus : rowPresses(views)
+  const several = groupPresses(views)
+  const [first, other] = turn < 80 ? [one, several] : [several, one]
+  return A.isReadonlyArrayNonEmpty(first) ? first : other
 }
 
 /**
@@ -1980,14 +2067,10 @@ const pressFor: {
     focus: ReadonlyArray<string>
   ): O.Option<Action> => {
     const turn = pick % 100
-    if (turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)) return O.some({ type: "Undo" as const })
-    if (turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)) return O.some({ type: "Redo" as const })
-    const onFocus = rowPresses(A.filter(views, (view) => A.contains(focus, view.row.id)))
-    const one = A.isReadonlyArrayNonEmpty(onFocus) ? onFocus : rowPresses(views)
-    const several = groupPresses(views)
-    const first = turn < 80 ? one : several
-    const actions = A.isReadonlyArrayNonEmpty(first) ? first : turn < 80 ? several : one
-    return A.get(actions, Math.floor(pick / 100) % Math.max(actions.length, 1))
+    return O.orElse(historyPress({ turn, history }), () => {
+      const actions = screenPresses({ turn, views, focus })
+      return A.get(actions, Math.floor(pick / 100) % Math.max(actions.length, 1))
+    })
   }
 )
 
@@ -2105,76 +2188,105 @@ export const walk: {
     expect(screen.first).toEqual({})
     const side = modelSide({ rows: table.rows.length, rowIds: A.map(screen.rows({}), (row) => row.id), first: dana })
     const live = liveReview({ side, rows: screen.rows, recheck: screen.recheck, touching })
-    let groupActs = 0
-    let groupUndos = 0
-    let rowActs = 0
-    let rowUndos = 0
-    let mostInForce = 0
-    let deepest = 0
-    let redos = 0
-    let groupRedos = 0
-    let rowRedos = 0
-    let splitGroups = 0
-    let stackedRows: ReadonlyArray<string> = []
-    let noAnswer = 0
-    let groupedAfter = 0
-    let notYourStep = 0
-    const refused: Array<string> = []
-    const countAnswer = ({ kind, answer, undid }: Pick<Pressed, "kind" | "answer" | "undid">): void => {
-      // One person's history is walked back in order: every undo and redo has an answer, and none is refused.
-      if (people === "One" && (!answer || undid !== "Taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
-      if (!answer && Undid.is.Taken(undid)) noAnswer += 1
-      if (Undid.is.GroupedAfter(undid)) groupedAfter += 1
-      if (Undid.is.NotYourStep(undid)) notYourStep += 1
+    // With two people, some presses target a row the other person's last press named.
+    const first: { readonly by: string; readonly rows: ReadonlyArray<string> } = { by: "", rows: [] }
+    type Refusal = { readonly text: string; readonly previous: O.Option<Refusal> }
+    const startTally = {
+      last: first,
+      refusals: O.none<Refusal>(),
+      groupActs: 0,
+      groupUndos: 0,
+      rowActs: 0,
+      rowUndos: 0,
+      mostInForce: 0,
+      deepest: 0,
+      redos: 0,
+      groupRedos: 0,
+      rowRedos: 0,
+      splitGroups: 0,
+      stacked: A.empty<string>(),
+      noAnswer: 0,
+      groupedAfter: 0,
+      notYourStep: 0
     }
-    // The rows the other person's last press wrote or took back: with two people, two numbers in five press on one of
-    // them when they press on one row, so presses meet on the same rows (a row act under a group just made, a group
-    // taken back behind it, a press from a screen behind an act on its row).
-    let last: { readonly by: string; readonly rows: ReadonlyArray<string> } = { by: "", rows: [] }
-    for (const pick of picks) {
-      const actor = people === "Two" && pick >= 500_000 ? ana : dana
-      const following = people === "Two" && last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
-      const shown = live.look()
-      const press = pressFor(pick, live.history(actor), shown.views, following ? last.rows : [])
-      yield* O.match(press, {
-        onNone: () => Effect.void,
-        onSome: Effect.fnUntraced(function* (selected): Effect.fn.Return<void, never> {
-          const { kind, sent, answer, undid, rows } = yield* live.press(actor, {
-            shown,
-            action: selected,
-            how: howFor(pick, people)
-          })
-          if (A.isReadonlyArrayNonEmpty(rows)) last = { by: actor.memberId, rows }
-          countAnswer({ kind, answer, undid })
-          if (undid !== "Taken") return
-          if (kind === "Redo") redos += 1
-          Sent.match(sent, {
-            Nothing: () => undefined,
-            RowAct: () => {
-              if (kind === "Undo") {
-                rowUndos += 1
-                return
-              }
-              rowActs += 1
-              if (kind === "Redo") rowRedos += 1
-            },
-            GroupAct: ({ step }) => {
-              if (kind === "Undo") {
-                groupUndos += 1
-                return
-              }
-              groupActs += 1
-              if (kind === "Redo") groupRedos += 1
-              if (side.partsIn(step) > 1) splitGroups += 1
-            }
-          })
-          const now = side.depth()
-          mostInForce = Math.max(mostInForce, now.inForce)
-          deepest = Math.max(deepest, now.deepest)
-          stackedRows = A.union(stackedRows, now.stacked)
+    type WalkTally = typeof startTally
+    const countTaken: {
+      (result: Pressed): (tally: WalkTally) => WalkTally
+      (tally: WalkTally, result: Pressed): WalkTally
+    } = dual(2, (tally: WalkTally, { kind, sent, answer }: Pressed): WalkTally => {
+      const increments = (applies: boolean) =>
+        applies
+          ? { acts: Number(kind !== "Undo"), undos: Number(kind === "Undo"), redos: Number(kind === "Redo") }
+          : { acts: 0, undos: 0, redos: 0 }
+      const isGroup = Sent.guards.GroupAct(sent)
+      const group = increments(isGroup)
+      const row = increments(Sent.guards.RowAct(sent))
+      const split = isGroup && kind !== "Undo" && side.partsIn(sent.step) > 1
+      const depth = side.depth()
+      return {
+        ...tally,
+        noAnswer: tally.noAnswer + Number(!answer),
+        groupActs: tally.groupActs + group.acts,
+        groupUndos: tally.groupUndos + group.undos,
+        rowActs: tally.rowActs + row.acts,
+        rowUndos: tally.rowUndos + row.undos,
+        redos: tally.redos + Number(kind === "Redo"),
+        groupRedos: tally.groupRedos + group.redos,
+        rowRedos: tally.rowRedos + row.redos,
+        splitGroups: tally.splitGroups + Number(split),
+        mostInForce: Math.max(tally.mostInForce, depth.inForce),
+        deepest: Math.max(tally.deepest, depth.deepest),
+        stacked: A.union(tally.stacked, depth.stacked)
+      }
+    })
+    const countPress: {
+      (actorId: string, result: Pressed): (tally: WalkTally) => WalkTally
+      (tally: WalkTally, actorId: string, result: Pressed): WalkTally
+    } = dual(3, (tally: WalkTally, actorId: string, result: Pressed): WalkTally => {
+      const { rows, kind, answer, undid } = result
+      const counted = {
+        ...tally,
+        last: A.isReadonlyArrayNonEmpty(rows) ? { by: actorId, rows } : tally.last,
+        refusals:
+          people === "One" && (!answer || undid !== "Taken")
+            ? O.some({ text: `${kind}: answer ${answer}, ${undid}`, previous: tally.refusals })
+            : tally.refusals,
+        groupedAfter: tally.groupedAfter + Number(Undid.is.GroupedAfter(undid)),
+        notYourStep: tally.notYourStep + Number(Undid.is.NotYourStep(undid))
+      }
+      return undid === "Taken" ? countTaken(counted, result) : counted
+    })
+    const {
+      last: _last,
+      refusals,
+      stacked,
+      noAnswer,
+      groupedAfter,
+      notYourStep,
+      ...tally
+    } = yield* Effect.reduce(
+      picks,
+      () => startTally,
+      Effect.fnUntraced(function* (tally, pick): Effect.fn.Return<typeof startTally> {
+        const actor = people === "Two" && pick >= 500_000 ? ana : dana
+        const following = people === "Two" && tally.last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
+        const shown = live.look()
+        const press = pressFor(pick, live.history(actor), shown.views, following ? tally.last.rows : [])
+        return yield* O.match(press, {
+          onNone: () => Effect.succeed(tally),
+          onSome: (action) =>
+            Effect.map(live.press(actor, { shown, action, how: howFor(pick, people) }), (result) =>
+              countPress(tally, actor.memberId, result)
+            )
         })
       })
-    }
+    )
+    const refused = A.reverse(
+      Iterable.unfold(
+        refusals,
+        O.map(({ text, previous }) => [text, previous])
+      )
+    )
     const folded = yield* verdict(side, live.expected)
     const screened = yield* O.match(O.fromUndefinedOr(checkpoint), {
       onNone: () => Effect.succeed(A.empty<string>()),
@@ -2184,17 +2296,8 @@ export const walk: {
     const compared = A.filter(live.expected, O.isSome).length
     const walked: Walked = {
       apart,
-      groupActs,
-      groupUndos,
-      rowActs,
-      rowUndos,
-      mostInForce,
-      deepest,
-      redos,
-      groupRedos,
-      rowRedos,
-      splitGroups,
-      stackedRows: stackedRows.length,
+      ...tally,
+      stackedRows: stacked.length,
       ...side.reached(),
       compared,
       noAnswer,
@@ -2263,10 +2366,8 @@ export const nothingYet: Tally = {
   behindGroupUndos: 0
 }
 /**
- * What the 25 runs of two people add up to at the seed, every count of a tally: `ReviewModelFoldTwoPeople.fold.test.ts`
- * asserts each one with its reason and then the whole, and the property that names a row only when it changed it
- * (`ReviewModelFoldChanged.fold.test.ts`) meets the same counts but for `compared` and `noAnswer`. Each property runs in
- * a file of its own so that Vitest runs them side by side, so the second compares with this and not with the first's run.
+ * The expected tallies for 25 seeded two-person runs. Both properties compare their own results against these
+ * counts, allowing them to run independently. The changed-row property asserts its own `compared` and `noAnswer`.
  */
 export const twoPeopleTally: Tally = {
   groupActs: 461,

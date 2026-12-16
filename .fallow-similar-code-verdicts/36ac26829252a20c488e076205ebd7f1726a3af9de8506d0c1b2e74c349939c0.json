@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36ac26829252a20c488e076205ebd7f1726a3af9de8506d0c1b2e74c349939c0",
+  "review_key": "similar-code:review:v1:ea24b1d3077fa4f4009e54a744d229376f439a60189805ac414ee420b262c1b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Attachment carries status, orientation and size for the entire file. AttachmentMedia displays one icon or image inside that file."
+}

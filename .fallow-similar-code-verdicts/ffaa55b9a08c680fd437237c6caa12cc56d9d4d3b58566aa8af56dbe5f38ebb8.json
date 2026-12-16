@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ffaa55b9a08c680fd437237c6caa12cc56d9d4d3b58566aa8af56dbe5f38ebb8",
+  "review_key": "similar-code:review:v1:b119d83af3c82248a1c6b12122a150873a31fc20a0c0ba1ddfe4ab84252e1657",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "generatesOnlyValid in better-auth test support limits it.prop to 50 runs and is curried by schema then name; generates in the CLI's test support uses prop with the default run count and takes {name, schema}. Two packages' test helpers with different run counts."
+}

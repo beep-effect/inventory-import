@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6a58736f48ffe6bb300b610d2bcc6f3b452ed4e3d9edf2a0d35d8dd45d75e2f1",
+  "review_key": "similar-code:review:v1:61181b5d04c22194ddcd58ec4995122d2f4810d92f2d83066cf5278e995eb290",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

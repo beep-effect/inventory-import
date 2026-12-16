@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:562f0ab40b4fb947adc4cb35c919c9fce876d98914208bd07ac27d2ed238aba4",
+  "review_key": "similar-code:review:v1:e64f856a1adc236e064b86ad42969b6e10e640f0367735e29429ddc8436cc9f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "helpersNotDual finds a declared helper of two values that names its subject and is not dual. nativeCollectionsPassedOn finds a globalThis.Map or the like that is passed on rather than called. Both return offsets of nodes the other does not look for."
+}

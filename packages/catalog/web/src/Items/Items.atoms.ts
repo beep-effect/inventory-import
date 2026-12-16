@@ -16,16 +16,16 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { parameter } from "@beep/browser/Dom"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { shown } from "@inventory/client/Optimistic.atoms"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 
 import { catalogKeys } from "../Catalog.data.ts"
-import { catalogApi } from "../Catalog.runtime.ts"
+import { catalogModel } from "../Catalog.runtime.ts"
 import { filterTooLongSentence, searchTooLongSentence } from "./ItemsAsked.rules.ts"
 import { itemsTable, searchedTable } from "./ItemsTable.data.ts"
 
@@ -33,6 +33,8 @@ import { itemsTable, searchedTable } from "./ItemsTable.data.ts"
  * The question the address asks the server: the page, its size, the order, the filters and the search, read the way
  * the table writes them. Away from the Items page it keeps the last one, so a read kept while the person is elsewhere
  * is not asked again at every step of another page.
+ *
+ * @category constants
  */
 export const itemsQuestion = Atom.readable((get) => {
   const { path, params } = get(location)
@@ -61,12 +63,12 @@ const correctAddress: {
   const next = new URLSearchParams(window.location.search)
   const before = next.toString()
   if (!A.some(itemPageSizes, (size) => size === asked.perPage)) next.delete("perPage")
-  O.map(
-    O.filter(pageCount, (pageCount) => asked.page > Math.max(1, pageCount)),
-    (pageCount) => {
+  pageCount.pipe(
+    O.filter((pageCount) => asked.page > Math.max(1, pageCount)),
+    O.map((pageCount) => {
       if (pageCount <= 1) next.delete("page")
       else next.set("page", `${pageCount}`)
-    }
+    })
   )
   const after = next.toString()
   if (after !== before)
@@ -77,35 +79,44 @@ const correctAddress: {
  * The page of items the address asks for. One read whose question comes from the address: when the question changes
  * the rows on screen stay, marked waiting, while the next page or the next filter is fetched, so nothing blinks or
  * jumps. Shown through an item's edit (`ItemEditor`).
+ *
+ * @category constants
  */
 export const itemsPage = shown(
-  catalogApi.query(
-    (api, get) => {
+  catalogModel.queried(
+    (client, get, atLeast) => {
       const asked = get(itemsQuestion).query
       // A search or a filter longer than the server takes is never asked: the page says the limit instead.
-      if (O.isSome(O.orElse(searchTooLongSentence(asked.globalFilter), () => filterTooLongSentence(asked.filters))))
+      if (
+        searchTooLongSentence(asked.globalFilter).pipe(
+          O.orElse(() => filterTooLongSentence(asked.filters)),
+          O.isSome
+        )
+      )
         return Effect.never
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(
           Effect.gen(function* () {
-            const sort = yield* Effect.forEach(asked.sorting, (entry) => ItemSort.makeEffect(entry), { concurrency: 1 })
+            const sorting = yield* Effect.forEach(asked.sorting, (entry) => ItemSort.makeEffect(entry), {
+              concurrency: 1
+            })
             const filters = yield* Effect.forEach(asked.filters, (entry) => ItemFilter.makeEffect(entry), {
               concurrency: 1
             })
-            return yield* ItemQueryParams.makeEffect({
+            return yield* ItemQuery.makeEffect({
               page: asked.page,
               perPage: asked.perPage,
-              sort,
+              sorting,
               filters,
               joinOperator: asked.joinOperator,
               search: asked.globalFilter
             })
           }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
         ),
-        Effect.flatMap((query) => api.items.page({ query })),
+        Effect.flatMap((query) => client.ItemsPage(query, { atLeast })),
         Effect.tap((answer) => Effect.sync(() => correctAddress(asked, O.some(answer.pageCount))))
       )
     },
-    { keep: "Unwatched", reactivityKeys: O.some(catalogKeys.items) }
+    { keep: "Unwatched", reactivityKeys: catalogKeys.items }
   )
 )

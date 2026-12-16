@@ -10,10 +10,12 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -128,7 +130,10 @@ export declare namespace NotMatched {
  */
 export const FieldColumn = FieldColumnKind.mapMembers(() => Tuple.make(ColumnAt, NoneOnPurpose, NotMatched)).pipe(
   $I.annotate("FieldColumn", { description: "What fills one field: a file column, none on purpose, or none found" }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type FieldColumn = typeof FieldColumn.Type
 export declare namespace FieldColumn {
@@ -153,7 +158,10 @@ export declare namespace FieldColumn {
 export const FieldColumns = S.Record(Field, FieldColumn).pipe(
   $I.annotate("FieldColumns", {
     description: "What fills each of an item's fields"
-  })
+  }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type FieldColumns = typeof FieldColumns.Type
 export declare namespace FieldColumns {
@@ -162,7 +170,7 @@ export declare namespace FieldColumns {
    *
    * @category models
    */
-  export type Encoded = { readonly [K in Field.Encoded]: FieldColumn.Encoded }
+  export type Encoded = R.ReadonlyRecord<Field.Encoded, FieldColumn.Encoded>
 }
 
 /**
@@ -180,7 +188,14 @@ export const ColumnsText = S.String.pipe(
   S.decodeTo(S.fromJsonString(FieldColumns)),
   $I.annotate("ColumnsText", {
     description: "What fills each of an item's fields, as the one text an import holds"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 export type ColumnsText = typeof ColumnsText.Type
 export declare namespace ColumnsText {
@@ -221,7 +236,7 @@ const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
  * columns.name.kind // => "NotMatched"
  * ```
  *
- * @category getters
+ * @category constructors
  */
 export const fieldColumnsOf = (matches: ReadonlyArray<ColumnMatch>): FieldColumns => {
   const of = (field: Field): FieldColumn =>

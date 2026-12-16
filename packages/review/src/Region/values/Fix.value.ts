@@ -14,7 +14,11 @@ import { Confidence } from "./Confidence.value.ts"
 import { FixSource } from "./FixSource.value.ts"
 import { Why } from "./Why.value.ts"
 
-/** A change to one cell, prepared by a rule or a model. Applied when lossless, otherwise it waits for an accept. */
+/**
+ * A change to one cell, prepared by a rule or a model. A lossless fix is applied unless the caller holds rule fixes back as proposals; every other fix waits for an accept.
+ *
+ * @category models
+ */
 export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
   S.Struct({
     column: ColumnKey.pipe(S.annotateKey({ description: "The column whose cell it changes" })),
@@ -66,7 +70,7 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
   }).pipe(
     $I.annotate("Fix", {
       description:
-        "A change to one cell, prepared by a rule or a model. Applied when lossless, otherwise it waits for an accept."
+        "A change to one cell, prepared by a rule or a model. A lossless fix is applied unless the caller holds rule fixes back as proposals; every other fix waits for an accept."
     })
   )
 ) {
@@ -76,9 +80,15 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
    */
   static readonly weakGuess = (fix: Pick<Fix, "by" | "confidence">): boolean =>
     O.exists(fix.by, FixSource.is.Model) && O.exists(fix.confidence, Confidence.is.Low)
+
+  static readonly equivalence = S.toEquivalence(this)
 }
-/** `Fix` as it is encoded. */
 export declare namespace Fix {
+  /**
+   * `Fix` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly column: ColumnKey.Encoded
     readonly to: string

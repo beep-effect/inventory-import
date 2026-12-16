@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8c7cf875e256665afb1c2e2135da81c9954fa244634582317e64da4b8da222c",
+  "review_key": "similar-code:review:v1:abbbb1ff1cea705f1feae7e07a474e1bfa45e6313e109068763e5bc642a19a7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1375eb29f2597892d56051a0afe46ab36e60f9e21cad630400f260e68425a6ea",
+  "review_key": "similar-code:review:v1:40d7d77698094275209b7d648cbbee1c238e812a4a025c69ecb6c188b305a163",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Attachment is the attachment's root with state, size and orientation variants; AttachmentMedia is its media part with its own variant. Two parts of attachment.tsx."
+}

@@ -1,8 +1,0 @@
-{
-  "packages/foundation/browser/browser/src/Dom.browser.ts": 11,
-  "packages/foundation/browser/browser/src/Focus.browser.ts": 1,
-  "packages/foundation/browser/browser/src/PageRuntime.runtime.ts": 2,
-  "packages/foundation/browser/browser/src/PerKey.runtime.ts": 1,
-  "packages/foundation/browser/browser/src/Storage.browser.ts": 8,
-  "packages/foundation/browser/browser/src/Window.browser.ts": 3
-}

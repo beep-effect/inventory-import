@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a457f1f424b7348bc53762bfd58176cf6fd2c1ed3230506ceb3ccd240244438",
+  "review_key": "similar-code:review:v1:eedf4edaaf63e67c4d2ebe09c2704fab27240a068bc011dda46577c20cf8b1b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain configures an ordinary job without timings or runner width; slowTests configures timed parallel tests with shared cache."
+}

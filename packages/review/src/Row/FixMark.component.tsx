@@ -10,10 +10,18 @@ import { MarkSource } from "../Draft/values/MarkSource.value.ts"
 import { RegionControl } from "../Region/RegionControls.catalog.ts"
 import { useControls } from "../Region/RegionReader.hook.ts"
 
-/** What `FixMark` is given. */
+/**
+ * What `FixMark` is given.
+ *
+ * @category models
+ */
 export type FixMarkProps = { readonly by: MarkSource }
 
-/** The mark beside a value someone other than the person proposed: who it was, as the caller said. */
+/**
+ * The mark beside a value someone other than the person proposed: who it was, as the caller said.
+ *
+ * @category constructors
+ */
 export function FixMark(props: FixMarkProps) {
   const say = useControls()
   const c = RegionControl.cases

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:034482cf837ebb77b2892e0785c2a2b060f55859c9fbcc4202c2432ffb4fd5e9",
+  "review_key": "similar-code:review:v1:6b539995f42203e31cc6ef148c4cbe6e3d3ea041c652471665dca78352837d8e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "moduleData writes the one data file of a package's module, if it has one; filesOf assembles every file of a new package, moduleData's among them. Part versus whole."
+}

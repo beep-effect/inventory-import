@@ -1,6 +1,6 @@
 /**
  * What the Keep or replace choice says on its buttons: Keep names the values Items holds, Replace the file's, each
- * field with its value, at most three and then how many more (decision 2026-12-01). The rule that would hurt if wrong:
+ * field with its value, at most three and then how many more. The rule that would hurt if wrong:
  * buttons that say only "Keep" and "Replace" ask the person to choose between values they cannot see.
  *
  * @packageDocumentation

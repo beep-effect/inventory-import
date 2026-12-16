@@ -4,6 +4,8 @@ title: "The law for real waits has named exceptions, each with its reason; vi's 
 date: 2026-11-29
 state: answered
 reversal: "Delete the exceptions list and move or delete each place it names; or keep those places in the ledger and take 'empty ledger' out of the goal's acceptance."
+governs:
+  - packages/client/test/TestWorld.fixture.ts
 ---
 
 Question: a re-check of the inventory found the ledger cannot reach zero as first decided. Besides the registry's

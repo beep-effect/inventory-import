@@ -1,0 +1,45 @@
+{
+  "name": "@beep/exiftool",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the native ExifTool driver: reads a file's tags, writes tag assignments into an image through a staged copy and embeds beep QA provenance as XMP-beepQA tags",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./Exiftool": "./src/Exiftool.service.ts",
+    "./ExiftoolConfig": "./src/ExiftoolConfig.rules.ts",
+    "./ExiftoolError": "./src/Exiftool.errors.ts",
+    "./ExiftoolModels": "./src/ExiftoolModels.rules.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/commands": "workspace:*",
+    "@beep/identity": "workspace:*",
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@beep/memory-file-system": "workspace:*",
+    "@beep/schema-tests": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

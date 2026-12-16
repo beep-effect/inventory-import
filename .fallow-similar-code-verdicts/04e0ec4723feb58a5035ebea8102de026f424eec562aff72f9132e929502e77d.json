@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04e0ec4723feb58a5035ebea8102de026f424eec562aff72f9132e929502e77d",
+  "review_key": "similar-code:review:v1:b61856501fd5e7112b36fa53332bb69e49b9ff62ccd492734016506f1427b12f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

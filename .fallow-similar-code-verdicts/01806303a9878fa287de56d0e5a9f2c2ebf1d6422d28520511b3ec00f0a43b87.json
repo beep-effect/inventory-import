@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01806303a9878fa287de56d0e5a9f2c2ebf1d6422d28520511b3ec00f0a43b87",
+  "review_key": "similar-code:review:v1:9ef29416621231b2ba60632b6854ffde3012926b2bb171b1dada13a7e5fa0f94",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TomlLocalDateTime.toString joins date and time with a T, while TomlLocalDate.toString writes only the date; each is the TOML spelling of its own kind and the shared part is already the formatDate helper."
+}

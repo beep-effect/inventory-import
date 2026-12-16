@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:61dcb9eee298fefc57ccc900f67f9592fe9ec706ecae5587e7ff60580080842b",
+  "review_key": "similar-code:review:v1:81a593cb47f1e09579e4c2b736992034f3fde290fab6426ff76d703ff98ea376",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderEntries drives @inventory/data-table's schema-driven query/view state; DataTableColumnHeaderMenu in the kit drives TanStack Table column APIs. Different packages and state models."
+}

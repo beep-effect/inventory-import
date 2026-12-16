@@ -1,7 +1,10 @@
 /**
- * The published API document of the catalog groups is complete and true (decision 2026-12-01, the published API
- * document applies all 14 fixes): every field it names is described, the decisions example is in the shape a caller
- * sends, nothing is shown with a default it does not have, and the list caps are set.
+ * Checks the catalog’s published request and response schemas. Fields have descriptions, the decision example uses
+ * the wire representation, list limits are present and advertised defaults match the decoder.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-published-api-document-applies-all-fourteen-fixes
  *
  * @packageDocumentation
  */
@@ -19,6 +22,8 @@ import * as Str from "effect/String"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { descriptionOf, documentAt, isAllOf } from "@beep/schema/OpenApiDocument"
+
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
@@ -28,29 +33,7 @@ const component = Str.replace(/[^a-zA-Z0-9._-]/gu, "_")
 
 const document = OpenApi.fromApi(HttpApi.make("catalog").add(ImportsApi).add(ItemsApi).add(AssistantApi))
 
-/** A field's own description. */
-class Described extends S.Opaque<Described, { readonly brand: unique symbol }>()(
-  S.Struct({ description: S.NonEmptyString })
-) {}
-
-/** A field that points at a shared schema, with its description beside it (`allOf: [{ $ref }, { description }]`). */
-class AllOf extends S.Opaque<AllOf, { readonly brand: unique symbol }>()(S.Struct({ allOf: S.Array(S.Unknown) })) {}
-
-const isDescribed = S.is(S.toType(Described))
-const isAllOf = S.is(S.toType(AllOf))
-
-/** What the document holds at a path of keys, if anything. */
-const at = (...keys: ReadonlyArray<string>): O.Option<unknown> =>
-  A.reduce(keys, O.some<unknown>(document), (node, key) =>
-    O.flatMap(node, (found) => (P.hasProperty(found, key) ? O.some(found[key]) : O.none()))
-  )
-
-const descriptionOf = (property: unknown): O.Option<string> =>
-  isDescribed(property)
-    ? O.some(property.description)
-    : isAllOf(property)
-      ? A.findFirst(property.allOf, isDescribed).pipe(O.map((one) => one.description))
-      : O.none()
+const at = documentAt(document)
 
 const decisionFlags = ["out", "kept", "accepted", "reverted", "edits", "stored"]
 
@@ -75,8 +58,9 @@ describe("the catalog groups' API document", () => {
   ])(
     "describes $schema's $key, a key with a decoding default or left out when empty",
     Effect.fnUntraced(function* ({ schema, key, starts }): Effect.fn.Return<void, Cause.NoSuchElementError> {
-      const description = yield* Effect.fromOption(
-        O.flatMap(at("components", "schemas", schema, "properties", key), descriptionOf)
+      const description = yield* at("components", "schemas", schema, "properties", key).pipe(
+        O.flatMap(descriptionOf),
+        Effect.fromOption
       )
       expect(description).toMatch(new RegExp(`^${starts}`))
     })
@@ -93,36 +77,19 @@ describe("the catalog groups' API document", () => {
     // Every flag named here has no description of its own in the document.
     const undescribed = A.flatMap(decisionSchemas, (schema) =>
       A.flatMap(decisionFlags, (key) =>
-        O.match(O.flatMap(at("components", "schemas", schema, "properties", key), descriptionOf), {
-          onNone: () => A.of(`${schema}.${key}`),
-          onSome: () => A.empty<string>()
-        })
+        at("components", "schemas", schema, "properties", key).pipe(
+          O.flatMap(descriptionOf),
+          O.match({
+            onNone: () => A.of(`${schema}.${key}`),
+            onSome: () => A.empty<string>()
+          })
+        )
       )
     )
     expect(undescribed).toStrictEqual([])
   })
 
-  it.effect(
-    "describes the rows a save did not write",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
-      const decidedSince = at(
-        "paths",
-        "/imports/{id}/decisions",
-        "put",
-        "responses",
-        "200",
-        "content",
-        "application/json",
-        "schema",
-        "properties",
-        "decidedSince"
-      )
-      const description = yield* Effect.fromOption(O.flatMap(decidedSince, descriptionOf))
-      expect(description).toMatch(/^The rows named in `over` that were not/)
-    })
-  )
-
-  it.effect.each([component($I.id("SaveRequest")), component($I.id("ConfirmRequest"))])(
+  it.effect.each([component($I.id("ConfirmRequest"))])(
     "gives %s's decisions example in the shape a caller sends, which reads and is written back the same",
     Effect.fnUntraced(function* (request): Effect.fn.Return<void, S.SchemaError> {
       const wire: SavedDecisions.Encoded = {
@@ -140,8 +107,8 @@ describe("the catalog groups' API document", () => {
         true
       )
       assertSome(at("components", "schemas", decisions, "examples"), [wire])
-      const decoded = yield* S.decodeEffect(SavedDecisions)(wire)
-      const written = yield* S.encodeEffect(SavedDecisions)(decoded)
+      const decoded = yield* SavedDecisions.decodeEffect(wire)
+      const written = yield* SavedDecisions.encodeEffect(decoded)
       expect(written).toStrictEqual(wire)
     })
   )
@@ -162,10 +129,10 @@ describe("the catalog groups' API document", () => {
     })
   )
 
-  it.each([
-    { schema: component($I.id("OpenImports")), key: "views", most: 5 },
-    { schema: component($I.id("PastImports")), key: "imports", most: 50 }
-  ])("caps $schema's $key at $most", ({ schema, key, most }) => {
-    assertSome(at("components", "schemas", schema, "properties", key, "maxItems"), most)
-  })
+  it.each([{ schema: component($I.id("OpenImports")), key: "views", most: 5 }])(
+    "caps $schema's $key at $most",
+    ({ schema, key, most }) => {
+      assertSome(at("components", "schemas", schema, "properties", key, "maxItems"), most)
+    }
+  )
 })

@@ -1,6 +1,6 @@
 /**
  * The members the server tests act as, each built once: Dana, an admin, Marcus, an editor, and Priya, a viewer, all of the seeded
- * organization Example Works, and Tom, an editor of the other seeded organization (seeds/organizations.sql).
+ * organization Example Works, and Tom, an editor of the other seeded organization.
  *
  * @packageDocumentation
  */

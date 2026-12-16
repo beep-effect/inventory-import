@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5045423835e2138b5f24a9068be70cc246935def8baaad188ea7bea933117aea",
+  "review_key": "similar-code:review:v1:6669a713a84a1135b82f3f5dcf37ced465f5e2b6bf6268832c758c9554504e62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DateFilterValue (data-table) writes a TanStack filter's dates as timestamps; the scratchpad's DateFilterValue writes year-month-day days into a query row's draft, in the reader's locale. The scratchpad experiment stays apart from the kit until it graduates."
+}

@@ -1,9 +1,6 @@
 /**
- * The test of `types-compression/01-a-node-handler.patch`. Without the patch `@types/compression` says the middleware
- * is Express's `RequestHandler`, whose request and response carry Express's own members, so handing it to a server
- * that gives it Node's request and response (Vite's Connect, in `apps/inventory/vite.config.ts`) is a type error
- * (TS2345) though the middleware reads nothing of Express's. With the patch it is a handler of Node's request and
- * response, which Express's handlers are too.
+ * Checks that the compression middleware accepts Node’s request and response, as supplied by Vite’s Connect server.
+ * Requiring Express-specific members causes TypeScript to reject that call with TS2345.
  *
  * @packageDocumentation
  */
@@ -23,6 +20,8 @@ import type * as Scope from "effect/Scope"
 
 import { API } from "typescript/unstable/sync"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 /** The project of the one file that hands the middleware to a Node handler, written as its tsconfig.json. */
 const HandlerProject = S.fromJsonString(
   S.Struct({
@@ -36,7 +35,7 @@ const HandlerProject = S.fromJsonString(
       typeRoots: S.Array(S.String)
     })
   })
-)
+).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 layer(NodeServices.layer)("compression's middleware, as its typings say it", (it) => {
   it.effect(
@@ -69,7 +68,7 @@ layer(NodeServices.layer)("compression's middleware, as its typings say it", (it
         )
       )
       const config = path.join(dir, "tsconfig.json")
-      const written = yield* S.encodeEffect(HandlerProject)({
+      const written = yield* HandlerProject.encodeEffect({
         files: [probe],
         compilerOptions: {
           noEmit: true,

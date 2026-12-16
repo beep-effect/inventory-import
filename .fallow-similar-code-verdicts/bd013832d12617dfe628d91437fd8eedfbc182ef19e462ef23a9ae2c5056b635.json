@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd013832d12617dfe628d91437fd8eedfbc182ef19e462ef23a9ae2c5056b635",
+  "review_key": "similar-code:review:v1:c7f22a9eb97ba2033f1575ea53e9ef1894a6b77c388929d007a4235e2743dd05",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarRadioGroup (menubar.tsx) renders `menubar-radio-group` as <MenubarPrimitive.RadioGroup>; ContextMenuRadioGroup (context-menu.tsx) renders `context-menu-radio-group` as <ContextMenuPrimitive.RadioGroup>. The same RadioGroup wrapper over two different primitives (MenubarPrimitive.RadioGroup, ContextMenuPrimitive.RadioGroup), kept as shadcn ships them."
+}

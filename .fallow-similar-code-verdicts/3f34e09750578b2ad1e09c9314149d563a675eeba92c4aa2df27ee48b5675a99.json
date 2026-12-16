@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f34e09750578b2ad1e09c9314149d563a675eeba92c4aa2df27ee48b5675a99",
+  "review_key": "similar-code:review:v1:6568746cfbb9ac243274b6754dfd61c6509b36f2c0be64714eb9b37fecbbfac3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two process-table test layers: heldTable wraps the reads a test hands it, tableInMemory builds a fixed bun process and counts listings."
+}

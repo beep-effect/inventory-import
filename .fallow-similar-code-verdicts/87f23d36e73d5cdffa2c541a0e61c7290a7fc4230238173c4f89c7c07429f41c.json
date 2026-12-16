@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87f23d36e73d5cdffa2c541a0e61c7290a7fc4230238173c4f89c7c07429f41c",
+  "review_key": "similar-code:review:v1:abb31cf5d5d9c7301aaad75125dd6370f3da471006665d03623352f3f992720c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode typesNotDual flags function types of two values that are not dual; mutableProperties walks types to flag properties, mapped types and arrays that are not readonly. Only the offset-list shape is shared."
+}

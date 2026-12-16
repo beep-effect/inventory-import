@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:23d9bf4ca40e6661f5c773823be611434774da43d755058394e13d4be5c5ba88",
+  "review_key": "similar-code:review:v1:436a13b8176472501055cf2f3fe2201c7b037af8af9ea8504c4d871274805057",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemDescription (item.tsx) renders `item-description` as <p> with \"line-clamp-2 text-sm leading-normal font-normal\"; PopoverDescription (popover.tsx) renders `popover-description` as <p>. The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

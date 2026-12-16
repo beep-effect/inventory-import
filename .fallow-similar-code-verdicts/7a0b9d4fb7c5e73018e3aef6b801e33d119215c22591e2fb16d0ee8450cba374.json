@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a0b9d4fb7c5e73018e3aef6b801e33d119215c22591e2fb16d0ee8450cba374",
+  "review_key": "similar-code:review:v1:e6a5db69511a40b417dbf147ed8e09252c91a1841038c1a90d954ae488f0bf93",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FileUploadItem (file-upload.tsx) renders `file-upload-item` as <FileUploadContext.Provider> with \"relative flex items-center gap-2.5\"; FileUpload (file-upload.tsx) renders `file-upload` as <FileUploadContext.Provider> with \"relative flex flex-col gap-2\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

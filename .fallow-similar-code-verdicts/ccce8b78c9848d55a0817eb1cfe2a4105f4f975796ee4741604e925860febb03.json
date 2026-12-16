@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ccce8b78c9848d55a0817eb1cfe2a4105f4f975796ee4741604e925860febb03",
+  "review_key": "similar-code:review:v1:fa4560c93dcdeeb236242d7e591812fd3617d248633ef719530ae25da1994528",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportActivity removedLine words a removal (after take-back or open) with a row count; reopenedLine words a reopen after take-back or for rows. Different facts, actions and sentences."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b5f67f4b205272d0a2e0f558e989eb41635a7248e5809476d36cd92ad1aa21d",
+  "review_key": "similar-code:review:v1:05dd22ef54af537f2ec1b8a9a28354c77584436d4af88156040538699403ba24",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BlobStore.githubCache store builds GitHubCacheBlobStore over a DataBlobTransfer with only an environment and fetch; Artifact.test live builds the Artifact service over a FileBlobTransfer with the native platform and keeps the dependencies in the output (provideMerge). Different services and platforms."
+}

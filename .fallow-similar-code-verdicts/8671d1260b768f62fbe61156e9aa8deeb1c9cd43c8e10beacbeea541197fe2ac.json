@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8671d1260b768f62fbe61156e9aa8deeb1c9cd43c8e10beacbeea541197fe2ac",
+  "review_key": "similar-code:review:v1:548d2182064984f05e01c25e7cbf80ee64e18d859ce4ef79d9ee94be3241b22c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pushRunOf answers the one push run a merge made, by time; runsOfPull gathers a pull request's own runs and its merge groups' runs and appends what pushRunOf answers. The caller and one of its three parts."
+}

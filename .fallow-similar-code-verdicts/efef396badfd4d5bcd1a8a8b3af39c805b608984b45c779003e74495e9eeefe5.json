@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:efef396badfd4d5bcd1a8a8b3af39c805b608984b45c779003e74495e9eeefe5",
+  "review_key": "similar-code:review:v1:7d9b83ff50dbfd9a348f7d9f04dc96002e7142dcad89eb82fe79d6dce42fce89",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Catalog.rules AGroupsUndoComesAfterIt requires a group's undo after its change; NoRowAndGroupHoldTheSameChange forbids a row and group of one import sharing a change. Different invariants, each locked."
+}

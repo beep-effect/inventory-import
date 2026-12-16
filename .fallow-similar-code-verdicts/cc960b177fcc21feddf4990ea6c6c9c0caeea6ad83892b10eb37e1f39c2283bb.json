@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc960b177fcc21feddf4990ea6c6c9c0caeea6ad83892b10eb37e1f39c2283bb",
+  "review_key": "similar-code:review:v1:2e39a9323b77c64e13a2d54ffe2068a3baeb8762feaafabcb03569a60dcfd722",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memberOf reads a property including computed text; calledName reads an identifier or a dotted property. Different inputs."
+}

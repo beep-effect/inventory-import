@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad595335f0c559e07bea2165c47c76b0fe3ebacf2cb453cea790d7f4404b01e3",
+  "review_key": "similar-code:review:v1:14e38f6cfe04dde1868365672c07283c31b5032d6b7f05cba86ed1a0a2015234",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

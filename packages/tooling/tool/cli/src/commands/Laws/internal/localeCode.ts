@@ -5,17 +5,21 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { isVariableRef, visit } from "messageformat"
+import { isSelectMessage, isVariableRef } from "messageformat"
 import { cstKey, messageFromCST, parseCST } from "messageformat/cst"
 
-import type { ListedSource, ListedSpec } from "./listed.ts"
+import type { ListedSource } from "./listed.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, nodesIn, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
@@ -64,19 +68,17 @@ const constants = (program: Node) =>
 
 /** Only follow unambiguous local constant initializers. */
 const localValues = (declarations: ReadonlyArray<Node>) => {
-  const values = MutableHashMap.empty<string, Node>()
-  const repeated = MutableHashSet.empty<string>()
-  for (const decl of declarations) {
+  const values = A.reduce(declarations, HashMap.empty<string, O.Option<Node>>(), (values, decl) => {
     const name = specifierName(child(decl, "id"))
     const value = decl["init"]
-    if (Str.isEmpty(name) || !isNode(value)) continue
-    if (MutableHashMap.has(values, name)) MutableHashSet.add(repeated, name)
-    MutableHashMap.set(values, name, value)
-  }
+    if (Str.isEmpty(name) || !isNode(value)) return values
+    return HashMap.set(values, name, HashMap.has(values, name) ? O.none() : O.some(value))
+  })
   return (node: Node) =>
-    O.getOrElse(
-      MutableHashMap.get(values, nameOf(node)).pipe(O.filter(() => !MutableHashSet.has(repeated, nameOf(node)))),
-      () => node
+    values.pipe(
+      HashMap.get(nameOf(node)),
+      O.flatten,
+      O.getOrElse(() => node)
     )
 }
 
@@ -86,31 +88,36 @@ const intlObject = (node: Node) =>
   nameOf(node) === "Intl" || (member(node) === "Intl" && specifierName(child(node, "object")) === "globalThis")
 
 const intlCalls = (declarations: ReadonlyArray<Node>) => {
-  const owners = MutableHashSet.empty<string>()
-  const constructors = MutableHashSet.empty<string>()
-  for (const decl of declarations) {
+  const bindings = A.flatMap(declarations, (decl) => {
     const value = decl["init"]
     const id = decl["id"]
-    if (!isNode(value) || !isNode(id)) continue
-    if (
-      id.type === syntaxNodeTypes.Identifier &&
-      intlConstructor.test(member(unwrapped(value))) &&
-      O.exists(child(unwrapped(value), "object"), intlObject)
+    return isNode(value) && isNode(id) ? [{ value: unwrapped(value), id }] : []
+  })
+  const owners = HashSet.fromIterable(
+    A.flatMap(bindings, ({ value, id }) =>
+      id.type === syntaxNodeTypes.Identifier && intlObject(value) ? [nameOf(id)] : []
     )
-      MutableHashSet.add(constructors, nameOf(id))
-    if (intlObject(unwrapped(value))) {
-      if (id.type === syntaxNodeTypes.Identifier) MutableHashSet.add(owners, nameOf(id))
-      for (const field of nodes(id["properties"]))
-        if (intlConstructor.test(property(field)))
-          MutableHashSet.add(constructors, specifierName(child(field, "value")))
-    }
-  }
+  )
+  const constructors = HashSet.fromIterable(
+    A.flatMap(bindings, ({ value, id }) => [
+      ...(id.type === syntaxNodeTypes.Identifier &&
+      intlConstructor.test(member(value)) &&
+      O.exists(child(value, "object"), intlObject)
+        ? [nameOf(id)]
+        : []),
+      ...(intlObject(value)
+        ? A.flatMap(nodes(id["properties"]), (field) =>
+            intlConstructor.test(property(field)) ? [specifierName(child(field, "value"))] : []
+          )
+        : [])
+    ])
+  )
   return (callee: Node) => {
     const called = unwrapped(callee)
     return (
-      MutableHashSet.has(constructors, nameOf(called)) ||
+      HashSet.has(constructors, nameOf(called)) ||
       (intlConstructor.test(member(called)) &&
-        O.exists(child(called, "object"), (obj) => intlObject(obj) || MutableHashSet.has(owners, nameOf(obj))))
+        O.exists(child(called, "object"), (obj) => intlObject(obj) || HashSet.has(owners, nameOf(obj))))
     )
   }
 }
@@ -121,59 +128,117 @@ const scripts = new Intl.DisplayNames([], { type: "script", fallback: "none" })
 const regions = new Intl.DisplayNames([], { type: "region", fallback: "none" })
 const supportedLanguage = (text: string) =>
   O.exists(O.liftThrowable((tag: string) => Intl.NumberFormat.supportedLocalesOf(tag))(text), A.isReadonlyArrayNonEmpty)
+/** A script subtag, when there is one, is a script `Intl` names. */
+const knownScript = (script: string | undefined): boolean => script === undefined || scripts.of(script) !== undefined
+
+/** A region subtag, when there is one shaped like a region, is a region `Intl` names. */
+const knownRegion = (region: string | undefined): boolean =>
+  region === undefined || !/^(?:[a-z]{2}|[0-9]{3})$/i.test(region) || regions.of(region) !== undefined
+
+/** Whether a canonical tag's script and region, read from its second and third subtags, are known. */
+const knownSubtags = (canonical: string): boolean => {
+  const [, second, third] = Str.split(canonical, "-")
+  const script = second?.length === 4 ? second : undefined
+  const region = script === undefined ? second : third
+  return knownScript(script) && knownRegion(region)
+}
+
 const knownTag = (text: string) => {
   if (!localeTag.test(text)) return false
   const canonical = O.flatMap(O.liftThrowable(Intl.getCanonicalLocales)(text), A.head)
   if (O.isNone(canonical)) return false
-  const [, second, third] = Str.split(canonical.value, "-")
-  const script = second?.length === 4 ? second : undefined
-  const region = script === undefined ? second : third
-  return (
-    (script === undefined || scripts.of(script) !== undefined) &&
-    (region === undefined || !/^(?:[a-z]{2}|[0-9]{3})$/i.test(region) || regions.of(region) !== undefined) &&
-    supportedLanguage(text)
-  )
+  return knownSubtags(canonical.value) && supportedLanguage(text)
 }
 
 const catalogType = /^(?:(?:\w+)\.)?(?:Catalog|Translation|Book)\s*<\s*typeof\s+[\w.]+\s*>$/
 const catalogFile = /\.catalog\.[cm]?tsx?$/
 const inLocale = Str.startsWith("packages/foundation/primitive/locale/")
 
-/** The formatter implementation owns raw locale operations. Catalog modules there still obey the catalog law. */
+/** A bare language code in a name or a property for locales, languages or tags: each such value, or each of a list's. */
+const languageOffsets = (node: Node): ReadonlyArray<number> => {
+  const binding = node.type === "VariableDeclarator" ? specifierName(child(node, "id")) : property(node)
+  if (!/(?:locale|language|lang|languageTag)s?$|^tags?$/i.test(binding)) return []
+  const value = node.type === "VariableDeclarator" ? node["init"] : node["value"]
+  if (!isNode(value)) return []
+  return A.flatMap(value.type === "ArrayExpression" ? nodes(value["elements"]) : [value], (item) => {
+    const parts =
+      item.type === "TemplateLiteral" && A.isReadonlyArrayEmpty(nodes(item["expressions"]))
+        ? nodes(item["quasis"])
+        : [item]
+    return A.map(
+      A.filter(
+        parts,
+        (part) =>
+          /^[a-z]{2,3}$/i.test(literalText(part)) &&
+          supportedLanguage(literalText(part)) &&
+          !localeTag.test(literalText(part))
+      ),
+      (part) => part.start
+    )
+  })
+}
+
+/**
+ * The formatter implementation owns raw locale operations. Catalog modules there still obey the catalog law.
+ *
+ * @category predicates
+ */
 export const readsFormatting = (file: string): boolean => !inLocale(file) || catalogFile.test(file)
 const objectOf = (node: Node): O.Option<Node> =>
   node.type === "ObjectExpression" ? O.some(node) : O.flatMap(child(node, "expression"), objectOf)
 
 /** Read MF2 expressions, including declarations and match alternatives. A quoted placeholder is just text. */
 const moneyOffsets =
-  (names: MutableHashSet.MutableHashSet<string>) =>
+  (names: HashSet.HashSet<string>) =>
   (text: string): ReadonlyArray<number> => {
     if (!/:(?:number|currency)\b/.test(text)) return []
     const message = O.liftThrowable((input: string) => messageFromCST(parseCST(input)))(text)
     if (O.isNone(message)) return []
-    const aliases = MutableHashSet.empty<string>()
-    const monetary = (name: string) =>
-      MutableHashSet.has(names, name) ||
-      MutableHashSet.has(aliases, name) ||
-      /(?:^|[^a-z])(?:money|amount|price|cost|balance|cents)(?:$|[^a-z])/i.test(
-        Str.replace(name, /([a-z])([A-Z])/g, "$1 $2")
-      )
-    const places: Array<number> = []
-    visit(message.value, {
-      declaration: (declaration) => {
-        const arg = declaration.value.arg
-        if (isVariableRef(arg) && monetary(arg.name)) MutableHashSet.add(aliases, declaration.name)
-      },
-      functionRef: (fn, _context, arg) => {
-        const source = fn[cstKey]
-        if (
-          source !== undefined &&
-          (fn.name === "currency" || (fn.name === "number" && isVariableRef(arg) && monetary(arg.name)))
+    const model = message.value
+    const monetary: {
+      (aliases: HashSet.HashSet<string>): (name: string) => boolean
+      (name: string, aliases: HashSet.HashSet<string>): boolean
+    } = dual(
+      2,
+      (name: string, aliases: HashSet.HashSet<string>) =>
+        HashSet.has(names, name) ||
+        HashSet.has(aliases, name) ||
+        /(?:^|[^a-z])(?:money|amount|price|cost|balance|cents)(?:$|[^a-z])/i.test(
+          Str.replace(name, /([a-z])([A-Z])/g, "$1 $2")
         )
-          places.push(source.start)
-      }
+    )
+    type Expression = (typeof model.declarations)[number]["value"]
+    const offset: {
+      (aliases: HashSet.HashSet<string>): (expression: Expression) => ReadonlyArray<number>
+      (expression: Expression, aliases: HashSet.HashSet<string>): ReadonlyArray<number>
+    } = dual(2, (expression: Expression, aliases: HashSet.HashSet<string>) => {
+      const { arg, functionRef: fn } = expression
+      if (fn === undefined) return []
+      const source = fn[cstKey]
+      return source !== undefined &&
+        (fn.name === "currency" || (fn.name === "number" && isVariableRef(arg) && monetary(arg.name, aliases)))
+        ? [source.start]
+        : []
     })
-    return places
+    const patterns = isSelectMessage(model) ? A.map(model.variants, (variant) => variant.value) : [model.pattern]
+    return A.fromIterable(
+      Iterable.flatten(
+        Iterable.unfold({ index: 0, aliases: HashSet.empty<string>() }, ({ index, aliases }) => {
+          const declaration = model.declarations[index]
+          if (declaration !== undefined) {
+            const arg = declaration.value.arg
+            const next =
+              isVariableRef(arg) && monetary(arg.name, aliases) ? HashSet.add(aliases, declaration.name) : aliases
+            return O.some([offset(declaration.value, next), { index: index + 1, aliases: next }] as const)
+          }
+          if (index > model.declarations.length) return O.none()
+          const places = A.flatMap(patterns, (pattern) =>
+            A.flatMap(pattern, (part) => (!P.isString(part) && part.type === "expression" ? offset(part, aliases) : []))
+          )
+          return O.some([places, { index: index + 1, aliases }] as const)
+        })
+      )
+    )
   }
 
 /** Read the formatter binding supplied by the book, including a renamed destructured money function. */
@@ -194,7 +259,8 @@ const usesMoney = (fn: Node) => {
         return O.filter(
           child(node, "callee"),
           (callee) =>
-            (Str.isNonEmpty(nameOf(callee)) && nameOf(callee) === specifierName(O.flatMap(money, child("value")))) ||
+            (Str.isNonEmpty(nameOf(callee)) &&
+              nameOf(callee) === money.pipe(O.flatMap(child("value")), specifierName)) ||
             (member(callee) === "money" &&
               O.exists(
                 child(callee, "object"),
@@ -214,126 +280,190 @@ const usesMoney = (fn: Node) => {
 const catalogPlaces = (program: Node) => (read: ListedSource) => {
   const source = (node: Node) => Str.slice(node.start, node.end)(read.source)
   const resolve = localValues(constants(program))
-  const languageKeys = MutableHashSet.empty<number>()
-  const places: Array<number> = []
-  const checked = MutableHashMap.empty<number, string>()
-  const roots: Array<Node> = []
   const literal = (node: Node) => objectOf(resolve(unwrapped(node)))
-  for (const { form: node } of nodesIn({
-    program,
-    pick: (n) =>
-      O.liftPredicate(
-        n,
-        (v) => v.type === "TSSatisfiesExpression" || v.type === "VariableDeclarator" || v.type === "ObjectExpression"
-      )
-  })) {
-    if (node.type === "ObjectExpression") {
-      const fields = nodes(node["properties"])
-      if (A.some(fields, (f) => property(f) === "cases") && A.some(fields, (f) => property(f) === "en"))
-        roots.push(node)
-      continue
-    }
+  /** A record with `cases` and `en`: a catalog by its shape, with no type to check. */
+  const casesRoot = (node: Node): ReadonlyArray<{ readonly node: Node; readonly check: O.Option<string> }> => {
+    const fields = nodes(node["properties"])
+    return A.some(fields, (f) => property(f) === "cases") && A.some(fields, (f) => property(f) === "en")
+      ? [{ node, check: O.none<string>() }]
+      : []
+  }
+  /** A record typed or satisfying a catalog's type; one under `satisfies` is checked against it. */
+  const typedRoot = (node: Node): ReadonlyArray<{ readonly node: Node; readonly check: O.Option<string> }> => {
     const satisfies = node.type === "TSSatisfiesExpression"
     const annotation = satisfies ? child(node, "typeAnnotation") : O.flatMap(child(node, "id"), child("typeAnnotation"))
     const type = O.match(annotation, { onNone: () => "", onSome: (n) => Str.replace(source(n), /^:\s*/, "") })
     const obj = O.flatMap(child(node, satisfies ? "expression" : "init"), objectOf)
-    if (O.isNone(obj) || !catalogType.test(type)) continue
-    if (satisfies) MutableHashMap.set(checked, obj.value.start, type)
-    roots.push(obj.value)
+    return O.isSome(obj) && catalogType.test(type)
+      ? [{ node: obj.value, check: satisfies ? O.some(type) : O.none() }]
+      : []
   }
-  const inspect = ({
+  const roots = A.flatMap(
+    nodesIn({
+      program,
+      pick: (n) =>
+        O.liftPredicate(
+          n,
+          (v) => v.type === "TSSatisfiesExpression" || v.type === "VariableDeclarator" || v.type === "ObjectExpression"
+        )
+    }),
+    ({ form: node }) => (node.type === "ObjectExpression" ? casesRoot(node) : typedRoot(node))
+  )
+  const checked = HashMap.fromIterable(
+    A.flatMap(roots, ({ node, check }) => (O.isSome(check) ? [[node.start, check.value] as const] : []))
+  )
+  function* inspect({
     table,
     names,
     type
   }: {
     readonly table: Node
-    readonly names: MutableHashSet.MutableHashSet<string>
+    readonly names: HashSet.HashSet<string>
     readonly type: string
-  }) => {
+  }): Generator<number> {
     const pending = [table]
     const seen = MutableHashSet.empty<number>()
-    for (let obj = pending.pop(); obj !== undefined; obj = pending.pop()) {
-      if (MutableHashSet.has(seen, obj.start)) continue
-      MutableHashSet.add(seen, obj.start)
-      for (const field of nodes(obj["properties"])) {
-        if (field.type === "SpreadElement") {
-          const part = O.flatMap(child(field, "argument"), literal)
-          if (O.isNone(part)) places.push(field.start)
-          else {
-            if (!O.contains(MutableHashMap.get(checked, part.value.start), type)) places.push(part.value.start)
-            pending.push(part.value)
-          }
-          continue
-        }
+    const fields = (value: Node) =>
+      offsetsIn(value)((node) =>
+        node.type === syntaxNodeTypes.Literal || node.type === "TemplateElement"
+          ? A.map(moneyOffsets(names)(literalText(node)), (offset) => node.start + offset + 1)
+          : []
+      )
+    function* inspectField(field: Node): Generator<number> {
+      if (field.type !== "SpreadElement") {
         const value = field["value"]
-        if (isNode(value))
-          places.push(
-            ...offsetsIn(value)((n) =>
-              n.type === syntaxNodeTypes.Literal || n.type === "TemplateElement"
-                ? A.map(moneyOffsets(names)(literalText(n)), (off) => n.start + off + 1)
-                : []
-            )
-          )
+        if (isNode(value)) yield* fields(value)
+        return
       }
+      const spread = O.flatMap(child(field, "argument"), literal)
+      if (O.isNone(spread)) {
+        yield field.start
+        return
+      }
+      if (!checked.pipe(HashMap.get(spread.value.start), O.contains(type))) yield spread.value.start
+      pending.push(spread.value)
+    }
+    for (let object = pending.pop(); object !== undefined; object = pending.pop()) {
+      if (MutableHashSet.has(seen, object.start)) continue
+      MutableHashSet.add(seen, object.start)
+      yield* Iterable.flatMap(nodes(object["properties"]), inspectField)
     }
   }
-  for (const root of roots) {
-    const type = O.getOrElse(MutableHashMap.get(checked, root.start), () => "")
-    if (Str.isEmpty(type)) places.push(root.start)
-    const fields = nodes(root["properties"])
-    const names = MutableHashSet.empty<string>()
+  const cases = A.map(roots, ({ node }) => {
+    const type = checked.pipe(
+      HashMap.get(node.start),
+      O.getOrElse(() => "")
+    )
+    const mark = Str.isEmpty(type) ? [node.start] : []
+    const fields = nodes(node["properties"])
     if (!A.some(fields, (field) => property(field) === "cases")) {
-      inspect({ table: root, names, type })
-      continue
+      return {
+        places: [...mark, ...inspect({ table: node, names: HashSet.empty<string>(), type })],
+        languageFields: []
+      }
     }
     const params = O.flatMap(
       A.findFirst(fields, (f) => property(f) === "parameters"),
       child("value")
     )
-    for (const table of O.toArray(O.flatMap(params, literal)))
-      for (const field of nodes(table["properties"]))
-        if (O.exists(child(field, "value"), usesMoney)) MutableHashSet.add(names, property(field))
-    for (const field of fields) {
-      if (!localeTag.test(property(field))) continue
-      const key = field["key"]
-      if (isNode(key)) MutableHashSet.add(languageKeys, key.start)
+    const names = HashSet.fromIterable(
+      A.flatMap(params.pipe(O.flatMap(literal), O.toArray), (table) =>
+        A.flatMap(nodes(table["properties"]), (field) =>
+          O.exists(child(field, "value"), usesMoney) ? [property(field)] : []
+        )
+      )
+    )
+    const languageFields = A.filter(fields, (field) => localeTag.test(property(field)))
+    const places = A.flatMap(languageFields, (field) => {
       const value = field["value"]
-      if (!isNode(value)) continue
+      if (!isNode(value)) return []
       const table = literal(value)
-      if (O.isNone(table)) continue
-      if (unwrapped(value).type === syntaxNodeTypes.Identifier && !MutableHashMap.has(checked, table.value.start))
-        places.push(table.value.start)
-      inspect({
-        table: table.value,
-        names,
-        type: Str.replace(type, /Book(?=\s*<)/, property(field) === "en" ? "Catalog" : "Translation")
-      })
-    }
+      if (O.isNone(table)) return []
+      const unchecked = unwrapped(value).type === syntaxNodeTypes.Identifier && !HashMap.has(checked, table.value.start)
+      return [
+        ...(unchecked ? [table.value.start] : []),
+        ...inspect({
+          table: table.value,
+          names,
+          type: Str.replace(type, /Book(?=\s*<)/, property(field) === "en" ? "Catalog" : "Translation")
+        })
+      ]
+    })
+    return { places: [...mark, ...places], languageFields }
+  })
+  return {
+    places: A.dedupe(A.flatMap(cases, ({ places }) => places)),
+    languageKeys: HashSet.fromIterable(
+      A.flatMap(cases, ({ languageFields }) =>
+        A.flatMap(languageFields, (field) => (isNode(field["key"]) ? [field["key"].start] : []))
+      )
+    )
   }
-  return { places: A.dedupe(places), languageKeys }
 }
 
 /** Read direct Intl calls, visible local aliases and static tags. Bare short strings need a locale-bearing binding.
  * Read a book's local table and parameter formatters. Computed keys, imported implementations and dynamically
  * constructed messages need review. Unresolved spread contributors require a visible case check.
+ *
+ * @category getters
  */
-export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
+export const formatOffsets: {
+  /**
+   * Data-last. Allowing numeric arithmetic without formatting.
+   *
+   * **Example** (Allowing numeric arithmetic without formatting)
+   *
+   * ```ts
+   * import { formatOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const total = price * quantity"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * formatOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a direct number formatter.
+   *
+   * **Example** (Finding a direct number formatter)
+   *
+   * ```ts
+   * import { formatOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "new Intl.NumberFormat()"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const parsed = O.getOrThrow(program)
+   * formatOffsets(parsed, read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource) => {
   const catalog = catalogFile.test(read.file) || /(?:Book|Catalog|Translation)\s*<|\bcases\s*:/.test(read.source)
-  const books = catalog ? catalogPlaces(program)(read) : { places: [], languageKeys: MutableHashSet.empty<number>() }
+  const books = catalog ? catalogPlaces(program)(read) : { places: [], languageKeys: HashSet.empty<number>() }
   if (inLocale(read.file)) return books.places
   const callsIntl = intlCalls(/\bIntl\b/.test(read.source) ? constants(program) : [])
-  const places = offsetsIn(program)((node) => {
-    if (
-      (node.type === "CallExpression" || node.type === "NewExpression") &&
-      O.exists(child(node, "callee"), (callee) => callsIntl(callee) || A.contains(localeMethods, member(callee)))
-    )
-      return [node.start]
-    if (
-      !MutableHashSet.has(books.languageKeys, node.start) &&
-      (node.type === syntaxNodeTypes.Literal || node.type === "TemplateElement") &&
-      knownTag(literalText(node))
-    )
-      return [node.start]
+  const viteFormats = MutableHashSet.empty<number>()
+  /** A call of `Intl` or of a locale method. */
+  const isLocaleCall = (node: Node): boolean =>
+    (node.type === "CallExpression" || node.type === "NewExpression") &&
+    O.exists(child(node, "callee"), (callee) => callsIntl(callee) || A.contains(localeMethods, member(callee)))
+  /** A literal that is a known locale tag, not a book's language key nor Vite's `es` format. */
+  const isTagLiteral = (node: Node): boolean =>
+    !HashSet.has(books.languageKeys, node.start) &&
+    !MutableHashSet.has(viteFormats, node.start) &&
+    (node.type === syntaxNodeTypes.Literal || node.type === "TemplateElement") &&
+    knownTag(literalText(node))
+  /** Vite's `format: "es"` is an output format, not a language: its value is remembered and passed. */
+  const noteViteFormat = (node: Node): void => {
     if (
       node.type === syntaxNodeTypes.Property &&
       /(?:^|\/)vite\.config\.[cm]?[jt]s$/.test(read.file) &&
@@ -341,28 +471,14 @@ export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read
       O.exists(child(node, "value"), (v) => /^es$/.test(textOf(v)))
     ) {
       const value = node["value"]
-      if (isNode(value)) MutableHashSet.add(books.languageKeys, value.start)
+      if (isNode(value)) MutableHashSet.add(viteFormats, value.start)
     }
-    const binding = node.type === "VariableDeclarator" ? specifierName(child(node, "id")) : property(node)
-    if (!/(?:locale|language|lang|languageTag)s?$|^tags?$/i.test(binding)) return []
-    const value = node.type === "VariableDeclarator" ? node["init"] : node["value"]
-    if (!isNode(value)) return []
-    return A.flatMap(value.type === "ArrayExpression" ? nodes(value["elements"]) : [value], (item) => {
-      const parts =
-        item.type === "TemplateLiteral" && A.isReadonlyArrayEmpty(nodes(item["expressions"]))
-          ? nodes(item["quasis"])
-          : [item]
-      return A.map(
-        A.filter(
-          parts,
-          (part) =>
-            /^[a-z]{2,3}$/i.test(literalText(part)) &&
-            supportedLanguage(literalText(part)) &&
-            !localeTag.test(literalText(part))
-        ),
-        (part) => part.start
-      )
-    })
+  }
+  const places = offsetsIn(program)((node) => {
+    if (isLocaleCall(node)) return [node.start]
+    if (isTagLiteral(node)) return [node.start]
+    noteViteFormat(node)
+    return languageOffsets(node)
   })
   return A.appendAll(places, books.places)
 })
@@ -393,107 +509,219 @@ const returnedWord = (node: Node): boolean =>
     ? A.some(nodes(node["body"]), returnedWord)
     : node.type === "ReturnStatement" && O.exists(child(node, "argument"), word)
 
-/** Text choices on a comparison with one, including indexed pairs and guard returns. Layout dimensions and
- * numeric filename suffixes are structural. The meaning of arbitrary string parameters needs review.
- */
-export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) =>
-  offsetsIn(program)((node) => {
-    // A helper can call its string parameters anything. Their annotations distinguish them from numeric alternatives.
-    if (
-      node.type === "FunctionDeclaration" ||
-      node.type === "ArrowFunctionExpression" ||
-      node.type === "FunctionExpression"
-    ) {
-      const params = nodes(node["params"])
-      const words = A.map(
-        A.filter(params, (param) =>
-          O.exists(child(param, "typeAnnotation"), (type) =>
-            O.exists(child(type, "typeAnnotation"), (inner) => inner.type === "TSStringKeyword")
-          )
-        ),
-        nameOf
+/** A helper's string parameters chosen between by a count: `n === 1 ? one : many`. */
+const wordChoicePlaces = (node: Node): ReadonlyArray<number> => {
+  const params = nodes(node["params"])
+  const words = A.map(
+    A.filter(params, (param) =>
+      O.exists(child(param, "typeAnnotation"), (type) =>
+        O.exists(child(type, "typeAnnotation"), (inner) => inner.type === "TSStringKeyword")
       )
-      if (A.isReadonlyArrayNonEmpty(words))
-        return A.map(
-          nodesIn({
-            program: node,
-            pick: (choice) => {
-              if (choice.type !== "ConditionalExpression" || !O.exists(child(choice, "test"), countChoice))
-                return O.none()
-              const yes = child(choice, "consequent")
-              const no = child(choice, "alternate")
-              return O.exists(yes, (v) => A.contains(words, nameOf(v))) &&
-                O.exists(no, (v) => A.contains(words, nameOf(v))) &&
-                !(O.exists(yes, word) && O.exists(no, word))
-                ? O.some(true)
-                : O.none()
-            }
-          }),
-          ({ at }) => at
-        )
-    }
-    if (node.type === "MemberExpression" && node["computed"] === true) {
-      const choices = O.map(child(node, "object"), (obj) => nodes(obj["elements"]))
-      const index = child(node, "property")
-      return O.exists(choices, (items) => items.length === 2 && A.every(items, word)) &&
-        O.exists(
-          index,
-          (i) =>
-            countChoice(i) ||
-            (i.type === "CallExpression" &&
-              specifierName(child(i, "callee")) === "Number" &&
-              A.some(nodes(i["arguments"]), countChoice))
-        )
-        ? [node.start]
-        : []
-    }
-    if (node.type === "SwitchStatement") {
-      const cases = nodes(node["cases"])
-      const saysWord = (branch: Node) => A.some(nodes(branch["consequent"]), returnedWord)
-      return A.some(cases, (branch) => !isNode(branch["test"]) && saysWord(branch)) &&
-        A.some(cases, (branch) => O.exists(child(branch, "test"), (v) => v["value"] === 1) && saysWord(branch))
-        ? [node.start]
-        : []
-    }
-    if (node.type === "BlockStatement") {
-      const body = nodes(node["body"])
-      return A.flatMap(body, (stmt, i) => {
-        const next = body[i + 1]
-        return stmt.type === "IfStatement" &&
-          !isNode(stmt["alternate"]) &&
-          next !== undefined &&
-          returnedWord(next) &&
-          O.exists(child(stmt, "test"), countChoice) &&
-          O.exists(child(stmt, "consequent"), returnedWord)
-          ? [stmt.start]
-          : []
-      })
-    }
-    const givesWord = node.type === "IfStatement" ? returnedWord : word
-    return (node.type === "IfStatement" || node.type === "ConditionalExpression") &&
-      O.exists(child(node, "test"), countChoice) &&
-      O.exists(child(node, "consequent"), givesWord) &&
-      O.exists(child(node, "alternate"), givesWord)
-      ? [node.start]
+    ),
+    nameOf
+  )
+  if (A.isReadonlyArrayNonEmpty(words))
+    return A.map(
+      nodesIn({
+        program: node,
+        pick: (choice) => {
+          if (choice.type !== "ConditionalExpression" || !O.exists(child(choice, "test"), countChoice)) return O.none()
+          const yes = child(choice, "consequent")
+          const no = child(choice, "alternate")
+          return O.exists(yes, (v) => A.contains(words, nameOf(v))) &&
+            O.exists(no, (v) => A.contains(words, nameOf(v))) &&
+            !(O.exists(yes, word) && O.exists(no, word))
+            ? O.some(true)
+            : O.none()
+        }
+      }),
+      ({ at }) => at
+    )
+  return []
+}
+
+/** `[one, many][count]`: two words picked by a count. */
+const indexChoicePlaces = (node: Node): ReadonlyArray<number> => {
+  if (node["computed"] !== true) return []
+  const choices = O.map(child(node, "object"), (obj) => nodes(obj["elements"]))
+  const index = child(node, "property")
+  return O.exists(choices, (items) => items.length === 2 && A.every(items, word)) &&
+    O.exists(
+      index,
+      (i) =>
+        countChoice(i) ||
+        (i.type === "CallExpression" &&
+          specifierName(child(i, "callee")) === "Number" &&
+          A.some(nodes(i["arguments"]), countChoice))
+    )
+    ? [node.start]
+    : []
+}
+
+/** A switch on a count with a case for one and a default that each say a word. */
+const switchChoicePlaces = (node: Node): ReadonlyArray<number> => {
+  const cases = nodes(node["cases"])
+  const saysWord = (branch: Node) => A.some(nodes(branch["consequent"]), returnedWord)
+  return A.some(cases, (branch) => !isNode(branch["test"]) && saysWord(branch)) &&
+    A.some(cases, (branch) => O.exists(child(branch, "test"), (v) => v["value"] === 1) && saysWord(branch))
+    ? [node.start]
+    : []
+}
+
+/** `if (count === 1) return one` followed by `return many`. */
+const blockChoicePlaces = (node: Node): ReadonlyArray<number> => {
+  const body = nodes(node["body"])
+  return A.flatMap(body, (stmt, i) => {
+    const next = body[i + 1]
+    return stmt.type === "IfStatement" &&
+      !isNode(stmt["alternate"]) &&
+      next !== undefined &&
+      returnedWord(next) &&
+      O.exists(child(stmt, "test"), countChoice) &&
+      O.exists(child(stmt, "consequent"), returnedWord)
+      ? [stmt.start]
       : []
   })
+}
+
+/** An `if` or a ternary on a count that says a word either way. */
+const countChoicePlaces = (node: Node): ReadonlyArray<number> => {
+  const givesWord = node.type === "IfStatement" ? returnedWord : word
+  return (node.type === "IfStatement" || node.type === "ConditionalExpression") &&
+    O.exists(child(node, "test"), countChoice) &&
+    O.exists(child(node, "consequent"), givesWord) &&
+    O.exists(child(node, "alternate"), givesWord)
+    ? [node.start]
+    : []
+}
+
+/** Where a word is chosen by a count, by the node's type. */
+const pluralByType: R.ReadonlyRecord<string, (node: Node) => ReadonlyArray<number>> = {
+  // A helper can call its string parameters anything. Their annotations distinguish them from numeric alternatives.
+  FunctionDeclaration: wordChoicePlaces,
+  ArrowFunctionExpression: wordChoicePlaces,
+  FunctionExpression: wordChoicePlaces,
+  MemberExpression: indexChoicePlaces,
+  SwitchStatement: switchChoicePlaces,
+  BlockStatement: blockChoicePlaces
+}
+
+/** Text choices on a comparison with one, including indexed pairs and guard returns. Layout dimensions and
+ * numeric filename suffixes are structural. The meaning of arbitrary string parameters needs review.
+ *
+ * @category getters
+ */
+export const pluralOffsets: {
+  /**
+   * Data-last. Allowing a count-based choice between numbers.
+   *
+   * **Example** (Allowing a count-based choice between numbers)
+   *
+   * ```ts
+   * import { pluralOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const delta = n === 1 ? 2 : 3"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * pluralOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a count-based choice between nouns.
+   *
+   * **Example** (Finding a count-based choice between nouns)
+   *
+   * ```ts
+   * import { pluralOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const label = n === 1 ? \"row\" : \"rows\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const parsed = O.getOrThrow(program)
+   * pluralOffsets(parsed, read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, _read: ListedSource) =>
+  offsetsIn(program)((node) =>
+    O.match(R.get(pluralByType, node.type), {
+      onNone: () => countChoicePlaces(node),
+      onSome: (places) => places(node)
+    })
+  )
 )
+
+const messageNamespaces = (program: Node) => {
+  const imports = A.flatMap(nodes(program["body"]), (stmt) => {
+    const path = O.match(child(stmt, "source"), { onNone: () => "", onSome: textOf })
+    return A.map(nodes(stmt["specifiers"]), (spec) => ({ path, name: specifierName(child(spec, "local")) }))
+  })
+  const schemas = HashSet.fromIterable(
+    A.flatMap(imports, ({ path, name }) =>
+      path === "effect/Schema" || /\.(?:value|schema)(?:\.ts)?$/.test(path) ? [name] : []
+    )
+  )
+  const identities = HashSet.fromIterable(
+    A.flatMap(imports, ({ path, name }) => (/\/identity(?:\.ts)?$/.test(path) ? [name] : []))
+  )
+  return { schemas, identities }
+}
 
 /** Schema namespace calls and receivers rooted in a schema or the project's identity factory.
  * Receivers imported from arbitrary modules and computed options need type information.
+ *
+ * @category getters
  */
-export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
+export const messageOffsets: {
+  /**
+   * Data-last. Allowing a plain message property outside a schema.
+   *
+   * **Example** (Allowing a plain message property outside a schema)
+   *
+   * ```ts
+   * import { messageOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const event = { message: \"saved\" }"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * messageOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Locating a message in schema annotations.
+   *
+   * **Example** (Locating a message in schema annotations)
+   *
+   * ```ts
+   * import { messageOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "import * as S from \"effect/Schema\"; S.String.annotate({ message: \"Enter a name\" })"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const parsed = O.getOrThrow(program)
+   * messageOffsets(parsed, read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource) => {
   if (!/message/.test(read.source)) return []
-  const schemas = MutableHashSet.empty<string>()
-  const identities = MutableHashSet.empty<string>()
-  for (const stmt of nodes(program["body"])) {
-    const path = O.match(child(stmt, "source"), { onNone: () => "", onSome: textOf })
-    for (const spec of nodes(stmt["specifiers"])) {
-      const name = specifierName(child(spec, "local"))
-      if (path === "effect/Schema" || /\.(?:value|schema)(?:\.ts)?$/.test(path)) MutableHashSet.add(schemas, name)
-      if (/\/identity(?:\.ts)?$/.test(path)) MutableHashSet.add(identities, name)
-    }
-  }
+  const { schemas, identities } = messageNamespaces(program)
   const resolve = localValues(constants(program))
   const rootOf = (expr: Node): string => {
     let owner = unwrapped(expr)
@@ -503,6 +731,12 @@ export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, rea
       owner = unwrapped(next)
     }
     return nameOf(owner)
+  }
+  /** Whether a call is on a schema, or is an identity's `annotate`, rooted in the names a file imports them under. */
+  const annotatesSchema = ({ owner, method }: { readonly owner: Node; readonly method: string }): boolean => {
+    const rootedIn = (names: HashSet.HashSet<string>): boolean =>
+      HashSet.has(names, rootOf(owner)) || HashSet.has(names, rootOf(resolve(owner)))
+    return rootedIn(schemas) || (method === "annotate" && rootedIn(identities))
   }
   return A.dedupe(
     offsetsIn(program)((node) => {
@@ -517,28 +751,36 @@ export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, rea
         )
       )
         return []
-      const rootedIn = (names: MutableHashSet.MutableHashSet<string>): boolean =>
-        MutableHashSet.has(names, rootOf(owner)) || MutableHashSet.has(names, rootOf(resolve(owner)))
-      if (!rootedIn(schemas) && !(method === "annotate" && rootedIn(identities))) return []
-      const pending = [...nodes(node["arguments"])]
-      const seen = MutableHashSet.empty<number>()
-      const places: Array<number> = []
-      for (let arg = pending.pop(); arg !== undefined; arg = pending.pop()) {
-        const obj = unwrapped(resolve(unwrapped(arg)))
-        if (MutableHashSet.has(seen, obj.start)) continue
-        MutableHashSet.add(seen, obj.start)
-        for (const field of nodes(obj["properties"])) {
-          if (property(field) === "message") places.push(field.start)
-          if (field.type === "SpreadElement" && isNode(field["argument"])) pending.push(field["argument"])
-        }
-      }
-      return places
+      if (!annotatesSchema({ owner, method })) return []
+      return A.fromIterable(
+        (function* () {
+          const pending = [...nodes(node["arguments"])]
+          const seen = MutableHashSet.empty<number>()
+          for (let arg = pending.pop(); arg !== undefined; arg = pending.pop()) {
+            const obj = unwrapped(resolve(unwrapped(arg)))
+            if (MutableHashSet.has(seen, obj.start)) continue
+            MutableHashSet.add(seen, obj.start)
+            const fields = nodes(obj["properties"])
+            yield* Iterable.map(
+              Iterable.filter(fields, (field) => property(field) === "message"),
+              (field) => field.start
+            )
+            const spreads = A.filterMap(
+              fields,
+              Filter.fromPredicateOption((field) =>
+                field.type === "SpreadElement" ? child(field, "argument") : O.none()
+              )
+            )
+            for (const argument of spreads) pending.push(argument)
+          }
+        })()
+      )
     })
   )
 })
 
-/** Strip variants only at colons outside arbitrary selectors, properties and values. */
-const physicalUtility = (token: string) => {
+/** Where a token's utility starts: after its last colon outside brackets. */
+const utilityStart = (token: string): number => {
   let depth = 0
   let start = 0
   for (let i = 0; i < token.length; i++) {
@@ -546,6 +788,12 @@ const physicalUtility = (token: string) => {
     if (token[i] === "]") depth--
     if (token[i] === ":" && depth === 0) start = i + 1
   }
+  return start
+}
+
+/** Strip variants only at colons outside arbitrary selectors, properties and values. */
+const physicalUtility = (token: string) => {
+  const start = utilityStart(token)
   const utility = Str.replace(Str.replace(Str.slice(start)(token), /^!?-?/, ""), /!$/, "")
   return (
     /^(?:(?:scroll-)?[mp][lr]|left|right)-(?:\d+(?:\.\d+)?(?:\/\d+)?|px|auto|full|\[.+\]|\(.+\))$/.test(utility) ||
@@ -557,8 +805,59 @@ const physicalUtility = (token: string) => {
   )
 }
 
-/** Read JSX class props, class builders, and named class/style maps. Runtime-generated class names are opaque. */
-export const directionOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) => {
+/** The name a value of classes is given under: a JSX attribute's, a const's or a property's. */
+const classKey = (node: Node): string =>
+  node.type === "JSXAttribute"
+    ? specifierName(child(node, "name"))
+    : node.type === "VariableDeclarator"
+      ? specifierName(child(node, "id"))
+      : property(node)
+
+/**
+ * Read JSX class props, class builders, and named class/style maps. Runtime-generated class names are opaque.
+ *
+ * @category getters
+ */
+export const directionOffsets: {
+  /**
+   * Data-last. Accepting logical padding that follows text direction.
+   *
+   * **Example** (Accepting logical padding that follows text direction)
+   *
+   * ```ts
+   * import { directionOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const className = \"ps-4\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * directionOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding physical padding in a class list.
+   *
+   * **Example** (Finding physical padding in a class list)
+   *
+   * ```ts
+   * import { directionOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const className = \"pl-4\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const parsed = O.getOrThrow(program)
+   * directionOffsets(parsed, read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, _read: ListedSource) => {
   const resolve = localValues(constants(program))
   const inLiteral = (part: Node) => {
     if (part.type !== syntaxNodeTypes.Literal && part.type !== "TemplateElement") return []
@@ -569,12 +868,7 @@ export const directionOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _
   }
   return A.dedupe(
     offsetsIn(program)((node) => {
-      const key =
-        node.type === "JSXAttribute"
-          ? specifierName(child(node, "name"))
-          : node.type === "VariableDeclarator"
-            ? specifierName(child(node, "id"))
-            : property(node)
+      const key = classKey(node)
       const builder =
         node.type === "CallExpression" &&
         /^(?:cn|clsx|classNames|cva|twMerge|cx)$/.test(specifierName(child(node, "callee")))

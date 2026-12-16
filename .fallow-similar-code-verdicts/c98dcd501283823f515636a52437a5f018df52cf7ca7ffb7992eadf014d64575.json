@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c98dcd501283823f515636a52437a5f018df52cf7ca7ffb7992eadf014d64575",
+  "review_key": "similar-code:review:v1:a488e27c9b23065a1dcdad63439c6cf9d560072d7ecf9692d2ed2dbaab36fd81",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "typedLiteral in Owl.ts writes a value as a typed OWL literal. keyOf in Expression.ts makes an index key from the value's type and JSON. A literal and a map key."
+}

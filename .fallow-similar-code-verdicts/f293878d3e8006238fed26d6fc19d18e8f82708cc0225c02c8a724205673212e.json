@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f293878d3e8006238fed26d6fc19d18e8f82708cc0225c02c8a724205673212e",
+  "review_key": "similar-code:review:v1:a97afda6782624e0eee22a1fb0bc521c0639252a808a7b267c26d7a14ee986ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "InputGroupTextarea (input-group.tsx) renders `input-group-control` as <Textarea> with \"flex-1 resize-none rounded-none border-0\"; Textarea (textarea.tsx) renders `textarea` as <textarea> with \"flex field-sizing-content min-h-16 w-full\". InputGroupTextarea composes Textarea without border or resize for an input group; Textarea is the base field-sizing textarea. Wrapper over the base, vendored."
+}

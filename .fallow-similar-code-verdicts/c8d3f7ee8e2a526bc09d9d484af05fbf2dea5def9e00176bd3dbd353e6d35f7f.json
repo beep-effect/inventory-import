@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8d3f7ee8e2a526bc09d9d484af05fbf2dea5def9e00176bd3dbd353e6d35f7f",
+  "review_key": "similar-code:review:v1:0fcdb84055e8048294f11b2b09957bbde1861fbcd90be86832f9aafc8972d191",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MessageScrollerViewport (message-scroller.tsx) renders `message-scroller-viewport` as <MessageScrollerPrimitive.Viewport> with \"size-full min-h-0 min-w-0 scroll-fade-b\"; MessageScroller (message-scroller.tsx) renders `message-scroller` as <MessageScrollerPrimitive.Root> with \"group/message-scroller relative flex size-full\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

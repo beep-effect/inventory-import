@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e51fc6908b16b171bbc240eeb37d139d8213b8d820b459d24fc011b3a502ab1",
+  "review_key": "similar-code:review:v1:297a38ba16cd700684843968745463b5a24c24e29628d2085e96353da09300a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "browserLint and screenLint write the .oxlintrc.json of two package families; today they extend the same two shared files and differ in the comment that says which family the file is for. Kept apart so each family's lint can change on its own."
+}

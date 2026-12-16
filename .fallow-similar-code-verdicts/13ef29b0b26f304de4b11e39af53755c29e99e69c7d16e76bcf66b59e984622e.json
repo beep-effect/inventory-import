@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:13ef29b0b26f304de4b11e39af53755c29e99e69c7d16e76bcf66b59e984622e",
+  "review_key": "similar-code:review:v1:e7eb13fe0f8b84552a165f94a10adc194566a9aa433aaeecf2c9746839546881",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIndicator and MenuSeparator are two parts of menu.tsx: MenuItemIndicator renders <MenuItemIndicatorPart> with \"flex items-center justify-center\"; MenuSeparator renders <MenuSeparatorPart> with \"-mx-1 my-1 h-px bg-border\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

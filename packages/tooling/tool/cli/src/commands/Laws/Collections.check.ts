@@ -1,9 +1,6 @@
 /**
- * `collections:check`: Effect's collections, never the native `Map` or `Set`, held over every code file git would
- * commit (`internal/listed.ts`), scripts, `.mjs` and the vendored ui kit included. It replaced five nested oxlint
- * `no-restricted-globals` blocks that left most packages unread and could not see a type. The one thing a reader must
- * not break: it has no ledger, so every place is refused but a named exception, and adding one is the repository
- * owner's decision.
+ * The collections law finds native Map and Set uses in both types and values. It scans tracked source,
+ * including scripts and the vendored UI kit. The repository owner approves named exceptions.
  *
  * @packageDocumentation
  */
@@ -17,7 +14,11 @@ import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
 
-/** What the collections law is. */
+/**
+ * What the collections law is.
+ *
+ * @category constants
+ */
 export const collectionsSpec: ListedSpec = {
   check: "collections:check",
   rule: "every collection is Effect's (HashMap, HashSet, MutableHashMap, MutableHashSet), never the native Map or Set, as a value or as a type",
@@ -27,13 +28,19 @@ export const collectionsSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => collectionPlaces(program)),
-  // The one exception (Oxigraph's solutions as native Maps, Benjamin, "Effect's collections, round two") went when the
-  // ontology's question runner read SPARQL Results JSON instead.
   exceptions: []
 }
 
-/** `laws collections [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws collections [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const collections = (only: ReadonlyArray<string>) => listedLawOf({ spec: collectionsSpec, only })
 
-/** The lines `laws collections` prints. */
+/**
+ * The lines `laws collections` prints.
+ *
+ * @category formatting
+ */
 export const collectionsSentence = listedSentence(collectionsSpec)

@@ -9,10 +9,12 @@ import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * The change projection's record of a field that differed from the file.
  *
- * @category tables
+ * @category models
  */
 export const importChangeRow = sqliteTable(
   "importChangeRow",
@@ -30,6 +32,7 @@ export const importChangeRow = sqliteTable(
     at: text("at").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importChangeRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.batch, t.rowNumber, t.part, t.field] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("importChangeRow_import").on(t.organizationId, t.importId, t.how),

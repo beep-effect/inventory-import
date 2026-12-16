@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:23f0d44c138995b3f0348325bc84fb16fb88e22de1cd280074400c5885ef69b9",
+  "review_key": "similar-code:review:v1:ed1b7ef190e384038ccd1ac7678b46aa38b780e29553d7b0c90378001956d96d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeAuthLayer builds a BetterAuth.layer on Alchemy's Memory(rows) with D1 store and issuer for API-key verification tests; Sso.slow.test.ts makeAuth constructs a raw betterAuth instance on Postgres store with trustedOrigins including the test IdP issuer and mayCreateAccount."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41425e63bc60c6f9cf2c1c625c856f03c9ccc07720ff5c00f2b3042b7c3e5882",
+  "review_key": "similar-code:review:v1:f25594ef2da568724ddc6d4da19ff34e0771c00dbe1806b661246215fc1bfb42",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c14 checks category parents are tagged category and not repeated; c3 checks parents exist and do not cycle. Different rules."
+}

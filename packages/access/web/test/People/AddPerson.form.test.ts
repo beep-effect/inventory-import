@@ -16,6 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -39,6 +40,7 @@ import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPe
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
+import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { addOpen, people } from "@inventory/access-web/People/People.atoms"
 import { notSentElsewhere } from "@inventory/client/Member.runtime"
@@ -54,11 +56,29 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
-import { addPersonForm, emailMissing, emailRefused, roleRefused } from "../../src/People/AddPerson.form.ts"
+import { addPersonForm, emailMissing, roleRefused } from "../../src/People/AddPerson.form.ts"
 import { accessRegistry, mount } from "../Fixtures.ts"
 
-const success = vi.hoisted(() => vi.fn())
-vi.mock("sonner", () => ({ toast: { success } }))
+// The form toasts through the kit and the client's `Toast.browser.ts` through ui-sdk's own: both get the same stub,
+// whose `success` this test reads.
+const success = vi.hoisted(() => vi.fn(() => "1"))
+const toastStub = vi.hoisted(() =>
+  Object.assign(
+    vi.fn(() => "1"),
+    {
+      success,
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: vi.fn(() => "1"),
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  )
+)
+vi.mock("@inventory/ui/components/toast", () => ({ toast: toastStub, Toaster: () => null }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastStub }))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: () => null }))
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
@@ -69,7 +89,7 @@ const form = addPersonForm
 const typed = (values: Partial<AddPersonForm.Encoded>): AddPersonForm.Encoded => form.blank(values)
 
 /** Problems said on boxes, none of the form. */
-const onBoxes = (fields: Readonly<Record<string, string>>): Problems => Problems.make({ fields })
+const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
 describe("the form opens from its blanks", () => {
   it("opens with no email and the editor role, as the dialog did", () => {
@@ -90,7 +110,7 @@ describe("what each box says", () => {
 
   it("says every problem at once: a role that is no role beside a bad email", () => {
     const both = { email: "", role: "owner" }
-    const contract = S.decodeUnknownResult(AddPerson, { errors: "all" })(both)
+    const contract = AddPerson.decodeUnknownResult(both, { errors: "all" })
     assertFailure(
       Result.mapError(contract, (error) =>
         A.map(SchemaIssue.makeFormatterStandardSchemaV1()(error.issue).issues, (issue) => issue.path)
@@ -109,13 +129,13 @@ describe("what each box says", () => {
   it("reads a good email and role into the AddPerson that is sent, trimmed and lower-cased", () => {
     assertSuccess(
       form.read(typed({ email: "  Sam@Example.TEST ", role: "viewer" })),
-      AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "viewer" })
+      AddPerson.make({ email: Result.getOrThrow(AccountEmail.decodeResult("sam@example.test")), role: "viewer" })
     )
   })
 })
 
 describe("parity with the contract's reading of the two boxes", () => {
-  const contract = S.decodeUnknownResult(AddPerson)
+  const contract = AddPerson.decodeUnknownResult
   const longest = `${Str.repeat(249)("a")}@b.co`
   const cases: ReadonlyArray<AddPersonForm.Encoded> = [
     typed({ email: "" }),
@@ -142,7 +162,7 @@ describe("parity with the contract's reading of the two boxes", () => {
   })
 
   it("says an empty email and a missing role in the contract's own sentences", () => {
-    const formatted = Result.match(S.decodeUnknownResult(AddPerson, { errors: "all" })({}), {
+    const formatted = Result.match(AddPerson.decodeUnknownResult({}, { errors: "all" }), {
       onFailure: (error) => A.map(SchemaIssue.makeFormatterStandardSchemaV1()(error.issue).issues, (i) => i.message),
       onSuccess: () => A.empty<string>()
     })
@@ -240,7 +260,7 @@ describe("each failure of adding a person, where it can be repaired", () => {
         request,
         response: HttpClientResponse.fromWeb(
           request,
-          new Response(null, { status: 500, headers: { [referenceHeader]: served } })
+          new Response(null, { status: 500, headers: R.singleton(referenceHeader, served) })
         )
       })
     })
@@ -254,7 +274,10 @@ describe("each failure of adding a person, where it can be repaired", () => {
       detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Example Works", required: "admin" }),
       required: "admin"
     })
-    assertNone(O.flatMap(form.refusal(Cause.fail(forbidden)).form, (said) => said.reference))
+    form.refusal(Cause.fail(forbidden)).form.pipe(
+      O.flatMap((said) => said.reference),
+      assertNone
+    )
   })
 })
 
@@ -268,7 +291,7 @@ const ourSideSentence = "It may not have gone through. Reload the page to see wh
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: S.decodeOption(AccountEmail)("sam@example.test"),
+  email: AccountEmail.decodeOption("sam@example.test"),
   role: "viewer",
   joinedAt: O.none()
 })
@@ -282,6 +305,7 @@ const addedSam = Activity.json.make({
   detail: "Sam Okafor added as viewer",
   reference: O.none(),
   agent: O.none(),
+  operator: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
 })
 
@@ -331,7 +355,7 @@ const answering = Effect.fn("AddPersonTest.answering")(function* (
   const addArrived = yield* Deferred.make<void>()
   const readsRefreshed = yield* Deferred.make<void>()
   const refreshed: Array<string> = []
-  const peopleBody = yield* S.encodeEffect(S.Array(Person).pipe(S.toCodecJson))([sam]).pipe(Effect.orDie)
+  const peopleBody = yield* Person.Collection.JsonValue.encodeEffect([sam]).pipe(Effect.orDie)
   const activityBody = yield* S.encodeEffect(S.toCodecJson(AuditTrail))([addedSam]).pipe(Effect.orDie)
   const network = HttpClient.make(
     Effect.fnUntraced(function* (
@@ -395,7 +419,7 @@ describe("Save, through the people endpoint", () => {
       yield* submitForm(() => api.handleSubmit())
       expect(api.getFieldMeta("email")?.errors).toMatchObject([{ message: emailRefused }])
       expect(sent).toEqual([])
-      // Benjamin, 2026-11-29: focus goes to the first marked box.
+      // decision: 2026-11-29-where-focus-goes-when-a-form-refuses-a-save
       expect(focused).toEqual(["email"])
     })
   )
@@ -415,7 +439,7 @@ describe("Save, through the people endpoint", () => {
       assertSome(
         O.flatten(A.head(sent)),
         AddPerson.make({
-          email: Result.getOrThrow(S.decodeResult(AccountEmail)("nobody@example.test")),
+          email: Result.getOrThrow(AccountEmail.decodeResult("nobody@example.test")),
           role: "editor"
         })
       )
@@ -431,7 +455,7 @@ describe("Save, through the people endpoint", () => {
     "says a failure on our side of the form with the reference the server answered, the dialog open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const failing = yield* answering(
-        Effect.succeed(new Response(null, { status: 500, headers: { [referenceHeader]: served } }))
+        Effect.succeed(new Response(null, { status: 500, headers: R.singleton(referenceHeader, served) }))
       )
       failing.api.setFieldValue("email", "sam@example.test")
       const { api, registry } = yield* saved(failing)
@@ -464,7 +488,7 @@ describe("Save, through the people endpoint", () => {
       expect(sent).toHaveLength(1)
       assertSome(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "editor" })
+        AddPerson.make({ email: Result.getOrThrow(AccountEmail.decodeResult("sam@example.test")), role: "editor" })
       )
       expect(registry.get(addOpen)).toBe(true)
       expect(success).not.toHaveBeenCalled()

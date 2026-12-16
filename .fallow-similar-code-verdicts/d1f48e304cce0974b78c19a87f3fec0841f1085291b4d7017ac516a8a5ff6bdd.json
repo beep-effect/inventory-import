@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1f48e304cce0974b78c19a87f3fec0841f1085291b4d7017ac516a8a5ff6bdd",
+  "review_key": "similar-code:review:v1:b511c805c6c56824c7e4a9bfb58772aa8da028f7949f3ef8739b1a95bb819492",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode generatorsNotDual counts only Effect.fn generator helpers not already counted; helpersNotDual reads services, dual(...) calls, function declarations and untyped consts for the subject-first order. generatorsNotDual excludes what helpersNotDual found."
+}

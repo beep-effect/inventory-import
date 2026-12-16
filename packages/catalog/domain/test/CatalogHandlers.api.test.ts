@@ -33,6 +33,7 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 
 import { DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActsLive } from "../src/Draft/ImportActs.stream.ts"
@@ -59,6 +60,7 @@ const ports = Layer.mergeAll(
   EveryoneStillIn,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   draftRowsMemory,
+  suggestionPassTwins,
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
 
@@ -98,11 +100,15 @@ describe("Catalog.layer(CatalogHandlers), built on the memory platform over the 
         )
       )
       const server = Context.get(built, CatalogServerApi.Client)
-      const receipt = yield* server.StageImport(
-        { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
-        { consistency: "strong" }
-      )
-      expect(receipt.commits).toEqual([{ stream: receipt.stream, version: 1 }])
+      yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      const receipt = yield* server
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      // The import's stream first, then the upload it was staged from, finished in the same write.
+      expect(receipt.commits).toEqual([
+        { stream: receipt.stream, version: 1 },
+        { stream: `Upload/${importId}`, version: 2 }
+      ])
       const life = yield* Context.get(model, Import).get(Import.ref(importId))
       expect(life).toEqual(
         ImportState.Open.make({

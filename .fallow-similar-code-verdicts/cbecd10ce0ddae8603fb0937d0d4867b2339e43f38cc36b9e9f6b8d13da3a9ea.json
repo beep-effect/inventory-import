@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cbecd10ce0ddae8603fb0937d0d4867b2339e43f38cc36b9e9f6b8d13da3a9ea",
+  "review_key": "similar-code:review:v1:ae821186f4ac5c4932af59be9b3fa63fbdaa327bb9d423bd4ddf5000444ccfbf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uncheckedCode objectsOf returns the ranges of a call's object arguments; decodesOf returns the ranges of the decode property values inside those objects. Different allowed regions for the disableChecks law."
+}

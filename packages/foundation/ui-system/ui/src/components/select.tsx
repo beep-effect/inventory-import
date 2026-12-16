@@ -1,160 +1,347 @@
 "use client"
 
+import * as P from "effect/Predicate"
+
+import type { SelectProps as SelectPartProps } from "@ui-sdk/react/select"
+import {
+  SelectArrow as SelectArrowPart,
+  SelectClear as SelectClearPart,
+  SelectContent as SelectContentPart,
+  SelectEmpty as SelectEmptyPart,
+  SelectGroupLabel as SelectGroupLabelPart,
+  SelectGroup as SelectGroupPart,
+  SelectInput as SelectInputPart,
+  SelectItemIcon as SelectItemIconPart,
+  SelectItemIndicator as SelectItemIndicatorPart,
+  SelectItem as SelectItemPart,
+  SelectItemText as SelectItemTextPart,
+  SelectLabel as SelectLabelPart,
+  SelectList as SelectListPart,
+  Select as SelectPart,
+  SelectScrollDownArrow as SelectScrollDownArrowPart,
+  SelectScrollUpArrow as SelectScrollUpArrowPart,
+  SelectSelectAll as SelectSelectAllPart,
+  SelectSeparator as SelectSeparatorPart,
+  SelectStatus as SelectStatusPart,
+  SelectTrigger as SelectTriggerPart,
+  SelectValueIcon as SelectValueIconPart,
+  SelectValue as SelectValuePart
+} from "@ui-sdk/react/select"
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
-import { Select as SelectPrimitive } from "radix-ui"
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react"
+import type * as React from "react"
 
-function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { controlParts } from "@inventory/ui/components/ControlParts.data"
+
+const SelectHost = nativeParts.Select.bind({ Select: SelectPart })
+
+// ui-sdk's Select: the root renders no element and holds the value (`null` while nothing is chosen, a list with
+// `multiple`); pass the choices as `items` too, so the trigger shows the chosen label before the list ever opens. The
+// content opens in the browser's top layer, in place (no portal), and keeps the browser's popover box, which our
+// border, padding and background override. Each part writes its own `data-slot`; `data-size` on the trigger is ours.
+
+function Select<T = string, Multiple extends boolean | undefined = false>(props: SelectPartProps<T, Multiple>) {
+  return <SelectHost<T, Multiple> {...props} />
 }
 
-function SelectGroup({ ...props }: React.ComponentProps<typeof SelectPrimitive.Group>) {
-  return <SelectPrimitive.Group data-slot="select-group" {...props} />
-}
+const SelectLabel = styledPart(SelectLabelPart)(controlParts.SelectLabel)
 
-function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
-  return <SelectPrimitive.Value data-slot="select-value" {...props} />
-}
+// Local addition: `casing="lower"` sets a trigger, its list or one choice in lower case, words that read inside a
+// sentence ("and", "is not").
+const selectCasing = cva("", {
+  variants: { casing: kitChoices.selectCasing.bind({ default: "", lower: "lowercase" }) },
+  defaultVariants: { casing: kitChoices.selectCasing.initial }
+})
 
 function SelectTrigger({
   className,
   size = "default",
+  casing = "default",
   children,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
-  size?: "sm" | "default"
-}) {
+}: Omit<React.ComponentProps<typeof SelectTriggerPart>, "className" | "children"> &
+  VariantProps<typeof selectCasing> & {
+    readonly className?: string
+    readonly children?: React.ReactNode
+    readonly size?: "sm" | "default"
+  }) {
   return (
-    <SelectPrimitive.Trigger
-      data-slot="select-trigger"
+    <SelectTriggerPart
       data-size={size}
-      className={cn(
-        "flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
-        className
-      )}
+      className={cn(controlParts.SelectTrigger.className, selectCasing({ casing }), className)}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-4 opacity-50" />
-      </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
+      <ChevronDownIcon className="size-4 opacity-50" aria-hidden="true" />
+    </SelectTriggerPart>
   )
 }
 
-function SelectContent({
+const SelectValue = nativeParts.SelectValue.bind({ SelectValue: SelectValuePart })
+
+const SelectValueIcon = nativeParts.SelectValueIcon.bind({ SelectValueIcon: SelectValueIconPart })
+
+function SelectClear({
   className,
   children,
-  position = "item-aligned",
-  align = "center",
+  "aria-label": ariaLabel = "Clear",
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: Omit<React.ComponentProps<typeof SelectClearPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+}) {
   return (
-    <SelectPrimitive.Portal>
-      <SelectPrimitive.Content
-        data-slot="select-content"
-        className={cn(
-          "relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          position === "popper" &&
-            "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
-          className
-        )}
-        position={position}
-        align={align}
-        {...props}
-      >
-        <SelectScrollUpButton />
-        <SelectPrimitive.Viewport
-          className={cn(
-            "p-1",
-            position === "popper" &&
-              "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1"
-          )}
-        >
-          {children}
-        </SelectPrimitive.Viewport>
-        <SelectScrollDownButton />
-      </SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
+    <SelectClearPart aria-label={ariaLabel} className={cn(controlParts.SelectClear.className, className)} {...props}>
+      {children ?? <XIcon aria-hidden="true" />}
+    </SelectClearPart>
   )
 }
 
-function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) {
+// `alignItemWithTrigger` defaults to `true`, the item-aligned look the Radix select had; it falls back to opening below
+// the trigger on touch or without room. A list that opens below (`false`) is at least as wide as its trigger.
+function SelectContent({
+  className,
+  alignItemWithTrigger = true,
+  casing = "default",
+  ...props
+}: Omit<React.ComponentProps<typeof SelectContentPart>, "className"> &
+  VariantProps<typeof selectCasing> & { readonly className?: string }) {
   return (
-    <SelectPrimitive.Label
-      data-slot="select-label"
-      className={cn("px-2 py-1.5 text-xs text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
-  return (
-    <SelectPrimitive.Item
-      data-slot="select-item"
+    <SelectContentPart
+      alignItemWithTrigger={alignItemWithTrigger}
       className={cn(
-        "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        controlParts.SelectContent.className,
+        !alignItemWithTrigger && "min-w-[max(8rem,var(--anchor-width))]",
+        selectCasing({ casing }),
         className
       )}
       {...props}
-    >
-      <span data-slot="select-item-indicator" className="absolute right-2 flex size-3.5 items-center justify-center">
-        <SelectPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
-        </SelectPrimitive.ItemIndicator>
-      </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-    </SelectPrimitive.Item>
-  )
-}
-
-function SelectSeparator({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Separator>) {
-  return (
-    <SelectPrimitive.Separator
-      data-slot="select-separator"
-      className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}
-      {...props}
     />
   )
 }
 
-function SelectScrollUpButton({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.ScrollUpButton>) {
+const SelectList = styledPart(SelectListPart)(controlParts.SelectList)
+
+const SelectInput = styledPart(SelectInputPart)(controlParts.SelectInput)
+
+const SelectEmpty = styledPart(SelectEmptyPart)(controlParts.SelectEmpty)
+
+const SelectStatus = styledPart(SelectStatusPart)(controlParts.SelectStatus)
+
+const SelectGroup = nativeParts.SelectGroup.bind({ SelectGroup: SelectGroupPart })
+
+const SelectGroupLabel = styledPart(SelectGroupLabelPart)(controlParts.SelectGroupLabel)
+
+const SelectItemIndicator = styledPart(SelectItemIndicatorPart)(controlParts.SelectItemIndicator)
+
+const SelectItemText = styledPart(SelectItemTextPart)(controlParts.SelectItemText)
+
+const SelectItemIcon = nativeParts.SelectItemIcon.bind({ SelectItemIcon: SelectItemIconPart })
+
+const itemClasses = controlParts.SelectOption.className
+
+// The check comes first and the text last, as the Radix item had them, so `*:[span]:last:` still lays out the text.
+// Plain text goes through `SelectItemText`, which marks what a search matched; other content keeps its own markup.
+function SelectItem<T = string>({
+  className,
+  children,
+  casing = "default",
+  ...props
+}: Omit<React.ComponentProps<typeof SelectItemPart<T>>, "className" | "children"> &
+  VariantProps<typeof selectCasing> & {
+    readonly className?: string
+    readonly children?: React.ReactNode
+  }) {
   return (
-    <SelectPrimitive.ScrollUpButton
-      data-slot="select-scroll-up-button"
-      className={cn("flex cursor-default items-center justify-center py-1", className)}
+    <SelectItemPart<T>
+      className={cn(itemClasses, controlParts.SelectItem.className, selectCasing({ casing }), className)}
       {...props}
     >
-      <ChevronUpIcon className="size-4" />
-    </SelectPrimitive.ScrollUpButton>
+      <SelectItemIndicator>
+        <CheckIcon className="size-4" aria-hidden="true" />
+      </SelectItemIndicator>
+      {P.isString(children) ? <SelectItemText>{children}</SelectItemText> : <span>{children}</span>}
+    </SelectItemPart>
   )
 }
 
-function SelectScrollDownButton({
+function SelectSelectAll({
   className,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.ScrollDownButton>) {
+}: Omit<React.ComponentProps<typeof SelectSelectAllPart>, "className"> & { readonly className?: string }) {
+  return <SelectSelectAllPart className={cn(itemClasses, className)} {...props} />
+}
+
+const SelectSeparator = styledPart(SelectSeparatorPart)(controlParts.SelectSeparator)
+
+const SelectArrow = nativeParts.SelectArrow.bind({ SelectArrow: SelectArrowPart })
+
+function SelectScrollUpArrow({
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectScrollUpArrowPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+}) {
   return (
-    <SelectPrimitive.ScrollDownButton
-      data-slot="select-scroll-down-button"
-      className={cn("flex cursor-default items-center justify-center py-1", className)}
-      {...props}
-    >
-      <ChevronDownIcon className="size-4" />
-    </SelectPrimitive.ScrollDownButton>
+    <SelectScrollUpArrowPart className={cn(controlParts.SelectScrollUpArrow.className, className)} {...props}>
+      {children ?? <ChevronUpIcon className="size-4" aria-hidden="true" />}
+    </SelectScrollUpArrowPart>
+  )
+}
+
+function SelectScrollDownArrow({
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectScrollDownArrowPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+}) {
+  return (
+    <SelectScrollDownArrowPart className={cn(controlParts.SelectScrollDownArrow.className, className)} {...props}>
+      {children ?? <ChevronDownIcon className="size-4" aria-hidden="true" />}
+    </SelectScrollDownArrowPart>
   )
 }
 
 export {
+  /**
+   * Choose one option, or several with `multiple`, from a list that opens from a trigger; `null` while none is chosen.
+   *
+   * @category constructors
+   */
   Select,
+  /**
+   * See the arrow on the list's edge that points at its trigger.
+   *
+   * @category constructors
+   */
+  SelectArrow,
+  /**
+   * Clear the choice from the trigger; shown while something is chosen.
+   *
+   * @category constructors
+   */
+  SelectClear,
+  /**
+   * Browse the available choices in the floating list.
+   *
+   * @category constructors
+   */
   SelectContent,
+  /**
+   * Read why no choice matches the search.
+   *
+   * @category constructors
+   */
+  SelectEmpty,
+  /**
+   * Group a related set of options under a common label.
+   *
+   * @category constructors
+   */
   SelectGroup,
+  /**
+   * Read the heading for a group of choices.
+   *
+   * @category constructors
+   */
+  SelectGroupLabel,
+  /**
+   * Narrow the list by typing while focus stays in the search field.
+   *
+   * @category constructors
+   */
+  SelectInput,
+  /**
+   * Select this value and see an indicator when it is the current choice.
+   *
+   * @category constructors
+   */
   SelectItem,
+  /**
+   * See an option's icon beside its text.
+   *
+   * @category constructors
+   */
+  SelectItemIcon,
+  /**
+   * See the check beside a chosen option.
+   *
+   * @category constructors
+   */
+  SelectItemIndicator,
+  /**
+   * Read an option's text, with the part a search matched marked.
+   *
+   * @category constructors
+   */
+  SelectItemText,
+  /**
+   * Read the visible name of the whole select; a group's heading is `SelectGroupLabel`.
+   *
+   * @category constructors
+   */
   SelectLabel,
-  SelectScrollDownButton,
-  SelectScrollUpButton,
+  /**
+   * Hold the options when the list also has a search field.
+   *
+   * @category constructors
+   */
+  SelectList,
+  /**
+   * Reveal additional choices below the visible part of the list.
+   *
+   * @category constructors
+   */
+  SelectScrollDownArrow,
+  /**
+   * Return to choices above the visible part of the list.
+   *
+   * @category constructors
+   */
+  SelectScrollUpArrow,
+  /**
+   * Choose every option that matches, in a select with `multiple`.
+   *
+   * @category constructors
+   */
+  SelectSelectAll,
+  /**
+   * See where one set of options ends and the next begins.
+   *
+   * @category constructors
+   */
   SelectSeparator,
+  /**
+   * Hear how many results a search found, or that they are loading.
+   *
+   * @category constructors
+   */
+  SelectStatus,
+  /**
+   * Open the choices from the control that displays the current selection.
+   *
+   * @category constructors
+   */
   SelectTrigger,
-  SelectValue
+  /**
+   * See the current selection, or the select's placeholder before choosing.
+   *
+   * @category constructors
+   */
+  SelectValue,
+  /**
+   * See the chosen option's icon in the trigger.
+   *
+   * @category constructors
+   */
+  SelectValueIcon
 }

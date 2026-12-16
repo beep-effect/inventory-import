@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8a7f7507f38054075068ac4bb7519e3083752bceba7ab2ce971deaa9aa5e53f",
+  "review_key": "similar-code:review:v1:6f3c3e3bf64494c0c898a2cf55a13865ef847caa0acaccb0a097bfd44000bfc4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectSeparator (select.tsx) renders `select-separator` as <SelectPrimitive.Separator> with \"pointer-events-none -mx-1 my-1 h-px\"; ContextMenuSeparator (context-menu.tsx) renders `context-menu-separator` as <ContextMenuPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee5820a779c02f1fac2f431bb8a0ca5ec59101fc9d1294ccfd6dacb820387acb",
+  "review_key": "similar-code:review:v1:af5671f0ea2fad0792f351e7ca15f5b7e562fa56adb0b6e6d0373641c257bfd5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The license and exception predicates query separate SPDX catalogs; a license identifier can be unknown to the exception catalog."
+}

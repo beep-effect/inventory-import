@@ -12,6 +12,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { BaselineCase } from "../src/commands/Check/CheckBaseline.schema.ts"
 import {
   CheckRecordLine,
+  CoveredPaths,
   CpuUsage,
   HistoryFilter,
   HistoryRun,
@@ -35,6 +36,7 @@ import {
   TurboNote,
   TurboRunCounts
 } from "../src/commands/Check/CheckRecord.schema.ts"
+import { RootRun } from "../src/commands/Check/CheckTier.schema.ts"
 import { HostSample, ProcMemory, ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
 
 describe("the check records' schemas", () => {
@@ -45,6 +47,7 @@ describe("the check records' schemas", () => {
     new TestSchema.Asserts(PushVia).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PushCheckout).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunKind).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(RootRun).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunSubject).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RecordWidth).arbitrary().verifyGeneration()
     new TestSchema.Asserts(TurboCounts).arbitrary().verifyGeneration()
@@ -57,6 +60,7 @@ describe("the check records' schemas", () => {
     new TestSchema.Asserts(MemoryUsage).arbitrary().verifyGeneration()
     new TestSchema.Asserts(MeterReading).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunOutcome).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CoveredPaths).arbitrary().verifyGeneration()
     new TestSchema.Asserts(CheckRecordLine).arbitrary().verifyGeneration()
     new TestSchema.Asserts(HistoryRun).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RecordingProcess).arbitrary().verifyGeneration()

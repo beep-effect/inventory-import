@@ -7,6 +7,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { StampContext } from "../src/commands/Pr/Provenance.rules.ts"
 /**
@@ -80,10 +81,8 @@ const line: {
 } = dual(
   3,
   (fields: Partial<Parameters<typeof SessionFacts.make>[0]>, role: "Opened" | "Pushed", seconds: number): Session =>
-    Session.make({ ...facts(fields), role, stampedAt: at(seconds) })
+    Session.make(Struct.assign(facts(fields), { role, stampedAt: at(seconds) }))
 )
-
-const decodeTitle = S.decodeUnknownOption(Title)
 
 describe("the visible footer", () => {
   it("one session whose T3 title and Claude name are the same: the name is not said twice", () => {
@@ -159,7 +158,10 @@ describe("the visible footer", () => {
       expect(items).toEqual([...A.makeBy(6, (index) => `  - **Session ${index}**\\`), "  - and 3 more"])
       const rendered = yield* renderFooter(footer)
       assertSome(
-        O.map(O.flatMap(findFooter(rendered), readTwin), (read) => A.length(read.sessions)),
+        findFooter(rendered).pipe(
+          O.flatMap(readTwin),
+          O.map((read) => A.length(read.sessions))
+        ),
         9
       )
     })
@@ -183,32 +185,32 @@ describe("the visible footer", () => {
 
 describe("a title, sanitised at the schema's edge", () => {
   it("is one line: a line break is a space and runs of space are one", () => {
-    assertSome(decodeTitle("  Fix the\nimport\r\n\tstep  "), "Fix the import step")
+    assertSome(Title.decodeUnknownOption("  Fix the\nimport\r\n\tstep  "), "Fix the import step")
   })
 
   it("drops control characters and bidirectional overrides; a title of nothing else does not decode", () => {
-    assertSome(decodeTitle("a\u0007b‮c"), "abc")
-    assertNone(decodeTitle("\u0000‮  \n"))
+    assertSome(Title.decodeUnknownOption("a\u0007b‮c"), "abc")
+    assertNone(Title.decodeUnknownOption("\u0000‮  \n"))
   })
 
   it("a title as published is what sanitising leaves: a run of spaces or another space is not one", () => {
-    expect(S.is(TitleText)("a b")).toBe(true)
-    expect(S.is(TitleText)("a  b")).toBe(false)
-    expect(S.is(TitleText)("a\u00a0b")).toBe(false)
-    assertSome(decodeTitle("a\u00a0 b"), "a b")
+    expect(TitleText.is("a b")).toBe(true)
+    expect(TitleText.is("a  b")).toBe(false)
+    expect(TitleText.is("a\u00a0b")).toBe(false)
+    assertSome(Title.decodeUnknownOption("a\u00a0 b"), "a b")
   })
 
   it("is cut at 80 characters, the ellipsis counted, never inside an emoji", () => {
-    const long = O.getOrThrow(decodeTitle(Str.repeat(200)("x")))
+    const long = O.getOrThrow(Title.decodeUnknownOption(Str.repeat(200)("x")))
     expect(long).toBe(`${Str.repeat(79)("x")}…`)
     const family = "👨‍👩‍👧‍👦"
-    const cut = O.getOrThrow(decodeTitle(Str.repeat(30)(family)))
+    const cut = O.getOrThrow(Title.decodeUnknownOption(Str.repeat(30)(family)))
     expect(Str.endsWith(`${family}…`)(cut)).toBe(true)
     expect(A.length(A.fromIterable(cut))).toBeLessThanOrEqual(80)
   })
 
   it("keeps an emoji whole when it fits", () => {
-    assertSome(decodeTitle("Ship it 🚀"), "Ship it 🚀")
+    assertSome(Title.decodeUnknownOption("Ship it 🚀"), "Ship it 🚀")
   })
 
   it("is escaped in the list: a backtick, `-->`, a script tag, a mention and a reference are inert", () => {
@@ -223,12 +225,16 @@ describe("a title, sanitised at the schema's edge", () => {
       const rendered = yield* renderFooter(
         footerOf([line({ threadTitle: O.some("a --> b <!-- c & d") }, "Opened", 0)], {})
       )
-      const twin = O.getOrThrow(O.flatMap(findFooter(rendered), (place) => place.twin))
+      const twin = findFooter(rendered).pipe(
+        O.flatMap((place) => place.twin),
+        O.getOrThrow
+      )
       expect(Str.includes("-->")(twin)).toBe(false)
       expect(Str.includes("a --\\u003e b \\u003c!-- c \\u0026 d")(twin)).toBe(true)
       assertSome(
-        O.flatMap(O.flatMap(findFooter(rendered), readTwin), (read) =>
-          O.flatMap(A.head(read.sessions), (s) => s.threadTitle)
+        findFooter(rendered).pipe(
+          O.flatMap(readTwin),
+          O.flatMap((read) => O.flatMap(A.head(read.sessions), (s) => s.threadTitle))
         ),
         "a --> b <!-- c & d"
       )
@@ -285,8 +291,8 @@ describe("the JSON twin", () => {
         {}
       )
       const rendered = yield* renderFooter(footer)
-      const read = O.getOrThrow(O.flatMap(findFooter(`Body\n\n${rendered}`), readTwin))
-      expect(S.toEquivalence(Footer)(read, footer)).toBe(true)
+      const read = findFooter(`Body\n\n${rendered}`).pipe(O.flatMap(readTwin), O.getOrThrow)
+      expect(Footer.equivalence(read, footer)).toBe(true)
     })
   )
 
@@ -295,7 +301,7 @@ describe("the JSON twin", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const corrupt =
         "Body\n\n---\n\n<!-- pr-provenance:start -->\n## Provenance\n\n<!-- pr-provenance\n{ not json\n-->\n<!-- pr-provenance:end -->\n"
-      assertNone(O.flatMap(findFooter(corrupt), readTwin))
+      findFooter(corrupt).pipe(O.flatMap(readTwin), assertNone)
       const stamped = yield* stamp({ live: corrupt, replacement: O.none(), context: context() })
       expect(stamped.twin).toBe("Unreadable")
       expect(A.length(stamped.footer.sessions)).toBe(1)
@@ -327,7 +333,7 @@ describe("merging the current session", () => {
   it("a stamp that finds nothing new changes nothing, its time included", () => {
     const before = footerOf([line({}, "Pushed", 3), line({ threadId: O.some("t-0") }, "Opened", 0)], {})
     const after = merged(O.some(before), context({ role: "Pushed", now: at(99) }))
-    expect(S.toEquivalence(Footer)(after, before)).toBe(true)
+    expect(Footer.equivalence(after, before)).toBe(true)
   })
 
   it("a second session is added newest first", () => {
@@ -345,7 +351,7 @@ describe("merging the current session", () => {
       O.some(before),
       context({ now: at(5), facts: facts({ threadTitle: O.none(), sessionName: O.none(), model: O.none() }) })
     )
-    expect(S.toEquivalence(Footer)(after, before)).toBe(true)
+    expect(Footer.equivalence(after, before)).toBe(true)
   })
 
   it("a session with no thread is found by its harness's session id", () => {

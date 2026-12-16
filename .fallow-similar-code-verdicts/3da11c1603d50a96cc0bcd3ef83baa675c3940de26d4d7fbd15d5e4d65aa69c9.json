@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3da11c1603d50a96cc0bcd3ef83baa675c3940de26d4d7fbd15d5e4d65aa69c9",
+  "review_key": "similar-code:review:v1:ad6a229187d4a339dabd10247354c4da5dfdaa04658ae46f884713e37f4fa3c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "emptyIndex initializes an empty PrefixIndex data structure, whereas indexedPrefix constructs a read-only PrefixView adapter of lookup closures over a PrefixIndex."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f5a3141d0d444573ce6eea52d0af524fb76a440cee952e39ffc662e0f33f461",
+  "review_key": "similar-code:review:v1:7fc9247368ca0e6f743a34d93272e0e5666fcae4d902ae2ff0d905f3de97f7b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rootsOf reads every declaration of a TypeScript statement into Root records; statementExportNames in SchemaIndexExtract lists only exported names through ts-morph."
+}

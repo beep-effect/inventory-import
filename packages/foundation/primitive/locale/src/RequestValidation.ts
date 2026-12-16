@@ -32,6 +32,11 @@ export class RequestRejected extends S.TaggedError<RequestRejected, { readonly b
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly decodeEffect = S.decodeEffect(RequestRejected)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(RequestRejected)
+  static readonly encodeEffect = S.encodeEffect(RequestRejected)
+  static readonly is = S.is(RequestRejected)
 }
 export declare namespace RequestRejected {
   /**

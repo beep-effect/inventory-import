@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e4d5c53b632f494c00de0599ab74f57864f44dee7fe2cd5b6a2bddb65d2b9e1",
+  "review_key": "similar-code:review:v1:279e5629d3a30d06d05c36d15a194032b107c366519f045050cd0eb651f727fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSliderFilterContent is a toolbar popover with a slider over a column's faceted range; DataTableRangeFilter is the filter menu's two number boxes writing one filter by filterId."
+}

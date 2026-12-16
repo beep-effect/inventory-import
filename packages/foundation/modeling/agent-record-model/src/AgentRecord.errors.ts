@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
+import * as Formatter from "effect/Formatter"
+import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -13,6 +17,10 @@ import { WitnessTable } from "./Witness.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A harness's store could not be read
+ *
+ * **Details**
+ *
  * A harness's store could not be read: missing permission, a file that vanished mid-read, a store locked by its
  * harness.
  *
@@ -28,14 +36,25 @@ export class SourceUnreadable extends S.TaggedError<SourceUnreadable, { readonly
   },
   { description: "A harness's store could not be read" }
 ) {
+  /** Name the source file, including the platform diagnosis when available. */
+  static readonly fromError = (file: string) => (error: PlatformError.PlatformError) =>
+    SourceUnreadable.make({
+      file,
+      reason: Str.isNonEmpty(error.message) ? error.message : "the platform said nothing"
+    })
+
   /** The file and the reason, in one sentence. */
   override get message(): string {
     return `Could not read ${this.file}: ${this.reason}`
   }
 }
 
-/** `SourceUnreadable` on the wire. */
 export declare namespace SourceUnreadable {
+  /**
+   * `SourceUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SourceUnreadable"
     readonly file: string
@@ -44,6 +63,10 @@ export declare namespace SourceUnreadable {
 }
 
 /**
+ * Why the store of evidence refused a write
+ *
+ * **Details**
+ *
  * Why the store of evidence refused a write: the key already holds an object (the record is append only), or the
  * writer's token may not do it.
  *
@@ -54,10 +77,19 @@ export const RefusalReason = LiteralKit(["Exists", "Forbidden"]).pipe(
 )
 export type RefusalReason = typeof RefusalReason.Type
 export declare namespace RefusalReason {
+  /**
+   * The encoded form accepted by the `RefusalReason` schema.
+   *
+   * @category models
+   */
   export type Encoded = RefusalReason
 }
 
 /**
+ * The store of evidence refused a write
+ *
+ * **Details**
+ *
  * The store of evidence refused a write or a delete.
  *
  * @category errors
@@ -81,8 +113,12 @@ export class EvidenceRefused extends S.TaggedError<EvidenceRefused, { readonly b
   }
 }
 
-/** `EvidenceRefused` on the wire. */
 export declare namespace EvidenceRefused {
+  /**
+   * `EvidenceRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EvidenceRefused"
     readonly key: string
@@ -91,6 +127,10 @@ export declare namespace EvidenceRefused {
 }
 
 /**
+ * No object is stored under a key
+ *
+ * **Details**
+ *
  * The store of evidence holds no object under a key.
  *
  * @category errors
@@ -108,8 +148,12 @@ export class EvidenceMissing extends S.TaggedError<EvidenceMissing, { readonly b
   }
 }
 
-/** `EvidenceMissing` on the wire. */
 export declare namespace EvidenceMissing {
+  /**
+   * `EvidenceMissing` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EvidenceMissing"
     readonly key: string
@@ -117,7 +161,7 @@ export declare namespace EvidenceMissing {
 }
 
 /**
- * A Witness table could not be read.
+ * A Witness table could not be read
  *
  * @category errors
  */
@@ -131,14 +175,26 @@ export class TableUnreadable extends S.TaggedError<TableUnreadable, { readonly b
   },
   { description: "A Witness table could not be read" }
 ) {
+  /** Preserve the query engine's diagnostic. */
+  static readonly fromQueryError = (table: WitnessTable) => (cause: unknown) =>
+    TableUnreadable.make({ table, reason: P.isString(cause) ? cause : Formatter.format(cause) })
+
+  /** Report an invalid row without including its private contents. */
+  static readonly fromRowDecodeError = (table: WitnessTable) => (_cause: S.SchemaError) =>
+    TableUnreadable.make({ table, reason: "invalid Witness row" })
+
   /** The table and the reason, in one sentence. */
   override get message(): string {
     return `Could not read the ${this.table} table: ${this.reason}`
   }
 }
 
-/** `TableUnreadable` on the wire. */
 export declare namespace TableUnreadable {
+  /**
+   * `TableUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "TableUnreadable"
     readonly table: WitnessTable.Encoded
@@ -165,6 +221,10 @@ export class CandidateStoreFailed extends S.TaggedError<CandidateStoreFailed, { 
   },
   { description: "The store of replay candidates could not be read or written" }
 ) {
+  /** Retain the codec diagnosis for a stored candidate. */
+  static readonly fromError = (key: string) => (error: S.SchemaError) =>
+    CandidateStoreFailed.make({ key, reason: error.message })
+
   /** The key and the reason, in one sentence. */
   override get message(): string {
     return `The store of replay candidates failed at ${this.key}: ${this.reason}`

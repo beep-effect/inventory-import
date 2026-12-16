@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d21e0710207f89b9b9041afdc59f6b272efeb54f206258168ace03cf99ee42fd",
+  "review_key": "similar-code:review:v1:b83c46b35776bd94a80e333bc3f04d067b7da8c5e8b58baeb83c6e699a73f32f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ScrollArea (scroll-area.tsx) renders `scroll-area` as <ScrollAreaPrimitive.Root> with \"size-full rounded-[inherit] transition-[color,box-shadow] outline-none\"; ScrollBar (scroll-area.tsx) renders `scroll-area-scrollbar` as <ScrollAreaPrimitive.ScrollAreaScrollbar> with \"flex touch-none p-px transition-colors\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

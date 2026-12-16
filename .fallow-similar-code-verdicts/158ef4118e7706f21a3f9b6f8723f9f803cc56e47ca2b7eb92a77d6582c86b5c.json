@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:158ef4118e7706f21a3f9b6f8723f9f803cc56e47ca2b7eb92a77d6582c86b5c",
+  "review_key": "similar-code:review:v1:93668cdc1aa87630aee3c85c1fe7bf36846615e52eb6285f7a31e18847a7dc4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuPortal (dropdown-menu.tsx) renders `dropdown-menu-portal` as <DropdownMenuPrimitive.Portal>; DrawerPortal (drawer.tsx) renders `drawer-portal` as <DrawerPrimitive.Portal>. The same Portal wrapper over two different primitives (DropdownMenuPrimitive.Portal, DrawerPrimitive.Portal), kept as shadcn ships them."
+}

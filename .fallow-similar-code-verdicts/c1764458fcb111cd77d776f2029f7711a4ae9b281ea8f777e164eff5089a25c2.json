@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c1764458fcb111cd77d776f2029f7711a4ae9b281ea8f777e164eff5089a25c2",
+  "review_key": "similar-code:review:v1:7d58e9c96df133e1660e03c471586ceed9eef1f705d7c3812e70b7b80d7c63c0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "preprocessLines is the top-level dispatcher selecting NUL normalization and splitter path, while splitAnyTerminator is the regex-based CR/CRLF/LF splitter it calls when CR is present."
+}

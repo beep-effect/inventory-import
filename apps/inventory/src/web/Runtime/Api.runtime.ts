@@ -31,7 +31,11 @@ import { $I } from "../../internal/identity.ts"
 import { CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.runtime.ts"
 import { ofThisPage } from "./OfThisPage.rules.ts"
 
-/** A client derived from the API contract. Methods, payloads and errors are all typed from src/api/v1/Api.contract.ts. */
+/**
+ * A client derived from the API contract. Its methods, payloads and errors use the same definition as the server.
+ *
+ * @category models
+ */
 export type Client = HttpApiClient.ForApi<typeof Api>
 
 /** Reuses each early GET once; all other calls keep the API runtime's HTTP client and tracing. */
@@ -44,11 +48,12 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     > {
       if (request.method !== "GET") return yield* response
       // Keyed by the address within the site, as it was asked for: an absolute URL is read for its path and query.
-      const answer = takeEarly(
-        O.match(S.decodeOption(S.URLFromString)(request.url), {
+      const answer = S.decodeOption(S.URLFromString)(request.url).pipe(
+        O.match({
           onNone: () => request.url,
           onSome: (url) => `${url.pathname}${url.search}`
-        })
+        }),
+        takeEarly
       )
       return yield* O.match(answer, {
         onNone: () => response,
@@ -57,7 +62,11 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     })
   )
 
-/** The browser's client for all groups of the app's API. */
+/**
+ * The browser's client for all groups of the app's API.
+ *
+ * @category services
+ */
 export interface ApiClientShape extends Client {}
 
 class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiClient")) {
@@ -79,18 +88,19 @@ class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiC
 }
 
 /**
- * The browser's one runtime: the API client, each model's member client and, in development when `VITE_EFFECT_DEVTOOLS=true`, Effect DevTools
- * (`../Telemetry/DevTools.layer.ts`). Reading a file and restoring saved progress run here too (`catalogRuntime()`, the catalog screens' binding of it),
- * so DevTools has one connection and a Cancel anywhere interrupts the fiber it started.
+ * Shares one browser runtime across the API client, model member clients and catalog screens. Reading a file,
+ * restoring progress and canceling an operation all use that runtime. In development, enabling
+ * `VITE_EFFECT_DEVTOOLS` connects DevTools once for all of them.
+ *
+ * @category constants
  */
 export const appRuntime = ManagedRuntime.make(
   Layer.mergeAll(
     // The access and the catalog screens' clients are this one client, each seen through the groups it may call.
     Layer.mergeAll(
-      Layer.effect(AccessClient, Effect.service(ApiClient)),
-      Layer.effect(CatalogClient, Effect.service(ApiClient))
+      ApiClient.pipe(Effect.service, Layer.effect(AccessClient)),
+      ApiClient.pipe(Effect.service, Layer.effect(CatalogClient))
     ).pipe(Layer.provideMerge(ApiClient.layer)),
-    // The Usage and Catalog member clients share the browser runtime.
     UsageClientLive,
     CatalogClientLive,
     devToolsLayer
@@ -109,6 +119,8 @@ if (O.isSome(hot))
 /**
  * The same runtime's services as a layer, for the atom registry (`provideApi` from `@inventory/client/Api.runtime`): the atoms
  * call the API through this one client, so there is one connection to DevTools and one set of traces.
+ *
+ * @category layers
  */
 export const appLayer = Layer.effectContext(appRuntime.contextEffect)
 

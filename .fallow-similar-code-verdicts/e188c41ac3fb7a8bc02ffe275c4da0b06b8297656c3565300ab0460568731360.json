@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e188c41ac3fb7a8bc02ffe275c4da0b06b8297656c3565300ab0460568731360",
+  "review_key": "similar-code:review:v1:5ddb232873fd76afc7d167845bfaf094426b37a36a7aac0f4b561a7bb3bb9339",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "tryCode readParsed refuses unreadable sources and calls parsedAs, which runs parseSync; layered caller and helper."
+}

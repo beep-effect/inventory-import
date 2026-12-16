@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b060567db3e5c4eb3427b2617e4da650a800ea5ab05c4933b912327f62c9031d",
+  "review_key": "similar-code:review:v1:d2d884418cbe124073a5dfb5ae19a0f12c1a1e2258278d02ec1b5618ccb2eb87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "OTPInput and OTPInputSlot are two parts of otp-input.tsx: OTPInput renders <OTPInputPart> with \"flex items-center gap-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&:has([aria-invalid=true])_[data-slot=otp-input-slot]]:border-destructive ...\"; OTPInputSlot renders <OTPInputSlotPart> with \"relative flex h-9 w-9 items-center justify-center ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

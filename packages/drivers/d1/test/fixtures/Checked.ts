@@ -1,5 +1,5 @@
 /**
- * The `checked` table of the fixture migration `checked migrations/0001_checked.sql`, declared with Drizzle beside its row schema, as a
+ * The `checked` table of the fixture migration the migration fixture, declared with Drizzle beside its row schema, as a
  * host's table sits beside its row schema: the schema is the source, the table holds each column in its stored form.
  *
  * @packageDocumentation
@@ -15,7 +15,7 @@ import { bigint, date } from "@beep/d1/DrizzleColumn"
 
 import { $I } from "../../src/internal/identity.ts"
 
-/** The `checked` table, as `checked migrations/0001_checked.sql` makes it: each default and check the migration has, named as it names them. */
+/** The `checked` table, as the migration fixture makes it: each default and check the migration has, named as it names them. */
 export const checked = sqliteTable(
   "checked",
   {

@@ -76,8 +76,8 @@ describe("round trip", () => {
           ["BRK-040", 'Bracket, "40" mm']
         ]
       })
-      const text = yield* S.encodeEffect(Csv.CsvFromString)(table)
-      const back = yield* S.decodeEffect(Csv.CsvFromString)(text)
+      const text = yield* Csv.CsvFromString.encodeEffect(table)
+      const back = yield* Csv.CsvFromString.decodeEffect(text)
       expect(back.records).toEqual(table.records)
     })
   )

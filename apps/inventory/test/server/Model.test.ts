@@ -1,8 +1,7 @@
 /**
- * Where the app meets the model (src/server/Model.layer.ts): the settings decide what will answer and the status says so in
- * the contract's words; a model's answer names who gave it; every failure reaches the screen as one of the five
- * sentences, never the provider's own words; and with no model the feature's rules answer. The driver's own rules
- * (retries, timeouts, a bad answer asked once) are tested in packages/drivers/openrouter.
+ * Checks which model answers under each configuration, what status the app reports, and how it names the
+ * provider of an answer. Failures reach the screen as one of five messages without provider error text.
+ * With no model available the feature uses its own rules. The driver tests cover retry and timeout behavior.
  *
  * @packageDocumentation
  */
@@ -14,6 +13,7 @@ import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
@@ -58,7 +58,7 @@ const openRouterAnswering: {
         }
         return HttpClientResponse.fromWeb(
           request,
-          new Response(body, { status, headers: { "content-type": "application/json" } })
+          new Response(body, { status, headers: R.singleton("content-type", "application/json") })
         )
       })
     )
@@ -93,7 +93,7 @@ describe("the model, as the app sees it", () => {
           "AI suggestions are off: no AI key is set."
         ])
         const error = yield* ask.pipe(Effect.flip)
-        expect(S.is(AiUnavailable)(error)).toBe(true)
+        expect(AiUnavailable.is(error)).toBe(true)
         expect([error.kind, error.retryable, error.reason]).toEqual(["NoKey", false, modelSentences.NoKey])
         const ruled = yield* ask.pipe(answeredByRules(() => ({ greeting: "Hello (from the rules)" })))
         expect(ruled).toEqual({

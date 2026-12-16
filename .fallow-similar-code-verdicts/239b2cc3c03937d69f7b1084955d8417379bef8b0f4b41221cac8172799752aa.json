@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:239b2cc3c03937d69f7b1084955d8417379bef8b0f4b41221cac8172799752aa",
+  "review_key": "similar-code:review:v1:f8c4d4f03bc1f9c53ebe8d3ab8998554a32d0147a7225991548daffaded1ec5a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "alchemyLayers and orchestratorLayers follow the file's one convention for a group's lazily loaded services: a modules record and a function listing each loaded module's layer. alchemyLayers provides the fetch client to the registry, orchestratorLayers lists six independent layers; each list is the data itself, so nothing is left to share."
+}

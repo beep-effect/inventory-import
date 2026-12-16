@@ -1,7 +1,8 @@
 /**
- * Bindings and variables from wrangler.jsonc, plus secrets from .dev.vars (local) or the stack's `env` (deployed).
- * Only worker.main.ts reads `env`, and only to pass the D1 binding and to build the ConfigProvider that src/server/Settings.config.ts
- * reads every setting through. Valid values for each are in .dev.vars.example.
+ * Bindings and variables from cloudflare.config.ts, plus secrets from .dev.vars (local) or the stack's `env`
+ * (deployed).
+ * The Worker supplies its bindings to the app and builds a ConfigProvider for server settings.
+ * The sample environment file documents their accepted values.
  *
  * @packageDocumentation
  */
@@ -9,19 +10,36 @@
 interface Env {
   /** Uncached PostgreSQL connection for the dedicated authentication trial. */
   readonly AUTH_DATABASE?: Hyperdrive
+  /** Bearer credential for the synthetic organization’s directory. */
+  readonly AUTH_SCIM_TOKEN?: string
+  /** Verified account addresses permitted to perform recovery on the trial website. */
+  readonly AUTH_OPERATOR_EMAILS?: string
+  /** Public widget key for the trial website: Cloudflare's always-pass test key on the integration stage. */
+  readonly AUTH_TURNSTILE_SITE_KEY?: string
+  /** Private Siteverify credential for the trial website. */
+  readonly AUTH_TURNSTILE_SECRET?: string
+  /** Set only on the password-only access trial. */
+  readonly AUTH_TRIAL_ACCESS_ONLY?: string
+  /** `on` only on the integration stage: its trial serves the plugin routes and checks passwords against HIBP. */
+  readonly AUTH_TRIAL_PLUGIN_ROUTES?: string
   /** Mail restricted to the integration stage's controlled recipient. */
-  readonly AUTH_EMAIL?: SendEmail
+  readonly AUTH_EMAIL?: import("@cloudflare/workers-types/experimental").SendEmail
   /** Approved sender on the integration stage's sending subdomain. */
   readonly AUTH_EMAIL_FROM?: string
+  /** Resend sending credential scoped to the approved trial domain. */
+  readonly AUTH_RESEND_KEY?: string
+  /** The only address the trial site may send to through Resend. */
+  readonly AUTH_RESEND_TO?: string
   readonly DB: D1Database
   /** The coarse limit's counter: 30 in 60 seconds for each key (AddressLimit.service.ts). */
   readonly ABUSE_LIMIT: RateLimit
   /**
    * The service binding to the model's Worker (Models.ts), which the stack declares under `bun run dev`,
-   * `bun run beep infra dev` and deployed. Absent under plain Vite (`bun run --cwd apps/inventory dev`; wrangler.jsonc
-   * declares none): the models run in memory there.
+   * `bun run beep infra dev` and deployed. Under standalone Vite the binding is absent and the models run in memory.
    */
   readonly MODEL?: Fetcher
+  /** Isolated one-hour exercises. Only the website can address this Worker. */
+  readonly PURCHASING?: Fetcher
   readonly AI_MODEL: string
   readonly AI_FALLBACK_MODELS?: string
   readonly AI_ENABLED?: string
@@ -41,6 +59,14 @@ interface Env {
   readonly TEST_ACCOUNTS?: string
   readonly TEST_ACCOUNT_PASSWORD?: string
   readonly SIGN_UP?: string
+  /** Stripe test secret key. A live key refuses startup. Empty leaves billing off. */
+  readonly STRIPE_SECRET_KEY?: string
+  /** Stripe webhook signing secret. Set only together with the test secret key. */
+  readonly STRIPE_WEBHOOK_SECRET?: string
+  /** Zero-dollar Stripe price bound only to the hosted authentication trial. */
+  readonly AUTH_INTEGRATION_STRIPE_PRICE?: string
+  /** Dub token. Empty sends no lead. */
+  readonly DUB_API_KEY?: string
 }
 
 declare namespace Cloudflare {

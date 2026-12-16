@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf4ef8a94a6fc3f69ec4e2b4b09e0d060158a6d4df32d7f231c26d373802ecd0",
+  "review_key": "similar-code:review:v1:2b60daeb886578ae44b25836d3660727fe70255b1d6f72d5a78dc739c5bba3d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "declared in internalsCode lists each oxc declaration's name and the type names under it; rootsOf in DocSource.rules builds the doc model's Root records from TypeScript statements (bucket, doc host, twin)."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df73037a11ed8e014d45ec64920a3425d2b94abd3e5bcc5cc8366c22d3fcf513",
+  "review_key": "similar-code:review:v1:a202ba4f03af21b784db7028892dc1d69d36fb2d88c8729dc0851579f9d9f4f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ScratchTemplates service writes a note-store service and its test, while served writes a domain model with a view, policy and Api, served over HTTP; only the TemplateFile shape is shared."
+}

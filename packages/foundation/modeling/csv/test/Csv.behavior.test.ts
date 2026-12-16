@@ -110,8 +110,8 @@ describe("byte input", () => {
   }
 
   it("accepts Windows-1252 only for given encoding provenance", () => {
-    expect(S.is(CsvEncodingFromBom)({ how: "Bom", encoding: "windows-1252" })).toBe(false)
-    expect(S.is(CsvEncodingGiven)({ how: "Given", encoding: "windows-1252", bom: false })).toBe(true)
+    expect(CsvEncodingFromBom.is({ how: "Bom", encoding: "windows-1252" })).toBe(false)
+    expect(CsvEncodingGiven.is({ how: "Given", encoding: "windows-1252", bom: false })).toBe(true)
   })
 
   it("reports the byte offset after an ASCII prefix in fixed UTF-8", () => {
@@ -123,6 +123,11 @@ describe("byte input", () => {
   })
 
   for (const [name, bytes] of [
+    ["unexpected continuation", Uint8Array.of(0x61, 0x2c, 0x80)],
+    ["invalid two-byte lead", Uint8Array.of(0x61, 0x2c, 0xc1, 0xbf)],
+    ["overlong four-byte encoding", Uint8Array.of(0x61, 0x2c, 0xf0, 0x8f, 0xbf, 0xbf)],
+    ["invalid four-byte lead", Uint8Array.of(0x61, 0x2c, 0xf5, 0x80, 0x80, 0x80)],
+    ["non-continuation at the end", Uint8Array.of(0x61, 0x2c, 0xf0, 0x90, 0x80, 0x41)],
     ["overlong encoding", Uint8Array.of(0x61, 0x2c, 0xe0, 0x80, 0x80)],
     ["surrogate code point", Uint8Array.of(0x61, 0x2c, 0xed, 0xa0, 0x80)],
     ["code point above Unicode's maximum", Uint8Array.of(0x61, 0x2c, 0xf4, 0x90, 0x80, 0x80)]
@@ -155,6 +160,14 @@ describe("byte input", () => {
       )
     })
   )
+
+  it("accepts the scalars on both sides of each restricted UTF-8 byte range", () => {
+    const text = String.fromCodePoint(0x7f, 0x80, 0x7ff, 0x800, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff)
+    assertSuccess(
+      Result.map(Csv.parseBytesResult(encoder.encode(text), fixedUtf8), (read) => read.table.records),
+      [[text]]
+    )
+  })
 
   it("keeps the invalid offset when fixed UTF-8 ends inside a character", () => {
     const read = Csv.parseBytesResult(Uint8Array.of(0x61, 0x2c, 0xf0, 0x9f), fixedUtf8)
@@ -295,7 +308,7 @@ describe("parser policies", () => {
           outcome: CsvClean.make({})
         })
       )
-      expect((yield* S.encodeEffect(CsvRead)(read)).outcome).toEqual({ outcome: "Clean" })
+      expect((yield* CsvRead.encodeEffect(read)).outcome).toEqual({ outcome: "Clean" })
     })
   )
 
@@ -506,7 +519,7 @@ describe("header view", () => {
     const headings = A.makeBy(100_000, (index) => `field${index}`)
     const rows = toHeaderRows({ records: [headings, ["first"]] })
     assertSuccess(
-      Result.map(rows, (values) => A.map(values, (row) => [R.keys(row).length, row["field0"], row["field99999"]])),
+      Result.map(rows, (values) => A.map(values, (row) => [R.size(row), row["field0"], row["field99999"]])),
       [[100_000, "first", ""]]
     )
   })
@@ -541,7 +554,7 @@ describe("header view", () => {
     "reads only a row's own properties, so a heading named like an inherited one is an empty cell where it is missing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // On main each of these died: the second row's inherited `__proto__` or `constructor` was taken as its cell.
-      const proto = yield* S.encodeEffect(codec)([{ ["__proto__"]: "value" }, {}])
+      const proto = yield* S.encodeEffect(codec)([R.singleton("__proto__", "value"), {}])
       expect(proto).toBe('__proto__\r\nvalue\r\n""\r\n')
       const named = yield* S.encodeEffect(codec)([{ constructor: "x", toString: "y" }, {}])
       expect(named).toBe("constructor,toString\r\nx,y\r\n,\r\n")
@@ -551,8 +564,11 @@ describe("header view", () => {
   it.effect(
     "refuses, as a schema error, rows whose headings its own decode would refuse or the table cannot hold, never as a defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const refused = (rows: ReadonlyArray<Readonly<Record<string, string>>>) =>
-        Effect.map(Effect.result(S.encodeEffect(codec)(rows)), (result) => Result.mapError(result, () => "refused"))
+      const refused = (rows: ReadonlyArray<R.ReadonlyRecord<string, string>>) =>
+        S.encodeEffect(codec)(rows).pipe(
+          Effect.result,
+          Effect.map((result) => Result.mapError(result, () => "refused"))
+        )
       // On main the empty heading was written, and its own decode refused the text; no keys wrote one empty cell.
       const emptyHeading = yield* refused([{ "": "x" }])
       assertFailure(emptyHeading, "refused")
@@ -570,7 +586,7 @@ describe("bind", () => {
   it.effect(
     "decodes numeric quantities from the header and writes them back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const rows = Csv.bind(S.Array(Row), CsvCodecOptions.default)
+      const rows = Row.pipe(S.Array, Csv.bind(CsvCodecOptions.default))
       const decoded = yield* rows.decode("SKU,Qty\nBRK-040,12\nBLT-0042,3\n")
       expect(decoded).toEqual([Row.make({ SKU: "BRK-040", Qty: 12 }), Row.make({ SKU: "BLT-0042", Qty: 3 })])
       const encoded = yield* rows.encode(decoded)
@@ -581,7 +597,7 @@ describe("bind", () => {
   it.effect(
     "distinguishes repeated headers from invalid quantities",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const rows = Csv.bind(S.Array(Row), CsvCodecOptions.make({ read: fixed }))
+      const rows = Row.pipe(S.Array, Csv.bind(CsvCodecOptions.make({ read: fixed })))
       const badHeader = yield* rows.decode("SKU,SKU\na,1").pipe(Effect.result)
       const badQty = yield* rows.decode("SKU,Qty\na,bad").pipe(Effect.result)
       assertFailure(
@@ -686,16 +702,15 @@ describe("canonical writing", () => {
   it("quotes a singleton empty record and preserves two empty cells", () => {
     const table = CsvTable.make({ records: [[""], ["", ""]] })
     expect(Csv.stringify(table, CsvWriteOptions.make({ terminator: "Lf" }))).toBe('""\n,\n')
-    const writeOptions = S.decodeUnknownOption(CsvWriteOptions)
-    assertNone(writeOptions({ terminator: "CR" }))
-    assertNone(writeOptions({ terminator: "EndOfInput" }))
+    assertNone(CsvWriteOptions.decodeUnknownOption({ terminator: "CR" }))
+    assertNone(CsvWriteOptions.decodeUnknownOption({ terminator: "EndOfInput" }))
   })
 })
 
 describe("the machine's rules", () => {
   it("takes only a separator the reader knows", () => {
     const rules = { quotes: "Lenient", ragged: "Keep", blankLines: "Keep", trim: "None" }
-    const decode = S.decodeUnknownResult(MachineConfig)
+    const decode = MachineConfig.decodeUnknownResult
     // On main any text was a delimiter.
     assertFailure(
       Result.mapError(decode({ ...rules, delimiter: "x" }), () => "refused"),

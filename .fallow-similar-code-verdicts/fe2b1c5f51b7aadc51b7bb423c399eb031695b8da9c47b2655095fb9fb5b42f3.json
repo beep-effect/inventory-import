@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fe2b1c5f51b7aadc51b7bb423c399eb031695b8da9c47b2655095fb9fb5b42f3",
+  "review_key": "similar-code:review:v1:78d40df7f43432134f09fa6258e88febb36d3c806bd6a66d3dd7e1972965e977",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuTrigger (dropdown-menu.tsx) renders `dropdown-menu-trigger` as <DropdownMenuPrimitive.Trigger>; HoverCardTrigger (hover-card.tsx) renders `hover-card-trigger` as <HoverCardPrimitive.Trigger>. The same Trigger wrapper over two different primitives (DropdownMenuPrimitive.Trigger, HoverCardPrimitive.Trigger), kept as shadcn ships them."
+}

@@ -3,6 +3,10 @@ type: Decision
 title: "a web .state.ts has one shape: State, Message, Intent, initial and update, read whole"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/stateFilesCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Raised by Benjamin's question of 2026-11-29 on the consistency of the UI packages. A screen's state machine has three

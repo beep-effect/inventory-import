@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8fa5b49fec9cd51f6c70d95160ef5fee8264d675a135b0f0d1b0e096d48a19a5",
+  "review_key": "similar-code:review:v1:1ba6e997a83bb578545b81db10d17aebc98436f5e5bb0ce788d22ebad168423d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literal in Manchester.ts writes a string as JSON text and any other value as String(value). typedLiteral in Owl.ts writes an OWL functional literal: a boolean or number gets its xsd datatype, and anything not JSON is written as \"null\". Two syntaxes' literals."
+}

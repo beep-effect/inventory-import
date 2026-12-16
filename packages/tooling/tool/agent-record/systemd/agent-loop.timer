@@ -1,0 +1,9 @@
+[Unit]
+Description=Review private agent-loop evidence weekly
+
+[Timer]
+OnCalendar=Sun *-*-* 03:20:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

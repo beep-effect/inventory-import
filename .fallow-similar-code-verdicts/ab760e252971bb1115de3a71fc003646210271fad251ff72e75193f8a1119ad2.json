@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab760e252971bb1115de3a71fc003646210271fad251ff72e75193f8a1119ad2",
+  "review_key": "similar-code:review:v1:ab8847f63c4cbbaf212a86d354f9037499ed783c0de054f9a6daa6b3b375e17f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf returns any non-computed member's owner node and name, while literalCaseCode memberOn returns the member name only when its owner is one of the given identifiers."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5cee585db40f93d981d6dbfb76a35b1a81f597a11ae613537fee8bf152a911d",
+  "review_key": "similar-code:review:v1:461a613771d4f5c7940933541e4784b87ac5e3c1ca596a6178fb99c8c94e0250",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTitle and PopoverArrow are two parts of popover.tsx: PopoverTitle renders <PopoverTitlePart> with \"font-medium\"; PopoverArrow renders <PopoverArrowPart> with \"size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

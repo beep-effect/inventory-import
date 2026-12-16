@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:22b9bc906fa9f45744387c804744efb31806d131a33ed9a48f3f33447d9f48b1",
+  "review_key": "similar-code:review:v1:8d07bd862ef3a8ed629b295525bf52ea39c06102adddc7429ec11269d107e0b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "endOfYear returns December 31 as a LocalDate; localDateToDateTime converts a LocalDate to a DateTime. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

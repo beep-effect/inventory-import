@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1cdc74102314c3d835c5bd91dc8cf41fffedb7cfdae0827a15c9431c351e99e",
+  "review_key": "similar-code:review:v1:037c9071a7cbe76877b44fa3a88f1d1e00c4b7e99230f6f94f0677eadef38fe5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mergeSeqOuterMeta merges outer metadata into a sequence scan's pending metadata unconditionally, while commitSeqOuterIfNewlineSeen moves pending into outer only after a newline and resets the newline flag; the merge goes the opposite way."
+}

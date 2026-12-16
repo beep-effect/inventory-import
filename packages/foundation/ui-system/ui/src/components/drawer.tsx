@@ -1,104 +1,162 @@
+"use client"
+
+import {
+  DrawerBackdrop as DrawerBackdropPart,
+  DrawerClose as DrawerClosePart,
+  DrawerContent as DrawerContentPart,
+  DrawerDescription as DrawerDescriptionPart,
+  DrawerHandle as DrawerHandlePart,
+  Drawer as DrawerPart,
+  DrawerTitle as DrawerTitlePart,
+  DrawerTrigger as DrawerTriggerPart
+} from "@ui-sdk/react/drawer"
 import { cn } from "cn"
-import { Drawer as DrawerPrimitive } from "vaul"
+import { XIcon } from "lucide-react"
 
-function Drawer({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
-  return <DrawerPrimitive.Root data-slot="drawer" {...props} />
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
+
+const DrawerHost = nativeParts.Drawer.bind({ Drawer: DrawerPart })
+
+// ui-sdk's Drawer, which also holds what was the sheet: a panel along one edge of the screen that can be swiped back
+// to that edge. The edge is `side` on the root (ours defaults to the right, where the sheets were; ui-sdk's to the
+// bottom), and the content writes it back as `data-side`, so the edge look keys on the `side-*` variants. The drawer
+// places the content inside a full-screen viewport and owns its `translate` and the backdrop's opacity: the classes
+// here give it a size, a surface and borders only.
+
+function Drawer({ side = "right", ...props }: React.ComponentProps<typeof DrawerPart>) {
+  return <DrawerHost side={side} {...props} />
 }
 
-function DrawerTrigger({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Trigger>) {
-  return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />
-}
+const DrawerTrigger = nativeParts.DrawerTrigger.bind({ DrawerTrigger: DrawerTriggerPart })
 
-function DrawerPortal({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Portal>) {
-  return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />
-}
+const DrawerClose = nativeParts.DrawerClose.bind({ DrawerClose: DrawerClosePart })
 
-function DrawerClose({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Close>) {
-  return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />
-}
+// A colour only: the drawer sets the backdrop's opacity from `--drawer-dim` as the sheet moves.
+const DrawerBackdrop = styledPart(DrawerBackdropPart)(popupParts.DrawerBackdrop)
 
-function DrawerOverlay({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Overlay>) {
+function DrawerContent({
+  className,
+  children,
+  showCloseButton = true,
+  closeLabel = "Close",
+  ...props
+}: Omit<React.ComponentProps<typeof DrawerContentPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+  readonly showCloseButton?: boolean
+  readonly closeLabel?: string
+}) {
   return (
-    <DrawerPrimitive.Overlay
-      data-slot="drawer-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function DrawerContent({ className, children, ...props }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
-  return (
-    <DrawerPortal data-slot="drawer-portal">
-      <DrawerOverlay />
-      <DrawerPrimitive.Content
-        data-slot="drawer-content"
+    <>
+      <DrawerBackdrop />
+      <DrawerContentPart
         className={cn(
-          "group/drawer-content fixed z-50 flex h-auto flex-col bg-background",
-          "data-[vaul-drawer-direction=top]:inset-x-0 data-[vaul-drawer-direction=top]:top-0 data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:max-h-[80vh] data-[vaul-drawer-direction=top]:rounded-b-lg data-[vaul-drawer-direction=top]:border-b",
-          "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[80vh] data-[vaul-drawer-direction=bottom]:rounded-t-lg data-[vaul-drawer-direction=bottom]:border-t",
-          "data-[vaul-drawer-direction=right]:inset-y-0 data-[vaul-drawer-direction=right]:right-0 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=right]:border-l data-[vaul-drawer-direction=right]:sm:max-w-sm",
-          "data-[vaul-drawer-direction=left]:inset-y-0 data-[vaul-drawer-direction=left]:left-0 data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=left]:border-r data-[vaul-drawer-direction=left]:sm:max-w-sm",
+          popupParts.DrawerContent.className,
+          "side-top:max-h-[80vh] side-top:w-full side-top:rounded-b-lg side-top:border-b",
+          "side-bottom:max-h-[80vh] side-bottom:w-full side-bottom:rounded-t-lg side-bottom:border-t",
+          "side-right:h-full side-right:w-3/4 side-right:border-l side-right:sm:max-w-sm",
+          "side-left:h-full side-left:w-3/4 side-left:border-r side-left:sm:max-w-sm",
           className
         )}
         {...props}
       >
-        <div className="mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
+        {/* A grip that shows a bottom sheet can be dragged; `DrawerHandle` is the control for a drawer with snap points. */}
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full bg-muted group-[[data-side=bottom]]/drawer-content:block"
+        />
         {children}
-      </DrawerPrimitive.Content>
-    </DrawerPortal>
+        {showCloseButton && (
+          <DrawerClosePart
+            aria-label={closeLabel}
+            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+          >
+            <XIcon aria-hidden="true" />
+          </DrawerClosePart>
+        )}
+      </DrawerContentPart>
+    </>
   )
 }
 
-function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="drawer-header"
-      className={cn(
-        "flex flex-col gap-0.5 p-4 group-data-[vaul-drawer-direction=bottom]/drawer-content:text-center group-data-[vaul-drawer-direction=top]/drawer-content:text-center md:gap-1.5 md:text-left",
-        className
-      )}
-      {...props}
-    />
-  )
+// Resizes a drawer with `snapPoints`: a press moves to the next one, arrow keys, Home and End choose one.
+function DrawerHandle({
+  className,
+  "aria-label": label = "Resize",
+  ...props
+}: Omit<React.ComponentProps<typeof DrawerHandlePart>, "className"> & { readonly className?: string }) {
+  return <DrawerHandlePart aria-label={label} className={cn(popupParts.DrawerHandle.className, className)} {...props} />
 }
 
-function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="drawer-footer" className={cn("mt-auto flex flex-col gap-2 p-4", className)} {...props} />
-}
+const DrawerHeader = styledPart("div")({ ...popupParts.DrawerHeader, attributes: { "data-slot": "drawer-header" } })
 
-function DrawerTitle({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title>) {
-  return (
-    <DrawerPrimitive.Title
-      data-slot="drawer-title"
-      className={cn("font-semibold text-foreground", className)}
-      {...props}
-    />
-  )
-}
+const DrawerFooter = styledPart("div")({ ...popupParts.DrawerFooter, attributes: { "data-slot": "drawer-footer" } })
 
-function DrawerDescription({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Description>) {
-  return (
-    <DrawerPrimitive.Description
-      data-slot="drawer-description"
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
+const DrawerTitle = styledPart(DrawerTitlePart)(popupParts.DrawerTitle)
+
+const DrawerDescription = styledPart(DrawerDescriptionPart)(popupParts.DrawerDescription)
 
 export {
+  /**
+   * Open a panel along an edge of the screen to inspect details or complete a task; `side` picks the edge.
+   *
+   * @category constructors
+   */
   Drawer,
-  DrawerPortal,
-  DrawerOverlay,
+  /**
+   * Dim the page behind the open drawer; `DrawerContent` already draws one.
+   *
+   * @category constructors
+   */
+  DrawerBackdrop,
+  /**
+   * Open the drawer using its associated control.
+   *
+   * @category constructors
+   */
   DrawerTrigger,
+  /**
+   * Dismiss the drawer and return to the underlying page.
+   *
+   * @category constructors
+   */
   DrawerClose,
+  /**
+   * Place the information and controls for the task inside the drawer.
+   *
+   * @category constructors
+   */
   DrawerContent,
+  /**
+   * Resize a drawer that has snap points by pressing it or with the arrow keys.
+   *
+   * @category constructors
+   */
+  DrawerHandle,
+  /**
+   * Read the drawer heading and introductory text together.
+   *
+   * @category constructors
+   */
   DrawerHeader,
+  /**
+   * Find the actions for finishing or dismissing the drawer beneath its content.
+   *
+   * @category constructors
+   */
   DrawerFooter,
+  /**
+   * Identify the purpose of the drawer from its accessible title.
+   *
+   * @category constructors
+   */
   DrawerTitle,
+  /**
+   * Read the additional instructions announced with the drawer title.
+   *
+   * @category constructors
+   */
   DrawerDescription
 }

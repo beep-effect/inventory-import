@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a407abacdd0efa0c08d2b30952a4abc5df25b6ef994edd5f39a80c2d232c503d",
+  "review_key": "similar-code:review:v1:c2c49aea50e2f826e2f78df1e625d519f78eb63a1581731fcc3d158c78abe76d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "DocModel.schema allLinks gathers every link of a model by calling linksOf per module and api; linksOf gathers one record's links. Caller and helper."
+}

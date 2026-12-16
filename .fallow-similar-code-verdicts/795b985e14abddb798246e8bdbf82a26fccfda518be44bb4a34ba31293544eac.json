@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:795b985e14abddb798246e8bdbf82a26fccfda518be44bb4a34ba31293544eac",
+  "review_key": "similar-code:review:v1:476662aa939bab3d61ff34c9d026f53c07a94f2649327ddb90b315b3015d7241",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectTableState (vendored use-data-grid.ts) selects the grid's row height, sorting, filters, layout and undo/redo; selectLayoutState (vendored data-table.tsx) selects only column order, pinning, sizing and visibility of a data table."
+}

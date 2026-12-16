@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b0d3e4ba61dc070116ef9456b8eb26bde0fb5088527f7771cb7bd314ccd055a",
+  "review_key": "similar-code:review:v1:c4cad48405b26e3322a680c60c9b0d049f7b2d0336e5943277ba67b120579402",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Catalog.rules NoGroupActIsLaterThanTheImportsLast bounds group acts by lastGroup; NoRowAndGroupHoldTheSameChange forbids shared change numbers between a row and a group. Distinct locked invariants."
+}

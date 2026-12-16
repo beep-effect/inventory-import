@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f0e9aea98014327069d3451010ed96ff5c6e8ccba014ff8eb14a5b74e820af3",
+  "review_key": "similar-code:review:v1:77f6bf77ef6d799d297ee03453e8feffeea0ade1b97380e6587400b4c1b14a25",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withoutStaleDecisions judges every saved row with judgeRow and collects what was taken back. Caller and callee."
+}

@@ -1,21 +1,12 @@
 /**
- * A file of screens exports components and nothing else, as the editor's `react(only-export-components)` warning
- * asks. Vite's fast refresh keeps a component's state across an edit only when
- * its file exports nothing but components; a file that also exports an atom, a constant or a helper reloads the page
- * and loses what the person typed. The rule is oxlint's `react/only-export-components`, an error, run over our own
- * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and four of the five packages the
- * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`:
- * `packages/foundation/ui-system/ui`, `packages/review`, `packages/access/web`, `packages/catalog/web`; not
- * `packages/foundation/ui-system/form`), each under `src/` (`screenFolders` in `internal/uiPackages.ts`).
+ * Runs the fast-refresh lint rule on owned screen code and scratchpad experiment source. Exporting a helper,
+ * constant or atom alongside a component can cause Vite to reload the page and discard the state someone was editing.
  *
- * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and
- * `packages/foundation/ui-system/ui/src/hooks/`, whose exports their registry sets (a component beside its `cva`
- * variants, a hook beside its provider), which a later `shadcn add` would put back. They are skipped for this rule
- * alone: the readonly and dual laws still read those folders.
+ * **Details**
  *
- * `ledgers/fast-refresh.json` names the files that break the rule today, each with how many places, which only falls,
- * held against the files there are and against main (`internal/ledger.ts`). The profile is held as written, and a
- * comment that turns the rule off is refused.
+ * The lint profile excludes registry-managed components and hooks whose upstream exports may include helpers.
+ * Other laws retain their own scope. The check also rejects comments that disable this rule and compares the
+ * remaining findings with the package ledger.
  *
  * @packageDocumentation
  */
@@ -27,29 +18,38 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile, readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { silencings } from "./internal/directives.ts"
+import { silencingsIn } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { grewFindingFields, ledgerSaidCase, placeAtCase, silencedCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
+import { fastRefreshLeftOut, isScratchSource, screenFolders } from "./internal/uiPackages.ts"
 
-/** The profile, from the root. */
+/**
+ * The profile, from the root.
+ *
+ * @category constants
+ */
 export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
 
-const isCode = S.is(CodeFile)
-
 const isRead = (file: string): boolean =>
-  isCode(file) &&
-  A.some(screenFolders, (folder) => Str.startsWith(folder)(file)) &&
-  !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file))
+  isScratchSource(file) ||
+  (CodeFile.is(file) &&
+    A.some(screenFolders, (folder) => Str.startsWith(folder)(file)) &&
+    !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file)))
 
 /** The profile as it must be: the one rule, an error, every category of other rules off, no exception. */
 // literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
@@ -67,6 +67,10 @@ const Profile = S.fromJsonString(
       S.annotateKey({ description: "The one rule, an error" })
     )
   }).pipe($I.annotate("FastRefreshProfile", { description: "The fast-refresh ban's profile, as it must be" }))
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** Whether a directive turns the rule off: it names it, under either plugin's spelling, or names none. */
@@ -74,9 +78,13 @@ const silences = (rules: ReadonlyArray<string>) =>
   A.isReadonlyArrayEmpty(rules) || A.some(rules, Str.endsWith("only-export-components"))
 
 /**
+ * Every file of screens exports components only, or a refusal and each place one does not
+ *
+ * **Details**
+ *
  * What `laws fast-refresh` finds.
  *
- * @category schemas
+ * @category models
  */
 export const FastRefreshFinding = S.TaggedUnion({
   Clean: {},
@@ -90,67 +98,148 @@ export const FastRefreshFinding = S.TaggedUnion({
       S.annotateKey({ description: "Why the profile, git's list or oxlint's report could not be read" })
     )
   },
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
-    ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  }
+  At: placeAtCase(),
+  Standing: grewFindingFields("A listed file whose number of places moved"),
+  Ledger: ledgerSaidCase(),
+  Silenced: silencedCase()
 }).pipe(
   $I.annotate("FastRefreshFinding", {
     description: "Every file of screens exports components only, or a refusal and each place one does not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    fastRefreshSentence: schema.match({
+      Clean: () => out(`fast-refresh:check OK  every file of screens exports components only (${read})`),
+      Refused: ({ broken }) =>
+        broken
+          ? err(
+              `fast-refresh:check FAIL  a file of screens exports more than components. Write what each line says (${read}):`
+            )
+          : err(`fast-refresh:check FAIL  its ledger, or what it reads, does not hold (${read}):`),
+      Unreadable: ({ why }) => err(`  ${why}`),
+      At: ({ place }) =>
+        err(
+          `${place}  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
+        ),
+      Standing: ({ file, words }) => err(`${file}  ${words}`),
+      Ledger: ({ said }) => err(said),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns only-export-components off (${directive}): no comment does. Remove it`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `FastRefreshFinding`.
- *
- * @category models
- */
 export type FastRefreshFinding = typeof FastRefreshFinding.Type
 
-/** The encoded value of `FastRefreshFinding`, written out, and each of its cases. */
 export declare namespace FastRefreshFinding {
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<FastRefreshFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `FastRefreshFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `broken`.
+   *
+   * @category models
+   */
   export type Refused = Extract<FastRefreshFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `FastRefreshFinding` in its serialized form, with `broken`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly broken: boolean
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<FastRefreshFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `FastRefreshFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<FastRefreshFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `FastRefreshFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<FastRefreshFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `FastRefreshFinding` in its serialized form, with `file`, `grew`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -158,21 +247,56 @@ export declare namespace FastRefreshFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<FastRefreshFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `FastRefreshFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<FastRefreshFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `FastRefreshFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * The encoded form accepted by the `FastRefreshFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -183,31 +307,7 @@ export declare namespace FastRefreshFinding {
     | Silenced.Encoded
 }
 
-const read = `${A.join(screenFolders, ", ")} are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const fastRefreshSentence: (finding: FastRefreshFinding) => Line = FastRefreshFinding.match({
-  Clean: () => out(`fast-refresh:check OK  every file of screens exports components only (${read})`),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `fast-refresh:check FAIL  a file of screens exports more than components. Write what each line says (${read}):`
-        )
-      : err(`fast-refresh:check FAIL  its ledger, or what it reads, does not hold (${read}):`),
-  Unreadable: ({ why }) => err(`  ${why}`),
-  At: ({ place }) =>
-    err(
-      `${place}  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
-    ),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns only-export-components off (${directive}): no comment does. Remove it`)
-})
+const read = `${A.join(screenFolders, ", ")} and scratchpad experiment source are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
 
 /** Where oxlint finds the rule broken in `files`, or why its report could not be read. */
 const placesIn = Effect.fn("FastRefresh.placesIn")(function* (
@@ -249,7 +349,7 @@ const placesIn = Effect.fn("FastRefresh.placesIn")(function* (
 /**
  * Runs the rule over the screen folders, from the repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Effect.fn.Return<
   ReadonlyArray<FastRefreshFinding>,
@@ -271,7 +371,7 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
       })
     )
   const written = yield* repo.text(repo.join(repo.root, fastRefreshProfile))
-  if (O.isNone(S.decodeOption(Profile, { onExcessProperty: "error" })(written))) {
+  if (O.isNone(Profile.decodeOption(written, { onExcessProperty: "error" }))) {
     return refused([
       FastRefreshFinding.cases.Unreadable.make({
         why: `${fastRefreshProfile} is not the profile this law holds: the one rule, an error, every other category off`
@@ -289,16 +389,11 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
   const files = yield* Effect.filter(A.filter(entries, isRead), (file) => repo.exists(repo.join(repo.root, file)), {
     concurrency: 1
   })
-  const comments = yield* Effect.forEach(
+  const comments = yield* silencingsIn({
     files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-        A.map(silencings({ text, silences }), ({ directive, line }) =>
-          FastRefreshFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-        )
-      ),
-    { concurrency: 16 }
-  )
+    silences,
+    silenced: (at): FastRefreshFinding => FastRefreshFinding.cases.Silenced.make(at)
+  })
   const places = A.isReadonlyArrayEmpty(files)
     ? Result.succeed<ReadonlyArray<{ readonly file: string; readonly line: number }>>([])
     : yield* placesIn(files)
@@ -321,7 +416,7 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
   const against = yield* ledgerAgainst({ path: fastRefreshLedger, now: ledger.success, files })
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<FastRefreshFinding>>>([
     A.map(against, (said) => FastRefreshFinding.cases.Ledger.make({ said })),
-    A.flatten(comments),
+    comments,
     found
   ])
   return A.isReadonlyArrayNonEmpty(problems)

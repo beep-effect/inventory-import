@@ -11,6 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { Formatters } from "@beep/locale/Formatters"
 
@@ -91,7 +92,7 @@ export type Context = {
   /** How many rows have a value in this field at all. */
   readonly filledOf: (field: Field) => number
   /** How each date column's own rows settle "03/04": rows that can only be day first, and only month first. */
-  readonly dateOrder: Readonly<Record<DateField, { readonly dayFirst: number; readonly monthFirst: number }>>
+  readonly dateOrder: R.ReadonlyRecord<DateField, { readonly dayFirst: number; readonly monthFirst: number }>
   /** How many costs write a point for decimals ("12.33"): evidence that a lone comma is a decimal one. */
   readonly pointCosts: number
   /** The stored suggestions for this import: each answers only where no rule does. */
@@ -101,7 +102,7 @@ export type Context = {
 /**
  * Gather the file, choices and item lookups needed to review rows.
  *
- * @category getters
+ * @category constructors
  */
 export const makeContext = (input: {
   readonly formatters: Formatters
@@ -113,21 +114,18 @@ export const makeContext = (input: {
 }): Context & { readonly totals: ReadonlyArray<StagedRow>; readonly unusedColumns: ReadonlyArray<UnusedColumn> } => {
   const mapping = matchColumns(input)
   const columns = ofEachField((field): O.Option<number> =>
-    O.map(
-      O.flatMap(
-        A.findFirst(mapping, (match) => match.field === field),
-        matchedColumn
-      ),
-      (column) => column.index
+    A.findFirst(mapping, (match) => match.field === field).pipe(
+      O.flatMap(matchedColumn),
+      O.map((column) => column.index)
     )
   )
   const totalNumbers = totalRowNumbers({ table: input.table, skuColumn: columns.sku })
   // A field with no column reads as an empty cell, as a cell the row ends before does.
-  const read = (row: StagedRow): Readonly<Record<Field, string>> =>
+  const read = (row: StagedRow): R.ReadonlyRecord<Field, string> =>
     ofEachField((field) =>
-      reviewText(
-        O.flatMap(columns[field], (index) => cellAt(row, index)),
-        field
+      columns[field].pipe(
+        O.flatMap((index) => cellAt(row, index)),
+        reviewText(field)
       )
     )
   const fileRows = A.filter(input.table.rows, (row) => !A.contains(totalNumbers, row.rowNumber))
@@ -150,8 +148,9 @@ export const makeContext = (input: {
     })
   )
   // Counted once per field and text, so evidence for 5,000 rows is not 5,000 passes over the file.
-  const tallies = R.fromEntries(
-    A.map(fields, (field) => [field, A.groupBy(rows, (row) => `v:${row.file[field]}`)] as const)
+  const tallies = R.fromIterableWith(
+    fields,
+    (field) => [field, A.groupBy(rows, (row) => `v:${row.file[field]}`)] as const
   )
   // A text no row has is in no tally: nothing found counts as no rows.
   const countOf: {
@@ -160,9 +159,9 @@ export const makeContext = (input: {
   } = dual(
     2,
     (field: Field, text: string): number =>
-      O.match(
-        O.flatMap(R.get(tallies, field), (tally) => R.get(tally, `v:${text}`)),
-        { onNone: A.empty, onSome: identity }
+      R.get(tallies, field).pipe(
+        O.flatMap((tally) => R.get(tally, `v:${text}`)),
+        O.match({ onNone: A.empty, onSome: identity })
       ).length
   )
   const filledOf = (field: Field): number => rows.length - countOf(field, "")
@@ -194,10 +193,11 @@ export const makeContext = (input: {
     unusedColumns: A.map(
       A.filter(input.table.columns, (column) => !A.contains(used, column.index)),
       (column) =>
-        UnusedColumn.make({
-          ...column,
-          filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length
-        })
+        UnusedColumn.make(
+          Struct.assign(column, {
+            filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length
+          })
+        )
     )
   }
 }

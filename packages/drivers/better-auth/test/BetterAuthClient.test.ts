@@ -5,8 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
+import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -16,6 +15,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { vi } from "vitest"
 
@@ -24,6 +24,7 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { makeBetterAuthClient } from "@beep/better-auth/Client"
 import {
   BetterAuthRefused,
+  ChallengeResponse,
   ClientAnswer,
   Credentials,
   NewAccount,
@@ -42,22 +43,22 @@ const clientWithResponse = (response: Response) => clientWithFetch(vi.fn<typeof 
 
 describe("Better Auth's browser client requests", () => {
   const credentials = Result.getOrThrow(
-    S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "  a-long-password  " })
+    Credentials.decodeResult({ email: "dana@example-works.test", password: "  a-long-password  " })
   )
-  const account = NewAccount.make({ ...credentials, name: "Dana" })
+  const account = NewAccount.make(Struct.assign(credentials, { name: "Dana" }))
 
   it.effect.each([
     {
       operation: "sign-in",
       path: "/sign-in/email",
       send: (client: BetterAuthClient<never>) => client.signIn(credentials),
-      decode: S.decodeEffect(S.fromJsonString(Credentials))
+      decode: Credentials.FromJson.decodeEffect
     },
     {
       operation: "sign-up",
       path: "/sign-up/email",
       send: (client: BetterAuthClient<never>) => client.signUp(account),
-      decode: S.decodeEffect(S.fromJsonString(NewAccount))
+      decode: NewAccount.FromJson.decodeEffect
     }
   ])(
     "sends the $operation password exactly as typed",
@@ -69,9 +70,10 @@ describe("Better Auth's browser client requests", () => {
       const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
       yield* send(clientWithFetch(requestFetch))
       expect(requestFetch).toHaveBeenCalledTimes(1)
-      const call = A.head(requestFetch.mock.calls)
-      assertTrue(O.isSome(call), "The SDK should send the credentials through fetch")
-      const request = new Request(...call.value)
+      const [call] = requestFetch.mock.calls
+      assertDefined(call)
+      const request = new Request(...call)
+      expect(request.headers.has("x-captcha-response")).toBe(false)
       expect(request.method).toBe("POST")
       expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
       const body = yield* Effect.tryPromise({
@@ -82,6 +84,42 @@ describe("Better Auth's browser client requests", () => {
       expect(Redacted.value(sent.password)).toBe("  a-long-password  ")
       expect(Formatter.format(sent)).toContain("<redacted>")
       expect(Formatter.format(sent)).not.toContain("a-long-password")
+    })
+  )
+  const token = Redacted.make("fixture-challenge-response")
+  it.effect.each([
+    { path: "/sign-in/email", send: (client: BetterAuthClient<never>) => client.signIn(credentials) },
+    {
+      path: "/sign-in/username",
+      send: (client: BetterAuthClient<never>) =>
+        client.signInUsername({ username: Redacted.make("dana"), password: credentials.password })
+    },
+    { path: "/sign-up/email", send: (client: BetterAuthClient<never>) => client.signUp(account) },
+    {
+      path: "/email-otp/send-verification-otp",
+      send: (client: BetterAuthClient<never>) => client.requestCode(credentials.email)
+    },
+    {
+      path: "/sign-in/email-otp",
+      send: (client: BetterAuthClient<never>) =>
+        client.redeemCode({ email: credentials.email, code: Redacted.make("123456") })
+    }
+  ])(
+    "sends the challenge in the header of $path",
+    Effect.fnUntraced(function* ({ path, send }): Effect.fn.Return<void, BetterAuthRefused | BetterAuthError> {
+      const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
+      yield* send(clientWithFetch(requestFetch)).pipe(Effect.provideService(ChallengeResponse, O.some(token)))
+      expect(requestFetch).toHaveBeenCalledTimes(1)
+      const [call] = requestFetch.mock.calls
+      assertDefined(call)
+      const request = new Request(...call)
+      expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
+      expect(request.headers.get("x-captcha-response")).toBe(Redacted.value(token))
+      const body = yield* Effect.tryPromise({
+        try: () => request.text(),
+        catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
+      })
+      expect(body).not.toContain(Redacted.value(token))
     })
   )
 })
@@ -166,7 +204,7 @@ describe("Better Auth's browser client refusals", () => {
       const refused = yield* Effect.flip(
         client.signUp(
           Result.getOrThrow(
-            S.decodeResult(NewAccount)({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
+            NewAccount.decodeResult({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
           )
         )
       )
@@ -178,7 +216,7 @@ describe("Better Auth's browser client refusals", () => {
 })
 
 describe("the SDK's message field", () => {
-  const decode = S.decodeUnknownEffect(ClientAnswer)
+  const decode = ClientAnswer.decodeUnknownEffect
 
   it.effect(
     "accepts omission and explicit undefined, and encodes None as omission",
@@ -187,7 +225,7 @@ describe("the SDK's message field", () => {
       const explicit = yield* decode({ error: { status: 429, code: undefined, message: undefined } })
       assertSome(omitted.error, BetterAuthRefused.make({ status: O.some(429), code: O.none(), sentence: O.none() }))
       assertSome(explicit.error, omitted.error.value)
-      const encoded = yield* S.encodeEffect(ClientAnswer)(explicit)
+      const encoded = yield* ClientAnswer.encodeEffect(explicit)
       expect(encoded).toStrictEqual({ error: { status: 429 } })
     })
   )

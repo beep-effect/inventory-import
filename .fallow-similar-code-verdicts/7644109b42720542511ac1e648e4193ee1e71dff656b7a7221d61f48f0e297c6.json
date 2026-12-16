@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7644109b42720542511ac1e648e4193ee1e71dff656b7a7221d61f48f0e297c6",
+  "review_key": "similar-code:review:v1:33d7a3e0596cbefaa53fc96c3a52c331bc5652590ef5eacce5c4a15d24a756ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loopLawsCode calleeRoot returns a string, \"\" when there is no root, and does not walk template tags, while identitySyntax rootOf returns an Option and also walks a tagged template's tag."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:78c0e8e8839dc32f3a914d91967a6518f9a3483f4960d4c1adfd70c6bd058e1d",
+  "review_key": "similar-code:review:v1:45f04c53a6487b56ddafab108edfcd420cb9defd1b0cd69416a3a60d66b05e1a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityQueryOp puts its query in the query string. genericQueryPostOp puts the caller's query in the POST body. One page either way, two different requests."
+}

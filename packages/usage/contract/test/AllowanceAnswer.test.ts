@@ -29,7 +29,6 @@ import {
 
 describe("AllowanceAnswer", () => {
   const codec = new TestSchema.Asserts(AllowanceAnswer)
-  const decode = S.decodeUnknownEffect(AllowanceAnswer)
 
   it("generates only valid values", () => {
     codec.arbitrary().verifyGeneration()
@@ -81,10 +80,12 @@ describe("AllowanceAnswer", () => {
     })
   )
 
-  it.effect("refuses a missing reason on a used-up allowance", () => Effect.flip(decode({ kind: "UsedUp" })))
+  it.effect("refuses a missing reason on a used-up allowance", () =>
+    Effect.flip(AllowanceAnswer.decodeUnknownEffect({ kind: "UsedUp" }))
+  )
 
   it.effect("refuses a whitespace-only reason on a used-up allowance", () =>
-    Effect.flip(decode({ kind: "UsedUp", reason: "   " }))
+    Effect.flip(AllowanceAnswer.decodeUnknownEffect({ kind: "UsedUp", reason: "   " }))
   )
 
   it.effect("decodes a used-up allowance with a 1,000-character reason", () => {
@@ -94,11 +95,11 @@ describe("AllowanceAnswer", () => {
   })
 
   it.effect("refuses a 1,001-character reason on a used-up allowance", () =>
-    Effect.flip(decode({ kind: "UsedUp", reason: Str.repeat(1_001)("x") }))
+    Effect.flip(AllowanceAnswer.decodeUnknownEffect({ kind: "UsedUp", reason: Str.repeat(1_001)("x") }))
   )
 
   it.effect("refuses an unknown allowance answer kind", () =>
-    Effect.flip(decode({ kind: "pending", reason: usedUpSentence }))
+    Effect.flip(AllowanceAnswer.decodeUnknownEffect({ kind: "pending", reason: usedUpSentence }))
   )
 })
 
@@ -116,9 +117,7 @@ it("UsedUp generates only valid values", () => {
 
 describe("ModelCallsUsedUp", () => {
   const codec = new TestSchema.Asserts(ModelCallsUsedUp)
-  const decode = S.decodeUnknownEffect(ModelCallsUsedUp)
-  const encode = S.encodeEffect(ModelCallsUsedUp)
-  const encodeRefusal = encode(ModelCallsUsedUp.make({ reason: usedUpSentence }))
+  const encodeRefusal = ModelCallsUsedUp.encodeEffect(ModelCallsUsedUp.make({ reason: usedUpSentence }))
 
   it("generates only valid values", () => {
     codec.arbitrary().verifyGeneration()
@@ -130,8 +129,8 @@ describe("ModelCallsUsedUp", () => {
     "round-trips a 1,000-character reason",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const reason = Str.repeat(1_000)("x")
-      const wire = yield* encode(ModelCallsUsedUp.make({ reason }))
-      const refusal = yield* decode(wire)
+      const wire = yield* ModelCallsUsedUp.encodeEffect(ModelCallsUsedUp.make({ reason }))
+      const refusal = yield* ModelCallsUsedUp.decodeUnknownEffect(wire)
       expect(refusal.reason).toBe(reason)
     })
   )
@@ -140,7 +139,7 @@ describe("ModelCallsUsedUp", () => {
     { shape: "whitespace-only", reason: "   " },
     { shape: "1,001-character", reason: Str.repeat(1_001)("x") }
   ])("refuses a $shape reason", ({ reason }) =>
-    encodeRefusal.pipe(Effect.flatMap((wire) => Effect.flip(decode({ ...wire, reason }))))
+    encodeRefusal.pipe(Effect.flatMap((wire) => Effect.flip(ModelCallsUsedUp.decodeUnknownEffect({ ...wire, reason }))))
   )
 })
 

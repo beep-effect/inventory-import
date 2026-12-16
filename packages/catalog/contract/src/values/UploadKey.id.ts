@@ -9,16 +9,27 @@ import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
 
-/** The key a browser chooses for one file, so a begin sent twice is one upload. */
+/**
+ * Chosen by the browser for one file: a begin sent again with the same key is the same upload
+ *
+ * **Details**
+ *
+ * The key a browser chooses for one file, so a begin sent twice is one upload.
+ *
+ * @category models
+ */
 export const UploadKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   S.brand("UploadKey"),
   $I.annotate("UploadKey", {
     description: "Chosen by the browser for one file: a begin sent again with the same key is the same upload"
   })
 )
-/** The decoded value of `UploadKey`. */
 export type UploadKey = typeof UploadKey.Type
-/** The encoded value of `UploadKey`, written out. */
 export declare namespace UploadKey {
+  /**
+   * The encoded value of `UploadKey`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

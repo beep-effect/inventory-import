@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9274b300db1aa55829fa327026368b10534e1f78a526ca50dc438e5e64385dc7",
+  "review_key": "similar-code:review:v1:16422e1203ce9ea6d427c7f4112e1c0ba3c0b24d76df7bee982aadffca19143b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsCode pipesIn asks whether a node is an argument a pipe call hands on, past pipe's first argument, over the laws' ESTree nodes; SchemaIdiomHints isPipeCall only asks whether a typed oxc call is a pipe call. Different questions over different syntax trees."
+}

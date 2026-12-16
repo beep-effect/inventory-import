@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:002a199af1fff45884e607fa4a4aa7f839f1e98a4cd330e1042632165eb96247",
+  "review_key": "similar-code:review:v1:05e149efd1709b191c1dc28da9caea261325abb991d35a583ee4e5483c57eb6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getIsEditableTarget in the scratchpad's MenuKeys.rules.ts also yields to a key inside an open cell editor (closest CELL_EDITOR_SELECTOR); getIsEditableTarget in vendored data-table-utils.ts tests only contentEditable and input, textarea, select."
+}

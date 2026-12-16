@@ -1,8 +1,10 @@
 /**
  * Gate 9, the reasoner (report 14 section 6.9; decisions 112, 113 and 121): the pin of the two tools it needs, the
  * runs, and what each run must come to: the thread's five, and one for each hand-written fixture of the party slice
- * with the refusal of decision 34 (PLAN step 13). The machine it runs on is a port, `Machine`, so the checks that come
+ * with the refusal of decision 34. The machine it runs on is a port, `Machine`, so the checks that come
  * before a run are tested with no Java and no jar: `ReasonMachine.service.ts` gives the real one.
+ *
+ * **Details**
  *
  * Do not break: the gate fails, never skips. No Java of the pinned major version, a jar that cannot be fetched and a
  * jar whose bytes do not hash to the pin each stop it before any run, and a run that does not come to what it must
@@ -14,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import type * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -22,6 +25,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -29,6 +33,7 @@ import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -42,6 +47,8 @@ import tenancyFixture from "../../../explorations/erp-ontology/assets/requiremen
 import bareTypeFixture from "../../../explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl?raw"
 import modelCallFixture from "../../../explorations/erp-ontology/assets/requirements/cq/model-call.ttl?raw"
 import suttonPartyFixture from "../../../explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl?raw"
+import catalogFixture from "../fixtures/cq/catalog.fixture.ttl?raw"
+import currencyAsUnit from "../fixtures/reason/currency-is-stock-unit.ttl?raw"
 import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
 import entryIsTenant from "../fixtures/reason/entry-is-tenant.ttl?raw"
 import entryNamesMember from "../fixtures/reason/entry-names-member.ttl?raw"
@@ -52,44 +59,63 @@ import ontology from "../generated/inventory.owl.ttl?raw"
 import lock from "../robot.lock.json" with { type: "json" }
 import { $I } from "./internal/identity.ts"
 
-const decodeUrl = S.decodeUnknownOption(S.URLFromString)
-
 /**
  * An address the fetch asks for as it is written: one that URL parsing reads back unchanged. A `.` or `..` step, or a
  * raw backslash, is rewritten before the request, so the jar fetched would not be the one the pin names. The pin's
- * pattern holds the asset's shape; this holds what the pattern cannot (decision of 2026-12-01, "the repo-cli and
- * ontology gate findings are fixed one PR each").
+ * pattern checks the asset URL’s shape. The parser also checks that normalization leaves its spelling unchanged.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-repo-cli-and-ontology-gate-findings-are-fixed-one-pr-each
  */
 const parsesAsWritten = S.makeFilter(
-  (address: string) => O.exists(decodeUrl(address), (parsed) => parsed.href === address),
+  (address: string) => O.exists(S.decodeOption(S.URLFromString)(address), (parsed) => parsed.href === address),
   { expected: "an address URL parsing reads back as it is written" }
 )
 
 const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
   $I.annotate("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
 )
-const JavaMajor = S.Int.check(S.isGreaterThan(0)).annotate({ description: "A positive Java major version" })
+const JavaMajor = S.Int.check(S.isGreaterThan(0))
+  .annotate({ description: "A positive Java major version" })
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
 const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))).pipe(
   $I.annotate("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
 )
 
-const decodeSemVer = S.decodeUnknownOption(S.SemVerFromString)
-
 /**
  * A release as its tag is written: `v` and a semantic version in its one spelling, with no leading zero. The same text
  * names the jar's cache folder and is printed in the report, so `v01.9.11` would look for the jar of `v1.9.11` in
- * another folder and print a release that is not the tag (decision of 2026-12-01, "canonical pins only").
+ * another folder and print a release different from the tag.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-repo-cli-and-ontology-gate-findings-are-fixed-one-pr-each
  */
 const Release = S.String.check(
   S.isPattern(/^v\d+\.\d+\.\d+$/),
-  S.makeFilter((tag: string) => O.isSome(decodeSemVer(Str.slice(1)(tag))), {
+  S.makeFilter((tag: string) => O.isSome(S.decodeOption(S.SemVerFromString)(Str.slice(1)(tag))), {
     expected: "v and a semantic version with no leading zero, as v1.9.11"
   })
 ).pipe($I.annotate("Release", { description: "A ROBOT release as its tag is written" }))
 
 /**
- * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
- * jar, and Java by its major version. `robot.lock.json` is its one copy.
+ * The pin of the reasoner's two tools
+ *
+ * **Details**
+ *
+ * The lock file identifies the ROBOT jar by its download address, byte count and SHA-256 digest. It identifies Java
+ * by major version so patch releases can differ across machines.
+ *
+ * decision: 2026-11-23-reasoner-uses-the-verified-robot-jar
+ *
+ * decision: 2026-11-23-reasoner-pins-the-java-major
+ *
+ * @category models
  */
 export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I.id("RobotLock"))(
   {
@@ -116,9 +142,16 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
     javaMajor: JavaMajor.pipe(S.annotateKey({ description: "The major version of the Java that runs the jar" }))
   },
   { description: "The pin of the reasoner's two tools" }
-) {}
-/** `RobotLock` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 export declare namespace RobotLock {
+  /**
+   * `RobotLock` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     // literal-case: the tool name identified in the reasoner's pin file
     readonly tool: "ROBOT"
@@ -134,14 +167,34 @@ export declare namespace RobotLock {
 /**
  * The pin as `robot.lock.json` holds it, decoded. It fails when the file is not a pin.
  *
- * @example robotPin // RobotLock { release: "v1.9.11", javaMajor: 17, … }
+ * **Example** (Reading the reasoner release and Java version from the pin)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { robotPin } from "./Reason.service.ts"
+ *
+ * const pin = await Effect.runPromise(robotPin)
+ * pin.release // => "v1.9.11"
+ * pin.javaMajor // => 17
+ * ```
+ *
+ * @category programs
  */
-export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
+export const robotPin = RobotLock.decodeUnknownEffect(lock)
 
 /**
  * The major version a Java's version text names: `17.0.2` is 17, and the old form `1.8.0_292` is 8.
  *
- * @example majorOf("17.0.21.1") // O.some(17)
+ * **Example** (Reading the major version from a Java version)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { majorOf } from "./Reason.service.ts"
+ *
+ * majorOf("17.0.21.1") // => O.some(17)
+ * ```
+ *
+ * @category converting
  */
 export const majorOf = (version: string): O.Option<number> =>
   pipe(
@@ -149,10 +202,18 @@ export const majorOf = (version: string): O.Option<number> =>
     O.orElse(Str.match(/^1\.(\d+)/)(version), () => Str.match(/^(\d+)/)(version)),
     O.flatMap(A.get(1)),
     O.map(Number),
-    O.filter(S.is(JavaMajor))
+    O.filter(JavaMajor.is)
   )
 
-/** The version a Java probe reports and the major it names, when readable. */
+/**
+ * The version text and its parsed Java major
+ *
+ * **Details**
+ *
+ * The version a Java probe reports and the major it names, when readable.
+ *
+ * @category models
+ */
 export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The original version text" })),
@@ -160,8 +221,12 @@ export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique 
   }).pipe($I.annotate("JavaVersion", { description: "The version text and its parsed Java major" }))
 ) {}
 
-/** `JavaVersion` before the version text codec is applied. */
 export declare namespace JavaVersion {
+  /**
+   * `JavaVersion` before the version text codec is applied.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly major: O.Option<number>
@@ -179,26 +244,57 @@ const JavaVersionFromString = S.String.pipe(
 )
 
 /**
+ * The version text java -version names, if it names one
+ *
+ * **Details**
+ *
  * What `java -version` prints to its error stream, read for the version text it names: none when it names none. A
  * version is not written back as the lines Java printed.
  *
- * @example S.decodeEffect(JavaVersionFromProbe)('openjdk version "17.0.2" 2022-01-18') // Some("17.0.2")
+ * **Example** (Extracting the Java version from its probe output)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as O from "effect/Option"
+ * import { JavaVersionFromProbe } from "./Reason.service.ts"
+ *
+ * const decode = S.decodeEffect(JavaVersionFromProbe)
+ * await Effect.runPromise(decode('openjdk version "17.0.2" 2022-01-18')) // => O.some("17.0.2")
+ * await Effect.runPromise(decode("Java unavailable")) // => O.none()
+ * ```
+ *
+ * @category models
  */
 export const JavaVersionFromProbe = S.String.pipe(
   S.decodeTo(S.Option(S.String), {
     decode: SchemaGetter.transform((stderr: string) => O.flatMap(Str.match(/version "([^"]+)"/)(stderr), A.get(1))),
     encode: SchemaGetter.forbidden(() => "a version is not written back as the lines java printed")
   }),
-  $I.annotate("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" })
+  $I.annotate("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
-/** Runtime type of {@link JavaVersionFromProbe}. */
 export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
-/** `JavaVersionFromProbe` on the wire. */
 export declare namespace JavaVersionFromProbe {
+  /**
+   * `JavaVersionFromProbe` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** One place the machine may keep a Java, and the version found there: none when no Java answers there. */
+/**
+ * One place a Java may be, and the version found there
+ *
+ * **Details**
+ *
+ * One place the machine may keep a Java, and the version found there: none when no Java answers there.
+ *
+ * @category models
+ */
 export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symbol }>()(
   S.Struct({
     where: S.String.pipe(S.annotateKey({ description: "The path of the java looked at" })),
@@ -206,24 +302,44 @@ export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symb
       S.annotateKey({ description: "The version it says it is; none when nothing answers there" })
     )
   }).pipe($I.annotate("JavaFound", { description: "One place a Java may be, and the version found there" }))
-) {}
-/** `JavaFound` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace JavaFound {
+  /**
+   * `JavaFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly where: string
     readonly version: O.Option<string>
   }
 }
 
-/** The jar as the machine holds it: the sha256 and the size of its bytes. */
+/**
+ * The jar as the machine holds it
+ *
+ * **Details**
+ *
+ * The jar as the machine holds it: the sha256 and the size of its bytes.
+ *
+ * @category models
+ */
 export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol }>()(
   S.Struct({
     sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
     bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "How many bytes are there" }))
   }).pipe($I.annotate("JarFound", { description: "The jar as the machine holds it" }))
-) {}
-/** `JarFound` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace JarFound {
+  /**
+   * `JarFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sha256: string
     readonly bytes: number
@@ -248,7 +364,15 @@ class RobotStopped extends S.Opaque<RobotStopped, { readonly brand: unique symbo
   }).pipe($I.annotate("RobotStopped", { description: "A command of ROBOT that did not reach an exit" }))
 ) {}
 
-/** What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code. */
+/**
+ * What one command of ROBOT came to: an exit, or a stop
+ *
+ * **Details**
+ *
+ * What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code.
+ *
+ * @category models
+ */
 export const RobotResult = S.Union([
   RobotExited.annotateKey({ description: "ROBOT ran to its exit" }).pipe(S.Opaque<RobotExited>()),
   RobotStopped.annotateKey({ description: "ROBOT did not reach an exit" }).pipe(S.Opaque<RobotStopped>())
@@ -256,16 +380,23 @@ export const RobotResult = S.Union([
   S.toTaggedUnion("_tag"),
   $I.annotate("RobotResult", { description: "What one command of ROBOT came to: an exit, or a stop" })
 )
-/** Runtime type of {@link RobotResult}. */
 export type RobotResult = typeof RobotResult.Type
-/** `RobotResult` on the wire. */
 export declare namespace RobotResult {
+  /**
+   * `RobotResult` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Exited"; readonly code: number; readonly output: string }
     | { readonly _tag: "Stopped"; readonly output: string }
 }
 
 /**
+ * No Java of the pinned major version is installed.
+ *
+ * **Details**
+ *
  * No Java of the pinned major version is on the machine. `found` is each place looked at with what answered there.
  *
  * @category errors
@@ -281,9 +412,16 @@ export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand
     )
   },
   { description: "No Java of the pinned major version is installed." }
-) {}
-/** `JavaNotPinned` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly is = S.is(this)
+}
 export declare namespace JavaNotPinned {
+  /**
+   * `JavaNotPinned` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "JavaNotPinned"
     readonly major: number
@@ -292,6 +430,10 @@ export declare namespace JavaNotPinned {
 }
 
 /**
+ * A gate failed and has said why.
+ *
+ * **Details**
+ *
  * The gate failed, or stopped, and its lines are already printed: the `reason` command fails with it, and the CLI
  * prints nothing more and exits with 1.
  *
@@ -301,9 +443,15 @@ export class GateFailed extends S.TaggedError<GateFailed, { readonly brand: uniq
   "GateFailed",
   { gate: S.String.pipe(S.annotateKey({ description: "The gate that failed, as its command is named" })) },
   { description: "A gate failed and has said why." }
-) {}
-/** `GateFailed` on the wire. */
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace GateFailed {
+  /**
+   * `GateFailed` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "GateFailed"
     readonly gate: string
@@ -311,6 +459,10 @@ export declare namespace GateFailed {
 }
 
 /**
+ * The reasoner's jar could not be fetched.
+ *
+ * **Details**
+ *
  * The jar is not on the machine and could not be fetched from the pinned address.
  *
  * @category errors
@@ -324,9 +476,19 @@ export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand
     reason: S.String.pipe(S.annotateKey({ description: "What the fetch came to" }))
   },
   { description: "The reasoner's jar could not be fetched." }
-) {}
-/** `JarNotFetched` on the wire. */
+) {
+  /** Format the cause of a failed transfer or cache write for the jar URL. */
+  static readonly mapError = (url: string) =>
+    Effect.mapError((cause: unknown) => JarNotFetched.make({ url, reason: Formatter.format(cause) }))
+
+  static readonly is = S.is(this)
+}
 export declare namespace JarNotFetched {
+  /**
+   * `JarNotFetched` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "JarNotFetched"
     readonly url: string
@@ -335,6 +497,10 @@ export declare namespace JarNotFetched {
 }
 
 /**
+ * The reasoner's jar is not the approved file.
+ *
+ * **Details**
+ *
  * The jar on the machine is not the one approved: its bytes do not hash to the pin.
  *
  * @category errors
@@ -347,9 +513,17 @@ export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: 
     bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "The size of the jar on the machine" }))
   },
   { description: "The reasoner's jar is not the approved file." }
-) {}
-/** `JarNotPinned` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 export declare namespace JarNotPinned {
+  /**
+   * `JarNotPinned` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "JarNotPinned"
     readonly expected: string
@@ -359,6 +533,10 @@ export declare namespace JarNotPinned {
 }
 
 /**
+ * A run of the reasoner did not come to what it must.
+ *
+ * **Details**
+ *
  * A run did not come to what it must. `output` is what ROBOT printed.
  *
  * @category errors
@@ -371,9 +549,15 @@ export class RunRefused extends S.TaggedError<RunRefused, { readonly brand: uniq
     output: S.String.pipe(S.annotateKey({ description: "What ROBOT printed" }))
   },
   { description: "A run of the reasoner did not come to what it must." }
-) {}
-/** `RunRefused` on the wire. */
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace RunRefused {
+  /**
+   * `RunRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RunRefused"
     readonly run: string
@@ -383,6 +567,10 @@ export declare namespace RunRefused {
 }
 
 /**
+ * No cache folder is set for the reasoner's jar.
+ *
+ * **Details**
+ *
  * Neither `XDG_CACHE_HOME` nor `HOME` is set, so the machine has no folder to keep the jar in. `cause` is the
  * setting's own refusal.
  *
@@ -396,27 +584,49 @@ export class CacheFolderUnset extends S.TaggedError<CacheFolderUnset, { readonly
   {
     description: "No cache folder is set for the reasoner's jar."
   }
-) {}
-/** `CacheFolderUnset` on the wire. */
+) {
+  /** Keep the configuration failure as the cause of the missing cache folder. */
+  static readonly mapError = Effect.mapError((cause: Config.ConfigError) => CacheFolderUnset.make({ cause }))
+}
 export declare namespace CacheFolderUnset {
+  /**
+   * `CacheFolderUnset` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CacheFolderUnset"
     readonly cause: S.Json
   }
 }
 
-/** The step of a run that writes a file before ROBOT is started. */
+/**
+ * A step of a run that writes to the temporary folder
+ *
+ * **Details**
+ *
+ * The step of a run that writes a file before ROBOT is started.
+ *
+ * @category models
+ */
 export const WorkStep = LiteralKit(["MakeWorkFolder", "WriteDocument"]).pipe(
   $I.annotate("WorkStep", { description: "A step of a run that writes to the temporary folder" })
 )
-/** Runtime type of {@link WorkStep}. */
 export type WorkStep = typeof WorkStep.Type
-/** `WorkStep` on the wire. */
 export declare namespace WorkStep {
+  /**
+   * `WorkStep` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "MakeWorkFolder" | "WriteDocument"
 }
 
 /**
+ * A run's work folder or document could not be written.
+ *
+ * **Details**
+ *
  * A run's temporary folder, or the document in it, could not be written, so ROBOT was not started. `cause` is the
  * file system's own failure.
  *
@@ -433,9 +643,17 @@ export class WorkFileNotWritten extends S.TaggedError<WorkFileNotWritten, { read
   {
     description: "A run's work folder or document could not be written."
   }
-) {}
-/** `WorkFileNotWritten` on the wire. */
+) {
+  /** Describe a failed write with its step and the original platform error. */
+  static readonly mapError = (step: WorkStep) =>
+    Effect.mapError((cause: PlatformError.PlatformError) => WorkFileNotWritten.make({ step, cause }))
+}
 export declare namespace WorkFileNotWritten {
+  /**
+   * `WorkFileNotWritten` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "WorkFileNotWritten"
     readonly step: WorkStep.Encoded
@@ -443,18 +661,33 @@ export declare namespace WorkFileNotWritten {
   }
 }
 
-/** A read of the machine's own files that gate 9 makes before ROBOT runs. */
+/**
+ * A read of the machine's files the gate makes
+ *
+ * **Details**
+ *
+ * A read of the machine's own files that gate 9 makes before ROBOT runs.
+ *
+ * @category models
+ */
 export const MachineRead = LiteralKit(["ReadJar", "ListJavaInstallations", "ReadProfileReport"]).pipe(
   $I.annotate("MachineRead", { description: "A read of the machine's files the gate makes" })
 )
-/** Runtime type of {@link MachineRead}. */
 export type MachineRead = typeof MachineRead.Type
-/** `MachineRead` on the wire. */
 export declare namespace MachineRead {
+  /**
+   * `MachineRead` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "ReadJar" | "ListJavaInstallations" | "ReadProfileReport"
 }
 
 /**
+ * A file or folder of the machine is there and could not be read.
+ *
+ * **Details**
+ *
  * A file or folder of the machine is there and could not be read: a permission or an I/O error, never its absence,
  * which is a miss (the jar is fetched, the folder holds no Java). `cause` is the file system's own failure.
  *
@@ -471,9 +704,17 @@ export class MachineNotRead extends S.TaggedError<MachineNotRead, { readonly bra
   {
     description: "A file or folder of the machine is there and could not be read."
   }
-) {}
-/** `MachineNotRead` on the wire. */
+) {
+  /** Describe a failed machine read with its step and the original platform error. */
+  static readonly mapError = (step: MachineRead) =>
+    Effect.mapError((cause: PlatformError.PlatformError) => MachineNotRead.make({ step, cause }))
+}
 export declare namespace MachineNotRead {
+  /**
+   * `MachineNotRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MachineNotRead"
     readonly step: MachineRead.Encoded
@@ -481,20 +722,39 @@ export declare namespace MachineNotRead {
   }
 }
 
-/** The two commands gate 9 runs in order. */
+/**
+ * The profile validation or reasoning command
+ *
+ * **Details**
+ *
+ * The two commands gate 9 runs in order.
+ *
+ * @category models
+ */
 // literal-case: ROBOT subcommands passed as command-line arguments
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annotate("RobotCommand", { description: "The profile validation or reasoning command" })
 )
-/** Runtime type of {@link RobotCommand}. */
 export type RobotCommand = typeof RobotCommand.Type
-/** `RobotCommand` on the wire. */
 export declare namespace RobotCommand {
+  /**
+   * The ROBOT subcommand passed to the reasoner process.
+   *
+   * @category models
+   */
   // literal-case: ROBOT subcommands passed as command-line arguments
   export type Encoded = "validate-profile" | "reason"
 }
 
-/** One command to run with the chosen Java and the joined Turtle document. */
+/**
+ * A request to run one ROBOT command
+ *
+ * **Details**
+ *
+ * One command to run with the chosen Java and the joined Turtle document.
+ *
+ * @category models
+ */
 export class RobotRequest extends S.Opaque<RobotRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     java: S.String.pipe(S.annotateKey({ description: "The Java executable" })),
@@ -502,8 +762,12 @@ export class RobotRequest extends S.Opaque<RobotRequest, { readonly brand: uniqu
     document: S.String.pipe(S.annotateKey({ description: "The joined Turtle document" }))
   }).pipe($I.annotate("RobotRequest", { description: "A request to run one ROBOT command" }))
 ) {}
-/** `RobotRequest` on the wire. */
 export declare namespace RobotRequest {
+  /**
+   * `RobotRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly java: string
     readonly command: RobotCommand.Encoded
@@ -536,32 +800,60 @@ export interface MachineShape {
  */
 export class Machine extends Context.Service<Machine, MachineShape>()($I.id("Machine")) {}
 
-/** What a reasoner run must come to. */
+/**
+ * What the reasoner must find: consistent, or inconsistent
+ *
+ * **Details**
+ *
+ * What a reasoner run must come to.
+ *
+ * @category models
+ */
 export const Verdict = LiteralKit(["Consistent", "Inconsistent"]).pipe(
   $I.annotate("Verdict", { description: "What the reasoner must find: consistent, or inconsistent" })
 )
-/** Runtime type of {@link Verdict}. */
 export type Verdict = typeof Verdict.Type
-/** `Verdict` on the wire. */
 export declare namespace Verdict {
+  /**
+   * `Verdict` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Consistent" | "Inconsistent"
 }
 
-/** What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason. */
+/**
+ * What one run of the reasoner came to
+ *
+ * **Details**
+ *
+ * What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason.
+ *
+ * @category models
+ */
 export const ReasonOutcome = LiteralKit(["Consistent", "Inconsistent", "Stopped"]).pipe(
   $I.annotate("ReasonOutcome", { description: "What one run of the reasoner came to" })
 )
-/** Runtime type of {@link ReasonOutcome}. */
 export type ReasonOutcome = typeof ReasonOutcome.Type
-/** `ReasonOutcome` on the wire. */
 export declare namespace ReasonOutcome {
+  /**
+   * `ReasonOutcome` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Consistent" | "Inconsistent" | "Stopped"
 }
 
 /**
+ * A reasoner's result read as its outcome
+ *
+ * **Details**
+ *
  * A reasoner's result read as its outcome: an exit of 0 is consistent; another exit is an inconsistency when ROBOT
  * says so, and a stop for another reason when it does not. A run that never reached an exit is a stop, whatever it
  * printed: only the reasoner's own exit can establish an inconsistency. The outcome is not written back as a result.
+ *
+ * @category models
  */
 export const ReasonOutcomeFromResult = RobotResult.pipe(
   S.decodeTo(ReasonOutcome, {
@@ -578,16 +870,30 @@ export const ReasonOutcomeFromResult = RobotResult.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an outcome is not written back as the reasoner's output")
   }),
-  $I.annotate("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" })
+  $I.annotate("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
-/** Runtime type of {@link ReasonOutcomeFromResult}. */
 export type ReasonOutcomeFromResult = typeof ReasonOutcomeFromResult.Type
-/** `ReasonOutcomeFromResult` on the wire. */
 export declare namespace ReasonOutcomeFromResult {
+  /**
+   * `ReasonOutcomeFromResult` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = RobotResult.Encoded
 }
 
-/** One run: the files it joins, what the reasoner must find, and the forbidden conclusion it stands for. */
+/**
+ * One run of the reasoner and what it must come to
+ *
+ * **Details**
+ *
+ * One run: the files it joins, what the reasoner must find, and the forbidden conclusion it stands for.
+ *
+ * @category models
+ */
 export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "What the run is called in the gate's output" })),
@@ -610,12 +916,27 @@ export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
    * (tried on v1.9.11). In one document the ontology's declarations come first. A later file's `@base` and prefixes
    * are read from where they stand, so the document states the triples the files state apart, which a test holds.
    *
-   * @example Run.documentOf(runs[0]) // the generated ontology, then the thread's graph
+   * **Example** (Joining the declarations before the fixture statements)
+   *
+   * ```ts
+   * import { Run } from "./Reason.service.ts"
+   *
+   * const declaration = "<urn:parent> a <http://www.w3.org/2002/07/owl#ObjectProperty> ."
+   * const fixture = "<urn:child> <urn:parent> <urn:adult> ."
+   * const run = Run.make({ name: "family", ban: "consistent fixture", files: [declaration, fixture], must: "Consistent" })
+   * Run.documentOf(run) // => `${declaration}\n${fixture}`
+   * ```
    */
   static readonly documentOf = (run: Run): string => A.join(run.files, "\n")
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
-/** `Run` on the wire. */
 export declare namespace Run {
+  /**
+   * `Run` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly ban: string
@@ -630,15 +951,19 @@ const thread = [ontology, graph] as const
  * Where the party slice's fixtures live (decision 148), from the repository's root: a run of one of them is named by
  * its path, so the name leads to the file. The package's own `fixtures/cq/` holds the thread's, which is not one of
  * them.
+ *
+ * @category constants
  */
 export const packetFolder = "explorations/erp-ontology/assets/requirements/cq/"
 
 /**
  * The runs. First the thread's five (the goal's forbidden conclusions 1 and 2): two that must be consistent and three
  * that must not, each the generated ontology and the thread's graph, the three refusals and one near miss with one
- * file more. Then the party slice's eleven (PLAN step 13): each hand-written fixture with the generated ontology and
+ * file more. Then the eleven party checks: each hand-written fixture with the generated ontology and
  * nothing else, the closure decision 28 names, CQ-P05's beside CQ-P04's as its question reads it; and decision 34's
- * refusal, a tenant's record also typed an organization, beside CQ-P01's fixture, whose own run is its near miss.
+ * refusal, a tenant's record also typed an organization, beside CQ-P01's fixture, whose own run is its near miss. The last two runs check the catalog fixture and reject USD as a stock unit.
+ *
+ * @category constants
  */
 export const runs: ReadonlyArray<Run> = [
   Run.make({
@@ -736,6 +1061,18 @@ export const runs: ReadonlyArray<Run> = [
     ban: "decision 34, refused: a tenant's record of an organization is that organization",
     files: [ontology, tradingFixture, recordIsOrganization],
     must: "Inconsistent"
+  }),
+  Run.make({
+    name: "fixtures/cq/catalog.fixture.ttl",
+    ban: "Slice 2 catalog, stock and value fixture",
+    files: [ontology, catalogFixture],
+    must: "Consistent"
+  }),
+  Run.make({
+    name: "fixtures/reason/currency-is-stock-unit.ttl",
+    ban: "Decision 62 forbids using USD as a stock unit",
+    files: [ontology, catalogFixture, currencyAsUnit],
+    must: "Inconsistent"
   })
 ]
 
@@ -747,9 +1084,9 @@ const pinnedJava = Effect.fnUntraced(function* (
   const machine = yield* Machine
   const found = yield* machine.javas
   const pinned = A.findFirst(found, (java) =>
-    O.map(
-      O.filter(java.version, (version) => O.contains(version.major, pin.javaMajor)),
-      (version) => ({ where: java.where, version: version.text })
+    java.version.pipe(
+      O.filter((version) => O.contains(version.major, pin.javaMajor)),
+      O.map((version) => ({ where: java.where, version: version.text }))
     )
   )
   if (O.isNone(pinned)) {
@@ -810,7 +1147,7 @@ const reasonOne: {
       })
     }
     const reasoned = yield* machine.robot(RobotRequest.make({ java, command: "reason", document }))
-    const outcome = yield* S.decodeEffect(ReasonOutcomeFromResult)(reasoned).pipe(
+    const outcome = yield* ReasonOutcomeFromResult.decodeEffect(reasoned).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(Invariant.make({ message: "a reasoner's result did not read as one of its three outcomes" }))
       )
@@ -837,7 +1174,11 @@ const reasonOne: {
   })
 )
 
-/** What gate 9 refuses with: its own refusals, the machine's, and the pin's decoding error. */
+/**
+ * What gate 9 refuses with: its own refusals, the machine's, and the pin's decoding error.
+ *
+ * @category models
+ */
 export type ReasonRefusal =
   | S.SchemaError
   | CacheFolderUnset
@@ -853,10 +1194,13 @@ export type ReasonRefusal =
  * the tools, naming the version the Java that ran said it is, and one for each run, each naming the forbidden
  * conclusion or the fixture it stands for.
  *
+ * **Details**
+ *
  * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `MachineNotRead`, `RunRefused` or
  * `WorkFileNotWritten`, and with the pin's own decoding error when `robot.lock.json` is not a pin.
+ * With Java 17 and the pinned jar, a successful gate returns seventeen report lines.
  *
- * @example reason() // seventeen lines when the machine has Java 17 and the approved jar
+ * @category programs
  */
 export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
@@ -877,12 +1221,12 @@ const machineReadWords = {
   ReadJar: "read the jar",
   ListJavaInstallations: "list the Java installations",
   ReadProfileReport: "read the profile report"
-} satisfies Readonly<Record<MachineRead, string>>
+} satisfies R.ReadonlyRecord<MachineRead, string>
 
 const workStepWords = {
   MakeWorkFolder: "make the work folder",
   WriteDocument: "write the document"
-} satisfies Readonly<Record<WorkStep, string>>
+} satisfies R.ReadonlyRecord<WorkStep, string>
 
 const causeSentence = (cause: unknown): string => {
   const file =
@@ -895,7 +1239,19 @@ const causeSentence = (cause: unknown): string => {
 /**
  * A refusal of gate 9 as a sentence for whoever ran it: what was looked for, what was found, and what to do.
  *
- * @example refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })) // "Java 17 is not installed: …"
+ * **Example** (Explaining a missing Java runtime)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { JavaNotPinned } from "./Reason.service.ts"
+ * import { refusalSentence } from "./Reason.service.ts"
+ *
+ * const refusal = JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })
+ * const message = refusalSentence(refusal)
+ * Str.includes("Install Java 17")(message) // => true
+ * ```
+ *
+ * @category formatting
  */
 export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   JavaNotPinned: (refusal) =>

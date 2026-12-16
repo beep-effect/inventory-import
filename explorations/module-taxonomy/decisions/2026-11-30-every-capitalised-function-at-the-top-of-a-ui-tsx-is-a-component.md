@@ -3,6 +3,9 @@ type: Decision
 title: "every capitalised function at the top of a UI .tsx is a component"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/componentNamesCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiComponentsCode.ts
 ---
 
 [A capitalised function drawn as JSX is a component](2026-11-30-a-capitalised-function-drawn-as-jsx-is-a-component.md)

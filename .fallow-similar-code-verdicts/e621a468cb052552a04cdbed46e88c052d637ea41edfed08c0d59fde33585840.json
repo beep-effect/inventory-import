@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e621a468cb052552a04cdbed46e88c052d637ea41edfed08c0d59fde33585840",
+  "review_key": "similar-code:review:v1:db96d6d6cc520d66f398ed5c9c3561e0eaf6048ffa696b34313bb2504d1053c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

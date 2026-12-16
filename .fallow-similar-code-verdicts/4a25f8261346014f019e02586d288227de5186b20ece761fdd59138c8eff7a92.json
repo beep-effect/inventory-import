@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a25f8261346014f019e02586d288227de5186b20ece761fdd59138c8eff7a92",
+  "review_key": "similar-code:review:v1:fa945020b12ca3e3e754d3598c3438cd81912346c479b06c8595abae55daa825",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "environmentsOfVariables lists GitHub variables with their values; environmentsOfSecrets lists secrets without values. Different resources."
+}

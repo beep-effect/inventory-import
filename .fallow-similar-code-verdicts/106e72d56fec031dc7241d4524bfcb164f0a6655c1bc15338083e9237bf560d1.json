@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:106e72d56fec031dc7241d4524bfcb164f0a6655c1bc15338083e9237bf560d1",
+  "review_key": "similar-code:review:v1:9579820ddcf58860d11c868924e4d4eac8e030795eb77883df1f36eeb1aee906",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuSubContent and MenuContent are two parts of menu.tsx: MenuSubContent renders <MenuSubContentPart> with \"shadow-lg\"; MenuContent renders <MenuContentPart> with \"max-h-(--available-height) shadow-md\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

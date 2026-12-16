@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1da40017a82781ca99d5e2767d7817ff60df50ff3c689db14715a8b08e4b973",
+  "review_key": "similar-code:review:v1:66d4bdb7b594d202510804fdf66e16ef55717715e11fa0c5a86b9dc96b1379cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GroupItem (packages/foundation/ui-system/data-table/src/DataTableGroupMenu.component.tsx) and DataTableSortItem (packages/foundation/ui-system/data-table/src/DataTableSortMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a79cddd805ff95680ffa8bfe180898f38cd5c12265efc1db90f3e4680dea610",
+  "review_key": "similar-code:review:v1:680fbe3a91d40c31aaca4c6c70aae38984ecdb6d10668f0aea2c5484f9236652",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Format-specific dependency specifier map cleaners for Yarn Berry versus pnpm lockfile entries."
+}

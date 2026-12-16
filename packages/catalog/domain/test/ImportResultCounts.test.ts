@@ -27,6 +27,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 
 import * as Domain from "@alchemy.run/domain"
 import type { QueryError } from "@alchemy.run/domain/Api"
@@ -186,19 +187,15 @@ type ReadError = QueryError<typeof ImportResultCounts> | QueryError<typeof Impor
 const everyRow = Effect.fnUntraced(function* (
   client: Client
 ): Effect.fn.Return<ReadonlyArray<RowOutcome>, QueryError<typeof ImportOutcomes>> {
-  const rows: Array<RowOutcome> = []
-  let cursor: O.Option<string> = O.none()
-  let more = true
-  while (more) {
-    const page: Domain.Query.Page<RowOutcome> = yield* client.ImportOutcomes(
-      { importId },
-      O.match(cursor, { onNone: () => ({ take: 1 }), onSome: (after) => ({ after, take: 1 }) })
+  return yield* Stream.paginate(O.none<string>(), (cursor) =>
+    Effect.map(
+      client.ImportOutcomes(
+        { importId },
+        O.match(cursor, { onNone: () => ({ take: 1 }), onSome: (after) => ({ after, take: 1 }) })
+      ),
+      (page) => [page.entries, O.map(O.fromNullOr(page.cursor), O.some)] as const
     )
-    rows.push(...page.entries)
-    cursor = O.fromNullOr(page.cursor)
-    more = O.isSome(cursor)
-  }
-  return rows
+  ).pipe(Stream.runCollect)
 })
 
 /** Lets the real clock pass `millis`: the library's wait polls on it, not on the test's. */
@@ -206,7 +203,7 @@ const realPause = (millis: number): Effect.Effect<void> => Clock.Clock.defaultVa
 
 /** What a refusal says, as plain data a test compares. */
 const told = (refusal: unknown): unknown =>
-  S.is(ImportNotFound)(refusal)
+  ImportNotFound.is(refusal)
     ? { refused: refusal._tag, reason: refusal.reason }
     : S.is(ConsistencyTimeout)(refusal)
       ? { refused: refusal._tag }
@@ -359,7 +356,7 @@ describe("ImportResultCounts, when ImportBatches does not come", () => {
 
 describe("the Result step's rules", () => {
   it("a written answer whose counts do not add up to its rows is refused", () => {
-    const decoded = S.decodeExit(ResultCounts)({
+    const decoded = ResultCounts.decodeExit({
       kind: "Written",
       importedBy: "Ana",
       importedAt: "2026-11-30T12:00:00.000Z",

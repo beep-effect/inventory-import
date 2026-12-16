@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4d77f67b780741f553de12ff8f53d029ba8408c3807f0d5f621e036a421c2050",
+  "review_key": "similar-code:review:v1:d73e175be542ccdb72a6bb5ac6fda839c494d7e12ba8595a3da3949ab8ec1f0d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Stack.test ownApp targets the stack fixture's own hosts with a separate API host and no folders split. Validate.test ownApp targets localhost with /api/, keeps the store apart from the raw folder and lists a secret reference. Different fixtures for different tests."
+}

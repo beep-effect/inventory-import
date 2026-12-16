@@ -1,87 +1,66 @@
 /**
- * A draft saved before the review region became a package, and before its decision became a tagged union, still
- * restores. The fixture is the exact localStorage text that build wrote, kept as .txt so no formatter touches it. The
- * rule that would hurt if wrong: a person's unfinished review is never thrown away by a new build.
+ * A draft saved before the review region became a package, with the decisions and their undo history in it, is a
+ * version 1 record. The fixture is the exact localStorage text that build wrote, kept as .txt so no formatter touches
+ * it. The rule that would hurt if wrong: a person's unfinished review is never thrown away by a new build. Version 1
+ * is read as version 2 with every field the person's work is in (the step, the file, the unticked fix groups, the
+ * counts) and without the decisions, which are read from the server, and the next write is version 2.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
+import { assertTrue } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { act } from "@inventory/review/Draft/Act.rules"
-import { fixableBy } from "@inventory/review/Draft/Standing.rules"
-import { Action } from "@inventory/review/Draft/values/Action.value"
-import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { DecisionFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
 import { isKept, isLeftOut, kept, leftOut, open, putBack } from "@inventory/review/Draft/values/RowPlace.value"
-import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
-import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
-import { restoredReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 
 import before from "../fixtures/draft-before-the-move.txt?raw"
 
-/** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
-const reviewColumns: ReadonlyArray<ReviewColumn> = []
-
-const asText = S.fromJsonString(SavedProgress)
+// The stored text as the saved progress atom reads and writes it.
+const Kept = StoredProgress.pipe(S.OptionFromNullOr, S.fromJsonString)
 
 describe("a draft saved by the build before the move", () => {
   it.effect(
-    "decodes, and encodes back to the same bytes",
+    "is a version 1 record, read as version 2 with its decisions left out and everything else kept",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const progress = yield* S.decodeEffect(asText)(before)
-      expect(progress.step).toBe("review")
-      const again = yield* S.encodeEffect(asText)(progress)
-      expect(again).toBe(before)
+      expect(before).toMatch(/^\{"version":1,/)
+      const read = yield* S.decodeEffect(Kept)(before)
+      expect(read).toEqual(
+        O.some(
+          SavedProgress.make({
+            step: "review",
+            file: O.none(),
+            decided: 2,
+            needed: 0,
+            savedAt: DateTime.makeUnsafe("2026-11-19T02:14:56.999Z")
+          })
+        )
+      )
     })
   )
 
   it.effect(
-    "gives the region the same decisions and the same undo and redo history",
+    "is replaced by the next write, as version 2 text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const progress = yield* S.decodeEffect(asText)(before)
-      assertTrue(O.isSome(progress.review), "expected a present test value")
-      const review = progress.review.value
-      const state = restoredReview(review)
-      expect(A.sort([...HashMap.keys(state.decisions)], Order.String)).toEqual(["row-148", "row-195"])
-      expect(O.map(HashMap.get(state.decisions, "row-148"), (d) => d.accepted)).toEqual(O.some(["sku"]))
-      expect(A.map(state.undo, (step) => step.label)).toEqual(["2 fixes accepted"])
-      expect(A.map(state.redo, (step) => step.label)).toEqual(["2 rows left out"])
-      // The redo step holds the two rows as they were when it was undone: left out, not kept before.
-      const redo = state.redo[0]
-      assertDefined(redo)
-      const redone = redo.before
-      expect(O.map(O.flatten(HashMap.get(redone, "row-55")), (d) => d.place)).toEqual(
-        O.some({ kind: "LeftOut", wasKept: false })
+      const read = yield* S.decodeEffect(Kept)(before)
+      const now = DateTime.makeUnsafe("2026-12-10T12:00:00.000Z")
+      const next = progressWith({ before: read, change: { decided: 3 }, now })
+      const text = yield* S.encodeEffect(Kept)(next)
+      expect(text).toBe(
+        '{"version":2,"step":"review","file":null,"decided":3,"needed":0,"savedAt":"2026-12-10T12:00:00.000Z"}'
       )
-      // Redo after the restore puts the two rows back out.
-      const rows: ReadonlyArray<ReviewRow> = A.map(["row-55", "row-191", "row-148", "row-195"], (id, i) =>
-        ReviewRow.make({
-          id,
-          line: i + 2,
-          cells: {}
-        })
-      )
-      const after = act({
-        columns: reviewColumns,
-        recheck: O.none(),
-        fixable: fixableBy([]),
-        rejects: false,
-        rows,
-        state,
-        action: Action.cases.Redo.make({})
-      }).state
-      expect(O.map(R.get(R.fromEntries(after.decisions), "row-191"), (d) => d.place.kind)).toEqual(O.some("LeftOut"))
+      const again = yield* S.decodeEffect(Kept)(text)
+      expect(again).toEqual(next)
     })
   )
 })
@@ -96,17 +75,17 @@ it.effect(
         readonly kept?: boolean
         readonly accepted?: readonly string[]
         readonly reverted?: readonly string[]
-        readonly edits?: { readonly [x: string]: string }
+        readonly edits?: R.ReadonlyRecord<string, string>
       }
   > {
     const decision: ReviewDecision.Encoded = { place: open, accepted: [""], reverted: [], edits: {} }
     const flags = toFlags(decision)
     expect(flags).toEqual({ accepted: [""] })
-    const failure = yield* Effect.flip(S.decodeEffect(ReviewDecisionFromFlags)(flags))
-    expect(S.isSchemaError(failure)).toBe(true)
+    const failure = yield* Effect.flip(ReviewDecisionFromFlags.decodeEffect(flags))
+    assertTrue(S.isSchemaError(failure))
     const invalid = ReviewDecision.make(decision, { disableChecks: true })
-    const encodingFailure = yield* Effect.flip(S.encodeEffect(ReviewDecisionFromFlags)(invalid))
-    expect(S.isSchemaError(encodingFailure)).toBe(true)
+    const encodingFailure = yield* Effect.flip(ReviewDecisionFromFlags.encodeEffect(invalid))
+    assertTrue(S.isSchemaError(encodingFailure))
   })
 )
 
@@ -114,10 +93,10 @@ describe("the row place", () => {
   it.effect(
     "reads a kept row the person then left out, and putting it back keeps it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decision = yield* S.decodeEffect(ReviewDecisionFromFlags)({ out: true, kept: true })
+      const decision = yield* ReviewDecisionFromFlags.decodeEffect({ out: true, kept: true })
       expect(decision.place).toEqual({ kind: "LeftOut", wasKept: true })
       expect(putBack(decision.place).kind).toBe("Kept")
-      const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
+      const flags = yield* ReviewDecisionFromFlags.encodeEffect(decision)
       expect(flags).toEqual({ out: true, kept: true })
     })
   )
@@ -134,18 +113,33 @@ describe("the row place", () => {
         expect([isLeftOut(place), isKept(place)]).toEqual([out, keptHere])
         const decision = ReviewDecision.make({ place })
         expect(toFlags(decision)).toEqual(flags)
-        const encoded = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
+        const encoded = yield* ReviewDecisionFromFlags.encodeEffect(decision)
         expect(encoded).toEqual(flags)
-        const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(encoded)
+        const back = yield* ReviewDecisionFromFlags.decodeEffect(encoded)
         expect(back.place).toEqual(place)
       }
     })
   )
 
   it.effect(
+    "restores written false flags and empty columns and writes only the nonempty fields back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const flags = yield* S.decodeEffect(DecisionFlags)({ out: false, kept: true, accepted: [], reverted: ["unit"] })
+      expect(flags).toMatchObject({ out: false, kept: true, accepted: [], reverted: ["unit"], edits: {} })
+      const restored = yield* S.encodeEffect(DecisionFlags)(flags)
+      expect(restored).toEqual({ kept: true, reverted: ["unit"] })
+      const created = yield* S.encodeEffect(DecisionFlags)(DecisionFlags.make({ out: true, accepted: ["name"] }))
+      expect(created).toEqual({
+        out: true,
+        accepted: ["name"]
+      })
+    })
+  )
+
+  it.effect(
     "writes an empty decision as an empty object, as drafts always held it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(ReviewDecision.make({}))
+      const flags = yield* ReviewDecisionFromFlags.encodeEffect(ReviewDecision.make({}))
       expect(flags).toEqual({})
     })
   )

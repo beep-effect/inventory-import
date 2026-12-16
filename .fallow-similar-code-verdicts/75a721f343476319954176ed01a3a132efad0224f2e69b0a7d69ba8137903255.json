@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75a721f343476319954176ed01a3a132efad0224f2e69b0a7d69ba8137903255",
+  "review_key": "similar-code:review:v1:f66d362c287c54e1da09cda7171f92b172d001e251dd03ddacb372741636ec8f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authRules builds the Better Auth options; signIn builds the D1 sign-in layer and calls authOptions with its settings. Caller and callee."
+}

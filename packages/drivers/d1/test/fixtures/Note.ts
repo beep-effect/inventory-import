@@ -16,7 +16,9 @@ export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
     body: S.NonEmptyString.pipe(S.annotateKey({ description: "The stored note text" })),
     tag: S.String.pipe(S.annotateKey({ description: "The tag used to select a group of notes" }))
   }).pipe($I.annotate("Note", { description: "A note read from the test database" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 /** The note row returned by SQL. */
 export declare namespace Note {

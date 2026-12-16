@@ -4,7 +4,7 @@ title: ERP ontology
 description: A taxonomy and ontology for an operations ERP and WMS such as Sutton, built from published ontologies and what is public about Sutton, and tied to this repository's domain model.
 status: graduated
 stage: graduated
-next: Specify the next slice; which slice comes second is open under decision 124, Benjamin's.
+next: Verify the accepted report 20 register, stored item SHACL gate and competency questions in goals/catalog-and-shacl.
 ---
 
 # ERP ontology
@@ -22,7 +22,7 @@ expected-rows file says so, and the release notes name the question with its old
 thread is built and merged to `main` as pull request 8: the goal's
 [PLAN](../../goals/erp-vocabulary/PLAN.md) says what was built and checked. Slice 1 is built too and merged to
 `main` as pull request 23 on 2026-11-26: its [PLAN](../../goals/party-slice/PLAN.md) says what was built and
-checked. No slice after it is specified, and which slice comes second is open under decision 124.
+checked. The [December 14 decision](decisions/2026-12-14-catalog-terms-with-shacl-is-the-second-slice.md) settles the order under decision 124. Catalog terms and SHACL come second, tenant lists and values third. [Report 19](research/19-catalog-and-shacl.md) prepares the next goal.
 
 The goal `party-slice` has no brief of its own: decision 147 opened it, one goal per slice, and its SPEC cites that
 decision and this packet's brief.
@@ -61,6 +61,7 @@ organization scope remains enough for the thread (115). Gate 10 is not built (de
 | [16 Sutton's API schema against the packet's Sutton rows](research/16-sutton-schema-check.md) | What the schema confirms and overturns in report 11's 28 Sutton rows, the records Sutton has that the packet lacks, and three questions (decisions 125 to 127). |
 | [17 A plan for modelling Sutton whole](research/17-sutton-whole-model-plan.md) | Sutton's 200 record types placed against the packet, eight slices with what each waits on and which pointers run forward, 45 findings where schema and design disagree, 24 new questions, and what a review disputed. The readers' output is `assets/sutton/readings.json`. |
 | [18 The party slice's terms](research/18-party-slice-terms.md) | Slice 1's terms for one accepting decision, final to decisions 154 to 175: 10 new classes, 53 properties (27 object, 26 datatype), 7 schemes and 24 concepts with `Member`'s and `membershipIn`'s new wording and `Party`'s exception entry, each property's evidence and step, fifteen gist links, the gist parents, disjoint pairs and gist properties read from the pinned file, Sutton's slice-1 fields as placed, the questions each term serves, the choices it makes and the questions answered since its first draft. Accepted as decision 176; steps 9 to 12 of `goals/party-slice` built its terms. |
+| [19 Catalog terms and SHACL](research/19-catalog-and-shacl.md) | The stored item, candidate terms, expected answers and failing examples for gate 11. |
 
 Inputs kept outside the repository: the two seed reports of 2026-11-22, and Benjamin's earlier private notes (a
 first class list, a decision log and a product model read from public sources).
@@ -138,6 +139,9 @@ first class list, a decision log and a product model read from public sources).
   17's P3 to P19 and P21 to P24 are pointed to from the Open section, each deferred to the slice that needs it.
 - 2026-11-29: the brief's dated status note lists the counts, decision numbers and paths it gave that are no longer
   so.
+
+- 2026-12-15 — [Report 19](research/19-catalog-and-shacl.md) follows the December 14 order and identifies the first stored examples for Slice 2.
+- 2026-12-15 — Benjamin answered [the next-wave decision](../../decisions/2026-12-15-start-app-sandbox-and-catalog-and-shacl.md) to seed and start [catalog-and-shacl](../../goals/catalog-and-shacl/SPEC.md).
 
 ## Goals
 

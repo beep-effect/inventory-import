@@ -21,7 +21,11 @@ const saveLanguage = accessApi.write<Shipped>()((api, payload) => api.identity.s
   reactivityKeys: O.none()
 })
 
-/** Selects a language, reporting a refusal while keeping the current one. */
+/**
+ * Selects a language, reporting a refusal while keeping the current one.
+ *
+ * @category programs
+ */
 export const chooseLanguage = Atom.fn(
   Effect.fnUntraced(function* (tag: LocaleTag, get: Atom.FnContext): Effect.fn.Return<void> {
     if (tag === readerTags.preview) {

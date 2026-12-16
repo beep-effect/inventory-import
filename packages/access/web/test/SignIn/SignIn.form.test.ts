@@ -21,11 +21,13 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpBody from "effect/http/HttpBody"
@@ -56,12 +58,14 @@ import { TestAccountsOffer } from "@inventory/access-contract/Session/values/Tes
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 /** Problems said on boxes, none of the form. */
 import { reportFormPress, submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
+import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { withPageContext } from "@inventory/access-web/Access/PageContext.runtime"
 import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
 import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
 import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { readerSignInForms } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
+import { SignInForms } from "@inventory/access-web/SignIn/SignInForms.component"
 import { OrganizationNameRefused } from "@inventory/access-web/SignIn/values/OrganizationNameRefused.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { plainSentence } from "@inventory/form/Form.rules"
@@ -78,7 +82,8 @@ import {
   SignInRefused,
   SignUpForm,
   emailMissing,
-  emailRefused,
+  identifierMissing,
+  identifierRefused,
   makeSignInForms,
   nameMissing,
   organizationMissing,
@@ -99,6 +104,17 @@ const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
     preload: Effect.suspend(() => providerPreload()),
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
+    requestCode: () => Effect.void,
+    redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     signIn: providerSignIn,
     signUp: () => Effect.void,
     signOut: Effect.void,
@@ -109,7 +125,7 @@ vi.mock("@beep/better-auth/Client", () => ({
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
-const onBoxes = (fields: Readonly<Record<string, string>>): Problems => Problems.make({ fields })
+const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
 /** A sign-in form's boxes, each good unless given. */
 const signInTyped = (values: Partial<SignInForm.Encoded>): SignInForm.Encoded =>
@@ -172,27 +188,31 @@ const emailCases: ReadonlyArray<EmailCase> = [
 const emailSentence = (browser: "valueMissing" | "typeMismatch") =>
   browser === "valueMissing" ? emailMissing : emailRefused
 
-describe("parity with the browser's own check of the sign-in form", () => {
-  it.each(emailCases)("sign-in email $typed is $browser", (tried) => {
+describe("password sign-in with an email or username", () => {
+  it.each(
+    A.map(emailCases, (item): EmailCase =>
+      item.typed === "dana" ? { typed: item.typed, browser: "valid", sent: item.typed } : item
+    )
+  )("sign-in email $typed is $browser", (tried) => {
     const read = signInForm.read(signInTyped({ email: tried.typed }))
     if (tried.browser === "valid") {
       assertSuccess(
         Result.map(read, ({ email, password }) => ({
-          email: Redacted.value(email),
+          email: Redacted.value<string>(email),
           password: Redacted.value(password)
         })),
         { email: tried.sent, password: "local-test-password" }
       )
     } else {
-      assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
+      assertFailure(read, onBoxes({ email: tried.browser === "valueMissing" ? identifierMissing : identifierRefused }))
     }
   })
 
-  it("accepts the five valid email examples", () => {
+  it("accepts the five valid emails and the username", () => {
     const accepted = A.filter(emailCases, ({ typed }) =>
       Result.isSuccess(signInForm.read(signInTyped({ email: typed })))
     )
-    expect(accepted).toHaveLength(5)
+    expect(accepted).toHaveLength(6)
   })
 
   const signInPasswordCases: ReadonlyArray<readonly [string, Browser]> = [
@@ -215,8 +235,8 @@ describe("parity with the browser's own check of the sign-in form", () => {
 
   it("says both boxes at once when both are refused", () => {
     assertFailure(
-      signInForm.read(signInTyped({ email: "dana", password: "" })),
-      onBoxes({ email: emailRefused, password: passwordMissing })
+      signInForm.read(signInTyped({ email: "da", password: "" })),
+      onBoxes({ email: identifierRefused, password: passwordMissing })
     )
   })
 })
@@ -371,6 +391,17 @@ const page = Effect.fn("SignInTest.page")(function* (
     ...answers
   }
   const auth: BetterAuthClient<never> = {
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
+    requestCode: () => Effect.void,
+    redeemCode: () => Effect.void,
+    requestVerification: () => Effect.void,
+    verifyEmail: () => Effect.void,
+    requestPasswordReset: () => Effect.void,
+    resetPassword: () => Effect.void,
+    requestEmailChange: () => Effect.void,
+    changeEmail: () => Effect.void,
     preload: Effect.void,
     signIn: (sent) =>
       Effect.suspend(() => {
@@ -478,7 +509,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "marks the boxes on Sign in and asks Better Auth nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signIn, asked } = yield* signedInWith({ opened: yield* page({}), typed: { email: "", password: "" } })
-      expect(signIn.getFieldMeta("email")?.errors).toMatchObject([{ message: emailMissing }])
+      expect(signIn.getFieldMeta("email")?.errors).toMatchObject([{ message: identifierMissing }])
       expect(signIn.getFieldMeta("password")?.errors).toMatchObject([{ message: passwordMissing }])
       expect(asked).toEqual([])
       // As typed after the press, the mark goes.
@@ -501,7 +532,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         Eq.equals(asked, [
           Asked.cases.SignIn.make({
             sent: Result.getOrThrow(
-              S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
+              Credentials.decodeResult({ email: "dana@example-works.test", password: "local-test-password" })
             )
           })
         ])
@@ -575,7 +606,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         Eq.equals(opened.asked, [
           Asked.cases.SignIn.make({
             sent: Result.getOrThrow(
-              S.decodeResult(Credentials)({ email: "marcus@example-works.test", password: "local-test-password" })
+              Credentials.decodeResult({ email: "marcus@example-works.test", password: "local-test-password" })
             )
           })
         ])
@@ -620,14 +651,17 @@ describe("signing up, through a stand-in for Better Auth", () => {
             Asked.cases.SignUp.make({
               sent: NewAccount.make({
                 name: "Rosa Lindqvist",
-                email: Result.getOrThrow(S.decodeResult(AccountEmail)("rosa@lindqvist-tools.test")),
+                email: Result.getOrThrow(AccountEmail.decodeResult("rosa@lindqvist-tools.test")),
                 password: Redacted.make("a long new password")
               })
             })
           )
         )
       ).toBe(true)
-      const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.CreateOrganization), ({ sent }) => sent)
+      const organization = A.get(asked, 1).pipe(
+        O.filter(Asked.guards.CreateOrganization),
+        O.map(({ sent }) => sent)
+      )
       assertSome(
         O.map(organization, (sent) => sent.name),
         "Lindqvist Tools"
@@ -878,22 +912,23 @@ it.effect(
     const accounts = [
       TestAccount.make({
         name: DisplayName.make("Dana"),
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("dana@example.test")),
         memberships: []
       }),
       TestAccount.make({
         name: DisplayName.make("Marcus"),
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("marcus@example.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("marcus@example.test")),
         memberships: [
           Membership.make({ organizationName: DisplayName.make("Example Works (test)"), role: "admin" }),
           Membership.make({ organizationName: DisplayName.make("North Line (test)"), role: "viewer" })
         ]
       })
     ]
-    const features = SignInFeatures.make({
-      ...signInFeatures(SignUpOffer.Enum.Open),
-      testAccounts: TestAccountsOffer.makeOption({ accounts, password })
-    })
+    const features = SignInFeatures.make(
+      Struct.assign(signInFeatures(SignUpOffer.Enum.Open), {
+        testAccounts: TestAccountsOffer.makeOption({ accounts, password })
+      })
+    )
     const draw = () => drawOn(registry)(React.createElement(SignIn, { features: O.some(features) }))
     draw()
     const inApi = inForm.mock.results[0]?.value
@@ -927,7 +962,7 @@ it.effect(
     Reflect.apply(click, undefined, [])
     yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submitOf(inApi), { suspendOnWaiting: true }))
     expect(providerSignIn.mock.calls).toEqual([
-      [Result.getOrThrow(S.decodeResult(Credentials)({ email: "marcus@example.test", password }))]
+      [Result.getOrThrow(Credentials.decodeResult({ email: "marcus@example.test", password }))]
     ])
     expect(draw()).toContain("The email or password is wrong. Check both, then sign in again.")
     expect(draw()).not.toContain("Invalid email or password")
@@ -957,7 +992,8 @@ it.effect(
     providerPreload.mockReturnValue(Deferred.succeed(preloaded, undefined).pipe(Effect.asVoid))
     const capture = vi.fn<() => void>()
     const Screen = () => {
-      const screen = SignIn({ features: O.none() })
+      // The page draws its forms in `SignInForms`, whose outer element carries the preload.
+      const screen = SignInForms({ features: O.none() })
       assert(React.isValidElement<Pick<React.ComponentProps<"div">, "onPointerEnter">>(screen))
       const enter = screen.props.onPointerEnter
       assertDefined(enter)
@@ -1304,7 +1340,10 @@ describe("the first organization's name, read as sign-up reads it", () => {
       )
       assertFailure(result, OrganizationNameRefused.make({ message: "Give the organization a name." }))
       assertSome(
-        O.map(refusalOf(registry.get(createOrganization)), (said) => said.sentence),
+        registry.get(createOrganization).pipe(
+          refusalOf,
+          O.map((said) => said.sentence)
+        ),
         "Give the organization a name."
       )
       expect(providerCreate).not.toHaveBeenCalled()

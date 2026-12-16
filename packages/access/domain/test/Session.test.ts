@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Struct from "effect/Struct"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
@@ -57,10 +58,11 @@ const withOffer = SignInFeatures.make({
   signUp: "Invited"
 })
 
-const firstMembership = MemoryMembership.make({
-  ...danaAtSupply,
-  joinedAt: O.some(DateTime.makeUnsafe("2025-12-01T00:00:00.000Z"))
-})
+const firstMembership = MemoryMembership.make(
+  Struct.assign(danaAtSupply, {
+    joinedAt: O.some(DateTime.makeUnsafe("2025-12-01T00:00:00.000Z"))
+  })
+)
 // Listed after the later membership, so only the join times can put it first, as D1 does.
 const orderedSeed = { ...seed, memberships: [dana, firstMembership, elena] }
 
@@ -154,7 +156,7 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
         samAccount.userId,
         danaAccount.userId
       ])
-      expect(A.map(accounts, (account) => ({ ...account, email: Redacted.value(account.email) }))).toEqual([
+      expect(A.map(accounts, (account) => Struct.assign(account, { email: Redacted.value(account.email) }))).toEqual([
         {
           email: "elena@sample-supply.test",
           name: "Elena Sokolova",

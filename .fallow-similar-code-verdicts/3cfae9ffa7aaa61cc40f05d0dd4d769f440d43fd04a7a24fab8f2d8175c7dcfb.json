@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3cfae9ffa7aaa61cc40f05d0dd4d769f440d43fd04a7a24fab8f2d8175c7dcfb",
+  "review_key": "similar-code:review:v1:78fcc73b6291fd4b98732699c1af8327614b7cdebf9ac441239a438312510fe1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "github-actions' roundTripsInWireForm checks only that re-encoding the decoded value gives the first encode, because its causes compare in Defect's wire form; markdown's roundTrips also asserts the decoded node equals the original under the schema's equivalence and names the property itself. Different assertions in separate packages."
+}

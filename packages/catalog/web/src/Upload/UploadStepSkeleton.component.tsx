@@ -7,7 +7,11 @@
 
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
-/** The upload screen while its code is on its way: the same title, drop zone and sample row. */
+/**
+ * The upload screen while its code is on its way: the same title, drop zone and sample row.
+ *
+ * @category constructors
+ */
 export function UploadStepSkeleton() {
   return (
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col" aria-busy="true">

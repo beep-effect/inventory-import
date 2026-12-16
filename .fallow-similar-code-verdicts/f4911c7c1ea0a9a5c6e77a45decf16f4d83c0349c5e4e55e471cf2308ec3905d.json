@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4911c7c1ea0a9a5c6e77a45decf16f4d83c0349c5e4e55e471cf2308ec3905d",
+  "review_key": "similar-code:review:v1:7988c47ad2465c89faa49fd5e8cd481a918b156f95309b9312f1117fe60440e7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "leaveList updates list state after a blank; inIndentedCode calls it before deciding whether indentation opens a code block."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7484c856fbcf799e148a43879b95ab61a6dfb1745f6c72a9a2e64008fa1eceb",
+  "review_key": "similar-code:review:v1:181fb45ed9b008ffb60533d32ebd841b50ec71409cc9728827a9cdf4999b7b36",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "renderGeneral writes a number in Excel's General format: an integer under 2^31 as it is, anything else to general digits with an upper-case exponent and no trailing zeros. renderFinite writes a TOML float: -0.0, int64 integers as they are, otherwise with a decimal point added. Two file formats' number rules; only the shape is shared."
+}

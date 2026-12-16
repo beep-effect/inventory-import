@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1977066743de3495444d9690244b8447b9f76be798cf09b61ba132500a39679d",
+  "review_key": "similar-code:review:v1:59d55e2d18207d2493d3e00f3b29ab33ecc5e084aee5299c7042bf44e814292f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogHeader (alert-dialog.tsx) renders `alert-dialog-header` as <div> with \"grid grid-rows-[auto_1fr] place-items-center gap-1.5\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

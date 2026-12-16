@@ -14,14 +14,20 @@ import * as Filter from "effect/Filter"
 import { dual, flow, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { JSONScanner } from "jsonc-parser"
 import { createScanner } from "jsonc-parser"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { MeasurementKey, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { Count, maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
@@ -88,10 +94,18 @@ const asCellText = (value: O.Option<string>): string => O.match(value, { onNone:
  */
 export const readDecimal = (text: string): O.Option<string> => O.map(readUnitCost(text), costDigits)
 
-const decodeUnitCost = S.decodeOption(UnitCost)
-
 /**
  * The cost a cell of digits says, or none, keeping whole amounts at scale zero.
+ *
+ * **Example** (Keep a whole cost at scale zero)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
+ *
+ * const cost = readUnitCost("1200")
+ * O.map(cost, (amount) => amount.scale) // => O.some(0)
+ * ```
  *
  * **Example** (Read decimal cost from its digits)
  *
@@ -107,12 +121,11 @@ const decodeUnitCost = S.decodeOption(UnitCost)
  * @category converting
  */
 export const readUnitCost = (text: string): O.Option<UnitCost> =>
-  O.map(decodeUnitCost(Str.trim(text)), (cost) => {
+  O.map(UnitCost.decodeOption(Str.trim(text)), (cost) => {
     const normalized = BigDecimal.normalize(cost)
     return normalized.scale < 0 ? BigDecimal.scale(normalized, 0) : BigDecimal.make(normalized.value, normalized.scale)
   })
 
-const decodeIsoDate = S.decodeOption(IsoDate)
 const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
 
 /**
@@ -173,7 +186,7 @@ export const readCount = (text: string): O.Option<number> => {
  *
  * @category converting
  */
-export const readDate = (text: string): O.Option<IsoDate> => decodeIsoDate(Str.trim(text))
+export const readDate = (text: string): O.Option<IsoDate> => IsoDate.decodeOption(Str.trim(text))
 
 /**
  * Whether the text is one of the listed categories, exactly as listed.
@@ -186,7 +199,7 @@ export const isCategory = (text: string): boolean => O.isSome(categoryFromWord(t
  *
  * @category predicates
  */
-export const isUom = S.is(Uom)
+export const isUom = Uom.is
 
 /**
  * A category as people write it, reduced to the list's own form: lower case, hyphens for spaces and underscores.
@@ -260,13 +273,24 @@ const DimensionsCell = S.fromJsonString(
     height: S.OptionFromOptionalKey(S.Finite),
     unit: S.OptionFromOptionalKey(S.String)
   })
+).pipe(
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
-const decodeDimensions = S.decodeUnknownOption(DimensionsCell)
-const encodeDimensions = S.encodeOption(DimensionsCell)
+type DimensionsCell = typeof DimensionsCell.Type
+declare namespace DimensionsCell {
+  /** The dimensions cell as the JSON text the file writes. */
+  export type Encoded = string
+}
 
 const numericToken = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
-const NumericVendorCost = S.Tuple([S.String.check(S.isPattern(numericToken))])
-const isNumericVendorCost = S.is(NumericVendorCost)
+const NumericVendorCost = S.Tuple([S.String.check(S.isPattern(numericToken))]).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 // An intermediate one-element tuple holds the exact number token without confusing it with a quoted cost.
 // A real array in a cost field stays invalid: its leading false keeps it distinct from the intermediate tuple.
@@ -290,7 +314,7 @@ const protectCostTokens = (text: string): string =>
 /**
  * Restore the intermediate numeric tuples in an encoded vendors cell to their original JSON number tokens.
  *
- * @category models
+ * @category converting
  */
 export const restoreCostTokens = (text: string): string =>
   rewriteCostTokens({
@@ -314,23 +338,25 @@ const rewriteCostTokens = ({
   readonly text: string
   readonly replace: (scanner: JSONScanner) => O.Option<readonly [end: number, token: string]>
 }): string => {
-  const scanner = createScanner(text, true)
-  let rewritten = ""
-  let previousEnd = 0
-  for (scanner.scan(); scanner.getTokenOffset() < text.length; scanner.scan()) {
-    if (text[scanner.getTokenOffset()] !== '"' || scanner.getTokenValue() !== "unit_cost") continue
-    scanner.scan()
-    if (text[scanner.getTokenOffset()] !== ":") continue
-    scanner.scan()
-    const start = scanner.getTokenOffset()
-    const replacement = replace(scanner)
-    if (O.isSome(replacement)) {
-      const [end, token] = replacement.value
-      rewritten += Str.slice(previousEnd, start)(text) + token
-      previousEnd = end
+  function* parts() {
+    const scanner = createScanner(text, true)
+    let previousEnd = 0
+    for (scanner.scan(); scanner.getTokenOffset() < text.length; scanner.scan()) {
+      if (text[scanner.getTokenOffset()] !== '"' || scanner.getTokenValue() !== "unit_cost") continue
+      scanner.scan()
+      if (text[scanner.getTokenOffset()] !== ":") continue
+      scanner.scan()
+      const start = scanner.getTokenOffset()
+      const replacement = replace(scanner)
+      if (O.isSome(replacement)) {
+        const [end, token] = replacement.value
+        yield Str.slice(previousEnd, start)(text) + token
+        previousEnd = end
+      }
     }
+    yield Str.slice(previousEnd)(text)
   }
-  return rewritten + Str.slice(previousEnd)(text)
+  return A.join(A.fromIterable(parts()), "")
 }
 
 // One vendor as the file writes it, in the brief's own keys. A cost is a JSON number there, or the same digits in
@@ -347,39 +373,45 @@ class VendorCell extends S.Opaque<VendorCell, { readonly brand: unique symbol }>
   }).pipe($I.annotate("VendorCell", { description: "The optional vendor fields read from a spreadsheet cell." }))
 ) {}
 const VendorJson = S.String.pipe(
-  S.decodeTo(S.fromJsonString(S.Unknown), {
+  S.decodeTo(UnknownValue.FromJson, {
     decode: SchemaGetter.transform(protectCostTokens),
     encode: SchemaGetter.transform(restoreCostTokens)
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
-const VendorsCell = VendorJson.pipe(S.decodeTo(S.Array(VendorCell)))
-const decodeVendors = S.decodeUnknownOption(VendorsCell)
-const encodeVendors = S.encodeOption(VendorsCell)
-const decodeVendorJson = S.decodeUnknownOption(VendorJson)
+const VendorsCell = VendorJson.pipe(
+  S.decodeTo(S.Array(VendorCell)),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
+)
 
 /**
  * Recover a vendor JSON cell for editing, retaining the spelling of each numeric cost.
  *
- * @category models
+ * @category converting
  */
-export const parseVendorJson = (text: string): O.Option<unknown> => decodeVendorJson(text)
+export const parseVendorJson = (text: string): O.Option<unknown> => VendorJson.decodeUnknownOption(text)
 
 /**
  * Recover a vendor cost from a parsed cell for the editor, using the digits the file supplied.
  *
- * @category models
+ * @category converting
  */
 export const vendorCostText = (value: unknown): string =>
-  isNumericVendorCost(value) ? value[0] : typeof value === "string" ? value : emptyText
+  NumericVendorCost.is(value) ? value[0] : typeof value === "string" ? value : emptyText
 
 /**
  * Read a nonempty numeric cost token as an exact amount, including plain decimal and exponent spellings.
  *
- * @category models
+ * @category converting
  */
 export const readNumericVendorCost = (token: string): O.Option<UnitCost> => {
   const decimal = O.map(BigDecimal.fromString(token), BigDecimal.normalize)
-  const bounded = O.filter(decimal, ({ scale }) => scale >= -11 && scale <= 4)
+  const bounded = O.filter(decimal, ({ scale }) => Num.between(scale, { minimum: -11, maximum: 4 }))
   return O.flatMap(bounded, flow(BigDecimal.format, readUnitCost))
 }
 
@@ -533,6 +565,14 @@ export const named = (value: string): string => {
   return `${parts.text}${parts.length}`
 }
 
+/** What is wrong with a dimensions cell that lacks a measurement: the measurements it lacks, by name. */
+const missingMeasurements = (cell: DimensionsCell): Read<O.Option<Dimensions>> => {
+  const missing = A.filter(MeasurementKey.literals, (key) => O.isNone(cell[key]))
+  return A.isReadonlyArrayNonEmpty(missing)
+    ? bad(RowReason.cases.MissingMeasurements.make({ missing }))
+    : bad(RowReason.cases.UnreadableDimensions.make({}))
+}
+
 /**
  * The dimensions a cell holds: none for an empty cell, the three measurements and their unit, or what is wrong, in a
  * sentence that names the missing measurement.
@@ -552,18 +592,13 @@ export const named = (value: string): string => {
  */
 export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   if (Str.isEmpty(Str.trim(text))) return ok(O.none())
-  const cell = decodeDimensions(text)
+  const cell = DimensionsCell.decodeUnknownOption(text)
   if (O.isNone(cell)) {
     return bad(RowReason.cases.UnreadableDimensions.make({}))
   }
   const { length, width, height, unit } = cell.value
   const measured = O.all({ length, width, height })
-  if (O.isNone(measured)) {
-    const missing = A.filter(MeasurementKey.literals, (key) => O.isNone(cell.value[key]))
-    return A.isReadonlyArrayNonEmpty(missing)
-      ? bad(RowReason.cases.MissingMeasurements.make({ missing }))
-      : bad(RowReason.cases.UnreadableDimensions.make({}))
-  }
+  if (O.isNone(measured)) return missingMeasurements(cell.value)
   const sizes = measured.value
   if (sizes.length <= 0 || sizes.width <= 0 || sizes.height <= 0) {
     return bad(RowReason.cases.NonpositiveMeasurement.make({}))
@@ -586,12 +621,12 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
  */
 export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
   if (Str.isEmpty(Str.trim(text))) return ok([])
-  const cell = decodeVendors(text)
+  const cell = VendorsCell.decodeUnknownOption(text)
   if (O.isNone(cell)) return bad(RowReason.cases.UnreadableVendors.make({}))
   if (cell.value.length > 3) return bad(RowReason.cases.TooManyVendors.make({ count: cell.value.length }))
   const read = Iterable.map(cell.value, (vendor, index): Result.Result<Vendor, RowReason> => {
     const position = index + 1
-    const given = O.filter(O.map(vendor.vendor_name, Str.trim), Str.isNonEmpty)
+    const given = vendor.vendor_name.pipe(O.map(Str.trim), O.filter(Str.isNonEmpty))
     if (O.isNone(given)) return Result.fail(RowReason.cases.VendorNameMissing.make({ position }))
     const name = given.value
     const written = vendor.unit_cost
@@ -607,7 +642,7 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
       return Result.fail(RowReason.cases.VendorLeadInvalid.make({ position, name, days: wrongLead.value }))
     }
     // The stored item's `Count` caps a lead time too: a row past it cannot be stored, so it is refused here, in review.
-    const overCap = O.filter(lead, (days) => !S.is(Count)(days))
+    const overCap = O.filter(lead, (days) => !Count.is(days))
     if (O.isSome(overCap)) {
       return Result.fail(
         RowReason.cases.VendorLeadTooLong.make({ position, name, days: overCap.value, maximum: maxCount })
@@ -632,9 +667,11 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
  * @category converting
  */
 export const withPreferred = (input: { readonly text: string; readonly keep: number }): O.Option<string> =>
-  O.flatMap(decodeVendors(input.text), (cell) =>
-    encodeVendors(
-      A.map(cell, (vendor, index) => VendorCell.make({ ...vendor, is_preferred: O.some(index === input.keep) }))
+  O.flatMap(VendorsCell.decodeUnknownOption(input.text), (cell) =>
+    VendorsCell.encodeOption(
+      A.map(cell, (vendor, index) =>
+        VendorCell.make(Struct.assign(vendor, { is_preferred: O.some(index === input.keep) }))
+      )
     )
   )
 
@@ -663,7 +700,7 @@ export const withPreferred = (input: { readonly text: string; readonly keep: num
  *
  * @category converting
  */
-export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => ({
+export const itemText = (item: ItemFields): R.ReadonlyRecord<Field, string> => ({
   sku: item.sku,
   name: item.name,
   description: asCellText(item.description),
@@ -671,26 +708,30 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
   uom: item.uom,
   unitCost: costDigits(item.unitCost),
   quantityOnHand: `${item.quantityOnHand}`,
-  reorderPoint: asCellText(O.map(item.reorderPoint, (point) => `${point}`)),
+  reorderPoint: item.reorderPoint.pipe(
+    O.map((point) => `${point}`),
+    asCellText
+  ),
   isActive: `${isActive(item.stocking)}`,
   lotTracked: `${item.lotTracked}`,
   tags: A.join(item.tags, "|"),
-  firstReceivedOn: asCellText(O.map(item.firstReceivedOn, DateTime.formatIsoDateUtc)),
-  discontinuedOn: asCellText(O.map(discontinuedOn(item.stocking), DateTime.formatIsoDateUtc)),
-  dimensions: asCellText(
-    O.flatMap(item.dimensions, (sizes) =>
-      encodeDimensions({
+  firstReceivedOn: item.firstReceivedOn.pipe(O.map(DateTime.formatIsoDateUtc), asCellText),
+  discontinuedOn: discontinuedOn(item.stocking).pipe(O.map(DateTime.formatIsoDateUtc), asCellText),
+  dimensions: item.dimensions.pipe(
+    O.flatMap((sizes) =>
+      DimensionsCell.encodeOption({
         length: O.some(sizes.length),
         width: O.some(sizes.width),
         height: O.some(sizes.height),
         unit: O.some(sizes.unit)
       })
-    )
+    ),
+    asCellText
   ),
   vendors: A.isReadonlyArrayEmpty(item.vendors)
     ? emptyText
     : asCellText(
-        encodeVendors(
+        VendorsCell.encodeOption(
           A.map(item.vendors, (vendor) =>
             VendorCell.make({
               vendor_name: O.some(vendor.vendorName),

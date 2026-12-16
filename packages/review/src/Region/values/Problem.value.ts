@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
@@ -20,7 +21,15 @@ import { ProblemTone } from "./ProblemKind.value.ts"
 
 const noAnswer: ProblemAnswer = { kind: "None" }
 
-/** Why a row needs the person: its kind, its reason in a sentence, and what would settle it. */
+/**
+ * Why a row needs the person, and what would settle it
+ *
+ * **Details**
+ *
+ * Why a row needs the person: its kind, its reason in a sentence, and what would settle it.
+ *
+ * @category models
+ */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.String.pipe(S.annotateKey({ description: "The id of its problem kind" })),
@@ -104,30 +113,60 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       problem.answer,
       {
         Fix: (answer) =>
-          Problem.make({
-            ...problem,
-            answer: O.match(answer.column, {
-              onNone: (): ProblemAnswer => noAnswer,
-              onSome: (column): ProblemAnswer => ({ kind: "Type", column })
+          Problem.make(
+            Struct.assign(problem, {
+              answer: O.match(answer.column, {
+                onNone: (): ProblemAnswer => noAnswer,
+                onSome: (column): ProblemAnswer => ({ kind: "Type", column })
+              })
             })
-          })
+          )
       },
       () => problem
     )
 
   /** The problem naming only these rivals. */
   static readonly withRivals: {
+    /**
+     * Data-last. Keeping the original rival list intact.
+     *
+     * **Example** (Keeping the original rival list intact)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import * as O from "effect/Option"
+     *
+     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(["row-2"]) })
+     *
+     * const revised = Problem.withRivals(["row-6"])(issue)
+     * Array.of(O.getOrNull(issue.rivals), O.getOrNull(revised.rivals)) // => [["row-2"], ["row-6"]]
+     * ```
+     */
     (rivals: ReadonlyArray<RowKey>): (problem: Problem) => Problem
+    /**
+     * Data-first. Replacing the rows named as duplicates.
+     *
+     * **Example** (Replacing the rows named as duplicates)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import * as O from "effect/Option"
+     *
+     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(["row-2"]) })
+     *
+     * O.getOrNull(Problem.withRivals(issue, ["row-8"]).rivals) // => ["row-8"]
+     * ```
+     */
     (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem
   } = dual(2, (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem =>
-    Problem.make({ ...problem, rivals: O.some(rivals) })
+    Problem.make(Struct.assign(problem, { rivals: O.some(rivals) }))
   )
 
   /** The direct choice when the caller supplied exactly one. */
   static singleChoice(problem: Problem): O.Option<Choice> {
-    return O.flatMap(
-      O.filter(Problem.choicesOf(problem), (picks) => picks.length === 1),
-      A.head
+    return Problem.choicesOf(problem).pipe(
+      O.filter((picks) => picks.length === 1),
+      O.flatMap(A.head)
     )
   }
 
@@ -135,9 +174,16 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
   static pickPrompt(problem: Problem): string {
     return O.match(problem.ask, { onNone: () => "Choose", onSome: (ask) => ask })
   }
+
+  static readonly decodeOption = S.decodeOption(this)
+  static readonly is = S.is(this)
 }
-/** `Problem` as it is encoded. */
 export declare namespace Problem {
+  /**
+   * `Problem` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: string
     readonly tone?: ProblemTone.Encoded

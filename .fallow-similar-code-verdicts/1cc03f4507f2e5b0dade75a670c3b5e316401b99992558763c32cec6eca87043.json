@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1cc03f4507f2e5b0dade75a670c3b5e316401b99992558763c32cec6eca87043",
+  "review_key": "similar-code:review:v1:683c81c5f41003260105f509a0fb9856980479934b5cbc738159bdb6f74ebddd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "attachRef in tour.tsx and attachRef in stepper.tsx are the same module-private helper that hands an element to a caller's ref and returns its cleanup; each kit component file stands alone and imports no other component's internals."
+}

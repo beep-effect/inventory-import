@@ -2,13 +2,15 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { trySentence, tryStatements } from "../src/commands/Laws/Try.check.ts"
+import { TryFinding, tryStatements } from "../src/commands/Laws/Try.check.ts"
+import { scanWords } from "../src/commands/Laws/internal/tryCode.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -16,7 +18,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* tryStatements()
-  return render(trySentence)(found)
+  return render(TryFinding.trySentence)(found)
 })
 
 // The same, with `paths` tracked: added to git's index, as a committed file is.
@@ -27,10 +29,10 @@ const tracking = Effect.fn("tracking")(function* (
   yield* repo.run("git", ["init", "-q"])
   yield* repo.run("git", ["add", "--", ...paths])
   const found = yield* tryStatements()
-  return render(trySentence)(found)
+  return render(TryFinding.trySentence)(found)
 })
 
-const notRead = ".agents/, scratchpad/ and apps/inventory/public/theme-init.js are not read"
+const notRead = ".agents/ and apps/inventory/public/theme-init.js are not read"
 const clean = `out: try:check OK  no try statement is written (${notRead})`
 const refused = `err: try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`
 const forCatch =
@@ -275,6 +277,15 @@ export const y = 1
 `
 
 describe("laws try", () => {
+  it("visits words in order and skips the quoted and commented words", () => {
+    const expected = ["first", "last"][Symbol.iterator]()
+    scanWords({
+      code: 'first "quoted" /* ignored */ last',
+      visit: ({ word }) => expect(word).toBe(expected.next().value)
+    })
+    expect(expected.next().done).toBe(true)
+  })
+
   it.effect(
     "passes Effect.try, Result.try, Option.liftThrowable and the word where it is no statement",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -288,7 +299,7 @@ describe("laws try", () => {
     "refuses every try statement: a catch, a finally, both, nested, in a method and an arrow, each at its line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/domain/src/Forms.ts"
-      const report = yield* inTree({ [file]: forms }, inRepository)
+      const report = yield* inTree(R.singleton(file, forms), inRepository)
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         refused,
@@ -336,7 +347,7 @@ describe("laws try", () => {
     "refuses a try statement in a doc comment's example: under a tag, fenced, and in one that is no module",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/foundation/modeling/identity/src/Id.ts"
-      const report = yield* inTree({ [file]: examples }, inRepository)
+      const report = yield* inTree(R.singleton(file, examples), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:5  ${inExample}`,
@@ -351,7 +362,7 @@ describe("laws try", () => {
     "refuses a try statement in every fence and every part of an example; a regular expression holds no statement",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/a/src/Fences.ts"
-      const report = yield* inTree({ [file]: everyFence }, inRepository)
+      const report = yield* inTree(R.singleton(file, everyFence), inRepository)
       expect(printed(report)).toEqual([
         refused,
         ...A.map([5, 9, 13, 19, 26, 30], (line) => `err: ${file}:${line}  ${inExample}`)
@@ -363,7 +374,7 @@ describe("laws try", () => {
     "reads an example as its own code: a fragment's strings and comments, JSX, a fence's own mark",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/a/src/Own.ts"
-      const report = yield* inTree({ [file]: ownCode }, inRepository)
+      const report = yield* inTree(R.singleton(file, ownCode), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:5  ${inExample}`,
@@ -376,12 +387,11 @@ describe("laws try", () => {
   )
 
   it.effect(
-    "does not read .agents/, the scratchpad or theme-init.js, and says so; a file beside them is read",
+    "does not read .agents/ or theme-init.js, and says so; a file beside them is read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ".agents/skills/probe/scripts/probe.mjs": script,
-          "scratchpad/src/idea.ts": script,
           "apps/inventory/public/theme-init.js": script
         },
         inRepository
@@ -392,6 +402,7 @@ describe("laws try", () => {
         {
           "apps/inventory/public/theme-init.js": script,
           "apps/inventory/public/other.js": script,
+          "scratchpad/src/idea.ts": script,
           "packages/notes/scratchpad/Idea.ts": script,
           "docs/.agents/Note.ts": script
         },
@@ -401,7 +412,8 @@ describe("laws try", () => {
         refused,
         `err: apps/inventory/public/other.js:2  ${caught}`,
         `err: docs/.agents/Note.ts:2  ${caught}`,
-        `err: packages/notes/scratchpad/Idea.ts:2  ${caught}`
+        `err: packages/notes/scratchpad/Idea.ts:2  ${caught}`,
+        `err: scratchpad/src/idea.ts:2  ${caught}`
       ])
     })
   )
@@ -418,7 +430,7 @@ try { go() } catch {}
 // try:check-ignore-next-line
 try { go() } catch {}
 `
-      const report = yield* inTree({ [file]: silenced }, inRepository)
+      const report = yield* inTree(R.singleton(file, silenced), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:1  a comment that turns a rule against try off (eslint-disable-next-line): no comment does. Remove it`,
@@ -437,7 +449,7 @@ try { go() } catch {}
       const report = yield* inTree(
         {
           [file]: script,
-          "try-ledger.json": json({ files: { [file]: 1 } }),
+          "try-ledger.json": json({ files: R.singleton(file, 1) }),
           ".oxlintrc.json": json({ ignorePatterns: [file], rules: { "no-restricted-syntax": "off" } }),
           "beep.json": json({ laws: { try: false } })
         },
@@ -511,7 +523,7 @@ try { go() } catch {}
           )
           yield* repo.run("git", ["update-index", "--index-info"], { stdin: stages })
           const found = yield* tryStatements()
-          return render(trySentence)(found)
+          return render(TryFinding.trySentence)(found)
         })
       )
       expect(printed(report)).toEqual([refused, `err: ${both}:2  ${caught}`])
@@ -523,7 +535,7 @@ try { go() } catch {}
     Effect.fnUntraced(
       function* (): Effect.fn.Return<Report, RepoError, Repo> {
         const found = yield* tryStatements()
-        return render(trySentence)(found)
+        return render(TryFinding.trySentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.ts": script }, rule),
       Effect.map((report) => {

@@ -3,14 +3,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { VendorFile, VendorPatch, VendorRecord, VendorSource } from "../src/commands/Vendor/Vendor.schema.ts"
-import { VendorCheckFinding, vendorCheck, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
+import { VendorCheckFinding, vendorCheck } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 const commit = "c5cebd5c9de7077493cb9ccaaa18e1d4f73da0b0"
@@ -57,7 +56,7 @@ describe("vendor check", () => {
           }),
           vendorCheck(O.some(upstreamRepo.root))
         )
-        const report = render(vendorCheckSentence)(findings)
+        const report = render(VendorCheckFinding.vendorCheckSentence)(findings)
         expect(report.failed).toBe(failed)
         if (failed) {
           expect(A.some(findings, VendorCheckFinding.guards.SourceHashWrong)).toBe(true)
@@ -74,11 +73,12 @@ describe("vendor check", () => {
         tree({
           "packages/kit/src/A.ts": `${first}export const a = 2\n`,
           "packages/kit/src/stray.ts": "",
+          "packages/kit/test/doc-examples/A.1.ts": "export {}\n",
           "packages/kit/test/doc-examples/empty.txt": "No doc examples to generate.\n",
           "packages/kit/test/Encoded.types.test.ts": "export {}\n",
           "packages/kit/package.json": json({ name: "@x/kit", exports: { ".": "./src/B.ts" } })
         }),
-        Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
+        O.none().pipe(vendorCheck, Effect.map(render(VendorCheckFinding.vendorCheckSentence)))
       )
       expect(report.failed).toBe(true)
       const lines = printed(report)
@@ -98,7 +98,7 @@ describe("vendor check", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree({ "packages/kit/package.json": json({ name: "@x/kit" }) }),
-        Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
+        O.none().pipe(vendorCheck, Effect.map(render(VendorCheckFinding.vendorCheckSentence)))
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
@@ -113,12 +113,12 @@ describe("vendor check", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lost = yield* inTree(
         tree({ "packages/kit/vendor.json": record({ file: { path: "src/Gone.ts" } }) }),
-        Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
+        O.none().pipe(vendorCheck, Effect.map(render(VendorCheckFinding.vendorCheckSentence)))
       )
       expect(printed(lost)[0]).toBe("err: packages/kit/src/Gone.ts: listed in vendor.json but missing")
       const bare = yield* inTree(
         tree({ "packages/kit/src/A.ts": body }),
-        Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
+        O.none().pipe(vendorCheck, Effect.map(render(VendorCheckFinding.vendorCheckSentence)))
       )
       expect(printed(bare)[0]).toBe(
         "err: packages/kit/src/A.ts: the first line is not its provenance line (// Vendored from beep-effect c5cebd5c9de7:packages/kit/src/A.ts …)"
@@ -130,7 +130,7 @@ describe("vendor check", () => {
     const local = "export const a = 2\n"
     // SHA-256 of the patched body, excluding the provenance line.
     const localHash = "1df3032e75cb45e568d2741f3dbf4ba4b11d547f91e906e0563bc9990d9cf07e"
-    const manifest = S.encodeResult(S.fromJsonString(VendorRecord))(
+    const manifest = VendorRecord.FromJson.encodeResult(
       VendorRecord.make({
         source: VendorSource.make({ repository: "beep-effect", commit, path: "packages/kit", license: "MIT" }),
         exports: exportsMap,
@@ -151,13 +151,16 @@ describe("vendor check", () => {
         "packages/kit/vendor.json": manifest,
         "packages/kit/src/A.ts": `// Vendored from beep-effect c5cebd5c9de7:packages/kit/src/A.ts Patched on purpose.\n${local}`
       }),
-      Effect.map(vendorCheck(O.none()), (findings) => {
-        const report = render(vendorCheckSentence)(findings)
-        expect(report.failed).toBe(false)
-        expect(printed(report)).toContain(
-          "out: vendor:check: patched on purpose: packages/kit/src/A.ts (1 patch, against beep-effect c5cebd5c9de7)"
-        )
-      })
+      O.none().pipe(
+        vendorCheck,
+        Effect.map((findings) => {
+          const report = render(VendorCheckFinding.vendorCheckSentence)(findings)
+          expect(report.failed).toBe(false)
+          expect(printed(report)).toContain(
+            "out: vendor:check: patched on purpose: packages/kit/src/A.ts (1 patch, against beep-effect c5cebd5c9de7)"
+          )
+        })
+      )
     )
   })
 
@@ -166,7 +169,7 @@ describe("vendor check", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree({ "packages/kit/vendor.json": record({ file: { patches: [{ reason: "" }] } }) }),
-        Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
+        O.none().pipe(vendorCheck, Effect.map(render(VendorCheckFinding.vendorCheckSentence)))
       )
       expect(printed(report)).toEqual([
         "err: packages/kit/src/A.ts: lists a patch, yet equals upstream",

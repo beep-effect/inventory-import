@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04e323a1b37056091af40c1c3ab879f70a8da806939e5bdba1d79fdae53e7cb2",
+  "review_key": "similar-code:review:v1:26bbca673b331cae8966c5eb5e6dd0460202f797e956bd9a3b80c32f7c8a4603",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lexAll runs the scanner into raw token records, while YamlTokens.tokenize calls lexAll and promotes the records into public YamlToken values wrapped in a Result."
+}

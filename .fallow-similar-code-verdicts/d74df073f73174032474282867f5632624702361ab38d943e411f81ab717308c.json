@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d74df073f73174032474282867f5632624702361ab38d943e411f81ab717308c",
+  "review_key": "similar-code:review:v1:3de1562825b8d4b91024981bf643dffd56d4217e43ddb4d53fc7b101bc316dac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AlertDialogTitle (alert-dialog.tsx) renders `alert-dialog-title` as <AlertDialogPrimitive.Title> with \"text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2\"; AlertDialogDescription (alert-dialog.tsx) renders `alert-dialog-description` as <AlertDialogPrimitive.Description> with \"text-sm text-muted-foreground\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

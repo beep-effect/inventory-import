@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e321b54eaab01f54f188ae397cb166d6bd367b6a74b60b44a17832ced2c6829",
+  "review_key": "similar-code:review:v1:2b1b8eca0e9c6d795511c1131521babcf2571c4d2cbdefcb57a234dcf6918fdd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BoxEditor is a typed box over the cell, with its addons and a day's calendar; ChoiceEditor is a list in a popover over the cell, with the notice of what a pick does. Two editors of different kinds, picked by EditableCell."
+}

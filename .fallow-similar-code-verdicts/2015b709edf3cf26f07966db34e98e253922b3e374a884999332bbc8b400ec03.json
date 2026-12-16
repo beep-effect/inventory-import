@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2015b709edf3cf26f07966db34e98e253922b3e374a884999332bbc8b400ec03",
+  "review_key": "similar-code:review:v1:a47d68cbcf932d32ee7ad15f476419c999bde44d18ac97bdb45655c0779d652b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortItem edits one sort key (field and direction); ReorderedRun is a run of columns with grips that reorders them. Different jobs in two scratchpad menus."
+}

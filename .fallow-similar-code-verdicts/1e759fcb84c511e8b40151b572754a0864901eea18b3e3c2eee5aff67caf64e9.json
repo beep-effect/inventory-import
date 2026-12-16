@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e759fcb84c511e8b40151b572754a0864901eea18b3e3c2eee5aff67caf64e9",
+  "review_key": "similar-code:review:v1:d74314d197c4863538ae5e7e52f18ff65f4826e2222f9b58ed8d6c3f8e4c806b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "keyText encodes unknown keys with an \"undefined\" fallback. quoteJson accepts strings and preserves the original text on error."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39f7c729b3ccc9493074fbd975db72903df8ac42ea3c797b0d785aa45894d8d2",
+  "review_key": "similar-code:review:v1:d034ce6a708b9659ceae5aadc5ecdc6e2b9908d9b26bbb7b80b1f2657fc90fb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getColumnFiltersKey (vendored data-table-parsers.ts) keys every filter by id and serialized value; getActiveFiltersKey (vendored data-table-utils.ts) keys only active filters by id, operator and value. Different filter sets and fields."
+}

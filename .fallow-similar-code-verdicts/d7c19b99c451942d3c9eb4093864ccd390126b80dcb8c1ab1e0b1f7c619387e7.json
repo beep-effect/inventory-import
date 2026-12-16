@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7c19b99c451942d3c9eb4093864ccd390126b80dcb8c1ab1e0b1f7c619387e7",
+  "review_key": "similar-code:review:v1:971df268a34055c0d7acb5341d7f11b1e2ba8617f943667d226ee3e39e8898ea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode exportedBy returns exported names of one statement, while shapesCode declaredAtTop returns every top-level statement's node with an exported flag."
+}

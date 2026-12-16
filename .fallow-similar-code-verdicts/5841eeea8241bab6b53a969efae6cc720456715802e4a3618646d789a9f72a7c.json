@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5841eeea8241bab6b53a969efae6cc720456715802e4a3618646d789a9f72a7c",
+  "review_key": "similar-code:review:v1:aed4946ac4cf9f0e4cb4f819afe55234f4084c967249983942dff887065a69ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

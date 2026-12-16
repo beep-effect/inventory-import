@@ -1,6 +1,5 @@
 /**
- * What the Items table writes into the address when the person sorts, filters or changes page: the same text as when
- * the table's state was React state (goals/atoms, "The kit on atoms"). A sort, a search or a filter goes back to page
+ * What the Items table writes into the address when the person sorts, filters or changes page. A sort, a search or a filter goes back to page
  * one; a typed filter waits for a pause of 300 ms before it is written, and a change of page writes a waiting filter
  * first. The table here is the kit's own store, driven as the table drives it, on the Items page's config.
  *
@@ -10,13 +9,14 @@
 import { beforeEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import type { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { itemsTable } from "@inventory/catalog-web/Items/ItemsTable.data"
 import { libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
@@ -24,7 +24,7 @@ import { location } from "@inventory/ui/Route.atoms"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
-import { registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -54,7 +54,13 @@ const browser = vi.hoisted(() => {
   })
   return { at, go, replaced }
 })
-vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(() => "1", { dismiss: () => undefined, error: () => "1" }),
+  Toaster: () => null
+}))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 const here = () => `${browser.at.pathname}${decodeURIComponent(browser.at.search)}`
 
@@ -131,8 +137,7 @@ describe("the Items table's address", () => {
   it.effect(
     "a typed filter waits for a pause of 300 ms, showing what was typed meanwhile",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
-      // (@inventory/ui's components/data-table/data-table-state.ts).
+      // The table schedules the address write with setTimeout on the wall clock.
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("was")])
@@ -151,8 +156,7 @@ describe("the Items table's address", () => {
   it.effect(
     "a change of page writes a waiting filter first, then the page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
-      // (@inventory/ui's components/data-table/data-table-state.ts).
+      // The table schedules the address write with setTimeout on the wall clock.
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("wash")])
@@ -167,8 +171,7 @@ describe("the Items table's address", () => {
   it.effect(
     "a filter waiting when the table leaves the screen is never written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
-      // (@inventory/ui's components/data-table/data-table-state.ts).
+      // The table schedules the address write with setTimeout on the wall clock.
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("wash")])
@@ -202,18 +205,15 @@ describe("the Items server answer corrects an out-of-range address", () => {
         browser.replaced.length = 0
         browser.go(null, "", "/items?page=999")
         const asked: Array<number> = []
-        const registry = yield* registryOnTestClock({
-          ...registryStart,
-          endpoints: {
-            items: {
-              page: ({ query }) =>
-                Effect.sync(() => {
-                  asked.push(query.page)
-                  return ItemPage.make({ data: [], pageCount: example.pageCount, total: example.total })
-                })
-            }
-          }
+        const model = yield* itemsModelWith({
+          ...itemsModelStart,
+          page: (query) =>
+            Effect.sync(() => {
+              asked.push(query.page)
+              return ItemPage.make({ data: [], pageCount: example.pageCount, total: example.total })
+            })
         })
+        const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
         registry.mount(itemsPage)
         yield* settle
         expect(here()).toBe(example.address)
@@ -225,22 +225,19 @@ describe("the Items server answer corrects an out-of-range address", () => {
 })
 
 it.effect(
-  "sends the bookmarked search, category, sort and page size to the Items endpoint",
+  "asks the catalog's model's ItemsPage the bookmarked search, category, order, join and page size",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     browser.go(null, "", "/items?search=washer&category=components&sort=unitCost.desc&perPage=50")
-    const queries: Array<ItemQueryParams> = []
-    const registry = yield* registryOnTestClock({
-      ...registryStart,
-      endpoints: {
-        items: {
-          page: ({ query }) =>
-            Effect.sync(() => {
-              queries.push(query)
-              return ItemPage.make({ data: [], pageCount: 1, total: 0 })
-            })
-        }
-      }
+    const queries: Array<ItemQuery> = []
+    const model = yield* itemsModelWith({
+      ...itemsModelStart,
+      page: (query) =>
+        Effect.sync(() => {
+          queries.push(ItemQuery.make(query))
+          return ItemPage.make({ data: [], pageCount: 1, total: 0 })
+        })
     })
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
     registry.mount(itemsPage)
     yield* settle
     expect(queries).toMatchObject([
@@ -248,8 +245,9 @@ it.effect(
         page: 1,
         perPage: 50,
         search: "washer",
-        sort: [{ id: "unitCost", desc: true }],
-        filters: [{ id: "category", value: ["components"], operator: "inArray" }]
+        sorting: [{ id: "unitCost", desc: true }],
+        filters: [{ id: "category", value: ["components"], operator: "inArray" }],
+        joinOperator: "and"
       }
     ])
   })

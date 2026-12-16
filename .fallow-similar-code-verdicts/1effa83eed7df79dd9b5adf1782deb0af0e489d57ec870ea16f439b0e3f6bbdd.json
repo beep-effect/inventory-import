@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1effa83eed7df79dd9b5adf1782deb0af0e489d57ec870ea16f439b0e3f6bbdd",
+  "review_key": "similar-code:review:v1:74ada4eb2ce8cee6d880eaf87f05f1b3ffbd743ff71e6dcf0137ebecb4a08349",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

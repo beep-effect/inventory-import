@@ -1,5 +1,5 @@
 /**
- * The blocks of @alchemy.run/domain one file declares, read from its syntax tree: a call of a block's maker, under
+ * The Alchemy domain blocks one file declares, read from its syntax tree: a call of a block's maker, under
  * whichever name the file imported it by (`Domain.View(` through `import * as Domain from "@alchemy.run/domain"`, or
  * from `"@alchemy.run/domain/index"`, or through `import Domain = require("@alchemy.run/domain")`, `View(` through
  * `import { View } from "@alchemy.run/domain"`, `View.make(` through `import * as View from
@@ -22,6 +22,8 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -35,7 +37,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { child, childString, children, isNode, syntaxNodeTypes, writtenName, writtenText } from "./tryCode.ts"
 
 /**
  * A block or service port the block-files law recognizes.
@@ -45,6 +47,8 @@ import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
  * This includes the eleven blocks the law places by their ending, the other blocks of the
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
+ *
+ * @category models
  */
 // literal-case: each is the file ending that holds the block (`X.view.ts`), compared with KindEnding as written
 export const BlockKind = LiteralKit([
@@ -70,7 +74,6 @@ export const BlockKind = LiteralKit([
   "relation"
 ]).pipe($I.annotate("BlockKind", { description: "A block or service port the block-files law recognizes." }))
 
-/** The decoded value of `BlockKind`. */
 export type BlockKind = typeof BlockKind.Type
 
 export declare namespace BlockKind {
@@ -116,7 +119,7 @@ class BlockAt extends S.Opaque<BlockAt, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("BlockAt", { description: "A file’s declared block" }))
 ) {}
 
-/** One name a file picks out of a module: `Event` of `import { Event } from "./Opened.event.ts"`, a type's included. */
+/** One name a file picks out of a module: `Event`, imported from a module, a type included. */
 class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
   S.Struct({
     imported: S.String.pipe(S.annotateKey({ description: "The imported name" })),
@@ -126,8 +129,14 @@ class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The block declarations and imports read in one file
+ *
+ * **Details**
+ *
  * What reading one file gives: its blocks, whether they are all it holds, the names it exports and those it picks, or
  * the parser's first complaint when it could not read the file.
+ *
+ * @category models
  */
 export const BlocksRead = S.TaggedUnion({
   Read: {
@@ -143,13 +152,26 @@ export const BlocksRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("BlocksRead", { description: "The block declarations and imports read in one file" }))
 
-/** The decoded value of `BlocksRead`. */
 export type BlocksRead = typeof BlocksRead.Type
 
-/** The encoded value of `BlocksRead`, written out, and each of its cases. */
 export declare namespace BlocksRead {
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<BlocksRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `BlocksRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{
@@ -163,20 +185,52 @@ export declare namespace BlocksRead {
       readonly picked: ReadonlyArray<{ readonly imported: string; readonly from: string; readonly line: number }>
     }
   }
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Unread"`. Read the decoded payload from `complaint`.
+   *
+   * @category models
+   */
   export type Unread = Extract<BlocksRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `BlocksRead` in its serialized form, with `complaint`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly complaint: string
     }
   }
+  /**
+   * The encoded form accepted by the `BlocksRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 
-export type { BlockAt, PickedAt }
+/**
+ * A file’s declared block
+ *
+ * @category models
+ */
+export type { BlockAt }
+
+/**
+ * A name picked from an import
+ *
+ * @category models
+ */
+export type { PickedAt }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
-const makers: Readonly<Record<string, BlockKind>> = {
+const makers: R.ReadonlyRecord<string, BlockKind> = {
   View: "view",
   Query: "query",
   Projection: "projection",
@@ -198,25 +252,13 @@ const makers: Readonly<Record<string, BlockKind>> = {
 }
 
 /** The modules whose `Service` declares a block: a middleware, or a port. */
-const services: Readonly<Record<string, BlockKind>> = {
+const services: R.ReadonlyRecord<string, BlockKind> = {
   "effect/rpc/RpcMiddleware": "middleware",
   "effect/Context": "port"
 }
 
 const domain = "@alchemy.run/domain"
 
-const nameOf: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> =>
-  O.flatMap(child(node, key), (found) => O.liftPredicate(found["name"], P.isString))
-)
-const stringOf: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> =>
-  O.flatMap(child(node, key), (found) => O.liftPredicate(found["value"], P.isString))
-)
 const specifiersOf = (node: Node): ReadonlyArray<Node> =>
   A.filter(A.isArray(node["specifiers"]) ? node["specifiers"] : [], isNode)
 const typeOnly = (node: Node): boolean => node["importKind"] === "type"
@@ -255,18 +297,6 @@ const unwrapped = (node: Node): Node => {
   return at
 }
 
-/** The text a node writes out: a string, or a template with nothing put into it (`\`View\``). */
-const textOf = (node: Node): O.Option<string> =>
-  node.type === syntaxNodeTypes.Literal
-    ? O.liftPredicate(node["value"], P.isString)
-    : node.type === "TemplateLiteral" && A.isReadonlyArrayEmpty(nodesOf(node, "expressions"))
-      ? O.flatMap(A.head(nodesOf(node, "quasis")), (quasi) =>
-          O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) =>
-            O.liftPredicate(value["cooked"], P.isString)
-          )
-        )
-      : O.none()
-
 /** A module's name with a trailing `/index` taken off: `@alchemy.run/domain` of `@alchemy.run/domain/index`. */
 const moduleOf = (from: string): string =>
   Str.endsWith("/index")(from) ? Str.slice(0, from.length - "/index".length)(from) : from
@@ -274,13 +304,13 @@ const moduleOf = (from: string): string =>
 /** How the file's names reach a maker: a namespace and the member that is the maker, or a name that is one. */
 interface Bindings {
   /** A namespace's local name, to the members of it that are makers. */
-  readonly namespaces: Readonly<Record<string, Readonly<Record<string, BlockKind>>>>
+  readonly namespaces: R.ReadonlyRecord<string, R.ReadonlyRecord<string, BlockKind>>
   /** A local name that is a maker itself. */
-  readonly names: Readonly<Record<string, BlockKind>>
+  readonly names: R.ReadonlyRecord<string, BlockKind>
 }
 
 /** The makers a module holds, by member name: the index's makers, a module's own `make`, or a `Service`. */
-const membersOf = (written: string): Readonly<Record<string, BlockKind>> => {
+const membersOf = (written: string): R.ReadonlyRecord<string, BlockKind> => {
   const from = moduleOf(written)
   return from === domain
     ? makers
@@ -288,7 +318,7 @@ const membersOf = (written: string): Readonly<Record<string, BlockKind>> => {
         onSome: (kind) => R.singleton("Service", kind),
         onNone: () =>
           O.match(
-            A.findFirst(R.toEntries(makers), ([name]) => from === `${domain}/${name}`),
+            R.findFirst(makers, (_, name) => from === `${domain}/${name}`),
             { onNone: () => R.empty<string, BlockKind>(), onSome: ([, kind]) => R.singleton("make", kind) }
           )
       })
@@ -301,18 +331,17 @@ const membersOf = (written: string): Readonly<Record<string, BlockKind>> => {
 const requiredOf = (declaration: Node): Bindings => {
   const members = typeOnly(declaration)
     ? R.empty<string, BlockKind>()
-    : O.match(
-        O.flatMap(
-          O.filter(
-            child(declaration, "moduleReference"),
-            (reference) => reference.type === "TSExternalModuleReference"
-          ),
-          (reference) => stringOf(reference, "expression")
-        ),
-        { onNone: () => R.empty<string, BlockKind>(), onSome: membersOf }
+    : child(declaration, "moduleReference").pipe(
+        O.filter((reference) => reference.type === "TSExternalModuleReference"),
+        O.flatMap((reference) => childString(reference, "expression", "value")),
+        O.match({ onNone: () => R.empty<string, BlockKind>(), onSome: membersOf })
       )
-  const namespaces =
-    R.size(members) > 0 ? O.toArray(O.map(nameOf(declaration, "id"), (local) => [local, members] as const)) : []
+  const namespaces = !R.isEmptyReadonlyRecord(members)
+    ? childString(declaration, "id", "name").pipe(
+        O.map((local) => [local, members] as const),
+        O.toArray
+      )
+    : []
   return { namespaces: R.fromEntries(namespaces), names: R.empty<string, BlockKind>() }
 }
 
@@ -321,31 +350,37 @@ const importEqualsOf = (statement: Node): ReadonlyArray<Node> =>
   statement.type === "TSImportEqualsDeclaration"
     ? A.of(statement)
     : statement.type === "ExportNamedDeclaration"
-      ? O.toArray(O.filter(child(statement, "declaration"), (inner) => inner.type === "TSImportEqualsDeclaration"))
+      ? child(statement, "declaration").pipe(
+          O.filter((inner) => inner.type === "TSImportEqualsDeclaration"),
+          O.toArray
+        )
       : []
 
 /** What one import declaration binds: the members a namespace of its module holds as makers, and each name it imports. */
 const bindingsOf = (declaration: Node): Bindings => {
-  const members = O.match(stringOf(declaration, "source"), {
+  const members = O.match(childString(declaration, "source", "value"), {
     onNone: () => R.empty<string, BlockKind>(),
     onSome: membersOf
   })
   const kept = typeOnly(declaration) ? [] : A.filter(specifiersOf(declaration), (specifier) => !typeOnly(specifier))
   const namespaces = A.flatMap(kept, (specifier) =>
-    specifier.type === "ImportNamespaceSpecifier" && R.size(members) > 0
-      ? O.toArray(O.map(nameOf(specifier, "local"), (local) => [local, members] as const))
+    specifier.type === "ImportNamespaceSpecifier" && !R.isEmptyReadonlyRecord(members)
+      ? childString(specifier, "local", "name").pipe(
+          O.map((local) => [local, members] as const),
+          O.toArray
+        )
       : []
   )
   const names = A.flatMap(kept, (specifier) =>
     specifier.type === "ImportSpecifier"
-      ? O.toArray(
-          O.flatMap(
-            O.orElse(nameOf(specifier, "imported"), () => stringOf(specifier, "imported")),
-            (imported) =>
-              O.flatMap(R.get(members, imported), (kind) =>
-                O.map(nameOf(specifier, "local"), (local) => [local, kind] as const)
-              )
-          )
+      ? childString(specifier, "imported", "name").pipe(
+          O.orElse(() => childString(specifier, "imported", "value")),
+          O.flatMap((imported) =>
+            O.flatMap(R.get(members, imported), (kind) =>
+              O.map(childString(specifier, "local", "name"), (local) => [local, kind] as const)
+            )
+          ),
+          O.toArray
         )
       : []
   )
@@ -357,7 +392,9 @@ const bindingsOf = (declaration: Node): Bindings => {
  * the name written out.
  */
 const memberOf = (callee: Node): O.Option<string> =>
-  callee["computed"] === true ? O.flatMap(child(callee, "property"), textOf) : nameOf(callee, "property")
+  callee["computed"] === true
+    ? O.flatMap(child(callee, "property"), writtenText)
+    : childString(callee, "property", "name")
 
 /** The name an expression is, once unwrapped: `Domain` of `(Domain satisfies object)`. */
 const identifierOf = (node: Node): O.Option<string> =>
@@ -371,16 +408,22 @@ const kindOfCall: {
   (bindings: Bindings): (call: Node) => O.Option<BlockKind>
   (call: Node, bindings: Bindings): O.Option<BlockKind>
 } = dual(2, (call: Node, bindings: Bindings): O.Option<BlockKind> =>
-  O.flatMap(O.map(child(call, "callee"), unwrapped), (callee) =>
-    callee.type === syntaxNodeTypes.Identifier
-      ? O.flatMap(identifierOf(callee), (name) => R.get(bindings.names, name))
-      : callee.type === "MemberExpression"
-        ? O.flatMap(O.flatMap(child(callee, "object"), identifierOf), (space) =>
-            O.flatMap(R.get(bindings.namespaces, space), (members) =>
-              O.flatMap(memberOf(callee), (member) => R.get(members, member))
+  child(call, "callee").pipe(
+    O.map(unwrapped),
+    O.flatMap((callee) =>
+      callee.type === syntaxNodeTypes.Identifier
+        ? O.flatMap(identifierOf(callee), (name) => R.get(bindings.names, name))
+        : callee.type === "MemberExpression"
+          ? child(callee, "object").pipe(
+              O.flatMap(identifierOf),
+              O.flatMap((space) =>
+                O.flatMap(R.get(bindings.namespaces, space), (members) =>
+                  O.flatMap(memberOf(callee), (member) => R.get(members, member))
+                )
+              )
             )
-          )
-        : O.none()
+          : O.none()
+    )
   )
 )
 
@@ -393,7 +436,7 @@ const firstText = (call: Node): O.Option<string> =>
 /** The name a node declares for what is under it: a class's own, or a constant's. */
 const declaredName = (node: Node): O.Option<string> =>
   node.type === "ClassDeclaration" || node.type === "ClassExpression" || node.type === "VariableDeclarator"
-    ? nameOf(node, "id")
+    ? childString(node, "id", "name")
     : O.none()
 
 /** Statements that bring names in or declare types only: they hold no code beside a file's blocks. */
@@ -415,12 +458,6 @@ const holdsNoCode = (statement: Node): boolean =>
       onSome: holdsNoCode
     }))
 
-/** A name as an import or an export writes it: an identifier, or a string (`export { a as "b" }`). */
-const writtenName: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> => O.orElse(nameOf(node, key), () => stringOf(node, key)))
-
 /** The names one statement at a file's top exports: what it declares, or each name of a list with no module. */
 const exportedBy = (statement: Node): ReadonlyArray<string> =>
   statement.type !== "ExportNamedDeclaration"
@@ -430,9 +467,9 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
           declaration.type === "VariableDeclaration"
             ? A.filterMap(
                 nodesOf(declaration, "declarations"),
-                Filter.fromPredicateOption((one) => nameOf(one, "id"))
+                Filter.fromPredicateOption((one) => childString(one, "id", "name"))
               )
-            : O.toArray(nameOf(declaration, "id")),
+            : O.toArray(childString(declaration, "id", "name")),
         onNone: () =>
           O.isSome(child(statement, "source"))
             ? []
@@ -445,7 +482,20 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
 /**
  * Every block `source` declares, in the order written, or why it could not be read.
  *
- * @example readBlocks({ file: "a.ts", source: 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}' }) // Read { found: [{ kind: "view", name: Some("V"), line: 2 }], ... }
+ * **Example** (Reading the name and line of a domain view)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { readBlocks } from "./blocksCode.ts"
+ *
+ * const source = 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}'
+ * const report = readBlocks({ file: "V.ts", source })
+ * const found = report._tag === "Read" ? report.found : []
+ * A.map(found, (at) => [at.kind, at.name, at.line]) // => [["view", O.some("V"), 2]]
+ * ```
+ *
+ * @category getters
  */
 export const readBlocks = (input: { readonly file: string; readonly source: string }): BlocksRead => {
   const parsed = parseSync(input.file, input.source)
@@ -457,73 +507,74 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
   const declarations = A.filter(body, (statement) => statement.type === "ImportDeclaration")
   const bound = A.appendAll(A.map(declarations, bindingsOf), A.map(A.flatMap(body, importEqualsOf), requiredOf))
   const bindings: Bindings = {
-    namespaces: A.reduce(bound, R.empty<string, Readonly<Record<string, BlockKind>>>(), (all, one) => ({
-      ...all,
-      ...one.namespaces
-    })),
-    names: A.reduce(bound, R.empty<string, BlockKind>(), (all, one) => ({ ...all, ...one.names }))
+    namespaces: R.fromEntries(Iterable.flatMap(bound, (one) => R.toEntries(one.namespaces))),
+    names: R.fromEntries(Iterable.flatMap(bound, (one) => R.toEntries(one.names)))
   }
   const line = linesOf(input.source)
-  const found: Array<BlockAt> = []
-  // Where each block's call starts, to tell a statement that declares a block from one that holds other code.
-  const starts: Array<number> = []
-  // Which class or constant has given its name to a block: the first block under it takes its name, and a block
-  // written inside another (a view inside a model's `views`) takes the name it gives itself.
-  const named: Array<number> = []
-  let declared = 0
-  // Each node with the name of the nearest class or constant around it, visited once, from a list of its own, in
-  // the order written: a node's children go on the list last first, and the list is taken from its end.
-  const left: Array<{ readonly node: Node; readonly name: O.Option<string>; readonly scope: number }> = [
-    { node: program, name: O.none(), scope: 0 }
-  ]
-  while (A.isArrayNonEmpty(left)) {
-    const { node, name, scope: around } = A.lastNonEmpty(left)
-    left.pop()
-    const own = declaredName(node)
-    if (O.isSome(own)) declared += 1
-    const here = O.orElse(own, () => name)
-    const scope = O.isSome(own) ? declared : around
-    if (node.type === "CallExpression") {
-      const kind = kindOfCall(node, bindings)
-      if (O.isSome(kind)) {
-        starts.push(node.start)
-        const first = O.isSome(here) && !A.contains(named, scope)
-        if (first) named.push(scope)
-        found.push(
-          BlockAt.make({
-            kind: kind.value,
-            name: first ? here : O.orElse(firstText(node), () => here),
-            tag: firstText(node),
-            line: line(node.start)
-          })
-        )
-      }
+  // Visit each node once in source order, carrying its nearest class or constant.
+  function* scopedNodes(root: Node) {
+    let declared = 0
+    const left: Array<{ readonly node: Node; readonly name: O.Option<string>; readonly scope: number }> = [
+      { node: root, name: O.none(), scope: 0 }
+    ]
+    while (A.isArrayNonEmpty(left)) {
+      const { node, name, scope: around } = A.lastNonEmpty(left)
+      left.pop()
+      const own = declaredName(node)
+      const here = O.orElse(own, () => name)
+      const scope = O.isSome(own) ? ++declared : around
+      yield { node, here, scope }
+      for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
     }
-    for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
   }
+  const calls = Iterable.filterMap(
+    scopedNodes(program),
+    Filter.fromPredicateOption((entry) =>
+      entry.node.type === "CallExpression"
+        ? O.map(kindOfCall(entry.node, bindings), (kind) => ({ ...entry, kind }))
+        : O.none()
+    )
+  )
+  const [, blocks] = A.mapAccum(calls, HashSet.empty<number>(), (named, { node, kind, here, scope }) => {
+    const first = O.isSome(here) && !HashSet.has(named, scope)
+    const tag = firstText(node)
+    return [
+      first ? HashSet.add(named, scope) : named,
+      {
+        start: node.start,
+        block: BlockAt.make({ kind, name: first ? here : O.orElse(tag, () => here), tag, line: line(node.start) })
+      }
+    ]
+  })
   const alone = A.every(
     body,
     (statement) =>
-      holdsNoCode(statement) || A.some(starts, (start) => start >= statement.start && start < statement.end)
+      holdsNoCode(statement) || A.some(blocks, ({ start }) => start >= statement.start && start < statement.end)
   )
   const picked = A.flatMap(declarations, (declaration) =>
-    O.match(stringOf(declaration, "source"), {
+    O.match(childString(declaration, "source", "value"), {
       onNone: () => A.empty<PickedAt>(),
       onSome: (from) =>
         A.flatMap(specifiersOf(declaration), (specifier) =>
           specifier.type === "ImportSpecifier"
-            ? O.toArray(
-                O.map(writtenName(specifier, "imported"), (imported) =>
+            ? writtenName(specifier, "imported").pipe(
+                O.map((imported) =>
                   PickedAt.make({
                     imported,
                     from,
                     line: line(declaration.start)
                   })
-                )
+                ),
+                O.toArray
               )
             : []
         )
     })
   )
-  return BlocksRead.cases.Read.make({ found, alone, exported: A.flatMap(body, exportedBy), picked })
+  return BlocksRead.cases.Read.make({
+    found: A.map(blocks, ({ block }) => block),
+    alone,
+    exported: A.flatMap(body, exportedBy),
+    picked
+  })
 }

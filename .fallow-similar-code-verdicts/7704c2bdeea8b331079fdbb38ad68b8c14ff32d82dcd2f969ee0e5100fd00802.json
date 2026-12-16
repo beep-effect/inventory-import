@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7704c2bdeea8b331079fdbb38ad68b8c14ff32d82dcd2f969ee0e5100fd00802",
+  "review_key": "similar-code:review:v1:db2552100a9af2cea9ef0ef5ef1d380476d9aeceac3b52e4bf7831ca09dd509d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "removeRefusedTags safely edits disallowed JSDoc tags; readScopedBlock extracts documentation records and reports layout problems."
+}

@@ -1,10 +1,12 @@
 import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 /**
  * Made-up stock for a small fabrication shop, for the review gallery and its tests. Development only: nothing in
@@ -163,8 +165,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
 /** The same columns with Unit tied between two file columns, so the import is blocked until the person picks. */
 export const columnsUnmatched: ReadonlyArray<ReviewColumn> = A.map(columns, (column) =>
   column.id === "unit"
-    ? {
-        ...column,
+    ? Struct.assign(column, {
         match: O.some(
           ColumnMatch.cases.Unmatched.make({
             candidates: [
@@ -173,7 +174,7 @@ export const columnsUnmatched: ReadonlyArray<ReviewColumn> = A.map(columns, (col
             ]
           })
         )
-      }
+      })
     : column
 )
 
@@ -477,17 +478,26 @@ const Role = LiteralKit(["Each", "Length", "Cost", "CopyA", "CopyB", "Below", "N
 )
 type Role = typeof Role.Type
 
-const roleOf = (rank: number): Role => {
-  if (rank < 9) return "Each"
-  if (rank < 12) return "Length"
-  if (rank < 21) return "Cost"
-  if (rank < 29) return rank % 2 === 1 ? "CopyA" : "CopyB"
-  if (rank < 36) return "Below"
-  if (rank < 42) return "Name"
-  if (rank < 50) return "Kg"
-  if (rank < 59) return "Pcs"
-  return "Clean"
-}
+/** Each role's band of ranks, in order: a rank takes the first band it is under. The copies alternate by rank. */
+const roleBands: ReadonlyArray<{ readonly under: number; readonly role: (rank: number) => Role }> = [
+  { under: 9, role: () => "Each" },
+  { under: 12, role: () => "Length" },
+  { under: 21, role: () => "Cost" },
+  { under: 29, role: (rank) => (rank % 2 === 1 ? "CopyA" : "CopyB") },
+  { under: 36, role: () => "Below" },
+  { under: 42, role: () => "Name" },
+  { under: 50, role: () => "Kg" },
+  { under: 59, role: () => "Pcs" }
+]
+
+const roleOf = (rank: number): Role =>
+  O.match(
+    A.findFirst(roleBands, (band) => rank < band.under),
+    {
+      onNone: (): Role => "Clean",
+      onSome: (band) => band.role(rank)
+    }
+  )
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 const whole = new Intl.NumberFormat("en-US")
@@ -539,170 +549,184 @@ export function makeRows(input: {
   readonly clean?: boolean
   readonly withoutUnit?: boolean
 }): ReadonlyArray<ReviewRow> {
-  const rows: Array<ReviewRow & { readonly cells: StockCells }> = []
   const cycling = A.map(families, (family) => {
     const turn = MutableRef.make(0)
     return { ...family, next: () => MutableRef.getAndIncrement(turn) }
   })
-  for (let position = 0; position < input.size; position += 1) {
-    const rank = rankOf(position % block)
-    const lot = Math.floor(position / block)
-    const role: Role = input.clean === true ? "Clean" : roleOf(rank)
-    // The role picks the kind of item so the mess is believable: bolts counted "each", bar bought in "lengths".
-    const pool =
-      role === "Each" || role === "Pcs"
-        ? A.filter(cycling, (family) => family.unit === "pcs")
-        : role === "Length"
-          ? A.filter(cycling, (family) => family.unit === "m")
-          : role === "Kg"
-            ? A.filter(cycling, (family) => family.unit === "kg")
-            : cycling
-    const family = A.match(pool, {
-      onEmpty: () => A.headNonEmpty(cycling),
-      onNonEmpty: (pool) => cycle(pool, position)
-    })
-    const turn = family.next()
-    const size = A.reduce(family.sizes, A.headNonEmpty(family.sizes), (chosen, size, index) =>
-      index === turn % family.sizes.length ? size : chosen
-    )
-    const series = Math.floor(turn / family.sizes.length)
-    const suffix =
-      series === 0 ? "" : ` / ${String.fromCharCode(65 + (series % 26))}${series > 25 ? Math.floor(series / 26) : ""}`
-    const id = `r${position + 1}`
-    const line = position + 2
-    const onHand = ((position * 37) % 23) * (family.unit === "pcs" ? 50 : 5) + (family.unit === "pcs" ? 100 : 10)
-    const cells: StockCells = {
-      name: `${family.name} ${size[0]}${suffix}`,
-      sku: `${family.code}-${size[1]}${Str.isEmpty(suffix) ? "" : `-${Str.slice(3)(suffix)}`}`,
-      category: family.category,
-      unit: family.unit,
-      onHand: whole.format(onHand),
-      reorder: whole.format(Math.max(5, Math.round(onHand / 5))),
-      cost: money.format(family.cost + (turn % 7) * 0.35),
-      supplier: family.supplier,
-      bin: `${"ABCDEF"[position % 6]}-${Str.padStart(2, "0")(String((position % 14) + 1))}`,
-      lead: String(3 + (position % 5) * 2)
-    }
-    let problem: O.Option<Problem> = O.none()
-    let applied: ReadonlyArray<Fix> = []
-    // Ranks pair up (21 with 22, 23 with 24, ...): the later row repeats the earlier row's SKU.
-    const copy = (): void => {
-      const otherRank = role === "CopyA" ? rank + 1 : rank - 1
-      const otherPosition = lot * block + ((otherRank * 51) % block)
-      if (otherPosition >= input.size) return
-      problem = Problem.makeOption({
-        kind: "copy",
-        answer: { kind: "Type", column: "sku" },
-        ask: O.some("Type a new SKU"),
-        rivals: O.some([`r${otherPosition + 1}`])
-      })
-    }
-    Role.match(role, {
-      Each: () => {
-        cells.unit = rank < 6 ? "ea" : "each"
-        problem = Problem.makeOption({
-          kind: "unit",
-          answer: { kind: "Fix", column: O.some("unit"), fix: eachFix(cells.unit) }
-        })
-      },
-      Length: () => {
-        cells.unit = "length"
-        problem = Problem.makeOption({ kind: "unit", answer: { kind: "Fix", column: O.some("unit"), fix: lengthFix } })
-      },
-      Cost: () => {
-        cells.cost = ""
-        problem = Problem.makeOption({
-          kind: "cost",
-          answer: { kind: "Type", column: "cost" },
-          ask: O.some("Type a cost")
-        })
-      },
-      CopyA: copy,
-      CopyB: copy,
-      Below: () => {
-        cells.onHand = `-${(position % 9) + 3}`
-        problem = Problem.makeOption({
-          kind: "below",
-          answer: { kind: "Type", column: "onHand" },
-          ask: O.some("Type the count")
-        })
-      },
-      Name: () => {
-        cells.name = ""
-        problem = Problem.makeOption({
-          kind: "name",
-          answer: {
-            kind: "Fix",
-            column: O.some("name"),
-            fix: Fix.make({
-              column: "name",
-              to: cells.sku,
-              by: O.some("Rule"),
-              confidence: O.some("Medium"),
-              kind: "name",
-              why: {
-                basis: "The file has no name for this row.",
-                detail: O.some("Its SKU is the only label it has, so the SKU is offered as the name.")
-              }
-            })
-          }
-        })
-      },
-      Kg: () => {
-        cells.unit = rank < 47 ? "KG" : "Kgs"
-        applied = [caseFix("kg")]
-      },
-      Pcs: () => {
-        cells.unit = rank < 56 ? "PCS" : "Pcs."
-        applied = [caseFix("pcs")]
-      },
-      Clean: () => undefined
-    })
-    if (input.withoutUnit === true) {
-      cells.unit = ""
-      applied = []
-      problem = O.filter(problem, (value) => value.kind !== "unit")
-    }
-    rows.push({ ...ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), cells })
+  // Bolts counted "each", bar bought in "lengths", and case fixes draw from their own unit.
+  const pieces = A.filter(cycling, (family) => family.unit === "pcs")
+  const metres = A.filter(cycling, (family) => family.unit === "m")
+  const kilograms = A.filter(cycling, (family) => family.unit === "kg")
+  const poolFor = (role: Role) => {
+    if (role === "Each" || role === "Pcs") return pieces
+    if (role === "Length") return metres
+    if (role === "Kg") return kilograms
+    return cycling
   }
+  const positions = Iterable.takeWhile(
+    Iterable.makeBy((position) => position),
+    (position) => position < input.size
+  )
+  const rows = A.fromIterable(
+    Iterable.map(positions, (position) => {
+      const rank = rankOf(position % block)
+      const lot = Math.floor(position / block)
+      const role: Role = input.clean === true ? "Clean" : roleOf(rank)
+      const family = A.match(poolFor(role), {
+        onEmpty: () => A.headNonEmpty(cycling),
+        onNonEmpty: (pool) => cycle(pool, position)
+      })
+      const turn = family.next()
+      const size = cycle(family.sizes, turn)
+      const series = Math.floor(turn / family.sizes.length)
+      const suffix =
+        series === 0 ? "" : ` / ${String.fromCharCode(65 + (series % 26))}${series > 25 ? Math.floor(series / 26) : ""}`
+      const id = `r${position + 1}`
+      const line = position + 2
+      const onHand = (((position * 37) % 23) + 2) * (family.unit === "pcs" ? 50 : 5)
+      const cells: StockCells = {
+        name: `${family.name} ${size[0]}${suffix}`,
+        sku: `${family.code}-${size[1]}${Str.isEmpty(suffix) ? "" : `-${Str.slice(3)(suffix)}`}`,
+        category: family.category,
+        unit: family.unit,
+        onHand: whole.format(onHand),
+        reorder: whole.format(Math.max(5, Math.round(onHand / 5))),
+        cost: money.format(family.cost + (turn % 7) * 0.35),
+        supplier: family.supplier,
+        bin: `${"ABCDEF"[position % 6]}-${Str.padStart(2, "0")(String((position % 14) + 1))}`,
+        lead: String(3 + (position % 5) * 2)
+      }
+      let problem: O.Option<Problem> = O.none()
+      let applied: ReadonlyArray<Fix> = []
+      // Ranks pair up (21 with 22, 23 with 24, ...): the later row repeats the earlier row's SKU.
+      const copy = (): void => {
+        const otherRank = role === "CopyA" ? rank + 1 : rank - 1
+        const otherPosition = lot * block + ((otherRank * 51) % block)
+        if (otherPosition >= input.size) return
+        problem = Problem.makeOption({
+          kind: "copy",
+          answer: { kind: "Type", column: "sku" },
+          ask: O.some("Type a new SKU"),
+          rivals: O.some([`r${otherPosition + 1}`])
+        })
+      }
+      Role.match(role, {
+        Each: () => {
+          cells.unit = rank < 6 ? "ea" : "each"
+          problem = Problem.makeOption({
+            kind: "unit",
+            answer: { kind: "Fix", column: O.some("unit"), fix: eachFix(cells.unit) }
+          })
+        },
+        Length: () => {
+          cells.unit = "length"
+          problem = Problem.makeOption({
+            kind: "unit",
+            answer: { kind: "Fix", column: O.some("unit"), fix: lengthFix }
+          })
+        },
+        Cost: () => {
+          cells.cost = ""
+          problem = Problem.makeOption({
+            kind: "cost",
+            answer: { kind: "Type", column: "cost" },
+            ask: O.some("Type a cost")
+          })
+        },
+        CopyA: copy,
+        CopyB: copy,
+        Below: () => {
+          cells.onHand = `-${(position % 9) + 3}`
+          problem = Problem.makeOption({
+            kind: "below",
+            answer: { kind: "Type", column: "onHand" },
+            ask: O.some("Type the count")
+          })
+        },
+        Name: () => {
+          cells.name = ""
+          problem = Problem.makeOption({
+            kind: "name",
+            answer: {
+              kind: "Fix",
+              column: O.some("name"),
+              fix: Fix.make({
+                column: "name",
+                to: cells.sku,
+                by: O.some("Rule"),
+                confidence: O.some("Medium"),
+                kind: "name",
+                why: {
+                  basis: "The file has no name for this row.",
+                  detail: O.some("Its SKU is the only label it has, so the SKU is offered as the name.")
+                }
+              })
+            }
+          })
+        },
+        Kg: () => {
+          cells.unit = rank < 47 ? "KG" : "Kgs"
+          applied = [caseFix("kg")]
+        },
+        Pcs: () => {
+          cells.unit = rank < 56 ? "PCS" : "Pcs."
+          applied = [caseFix("pcs")]
+        },
+        Clean: () => undefined
+      })
+      if (input.withoutUnit === true) {
+        cells.unit = ""
+        applied = []
+        problem = O.filter(problem, (value) => value.kind !== "unit")
+      }
+      return Struct.assign(ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), {
+        cells
+      })
+    })
+  )
   // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
   // categories use decides what is suggested, and the count is the basis shown to the person.
   const guessesLength = (row: ReviewRow): boolean =>
-    O.exists(O.flatMap(ReviewRow.problemOf(row), Problem.fixOf), (fix) => O.contains(fix.group, "unit:length"))
+    ReviewRow.problemOf(row).pipe(
+      O.flatMap(Problem.fixOf),
+      O.exists((fix) => O.contains(fix.group, "unit:length"))
+    )
   const guessed = A.filter(rows, guessesLength)
   let withEvidence = rows
   if (A.isReadonlyArrayNonEmpty(guessed)) {
     const categories = A.dedupe(A.map(guessed, (row) => row.cells.category))
-    const tally = { m: 0, pcs: 0 }
-    for (const row of rows) {
-      O.match(ReviewRow.problemOf(row), {
-        onNone: () => {
-          const unit = row.cells.unit
-          if (A.isReadonlyArrayNonEmpty(row.applied)) return
-          if (!A.contains(categories, row.cells.category) || (unit !== "m" && unit !== "pcs")) return
-          tally[unit] += 1
-        },
-        onSome: () => undefined
-      })
-    }
-    const m = tally.m
-    const pcs = tally.pcs
-    const [to, other] = m >= pcs ? (["m", "pcs"] as const) : (["pcs", "m"] as const)
-    const fix: Fix = Fix.make({
-      ...lengthFix,
-      to,
-      why: {
-        basis: `${Math.max(m, pcs)} other ${A.join(categories, " and ")} rows in this file use ${to}; ${Math.min(m, pcs)} use ${other}.`,
-        detail: O.some("Only the unit changes; quantities stay as they are."),
-        alternatives: [other]
-      }
+    const comparable = Iterable.filter(
+      rows,
+      (row) =>
+        O.isNone(ReviewRow.problemOf(row)) &&
+        A.isReadonlyArrayEmpty(row.applied) &&
+        A.contains(categories, row.cells.category)
+    )
+    const { m, pcs } = Iterable.reduce(comparable, { m: 0, pcs: 0 }, (tally, row) => {
+      const unit = row.cells.unit
+      if (unit === "m") return R.set(tally, "m", tally.m + 1)
+      if (unit === "pcs") return R.set(tally, "pcs", tally.pcs + 1)
+      return tally
     })
+    const [to, other] = m >= pcs ? (["m", "pcs"] as const) : (["pcs", "m"] as const)
+    const fix: Fix = Fix.make(
+      Struct.assign(lengthFix, {
+        to,
+        why: {
+          basis: `${Math.max(m, pcs)} other ${A.join(categories, " and ")} rows in this file use ${to}; ${Math.min(m, pcs)} use ${other}.`,
+          detail: O.some("Only the unit changes; quantities stay as they are."),
+          alternatives: [other]
+        }
+      })
+    )
     withEvidence = A.map(rows, (row) =>
       guessesLength(row)
         ? ReviewRow.withProblem(
             row,
             O.map(ReviewRow.problemOf(row), (problem) =>
-              Problem.make({ ...problem, answer: { kind: "Fix", column: Problem.columnOf(problem), fix } })
+              Problem.make(
+                Struct.assign(problem, { answer: { kind: "Fix", column: Problem.columnOf(problem), fix } } as const)
+              )
             )
           )
         : row
@@ -711,9 +735,9 @@ export function makeRows(input: {
   // The later row of each pair repeats the earlier row's SKU: that is what makes them copies.
   const byId = MutableHashMap.fromIterable(A.map(withEvidence, (row) => [row.id, row] as const))
   return A.map(withEvidence, (row) => {
-    const rival = O.flatMap(
-      O.flatMap(ReviewRow.problemOf(row), (problem) => problem.rivals),
-      A.head
+    const rival = ReviewRow.problemOf(row).pipe(
+      O.flatMap((problem) => problem.rivals),
+      O.flatMap(A.head)
     )
     const other = O.flatMap(rival, (id) => MutableHashMap.get(byId, id))
     return O.match(other, {
@@ -775,7 +799,7 @@ export const weakNameRows: ReadonlyArray<ReviewRow> = A.map(
 /** The gallery's pure check of one row after the person typed a value. Copies need the whole file, so not here. */
 export function recheck(input: {
   readonly row: ReviewRow
-  readonly cells: Readonly<Record<string, string>>
+  readonly cells: R.ReadonlyRecord<string, string>
 }): O.Option<Problem> {
   const { cells } = input
   if (O.match(R.get(cells, "name"), { onNone: () => true, onSome: (name) => Str.isEmpty(ReviewText.comparison(name)) }))

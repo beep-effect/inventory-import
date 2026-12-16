@@ -21,6 +21,8 @@ import type * as Scope from "effect/Scope"
 
 import { API } from "typescript/unstable/sync"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 /** The project of the one file that hands a receipt's writes to a read, written as its tsconfig.json. */
 const ProbeProject = S.fromJsonString(
   S.Struct({
@@ -34,7 +36,7 @@ const ProbeProject = S.fromJsonString(
       types: S.Array(S.String)
     })
   })
-)
+).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 layer(NodeServices.layer)("a command's receipt, handed back to a read", (it) => {
   it.effect(
@@ -64,7 +66,7 @@ layer(NodeServices.layer)("a command's receipt, handed back to a read", (it) => 
         )
       )
       const config = path.join(dir, "tsconfig.json")
-      const written = yield* S.encodeEffect(ProbeProject)({
+      const written = yield* ProbeProject.encodeEffect({
         files: [probe],
         compilerOptions: {
           noEmit: true,

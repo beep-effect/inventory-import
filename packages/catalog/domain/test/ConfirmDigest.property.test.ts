@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -38,13 +39,17 @@ it.effect.prop(
     expect(reordered).toBe(original)
 
     const revised = A.map(confirmStock, (item) =>
-      item.sku === "AAA-0002" ? StoredItem.make({ ...item, revision: item.revision + revisionIncrease }) : item
+      item.sku === "AAA-0002"
+        ? StoredItem.make(Struct.assign(item, { revision: item.revision + revisionIncrease }))
+        : item
     )
     const changed = A.map(confirmStock, (item) =>
-      item.sku === "AAA-0002" ? StoredItem.make({ ...item, name: `Other Bolt ${revisionIncrease}` }) : item
+      item.sku === "AAA-0002" ? StoredItem.make(Struct.assign(item, { name: `Other Bolt ${revisionIncrease}` })) : item
     )
     const changedSkip = A.map(confirmStock, (item) =>
-      item.sku === "AAA-0003" ? StoredItem.make({ ...item, revision: item.revision + revisionIncrease }) : item
+      item.sku === "AAA-0003"
+        ? StoredItem.make(Struct.assign(item, { revision: item.revision + revisionIncrease }))
+        : item
     )
     for (const stock of [revised, changed, changedSkip]) {
       const edited = reviewForConfirm({ storedItems: stock, out: false })
@@ -64,16 +69,18 @@ it.effect(
     const current = reviewForConfirm({ storedItems: confirmStock, out: false })
     const ready = O.getOrThrow(A.findFirst(current.rows, ReviewedRow.guards.Ready))
     expect(ready.item.value.quantityOnHand).toBe(0)
-    const item = O.some(ItemFields.make({ ...ready.item.value, quantityOnHand: 12 }))
+    const item = O.some(ItemFields.make(Struct.assign(ready.item.value, { quantityOnHand: 12 })))
     assertTrue(O.isSome(item))
-    const changed = ReviewedRow.cases.Ready.make({
-      ...ready,
-      item
-    })
-    const edited = Review.make({
-      ...current,
-      rows: A.map(current.rows, (row) => (row.id === ready.id ? changed : row))
-    })
+    const changed = ReviewedRow.cases.Ready.make(
+      Struct.assign(ready, {
+        item
+      })
+    )
+    const edited = Review.make(
+      Struct.assign(current, {
+        rows: A.map(current.rows, (row) => (row.id === ready.id ? changed : row))
+      })
+    )
     expect([changed.outcome, changed.id, changed.values.sku, changed.values.name, changed.comparedSku]).toEqual([
       ready.outcome,
       ready.id,
@@ -97,8 +104,8 @@ it.effect(
     const codec = new TestSchema.Asserts(ConfirmPictureRow).decoding()
     const readyPicture = A.findFirst(plan, ConfirmPictureRow.guards.Ready).pipe(O.getOrThrow)
     const cannotPicture = A.findFirst(plan, ConfirmPictureRow.guards.Cannot).pipe(O.getOrThrow)
-    const wire = yield* S.encodeEffect(ConfirmPictureRow)(readyPicture)
-    const cannot = yield* S.encodeEffect(ConfirmPictureRow)(cannotPicture)
+    const wire = yield* ConfirmPictureRow.encodeEffect(readyPicture)
+    const cannot = yield* ConfirmPictureRow.encodeEffect(cannotPicture)
     for (const input of [
       { ...wire, item: null },
       { ...cannot, update: true }

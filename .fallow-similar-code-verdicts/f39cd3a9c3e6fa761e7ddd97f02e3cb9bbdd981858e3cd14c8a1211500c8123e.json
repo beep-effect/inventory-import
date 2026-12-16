@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f39cd3a9c3e6fa761e7ddd97f02e3cb9bbdd981858e3cd14c8a1211500c8123e",
+  "review_key": "similar-code:review:v1:038502b91969683460bbd0e4dd4be3c6741219f0e179b99f70bfb177b70d66a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importedName resolves an identifier or Module.member to its import; chainHead walks down calls, property chains and tagged templates and then calls importedName. Caller and callee."
+}

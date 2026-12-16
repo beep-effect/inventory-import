@@ -36,24 +36,22 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import {
-  ImportNotFound,
-  MatchedSince,
-  NoImportThere,
-  NotPermitted,
-  ReviewMovedOn
-} from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
+import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
+import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 it("keeps the catalog request context key", () => {
@@ -88,16 +86,6 @@ const elena: Actor = Actor.make({
 /** The client of `CatalogApi`, as a caller holds it. */
 type Client = Context.Service.Shape<typeof CatalogApi.Client>
 
-/** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
-const told = (refusal: unknown): unknown =>
-  S.is(NotPermitted)(refusal)
-    ? { refused: refusal._tag, required: refusal.required }
-    : S.is(ImportNotFound)(refusal)
-      ? { refused: refusal._tag, reason: refusal.reason }
-      : S.is(NotSignedIn)(refusal) || S.is(ItemNotFound)(refusal)
-        ? { refused: refusal._tag }
-        : refusal
-
 /** A call's answer as data: what it was refused with, or that it was taken. */
 const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
   Effect.match(call, { onFailure: told, onSuccess: (receipt) => ({ accepted: receipt }) })
@@ -109,11 +97,12 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
  * by its tag and its fields, never "refused or not"; the editor's own answers are held below, so a case that starts
  * being refused for who sends it fails by name.
  */
-const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
+const cases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
   StageImport: (client) =>
     answer(client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })),
   MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
+  EndSuggestionPass: (client) => answer(client.EndSuggestionPass({ importId, pass: 1, opening: 0, outcome: "" })),
   ConfirmImport: (client) =>
     answer(
       client.ConfirmImport({
@@ -213,12 +202,22 @@ const bolt = { organizationId: "org_prairie", sku: "BLT-0042" }
 /**
  * One call of each command of the item, sent in this order after the import's cases. From an editor of Prairie each
  * is taken: the create makes version `v1`, the replace names it and makes `v2`, the restore names `v2` and puts `v1`
- * back, and the removal names `v1`.
+ * back, the edit names `v1` and makes `e1`, and the removal names `v1`, which the item is no longer on, so it is
+ * accepted and keeps the item.
  */
-const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
+const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
   CreateItem: (client) =>
     answer(
-      client.CreateItem({ ...bolt, fields: "{}", version: "v1", importId, confirm: "confirm-1", row: 2, part: 0 })
+      client.CreateItem({
+        ...bolt,
+        fields: "{}",
+        version: "v1",
+        importId,
+        confirm: "confirm-1",
+        row: 2,
+        part: 0,
+        createdOn: CreatedOn.cases.AtCommit.make({})
+      })
     ),
   ReplaceItem: (client) =>
     answer(
@@ -232,8 +231,22 @@ const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unkno
       })
     ),
   RestoreItem: (client) => answer(client.RestoreItem({ ...bolt, after: "v2", fields: "{}", version: "v1", importId })),
+  EditItem: (client) =>
+    answer(client.EditItem({ ...bolt, expect: "v1", fields: '{"name":"Bolt, zinc"}', aisle: "A-12", version: "e1" })),
   RemoveItem: (client) => answer(client.RemoveItem({ ...bolt, after: "v1", importId }))
 }
+
+/** An upload `ana` began and nobody finished: what the upload's own two cases are sent on. */
+const pending = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c77")
+
+/** The two commands of an upload a person sends, on the upload `ana` began. */
+const uploadCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
+  BeginUpload: (client) => answer(client.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 })),
+  DiscardUpload: (client) => answer(client.DiscardUpload({ uploadId: pending }))
+}
+
+/** The command an upload's deadline sends: no person's, so it has no case of who sends it. */
+const deadlineCommand = "ExpireUpload"
 
 /** The name of an entry an Api serves: a command's tag, a view's, stream's or query's name. */
 const nameOf = Match.type<Api.Servable>().pipe(
@@ -253,11 +266,10 @@ const hosted = Effect.gen(function* () {
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
   const clientAs = (session: Layer.Layer<Session>) =>
-    Effect.map(
-      Layer.build(
-        CatalogApi.layerClientInProcess.pipe(Layer.provide(Layer.merge(session, Layer.succeedContext(model))))
-      ),
-      Context.get(CatalogApi.Client)
+    CatalogApi.layerClientInProcess.pipe(
+      Layer.provide(Layer.merge(session, Layer.succeedContext(model))),
+      Layer.build,
+      Effect.map(Context.get(CatalogApi.Client))
     )
   return { clientAs, control: memory.control }
 })
@@ -278,7 +290,10 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
 > {
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
-  yield* asAna.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+  yield* asAna.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+  yield* asAna
+    .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   const staged = control.commits.length
   const client = yield* clientAs(caller)
   const answers = yield* Effect.forEach(
@@ -321,37 +336,139 @@ const named = (said: unknown): string =>
 
 /**
  * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
- * not refused: `ImportStatus.api.test.ts`, `ImportReview.api.test.ts`, `MySteps.api.test.ts`, for the Result step's
- * two, `ImportResultCounts.test.ts`, and for what a take-back would do now, `TakeBackPreview.test.ts`. A read served
- * later with no test of its own still fails here by name.
+ * not refused: `ImportStatus.api.test.ts`, `ImportHistory.test.ts`, `ImportReview.api.test.ts`, `MySteps.api.test.ts`, for the Result step's
+ * two, `ImportResultCounts.test.ts`, for what a take-back would do now, `TakeBackPreview.test.ts`, and for the Items
+ * page's three, `ItemQueries.api.test.ts`, and for the two lists of imports, `ImportLists.api.test.ts`. A read served later with no test of its own still fails here by name.
  */
 const readsHeldElsewhere = [
   "ImportStatus",
   "ImportActs",
+  "ImportHistory",
   "ImportReview",
   "MySteps",
   "MyStepUnder",
   "ImportResultCounts",
   "ImportOutcomes",
-  "TakeBackPreview"
+  "TakeBackPreview",
+  "ItemsPage",
+  "ItemFacets",
+  "ItemsBySku",
+  "PastImports",
+  "ImportChanges"
 ]
+
+/**
+ * The command a suggestion pass's deadline sends: it refuses nobody, so it is not among the cases a sender is refused
+ * by, and has a test of its own below.
+ */
+const passDeadlineCommand = "ExpireSuggestionPass"
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
     expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(
-      A.sort([...R.keys(cases), ...R.keys(itemCases), ...readsHeldElsewhere], Order.String)
+      A.sort(
+        [
+          ...R.keys(cases),
+          ...R.keys(uploadCases),
+          deadlineCommand,
+          ...R.keys(itemCases),
+          ...readsHeldElsewhere,
+          passDeadlineCommand
+        ],
+        Order.String
+      )
     )
   })
 
-  it.effect("an editor of the import's organization stages it: the session names who acts", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { clientAs, control } = yield* hosted
-        const client = yield* clientAs(sessionAs(ana))
-        yield* client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-        expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
+  it.effect(
+    "a pass's deadline is refused only with no session: a viewer, another organization and an editor are answered, and the import can still be asked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Client["StageImport"]>>,
+      Scope.Scope
+    > {
+      const { clientAs } = yield* hosted
+      const asAna = yield* clientAs(sessionAs(ana))
+      yield* asAna.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      yield* asAna
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      const said = yield* Effect.forEach(
+        [noSession, sessionAs(priya), sessionAs(elena), sessionAs(ana)],
+        (session) =>
+          clientAs(session).pipe(
+            Effect.flatMap((client) => answer(client.ExpireSuggestionPass({ importId, pass: 1, outcome: "" }))),
+            Effect.map(named)
+          ),
+        { concurrency: 1 }
+      )
+      // No pass runs on the import, so each deadline that is answered records nothing: the next press is taken.
+      expect(said).toEqual(["NotSignedIn", "accepted", "accepted", "accepted"])
+      const pressed = yield* answer(asAna.RecordSuggestion({ importId }))
+      expect(named(pressed)).toBe("accepted")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an editor of the import's organization stages it: the session names who acts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Client["StageImport"]>>,
+      Scope.Scope
+    > {
+      const { clientAs, control } = yield* hosted
+      const client = yield* clientAs(sessionAs(ana))
+      yield* client.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      yield* client
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      // The upload's beginning, then its finish and the import's staging, recorded together.
+      expect(A.filter(control.commits, (commit) => commit.aggregate === "Import")).toEqual([
+        { aggregate: "Import", id: importId, index: 0 }
+      ])
+      expect(A.filter(control.commits, (commit) => commit.aggregate === "Upload")).toEqual([
+        { aggregate: "Upload", id: importId, index: 0 },
+        { aggregate: "Upload", id: importId, index: 1 }
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an upload's begin and cancel are refused to nobody, a viewer and anyone but its starter; its deadline asks no one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { clientAs, control } = yield* hosted
+      const asAna = yield* clientAs(sessionAs(ana))
+      yield* asAna.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      const begun = control.commits.length
+      const saidTo = Effect.fnUntraced(function* (
+        caller: Layer.Layer<Session>
+      ): Effect.fn.Return<Record<string, unknown>, never, Scope.Scope> {
+        const client = yield* clientAs(caller)
+        const said = yield* Effect.forEach(
+          R.toEntries(uploadCases),
+          ([name, send]) => Effect.map(send(client), (answered) => [name, answered] as const),
+          { concurrency: 1 }
+        )
+        return R.fromEntries(said)
       })
-    )
+      const seen1 = yield* saidTo(noSession)
+      expect(seen1).toEqual(R.map(uploadCases, () => ({ refused: "NotSignedIn" })))
+      const seen2 = yield* saidTo(sessionAs(priya))
+      expect(seen2).toEqual(R.map(uploadCases, () => ({ refused: "NotPermitted", required: "editor" })))
+      // Another organization's admin learns nothing of it: the id is taken, and no upload of theirs is on its way.
+      const seen3 = yield* saidTo(sessionAs(elena))
+      expect(seen3).toEqual({
+        BeginUpload: AlreadyBegun.make({}),
+        DiscardUpload: NotUploading.make({})
+      })
+      expect(control.commits.length).toBe(begun)
+      // The deadline's command checks no permission and names no one, which is why no hosted Api serves it.
+      const nobody = yield* clientAs(noSession)
+      yield* nobody.ExpireUpload({ uploadId: pending }).pipe(Effect.orDie)
+      expect(control.commits.length).toBe(begun + 1)
+      const seen4 = yield* answer(asAna.DiscardUpload({ uploadId: pending }))
+      expect(seen4).toEqual(NotUploading.make({}))
+    }, Effect.scoped)
   )
 
   // The same calls from an editor of Prairie: each is answered by the import's state, and none by who sends it, so
@@ -364,18 +481,20 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
       | CommandIdReused
     > {
       const { answers, items } = yield* answersOf(sessionAs(ana))
-      // Each of the item's four is taken, in turn: created, replaced, restored, removed.
+      // Each of the item's five is taken, in turn: created, replaced, restored, edited, and a removal that keeps it.
       expect(R.map(items, named)).toEqual(R.map(itemCases, () => "accepted"))
       expect(R.map(answers, named)).toEqual({
         StageImport: "AlreadyStaged",
         MatchColumn: "accepted",
         RecordSuggestion: "accepted",
+        EndSuggestionPass: "accepted",
         ConfirmImport: "ReviewMovedOn",
         AuthorizeConfirmPlanExpiry: "accepted",
         MarkItemsWritten: "accepted",
@@ -399,6 +518,7 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -419,6 +539,7 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -439,6 +560,7 @@ describe("CatalogApi, served in process through Session", () => {
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
+      | NotUploading
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1dac36c5a289f77da302392c55d08b994aa99eca85f87fa50f5ae23dfde24837",
+  "review_key": "similar-code:review:v1:ae9c6664b00b38645eda144dae93a991ba090aa35f3be29ada4073a0013fdbe0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TablePageSkeleton composes the page header, views and TableSkeleton; TableSkeleton draws only the table frame, or phone cards when narrow. Page versus its table part."
+}

@@ -18,57 +18,55 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { parseSync } from "oxc-parser"
-
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Budget, Stopped } from "./budget.ts"
-import {
-  Unread,
-  budgetOf,
-  maxDepth,
-  maxNesting,
-  parseFailure,
-  scanSpent,
-  scanStopped,
-  tagsStepsPerCharacter,
-  unreadable
-} from "./budget.ts"
+import { Unread, budgetOf, maxDepth, maxNesting, scanSpent, scanStopped, tagsStepsPerCharacter } from "./budget.ts"
+import { fileReading } from "./fileReading.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import {
+  child,
+  children,
+  functionBodyNodes,
+  isFunction,
+  isNode,
+  nameOf,
+  nodes,
+  readProgram,
+  syntaxNodeTypes,
+  typeIs
+} from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
-const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter }))
-/** `read()` as one read inside another of the file being read, at `node`. */
-const counted: {
-  <A>(fallback: A, read: () => A): (node: Node) => A
-  <A>(node: Node, fallback: A, read: () => A): A
-} = dual(3, <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read))
-/** Counts `count` steps of the file being read. */
-const tick = (options: { readonly count?: number; readonly at?: number }): boolean => reading.current.tick(options)
-
-const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
-const isFunction = (node: Node): boolean => typeIs(node, [...functions])
+const tagsReading = fileReading(tagsStepsPerCharacter)
+const { reading, tick, within: counted } = tagsReading
 
 /** The comparisons that tell one case from another, each by its operator. */
 // literal-case: JavaScript's equality operators, as the syntax tree's BinaryExpression gives them
 const Comparison = LiteralKit(["===", "!==", "==", "!="])
 
 /**
+ * How a _tag is told apart or built by hand
+ *
+ * **Details**
+ *
  * How a `_tag` is told apart or built by hand: a comparison by its operator, a tag handed to a call, a method
  * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
  *
- * @category schemas
+ * @category models
  */
 export const HowKind = LiteralKit([
   ...Comparison.literals,
@@ -77,17 +75,32 @@ export const HowKind = LiteralKit([
   "Key",
   "ObjectLiteral",
   "IsTagged"
-]).pipe($I.annotate("HowKind", { description: "How a _tag is told apart or built by hand" }))
+]).pipe(
+  $I.annotate("HowKind", { description: "How a _tag is told apart or built by hand" }),
+  withStatics((schema) => ({
+    sayHow: schema.match({
+      "===": (how) => `_tag ${how}`,
+      "!==": (how) => `_tag ${how}`,
+      "==": (how) => `_tag ${how}`,
+      "!=": (how) => `_tag ${how}`,
+      Argument: () => "a _tag handed to a call",
+      Method: () => "a method called on a _tag",
+      Key: () => "a record read by a _tag",
+      ObjectLiteral: () => "an object built with a _tag key: use the case's own constructor or .make",
+      IsTagged: () =>
+        "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
+    })
+  }))
+)
 
-/**
- * The decoded value of `HowKind`.
- *
- * @category models
- */
 export type HowKind = typeof HowKind.Type
 
-/** The encoded value of `HowKind`, written out. */
 export declare namespace HowKind {
+  /**
+   * The encoded value of `HowKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "===" | "!==" | "==" | "!=" | "Argument" | "Method" | "Key" | "ObjectLiteral" | "IsTagged"
 }
 
@@ -135,15 +148,7 @@ const wrappers = [
 ]
 
 /** The value under the wrappers that do not change it: brackets, `?.`, a non-null mark, a type assertion. A step each. */
-const unwrapped = (node: Node): Node => {
-  let inner = node
-  while (A.contains(wrappers, inner.type) && tick({})) {
-    const next = child(inner, "expression")
-    if (O.isNone(next)) return inner
-    inner = next.value
-  }
-  return inner
-}
+const unwrapped = tagsReading.unwrapped(wrappers)
 
 /** True for `x._tag`, `x?._tag` and `x["_tag"]`, in brackets or not. */
 const isTagRead = (value: Node): boolean => {
@@ -157,7 +162,7 @@ const isTagRead = (value: Node): boolean => {
  * next one, and that one in two of the one after, is looked into once.
  */
 interface Fields {
-  readonly fields: Readonly<Record<string, Held>>
+  readonly fields: R.ReadonlyRecord<string, Held>
   readonly tag: boolean
   readonly sentence: boolean
 }
@@ -195,9 +200,9 @@ const fieldOf: {
   (held: Held, key: string): Held
 } = dual(2, (held: Held, key: string): Held =>
   isFields(held)
-    ? O.getOrElse(
-        O.orElse(R.get(held.fields, key), () => R.get(held.fields, anyPlace)),
-        (): Held => neither
+    ? R.get(held.fields, key).pipe(
+        O.orElse(() => R.get(held.fields, anyPlace)),
+        O.getOrElse((): Held => neither)
       )
     : neither
 )
@@ -207,8 +212,7 @@ const holdsTag = (held: Held): boolean => Held.$is("Tag")(held) || (isFields(hel
 const holdsSentence = (held: Held): boolean => Held.$is("Sentence")(held) || (isFields(held) && held.sentence)
 const fieldsOf = (places: ReadonlyArray<readonly [string, Held]>): Held => {
   const fields = R.fromEntries(places)
-  const held = R.values(fields)
-  return Held.Fields({ fields, tag: A.some(held, holdsTag), sentence: A.some(held, holdsSentence) })
+  return Held.Fields({ fields, tag: R.some(fields, holdsTag), sentence: R.some(fields, holdsSentence) })
 }
 
 /**
@@ -345,8 +349,9 @@ const heldBy: {
   let here: Env | undefined = env
   while (here !== undefined && tick({})) {
     const at = here.at
-    const bound = O.flatMap(MutableHashMap.get(here.names.bound, name), (all) =>
-      A.findLast(all, (each) => each.from <= at)
+    const bound = here.names.bound.pipe(
+      MutableHashMap.get(name),
+      O.flatMap((all) => A.findLast(all, (each) => each.from <= at))
     )
     if (O.isSome(bound)) {
       const start = here.start ?? here
@@ -358,20 +363,6 @@ const heldBy: {
     here = here.names.outer
   }
   return neither
-})
-
-/** Every node under `body`, not looking inside the functions written in it, that `keep` holds. */
-const ownNodes: {
-  (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
-  (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
-} = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
-  const found: Array<Node> = []
-  const left = A.reverse(children(body))
-  for (let node = left.pop(); node !== undefined; node = left.pop()) {
-    if (keep(node)) found.push(node)
-    if (!isFunction(node)) for (const next of A.reverse(children(node))) left.push(next)
-  }
-  return found
 })
 
 /** The next link of a chain: what a member is read from, what is called, the left of a sum, the rest of a choice. */
@@ -386,7 +377,7 @@ const nextLink = (node: Node): Node | undefined => {
           : node.type === "ConditionalExpression"
             ? "alternate"
             : ""
-  return O.getOrUndefined(O.map(child(node, key), unwrapped))
+  return child(node, key).pipe(O.map(unwrapped), O.getOrUndefined)
 }
 
 /**
@@ -398,12 +389,12 @@ const linksUnder: {
   (env: Env, asked: "carries" | "names"): (node: Node) => ReadonlyArray<Node>
   (node: Node, env: Env, asked: "carries" | "names"): ReadonlyArray<Node>
 } = dual(3, (node: Node, env: Env, asked: "carries" | "names"): ReadonlyArray<Node> => {
-  const links: Array<Node> = []
-  let next = nextLink(node)
-  while (next !== undefined && tick({}) && !isFunction(next) && env.judged.get(next)?.[asked] === undefined) {
-    links.push(next)
-    next = nextLink(next)
-  }
+  const links = Iterable.unfold(nextLink(node), (next): O.Option<readonly [Node, Node | undefined]> => {
+    if (next === undefined || !tick({}) || isFunction(next) || env.judged.get(next)?.[asked] !== undefined) {
+      return O.none()
+    }
+    return O.some([next, nextLink(next)])
+  })
   return A.reverse(links)
 })
 
@@ -423,28 +414,40 @@ const memberHeld: {
 )
 
 /**
+ * A judgement of a value, `asked`, made once a node and kept in `env`: what each name or place the value flows from
+ * says is judged first, then the value itself by `now`. A step at the value.
+ */
+const judgedOnce = ({
+  asked,
+  now
+}: {
+  readonly asked: "carries" | "names"
+  readonly now: (at: { readonly node: Node; readonly env: Env }) => boolean
+}): { (env: Env): (value: Node) => boolean; (value: Node, env: Env): boolean } => {
+  const judge: { (env: Env): (value: Node) => boolean; (value: Node, env: Env): boolean } = dual(
+    2,
+    (value: Node, env: Env): boolean =>
+      counted(value, false, () => {
+        const node = unwrapped(value)
+        const known = judgedOf(node, env)[asked]
+        if (known !== undefined) return known
+        for (const link of linksUnder(node, env, asked)) judge(link, env)
+        const fresh = now({ node, env })
+        env.judged.set(node, { ...judgedOf(node, env), [asked]: fresh })
+        return fresh
+      })
+  )
+  return judge
+}
+
+/**
  * True for a value a tag flows into: `x._tag`, a name it was read into, a place of a list or a record it was put in,
  * `x._tag ?? ""`, a choice or a template with it, a method of it (`x._tag.toLowerCase()`), what a function that hands
  * a tag back answers (`kindOf(x)`, `k.of(x)`, `Effect.map(e, (error) => error._tag)`), tags joined (`A.join([x._tag],
  * "")`, `[x._tag].join("")`: with no words between them a joined tag is the tag, with words it is still compared as
  * one), and what `yield*` or `await` takes out of any of these.
  */
-const carriesTag: {
-  (env: Env): (value: Node) => boolean
-  (value: Node, env: Env): boolean
-} = dual(2, (value: Node, env: Env): boolean =>
-  counted(value, false, () => {
-    const node = unwrapped(value)
-    const judged = judgedOf(node, env)
-    if (judged.carries === undefined) {
-      for (const link of linksUnder(node, env, "carries")) carriesTag(link, env)
-      const carries = carriesNow(node, env)
-      env.judged.set(node, { ...judgedOf(node, env), carries })
-      return carries
-    }
-    return judged.carries
-  })
-)
+const carriesTag = judgedOnce({ asked: "carries", now: ({ node, env }) => carriesNow(node, env) })
 
 const carriesIn: {
   (key: string, env: Env): (node: Node) => boolean
@@ -454,40 +457,52 @@ const carriesIn: {
   return O.isSome(inner) && carriesTag(inner.value, env)
 })
 
+/** A node read in the names it is written among. */
+interface Reading {
+  readonly node: Node
+  readonly env: Env
+}
+
+/** A call a tag flows out of: a method of a value that carries one, or a call of or with a function that reads one. */
+const callCarries = ({ node, env }: Reading): boolean => {
+  const callee = O.map(child(node, "callee"), unwrapped)
+  if (O.isNone(callee)) return false
+  if (callee.value.type === "MemberExpression" && carriesIn(callee.value, "object", env)) return true
+  return readsTagOut(callee.value, env) || A.some(nodes(node["arguments"]), (argument) => readsTagOut(argument, env))
+}
+
+/** Whether a tag flows into a node, by the node's type. */
+const carriesByType: R.ReadonlyRecord<string, (reading: Reading) => boolean> = {
+  [syntaxNodeTypes.Identifier]: ({ node, env }) => Held.$is("Tag")(heldBy(env, nameOf(node))),
+  LogicalExpression: ({ node, env }) => carriesIn(node, "left", env) || carriesIn(node, "right", env),
+  BinaryExpression: ({ node, env }) =>
+    node["operator"] === "+" && (carriesIn(node, "left", env) || carriesIn(node, "right", env)),
+  ConditionalExpression: ({ node, env }) => carriesIn(node, "consequent", env) || carriesIn(node, "alternate", env),
+  // `${x._tag}` alone is the tag; with words around it, it is a sentence that names it (a message, a key).
+  TemplateLiteral: ({ node, env }) => isBareTemplate(node) && templateHoldsTag(node, env),
+  AwaitExpression: ({ node, env }) => carriesIn(node, "argument", env),
+  YieldExpression: ({ node, env }) => carriesIn(node, "argument", env),
+  SequenceExpression: ({ node, env }) =>
+    O.exists(A.last(nodes(node["expressions"])), (inner) => carriesTag(inner, env)),
+  MemberExpression: ({ node, env }) => carriesIn(node, "object", env) || Held.$is("Tag")(memberHeld(node, env)),
+  CallExpression: callCarries
+}
+
 const carriesNow: {
   (env: Env): (node: Node) => boolean
   (node: Node, env: Env): boolean
 } = dual(2, (node: Node, env: Env): boolean => {
   if (isTagRead(node)) return true
   if (isJoin(node)) return A.some(joinedLists(node), (list) => holdsTag(heldOf(list, env)))
-  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Tag")(heldBy(env, nameOf(node)))
-  if (node.type === "LogicalExpression") return carriesIn(node, "left", env) || carriesIn(node, "right", env)
-  if (node.type === "BinaryExpression") {
-    return node["operator"] === "+" && (carriesIn(node, "left", env) || carriesIn(node, "right", env))
-  }
-  if (node.type === "ConditionalExpression") {
-    return carriesIn(node, "consequent", env) || carriesIn(node, "alternate", env)
-  }
-  // `${x._tag}` alone is the tag; with words around it, it is a sentence that names it (a message, a key).
-  if (node.type === "TemplateLiteral") return isBareTemplate(node) && templateHoldsTag(node, env)
-  if (typeIs(node, ["AwaitExpression", "YieldExpression"])) return carriesIn(node, "argument", env)
-  if (node.type === "SequenceExpression") {
-    return O.exists(A.last(nodes(node["expressions"])), (inner) => carriesTag(inner, env))
-  }
-  if (node.type === "MemberExpression") return carriesIn(node, "object", env) || Held.$is("Tag")(memberHeld(node, env))
-  if (node.type !== "CallExpression") return false
-  const callee = O.map(child(node, "callee"), unwrapped)
-  if (O.isNone(callee)) return false
-  if (callee.value.type === "MemberExpression" && carriesIn(callee.value, "object", env)) return true
-  return readsTagOut(callee.value, env) || A.some(nodes(node["arguments"]), (argument) => readsTagOut(argument, env))
+  return O.exists(R.get(carriesByType, node.type), (carries) => carries({ node, env }))
 })
 
 /** True for a template with no words of its own: `${x._tag}`, `${a}${b}`. */
 const isBareTemplate = (template: Node): boolean =>
   A.every(nodes(template["quasis"]), (quasi) =>
-    O.exists(
-      O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) => O.liftPredicate(value["raw"], P.isString)),
-      Str.isEmpty
+    O.liftPredicate(quasi["value"], P.isObject).pipe(
+      O.flatMap((value) => O.liftPredicate(value["raw"], P.isString)),
+      O.exists(Str.isEmpty)
     )
   )
 
@@ -506,16 +521,19 @@ const calledAs = (callee: Node): string =>
 /** True for a call that joins a list into words: `A.join(list, ", ")`, `list.join(", ")`. */
 const isJoin = (node: Node): boolean =>
   typeIs(node, ["CallExpression", "NewExpression"]) &&
-  O.exists(O.map(child(node, "callee"), unwrapped), (callee) => calledAs(callee) === "join")
+  child(node, "callee").pipe(
+    O.map(unwrapped),
+    O.exists((callee) => calledAs(callee) === "join")
+  )
 
 /** The list a join joins: what the method is called on (`list.join(…)`), or the first argument (`A.join(list, …)`). */
 const joinedLists = (join: Node): ReadonlyArray<Node> =>
   A.appendAll(
-    O.toArray(
-      O.flatMap(
-        O.filter(O.map(child(join, "callee"), unwrapped), (callee) => callee.type === "MemberExpression"),
-        (callee) => child(callee, "object")
-      )
+    child(join, "callee").pipe(
+      O.map(unwrapped),
+      O.filter((callee) => callee.type === "MemberExpression"),
+      O.flatMap((callee) => child(callee, "object")),
+      O.toArray
     ),
     A.take(nodes(join["arguments"]), 1)
   )
@@ -525,36 +543,34 @@ const joinedLists = (join: Node): ReadonlyArray<Node> =>
  * one was put in, and a choice of these. Handed on (a message, a key) it passes; compared, or handed to an
  * expectation, it tells a case. Tags joined are the tag itself (`carriesTag`).
  */
-const namesTag: {
-  (env: Env): (value: Node) => boolean
-  (value: Node, env: Env): boolean
-} = dual(2, (value: Node, env: Env): boolean =>
-  counted(value, false, () => {
-    const node = unwrapped(value)
-    const judged = judgedOf(node, env)
-    if (judged.names === undefined) {
-      for (const link of linksUnder(node, env, "names")) namesTag(link, env)
-      const names = namesNow(node, env)
-      env.judged.set(node, { ...judgedOf(node, env), names })
-      return names
-    }
-    return judged.names
-  })
-)
+const namesTag = judgedOnce({ asked: "names", now: ({ node, env }) => namesNow(node, env) })
+
+/** Whether the part of a node under a key names a tag. */
+const namesUnder = ({ node, env, key }: Reading & { readonly key: string }): boolean =>
+  O.exists(child(node, key), (inner) => namesTag(inner, env))
+
+/** Whether a node names a tag, by the node's type. */
+const namesByType: R.ReadonlyRecord<string, (reading: Reading) => boolean> = {
+  TemplateLiteral: ({ node, env }) => templateHoldsTag(node, env),
+  [syntaxNodeTypes.Identifier]: ({ node, env }) => Held.$is("Sentence")(heldBy(env, nameOf(node))),
+  MemberExpression: ({ node, env }) => Held.$is("Sentence")(memberHeld(node, env)),
+  LogicalExpression: (reading) => namesUnder({ ...reading, key: "left" }) || namesUnder({ ...reading, key: "right" }),
+  ConditionalExpression: (reading) =>
+    namesUnder({ ...reading, key: "consequent" }) || namesUnder({ ...reading, key: "alternate" }),
+  BinaryExpression: (reading) =>
+    reading.node["operator"] === "+" &&
+    (namesUnder({ ...reading, key: "left" }) || namesUnder({ ...reading, key: "right" }))
+}
 
 const namesNow: {
   (env: Env): (node: Node) => boolean
   (node: Node, env: Env): boolean
-} = dual(2, (node: Node, env: Env): boolean => {
-  if (node.type === "TemplateLiteral") return templateHoldsTag(node, env)
-  if (node.type === syntaxNodeTypes.Identifier) return Held.$is("Sentence")(heldBy(env, nameOf(node)))
-  if (node.type === "MemberExpression") return Held.$is("Sentence")(memberHeld(node, env))
-  const any = (key: string): boolean => O.exists(child(node, key), (inner) => namesTag(inner, env))
-  if (node.type === "LogicalExpression") return any("left") || any("right")
-  if (node.type === "ConditionalExpression") return any("consequent") || any("alternate")
-  if (node.type === "BinaryExpression") return node["operator"] === "+" && (any("left") || any("right"))
-  return isJoin(node) && A.some(joinedLists(node), (list) => holdsSentence(heldOf(list, env)))
-})
+} = dual(2, (node: Node, env: Env): boolean =>
+  O.match(R.get(namesByType, node.type), {
+    onNone: () => isJoin(node) && A.some(joinedLists(node), (list) => holdsSentence(heldOf(list, env))),
+    onSome: (names) => names({ node, env })
+  })
+)
 
 /**
  * True for a value that holds a tag: the tag itself (read, joined, flowed into a name), or a list or a record with one
@@ -593,59 +609,79 @@ const heldOf: {
   })
 )
 
+/** What a node holds when a tag flows into it, it hands one back, or it names one; none when it does none of these. */
+const tagJudged = ({ node, env }: Reading): O.Option<Held> => {
+  if (carriesTag(node, env)) return O.some(tagHeld)
+  if (readsTagOut(node, env)) return O.some(readerHeld)
+  return namesTag(node, env) ? O.some(sentenceHeld) : O.none()
+}
+
+/**
+ * What a list holds, by position, up to the first spread: after it no place is known, so what the spreads and the
+ * places after them hold is held by any place (`[...tags]`, `[...rest, x._tag]`).
+ */
+const arrayHeld = ({ node, env }: Reading): Held => {
+  const elements: ReadonlyArray<unknown> = A.isArray(node["elements"]) ? node["elements"] : []
+  const isSpread = (each: unknown): boolean => isNode(each) && each.type === "SpreadElement"
+  const known = A.takeWhile(elements, (each) => !isSpread(each))
+  const after = A.drop(elements, known.length)
+  const unplaced = A.some(after, (each) =>
+    isNode(each)
+      ? isSpread(each)
+        ? O.exists(child(each, "argument"), (inner) => holdsTagIn(inner, env))
+        : holdsTagIn(each, env)
+      : false
+  )
+  return fieldsOf(
+    A.appendAll(
+      A.flatMap(known, (each, index) => (isNode(each) ? [[`${index}`, heldOf(each, env)] as const] : [])),
+      unplaced ? [[anyPlace, tagHeld] as const] : []
+    )
+  )
+}
+
+/** What a record holds, key by key, with what its spreads hold. */
+const objectHeld = ({ node, env }: Reading): Held => {
+  const entries = A.flatMap(nodes(node["properties"]), (property): ReadonlyArray<readonly [string, Held]> => {
+    if (property.type === "SpreadElement") {
+      const spread = O.match(child(property, "argument"), {
+        onNone: (): Held => neither,
+        onSome: (inner) => heldOf(inner, env)
+      })
+      return isFields(spread) ? R.toEntries(spread.fields) : []
+    }
+    return O.match(keyOf(property, "key"), {
+      onNone: () => [],
+      onSome: (key) =>
+        O.match(child(property, "value"), {
+          onNone: () => [],
+          onSome: (inner) => [[key, heldOf(inner, env)] as const]
+        })
+    })
+  })
+  tick({ count: entries.length })
+  return fieldsOf(entries)
+}
+
+/** What a node holds as written, by the node's type. */
+const heldByType: R.ReadonlyRecord<string, (reading: Reading) => Held> = {
+  [syntaxNodeTypes.Identifier]: ({ node, env }) => heldBy(env, nameOf(node)),
+  MemberExpression: ({ node, env }) => memberHeld(node, env),
+  ArrayExpression: arrayHeld,
+  ObjectExpression: objectHeld
+}
+
 const heldNow: {
   (env: Env): (node: Node) => Held
   (node: Node, env: Env): Held
 } = dual(2, (node: Node, env: Env): Held => {
-  if (carriesTag(node, env)) return tagHeld
-  if (readsTagOut(node, env)) return readerHeld
-  if (namesTag(node, env)) return sentenceHeld
+  const judged = tagJudged({ node, env })
+  if (O.isSome(judged)) return judged.value
   if (node.type === "MemberExpression" && isTaggedKey(node, "property")) return isTaggedHeld
-  if (node.type === syntaxNodeTypes.Identifier) return heldBy(env, nameOf(node))
-  if (node.type === "MemberExpression") return memberHeld(node, env)
-  if (node.type === "ArrayExpression") {
-    // By position, up to the first spread: after it no place is known, so what the spreads and the places after
-    // them hold is held by any place (`[...tags]`, `[...rest, x._tag]`).
-    const elements: ReadonlyArray<unknown> = A.isArray(node["elements"]) ? node["elements"] : []
-    const isSpread = (each: unknown): boolean => isNode(each) && each.type === "SpreadElement"
-    const known = A.takeWhile(elements, (each) => !isSpread(each))
-    const after = A.drop(elements, known.length)
-    const unplaced = A.some(after, (each) =>
-      isNode(each)
-        ? isSpread(each)
-          ? O.exists(child(each, "argument"), (inner) => holdsTagIn(inner, env))
-          : holdsTagIn(each, env)
-        : false
-    )
-    return fieldsOf(
-      A.appendAll(
-        A.flatMap(known, (each, index) => (isNode(each) ? [[`${index}`, heldOf(each, env)] as const] : [])),
-        unplaced ? [[anyPlace, tagHeld] as const] : []
-      )
-    )
-  }
-  if (node.type === "ObjectExpression") {
-    const entries = A.flatMap(nodes(node["properties"]), (property): ReadonlyArray<readonly [string, Held]> => {
-      if (property.type === "SpreadElement") {
-        const spread = O.match(child(property, "argument"), {
-          onNone: (): Held => neither,
-          onSome: (inner) => heldOf(inner, env)
-        })
-        return isFields(spread) ? R.toEntries(spread.fields) : []
-      }
-      return O.match(keyOf(property, "key"), {
-        onNone: () => [],
-        onSome: (key) =>
-          O.match(child(property, "value"), {
-            onNone: () => [],
-            onSome: (inner) => [[key, heldOf(inner, env)] as const]
-          })
-      })
-    })
-    tick({ count: entries.length })
-    return fieldsOf(entries)
-  }
-  return neither
+  return O.match(R.get(heldByType, node.type), {
+    onNone: () => neither,
+    onSome: (held) => held({ node, env })
+  })
 })
 
 /** True for a function whose answer a tag flows into, read among its own names over the ones it is written in. */
@@ -659,7 +695,7 @@ const returnsTag: {
     const inner = insideOf(fn, outer)
     return body.value.type === "BlockStatement"
       ? A.some(
-          ownNodes(body.value, (node) => tick({}) && node.type === "ReturnStatement"),
+          A.filter(functionBodyNodes(body.value), (node) => tick({}) && node.type === "ReturnStatement"),
           (returned) => O.exists(child(returned, "argument"), (answer) => carriesTag(answer, inner))
         )
       : carriesTag(body.value, inner)
@@ -673,6 +709,31 @@ const returnsTag: {
  */
 const asideDepth = maxDepth / 2
 const asideNesting = maxNesting / 2
+
+/** A declared function met too deep is set aside, to be read by itself later; whether it was. */
+const setAside = ({ declaration, start }: { readonly declaration: Node; readonly start: Env }): boolean => {
+  if (reading.current.depth() < asideDepth && reading.current.nesting() < asideNesting) return false
+  start.pass.assumed.add(declaration)
+  start.pass.aside.current = [...start.pass.aside.current, { declaration, env: start }]
+  return true
+}
+
+/**
+ * A declared function read now, marked as being read while it is; when it hands a tag back after it was taken for
+ * not doing so, the file is read again.
+ */
+const readDeclared = ({ declaration, start }: { readonly declaration: Node; readonly start: Env }): boolean => {
+  const pass = start.pass
+  if (!tick({})) return false
+  start.declared.set(declaration, "BeingRead")
+  const reads = reading.current.following(declaration.start, false, () => returnsTag(declaration, start))
+  start.declared.set(declaration, reads)
+  if (reads && pass.assumed.has(declaration)) {
+    pass.readers.add(declaration)
+    pass.again.current = true
+  }
+  return reads
+}
 
 /**
  * True for a declared function that hands a tag back, read among the parameters and the declared functions it is
@@ -689,20 +750,8 @@ const declaredReads: {
   const known = start.declared.get(declaration)
   if (known === "BeingRead") pass.assumed.add(declaration)
   if (known !== undefined) return known === true
-  if (reading.current.depth() >= asideDepth || reading.current.nesting() >= asideNesting) {
-    pass.assumed.add(declaration)
-    pass.aside.current = [...pass.aside.current, { declaration, env: start }]
-    return false
-  }
-  if (!tick({})) return false
-  start.declared.set(declaration, "BeingRead")
-  const reads = reading.current.following(declaration.start, false, () => returnsTag(declaration, start))
-  start.declared.set(declaration, reads)
-  if (reads && pass.assumed.has(declaration)) {
-    pass.readers.add(declaration)
-    pass.again.current = true
-  }
-  return reads
+  if (setAside({ declaration, start })) return false
+  return readDeclared({ declaration, start })
 })
 
 /** What one declaration binds, read where it is written (the outer names, and what was bound before it). */
@@ -731,17 +780,20 @@ const assigned: {
   (env: Env): (assignment: Node) => ReadonlyArray<readonly [string, Held]>
   (assignment: Node, env: Env): ReadonlyArray<readonly [string, Held]>
 } = dual(2, (assignment: Node, env: Env): ReadonlyArray<readonly [string, Held]> =>
-  O.match(O.map(child(assignment, "left"), unwrapped), {
-    onNone: () => [],
-    onSome: (left) => {
-      if (!typeIs(left, ["Identifier", "ArrayPattern", "ObjectPattern"])) return []
-      const held = O.match(child(assignment, "right"), {
-        onNone: (): Held => neither,
-        onSome: (right) => heldOf(right, env)
-      })
-      return A.filter(namesIn(left, held), ([, each]) => !Held.$is("Neither")(each))
-    }
-  })
+  child(assignment, "left").pipe(
+    O.map(unwrapped),
+    O.match({
+      onNone: () => [],
+      onSome: (left) => {
+        if (!typeIs(left, ["Identifier", "ArrayPattern", "ObjectPattern"])) return []
+        const held = O.match(child(assignment, "right"), {
+          onNone: (): Held => neither,
+          onSome: (right) => heldOf(right, env)
+        })
+        return A.filter(namesIn(left, held), ([, each]) => !Held.$is("Neither")(each))
+      }
+    })
+  )
 )
 
 /**
@@ -776,6 +828,23 @@ const insideOf: {
   return inside
 })
 
+/** Each name a function's parameters take, bound from the start as holding nothing. */
+const paramBindings = (holder: Node): ReadonlyArray<readonly [string, Bound]> =>
+  A.flatMap(nodes(holder["params"]), (param) =>
+    A.map(namesIn(param, neither), ([name, held]) => [name, Bound.Holds({ from: 0, held })] as const)
+  )
+
+/** The body a holder's names are read in: the program itself, or a function's body. */
+const bodyOf = (holder: Node): O.Option<Node> => (holder.type === "Program" ? O.some(holder) : child(holder, "body"))
+
+/** What an assignment, a loop over a list or a declaration binds, read where it is written. */
+const givenBy = ({ node, env }: Reading): ReadonlyArray<readonly [string, Held]> =>
+  node.type === "AssignmentExpression"
+    ? assigned(node, env)
+    : node.type === "ForOfStatement"
+      ? iterated(node, env)
+      : declared(node, env)
+
 /**
  * What a function (or the file's top level, `holder` the program) binds, as at its end: its parameters, its function
  * declarations (hoisted), then its declarations and assignments in the order written, each read among those before it.
@@ -790,42 +859,34 @@ const namesOf: {
     (name: string, bound: Bound): void
   } = dual(2, (name: string, bound: Bound): void => {
     tick({})
-    const all = O.getOrUndefined(MutableHashMap.get(names.bound, name))
+    const all = names.bound.pipe(MutableHashMap.get(name), O.getOrUndefined)
     if (all === undefined) MutableHashMap.set(names.bound, name, [bound])
     else MutableHashMap.set(names.bound, name, [...all, bound])
   })
-  for (const param of nodes(holder["params"])) {
-    for (const [name, held] of namesIn(param, neither)) bind(name, Bound.Holds({ from: 0, held }))
-  }
-  const body = holder.type === "Program" ? O.some(holder) : child(holder, "body")
+  for (const [name, bound] of paramBindings(holder)) bind(name, bound)
+  const body = bodyOf(holder)
   const found = O.match(body, {
     onNone: (): ReadonlyArray<Node> => [],
     onSome: (inside) =>
-      ownNodes(inside, (node) => {
+      A.filter(functionBodyNodes(inside), (node) => {
         tick({})
         return typeIs(node, ["VariableDeclaration", "FunctionDeclaration", "AssignmentExpression", "ForOfStatement"])
       })
   })
   // A loop's own declaration (`const t` in `for (const t of tags)`) is bound by the loop, from the list it walks.
-  const loopHeads = new WeakSet<Node>()
-  for (const node of found) {
-    if (node.type === "FunctionDeclaration") {
-      for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), Bound.Declares({ from: 0, declaration: node }))
-    }
-    if (node.type === "ForOfStatement") {
-      for (const left of O.toArray(child(node, "left"))) loopHeads.add(left)
-    }
-  }
+  const loopHeads = new WeakSet(
+    Iterable.flatMap(found, (node) => {
+      if (node.type === "FunctionDeclaration") {
+        for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), Bound.Declares({ from: 0, declaration: node }))
+      }
+      return node.type === "ForOfStatement" ? O.toArray(child(node, "left")) : []
+    })
+  )
   const start = envOf(names, pass, 0, undefined)
   let env = start
   for (const node of found) {
     if (node.type === "FunctionDeclaration" || loopHeads.has(node)) continue
-    const given =
-      node.type === "AssignmentExpression"
-        ? assigned(node, env)
-        : node.type === "ForOfStatement"
-          ? iterated(node, env)
-          : declared(node, env)
+    const given = givenBy({ node, env })
     if (!A.isReadonlyArrayNonEmpty(given)) continue
     const from = env.at + 1
     for (const [name, held] of given) bind(name, Bound.Holds({ from, held }))
@@ -833,6 +894,17 @@ const namesOf: {
   }
   return env
 })
+
+/** The next link of a chain towards its root: a member's object, or a call's callee. */
+const chainLink = (node: Node): O.Option<Node> =>
+  node.type === "MemberExpression"
+    ? child(node, "object")
+    : node.type === "CallExpression"
+      ? child(node, "callee")
+      : O.none<Node>()
+
+/** Whether a chain's root is `expect`. */
+const isExpect = (node: Node): boolean => node.type === syntaxNodeTypes.Identifier && nameOf(node) === "expect"
 
 /**
  * Says of each callee whether it is an expectation or one of its matchers: `expect(…)`, `expect(…).toBe(…)`,
@@ -849,13 +921,8 @@ const expectations = (): ((callee: Node) => boolean) => {
       answer = known.get(node)
       if (answer !== undefined) break
       path.push(node)
-      const next =
-        node.type === "MemberExpression"
-          ? child(node, "object")
-          : node.type === "CallExpression"
-            ? child(node, "callee")
-            : O.none<Node>()
-      if (O.isNone(next)) answer = node.type === syntaxNodeTypes.Identifier && nameOf(node) === "expect"
+      const next = chainLink(node)
+      if (O.isNone(next)) answer = isExpect(node)
       else node = unwrapped(next.value)
     }
     for (const link of path) known.set(link, answer)
@@ -871,7 +938,15 @@ class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
-/** What reading one file gives: the places, or where and why the law stopped; and what it spent, either way. */
+/**
+ * A file’s tag findings and budget evidence
+ *
+ * **Details**
+ *
+ * What reading one file gives: the places, or where and why the law stopped; and what it spent, either way.
+ *
+ * @category models
+ */
 export const TagsRead = S.TaggedUnion({
   Read: {
     found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found" })),
@@ -880,13 +955,26 @@ export const TagsRead = S.TaggedUnion({
   Stopped: { ...scanStopped, ...scanSpent }
 }).pipe($I.annotate("TagsRead", { description: "A file’s tag findings and budget evidence" }))
 
-/** The decoded value of `TagsRead`. */
 export type TagsRead = typeof TagsRead.Type
 
-/** The encoded value of `TagsRead`, written out, and each of its cases. */
 export declare namespace TagsRead {
+  /**
+   * Narrows `TagsRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<TagsRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `TagsRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `TagsRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{ readonly line: number; readonly how: HowKind }>
@@ -895,8 +983,23 @@ export declare namespace TagsRead {
       readonly nestedMost: number
     }
   }
+  /**
+   * Narrows `TagsRead` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<TagsRead, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `TagsRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `TagsRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly line: number
@@ -906,15 +1009,44 @@ export declare namespace TagsRead {
       readonly nestedMost: number
     }
   }
+  /**
+   * The encoded form accepted by the `TagsRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 
+/**
+ * One tag told apart or built by hand
+ *
+ * @category models
+ */
 export type { ByHand }
+
+/** Reads each declared function set aside in a pass, by itself, including those set aside while reading them. */
+const readAside = (pass: Pass): void => {
+  for (let index = 0; index < pass.aside.current.length; index += 1) {
+    const next = pass.aside.current[index]
+    if (next !== undefined) declaredReads(next.declaration, next.env)
+  }
+}
 
 /**
  * Every place `source` tells a `_tag` apart or builds one by hand, and the steps it took to say so.
  *
- * @example readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' }) // Read { found: [{ line: 1, how: "===" }], ... }
+ * **Example** (Finding a hand-written tag comparison)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readTags } from "./tagsCode.ts"
+ *
+ * const report = readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' })
+ * const found = report._tag === "Read" ? report.found : []
+ * A.map(found, (at) => [at.line, at.how]) // => [[1, "==="]]
+ * ```
+ *
+ * @category getters
  */
 export const readTags = (input: { readonly file: string; readonly source: string }): TagsRead => {
   const lineAt = linesOf(input.source)
@@ -930,23 +1062,16 @@ export const readTags = (input: { readonly file: string; readonly source: string
       nestedMost: budget === undefined ? 0 : budget.nestedMost()
     })
   )
-  const refused = unreadable(input.source)
-  if (refused !== undefined) return unreadAt(refused, {})
-  const parsed = parseSync(input.file, input.source)
-  const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value, {})
-  const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
+  const whole = readProgram(input)
+  if (Result.isFailure(whole)) return unreadAt(whole.failure, {})
+  const program = whole.success.program
   const budget = budgetOf({ length: input.source.length, perCharacter: tagsStepsPerCharacter })
   reading.current = budget
   const readers = new WeakSet<Node>()
   for (;;) {
     const pass: Pass = { readers, assumed: new WeakSet(), aside: MutableRef.make([]), again: MutableRef.make(false) }
     const found = placesIn(program, pass, lineAt)
-    for (let index = 0; index < pass.aside.current.length; index += 1) {
-      const next = pass.aside.current[index]
-      if (next !== undefined) declaredReads(next.declaration, next.env)
-    }
+    readAside(pass)
     const stopped = budget.stopped()
     if (stopped !== undefined) return unreadAt(stopped, { budget })
     if (!pass.again.current) {
@@ -960,88 +1085,111 @@ export const readTags = (input: { readonly file: string; readonly source: string
   }
 }
 
+const spreadArguments = (argument: Node): ReadonlyArray<Node> =>
+  counted(argument, [], () => {
+    const value = unwrapped(argument)
+    if (value.type === "SpreadElement") return O.toArray(child(value, "argument"))
+    return value.type === "ArrayExpression" ? A.flatMap(nodes(value["elements"]), spreadArguments) : [argument]
+  })
+
+interface ReadingPlace {
+  readonly node: Node
+  readonly here: Env
+  readonly lineAt: (offset: number) => number
+  readonly isExpectation: (callee: Node) => boolean
+}
+
+function* callPlaces(input: ReadingPlace): Generator<ByHand> {
+  const { node, here, lineAt, isExpectation } = input
+  const carries = (inner: Node): boolean => holdsTagIn(inner, here)
+  // Passing a tag directly, joined, in a list or record, or spread into the call all counts.
+  const handed = A.flatMap(nodes(node["arguments"]), spreadArguments)
+  for (const argument of handed) {
+    if (carries(argument)) yield ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument })
+  }
+  // `P.isTagged(x, "Text")` accepts unknown. A type's own guard or match checks the name against its cases.
+  if (O.exists(child(node, "callee"), (called) => Held.$is("IsTagged")(heldOf(called, here)))) {
+    yield ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.IsTagged })
+  }
+  // An expectation compares the first value handed to expect and every value handed to its matchers.
+  const compared = child(node, "callee").pipe(
+    O.map(unwrapped),
+    O.match({
+      onNone: () => [],
+      onSome: (callee) =>
+        callee.type === syntaxNodeTypes.Identifier && nameOf(callee) === "expect"
+          ? A.flatMap(A.take(nodes(node["arguments"]), 1), spreadArguments)
+          : isExpectation(callee)
+            ? handed
+            : []
+    })
+  )
+  for (const argument of compared) {
+    if (namesTag(argument, here)) yield ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument })
+  }
+  // A method of the tag itself: `x._tag.startsWith("Sav")`.
+  const method = child(node, "callee").pipe(
+    O.map(unwrapped),
+    O.filter((callee) => callee.type === "MemberExpression")
+  )
+  if (O.exists(method, (callee) => O.exists(child(callee, "object"), carries))) {
+    yield ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Method })
+  }
+}
+
+const comparisonAt = (input: ReadingPlace): O.Option<ByHand> => {
+  const { node, here, lineAt } = input
+  const operator = node["operator"]
+  if (!Comparison.is(operator)) return O.none()
+  // A side may carry the tag itself or name it in a larger value, like a string interpolation.
+  const tells = (inner: Node): boolean => holdsTagIn(inner, here) || namesTag(inner, here)
+  return A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)
+    ? O.some(ByHand.make({ line: lineAt(node.start), how: operator }))
+    : O.none()
+}
+
+const readsTagKey = (input: ReadingPlace): boolean =>
+  input.node["computed"] === true && O.exists(child(input.node, "property"), (inner) => holdsTagIn(inner, input.here))
+
+function* placesAt(input: ReadingPlace): Generator<ByHand> {
+  const { node, lineAt } = input
+  if (node.type === "BinaryExpression") yield* O.toArray(comparisonAt(input))
+  if (typeIs(node, ["CallExpression", "NewExpression"])) yield* callPlaces(input)
+  // A record read by the tag: `({ Idle: stop, Saving: wait })[x._tag]`.
+  if (node.type === "MemberExpression" && readsTagKey(input)) {
+    yield ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Key })
+  }
+  if (node.type !== "ObjectExpression") return
+  const tags = A.filter(
+    nodes(node["properties"]),
+    (property) => property.type === syntaxNodeTypes.Property && isTagKey(property, "key")
+  )
+  yield* Iterable.map(tags, (property) =>
+    ByHand.make({ line: lineAt(property.start), how: HowKind.Enum.ObjectLiteral })
+  )
+}
+
 /** One pass over a file: every node, each judged among the names of the function it is written in. */
 const placesIn: {
   (pass: Pass, lineAt: (offset: number) => number): (program: Node) => ReadonlyArray<ByHand>
   (program: Node, pass: Pass, lineAt: (offset: number) => number): ReadonlyArray<ByHand>
 } = dual(3, (program: Node, pass: Pass, lineAt: (offset: number) => number): ReadonlyArray<ByHand> => {
-  const found: Array<ByHand> = []
-  const isExpectation = expectations()
-  const left: Array<{ readonly node: Node; readonly outer: Env }> = []
-  const within: {
-    (outer: Env): (node: Node) => void
-    (node: Node, outer: Env): void
-  } = dual(2, (node: Node, outer: Env): void => {
-    for (const next of A.reverse(children(node))) left.push({ node: next, outer })
-  })
-  within(program, namesOf(program, pass, undefined))
-  for (let at = left.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = left.pop()) {
-    const { node } = at
-    const here = isFunction(node) ? insideOf(node, at.outer) : at.outer
-    // A value that holds a tag is the tag in every check: read, joined, flowed into a name, or kept in a list or a
-    // record (`[x._tag]`, `{ k: x._tag }`, `[...tags]`).
-    const carries = (inner: Node): boolean => holdsTagIn(inner, here)
-    // A side that names a tag compares by it, words or none (`${x._tag}:${n}` === "Idle:1").
-    const tells = (inner: Node): boolean => carries(inner) || namesTag(inner, here)
-    const operator = node["operator"]
-    if (node.type === "BinaryExpression" && S.is(Comparison)(operator)) {
-      if (A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: operator }))
-      }
+  const places = function* (): Generator<ByHand> {
+    const isExpectation = expectations()
+    const left: Array<{ readonly node: Node; readonly outer: Env }> = []
+    const within: {
+      (outer: Env): (node: Node) => void
+      (node: Node, outer: Env): void
+    } = dual(2, (node: Node, outer: Env): void => {
+      for (const next of A.reverse(children(node))) left.push({ node: next, outer })
+    })
+    within(program, namesOf(program, pass, undefined))
+    for (let at = left.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = left.pop()) {
+      const { node } = at
+      const here = isFunction(node) ? insideOf(node, at.outer) : at.outer
+      yield* placesAt({ node, here, lineAt, isExpectation })
+      within(node, here)
     }
-    if (typeIs(node, ["CallExpression", "NewExpression"])) {
-      // A tag handed over: alone, joined (`A.contains(["Idle"], A.join([x._tag], ""))`, and the join itself), in a
-      // list or a record handed over whole (`expect([status, x._tag]).toEqual(…)`, `expect({ k: x._tag })`), or
-      // spread into the call. An expectation compares what it is handed, so a sentence that names a tag handed to
-      // one is refused too.
-      const spread = (argument: Node): ReadonlyArray<Node> =>
-        counted(argument, [], () => {
-          const value = unwrapped(argument)
-          if (value.type === "SpreadElement") return O.toArray(child(value, "argument"))
-          return value.type === "ArrayExpression" ? A.flatMap(nodes(value["elements"]), spread) : [argument]
-        })
-      const handed = A.flatMap(nodes(node["arguments"]), spread)
-      for (const argument of handed) {
-        if (carries(argument)) found.push(ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument }))
-      }
-      // `P.isTagged(x, "Text")` is handed `unknown`, so a misspelled tag compiles: the type's own guards, match or
-      // `Match.valueTags` check the name against its cases.
-      if (O.exists(child(node, "callee"), (called) => Held.$is("IsTagged")(heldOf(called, here)))) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.IsTagged }))
-      }
-      // What an expectation compares: the value `expect` is handed (its second argument is the message said when it
-      // fails), and every value a matcher of it is handed.
-      const compared = O.match(O.map(child(node, "callee"), unwrapped), {
-        onNone: () => [],
-        onSome: (callee) =>
-          callee.type === syntaxNodeTypes.Identifier && nameOf(callee) === "expect"
-            ? A.flatMap(A.take(nodes(node["arguments"]), 1), spread)
-            : isExpectation(callee)
-              ? handed
-              : []
-      })
-      for (const argument of compared) {
-        if (namesTag(argument, here))
-          found.push(ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument }))
-      }
-      // A method of the tag itself: `x._tag.startsWith("Sav")`.
-      const method = O.filter(O.map(child(node, "callee"), unwrapped), (callee) => callee.type === "MemberExpression")
-      if (O.exists(method, (callee) => O.exists(child(callee, "object"), carries))) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Method }))
-      }
-    }
-    // A record read by the tag: `({ Idle: stop, Saving: wait })[x._tag]`.
-    if (node.type === "MemberExpression" && node["computed"] === true && O.exists(child(node, "property"), carries)) {
-      found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Key }))
-    }
-    if (node.type === "ObjectExpression") {
-      for (const property of nodes(node["properties"])) {
-        if (property.type === syntaxNodeTypes.Property && isTagKey(property, "key")) {
-          found.push(ByHand.make({ line: lineAt(property.start), how: HowKind.Enum.ObjectLiteral }))
-        }
-      }
-    }
-    within(node, here)
   }
-  return found
+  return A.fromIterable(places())
 })

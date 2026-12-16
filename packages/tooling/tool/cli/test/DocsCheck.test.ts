@@ -8,7 +8,7 @@
  * written empty; and the commands page and the map page written by their own `--write` from the same tree the check
  * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to
  * and the links from the commands page, with each folder's root `index.md`.
- * Only the two forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
+ * Only the forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
  * before the corpus is seen to say it held, so a `docs check` that dropped any part would fail here too.
  *
  * @packageDocumentation
@@ -22,7 +22,6 @@ import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
@@ -35,6 +34,7 @@ import { example } from "../src/Door.data.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { docsCommand } from "../src/commands/Docs/Docs.command.ts"
 import { glossaryPage } from "../src/commands/Docs/Glossary.rules.ts"
+import { forwardTargets } from "../src/commands/Forward/Forward.data.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { lawsCommand } from "../src/commands/Laws/Laws.command.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -56,7 +56,7 @@ const beep = Command.runWith(root, { version: "0.0.0" })
 
 /** A forwarded CLI's help, whole, as its `help-tree` prints it: one root, described, with an example. */
 const forwardedHelp = (name: string) =>
-  S.encodeEffect(S.fromJsonString(HelpTree))(
+  HelpTree.FromJson.encodeEffect(
     helpTreeOf({
       root: Command.make(name).pipe(
         Command.withDescription(`The ${name} CLI`),
@@ -67,18 +67,19 @@ const forwardedHelp = (name: string) =>
   )
 
 /** Each kind's file to copy, written empty: the map part asks only that it is there and of its kind. */
-const copies: Tree = R.fromEntries(
-  A.map(
-    A.filterMap(
-      R.values(kindGuides),
-      Filter.fromPredicateOption((guide) => guide.copy)
-    ),
-    (file) => [file, ""] as const
-  )
+const copies: Tree = R.fromIterableWith(
+  A.filterMap(
+    R.values(kindGuides),
+    Filter.fromPredicateOption((guide) => guide.copy)
+  ),
+  (file) => [file, ""] as const
 )
 
 /** A tree every part of `docs check` passes. */
 const passing: Tree = {
+  "README.md":
+    "# Inventory\n\nReview an import.\n\n![Review](review.svg)\n\n## Run it\n\nOpen the site.\n\n## Find your workspace\n\nSee the manifest.\n\n## Verify a change\n\nRun `bun run docs:check`.\n\n## Help and security\n\nContact support.\n",
+  "review.svg": "<svg/>",
   "docs/glossary.md": glossaryPage([]),
   ...copies,
   "package.json": json({
@@ -93,7 +94,11 @@ const passing: Tree = {
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n\n* [A](a.md) - a page\n',
   "docs/laws.md": "---\ntype: Standard\ntitle: Laws\ndescription: The laws.\n---\n\n# Laws\n\nNone listed.\n",
   "CLAUDE.md": "# How we work\n",
+  "docs/local-development.md":
+    "---\ntype: Guide\ntitle: Local development\ndescription: Run a checkout locally.\n---\n\n# Local development\n",
   "docs/releasing.md": "---\ntype: Guide\ntitle: Releasing\ndescription: How to release.\n---\n\n# Releasing\n",
+  "docs/turbo-cache.md":
+    "---\ntype: Guide\ntitle: Turbo cache\ndescription: The machine's cache.\n---\n\n# Turbo cache\n",
   "docs/a.md": "---\ntype: Note\ntitle: A\ndescription: A note.\n---\n\nSee [the laws](laws.md).\n",
   "docs/reference.md":
     "---\ntype: Reference\ntitle: R\ndescription: A reference.\n---\n\nThe commit to read the map at.\n",
@@ -121,8 +126,8 @@ const passing: Tree = {
 const runCommand =
   (request: string | ReadonlyArray<string> | { readonly command: string; readonly writeGlossary: true }) =>
   (
-    then: Readonly<Record<string, string | ((page: string) => string)>>,
-    base: Tree = {},
+    then: R.ReadonlyRecord<string, string | ((page: string) => string)>,
+    base: Tree = R.empty<string, string>(),
     unread: ReadonlyArray<string> = []
   ) =>
     inTree(
@@ -130,16 +135,20 @@ const runCommand =
       Effect.gen(function* () {
         yield* onMain()
         const repo = yield* Repo
-        const app = yield* forwardedHelp("app")
-        const ontology = yield* forwardedHelp("ontology")
-        // The two forwarded CLIs answer with their help; every other process runs.
+        const helpEntries = yield* Effect.forEach(
+          R.toEntries(forwardTargets),
+          ([name, target]) =>
+            Effect.map(forwardedHelp(name), (help) => [repo.join(repo.root, target.folder), help] as const),
+          { concurrency: 1 }
+        )
+        const helpByFolder = R.fromEntries(helpEntries)
         const runner = yield* Layer.build(
           repoRunLayer((command, args, options) =>
             A.contains(args, "help-tree")
               ? Effect.succeed(
                   toolAnswer({
                     bytes: new Uint8Array(),
-                    stdout: Str.includes("ontology")(options?.cwd ?? "") ? ontology : app,
+                    stdout: helpByFolder[options?.cwd ?? ""] ?? "",
                     stderr: "",
                     code: 0
                   })
@@ -147,7 +156,7 @@ const runCommand =
               : repo.run(command, args, options)
           )
         )
-        const prFixtures = yield* Layer.build(Layer.merge(githubFixtureLayer, sessionFixtureLayer))
+        const prFixtures = yield* githubFixtureLayer.pipe(Layer.merge(sessionFixtureLayer), Layer.build)
         const cli = (words: ReadonlyArray<string>) =>
           beep(words).pipe(Effect.provideContext(runner), Effect.provideContext(prFixtures))
         yield* cli(["docs", "commands", "--write"])
@@ -184,7 +193,7 @@ const runCommand =
     )
 
 const runCommandOn =
-  (initial: Tree) => (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
+  (initial: Tree) => (command: string) => (then: R.ReadonlyRecord<string, string | ((page: string) => string)>) =>
     runCommand(command)(then, initial)
 const run = runCommand("check")
 
@@ -196,6 +205,13 @@ const firstLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.map(lines, (line) => A.headNonEmpty(Str.split("\n")(line)))
 
 describe("docs check, whole", () => {
+  it.effect("rejects a stale root guide through the public check", () =>
+    Effect.map(run({ "README.md": Str.replace("## Find your workspace", "## Packages") }), ({ passed, err }) => {
+      expect(passed).toBe(false)
+      expect(A.join(err, "\n")).toContain("README.md: include ## Find your workspace")
+    })
+  )
+
   it.effect("rejects an edited generated glossary through the public check", () =>
     Effect.map(run({ "docs/glossary.md": (page) => page + "Extra.\n" }), ({ passed, err }) => {
       expect(passed).toBe(false)
@@ -212,19 +228,17 @@ describe("docs check, whole", () => {
         "packages/ontology/src/bin.main.ts":
           'console.log(JSON.stringify({ Member: "Definition from the fixture vocabulary." }))'
       }
-      const good = yield* runCommand({ command: "check", writeGlossary: true })({
-        ...ontology,
-        [path]: term("vocabulary: Member\n")
-      })
+      const good = yield* runCommand({ command: "check", writeGlossary: true })(
+        R.set(ontology, path, term("vocabulary: Member\n"))
+      )
       expect(good.passed).toBe(true)
       expect(good.glossary).toContain("**[Sample](terms/sample.md)**: Definition from the fixture vocabulary.")
-      const unknown = yield* run({ ...ontology, [path]: term("vocabulary: member\n") })
+      const unknown = yield* run(R.set(ontology, path, term("vocabulary: member\n")))
       expect(unknown.passed).toBe(false)
       expect(unknown.failure).toContain(path + " names unknown vocabulary entry member")
-      const duplicate = yield* run({
-        ...ontology,
-        [path]: term("description: Another definition.\nvocabulary: Member\n")
-      })
+      const duplicate = yield* run(
+        R.set(ontology, path, term("description: Another definition.\nvocabulary: Member\n"))
+      )
       expect(duplicate.passed).toBe(false)
       expect(A.join(duplicate.err, "\n")).toContain(
         path + ":6 must carry exactly one of `description` and `vocabulary`"
@@ -245,7 +259,7 @@ describe("docs check, whole", () => {
         "docs:check OK  the 0 status cells of 0 plans are each one word",
         "docs:check OK  the plans were not compared with main",
         "docs:check OK  docs/commands.md is what the CLIs' help",
-        "docs:check OK  the help of 4 CLIs is whole",
+        "docs:check OK  the help of 5 CLIs is whole",
         "docs:check OK  docs/glossary.md is current, 0 terms",
         "docs:check OK  docs/map.md is what the kinds",
         "docs:check OK  the 0 items of docs/laws.md's 0 lists",
@@ -255,8 +269,8 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       const report = [
-        "docs:check OK  the frontmatter of 18 documents is a YAML mapping or absent, and their 69 links into the repository each name a path that is there",
-        "docs:check OK  18 documents held to OKF 0.3: 10 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
+        "docs:check OK  the frontmatter of 20 documents is a YAML mapping or absent, and their 73 links into the repository each name a path that is there",
+        "docs:check OK  20 documents held to OKF 0.3: 12 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
         "field links  carriedFrom: 0 values, 0 resolved",
@@ -268,7 +282,7 @@ describe("docs check, whole", () => {
         "field links  terms: 0 values, 0 resolved",
         "question  decides-targets: Every decides target exists and has an allowed kind (0 rows)",
         "question  active-goal-superseded: No active goal rests on a superseded decision (0 rows)",
-        "docs:check OK  13 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary, 0 Term"
+        "docs:check OK  15 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 3 Guide, 1 Note, 1 Glossary, 0 Term"
       ]
       expect(A.takeRight(out, report.length)).toEqual(report)
     })
@@ -358,7 +372,7 @@ describe("docs check, whole", () => {
       const result = yield* runCommand(["packet", "goals/g"])(
         {
           "goals/g/SPEC.md": (text) => text + "[log](../../explorations/e/DECISIONS.md)\n",
-          "packages/tooling/tool/cli/src/commands/Decisions/frozen.json": json({ [pin]: "fixture" })
+          "packages/tooling/tool/cli/src/commands/Decisions/frozen.json": json(R.singleton(pin, "fixture"))
         },
         {},
         [pin]
@@ -539,12 +553,12 @@ describe("docs check, whole", () => {
       const pending = "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"
       const closed = "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"
       const initial = { [path]: old, [pending]: history }
-      for (const committed of [{ [path]: old }, { ...initial, [closed]: history }]) {
+      for (const committed of [R.singleton(path, old), R.set(initial, closed, history)]) {
         const strict = yield* runCommandOn(committed)("check")({})
         expect(strict.passed).toBe(false)
         expect(A.some(strict.err, Str.includes(path + ":5 gives a Note the key `from`"))).toBe(true)
       }
-      const same = yield* runCommandOn(initial)("check")({ [path]: Str.replace("A note.", "An amended note.") })
+      const same = yield* runCommandOn(initial)("check")(R.singleton(path, Str.replace("A note.", "An amended note.")))
       expect(same.passed).toBe(true)
       expect(same.out).toContain("docs check  1 inherited origin fields await docs migrate-origins --write")
       const changed = yield* runCommandOn(initial)("check")({
@@ -554,9 +568,9 @@ describe("docs check, whole", () => {
       expect(changed.passed).toBe(false)
       for (const file of [path, "docs/new.md"])
         expect(A.some(changed.err, (line) => Str.includes(file + ":5 gives a Note the key `from`")(line))).toBe(true)
-      const extra = yield* runCommandOn(initial)("check")({
-        [path]: Str.replace("title: Old", "unexpected: true\ntitle: Old")
-      })
+      const extra = yield* runCommandOn(initial)("check")(
+        R.singleton(path, Str.replace("title: Old", "unexpected: true\ntitle: Old"))
+      )
       expect(extra.passed).toBe(false)
       expect(A.some(extra.err, Str.includes("gives a Note the key `unexpected`"))).toBe(true)
     })
@@ -634,7 +648,7 @@ describe("docs check, whole", () => {
     const termFile = (data: ReturnType<typeof word> & { readonly broader?: string }) =>
       "---\n" + stringify(data) + "---\n"
     const files = {
-      ...R.fromEntries(A.map(entries, ({ slug, term }) => ["docs/terms/" + slug + ".md", termFile(term)] as const)),
+      ...R.fromIterableWith(entries, ({ slug, term }) => ["docs/terms/" + slug + ".md", termFile(term)] as const),
       "docs/glossary.md": glossaryPage(A.map(entries, (entry) => ({ ...entry, description: entry.term.description }))),
       "docs/example.md":
         "---\ntype: Note\ntitle: Example\ndescription: Words.\nterms: [terms/goal, terms/goal]\n---\n[Lane](terms/lane.md)\n"
@@ -645,7 +659,7 @@ describe("docs check, whole", () => {
         const incoming = yield* runCommand(["links", "terms/goal"])(files)
         expect(incoming.passed).toBe(true)
         expect(incoming.out).toEqual(["docs/example.md", "docs/terms/carried-goal.md"])
-        const misplaced = { ...files, "docs/stray.md": termFile({ ...word("Stray"), broader: "terms/lane" }) }
+        const misplaced = R.set(files, "docs/stray.md", termFile({ ...word("Stray"), broader: "terms/lane" }))
         const stray = yield* runCommand(["links", "terms/lane"])(misplaced)
         expect(stray.out).toEqual(["No document points at terms/lane."])
       })
@@ -653,10 +667,9 @@ describe("docs check, whole", () => {
     it.effect(
       "refuses an incomplete inventory and an unknown term",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
-        const incomplete = yield* runCommand(["links", "terms/goal"])({
-          ...files,
-          "docs/malformed.md": "---\ntype: Note\nterms: [terms/goal]\nbroken: [\n---\n"
-        })
+        const incomplete = yield* runCommand(["links", "terms/goal"])(
+          R.set(files, "docs/malformed.md", "---\ntype: Note\nterms: [terms/goal]\nbroken: [\n---\n")
+        )
         expect(incomplete.passed).toBe(false)
         expect(A.join(incomplete.err, "\n")).toContain("docs links incomplete: docs/malformed.md")
         expect(incomplete.out).toEqual([])
@@ -818,7 +831,7 @@ describe("docs check, whole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, out, err } = yield* run({ "goals/h/NOTES.md": "---\ntitle: A goal's notes\n---\n" })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 19 documents"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 21 documents"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/h/NOTES.md:1 has no `type`. Every document's frontmatter names its kind in words,"
       ])
@@ -834,7 +847,7 @@ describe("docs check, whole", () => {
           "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\nfrom: explorations/e\nowner: B\n---\n"
       })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  19 documents held to OKF 0.3"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  21 documents held to OKF 0.3"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/g/SPEC.md:7 gives a Goal the key `owner`, which the type does not declare: a Goal carries",
         'docs:check FAIL  goals/h/NOTES.md:2 gives `type` "Notes", which no schema declares. A document\'s type is one of'

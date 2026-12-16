@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e43719ac85a5ce1678b0669b9b7a49b0f823655616206ee754da4da478f95b2",
+  "review_key": "similar-code:review:v1:9f49b9758246505bf3d15e58e9c91fe310c936a87ceb0de1d6f25ffd7a5db137",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findLesser lower-cases the query and maps the match back through the normalized source's offsets, built on findUniqueMatch, which only applies the unique-occurrence rule. A tier and the helper it uses."
+}

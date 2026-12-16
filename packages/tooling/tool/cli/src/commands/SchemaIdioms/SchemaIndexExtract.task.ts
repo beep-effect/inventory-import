@@ -18,6 +18,7 @@ import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import type * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { SourceFile, Type } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
@@ -141,8 +142,13 @@ const moduleFileOf: {
  * Shorten checker type text: drop `import("…")` qualifiers down to the module
  * name and collapse whitespace.
  *
- * @param text - Type text printed by the TypeScript checker.
- * @returns The text with module-qualified names and single spaces.
+ * **Details**
+ *
+ * `text` — Type text printed by the TypeScript checker.
+ *
+ * Returns the text with module-qualified names and single spaces.
+ *
+ *
  * @category formatting
  */
 export const normalizeTypeText: (text: string) => string = flow(
@@ -159,9 +165,12 @@ export const normalizeTypeText: (text: string) => string = flow(
  * Paragraphs that open a section (`**Details**`, `**Example** (…)`) are
  * skipped. A description with no prose paragraph has no summary.
  *
- * @param description - JSDoc description text without its block tags.
- * @returns The summary sentence, or none when no paragraph is prose.
- * @category parsing
+ * `description` — JSDoc description text without its block tags.
+ *
+ * Returns the summary sentence, or none when no paragraph is prose.
+ *
+ *
+ * @category getters
  */
 export const jsDocSummary = (description: string): O.Option<string> =>
   pipe(
@@ -172,7 +181,7 @@ export const jsDocSummary = (description: string): O.Option<string> =>
       pipe(
         O.fromNullishOr(FIRST_SENTENCE.exec(paragraph)),
         O.flatMap((match) => A.get(match, 1)),
-        O.match({ onNone: () => paragraph, onSome: (sentence) => sentence })
+        O.getOrElse(() => paragraph)
       )
     )
   )
@@ -229,7 +238,10 @@ const docOf: {
   (name: string): (docs: HashMap.HashMap<string, SchemaDoc>) => SchemaDoc
   (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc
 } = dual(2, (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc =>
-  O.match(HashMap.get(docs, name), { onNone: () => noDoc, onSome: (doc) => doc })
+  docs.pipe(
+    HashMap.get(name),
+    O.getOrElse(() => noDoc)
+  )
 )
 
 const propertyType: {
@@ -252,7 +264,7 @@ const probeKind: {
   pipe(
     propertyType(type, "kind", at),
     O.map((kind) => kind.getLiteralValue()),
-    O.filter(S.is(ProbeKind))
+    O.filter(ProbeKind.is)
   )
 )
 
@@ -260,7 +272,7 @@ const entryOf: {
   (name: string, doc: SchemaDoc): (probe: SourceFile) => SchemaIndexEntry
   (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEntry
 } = dual(3, (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEntry => {
-  const combinator = SchemaIndexCombinator.make({ name, ...doc })
+  const combinator = SchemaIndexCombinator.make(Struct.assign({ name }, doc))
   return pipe(
     O.fromNullishOr(probe.getVariableDeclaration(`_${name}`)),
     O.flatMap((declaration) => {
@@ -273,25 +285,29 @@ const entryOf: {
               O.map(
                 O.all([propertyType(type, "t", declaration), propertyType(type, "e", declaration)]),
                 ([decoded, encoded]) =>
-                  SchemaIndexCodec.make({
-                    name,
-                    decoded: typeText(decoded),
-                    encoded: typeText(encoded),
-                    ...doc
-                  })
+                  SchemaIndexCodec.make(
+                    Struct.assign(
+                      {
+                        name,
+                        decoded: typeText(decoded),
+                        encoded: typeText(encoded)
+                      },
+                      doc
+                    )
+                  )
               ),
             Fn: (): O.Option<SchemaIndexEntry> =>
               pipe(
                 propertyType(type, "r", declaration),
                 O.flatMap((result) => propertyType(result, "check", declaration)),
-                O.map((input) => SchemaIndexCheck.make({ name, input: typeText(input), ...doc }))
+                O.map((input) => SchemaIndexCheck.make(Struct.assign({ name, input: typeText(input) }, doc)))
               ),
             Other: (): O.Option<SchemaIndexEntry> => O.none()
           })
         )
       )
     }),
-    O.match({ onNone: (): SchemaIndexEntry => combinator, onSome: (entry) => entry })
+    O.getOrElse((): SchemaIndexEntry => combinator)
   )
 })
 
@@ -342,9 +358,12 @@ const readSourceDocs: {
  * it is given) a combinator. Entries are sorted by name and carry no paths, so
  * the output depends only on the installed effect.
  *
- * @param repoRoot - Absolute repository root whose `node_modules/effect` is indexed.
- * @returns The sorted index and the installed effect version.
- * @category use-cases
+ * `repoRoot` — Absolute repository root whose installed Effect package is indexed.
+ *
+ * Returns the sorted index and the installed effect version.
+ *
+ *
+ * @category programs
  */
 export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(function* (
   repoRoot: string
@@ -377,7 +396,7 @@ export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(f
     > {
       const docs = yield* readSourceDocs(project, effectRoot, module)
       const names = valueExportNames(file)
-      return A.map(names, (name) => SchemaGetterEntry.make({ module, name, ...docOf(docs, name) }))
+      return A.map(names, (name) => SchemaGetterEntry.make(Struct.assign({ module, name }, docOf(docs, name))))
     }),
     { concurrency: 1 }
   )

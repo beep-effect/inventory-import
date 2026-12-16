@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5afa08029df5ad7070de1f55a040f6c1595249d493c44268a7503f88fd654cf7",
+  "review_key": "similar-code:review:v1:3643c6c2f8eafff8605d86c0e3f01991cfcedef08bbf9d464a02f4e85f822eb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks class parents; c10 checks scheme concepts and their classes. Different rules."
+}

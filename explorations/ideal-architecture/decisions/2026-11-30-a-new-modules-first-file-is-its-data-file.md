@@ -3,6 +3,8 @@ type: Decision
 title: "create-package writes a new module's data file, so the shell passes module-folders untouched"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.data.ts#moduleData
 ---
 
 [create-package names the first module of a new web or review package](2026-11-30-create-package-names-a-new-module-packages-first-module.md).

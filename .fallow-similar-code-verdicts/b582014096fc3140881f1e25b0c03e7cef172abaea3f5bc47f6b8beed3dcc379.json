@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b582014096fc3140881f1e25b0c03e7cef172abaea3f5bc47f6b8beed3dcc379",
+  "review_key": "similar-code:review:v1:50403dbb05e9c2d27694aa53aef1199bf212cb4c298de0a58352ee013e75207c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectSemanticSchemaMetadataResult extracts and validates all semantic metadata annotations from a Schema into a Result array; makeSemanticSchemaMetadata validates a single Encoded payload and returns or throws."
+}

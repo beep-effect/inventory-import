@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e81c9c0d3d7066068dbba7bbd8f26975a97dffe31655528de0385860670cc22",
+  "review_key": "similar-code:review:v1:55c1ec97551d37d5c7d44ffdbb3b098543659c5c7dc21fc15472ba0fecd3a59f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both encode a value as JSON text, but keyText falls back to \"undefined\" for a SQL key and jsonText to \"null\" for a lake row, so each store keeps its own fallback."
+}

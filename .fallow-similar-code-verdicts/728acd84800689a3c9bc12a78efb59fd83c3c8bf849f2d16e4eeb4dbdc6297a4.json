@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:728acd84800689a3c9bc12a78efb59fd83c3c8bf849f2d16e4eeb4dbdc6297a4",
+  "review_key": "similar-code:review:v1:0c35d1c3e25092e5b3b4be6d729be26fe02ba87fd0a620811cc2b3e562d1f145",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withApp registers a test over GitHubApp.layerWith on a case's own scripted fetch with retries off; withClient scripts the replies itself, builds GitHubClient.layerFromToken with a test token and a retry policy, and hands the test the client and the script."
+}

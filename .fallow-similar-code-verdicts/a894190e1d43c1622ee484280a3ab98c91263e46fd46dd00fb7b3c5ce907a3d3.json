@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a894190e1d43c1622ee484280a3ab98c91263e46fd46dd00fb7b3c5ce907a3d3",
+  "review_key": "similar-code:review:v1:2b93f3470d9c9d23043a695199a4dbac3708b070c5fa8cdf002f3c553ffe8460",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fabrication caseFix proposes a unit spelled another way (kg or pcs) with no detail; eachFix proposes pcs for an each-word and adds the matched-list detail."
+}

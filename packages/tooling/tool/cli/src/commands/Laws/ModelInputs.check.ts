@@ -2,21 +2,22 @@
  * A model's tasks name what they read, or turbo replays an old pass: a file a model's blocks import from outside a
  * task's inputs can change and leave that task green on the model as it was (CLAUDE.md, "A model's task names what
  * it reads"). For every workspace whose `beep.layer` is `domain`, and
- * every other with a `mutants/mutants.json` (a contract, the review), this holds each of these tasks its `turbo.json`
- * declares: `verify`, `mutants` and `mutants:sample`, which read the whole model, from every `src/**\/*.model.ts` and
- * `src/**\/*.api.ts`; and `prove`, which reads the blocks a proof runs, from every `src/**\/*.aggregate.ts` and
- * `src/**\/*.decision.ts`. Each task's walk also starts from every code file of the
+ * every other with a `mutants.json` in a mutants folder (a contract, the review), this holds each of these tasks its `turbo.json`
+ * declares: `verify`, `mutants` and `mutants:sample`, which read the whole model, from every `*.model.ts` and `*.api.ts`
+ * of `src`; and `prove`, which reads the blocks a proof runs, from every `*.aggregate.ts` and `*.decision.ts` of `src`. Each task's walk also starts from every code file of the
  * package (`.ts`, `.tsx`, `.mts`, `.cts`; its `node_modules` and dot folders left out) that the task's own inputs
  * read: its tests, its proofs' helpers, its mutants, its vitest config, so what they import is held too. The walks of
- * `mutants` and `mutants:sample` start as well from the package's `mutants/mutants.json` and every file it names (its
+ * `mutants` and `mutants:sample` start as well from the package's `mutants.json` and every file it names (its
  * story files, and each mutant's proof and the file it changes), since the runner runs those whether or not an input
  * names them; a name that is no file of the package is refused. From each
  * start it walks the relative imports, file to file, anywhere they lead (the package's `src`, a folder beside it,
  * another package by a relative path), and refuses every file reached that no input glob of the task matches, naming
- * the task, the file and the glob to add: the file's ending under its top folder (`src/**\/*.view.ts`), the file
+ * the task, the file and the glob to add: the file's ending under its top folder (every `*.view.ts` of `src`), the file
  * itself when its name has no ending, or the file under `$TURBO_ROOT$/` when it is outside the package. When a `!`
  * glob is what takes the file out, the refusal names that glob, to remove or narrow, since no glob added can help. A
  * relative import that names no file is refused too.
+ *
+ * **Details**
  *
  * What it reads as turbo does: the package's `turbo.json` with its comments; a glob relative to the package, one
  * under `$TURBO_ROOT$/` relative to the root, `$TURBO_DEFAULT$` as every file inside the package (none reached through
@@ -26,12 +27,12 @@
  * file one reaches outside the package is refused, naming the inputs to write. A workspace the package declares does
  * not bring its files: turbo folds another package's files into a task's hash only through a task it depends on
  * (`transit`), and this does not read `dependsOn`, so such a file is named under `$TURBO_ROOT$/` too. A relative
- * import is found as the bundler finds it: its `?query` or `#hash` cut off (`./a.csv?raw` names `./a.csv`), then as
+ * import is found as the bundler finds it: its `?query` or `#hash` cut off (`a.csv?raw` names `a.csv`), then as
  * written, a `.js`, `.jsx`, `.mjs` or `.cjs` written for its `.ts`, `.tsx`, `.mts` or `.cts`, with `.ts` or `.tsx`
  * added, or a folder's `index.ts`. What it does not follow: an import of
  * a package by its name (the kernel, the contract: their folders are listed whole, by hand), and an import whose path
- * is built at run time (a template with nothing put into it, `import(\`./x.ts\`)`, is followed). Type-only imports
- * are followed, the type `import("./x.ts")` included: what a block's types read is what its proofs read.
+ * is built at run time (a template with nothing put into it is followed). Type-only imports
+ * are followed, the type form of `import(…)` included: what a block's types read is what its proofs read.
  *
  * @packageDocumentation
  */
@@ -39,53 +40,79 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { relativePathOf } from "../../Specifier.schema.ts"
 import { literally } from "../../Sync.rules.ts"
 import { CodeFile, RepoPath, TypeScriptFile, decodeJsonc } from "../../Text.schema.ts"
 import { TurboGlob, TurboInput, TurboInputText } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import { readImports } from "./internal/importsCode.ts"
 
 /**
+ * Whether a file is imported, or named by a mutants file
+ *
+ * **Details**
+ *
  * How a walk came to a file: a file imports it, or the package's mutants file names it.
  *
- * @category schemas
+ * @category models
  */
 export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
-  $I.annotate("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
+  $I.annotate("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" }),
+  withStatics((schema) => ({
+    /** The verb each way of reaching a file is printed as, in the sentence that names the file it was reached from. */
+    reachedWords: schema.match({
+      Imports: () => "imports",
+      Names: () => "names"
+    })
+  }))
 )
 export type ReachedBy = typeof ReachedBy.Type
 
-/** The encoded value of `ReachedBy`, written out. */
 export declare namespace ReachedBy {
+  /**
+   * The encoded value of `ReachedBy`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Imports" | "Names"
 }
 
-/** The verb each way of reaching a file is printed as, in the sentence that names the file it was reached from. */
-const reachedWords: (by: ReachedBy) => string = ReachedBy.match({
-  Imports: () => "imports",
-  Names: () => "names"
-})
+/** A file a walk reached, where from and how, and the turbo.json of the task that reads it. */
+const reached = {
+  file: S.String.pipe(S.annotateKey({ description: "The file reached, from the root" })),
+  from: S.String.pipe(S.annotateKey({ description: "The file the walk that reaches it started from" })),
+  by: ReachedBy.pipe(S.annotateKey({ description: "Whether that file imports it or names it" })),
+  turbo: S.String.pipe(S.annotateKey({ description: "The turbo.json that declares the task" }))
+}
 
 /**
- * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
- * is not (missing, or taken out by a `!` glob), and each relative import that names no file.
+ * Every file a model imports in the inputs of each task that reads it, or each one missing
  *
- * @category schemas
+ * **Details**
+ *
+ * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
+ * is not (missing, taken out by a `!` glob, or outside the package of a task that names no inputs), each relative
+ * import that names no file, and each path a mutants file names that is no file of its package.
+ *
+ * @category models
  */
 export const ModelInputsFinding = S.TaggedUnion({
   Held: {
@@ -102,10 +129,7 @@ export const ModelInputsFinding = S.TaggedUnion({
   Refused: {},
   Unmatched: {
     task: S.String.pipe(S.annotateKey({ description: "The task whose inputs do not read the file" })),
-    file: S.String.pipe(S.annotateKey({ description: "The file reached, from the root" })),
-    from: S.String.pipe(S.annotateKey({ description: "The file the walk that reaches it started from" })),
-    by: ReachedBy.pipe(S.annotateKey({ description: "Whether that file imports it or names it" })),
-    turbo: S.String.pipe(S.annotateKey({ description: "The turbo.json that declares the task" })),
+    ...reached,
     glob: S.String.pipe(S.annotateKey({ description: "The input to add, by the file's ending" }))
   },
   Outside: {
@@ -119,10 +143,7 @@ export const ModelInputsFinding = S.TaggedUnion({
   },
   TakenOut: {
     task: S.String.pipe(S.annotateKey({ description: "The task whose inputs take the file out" })),
-    file: S.String.pipe(S.annotateKey({ description: "The file reached, from the root" })),
-    from: S.String.pipe(S.annotateKey({ description: "The file the walk that reaches it started from" })),
-    by: ReachedBy.pipe(S.annotateKey({ description: "Whether that file imports it or names it" })),
-    turbo: S.String.pipe(S.annotateKey({ description: "The turbo.json that declares the task" })),
+    ...reached,
     glob: S.String.pipe(S.annotateKey({ description: "The ! glob that takes it out, as written" }))
   },
   Unresolved: {
@@ -137,34 +158,106 @@ export const ModelInputsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("ModelInputsFinding", {
     description: "Every file a model imports in the inputs of each task that reads it, or each one missing"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    modelInputsSentence: schema.match({
+      Held: ({ walked, files }) =>
+        out(
+          `model-inputs:check OK  ${plural(walked, "start reaches", "starts reach")} ${plural(files, "file", "files")} (the models, Apis, aggregates and decisions, and the code each task reads), each an input of every task of its package that reads it`
+        ),
+      Refused: () =>
+        err(
+          "model-inputs:check FAIL  a model reaches a file a task of its package does not read, so a change to it would replay an old pass:"
+        ),
+      Unmatched: ({ task, file, from, by, turbo, glob }) =>
+        err(
+          `  ${file}${file === from ? "" : `, which ${from} ${ReachedBy.reachedWords(by)},`} is in no input of ${task} in ${turbo}: add "${glob}" to its inputs`
+        ),
+      Outside: ({ task, file, from, by, turbo, dir, glob }) =>
+        err(
+          `  ${file}${file === from ? "" : `, which ${from} ${ReachedBy.reachedWords(by)},`} is outside ${dir}, and ${task} in ${turbo} names no inputs, so it reads only the package's own files: write its inputs as "${turboDefault}" and "${glob}"`
+        ),
+      TakenOut: ({ task, file, from, by, turbo, glob }) =>
+        err(
+          `  ${file}${file === from ? "" : `, which ${from} ${ReachedBy.reachedWords(by)},`} is taken out of the inputs of ${task} in ${turbo} by "${glob}": remove that glob, or narrow it so it leaves this file in`
+        ),
+      Unresolved: ({ file, specifier }) =>
+        err(`  ${file} imports "${specifier}", which names no file: write the path of the file it means`),
+      NotAFile: ({ file, named, dir }) =>
+        err(`  ${file} names ${named}, which is no file of ${dir}: write the path of the test it means`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `ModelInputsFinding`.
- *
- * @category models
- */
 export type ModelInputsFinding = typeof ModelInputsFinding.Type
 
-/** The encoded value of `ModelInputsFinding`, written out, and each of its cases. */
 export declare namespace ModelInputsFinding {
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<ModelInputsFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `ModelInputsFinding` in its serialized form, with `walked`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly walked: number
       readonly files: number
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ModelInputsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Unmatched"`.
+   *
+   * @category models
+   */
   export type Unmatched = Extract<ModelInputsFinding, { readonly _tag: "Unmatched" }>
+  /**
+   * The wire representation of the `Unmatched` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unmatched {
+    /**
+     * The `Unmatched` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unmatched"
       readonly task: string
@@ -175,8 +268,23 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Outside"`.
+   *
+   * @category models
+   */
   export type Outside = Extract<ModelInputsFinding, { readonly _tag: "Outside" }>
+  /**
+   * The wire representation of the `Outside` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Outside {
+    /**
+     * The `Outside` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Outside"
       readonly task: string
@@ -188,8 +296,23 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"TakenOut"`.
+   *
+   * @category models
+   */
   export type TakenOut = Extract<ModelInputsFinding, { readonly _tag: "TakenOut" }>
+  /**
+   * The wire representation of the `TakenOut` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TakenOut {
+    /**
+     * The `TakenOut` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenOut"
       readonly task: string
@@ -200,16 +323,46 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Unresolved"`.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<ModelInputsFinding, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of the `Unresolved` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * The `Unresolved` case of `ModelInputsFinding` in its serialized form, with `file`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly file: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"NotAFile"`.
+   *
+   * @category models
+   */
   export type NotAFile = Extract<ModelInputsFinding, { readonly _tag: "NotAFile" }>
+  /**
+   * The wire representation of the `NotAFile` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAFile {
+    /**
+     * The `NotAFile` case of `ModelInputsFinding` in its serialized form, with `file`, `named`, `dir`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAFile"
       readonly file: string
@@ -217,6 +370,11 @@ export declare namespace ModelInputsFinding {
       readonly dir: string
     }
   }
+  /**
+   * The encoded form accepted by the `ModelInputsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
@@ -229,44 +387,6 @@ export declare namespace ModelInputsFinding {
 
 /** Every file inside the package, as turbo reads it: what a task with no `inputs` reads. */
 const turboDefault = "$TURBO_DEFAULT$"
-
-/** A count and its noun, one or many. */
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const modelInputsSentence: (finding: ModelInputsFinding) => Line = ModelInputsFinding.match({
-  Held: ({ walked, files }) =>
-    out(
-      `model-inputs:check OK  ${plural(walked, "start reaches", "starts reach")} ${plural(files, "file", "files")} (the models, Apis, aggregates and decisions, and the code each task reads), each an input of every task of its package that reads it`
-    ),
-  Refused: () =>
-    err(
-      "model-inputs:check FAIL  a model reaches a file a task of its package does not read, so a change to it would replay an old pass:"
-    ),
-  Unmatched: ({ task, file, from, by, turbo, glob }) =>
-    err(
-      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is in no input of ${task} in ${turbo}: add "${glob}" to its inputs`
-    ),
-  Outside: ({ task, file, from, by, turbo, dir, glob }) =>
-    err(
-      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is outside ${dir}, and ${task} in ${turbo} names no inputs, so it reads only the package's own files: write its inputs as "${turboDefault}" and "${glob}"`
-    ),
-  TakenOut: ({ task, file, from, by, turbo, glob }) =>
-    err(
-      `  ${file}${file === from ? "" : `, which ${from} ${reachedWords(by)},`} is taken out of the inputs of ${task} in ${turbo} by "${glob}": remove that glob, or narrow it so it leaves this file in`
-    ),
-  Unresolved: ({ file, specifier }) =>
-    err(`  ${file} imports "${specifier}", which names no file: write the path of the file it means`),
-  NotAFile: ({ file, named, dir }) =>
-    err(`  ${file} names ${named}, which is no file of ${dir}: write the path of the test it means`)
-})
 
 /** One task's inputs: the globs, or none written, which reads every file. */
 class TaskInputs extends S.Opaque<TaskInputs, { readonly brand: unique symbol }>()(
@@ -297,26 +417,34 @@ class ModelTurbo extends S.Opaque<ModelTurbo, { readonly brand: unique symbol }>
 
 /** Every glob `{a,b}` stands for, braces inside braces included. */
 const expanded = (glob: string): ReadonlyArray<string> =>
-  O.match(
-    O.flatMap(O.fromNullishOr(/\{([^{}]*)\}/.exec(glob)), (found) =>
+  O.fromNullishOr(/\{([^{}]*)\}/.exec(glob)).pipe(
+    O.flatMap((found) =>
       O.map(A.get(found, 1), (inner) => ({
         before: Str.slice(0, found.index)(glob),
         inner,
         after: Str.slice(found.index + found[0].length)(glob)
       }))
     ),
-    {
+    O.match({
       onNone: () => A.of(glob),
       onSome: ({ before, inner, after }) =>
         A.flatMap(Str.split(",")(inner), (choice) => expanded(`${before}${choice}${after}`))
-    }
+    })
   )
 
 /**
  * Whether a path fits a glob as turbo reads one: `**` any folders (none included), `*` and `?` within a name, `{a,b}`
  * either.
  *
- * @example globFits("src/**\/*.view.ts")("src/Catalog.view.ts") // true
+ * **Example** (Matching a view file at the root of a source tree)
+ *
+ * ```ts
+ * import { globFits } from "./ModelInputs.check.ts"
+ *
+ * globFits("src/**\/*.view.ts")("src/Catalog.view.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const globFits = (glob: string): ((path: string) => boolean) => {
   const expressions = A.map(expanded(glob), (one) => {
@@ -360,7 +488,7 @@ const readingOf: {
   const read = A.filterMap(
     inputs,
     Filter.fromPredicateOption((written) =>
-      O.map(S.decodeOption(TurboInputText)(written), (input) => ({ written, input }))
+      O.map(TurboInputText.decodeOption(written), (input) => ({ written, input }))
     )
   )
   return O.match(
@@ -375,9 +503,6 @@ const readingOf: {
   )
 })
 
-/** Whether the inputs read a file: a glob reads it and no `!` glob takes it out. */
-const reads = Reading.guards.Read
-
 /** The input that reads a file and every file of its kind: its ending under its top folder, or the file itself. */
 const globFor: {
   (fromRoot: string): (fromPackage: string) => string
@@ -385,15 +510,15 @@ const globFor: {
 } = dual(2, (fromPackage: string, fromRoot: string): string => {
   if (Str.startsWith("../")(fromPackage)) return `$TURBO_ROOT$/${fromRoot}`
   const segments = Str.split("/")(fromPackage)
-  const kind = O.flatMap(S.decodeOption(RepoPath)(fromPackage), (parts) =>
+  const kind = O.flatMap(RepoPath.decodeOption(fromPackage), (parts) =>
     O.all({ ending: parts.ending, extension: parts.extension })
   )
-  return O.match(
-    O.filter(kind, () => segments.length > 1),
-    {
+  return kind.pipe(
+    O.filter(() => segments.length > 1),
+    O.match({
       onNone: () => fromPackage,
       onSome: ({ ending, extension }) => `${A.headNonEmpty(segments)}/**/*.${ending}.${extension}`
-    }
+    })
   )
 })
 
@@ -401,14 +526,12 @@ const globFor: {
 type Side = "Model" | "Proof"
 
 /** Where each task's walk starts: the whole model for Verify and the mutants, the blocks a proof runs for `prove`. */
-const startsOf: Readonly<Record<Side, (file: string) => boolean>> = {
+const startsOf: R.ReadonlyRecord<Side, (file: string) => boolean> = {
   Model: (file: string): boolean => O.isSome(Str.match(/\.(model|api)\.tsx?$/)(file)),
   Proof: (file: string): boolean => O.isSome(Str.match(/\.(aggregate|decision)\.tsx?$/)(file))
 }
 
-const isCode = S.is(CodeFile)
 /** A TypeScript file of the package a task's inputs may name, so a walk starts from it: a test, a helper, a mutant. */
-const isOwnCode = S.is(TypeScriptFile)
 
 /** The paths a relative import may mean, in the order the bundler tries them. */
 const candidatesOf = (base: string): ReadonlyArray<string> =>
@@ -441,6 +564,12 @@ interface Imported {
   readonly unresolved: ReadonlyArray<Unresolved>
 }
 
+/** The current read wave and the files already discovered by the walk. */
+interface ImportFrontier {
+  readonly frontier: ReadonlyArray<string>
+  readonly seen: HashSet.HashSet<string>
+}
+
 /** One file the walk reached, the file it started from, and whether that file imports it or names it. */
 interface Reached {
   readonly file: string
@@ -458,7 +587,7 @@ interface Walk extends Imported {
  * Walks the relative imports of every model, Api, aggregate and decision of every package it holds, and of every code
  * file of the package a task's inputs read, and holds each file reached to the inputs of each task that reads it.
  *
- * @category rules
+ * @category programs
  */
 export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Effect.fn.Return<
   ReadonlyArray<ModelInputsFinding>,
@@ -501,7 +630,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
   // The files one file imports, and the relative imports that name no file.
   const importsOf = Effect.fnUntraced(function* (file: string): Effect.fn.Return<Imported, RepoError> {
     const nothing: Imported = { found: [], unresolved: [] }
-    if (!isCode(file)) return nothing
+    if (!CodeFile.is(file)) return nothing
     const source = yield* repo.text(file)
     // Each relative import, as written and by the path it names, its `?query` and `#fragment` cut off.
     const relatives = A.filterMap(
@@ -526,28 +655,41 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
   })
   // Every file one start reaches, itself first, with the imports on the way that name no file.
   const reached = Effect.fnUntraced(function* (start: string): Effect.fn.Return<Omit<Walk, "start">, RepoError> {
-    let seen: ReadonlyArray<string> = A.of(start)
-    let frontier: ReadonlyArray<string> = A.of(start)
-    let unresolved: ReadonlyArray<Unresolved> = []
-    while (A.isReadonlyArrayNonEmpty(frontier)) {
-      const next: ReadonlyArray<Imported> = yield* Effect.forEach(frontier, importsOf, { concurrency: 1 })
-      unresolved = A.appendAll(
-        unresolved,
-        A.flatMap(next, (one) => one.unresolved)
-      )
-      const fresh = A.dedupe(
-        A.filter(
-          A.flatMap(next, (one) => one.found),
-          (file) => !A.contains(seen, file)
-        )
-      )
-      seen = A.appendAll(seen, fresh)
-      frontier = fresh
+    const initial: ImportFrontier = {
+      frontier: [start],
+      seen: HashSet.make(start)
     }
+    const waves = yield* Stream.runCollect(
+      Stream.unfold(
+        initial,
+        Effect.fnUntraced(function* ({
+          frontier,
+          seen
+        }: ImportFrontier): Effect.fn.Return<readonly [Imported, ImportFrontier] | undefined, RepoError> {
+          if (A.isReadonlyArrayEmpty(frontier)) return undefined
+          const next = yield* Effect.forEach(frontier, importsOf, { concurrency: 1 })
+          const unresolved = A.flatMap(next, (one) => one.unresolved)
+          const found = A.dedupe(
+            A.filter(
+              A.flatMap(next, (one) => one.found),
+              (file) => !HashSet.has(seen, file)
+            )
+          )
+          return [
+            { found, unresolved },
+            { frontier: found, seen: HashSet.union(seen, HashSet.fromIterable(found)) }
+          ] as const
+        })
+      )
+    )
+    const found = A.prepend(
+      A.flatMap(waves, (wave) => wave.found),
+      start
+    )
     const walk: Omit<Walk, "start"> = {
-      found: seen,
-      unresolved,
-      files: A.map(seen, (file): Reached => ({ file, from: start, by: ReachedBy.Enum.Imports }))
+      found,
+      unresolved: A.flatMap(waves, (wave) => wave.unresolved),
+      files: A.map(found, (file): Reached => ({ file, from: start, by: ReachedBy.Enum.Imports }))
     }
     return walk
   })
@@ -567,7 +709,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
           : // The drift test of the written-out Encoded types is generated and git-ignored, its imports type-only:
             // one left by another branch, or by a package whose own `encoded:write` has not run since, is not read.
             Effect.succeed(
-              isOwnCode(entry.path) && !Str.endsWith(`/${encodedTestFile}`)(entry.path)
+              TypeScriptFile.is(entry.path) && !Str.endsWith(`/${encodedTestFile}`)(entry.path)
                 ? A.of(entry.path)
                 : A.empty<string>()
             ),
@@ -643,8 +785,8 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       // with no inputs reads what turbo reads then: every file of its package.
       const planned = A.map(held, ({ task, side, runsMutants: mutantsTask, declared }) => {
         const globs = O.flatMap(declared, (one) => one.inputs)
-        const inputs = O.match(globs, { onNone: () => A.of(turboDefault), onSome: identity })
-        const own = A.filter(code, (file) => reads(readingFor(inputs, file)))
+        const inputs = O.getOrElse(globs, () => A.of(turboDefault))
+        const own = A.filter(code, (file) => Reading.guards.Read(readingFor(inputs, file)))
         const extra = mutantsTask ? mutantsStarts : A.empty<string>()
         return {
           task,

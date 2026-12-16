@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c30dabd0f1950c217df82387d4c8bf8f62692fa543bd000240acdbd3f893fda2",
+  "review_key": "similar-code:review:v1:a189b027d6c247ad4d601b4e0e7bcc655eb989defa2eb1e1e06d349f85daabba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "readJson in the OauthMcp and DeviceGrant tests was the same function: a response's JSON decoded with a schema, failing with the test's error. It moved to packages/access/host/test/support/authOptions.ts beside rejectedAuthCall, and both tests import it."
+}

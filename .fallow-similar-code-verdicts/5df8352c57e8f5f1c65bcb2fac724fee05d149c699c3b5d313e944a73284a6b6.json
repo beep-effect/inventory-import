@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5df8352c57e8f5f1c65bcb2fac724fee05d149c699c3b5d313e944a73284a6b6",
+  "review_key": "similar-code:review:v1:91dc853f1c06f144ac43ec49d16eeb1c0fe133ab50f9a66bced9e0c5717c56b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TabsPanel and StepperContent render ui-sdk's TabsPanel part with the same classes; the stepper is drawn on ui-sdk's tabs, and StepperContent is the stepper's own public name for a step's panel."
+}

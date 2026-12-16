@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2535b503485363713ecd6c297d17041e2cf95c61e69e368533c9c11277bea98a",
+  "review_key": "similar-code:review:v1:f0c7c67373001f110b8ca8bc1aacf9f62e99ca252234c73e9407ce5a576d0ab0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate npm ResolvedPackage builders for regular registry or file packages versus workspace symlink packages."
+}

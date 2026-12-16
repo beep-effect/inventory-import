@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:acaa0e94007bdb3a8b52401e9423fda9bfa5d0bb267180f79f6e9bab84821a3f",
+  "review_key": "similar-code:review:v1:e4c2b64416eb84c09a8827d8bef702d16c7e51dc64535d747e28fc2d23f58ea9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "misjoined lists packet runs without a matching fixture; unrun lists fixtures no consistent run uses. Opposite checks."
+}

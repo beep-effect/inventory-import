@@ -127,21 +127,43 @@ const W3cVocab = {
  * A datatype or an annotation is added here by the slice that first writes it (`boolean` by the party slice, for its
  * flags); `owl:AllDisjointClasses` is not added, because a projection states disjointness as pairs.
  *
- * @example RdfVocab.xsd.terms // ["string", "dateTime", "boolean"]
+ * **Details**
+ *
+ * Runtime type of `RdfVocab`.
+ *
+ * **Example** (Listing the XML Schema terms used by the reference)
+ *
+ * ```ts
+ * import { RdfVocab } from "@beep/vocabulary/Rdf"
+ *
+ * RdfVocab.xsd.terms // => ["string", "dateTime", "boolean", "decimal", "integer", "date", "double"]
+ * ```
+ *
+ * @category constants
  */
 // literal-case: W3C and Dublin Core local names, written into the projected Turtle as written
 export const RdfVocab = {
   ...W3cVocab,
   owl: { iri: W3cVocab.owl.iri, terms: [...W3cVocab.owl.terms, "disjointWith", "versionIRI"] },
-  xsd: { iri: "http://www.w3.org/2001/XMLSchema#", terms: ["string", "dateTime", "boolean"] },
+  xsd: {
+    iri: "http://www.w3.org/2001/XMLSchema#",
+    terms: ["string", "dateTime", "boolean", "decimal", "integer", "date", "double"]
+  },
   dcterms: { iri: "http://purl.org/dc/terms/", terms: ["isReplacedBy", "source"] }
 } as const satisfies VocabShape
 
-/** Runtime type of {@link RdfVocab}. */
 export type RdfVocab = typeof RdfVocab
 
-/** A CURIE the registry knows, such as `rdf:type`, `owl:disjointWith` or `xsd:dateTime`. */
+/**
+ * A CURIE the registry knows, such as `rdf:type`, `owl:disjointWith` or `xsd:dateTime`.
+ *
+ * @category models
+ */
 export type RdfCurie = Curie<RdfVocab>
 
-/** The literal datatypes a datatype property may state, the local names under `xsd`. */
+/**
+ * The literal datatypes a datatype property may state, the local names under `xsd`.
+ *
+ * @category models
+ */
 export type XsdTerm = RdfVocab["xsd"]["terms"][number]

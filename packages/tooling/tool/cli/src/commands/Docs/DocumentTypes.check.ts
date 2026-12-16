@@ -3,6 +3,8 @@
  * corpus the `Corpus` service reads. For every document that names a `type` and is not a reserved `index.md` or
  * `log.md`:
  *
+ * **Details**
+ *
  * - **Its `type` is one of the sixteen** `DocumentTypeName` declares; any other is refused with the sixteen listed.
  * - **Every key of its frontmatter is one its type declares**; any other is refused with what the type carries and
  *   what it may carry.
@@ -36,12 +38,14 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { namesSaid } from "../../internal/reportFormatting.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
@@ -55,44 +59,58 @@ const typeKey = DocumentTypeName.pipe(S.annotateKey({ description: "The document
 const frontmatterKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The frontmatter key" }))
 
 /**
+ * A folder whose README names the words a key takes
+ *
+ * **Details**
+ *
  * A folder whose README names, for a person, the words a key of its packets' frontmatter takes.
  *
- * @category schemas
+ * @category models
  */
 export const ReadmeFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
   $I.annotate("ReadmeFolder", { description: "A folder whose README names the words a key takes" })
 )
 
-/** The decoded value of `ReadmeFolder`. */
 export type ReadmeFolder = typeof ReadmeFolder.Type
 
-/** The encoded value of `ReadmeFolder`, written out. */
 export declare namespace ReadmeFolder {
+  /**
+   * The encoded value of `ReadmeFolder`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "goals" | "explorations"
 }
 
 /**
+ * A key whose words a folder's README names
+ *
+ * **Details**
+ *
  * A key whose words a README names: a packet's `status`, an exploration's `stage`.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: names of Markdown frontmatter fields
 export const ReadmeKey = LiteralKit(["status", "stage"]).pipe(
   $I.annotate("ReadmeKey", { description: "A key whose words a folder's README names" })
 )
 
-/** The decoded value of `ReadmeKey`. */
 export type ReadmeKey = typeof ReadmeKey.Type
 
-/** The encoded value of `ReadmeKey`, written out. */
 export declare namespace ReadmeKey {
+  /**
+   * `ReadmeKey` encodes as `"status"` or `"stage"`.
+   *
+   * @category models
+   */
   export type Encoded = "status" | "stage"
 }
 
 /**
- * How many documents of one type were held.
+ * How many documents of one type were held
  *
- * @category schemas
+ * @category models
  */
 export class TypeHeld extends S.Opaque<TypeHeld, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -103,8 +121,12 @@ export class TypeHeld extends S.Opaque<TypeHeld, { readonly brand: unique symbol
   }).pipe($I.annotate("TypeHeld", { description: "How many documents of one type were held" }))
 ) {}
 
-/** The encoded value of `TypeHeld`, written out. */
 export declare namespace TypeHeld {
+  /**
+   * The encoded value of `TypeHeld`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: DocumentTypeName.Encoded
     readonly documents: number
@@ -112,11 +134,16 @@ export declare namespace TypeHeld {
 }
 
 /**
+ * A document refused against the schema of its type, a README that disagrees with one, or all held
+ *
+ * **Details**
+ *
  * What `docs check` finds against the schemas of the document types: a type no schema declares, a key the type does
- * not declare, a key it requires missing, a value of the wrong shape, a README whose words for a key differ from the
+ * not declare, a key it requires missing, a value of the wrong shape, a term that does not carry exactly one of `description` and
+ * `vocabulary`, a term outside the glossary terms folder, a README whose words for a key differ from the
  * schema's, or that every document holds.
  *
- * @category schemas
+ * @category models
  */
 export const TypeFinding = S.TaggedUnion({
   UnknownType: {
@@ -164,16 +191,75 @@ export const TypeFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TypeFinding", {
     description: "A document refused against the schema of its type, a README that disagrees with one, or all held"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints: a refusal to standard error, the count to standard output.
+     *
+     * @category rendering
+     */
+    typeSentence: schema.match({
+      TermDefinition: ({ file, line }) =>
+        fail(`${file}:${line} must carry exactly one of \`description\` and \`vocabulary\`.`),
+      MisplacedTerm: ({ file, line }) =>
+        fail(`${file}:${line} declares a Term. Give it an address of the form docs/terms/<slug>.md.`),
+      UnknownType: ({ file, line, written }) =>
+        fail(
+          `${file}:${line} gives \`type\` "${written}", which no schema declares. A document's type is one of\n` +
+            `    ${choicesSaid(DocumentTypeName.literals)}; a new one needs its schema and the owner's word (docs/laws.md).`
+        ),
+      UndeclaredKey: ({ file, line, type, key, carries, may }) =>
+        fail(
+          `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
+            `    ${namesSaid(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
+        ),
+      MissingKey: ({ file, line, type, key, expected }) =>
+        fail(
+          `${file}:${line} is ${aType(type)} with no \`${key}\`, which every ${type} carries: give it, ${expected}\n` +
+            "    (docs/laws.md)."
+        ),
+      WrongShape: ({ file, line, type, key, written, expected }) =>
+        fail(
+          `${file}:${line} gives \`${key}\` ${written}, which ${aType(type)} does not take: its \`${key}\` is\n` +
+            `    ${expected} (docs/laws.md).`
+        ),
+      ReadmeWords: ({ folder, key, type, named, declared }) =>
+        fail(
+          `${folder}/README.md names ${A.isReadonlyArrayNonEmpty(named) ? choicesSaid(named) : "no word"} for \`${key}\`, and the schema of ${aType(type)}\n` +
+            `    declares ${choicesSaid(declared)}: the schema is the one source, so write its words in backticks after\n` +
+            `    \`${key}\`, as "\`${key}\` (${choicesSaid(ticked(declared))})" (docs/laws.md).`
+        ),
+      Held: ({ types }) =>
+        out(
+          `docs:check OK  ${A.reduce(types, 0, (sum, held) => sum + held.documents)} documents held to the schema of their type: ${A.join(
+            A.map(types, ({ type, documents }) => `${documents} ${type}`),
+            ", "
+          )}`
+        )
+    })
+  }))
 )
 
-/** The decoded value of `TypeFinding`. */
 export type TypeFinding = typeof TypeFinding.Type
 
-/** `TypeFinding` and each case, written out. */
 export declare namespace TypeFinding {
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"UnknownType"`.
+   *
+   * @category models
+   */
   export type UnknownType = Extract<TypeFinding, { readonly _tag: "UnknownType" }>
+  /**
+   * The wire representation of the `UnknownType` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownType {
+    /**
+     * The `UnknownType` case of `TypeFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownType"
       readonly file: string
@@ -181,24 +267,69 @@ export declare namespace TypeFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"TermDefinition"`.
+   *
+   * @category models
+   */
   export type TermDefinition = Extract<TypeFinding, { readonly _tag: "TermDefinition" }>
+  /**
+   * The wire representation of the `TermDefinition` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TermDefinition {
+    /**
+     * The `TermDefinition` case of `TypeFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TermDefinition"
       readonly file: string
       readonly line: number
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"MisplacedTerm"`.
+   *
+   * @category models
+   */
   export type MisplacedTerm = Extract<TypeFinding, { readonly _tag: "MisplacedTerm" }>
+  /**
+   * The wire representation of the `MisplacedTerm` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MisplacedTerm {
+    /**
+     * The `MisplacedTerm` case of `TypeFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MisplacedTerm"
       readonly file: string
       readonly line: number
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"UndeclaredKey"`.
+   *
+   * @category models
+   */
   export type UndeclaredKey = Extract<TypeFinding, { readonly _tag: "UndeclaredKey" }>
+  /**
+   * The wire representation of the `UndeclaredKey` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UndeclaredKey {
+    /**
+     * The `UndeclaredKey` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UndeclaredKey"
       readonly file: string
@@ -209,8 +340,23 @@ export declare namespace TypeFinding {
       readonly may: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"MissingKey"`.
+   *
+   * @category models
+   */
   export type MissingKey = Extract<TypeFinding, { readonly _tag: "MissingKey" }>
+  /**
+   * The wire representation of the `MissingKey` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MissingKey {
+    /**
+     * The `MissingKey` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MissingKey"
       readonly file: string
@@ -220,8 +366,23 @@ export declare namespace TypeFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"WrongShape"`.
+   *
+   * @category models
+   */
   export type WrongShape = Extract<TypeFinding, { readonly _tag: "WrongShape" }>
+  /**
+   * The wire representation of the `WrongShape` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongShape {
+    /**
+     * The `WrongShape` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongShape"
       readonly file: string
@@ -232,8 +393,23 @@ export declare namespace TypeFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"ReadmeWords"`.
+   *
+   * @category models
+   */
   export type ReadmeWords = Extract<TypeFinding, { readonly _tag: "ReadmeWords" }>
+  /**
+   * The wire representation of the `ReadmeWords` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ReadmeWords {
+    /**
+     * The `ReadmeWords` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ReadmeWords"
       readonly folder: ReadmeFolder.Encoded
@@ -243,13 +419,33 @@ export declare namespace TypeFinding {
       readonly declared: readonly [string, ...ReadonlyArray<string>]
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `types`.
+   *
+   * @category models
+   */
   export type Held = Extract<TypeFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `TypeFinding` in its serialized form, with `types`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly types: ReadonlyArray<TypeHeld.Encoded>
     }
   }
+  /**
+   * The encoded form accepted by the `TypeFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | TermDefinition.Encoded
     | MisplacedTerm.Encoded
@@ -263,10 +459,6 @@ export declare namespace TypeFinding {
 
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
 
-/** Names in a sentence: `a`, `a and b`, `a, b and c`. */
-const said = (names: A.NonEmptyReadonlyArray<string>): string =>
-  names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
-
 /** A type with its article: "a Goal", "an Exploration". */
 const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an" : "a"} ${type}`
 
@@ -274,64 +466,20 @@ const aType = (type: DocumentTypeName): string => `${/^[AEIOU]/.test(type) ? "an
 const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<string> =>
   A.map(keys, (key) => `\`${key}\``)
 
-/**
- * The line each finding prints: a refusal to standard error, the count to standard output.
- *
- * @category rendering
- */
-export const typeSentence: (finding: TypeFinding) => Line = TypeFinding.match({
-  TermDefinition: ({ file, line }) =>
-    fail(`${file}:${line} must carry exactly one of \`description\` and \`vocabulary\`.`),
-  MisplacedTerm: ({ file, line }) =>
-    fail(`${file}:${line} declares a Term. Give it an address of the form docs/terms/<slug>.md.`),
-  UnknownType: ({ file, line, written }) =>
-    fail(
-      `${file}:${line} gives \`type\` "${written}", which no schema declares. A document's type is one of\n` +
-        `    ${choicesSaid(DocumentTypeName.literals)}; a new one needs its schema and the owner's word (docs/laws.md).`
-    ),
-  UndeclaredKey: ({ file, line, type, key, carries, may }) =>
-    fail(
-      `${file}:${line} gives ${aType(type)} the key \`${key || '""'}\`, which the type does not declare: ${aType(type)} carries\n` +
-        `    ${said(ticked(carries))}${A.isReadonlyArrayNonEmpty(may) ? ` and may carry ${choicesSaid(ticked(may))}` : ", and nothing else"}; take \`${key || '""'}\` out, or spell it as one of those (docs/laws.md).`
-    ),
-  MissingKey: ({ file, line, type, key, expected }) =>
-    fail(
-      `${file}:${line} is ${aType(type)} with no \`${key}\`, which every ${type} carries: give it, ${expected}\n` +
-        "    (docs/laws.md)."
-    ),
-  WrongShape: ({ file, line, type, key, written, expected }) =>
-    fail(
-      `${file}:${line} gives \`${key}\` ${written}, which ${aType(type)} does not take: its \`${key}\` is\n` +
-        `    ${expected} (docs/laws.md).`
-    ),
-  ReadmeWords: ({ folder, key, type, named, declared }) =>
-    fail(
-      `${folder}/README.md names ${A.isReadonlyArrayNonEmpty(named) ? choicesSaid(named) : "no word"} for \`${key}\`, and the schema of ${aType(type)}\n` +
-        `    declares ${choicesSaid(declared)}: the schema is the one source, so write its words in backticks after\n` +
-        `    \`${key}\`, as "\`${key}\` (${choicesSaid(ticked(declared))})" (docs/laws.md).`
-    ),
-  Held: ({ types }) =>
-    out(
-      `docs:check OK  ${A.reduce(types, 0, (sum, held) => sum + held.documents)} documents held to the schema of their type: ${A.join(
-        A.map(types, ({ type, documents }) => `${documents} ${type}`),
-        ", "
-      )}`
-    )
-})
+/** How each kind of value YAML gives is said, asked in order; a value none of them takes is a mapping. */
+const valueReaders: ReadonlyArray<readonly [(value: unknown) => boolean, (value: unknown) => string]> = [
+  [(value) => P.isNullish(value) || (P.isString(value) && Str.isEmpty(value)), () => "nothing"],
+  [P.isString, (value) => `"${String(value)}"`],
+  [P.isNumber, (value) => `${String(value)} (a number)`],
+  [P.isBoolean, (value) => `${String(value)} (true or false)`],
+  [A.isArray, () => "a list"]
+]
 
 /** A value YAML gave, said for a refusal: nothing for null or empty text, text in quotes, and what anything else is. */
 const valueSaid = (value: unknown): string =>
-  P.isNullish(value) || (P.isString(value) && Str.isEmpty(value))
-    ? "nothing"
-    : P.isString(value)
-      ? `"${value}"`
-      : P.isNumber(value)
-        ? `${value} (a number)`
-        : P.isBoolean(value)
-          ? `${value} (true or false)`
-          : A.isArray(value)
-            ? "a list"
-            : "a mapping"
+  A.findFirst(valueReaders, ([reads]) => reads(value)).pipe(
+    O.match({ onNone: () => "a mapping", onSome: ([, say]) => say(value) })
+  )
 
 /** What a field of a type's schema says of itself: whether it is required, and what it takes. */
 const fieldOf = (field: S.Top): { readonly required: boolean; readonly expected: string } => {
@@ -346,7 +494,7 @@ const fieldOf = (field: S.Top): { readonly required: boolean; readonly expected:
  * The keys a type declares besides `type`, each with whether it is required and what it takes, in the order the schema
  * writes them.
  *
- * @category rules
+ * @category getters
  */
 export const keysOf = (
   type: DocumentTypeName
@@ -366,8 +514,8 @@ const decodesKey = (input: {
   readonly field: S.Codec<unknown, unknown>
   readonly given: O.Option<unknown>
 }): boolean =>
-  input.given.pipe(
-    O.match({ onNone: R.empty, onSome: (value) => R.singleton(input.key, value) }),
+  pipe(
+    R.getSomes({ [input.key]: input.given }),
     S.decodeOption(S.Struct(R.singleton(input.key, input.field))),
     O.isSome
   )
@@ -376,12 +524,12 @@ const decodesKey = (input: {
 const documentFindings = (input: {
   readonly file: string
   readonly written: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
+  readonly fields: R.ReadonlyRecord<string, unknown>
+  readonly keys: R.ReadonlyRecord<string, number>
 }): ReadonlyArray<TypeFinding> => {
   const { file, written, fields, keys } = input
   const lineOf = (key: string): number => O.getOrElse(R.get(keys, key), () => 1)
-  return O.match(S.decodeUnknownOption(DocumentTypeName)(written), {
+  return O.match(DocumentTypeName.decodeUnknownOption(written), {
     onNone: () => [TypeFinding.cases.UnknownType.make({ file, line: lineOf("type"), written })],
     onSome: (type) => {
       if (type === "Term" && !isTermFile(file))
@@ -418,8 +566,8 @@ const documentFindings = (input: {
       const shapes = A.filterMap(declared, ({ key, field, expected }) => {
         const given = R.get(fields, key)
         if (decodesKey({ key, field, given })) return Result.failVoid
-        return Result.succeed(
-          O.match(given, {
+        return given.pipe(
+          O.match({
             onNone: (): TypeFinding =>
               TypeFinding.cases.MissingKey.make({ file, line: lineOf("type"), type, key, expected }),
             onSome: (value): TypeFinding =>
@@ -431,7 +579,8 @@ const documentFindings = (input: {
                 written: valueSaid(value),
                 expected
               })
-          })
+          }),
+          Result.succeed
         )
       })
       const findings = A.appendAll(undeclared, shapes)
@@ -454,10 +603,10 @@ const heldOf = (
 ): O.Option<{
   readonly file: string
   readonly written: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
+  readonly fields: R.ReadonlyRecord<string, unknown>
+  readonly keys: R.ReadonlyRecord<string, number>
 }> =>
-  S.is(ReservedName)(A.lastNonEmpty(Str.split("/")(document.path)))
+  ReservedName.is(A.lastNonEmpty(Str.split("/")(document.path)))
     ? O.none()
     : Frontmatter.match(document.frontmatter, {
         Mapping: ({ fields, keys }) =>
@@ -470,7 +619,7 @@ const heldOf = (
 /**
  * Each folder's README, the key its words are for, the type whose schema declares them, and the words declared.
  *
- * @category rules
+ * @category constants
  */
 export const readmeKeys: ReadonlyArray<{
   readonly folder: ReadmeFolder
@@ -487,8 +636,15 @@ export const readmeKeys: ReadonlyArray<{
  * The words a README names for a key: those in backticks between `` `<key>` ( `` and the bracket that closes them,
  * over as many lines as they take.
  *
- * @example wordsNamed({ readme: "`status` (`active` or `done`)", key: "status" }) // ["active", "done"]
- * @category rules
+ * **Example** (Reading status values from a Markdown definition)
+ *
+ * ```ts
+ * import { wordsNamed } from "./DocumentTypes.check.ts"
+ *
+ * wordsNamed({ readme: "`status` (`active` or `done`)", key: "status" }) // => ["active", "done"]
+ * ```
+ *
+ * @category getters
  */
 export const wordsNamed = (input: { readonly readme: string; readonly key: ReadmeKey }): ReadonlyArray<string> =>
   A.flatMap(A.fromNullishOr(new RegExp(`\`${input.key}\` \\(([^)]*)\\)`).exec(input.readme)?.[1]), (words) =>
@@ -502,7 +658,7 @@ export const wordsNamed = (input: { readonly readme: string; readonly key: Readm
  * of its line, then each README whose words disagree with a schema's; when nothing is refused, how many documents of
  * each of the sixteen types were held. `readmes` gives the text of each folder's README the graph holds.
  *
- * @category rules
+ * @category getters
  */
 export const typeFindings = (input: {
   readonly graph: DocumentGraph
@@ -510,12 +666,10 @@ export const typeFindings = (input: {
   readonly goalLists?: HashSet.HashSet<string>
   readonly inherited?: HashSet.HashSet<string>
 }): ReadonlyArray<TypeFinding> => {
-  const held = A.filterMap(
-    A.sort(
-      HashMap.toValues(input.graph.documents),
-      Order.mapInput(Order.String, (document: Document) => document.path)
-    ),
-    Filter.fromPredicateOption(heldOf)
+  const held = input.graph.documents.pipe(
+    HashMap.toValues,
+    A.sort(Order.mapInput(Order.String, (document: Document) => document.path)),
+    A.filterMap(Filter.fromPredicateOption(heldOf))
   )
   const inherited = input.inherited ?? HashSet.empty<string>()
   const refused = A.filter(
@@ -528,18 +682,21 @@ export const typeFindings = (input: {
       )
   )
   const readme = A.filterMap(readmeKeys, ({ folder, key, type, declared }) =>
-    O.match(HashMap.get(input.readmes, folder), {
-      onNone: () =>
-        A.some(held, (doc) => doc.written === type)
-          ? Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named: [], declared }))
-          : Result.failVoid,
-      onSome: (text) => {
-        const named = A.filter(wordsNamed({ readme: text, key }), Str.isNonEmpty)
-        return Eq.equals(HashSet.fromIterable(named), HashSet.fromIterable(declared))
-          ? Result.failVoid
-          : Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named, declared }))
-      }
-    })
+    input.readmes.pipe(
+      HashMap.get(folder),
+      O.match({
+        onNone: () =>
+          A.some(held, (doc) => doc.written === type)
+            ? Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named: [], declared }))
+            : Result.failVoid,
+        onSome: (text) => {
+          const named = A.filter(wordsNamed({ readme: text, key }), Str.isNonEmpty)
+          return Eq.equals(HashSet.fromIterable(named), HashSet.fromIterable(declared))
+            ? Result.failVoid
+            : Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named, declared }))
+        }
+      })
+    )
   )
   const all = A.appendAll(refused, readme)
   if (A.isReadonlyArrayNonEmpty(all)) return all
@@ -561,7 +718,7 @@ export const typeFindings = (input: {
  * declares is read from the tree when the graph holds it, since the graph keeps no document's text; one that cannot be
  * read names no word.
  *
- * @category rules
+ * @category programs
  */
 export const typesCheck = Effect.fn("DocumentTypes.check")(function* (exceptions?: {
   readonly origins: HashSet.HashSet<string>

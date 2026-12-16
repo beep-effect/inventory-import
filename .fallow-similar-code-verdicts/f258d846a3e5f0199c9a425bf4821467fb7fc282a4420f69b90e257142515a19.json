@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f258d846a3e5f0199c9a425bf4821467fb7fc282a4420f69b90e257142515a19",
+  "review_key": "similar-code:review:v1:c6e557472ad4e2561aac485a94f0360dd851a7568a84885cf7bd4068e9302aef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode declaredAt gives a statement's function declaration or variable declarators. processExitsCode lexicalDeclarations gives its block-scoped declaration node. Different picks of a statement's declarations."
+}

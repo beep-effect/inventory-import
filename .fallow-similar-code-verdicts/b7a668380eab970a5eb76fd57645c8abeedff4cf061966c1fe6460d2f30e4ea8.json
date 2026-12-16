@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b7a668380eab970a5eb76fd57645c8abeedff4cf061966c1fe6460d2f30e4ea8",
+  "review_key": "similar-code:review:v1:f6afab3136c1505ae6f8859bdebdec109979c81efaec013362693ac41997705d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sheetJsCells reads cells from SheetJS (the oracle); workbookCells reads them from our workbook. The two sides of the comparison."
+}

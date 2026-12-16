@@ -109,7 +109,8 @@ Where the brief left a choice open, or the code showed the brief could not be fo
   the flag is set.
 - **The rule on `main`** (I7): a pull request, the two checks named "Check, test and build" and "Proofs and search
   of the model" (the two jobs in `ci.yml`), no deletion and no force push, and the repository's admin role may
-  bypass it always. No approving review is required, since one person works here. The second check was added on
+  bypass it always (until 2026-12-05: since then no one may, by
+  `explorations/ideal-architecture/decisions/2026-12-05-main-has-no-bypass.md`). No approving review is required, since one person works here. The second check was added on
   2026-11-22, when the model's proofs moved out of the first job: until the repository's stack is deployed again
   (step 14 below), a pull request whose proofs job is red can still be merged.
 - **`deploy`, `deploy:setup` and `scripts/deploy-setup.mjs` are removed**, as the brief's Map says. No script was

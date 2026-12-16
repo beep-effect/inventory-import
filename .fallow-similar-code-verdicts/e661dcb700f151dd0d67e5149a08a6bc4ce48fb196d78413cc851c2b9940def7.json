@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e661dcb700f151dd0d67e5149a08a6bc4ce48fb196d78413cc851c2b9940def7",
+  "review_key": "similar-code:review:v1:a8a7f9f1de7cbba8750baf12bf9ef4851529c8eb4ac56cb5472fc41384b8246c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogClose (dialog.tsx) renders `dialog-close` as <DialogPrimitive.Close>; PopoverClose (popover.tsx) renders `popover-close` as <PopoverPrimitive.Close>. The same Close wrapper over two different primitives (DialogPrimitive.Close, PopoverPrimitive.Close), kept as shadcn ships them."
+}

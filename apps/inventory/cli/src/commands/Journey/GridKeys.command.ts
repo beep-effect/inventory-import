@@ -1,19 +1,11 @@
 /**
- * `journey grid-keys`: the data grid's typing, checked in a real browser (`bun run grid:keys` from apps/inventory).
+ * Checks which value the grid stores when typing opens a focused cell's editor. The journey exercises text,
+ * number, URL and long-text cells in plain columns and columns with a custom cell renderer. Reading the stored
+ * value catches dropped first keystrokes, including a typed 56 becoming 6. Page errors and warnings also fail the run.
  *
- * Typing on a focused cell opens its editor, and what was typed is what must be stored. Twice that went wrong without
- * a word: the grid's own fallback stored 6 for a typed 56, and a column with its own `cell` lost the key that opened
- * its editor. So this types on every editor that takes typing (text, number, url, long text), in a plain column and
- * in a column with its own `cell`, on the development page /gallery/grid, and reads what the grid stored from the
- * list under it. It fails on any value that is not the one in `GridKeys.rules.ts`, and on anything the page logs as an
- * error or a warning.
- *
- * The other editors (select, multi-select, date, file, the boolean's checkbox) are as published and are not typed on
- * here: the published select and multi-select drop the key that opens them.
- *
- * It needs Chromium or Chrome: CHROME_PATH, or the first of the usual places. With none it fails; it never passes
- * without having typed. CI runs it after the full check (.github/workflows/ci.yml), and it is run by hand after a
- * change to the grid. It is not a turbo task: its answer depends on a browser, which no input names.
+ * Run `bun run grid:keys` with Chromium or Chrome available. The command fails if it cannot find a browser.
+ * The select, multi-select, date, file and checkbox editors are outside the typing cases. CI runs the journey
+ * separately because its result depends on the installed browser.
  *
  * @packageDocumentation
  */
@@ -33,13 +25,13 @@ import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import type { Typed } from "./GridKeys.rules.ts"
 import {
+  NamedKey,
   commitKey,
   delays,
   headerLine,
   lastLine,
   lateWords,
   loggedLine,
-  namedKey,
   noBrowser,
   resultLine,
   stoppedWords,
@@ -52,9 +44,6 @@ import { StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
 
-/** What a step threw, kept whole. */
-const threw = (thrown: unknown) => StepThrew.make({ thrown })
-
 /** The failures of one pass, in the order they happened: what the page logged or threw, and each wrong cell. */
 type Failures = MutableRef.MutableRef<ReadonlyArray<string>>
 
@@ -66,12 +55,12 @@ const pressed = Effect.fn("journey.gridKeys.pressed")(function* (input: {
 }): Effect.fn.Return<void, StepThrew> {
   const keyboard = input.page.keyboard
   // Letters are sent in one call, so with no pause the second follows the first inside the same frame.
-  yield* O.match(namedKey(input.key), {
-    onSome: (key) => Effect.tryPromise({ try: () => keyboard.press(key), catch: threw }),
+  yield* O.match(NamedKey.decodeUnknownOption(input.key), {
+    onSome: (key) => Effect.tryPromise({ try: () => keyboard.press(key), catch: StepThrew.fromCause }),
     onNone: () =>
       Effect.tryPromise({
         try: () => keyboard.type(input.key, { delay: Duration.toMillis(input.delay) }),
-        catch: threw
+        catch: StepThrew.fromCause
       })
   })
   yield* Effect.sleep(input.delay)
@@ -85,7 +74,7 @@ const settles = (input: { readonly page: Page; readonly typed: Typed }) =>
         .locator(`[data-stored="${input.typed.each.row}.${input.typed.column}"]`)
         .filter({ hasText: input.typed.wanted })
         .waitFor({ timeout: 15_000 }),
-    catch: threw
+    catch: StepThrew.fromCause
   }).pipe(
     Effect.as(true),
     Effect.orElseSucceed(() => false)
@@ -95,7 +84,7 @@ const settles = (input: { readonly page: Page; readonly typed: Typed }) =>
 const storedText = (input: { readonly page: Page; readonly typed: Typed }) =>
   Effect.tryPromise({
     try: () => input.page.locator(`[data-stored="${input.typed.each.row}.${input.typed.column}"]`).textContent(),
-    catch: threw
+    catch: StepThrew.fromCause
   }).pipe(Effect.map(O.fromNullOr))
 
 /** One case on one cell: click its corner, do the keys, keep the edit when the case does, and read what is stored. */
@@ -112,18 +101,18 @@ const typeOne = Effect.fn("journey.gridKeys.typeOne")(function* (input: {
       page
         .locator(`[data-slot="data-grid-cell"][data-row-id="${typed.each.row}"][data-column-id="${typed.column}"]`)
         .click({ position: { x: 3, y: 3 } }),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   yield* Effect.forEach(typed.each.keys, (key) => pressed({ page, key, delay: typed.delay }), {
     concurrency: 1,
     discard: true
   })
   yield* Effect.when(
-    Effect.tryPromise({ try: () => page.keyboard.press(commitKey(typed.editor)), catch: threw }),
+    Effect.tryPromise({ try: () => page.keyboard.press(commitKey(typed.editor)), catch: StepThrew.fromCause }),
     Effect.succeed(typed.each.commit)
   )
   // A value that must not change is read after the grid has had time to store a wrong one.
-  yield* Effect.when(Effect.sleep("500 millis"), Effect.succeed(O.contains(before, typed.wanted)))
+  yield* Effect.when(Effect.sleep("500 millis"), before.pipe(O.contains(typed.wanted), Effect.succeed))
   const settled = yield* settles({ page, typed })
   const after = yield* storedText({ page, typed })
   const exact = A.every([settled, O.contains(after, typed.wanted)], (holds) => holds)
@@ -140,21 +129,28 @@ const typeAll = Effect.fn("journey.gridKeys.typeAll")(function* (input: {
   const failures: Failures = MutableRef.make([])
   const page = yield* Effect.tryPromise({
     try: () => input.browser.newPage({ viewport: { width: 1600, height: 900 } }),
-    catch: threw
+    catch: StepThrew.fromCause
   })
   page.on("pageerror", (error) => MutableRef.update(failures, A.append(threwLine(error))))
   page.on("console", (message) =>
-    O.map(loggedLine({ type: message.type(), text: message.text() }), (line) =>
-      MutableRef.update(failures, A.append(line))
-    )
+    O.map(loggedLine({ type: message.type(), text: message.text() }), (line) => {
+      const location = URL.parse(message.location().url)
+      MutableRef.update(failures, A.append(location === null ? line : `${line} (${location.pathname})`))
+    })
   )
-  yield* Effect.tryPromise({ try: () => page.goto(`${input.origin}/gallery/grid`), catch: threw })
-  yield* Effect.tryPromise({ try: () => page.locator('[data-slot="data-grid-cell"]').first().waitFor(), catch: threw })
-  yield* Effect.forEach(typedAt(input.delay), (typed) => typeOne({ page, typed, failures }), {
-    concurrency: 1,
-    discard: true
+  yield* Effect.tryPromise({ try: () => page.goto(`${input.origin}/gallery/grid`), catch: StepThrew.fromCause })
+  yield* Effect.tryPromise({
+    try: () => page.locator('[data-slot="data-grid-cell"]').first().waitFor(),
+    catch: StepThrew.fromCause
   })
-  yield* Effect.tryPromise({ try: () => page.close(), catch: threw })
+  yield* input.delay.pipe(
+    typedAt,
+    Effect.forEach((typed) => typeOne({ page, typed, failures }), {
+      concurrency: 1,
+      discard: true
+    })
+  )
+  yield* Effect.tryPromise({ try: () => page.close(), catch: StepThrew.fromCause })
   return MutableRef.get(failures)
 })
 

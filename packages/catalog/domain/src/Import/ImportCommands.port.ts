@@ -16,20 +16,25 @@ import type * as O from "effect/Option"
 import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
+import type { SeededTakeBack } from "../Item/values/SeededTakeBack.value.ts"
 import { $I } from "../internal/identity.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
 import type { HasItemsInForce } from "./commands/RemoveImport.command.ts"
 import type { NotClosed } from "./commands/ReopenImport.command.ts"
 import type { ItemsStillBeingWritten, MoreKeptThanInForce, NotImported } from "./commands/TakeBackImport.command.ts"
+import type { LineKept } from "./values/LineKept.value.ts"
 import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
+import type { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 
 /**
- * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written.
+ * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written:
+ * `ItemsStillBeingWritten` when an item it would replace is one an earlier import is still writing.
  *
  * @category errors
  */
@@ -37,6 +42,7 @@ export type ConfirmRefused =
   | ConfirmPlanExpired
   | ConfirmStillSaving
   | ImportNotFound
+  | ItemsStillBeingWritten
   | NotOpen
   | NotPermitted
   | NotWhatWasShown
@@ -94,7 +100,10 @@ export interface ImportCommandsShape {
   /**
    * Waits for `DraftRows` to reach the import's last change (at most 10 seconds), stages the plan under `commandId`
    * and sends `ConfirmImport` under it. A resend under the same id is answered with the first receipt. `NotOpen`
-   * means another press's confirm stands: an import closed by this press's own confirm is answered as taken.
+   * means another press's confirm stands: an import closed by this press's own confirm is answered as taken. Answers
+   * where the press's Activity line is kept: `ByTheModel` where the model holds this press's confirm, `WithTheWrite`
+   * where it let the press through over an earlier press whose D1 write failed, whose confirm it still holds, so the
+   * model keeps no line for this one.
    */
   readonly confirm: (input: {
     readonly importId: ImportId
@@ -102,7 +111,7 @@ export interface ImportCommandsShape {
     readonly commandId: ConfirmId
     readonly seen: number
     readonly shown: string
-  }) => Effect.Effect<void, ConfirmRefused | StorageUnavailable>
+  }) => Effect.Effect<LineKept, ConfirmRefused | StorageUnavailable>
   /** Sends `TakeBackImport` with what D1 counts of the changed items, under the press's id. */
   readonly takeBack: (input: {
     readonly importId: ImportId
@@ -110,6 +119,25 @@ export interface ImportCommandsShape {
     readonly seen: number
     readonly counts: TakeBackCounts
   }) => Effect.Effect<void, TakeBackRefused | StorageUnavailable>
+  /**
+   * Once the take-back `takeBack` of an import the model has no record of is written to D1, sends `RemoveItem` for
+   * each item the seed copied of the import into the model that D1 no longer holds (`takeBackSeeded`), as the person
+   * taking it back, and waits until `ItemRows` has written what it removed. An item D1 still holds (a changed record
+   * the take-back kept) is left. It never fails: D1's take-back is written, so a refusal, or a model that cannot be
+   * reached, is logged with what it touched, and the answer counts it refused.
+   */
+  readonly takeBackSeeded: (input: {
+    readonly importId: ImportId
+    readonly organizationId: OrganizationId
+    readonly takeBack: string
+  }) => Effect.Effect<SeededTakeBack>
+  /**
+   * Where the model's view of the import holds its take-back (`TakeBackHeld`): `Walked` is what a take-back cut off
+   * between the model's write and D1's leaves behind once the model is done with it. `NotHeld` for every other state,
+   * for an import the model has no record of, and for a read that fails, which is logged: a failed read finishes
+   * nothing and fails no request.
+   */
+  readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld>
   /** Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`. */
   readonly reopen: (input: {
     readonly importId: ImportId
@@ -121,13 +149,6 @@ export interface ImportCommandsShape {
     readonly commandId: string
     readonly seen: number
   }) => Effect.Effect<void, RemoveRefused | StorageUnavailable>
-  /**
-   * Sends `RecordSuggestion` once a request for suggestions has written its "AskedForSuggestions" line, under the
-   * line's own id, as the person with the `Suggestions` agent acting for them; a resend under that id is answered with
-   * the first receipt. The suggestions are stored before it is sent, so a refusal of the model, or a model that cannot
-   * be reached, is logged and loses nothing: D1's write goes ahead, as the other sends' bridges let it.
-   */
-  readonly recordSuggestion: (input: { readonly importId: ImportId; readonly commandId: string }) => Effect.Effect<void>
 }
 
 /**

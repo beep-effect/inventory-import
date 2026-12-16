@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:58f31729f5561798ce547d304baddd462d2456acb5ca84b3f1f61c006b895e69",
+  "review_key": "similar-code:review:v1:e202e1cec9dc6b49451afc7b0a3cf4fa5ccca784221f8af55d5b8cb051a5dc87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode memberProperty reads a bracketed key through textOf (a string literal or a plain template) and needs an identifier after a dot, while blocksCode memberOf reads a bracketed key through writtenText (any node with a string `value`) and after a dot any `name` field, a private #name included."
+}

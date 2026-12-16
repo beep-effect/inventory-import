@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e38ab4a08684e667039c5e542f0a8386a9248601001da4482792d73e86403ba7",
+  "review_key": "similar-code:review:v1:e3d7c22de0dbabb68cdd99d7e2cd5e7ecd33713fe772072169cc421ad6678cc0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "client Receipts.atoms.test memberOf takes an id and pins Dana's name and organization; catalog-web support/session memberOf takes the account name and organization as input."
+}

@@ -3,6 +3,11 @@ type: Decision
 title: "Stored import records: new writes are checked, stored ones read leniently"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/catalog/contract/src/Import/values/MatchTakeBack.value.ts
+  - packages/catalog/contract/src/Import/values/ColumnMove.value.ts
+  - packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts#suggestionFromStored
+  - packages/catalog/contract/test/StoredRecordsRead.test.ts
 ---
 
 **Decision:** 7 findings in catalog-contract on stored import records, for example UploadHead.value.ts:28: an upload head can name two columns at the same index, and the Match step offers only the first, so the person cannot pick the second heading. A column letter can disagree with its index (StagedColumn.value.ts:21). A column move can point at itself (ColumnMove.value.ts:35), which silently changes which decisions apply. Note rows and take-back entries can repeat. One stored suggestion with an over-long model name aborts the read, and the review loses every suggestion (Suggestion.value.ts:213). Which rule for these records? Held by the package quality loop; shortlist round 2 ([shortlist](../goals/package-quality-loop/shortlist.md), "Upload rows").

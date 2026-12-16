@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18f0ecb61bcd76b8a9724c36ee9b0470680a2c77127cd24cd337408d33f856ed",
+  "review_key": "similar-code:review:v1:d4d83014882858ec80025d4ddbb48a5e8a78cfafa24488fdb3dc7136c662e530",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxGroupLabel and ComboboxGroup are two parts of combobox.tsx: ComboboxGroupLabel renders <ComboboxGroupLabelPart> with \"px-2 py-1.5 text-xs text-muted-foreground pointer-coarse:px-3 pointer-coarse:py-2 ...\"; ComboboxGroup renders <ComboboxGroupPart>. Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -15,34 +15,62 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
-import { linesOf } from "./lines.ts"
+import { Unread } from "./budget.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, keyedChildren, lawReadOf, memberProperty, syntaxNodeTypes } from "./tryCode.ts"
 
-/** What one use of a Promise is. */
+/**
+ * What use of a Promise appeared
+ *
+ * **Details**
+ *
+ * The `insteadOf` static gives, for each use, the message naming the Effect construct to write in its place.
+ *
+ * @category models
+ */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
-  $I.annotate("PromiseUse", { description: "What use of a Promise appeared" })
+  $I.annotate("PromiseUse", { description: "What use of a Promise appeared" }),
+  withStatics((schema) => ({
+    insteadOf: schema.match({
+      Async: () =>
+        "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise",
+      Await: () => "an await: yield* an Effect in an Effect.fn",
+      New: () => "a new Promise: write Effect.callback or a Deferred",
+      Static: () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed",
+      Type: () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform",
+      Chain: () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring",
+      Run: () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it",
+      Value: () =>
+        "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
+    })
+  }))
 )
-/** The decoded value of `PromiseUse`. */
 export type PromiseUse = typeof PromiseUse.Type
-/** The encoded value of `PromiseUse`, written out. */
 export declare namespace PromiseUse {
+  /**
+   * The encoded value of `PromiseUse`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
 }
 
-/** The scanner's use field carried into rule findings. */
+/**
+ * The scanner's use field carried into rule findings.
+ *
+ * @category constants
+ */
 export const useField = {
   use: PromiseUse.pipe(
     $I.annotate("Use", { description: "What the use of a Promise is" }),
@@ -57,6 +85,11 @@ class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()
     ...useField
   }).pipe($I.annotate("PromiseAt", { description: "One occurrence of a Promise use" }))
 ) {}
+/**
+ * One occurrence of a Promise use
+ *
+ * @category models
+ */
 export type { PromiseAt }
 
 /** What reading one file gives: the uses, or where and why the law stopped. */
@@ -68,9 +101,18 @@ const PromiseRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
 type PromiseRead = typeof PromiseRead.Type
+/**
+ * The outcome of scanning a source file for Promise uses
+ *
+ * @category models
+ */
 export type { PromiseRead }
 
-/** Identifies whether the scanner read the file or stopped early. */
+/**
+ * Identifies whether the scanner read the file or stopped early.
+ *
+ * @category predicates
+ */
 export const promiseReadIs = PromiseRead.guards
 
 const promiseNames = ["Promise", "PromiseLike"]
@@ -87,41 +129,25 @@ const globalObjects = ["globalThis", "self", "window"]
 /** Where a name stands as a name, not as a value it reads: a key, a binding, an import's or a label's. */
 const naming = ["key", "id", "local", "imported", "exported", "label", "typeName"]
 
-const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) &&
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
-  P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
-
 /** The name an import or export specifier gives: an identifier, or a string (`export { "runPromise" as go }`). */
 const specifierName = (node: unknown): O.Option<string> =>
   isNode(node) && node.type === syntaxNodeTypes.Literal && P.isString(node["value"])
     ? O.some(node["value"])
-    : nameOf(node)
-
-/** A member's name: an identifier after a dot, or a string in brackets (`x["then"]`). */
-const propertyOf = (member: Node): O.Option<string> => {
-  const property = member["property"]
-  if (member["computed"] !== true) return nameOf(property)
-  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
-    ? O.some(property["value"])
-    : O.none()
-}
+    : identifierName(node)
 
 /** Whether a node is `Promise` itself: its name, or a member of the global object that is it. */
 const isPromise = (node: unknown): boolean =>
-  O.exists(nameOf(node), (name) => name === "Promise") ||
+  O.exists(identifierName(node), (name) => name === "Promise") ||
   (isNode(node) &&
     node.type === "MemberExpression" &&
-    O.exists(nameOf(node["object"]), (name) => A.contains(globalObjects, name)) &&
-    O.exists(propertyOf(node), (name) => name === "Promise"))
+    O.exists(identifierName(node["object"]), (name) => A.contains(globalObjects, name)) &&
+    O.exists(memberProperty(node), (name) => name === "Promise"))
 
 /** The member a call is made on: `x.name(…)` or `x["name"](…)`, its object and its name; none for any other call. */
 const memberCalled = (call: Node): O.Option<{ readonly object: unknown; readonly name: string }> => {
   const callee = call["callee"]
   if (!isNode(callee) || callee.type !== "MemberExpression") return O.none()
-  return O.map(propertyOf(callee), (name) => ({ object: callee["object"], name }))
+  return O.map(memberProperty(callee), (name) => ({ object: callee["object"], name }))
 }
 
 /** The nodes a field holds, when it holds a list. */
@@ -134,7 +160,7 @@ const importedNames = (program: Node): ReadonlyArray<string> =>
     (declaration: Node) =>
       A.filterMap(
         nodesIn(declaration["specifiers"]),
-        Filter.fromPredicateOption((specifier) => nameOf(specifier["local"]))
+        Filter.fromPredicateOption((specifier) => identifierName(specifier["local"]))
       )
   )
 
@@ -146,14 +172,7 @@ interface Placed {
 
 /** A node's children, each with the field it stands in. */
 const placedUnder = (parent: Node): ReadonlyArray<Placed> =>
-  A.flatMap(R.toEntries(parent), ([key, value]) =>
-    key === "parent"
-      ? []
-      : A.map(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], (node) => ({
-          node,
-          within: O.some({ parent, key })
-        }))
-  )
+  A.map(keyedChildren(parent), ([key, node]) => ({ node, within: O.some({ parent, key }) }))
 
 /**
  * What a reference to `Promise` is, by where it stands: made (`new`), asked a member of (`Promise.all`, called or
@@ -162,17 +181,24 @@ const placedUnder = (parent: Node): ReadonlyArray<Placed> =>
 const referenceUse = (placed: Placed): O.Option<PromiseUse> =>
   O.match(placed.within, {
     onNone: () => O.some(PromiseUse.Enum.Value),
-    onSome: ({ key, parent }): O.Option<PromiseUse> => {
-      if (parent.type === "NewExpression" && key === "callee") return O.some(PromiseUse.Enum.New)
-      if (parent.type === "MemberExpression" && key === "object") return O.some(PromiseUse.Enum.Static)
-      // `x.Promise`: a member's name after a dot, unless the member is the global object's, read as a whole.
-      if (parent.type === "MemberExpression" && key === "property" && parent["computed"] !== true) return O.none()
-      if (A.contains(naming, key) || parent.type === "TSTypeReference" || parent.type === "TSQualifiedName") {
-        return O.none()
-      }
-      return O.some(PromiseUse.Enum.Value)
-    }
+    onSome: (within): O.Option<PromiseUse> =>
+      O.orElse(madeOrAsked(within), () => (onlyNames(within) ? O.none() : O.some(PromiseUse.Enum.Value)))
   })
+
+/** A reference made (`new Promise`) or asked a member of (`Promise.all`), by the field it stands in. */
+const madeOrAsked = ({ key, parent }: { readonly parent: Node; readonly key: string }): O.Option<PromiseUse> => {
+  if (parent.type === "NewExpression" && key === "callee") return O.some(PromiseUse.Enum.New)
+  if (parent.type === "MemberExpression" && key === "object") return O.some(PromiseUse.Enum.Static)
+  return O.none()
+}
+
+/** Whether a reference only names something: a member's name, a key, or a name in a type. */
+const onlyNames = ({ key, parent }: { readonly parent: Node; readonly key: string }): boolean =>
+  // `x.Promise`: a member's name after a dot, unless the member is the global object's, read as a whole.
+  (parent.type === "MemberExpression" && key === "property" && parent["computed"] !== true) ||
+  A.contains(naming, key) ||
+  parent.type === "TSTypeReference" ||
+  parent.type === "TSQualifiedName"
 
 /** What a node is, as a use of a Promise, when it is one, given the names the file's imports bind. */
 const useOf: {
@@ -182,11 +208,11 @@ const useOf: {
   const { node } = placed
   if (isPromise(node)) return referenceUse(placed)
   // `runPromise` itself, called or not: `pipe(effect, Effect.runPromise)`, `const run = Effect.runPromise`.
-  if (node.type === "MemberExpression" && O.exists(propertyOf(node), (name) => isPromiseRunner(name))) {
+  if (node.type === "MemberExpression" && O.exists(memberProperty(node), (name) => isPromiseRunner(name))) {
     return O.some(PromiseUse.Enum.Run)
   }
   if (
-    O.exists(nameOf(node), (name) => isPromiseRunner(name)) &&
+    O.exists(identifierName(node), (name) => isPromiseRunner(name)) &&
     O.match(placed.within, {
       onNone: () => true,
       onSome: ({ key, parent }) =>
@@ -206,7 +232,7 @@ const useOf: {
     ),
     // `const { runPromise: go } = Effect`, from a runtime too: taken out of an object under another name.
     Match.when("ObjectPattern", () =>
-      A.some(nodesIn(node["properties"]), (property) => O.exists(nameOf(property["key"]), isPromiseRunner))
+      A.some(nodesIn(node["properties"]), (property) => O.exists(identifierName(property["key"]), isPromiseRunner))
         ? O.some(PromiseUse.Enum.Run)
         : O.none()
     ),
@@ -214,9 +240,9 @@ const useOf: {
     Match.when("VariableDeclarator", () =>
       isNode(node["id"]) &&
       node["id"].type === "ObjectPattern" &&
-      O.exists(nameOf(node["init"]), (name) => A.contains(globalObjects, name)) &&
+      O.exists(identifierName(node["init"]), (name) => A.contains(globalObjects, name)) &&
       A.some(nodesIn(node["id"]["properties"]), (property) =>
-        O.exists(nameOf(property["key"]), (name) => name === "Promise")
+        O.exists(identifierName(property["key"]), (name) => name === "Promise")
       )
         ? O.some(PromiseUse.Enum.Value)
         : O.none()
@@ -227,7 +253,7 @@ const useOf: {
     Match.when("AwaitExpression", () => O.some(PromiseUse.Enum.Await)),
     Match.when("ForOfStatement", () => (node["await"] === true ? O.some(PromiseUse.Enum.Await) : O.none())),
     Match.when("TSTypeReference", () =>
-      O.exists(nameOf(node["typeName"]), (name) => A.contains(promiseNames, name))
+      O.exists(identifierName(node["typeName"]), (name) => A.contains(promiseNames, name))
         ? O.some(PromiseUse.Enum.Type)
         : O.none()
     ),
@@ -237,7 +263,9 @@ const useOf: {
         if (isPromise(object) || isPromiseRunner(name)) return O.none()
         if (!A.contains(chained, name)) return O.none()
         // A module's member (`Effect.catch`, `Story.then`) is no promise's.
-        return O.exists(nameOf(object), (on) => A.contains(imported, on)) ? O.none() : O.some(PromiseUse.Enum.Chain)
+        return O.exists(identifierName(object), (on) => A.contains(imported, on))
+          ? O.none()
+          : O.some(PromiseUse.Enum.Chain)
       })
     ),
     Match.orElse(() => O.none())
@@ -249,30 +277,36 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
 /**
  * Every use of a Promise in `source`, or where and why it was not read.
  *
+ * **Details**
+ *
  * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
+ *
+ * @category converting
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PromiseRead =>
-    PromiseRead.cases.Unread.make({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const program = whole.program.value
-  const imported = importedNames(program)
-  const found: Array<PromiseAt> = []
-  // Each node once, from a list of its own rather than the stack, as the `try` law walks.
-  const left: Array<Placed> = [{ node: program, within: O.none() }]
-  while (A.isArrayNonEmpty(left)) {
-    const placed = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    const use = useOf(placed, imported)
-    if (O.isSome(use)) found.push(PromiseAt.make({ line: lineAt(placed.node.start), use: use.value }))
-    for (const next of A.reverse(placedUnder(placed.node))) left.push(next)
-  }
-  return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): PromiseRead => PromiseRead.cases.Unread.make(at),
+    read: ({ program, lineAt }): PromiseRead => {
+      const imported = importedNames(program)
+      const walk = function* (): IterableIterator<Placed> {
+        const pending: Array<Placed> = [{ node: program, within: O.none() }]
+        while (A.isArrayNonEmpty(pending)) {
+          const placed = A.lastNonEmpty(pending)
+          pending.pop()
+          yield placed
+          for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+        }
+      }
+      const found = Iterable.filterMap(
+        walk(),
+        Filter.fromPredicateOption((placed: Placed) =>
+          O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
+        )
+      )
+      return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
+    }
+  })
 }

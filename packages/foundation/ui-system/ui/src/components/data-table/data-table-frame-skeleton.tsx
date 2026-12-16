@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 
 import { cn } from "cn"
 
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 
@@ -15,16 +16,29 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
  * rows arrive.
  */
 
-/** A column of the frame: its heading when the page knows it, its width as the table has it, and its side. */
+/**
+ * A column of the frame: its heading when the page knows it, its width as the table has it, and its side.
+ *
+ * @category models
+ */
 export type FrameColumn = { readonly label?: string; readonly width?: number; readonly align?: "right" }
 
-/** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */
-function Bar(props: { seed: number; right?: boolean | undefined }) {
+/**
+ * Vary a loading cell's width by row and column and align numeric cells to the right.
+ *
+ * @category constructors
+ */
+export function SkeletonBar(props: { readonly seed: number; readonly right?: boolean | undefined }) {
   const n = props.seed % 3
   const width = n === 0 ? "w-2/3" : n === 1 ? "w-1/2" : "w-4/5"
-  return <Skeleton className={cn("h-3.5", width, props.right === true && "ml-auto")} />
+  return <Skeleton className={cn(tableParts.Bar.className, width, props.right === true && "ml-auto")} />
 }
 
+/**
+ * See the table frame and column layout while records are loading.
+ *
+ * @category constructors
+ */
 export function DataTableFrameSkeleton(props: {
   caption: string
   columns: ReadonlyArray<FrameColumn>
@@ -38,7 +52,7 @@ export function DataTableFrameSkeleton(props: {
       role="status"
       aria-label={`${props.caption}, loading`}
       aria-busy="true"
-      className={cn("flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9", props.className)}
+      className={cn(tableParts.DataTableFrameSkeleton.className, props.className)}
     >
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border">
         <Table className="table-fixed" style={{ minWidth }}>
@@ -50,7 +64,7 @@ export function DataTableFrameSkeleton(props: {
                   style={column.width === undefined ? {} : { width: column.width }}
                   className={column.align === "right" ? "text-right" : undefined}
                 >
-                  {column.label ?? <Bar seed={index} right={column.align === "right"} />}
+                  {column.label ?? <SkeletonBar seed={index} right={column.align === "right"} />}
                 </TableHead>
               ))}
             </TableRow>
@@ -61,7 +75,7 @@ export function DataTableFrameSkeleton(props: {
                   <TableRow key={row} className="hover:bg-transparent">
                     {A.map(props.columns, (column, index) => (
                       <TableCell key={index} className="h-9">
-                        <Bar seed={row + index} right={column.align === "right"} />
+                        <SkeletonBar seed={row + index} right={column.align === "right"} />
                       </TableCell>
                     ))}
                   </TableRow>

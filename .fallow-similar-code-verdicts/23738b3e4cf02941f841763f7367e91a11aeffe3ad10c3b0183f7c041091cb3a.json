@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:23738b3e4cf02941f841763f7367e91a11aeffe3ad10c3b0183f7c041091cb3a",
+  "review_key": "similar-code:review:v1:ded69c2623cc6b2dbd8f9f08a42ac537183410cf7028e62fa6413767f8da52fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalCaseCode lineComment keeps only `//` comments and drops the type, while idiomsCode asComment keeps every comment with its type string for the idioms law to filter later."
+}

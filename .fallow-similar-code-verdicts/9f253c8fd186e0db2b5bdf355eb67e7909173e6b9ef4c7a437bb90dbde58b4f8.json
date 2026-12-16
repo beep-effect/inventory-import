@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f253c8fd186e0db2b5bdf355eb67e7909173e6b9ef4c7a437bb90dbde58b4f8",
+  "review_key": "similar-code:review:v1:a94d3b6b49600b100db80b2631d6125e7e775baf2150465954759c59488f10a1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local schema-static builders in separate modeling packages (package-json fieldValueStatics versus sbom codecEffectStatics) kept local to each package's internal/ directory."
+}

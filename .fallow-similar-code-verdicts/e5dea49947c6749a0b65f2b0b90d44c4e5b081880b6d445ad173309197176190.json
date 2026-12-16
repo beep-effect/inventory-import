@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5dea49947c6749a0b65f2b0b90d44c4e5b081880b6d445ad173309197176190",
+  "review_key": "similar-code:review:v1:17c168dd692187e0e3ae3233297220d45d51ff7ecb7abd3e5e8dad5310e7596e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ledger isShardOf tests whether a file is the shard file itself or a package's copy of it, while shardFor maps a file to the shard file of the deepest package holding it; a predicate and its mapping."
+}

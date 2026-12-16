@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d73a425f0befee4058e1170546aa0c137ab3cbc158cf922465f3f50740433ec",
+  "review_key": "similar-code:review:v1:9d502864aa354054cd06e7c4b458170a28a2ceb0b1cd531c05e876573d651c25",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SavedProgress fromStoredStep turns a StoredStep into a DraftStep; toStoredStep does the reverse. Inverse conversions between the stored and draft schemas."
+}

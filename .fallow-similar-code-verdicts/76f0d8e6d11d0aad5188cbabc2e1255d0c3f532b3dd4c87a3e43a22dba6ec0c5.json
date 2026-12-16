@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76f0d8e6d11d0aad5188cbabc2e1255d0c3f532b3dd4c87a3e43a22dba6ec0c5",
+  "review_key": "similar-code:review:v1:810be809bc3908a858e23619e1e34f4e16e8e9ce4bd1a98460190cd37a9d54e9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectLabel (select.tsx) renders <SelectLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\"; Label (label.tsx) renders <LabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

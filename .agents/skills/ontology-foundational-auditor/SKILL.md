@@ -54,7 +54,7 @@ what it proposes and who decides are not.
 | Step 7, seats | Launched as the session's rules allow (`docs/agents.md` "Sub-agents", the user's routing rules). `codex exec` is one launcher. Each seat is a fresh context with only its inputs |
 | Step 8, steward | Benjamin, through the harness's ask tool (`AskUserQuestion` in Claude Code), one proposal per question, recommended answer first. Without that tool (a subagent, a workflow child) hand the questions back under **Needs Benjamin** and write no `rat-` record |
 | Outputs, Handoff | The `rat-` file in `$ONT/governance/ratifications/` is the ratification; add a one-line mirror to the packet's `decisions/` folder (a file of its own; `DECISIONS.md` is frozen). The conceptualizer, architect, mapper and curator read the `rat-` file |
-| Validator | Run from the repository root; `effect` and `yaml` resolve from the root `node_modules` (`yaml` 2.9.1 is only a devDependency of `@beep/repo-cli`, hoisted; `effect` 4.1.5). `scripts/validate_artifacts.test.ts` (`bun:test`) and `scripts/parity-fixtures.json` (beep-effect trees) do not apply here |
+| Validator | Run from the repository root after installing workspace dependencies. The validator uses `effect`, `yaml` and the vendored `@beep/utils/FileSystem`. The three Beep Effect corpus fixtures run in the upstream repository. For the other tests here, run `bun test ./.agents/skills/ontology-foundational-auditor/scripts/validate_artifacts.test.ts --test-name-pattern='^(?!Python oracle: explorations/)'`. |
 
 Does not apply: editing any `.ttl`, `.owl` or SHACL file, BFO, writing under `docs/` or `ontologies/`, minting an IRI
 under a real domain. The thin thread and the party slice are built (the module, the projector, the generated Turtle, CQ-P06 and CQ-P11, the party questions). SHACL, alignments, terms beyond the module's and the slices after the party slice are not built. This skill does not run those gates.
@@ -291,8 +291,9 @@ SKILL="<absolute path of this skill's directory>"
 ONT="ontologies/<name>"; WORK="$ONT/work"; SHARED="$SKILL/../_shared"
 [ -f "$SKILL/scripts/validate_artifacts.ts" ] && [ -d "$SHARED/schemas" ] || { echo "refusing: \$SKILL is wrong or ../_shared is missing beside it" >&2; exit 1; }
 mkdir -p $WORK/{observations,prose-observations,hypotheses,foundational,alternative,proposals,rejections} $ONT/governance/ratifications $ONT/adapters/golden
-# The validator imports `effect` and `yaml`; both must resolve from the skill's
-# directory (the checkout's node_modules). No workspace build is needed.
+# Run from the repository root after installing the workspace dependencies.
+# The validator uses `effect`, `yaml` and `@beep/utils/FileSystem` from this checkout.
+# No workspace build is needed.
 VAL() { bun "$SKILL/scripts/validate_artifacts.ts" "$@"; }
 VAL --self-test
 # MODEL = the exact model id every seat command runs with; it is what the

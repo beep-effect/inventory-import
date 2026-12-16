@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:534ddf3ac67751b1b4abe38c81a663b84d0c6c1a5c09092043ec1fa88f4a565f",
+  "review_key": "similar-code:review:v1:5c44ddc0c5576dc279431600ecae65caecc30936bbd8462bfe3e95ea77f410e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Examples.test example builds a doc block whose fenced code lines are given; UnrunExamples.test fenced builds one with a fixed addOne example under a given info string. Different fixture inputs for different tests."
+}

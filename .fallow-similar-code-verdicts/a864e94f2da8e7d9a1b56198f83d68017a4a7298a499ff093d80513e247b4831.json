@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a864e94f2da8e7d9a1b56198f83d68017a4a7298a499ff093d80513e247b4831",
+  "review_key": "similar-code:review:v1:91e14d4894e08495b152dc1db034f46dd627967f1e0e42950256b8f18a9d2690",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local schema-static builders in separate modeling packages (lockfiles lockfileStatics exposing is/decodeEffect/encodeEffect/equivalence versus sbom codecEffectStatics exposing decodeEffect/encodeEffect/equivalence)."
+}

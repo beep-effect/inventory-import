@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d132bbf3291712e152ef93bd35c0bb4c6cbf9a8110914d102b847659fb5cb27",
+  "review_key": "similar-code:review:v1:67ae91057e7696bdeadbbb307285eabe557388620b153506c4812f2f7ffc793b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsCode propRead matches any member read by name or string-literal key, while orDieCode isOrDie matches only a non-computed `Effect.orDie`-family member."
+}

@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
@@ -21,25 +21,33 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
 import {
   AffectsInput,
   AffectsMatch,
   AffectsVerdict,
-  affectsRun,
-  affectsSentence,
   affectsVerdict
 } from "../src/commands/Check/CheckAffects.schema.ts"
 import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
 import { JobRule, ProfilePackage, jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { ProcessSignals } from "../src/commands/Check/ProcessSignals.service.ts"
+import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import { TellGitHubLive } from "../src/commands/Orchestrator/TellGitHub.service.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 import { MergeCheckLive } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 /**
  * `check affects`: which changes reach a set of workspaces. On a small graph, then on this repository's own
- * workspaces with the subjects of the two-reviewer job (goals/repository-acceptance, step 4), taken from the table of
+ * workspaces with the subjects of the two-reviewer job, taken from the table of
  * jobs `check profile` answers from, which is what the CI job asks: a change to the review, to where a draft is
  * kept, to sign-in and to a package they depend on two steps down selects it; a change to the ontology or the docs
  * does not.
@@ -47,6 +55,7 @@ import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
  * @packageDocumentation
  */
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
+import { secretCaptureLive } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 type PackageOptions = { readonly dependencies?: ReadonlyArray<string> }
@@ -90,49 +99,57 @@ const reachedOf: (answer: AffectsVerdict) => ReadonlyArray<string> = AffectsVerd
 
 describe("check affects, on a small graph", () => {
   it.prop("ProfilePackage generates valid values", [Arbitrary.schema(ProfilePackage)], ([value]) => {
-    expect(S.is(ProfilePackage)(value)).toBe(true)
+    expect(ProfilePackage.is(value)).toBe(true)
   })
   it.prop("AffectsInput generates valid values", [Arbitrary.schema(AffectsInput)], ([value]) => {
-    expect(S.is(AffectsInput)(value)).toBe(true)
+    expect(AffectsInput.is(value)).toBe(true)
   })
   it.prop("AffectsMatch generates valid values", [Arbitrary.schema(AffectsMatch)], ([value]) => {
-    expect(S.is(AffectsMatch)(value)).toBe(true)
+    expect(AffectsMatch.is(value)).toBe(true)
   })
   it.prop("AffectsVerdict generates valid values", [Arbitrary.schema(AffectsVerdict)], ([value]) => {
-    expect(S.is(AffectsVerdict)(value)).toBe(true)
+    expect(AffectsVerdict.is(value)).toBe(true)
   })
 
   it("selects a subject's own file", () => {
     const answer = verdict(["packages/web/src/Screen.tsx"], {})
-    expect(affectsRun(answer)).toBe(true)
+    expect(AffectsVerdict.affectsRun(answer)).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/web, a subject")
   })
   it("selects a file of a workspace the subject depends on two steps down, and says so", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], {})
-    expect(affectsRun(answer)).toBe(true)
+    expect(AffectsVerdict.affectsRun(answer)).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/leaf, which a subject depends on")
     expect(reachedOf(answer)).toEqual(["@x/web", "@x/middle", "@x/leaf"])
   })
   it("skips a workspace that depends on a subject's dependency but is not one, and a file outside every workspace", () => {
     const answer = verdict(["packages/other/src/Other.ts", "docs/guide.md"], {})
-    expect(affectsRun(answer)).toBe(false)
-    expect(affectsSentence(answer)).toBe(
+    expect(AffectsVerdict.affectsRun(answer)).toBe(false)
+    expect(AffectsVerdict.affectsSentence(answer)).toBe(
       "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or on the always-run list."
     )
   })
   it("reads a file as the innermost workspace's: a nested workspace is not its parent folder's", () => {
-    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"], {}))).toBe(false)
-    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"], { subjects: ["@x/nested"] }))).toBe(true)
+    expect(AffectsVerdict.affectsRun(verdict(["packages/web/nested/src/Deep.ts"], {}))).toBe(false)
+    expect(AffectsVerdict.affectsRun(verdict(["packages/web/nested/src/Deep.ts"], { subjects: ["@x/nested"] }))).toBe(
+      true
+    )
   })
   it("selects what every install reads: the lockfile, a kept package, a patch and bun's settings", () => {
     for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", "bunfig.toml"]) {
       expect(matchesOf(verdict([file], {}))[0]?.why).toMatch(/^every install reads /)
     }
-    expect(affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
+    expect(AffectsVerdict.affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
   })
-  it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
+  it("selects a workspace's own manifest when a subject reaches it, and skips another's", () => {
+    expect(AffectsVerdict.affectsRun(verdict(["packages/middle/package.json"], {}))).toBe(true)
+    expect(matchesOf(verdict(["packages/middle/package.json"], {}))[0]?.why).toBe(
+      "@x/middle, which a subject depends on"
+    )
+    expect(AffectsVerdict.affectsRun(verdict(["packages/other/package.json"], {}))).toBe(false)
+  })
+  it("selects what decides a skip: a workflow and the rule files", () => {
     for (const file of [
-      "packages/other/package.json",
       ".github/workflows/ci.yml",
       ".github/workflows/deploy.yml",
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
@@ -142,13 +159,13 @@ describe("check affects, on a small graph", () => {
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], { subjects: ["@x/web", "@x/renamed"] })
-    expect(affectsRun(answer)).toBe(true)
+    expect(AffectsVerdict.affectsRun(answer)).toBe(true)
     expect(unknownOf(answer)).toEqual(["@x/renamed"])
     expect(matchesOf(answer)[0]?.file).toBe("packages/leaf/src/Rule.ts")
-    expect(affectsSentence(answer)).toContain("no workspace is named @x/renamed")
+    expect(AffectsVerdict.affectsSentence(answer)).toContain("no workspace is named @x/renamed")
   })
   it("skips an empty change", () => {
-    expect(affectsRun(verdict([], {}))).toBe(false)
+    expect(AffectsVerdict.affectsRun(verdict([], {}))).toBe(false)
   })
 })
 
@@ -190,7 +207,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "packages/access/host/src/Auth.config.ts"
       ]) {
         const answer = yield* decide([file])
-        expect(affectsRun(answer), file).toBe(true)
+        expect(AffectsVerdict.affectsRun(answer), file).toBe(true)
         expect(matchesOf(answer)[0]?.why, file).toMatch(/, a subject$/)
       }
     })
@@ -199,7 +216,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
     "selects a change to a package the subjects reach only through another",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const answer = yield* decide(["packages/foundation/primitive/types/src/index.ts"])
-      expect(affectsRun(answer)).toBe(true)
+      expect(AffectsVerdict.affectsRun(answer)).toBe(true)
       expect(matchesOf(answer)[0]?.why).toBe("@beep/types, which a subject depends on")
       const packages = yield* workspaces()
       // Transitive: no subject names it among its own dependencies.
@@ -218,7 +235,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "docs/verify.md",
         "goals/repository-acceptance/PLAN.md"
       ])
-      expect(affectsRun(answer), affectsSentence(answer)).toBe(false)
+      expect(AffectsVerdict.affectsRun(answer), AffectsVerdict.affectsSentence(answer)).toBe(false)
     })
   )
 })
@@ -236,7 +253,17 @@ const runRoot = Effect.gen(function* () {
     CheckedOutLive,
     AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
     Deflate.layer,
-    RefusingProxy.layer
+    RefusingProxy.layer,
+    ProcessSignals.layer,
+    secretCaptureLive,
+    LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
+    CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+    RoleStore.layer,
+    SweepGitHubLive,
+    TellGitHubLive,
+    ToldRecord.layer,
+    ThreadSend.layer,
+    ThreadStart.layer
   ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),
@@ -311,7 +338,7 @@ layer(TestConsole.layer)("check affects through the root command", (it) => {
   it.effect("prints the dependency file changed in a commit after the base", () => {
     const file = "packages/leaf/tracked.ts"
     return inTree(
-      { ...commandTree, [file]: "export const before = 1\n" },
+      R.set(commandTree, file, "export const before = 1\n"),
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* onMain()

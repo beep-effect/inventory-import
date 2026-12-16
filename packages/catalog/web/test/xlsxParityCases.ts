@@ -14,7 +14,7 @@ import type { XlsxCase } from "./xlsxCorpus.ts"
 import { builtCases, fixtureNames } from "./xlsxCorpus.ts"
 
 /** The sheets of each fixture, as the fixtures hold them: every one is a case of its own. */
-const sheetsOf: { readonly [name: string]: ReadonlyArray<string> } = {
+const sheetsOf: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   "date-1904.xlsx": ["Sheet1"],
   "empty.xlsx": ["Sheet1"],
   "libreoffice.xlsx": ["items"],
@@ -26,11 +26,14 @@ const sheetsOf: { readonly [name: string]: ReadonlyArray<string> } = {
 export const xlsxParityCases = (bytesOf: (name: string) => Uint8Array): ReadonlyArray<XlsxCase> => [
   ...A.flatMap(fixtureNames, (name) => [
     { name, bytes: Effect.sync(() => bytesOf(name)), sheet: O.none<string>() },
-    ...A.map(O.match(R.get(sheetsOf, name), { onNone: A.empty, onSome: identity }), (sheet) => ({
-      name: `${name} sheet ${sheet}`,
-      bytes: Effect.sync(() => bytesOf(name)),
-      sheet: O.some(sheet)
-    }))
+    ...R.get(sheetsOf, name).pipe(
+      O.match({ onNone: A.empty, onSome: identity }),
+      A.map((sheet) => ({
+        name: `${name} sheet ${sheet}`,
+        bytes: Effect.sync(() => bytesOf(name)),
+        sheet: O.some(sheet)
+      }))
+    )
   ]),
   ...builtCases(bytesOf)
 ]

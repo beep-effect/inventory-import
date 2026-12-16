@@ -12,18 +12,19 @@ They cover the import's seven commands (`src/Import/commands/<Tag>.command.ts`, 
 four (`src/Item/commands/<Tag>.command.ts`, against `test/Item.prove.test.ts`) and the four decisions
 (`src/Review/{DecideRow,UndoRowStep,DecideGroup,UndoGroup}.command.ts`, each with its decision's `decide`; six name
 a helper of a row's state in `src/Row/Row.state.ts`). A check that every `decide` opens with lives once, in
-`src/Import/Import.rejection.ts` (`requireOwnedImport`, `requireOpenImport`, `openImport`, `openSeenImport`) or
-`src/Review/Review.rejection.ts` (`requireRowOfImport`, `openRowReview`); its mutant is written there once for each
+`src/Import/Import.rejection.ts` (`requireOwnedImport`, `requireOpenImport`, `openImport`, `openSeenImport`),
+`src/Review/Review.rejection.ts` (`requireRowOfImport`, `openRowReview`) or `src/Item/Item.rejection.ts`
+(`requireItemEditor`, `openItem`); its mutant is written there once for each
 command that opens through it, under that command's key and proof. A change that moves code a mutant names moves the
 mutant with it: every run applies every mutant of the file to the package's text, the sample on each pull request
 (`mutants:sample`) included, and one that no longer applies fails the run unrun (on 2026-11-30, 26 did, and only the
 night's run of every mutant applied them). Each runs against its proof
 (`test/Import.prove.test.ts` or the decision's `test/*.prove.test.ts`) and the story files `mutants.json` names in
-`stories`: the three story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`,
-`test/Item.story.test.ts`) and the Api's test
-(`test/CatalogApi.api.test.ts`), which sends every command through `Session` as nobody, a viewer and a member of
-another organization. A failing test of any of the three is a story in what follows. The result is one of these
-classes:
+`stories` (today seven: the Review, Group, Item, Upload and SuggestionDeadline stories and the two Api tests,
+`test/CatalogApi.api.test.ts`, which sends every command through `Session` as nobody, a viewer and a member of another
+organization, and `test/CatalogApis.api.test.ts`). Each runs with every mutant and with the sample, so a story file
+added there adds its own time to each. A failing test of any of them is a story in what follows. The result is one
+of these classes:
 
 | Class | What failed | What it means |
 | --- | --- | --- |
@@ -42,8 +43,12 @@ An earlier trial of this model ran 148 of these changes and found 111 held by a 
 neither. Each mutant in `mutants.json` keeps what was found for it (`expect`, the rules seen to break in
 `trialRules`, the stories in `trialStories`). A run compares with that by name, not by class alone: a mutant kept as
 `rule` is `same` only when the proof still gives every rule in its `trialRules` as violated, and is `weaker` when one
-of them is no longer violated, or when none is and the proof failed for another reason. A mutant kept as `story` is `same` while a story fails,
-whatever the proof's numbers do, and `weaker` when none does.
+of them is no longer violated, or when none is and the proof failed for another reason. It is `undecided`, not
+`weaker`, when the prover gave no full answer for any of the rules no longer violated: each is "not decided" for
+every command it fails for. The run still fails, since whether the rule notices the change is then unknown; what is
+printed names the commands the rule is proved for, as the one that broke it before may be among them. One "not
+proved", "read wrongly", "not read" or proved for every command among them makes it `weaker`. A mutant kept as
+`story` is `same` while a story fails, whatever the proof's numbers do, and `weaker` when none does.
 
 Six were added since, all in `Deciding`, when its `decide` came to ask `covered` once and make each side's checks
 there: the three refusals on the covered side (`row-saw-covered`, `row-nolonger-covered`, `row-madeon-covered`), the
@@ -149,6 +154,35 @@ confirmed"): the `StillBeingTakenBack` check taken out of `ReopenImport` (`reope
 `ConfirmImport` (`confirm-still-taken-back`). Run together (`--only`), both as recorded: held by the rule
 `NothingReopensOrConfirmsWhileItemsAreTakenBack`, each naming its own command.
 
+Eighteen more came with the upload (2026-12-15, target `upload`, against `test/Upload.prove.test.ts`, and three
+of them in `StageImport`), and `StageImport`'s eleven were written again (target `StageImport`, against
+`test/Staging.prove.test.ts`) when staging became a decision over the upload and the import. In the upload's three
+commands: the viewer check and the "already begun" check of `BeginUpload`, its act made to record nothing and each
+field of `UploadBegun`; the viewer check, the "not on its way" check and the starter check of `DiscardUpload`, its
+act made to record nothing and the field of `UploadDiscarded`; `ExpireUpload` made to end an upload that has ended,
+to record nothing, and the field of `UploadExpired`. In `StageImport`: the check that an upload is on its way, the
+check that it is the sender's, and the field of `UploadFinished`. All twenty-nine are kept as held by a story
+(`test/Upload.story.test.ts`, now among the story files): none has been run, so what a rule of the upload or of the
+decision notices of them is not known, and the first night's run of every mutant says it. Two checks have no mutant,
+because removing either alone changes no answer: the organization check of `DiscardUpload` and of `StageImport`
+(a member of another organization is not the starter, so the starter check refuses the same way).
+
+Six more came with the close of the upload and the suggestions' actor, none of them run yet, so each is kept as held
+by a story. In `StageImport`, the staging made to record only one of its two events: the upload's finish without the
+import's staging (`stage-only-finished`) and the staging without the finish (`stage-only-staged`). In
+`UploadDeadline`, the schedule taken out (`deadline-none`) and the deadline left with no name of its own
+(`deadline-unnamed`), against the story that arms the deadline twice in one run for one beginning and cancels its
+one deadline. And `actingAs` taken out where the suggestion pass ends itself (`actor-pass-ended`) and where its
+deadline is armed (`actor-deadline-armed`): with no actor the command's `decide` finds no `CurrentActor`, and the pass
+never ends. `test/SuggestionDeadline.story.test.ts` joined the story files for the last, since only its stories move
+the clock to a pass's deadline. The stories each of the six lists as failing are those its change is read to break,
+not seen in a run; the first `--only` run of the six writes them from its report.
+
+One more, also not run yet and kept as held by a story: a suggestion pass with no model to ask made to take a call and
+ask anyway (`suggest-asks-with-no-model`, the early answer by the rules taken out of `proposeWith`). In the deadline's
+story the first pass is told there is no key; with the change it asks `CallAllowance` for a call the story did not
+assert, and the story fails.
+
 ## Where they run
 
 The sample is the turbo task `mutants:sample` (`bun run --cwd packages/catalog/domain mutants:sample`), part of
@@ -195,11 +229,11 @@ target and the times. Every result goes to `.scratch/mutants-packages-catalog-do
 files are never written.
 
 It exits 1 when a mutant is held by `neither`, when all that is known of one is a `timeout`, when one is `weaker`
-(above), when a mutant does not apply, when a run gave no result, or when the unchanged copy does not pass; each is
-printed with its change and what ran, and a `weaker` one with the rules no longer named. A mutant held by a rule
-where a story was kept is printed as an `improvement`, and is not a failure. The unchanged copy must pass with no test
-out of time, a test passed in the proof and in each story file (skipped ones beside it are fine), and vitest ending
-with code 0, or nothing more is run. A file of the report counts only when its whole path in the copy is one the run
+or `undecided` (above), when a mutant does not apply, when a run gave no result, or when the unchanged copy does not
+pass; each is printed with its change and what ran, a `weaker` one with the rules no longer named, and an `undecided`
+one with the rules the prover gave no full answer for. A mutant held by a rule where a story was kept is printed as
+an `improvement`, and is not a failure. The unchanged copy must pass with no test out of time, a test passed in the
+proof and in each story file (skipped ones beside it are fine), and vitest ending with code 0, or nothing more is run. A file of the report counts only when its whole path in the copy is one the run
 asked for: vitest also runs any file whose path holds that one, and such a file is read for nothing. (The Python runner this replaced, `run.py`, stopped with exit 2 on a baseline
 that failed; the command exits 1, as every rule of the CLI does.)
 
@@ -306,7 +340,7 @@ The runner knows nothing of this package. A domain package that wants its mutant
    `packages/tooling/tool/cli/src/commands/Mutants/Mutants.schema.ts`; a file it does not decode stops the run with
    the field named.
 2. In its `package.json`: `"mutants": "beep-cli mutants . --all"` and `"mutants:sample": "beep-cli mutants . --sample"`.
-3. In its `turbo.json`: the tasks `mutants` and `mutants:sample`, each depending on `@beep/repo-cli#patches:installed`, on
+3. In its `turbo.json`: the tasks `mutants` and `mutants:sample`, each depending on `@inventory/patches#patches:installed`, on
    `@beep/repo-cli#transit` (the runner's own source) and on the `transit` of what its model is built on, with as
    inputs what its proofs read, every block ending Verify reads, its story files and what they import, and
    `mutants/**`. `bun run beep laws model-inputs` refuses a file the model or those tests reach that no input names:

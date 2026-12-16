@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f87ebc2ca2d607329deede4d1a05eed730d80df8c75a0db4303a8661532389b9",
+  "review_key": "similar-code:review:v1:b314d741a4d485c9247e9ff4249e3630893069096fc117ad768e5bdf2c317441",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review ReviewImport.test draw renders inside ReaderScope and TooltipProvider; ReviewFilters.test draw renders inside ReaderScope only."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0390ec1f91cb6e0ab07549a9aaae886602725879be46921efd211b74a1db8a9",
+  "review_key": "similar-code:review:v1:ebab450b2160beedc1c0669159251d17524214facab08a580a3390e6d96f5e18",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inFence tracks fences using closing markers, indentation and quote depth; inComment tracks HTML comment terminators and quote depth."
+}

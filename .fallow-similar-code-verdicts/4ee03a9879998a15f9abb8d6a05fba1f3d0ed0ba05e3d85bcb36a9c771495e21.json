@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ee03a9879998a15f9abb8d6a05fba1f3d0ed0ba05e3d85bcb36a9c771495e21",
+  "review_key": "similar-code:review:v1:c3e3672bfbeee6b1a9c6d3283d10334201e8375a97e7c4df47945ceb5d99e4ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedOf makes a SignInRefused for the sign-in form; refusedAs makes a SessionRefused for the session. Different error types for different callers."
+}

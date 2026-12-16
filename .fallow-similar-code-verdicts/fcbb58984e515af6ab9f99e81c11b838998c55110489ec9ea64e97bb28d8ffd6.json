@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fcbb58984e515af6ab9f99e81c11b838998c55110489ec9ea64e97bb28d8ffd6",
+  "review_key": "similar-code:review:v1:cf65fc44f36a564961d9beaaec00ed6ab2d82a76512f8651b11c4d86128f690e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf returns the raw owner node with the property name, while loopLawsCode memberNames returns the owner's name string after unwrapping; callers need the node in one and the name in the other."
+}

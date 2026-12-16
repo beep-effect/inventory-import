@@ -12,10 +12,17 @@ import { ListTable } from "@inventory/ui/ListTable.component"
 import { auditEventColumnList, auditEventRows } from "./AuditEvents.atoms.ts"
 import { auditEventsCaption } from "./AuditEvents.data.ts"
 
-/** What the audit trail's list takes: whether a newer trail is on its way. */
+/**
+ * What the audit trail's list takes: whether a newer trail is on its way.
+ *
+ * @category models
+ */
 export type AuditEventsProps = { readonly updating?: boolean }
 
-/** The audit trail as a list a person searches and filters: every upload, import, take-back and change of role. */
+/** The audit trail as a list a person searches and filters: every upload, import, take-back and change of role.
+ *
+ * @category constructors
+ */
 export function AuditEvents({ updating = false }: AuditEventsProps) {
   return (
     <ListTable

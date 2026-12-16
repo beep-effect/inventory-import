@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7e843be70c5ccab14049c1e636128bb8ed0c8abb96fb1688dd09ef835b6f66b",
+  "review_key": "similar-code:review:v1:cac6609736047c251cc4c7bb518d6b6dfa105ea8f7f8baab070cee3d0e8cb7ce",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode mutableProperties flags non-readonly properties, mapped types and arrays; htmlViewHelperOffsets flags Html-to-View helper functions. Only the law shape is alike."
+}

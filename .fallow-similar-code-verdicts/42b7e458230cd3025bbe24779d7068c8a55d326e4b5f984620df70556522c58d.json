@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42b7e458230cd3025bbe24779d7068c8a55d326e4b5f984620df70556522c58d",
+  "review_key": "similar-code:review:v1:97ae8a281732db5208ad8493fa23c93fa70c33c642eda60d0cabf3061f41424d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "guardContainerDepth raises the TOML package's GuardExceeded with an offset, while guardDepth raises the glob package's own GuardExceeded through fromReason; each package owns its error type and there is no shared dependency to host one helper."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46cad2fcc94e7f02eed0314174239ed6e0f4d743d323d2c868aa5905c8ff6859",
+  "review_key": "similar-code:review:v1:360fefc29bfe978c509eb887aa64ca1e0b59400af436bc97ff54e8d3a3b494e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf builds the DocModel and resolves its links; docLinks in the DocLinks law reads a finished model and reports the links left Unresolved plus malformed-link diagnostics."
+}

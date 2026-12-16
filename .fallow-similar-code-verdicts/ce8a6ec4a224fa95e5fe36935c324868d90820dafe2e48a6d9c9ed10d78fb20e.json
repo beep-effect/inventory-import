@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce8a6ec4a224fa95e5fe36935c324868d90820dafe2e48a6d9c9ed10d78fb20e",
+  "review_key": "similar-code:review:v1:46ec226a425487c3e80380b30d5c64b6c61e4ab4f0c68150db4f5835f4ab1187",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both build a layer in a scope of their own, provide its context to one effect and close the scope when it ends; they live in different packages (one is the cli's production hook combinator, the others are package-local test support) and packages do not share test support, so each keeps its copy."
+}

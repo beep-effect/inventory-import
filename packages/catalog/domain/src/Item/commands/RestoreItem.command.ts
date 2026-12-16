@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -19,10 +18,10 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ItemNotFound } from "../Item.rejection.ts"
+import { ItemNotFound, openItem } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
+import { replyOf } from "../ItemReply.rules.ts"
 import { Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
-import type { ItemEvent } from "../events/ItemEvent.union.ts"
 import * as ItemRestored from "../events/ItemRestored.event.ts"
 
 /**
@@ -110,7 +109,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", after: "v1", fields: before.fields, version: "v0" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.version // => "v0"
    * ```
@@ -134,7 +133,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", after: "v1", fields: before.fields, version: "v0" })
-   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.version // => "v0"
    * ```
@@ -149,10 +148,7 @@ export const decide: {
     s: ItemState.State,
     cmd: Command
   ): Effect.fn.Return<ReadonlyArray<ItemRestored.Event>, NotPermitted | ItemNotFound, CurrentActor> {
-    const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})
-    if (!ItemState.guards.Absent(s) && actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})
+    yield* openItem({ state: s, organizationId: cmd.organizationId })
     // An item that is not stored, or one changed since, is kept as it is, and the reply says so.
     if (!ItemState.guards.Stored(s)) return []
     if (s.version !== cmd.after) return []
@@ -163,41 +159,18 @@ export const decide: {
 /**
  * What the restore answers, from what it recorded: `Restored`, or `Kept` when it recorded nothing.
  *
+ * **Example** (Report a changed replacement as kept)
+ *
+ * ```ts
+ * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+ * import { reply } from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+ *
+ * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+ * const after = reply(before, [])
+ *
+ * after.outcome // => "Kept"
+ * ```
+ *
  * @category getters
  */
-export const reply: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Report a changed replacement as kept)
-   *
-   * ```ts
-   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-   * import { reply } from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
-   *
-   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
-   * const after = reply([])(before)
-   *
-   * after.outcome // => "Kept"
-   * ```
-   */
-  (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Report a changed replacement as kept)
-   *
-   * ```ts
-   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-   * import { reply } from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
-   *
-   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
-   * const after = reply(before, [])
-   *
-   * after.outcome // => "Kept"
-   * ```
-   */
-  (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }
-} = dual(2, (_: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome } => ({
-  outcome: A.isReadonlyArrayNonEmpty(events) ? "Restored" : "Kept"
-}))
+export const reply = replyOf<Outcome>({ recorded: "Restored", kept: "Kept" })

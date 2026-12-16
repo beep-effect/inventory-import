@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df294091569471e25cf016cf5b10271b96de38a385405056bcabc95b9f671009",
+  "review_key": "similar-code:review:v1:22da04738923f731790c2b43e211d9fad378874c019ee8324f2539691b8ea507",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DrawerTitle (drawer.tsx) renders `drawer-title` as <DrawerPrimitive.Title> with \"font-semibold text-foreground\"; DrawerDescription (drawer.tsx) renders `drawer-description` as <DrawerPrimitive.Description> with \"text-sm text-muted-foreground\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d63dd2497fbea53a6f59b3e2d7fdcd546586b1b982440f38df146e69003ad1a",
+  "review_key": "similar-code:review:v1:b5ebbffd0f80dccc9bd7b4ae5517e8922bad664fbb1fdcc9d090f00fc04bf76b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failuresCode memberCall gives a call's member callee. shapesCode expectedSubject gives the expectTypeOf call under a member callee. Any member callee against one expectation subject."
+}

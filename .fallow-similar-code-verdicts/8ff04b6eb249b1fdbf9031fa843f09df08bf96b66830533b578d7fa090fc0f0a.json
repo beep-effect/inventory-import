@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8ff04b6eb249b1fdbf9031fa843f09df08bf96b66830533b578d7fa090fc0f0a",
+  "review_key": "similar-code:review:v1:1332fd9607f7b8ebfe9d0c55839bc16fe39dfd030b8e76b0f222c2556d522cde",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderTrack and SliderThumb are two parts of slider.tsx: SliderTrack renders <SliderTrackPart> with \"relative grow rounded-full bg-muted data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full ...\"; SliderThumb renders <SliderThumbPart> with \"block size-4 shrink-0 rounded-full border border-primary ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

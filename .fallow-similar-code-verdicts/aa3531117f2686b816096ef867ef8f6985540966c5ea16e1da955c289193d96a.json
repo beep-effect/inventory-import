@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa3531117f2686b816096ef867ef8f6985540966c5ea16e1da955c289193d96a",
+  "review_key": "similar-code:review:v1:a96d67945485061b466aab03b2f08fabaa7af2637c9d9c34e81823405949996e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "generatorsUntyped finds Effect.fn generators without Effect.fn.Return; helpersNotDual finds helpers that are not dual. Different laws."
+}

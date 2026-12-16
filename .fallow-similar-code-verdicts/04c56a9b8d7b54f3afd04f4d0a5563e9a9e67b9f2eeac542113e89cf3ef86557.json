@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04c56a9b8d7b54f3afd04f4d0a5563e9a9e67b9f2eeac542113e89cf3ef86557",
+  "review_key": "similar-code:review:v1:4d9eb84f6ec9c7c81b31c409654096e44f7ae3a65af04bf45c645f5f6a19450f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerClose (drawer.tsx) renders `drawer-close` as <DrawerPrimitive.Close>; PopoverClose (popover.tsx) renders `popover-close` as <PopoverPrimitive.Close>. The same Close wrapper over two different primitives (DrawerPrimitive.Close, PopoverPrimitive.Close), kept as shadcn ships them."
+}

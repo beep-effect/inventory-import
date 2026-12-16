@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:afc5a1a584bc919f677d502bbc10d218f992bfeacd8bc4b27f2cb15bafe7cd30",
+  "review_key": "similar-code:review:v1:ec9622293089628a84f20292733f9cb97c7e238d011cea3e0b5869cab7566493",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "prefixedBrowseUrl maps shorthand prefixes (github:, gitlab:, bitbucket:, gist:) via SHORTHAND_HOSTS whereas scpBrowseUrl parses git@host:path SCP coordinates."
+}

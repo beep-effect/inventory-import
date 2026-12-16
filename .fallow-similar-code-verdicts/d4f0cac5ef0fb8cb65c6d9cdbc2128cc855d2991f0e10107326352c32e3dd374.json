@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4f0cac5ef0fb8cb65c6d9cdbc2128cc855d2991f0e10107326352c32e3dd374",
+  "review_key": "similar-code:review:v1:ba7c35f46ee49df566f1450c407602342eff239bc9451936243f4329585eb000",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Empty (empty.tsx) renders `empty` as <div> with \"flex min-w-0 flex-1 flex-col\"; EmptyContent (empty.tsx) renders `empty-content` as <div> with \"flex w-full max-w-sm min-w-0\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

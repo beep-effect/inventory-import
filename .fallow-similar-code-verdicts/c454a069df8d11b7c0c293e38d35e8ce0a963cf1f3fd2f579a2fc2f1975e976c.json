@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c454a069df8d11b7c0c293e38d35e8ce0a963cf1f3fd2f579a2fc2f1975e976c",
+  "review_key": "similar-code:review:v1:a0c2c03cfec42a4fcc25050eb1d3a3ae2a45e581133c15324d3d49c6a53f2584",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pathsOf lists every listed command path; groupOf finds a path's group. Different walks."
+}

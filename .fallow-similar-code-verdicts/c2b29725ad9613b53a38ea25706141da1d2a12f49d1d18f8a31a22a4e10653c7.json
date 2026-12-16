@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2b29725ad9613b53a38ea25706141da1d2a12f49d1d18f8a31a22a4e10653c7",
+  "review_key": "similar-code:review:v1:640dc74cf2a9159427556d0e308b064ea3077c780fb81c6a4f6b841e07be3b2a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "profileShowReply returns one profile's configured providers and account or login failure; profileListReply lists all profiles, decrements the fixture's failure counter, or creates a named profile. Their output and state changes differ."
+}

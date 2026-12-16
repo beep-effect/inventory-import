@@ -18,6 +18,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -26,7 +27,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Node } from "../Laws/internal/tryCode.ts"
-import { child, isNode, parsedAs, syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
+import { child, docComment, isNode, parsedAs, syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import type { FenceMode } from "./Examples.schema.ts"
 import { DocFence, FenceModule } from "./Examples.schema.ts"
 
@@ -39,21 +40,6 @@ export interface FenceAt {
   readonly offset: number
   readonly fence: DocFence
 }
-
-/** A doc comment of the parser's list: its text after `/*`, and where `/*` starts in the file. */
-interface DocComment {
-  readonly value: string
-  readonly start: number
-}
-
-const docComment = (comment: unknown): O.Option<DocComment> =>
-  P.isObject(comment) &&
-  comment["type"] === "Block" &&
-  P.isString(comment["value"]) &&
-  P.isNumber(comment["start"]) &&
-  Str.startsWith("*")(comment["value"])
-    ? O.some({ value: comment["value"], start: comment["start"] })
-    : O.none()
 
 // A line of a doc block without its leading `*` and the one space after it.
 const unstarred = (line: string): string => Str.replace(/^\s*\*? ?/, "")(line)
@@ -77,7 +63,7 @@ export const isWrittenExample = (file: string): boolean => Str.includes("/test/d
  * How a fence opened with `info` runs, when it is a `ts` fence: `ts check` is type-checked only, `ts broken` neither,
  * any other `ts` fence is run. A fence of another language, or a bare one, is none.
  *
- * @category rules
+ * @category getters
  */
 export const fenceMode = (info: string): O.Option<FenceMode> => {
   const words = Str.split(Str.trim(info), /\s+/)
@@ -98,7 +84,7 @@ interface Scan {
 // The fences of one doc comment, their offsets in the file and their lines read by `lineAt`.
 const fencesOfComment =
   (lineAt: (offset: number) => number) =>
-  (comment: DocComment): ReadonlyArray<FenceAt> => {
+  (comment: { readonly value: string; readonly start: number }): ReadonlyArray<FenceAt> => {
     const lines = Str.split(comment.value, "\n")
     // Where each line starts in the file: the comment's text starts two characters after `/*`.
     const starts = A.scan(lines, comment.start + 2, (at, line) => at + line.length + 1)
@@ -145,7 +131,39 @@ const fencesOfComment =
  * @category getters
  */
 export const fencesAmong: {
+  /**
+   * Data-last. Numbering the first code line after the opening fence.
+   *
+   * **Example** (Numbering the first code line after the opening fence)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fencesAmong } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fencesAmong(() => 10)([block])[0]?.fence.line // => 11
+   * ```
+   */
   (lineAt: (offset: number) => number): (comments: ReadonlyArray<unknown>) => ReadonlyArray<FenceAt>
+  /**
+   * Data-first. Extracting the code inside a documentation example.
+   *
+   * **Example** (Extracting the code inside a documentation example)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fencesAmong } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fencesAmong([block], () => 10)[0]?.fence.code // => "const price = 4"
+   * ```
+   */
   (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt>
 } = dual(2, (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt> =>
   A.flatMap(A.filterMap(comments, Filter.fromPredicateOption(docComment)), fencesOfComment(lineAt))
@@ -158,7 +176,39 @@ export const fencesAmong: {
  * @category getters
  */
 export const fenceOffsets: {
+  /**
+   * Data-last. Ignoring a runnable fence during a broken-example sweep.
+   *
+   * **Example** (Ignoring a runnable fence during a broken-example sweep)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fenceOffsets } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fenceOffsets(["Broken"])([block]) // => []
+   * ```
+   */
   (modes: ReadonlyArray<FenceMode>): (comments: ReadonlyArray<unknown>) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding the source location of a runnable fence.
+   *
+   * **Example** (Finding the source location of a runnable fence)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fenceOffsets } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fenceOffsets([block], ["Run"]) // => [4]
+   * ```
+   */
   (comments: ReadonlyArray<unknown>, modes: ReadonlyArray<FenceMode>): ReadonlyArray<number>
 } = dual(2, (comments: ReadonlyArray<unknown>, modes: ReadonlyArray<FenceMode>): ReadonlyArray<number> =>
   A.map(
@@ -239,7 +289,7 @@ const applied = ({ code, edits }: { readonly code: string; readonly edits: Reado
 // A number a comment of the parser holds under `key`, or 0.
 const offsetOf =
   (key: "start" | "end") =>
-  (comment: Readonly<Record<string, unknown>>): number => {
+  (comment: R.ReadonlyRecord<string, unknown>): number => {
     const value = comment[key]
     return P.isNumber(value) ? value : 0
   }
@@ -247,30 +297,75 @@ const offsetOf =
 /** A string literal of `text`, as an import or a test names it. */
 const quoted = (text: string): string => `"${pipe(text, Str.replace(/[\\"]/g, "\\$&"), Str.replace(/\n/g, "\\n"))}"`
 
-// The edit that makes one `// => expected` comment an assertion of the statement it trails, or why it cannot.
-const assertionEdit = (input: {
+/** A `// => expected` comment in a fence's code, with the fence's statements. */
+interface Trailing {
   readonly code: string
   readonly statements: ReadonlyArray<Visited>
   readonly comment: { readonly start: number; readonly end: number }
-  readonly expected: string
-  readonly helper: string
-  readonly place: string
-}): Result.Result<Edit, string> => {
-  const { code, statements, comment, expected, helper, place } = input
-  const call = (actual: string) => `${helper}({ place: ${quoted(place)}, actual: ${actual}, expected: ${expected} });`
-  const trailed = A.filter(
-    statements,
-    ({ node }) => node.end <= comment.start && /^[ \t]*(?:\r?\n[ \t]*)?$/.test(Str.slice(node.end, comment.start)(code))
-  )
-  const target = A.head(
+}
+
+// The statement a comment trails, on its line or alone on the next: the latest to end, the deepest of those.
+const trailedStatement = ({ code, comment, statements }: Trailing): O.Option<Visited> =>
+  A.head(
     A.sort(
-      trailed,
+      A.filter(
+        statements,
+        ({ node }) =>
+          node.end <= comment.start && /^[ \t]*(?:\r?\n[ \t]*)?$/.test(Str.slice(node.end, comment.start)(code))
+      ),
       Order.combine(
         Order.flip(Order.mapInput(Order.Number, (visited: Visited) => visited.node.end)),
         Order.flip(Order.mapInput(Order.Number, (visited: Visited) => visited.depth))
       )
     )
   )
+
+// Whether a statement is a `const` declaration that is not `declare`d.
+const isPlainConst = (node: Node): boolean =>
+  node.type === "VariableDeclaration" && node["kind"] === "const" && node["declare"] !== true
+
+// The one name a statement binds to a value: a plain `const`, not exported, of one initialized identifier.
+const boundName = ({ node, parent }: Visited): O.Option<string> => {
+  if (!isPlainConst(node) || O.exists(parent, (held) => held.type === "ExportNamedDeclaration")) return O.none()
+  const declarations = node["declarations"]
+  const only = A.isArray(declarations) && declarations.length === 1 ? A.filter(declarations, isNode) : []
+  const name = O.flatMap(A.head(only), (declaration) =>
+    O.filter(child(declaration, "id"), (id) => id.type === syntaxNodeTypes.Identifier && P.isString(id["name"]))
+  )
+  const initialized = A.some(only, (declaration) => O.isSome(child(declaration, "init")))
+  return initialized ? O.map(name, (id) => String(id["name"])) : O.none()
+}
+
+// The assertion put after a bound name, on its own line at the statement's indentation.
+const afterBinding = ({
+  call,
+  code,
+  comment,
+  name,
+  node
+}: Pick<Trailing, "code" | "comment"> & {
+  readonly node: Node
+  readonly name: string
+  readonly call: (actual: string) => string
+}): Edit => {
+  const lineStart = Str.lastIndexOf("\n")(Str.slice(0, node.start)(code))
+  const indentation = Str.slice(
+    lineStart.pipe(
+      O.map(Num.increment),
+      O.getOrElse(() => 0)
+    ),
+    node.start
+  )(code)
+  return { start: node.end, end: comment.end, text: `\n${indentation}${call(name)}` }
+}
+
+// The edit that makes one `// => expected` comment an assertion of the statement it trails, or why it cannot.
+const assertionEdit = (
+  input: Trailing & { readonly expected: string; readonly helper: string; readonly place: string }
+): Result.Result<Edit, string> => {
+  const { code, comment, expected, helper, place } = input
+  const call = (actual: string) => `${helper}({ place: ${quoted(place)}, actual: ${actual}, expected: ${expected} });`
+  const target = trailedStatement(input)
   if (O.isNone(target))
     return Result.fail("a // => line must trail a complete statement, on its line or alone on the next")
   const { node, parent } = target.value
@@ -288,38 +383,13 @@ const assertionEdit = (input: {
         })
     })
   }
-  const exported = O.exists(parent, (held) => held.type === "ExportNamedDeclaration")
-  const declarations = node["declarations"]
-  const only = A.isArray(declarations) && declarations.length === 1 ? A.filter(declarations, isNode) : []
-  const name = O.flatMap(A.head(only), (declaration) =>
-    O.filter(child(declaration, "id"), (id) => id.type === syntaxNodeTypes.Identifier && P.isString(id["name"]))
-  )
-  const initialized = A.some(only, (declaration) => O.isSome(child(declaration, "init")))
-  if (
-    node.type === "VariableDeclaration" &&
-    !exported &&
-    node["kind"] === "const" &&
-    node["declare"] !== true &&
-    initialized &&
-    O.isSome(name)
-  ) {
-    const lineStart = Str.lastIndexOf("\n")(Str.slice(0, node.start)(code))
-    const indentation = Str.slice(
-      O.getOrElse(
-        O.map(lineStart, (at) => at + 1),
-        () => 0
+  return O.match(boundName(target.value), {
+    onNone: () =>
+      Result.fail(
+        "a // => line trails an expression statement, or a const that binds one name to a value, and nothing else"
       ),
-      node.start
-    )(code)
-    return Result.succeed({
-      start: node.end,
-      end: comment.end,
-      text: `\n${indentation}${call(String(name.value["name"]))}`
-    })
-  }
-  return Result.fail(
-    "a // => line trails an expression statement, or a const that binds one name to a value, and nothing else"
-  )
+    onSome: (name) => Result.succeed(afterBinding({ code, comment, node, name, call }))
+  })
 }
 
 /** The name the assertion helper is imported under in a module of a fence: one the fence does not use. */
@@ -332,9 +402,9 @@ const helperName = (code: string): string => {
 const specifierEdit =
   (rebase: (specifier: string) => string) =>
   (node: Node): ReadonlyArray<Edit> =>
-    O.match(
-      O.filter(child(node, "source"), (source) => P.isString(source["value"])),
-      {
+    child(node, "source").pipe(
+      O.filter((source) => P.isString(source["value"])),
+      O.match({
         onNone: () => [],
         onSome: (source) => {
           const written = String(source["value"])
@@ -342,7 +412,7 @@ const specifierEdit =
             ? [{ start: source.start, end: source.end, text: quoted(rebase(written)) }]
             : []
         }
-      }
+      })
     )
 
 /**
@@ -430,7 +500,7 @@ export const fenceModule = (input: {
 /**
  * The name of a fence's test: its example's title, and the line of the source its code starts on.
  *
- * @category converting
+ * @category formatting
  */
 export const testName = (fence: DocFence): string =>
   O.match(fence.title, {
@@ -443,7 +513,7 @@ export const testName = (fence: DocFence): string =>
  * assertions run as the test runs, and failing when one of the fence's `// =>` lines never ran (one in a function
  * never called, or under a guard that is false), so an assertion cannot pass by not running.
  *
- * @category converting
+ * @category formatting
  */
 export const collectorOf = (input: {
   readonly source: string

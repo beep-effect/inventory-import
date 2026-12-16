@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e534fd5f983c7c3853a4bf4c489dd3129c67a21041cb2a8b7d1250b9b4def7e",
+  "review_key": "similar-code:review:v1:bea7aca28221b7bbc482047c56a7d30bd814ef6257bed0a9d78332b35f3f65ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CalendarWeeks and CalendarWeekday are two parts of calendar.tsx: CalendarWeeks renders <CalendarWeeksPart> with \"[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full [&>tr>td]:flex-1 [&>tr>td]:p-0\"; CalendarWeekday renders <CalendarWeekdayPart> with \"flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

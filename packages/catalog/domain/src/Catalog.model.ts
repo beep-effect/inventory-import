@@ -1,7 +1,9 @@
 /**
- * The catalog's model, as far as it is built: the review of one import, with an act on a group of rows decided as one
- * unit. The import's lifecycle, one instance per decided row, one per act on a group, the four decisions that record
- * an act on the import and on a row or a group, and the rules that hold across them; and one instance per item, which
+ * The catalog's model, as far as it is built: an upload on its way, and the review of the import it becomes, with an
+ * act on a group of rows decided as one unit. One instance per upload, which a deadline ends when nobody finishes or
+ * cancels it, and the decision that makes an upload an import in one write. The import's lifecycle, one instance per
+ * decided row, one per act on a group, the four decisions that record an act on the import and on a row or a group,
+ * and the rules that hold across them; and one instance per item, which
  * no command of the review reaches yet (a saga sends its commands, at its own item), with `ItemRows`, which writes each
  * item's events into a store. Nothing is hosted and nothing is stored: the screens and the server run on D1 as before,
  * and this model runs in memory under its stories and under Verify, `ItemRows` on its in-memory twin. The one thing
@@ -17,6 +19,7 @@
  * @packageDocumentation
  */
 
+import type * as Context from "effect/Context"
 import * as Layer from "effect/Layer"
 import type { WorkflowEngine } from "effect/workflow/WorkflowEngine"
 
@@ -25,6 +28,7 @@ import type * as Model from "@alchemy.run/domain/Model"
 
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import type { CallAllowance } from "./Answer/CallAllowance.external.ts"
 import {
   AColumnCanBeMatched,
   AGroupBelongsToItsImportsOrganization,
@@ -37,16 +41,23 @@ import {
   ARowsChangeIsOneItsImportGave,
   ARowsDecisionCanBeUndone,
   ASuggestionCanBeRecorded,
+  ASuggestionPassCanEnd,
   AnImportCanBeConfirmed,
   AnImportCanBeRemoved,
   AnImportCanBeReopened,
   AnImportCanBeStaged,
   AnImportCanBeTakenBack,
+  AnImportIsOfItsUploadsOrganization,
   AnImportsItemsCanBeWritten,
   AnItemCanBeCreated,
+  AnItemCanBeEdited,
   AnItemCanBeRemoved,
   AnItemCanBeReplaced,
   AnItemCanBeRestored,
+  AnUploadCanBeBegun,
+  AnUploadCanBeDiscarded,
+  AnUploadCanExpire,
+  EveryUploadEnds,
   NoGroupActIsLaterThanTheImportsLast,
   NoGroupInForceIsLaterThanTheLastInForce,
   NoRowAndGroupHoldTheSameChange,
@@ -68,14 +79,23 @@ import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
 import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import { Import } from "./Import/Import.aggregate.ts"
+import { ImportChanges, ImportChangesLive } from "./Import/ImportChanges.query.ts"
+import { ImportHistory, ImportHistoryLive } from "./Import/ImportHistory.stream.ts"
+import { ImportHistoryWriter, ImportHistoryWriterLive } from "./Import/ImportHistoryWriter.projection.ts"
+import type { ImportListStore } from "./Import/ImportListStore.port.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
+import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
 import { TakeBackPreview, TakeBackPreviewLive } from "./Import/TakeBackPreview.query.ts"
 import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
 import type { HeldItems } from "./Item/HeldItems.port.ts"
 import { Item } from "./Item/Item.aggregate.ts"
+import { ItemFacets, ItemFacetsLive } from "./Item/ItemFacets.query.ts"
+import type { ItemPages } from "./Item/ItemPages.port.ts"
 import type { ItemRowStore } from "./Item/ItemRowStore.port.ts"
 import { ItemRows, ItemRowsLive } from "./Item/ItemRows.projection.ts"
+import { ItemsBySku, ItemsBySkuLive } from "./Item/ItemsBySku.query.ts"
+import { ItemsPage, ItemsPageLive } from "./Item/ItemsPage.query.ts"
 import { TakeBackItems, TakeBackItemsLive } from "./Item/TakeBackItems.saga.ts"
 import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "./Item/TakeBackItemsOnTakenBack.policy.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "./Item/WriteOnConfirm.policy.ts"
@@ -84,6 +104,16 @@ import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
 import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
+import { Staging } from "./Staging/Staging.decision.ts"
+import { SuggestOnAsk, SuggestOnAskLive } from "./Suggestion/SuggestOnAsk.policy.ts"
+import type { Suggester } from "./Suggestion/Suggester.external.ts"
+import type { SuggesterStatus } from "./Suggestion/SuggesterStatus.external.ts"
+import { SuggestionDeadline, SuggestionDeadlineLive } from "./Suggestion/SuggestionDeadline.policy.ts"
+import { SuggestionPass, SuggestionPassLive } from "./Suggestion/SuggestionPass.saga.ts"
+import type { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
+import { Upload } from "./Upload/Upload.aggregate.ts"
+import { UploadDeadline, UploadDeadlineLive } from "./Upload/UploadDeadline.policy.ts"
+import { UploadPieces, UploadPiecesLive } from "./Upload/UploadPieces.projection.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -91,25 +121,39 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Today the model is the review of an import: three aggregates (`Import`, `Row`, `Group`) and the four decisions that
- * record an act on the import and on a row or a group. `Item` is beside them: each item decides its own create,
- * replace, restore and removal, and no rule of the model ties an item to an import yet. Its two relations are proved.
- * Its invariants are searched over short sequences and never proved, and each `sometimes` rule says only that one
- * sequence records that command's event.
+ * Today the model is an upload and the review of the import it becomes: four aggregates (`Upload`, `Import`, `Row`,
+ * `Group`), the decision that finishes an upload and stages its import together (`Staging`), and the four decisions
+ * that record an act on the import and on a row or a group. `Item` is beside them: each item decides its own create,
+ * replace, restore, removal and edit, and no rule of the model ties an item to an import yet. Its three relations are
+ * proved. Its invariants are searched over short sequences and never proved, `EveryUploadEnds` is searched where
+ * every sequence ends up and never proved, and each `sometimes` rule says only that one sequence records that
+ * command's event.
  *
  * @category models
  */
 export class Catalog extends Domain.Model(
   "Catalog",
   {
-    aggregates: [Import, Row, Group, Item],
-    decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
+    aggregates: [Import, Row, Group, Item, Upload],
+    decisions: [Staging, Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
-    streams: [ImportActs],
-    projections: [ItemRows, DraftRows, ImportBatches],
-    sagas: [CreateItems, TakeBackItems],
-    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack],
-    queries: [ImportReview, MySteps, MyStepUnder, ImportResultCounts, ImportOutcomes, TakeBackPreview],
+    streams: [ImportActs, ImportHistory],
+    projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
+    sagas: [CreateItems, TakeBackItems, SuggestionPass],
+    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, SuggestOnAsk, SuggestionDeadline, UploadDeadline],
+    queries: [
+      ImportReview,
+      MySteps,
+      MyStepUnder,
+      ImportResultCounts,
+      ImportOutcomes,
+      TakeBackPreview,
+      ItemsPage,
+      ItemFacets,
+      ItemsBySku,
+      PastImports,
+      ImportChanges
+    ],
     relations: {
       ARowBelongsToItsImportsOrganization: Domain.Relation({
         over: { life: Import, row: Row },
@@ -118,6 +162,10 @@ export class Catalog extends Domain.Model(
       AGroupBelongsToItsImportsOrganization: Domain.Relation({
         over: { life: Import, group: Group },
         holds: AGroupBelongsToItsImportsOrganization
+      }),
+      AnImportIsOfItsUploadsOrganization: Domain.Relation({
+        over: { upload: Upload, life: Import },
+        holds: AnImportIsOfItsUploadsOrganization
       })
     },
     invariants: {
@@ -131,10 +179,17 @@ export class Catalog extends Domain.Model(
       NoGroupInForceIsLaterThanTheLastInForce,
       NoGroupActIsLaterThanTheImportsLast
     },
+    eventually: {
+      EveryUploadEnds
+    },
     sometimes: {
+      AnUploadCanBeBegun,
+      AnUploadCanBeDiscarded,
+      AnUploadCanExpire,
       AnImportCanBeStaged,
       AColumnCanBeMatched,
       ASuggestionCanBeRecorded,
+      ASuggestionPassCanEnd,
       AnImportCanBeConfirmed,
       AnImportsItemsCanBeWritten,
       AnImportCanBeTakenBack,
@@ -147,7 +202,8 @@ export class Catalog extends Domain.Model(
       AnItemCanBeCreated,
       AnItemCanBeReplaced,
       AnItemCanBeRestored,
-      AnItemCanBeRemoved
+      AnItemCanBeRemoved,
+      AnItemCanBeEdited
     }
   },
   $I.named("Catalog", {
@@ -161,7 +217,12 @@ export class Catalog extends Domain.Model(
  * confirm plans (`ConfirmPlanStore`), what an import's confirms wrote that a take-back reaches (`HeldItems`), and
  * what each confirm and take-back did, which `ImportBatches` writes (`ImportBatchStore`) and the Result step's two
  * queries read (`ImportResultStore`), and what a take-back would do now, which `TakeBackPreview` reads
- * (`TakeBackPreviewStore`). A host gives these; the model gives the rest (its aggregates, views and streams) itself.
+ * (`TakeBackPreviewStore`), and the Items page's reads of the rows `ItemRows` writes, which `ItemsPage`, `ItemFacets`
+ * and `ItemsBySku` ask (`ItemPages`), the lists of confirmed imports and of the values imports wrote, which
+ * `PastImports` and `ImportChanges` read (`ImportListStore`), and what a suggestion pass calls: where suggestions are
+ * kept (`SuggestionStore`), the model that suggests (`Suggester`), whether it can be asked (`SuggesterStatus`) and
+ * the day's allowance of calls (`CallAllowance`), the last three declared as external systems. A host gives these;
+ * the model gives the rest (its aggregates, views and streams) itself.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category services
@@ -175,6 +236,12 @@ export type CatalogModelPorts =
   | ImportBatchStore
   | ImportResultStore
   | TakeBackPreviewStore
+  | ItemPages
+  | ImportListStore
+  | SuggestionStore
+  | Context.Service.Identifier<typeof Suggester>
+  | Context.Service.Identifier<typeof SuggesterStatus>
+  | Context.Service.Identifier<typeof CallAllowance>
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -197,7 +264,7 @@ export type CatalogHosted =
   typeof Catalog extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
 
 /**
- * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
+ * What the model's blocks need to be hosted, merged: the validators of `ImportStatus`, `ImportActs` and `ImportHistory`, the handlers
  * of its projections and queries, the confirm's policy and writer, and the take-back's policy and walk. A host gives
  * the plan store, the held items and the batch and result stores beside the draft and item stores, plus its workflow
  * engine. Its type is
@@ -210,17 +277,29 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
   Layer.mergeAll(
     ImportStatusLive,
     ImportActsLive,
+    ImportHistoryLive,
     ItemRowsLive,
     DraftRowsLive,
     ImportBatchesLive,
+    ImportHistoryWriterLive,
     ImportReviewLive,
     MyStepsLive,
     MyStepUnderLive,
     ImportResultCountsLive,
     ImportOutcomesLive,
     TakeBackPreviewLive,
+    ItemsPageLive,
+    ItemFacetsLive,
+    ItemsBySkuLive,
+    PastImportsLive,
+    ImportChangesLive,
     CreateItemsLive,
     WriteOnConfirmLive,
     TakeBackItemsLive,
-    TakeBackItemsOnTakenBackLive
+    TakeBackItemsOnTakenBackLive,
+    SuggestionPassLive,
+    SuggestOnAskLive,
+    SuggestionDeadlineLive,
+    UploadDeadlineLive,
+    UploadPiecesLive
   )

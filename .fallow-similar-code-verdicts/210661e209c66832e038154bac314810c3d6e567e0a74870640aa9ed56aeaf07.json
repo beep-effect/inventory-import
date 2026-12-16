@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:210661e209c66832e038154bac314810c3d6e567e0a74870640aa9ed56aeaf07",
+  "review_key": "similar-code:review:v1:0c662068b3a934fe0c1983663f3f94408d1ccbaff20b8697dcb6099daadd541e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectReferenceLists keeps each whole-line list and also harvests in-sentence lists from lines that are not whole lists, while parseReferenceLists keeps only whole-line lists; the harvest step is the difference."
+}

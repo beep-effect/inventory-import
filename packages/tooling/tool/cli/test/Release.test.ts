@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
@@ -15,13 +16,13 @@ import { render } from "../src/Report.schema.ts"
 import type { ReleaseCheckShape, ReleaseKind } from "../src/commands/Release/Release.task.ts"
 import {
   ReleaseCheck,
+  ReleaseFinding,
+  TagFinding,
   comparedOf,
   deployable,
   next,
   notesOf,
   release,
-  releaseSentence,
-  tagSentence,
   verifyHead,
   verifyTag,
   versionOf
@@ -125,9 +126,7 @@ const started = Effect.gen(function* () {
   yield* git("push", "-q", "origin", "main")
 })
 
-const files = {
-  "apps/inventory/package.json": appFile("0.6.1")
-}
+const files = R.singleton("apps/inventory/package.json", appFile("0.6.1"))
 
 /** What `releasing` reads after a release: what it printed, the branch it is on, the tags and the branches. */
 interface Released {
@@ -149,7 +148,7 @@ const releasing: {
   ): Effect.fn.Return<Released, RepoError, Repo | R> {
     const context = yield* Layer.build(check).pipe(Effect.scoped)
     const found = yield* release(kind).pipe(Effect.provideContext(context))
-    const lines = printed(render(releaseSentence)(found))
+    const lines = printed(render(ReleaseFinding.releaseSentence)(found))
     const branch = yield* git("rev-parse", "--abbrev-ref", "HEAD")
     const tags = yield* git("tag", "--list")
     const branches = yield* git("branch", "--format=%(refname:short)")
@@ -201,7 +200,7 @@ describe("release", () => {
               [
                 "out: release OK  v0.7.0 is tagged on release/0.7, a new branch from main. Nothing was pushed.",
                 "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
-                "  git push --atomic origin release/0.7 v0.7.0"
+                "  BEEP_KEPT_PUSH=1 git push --atomic origin release/0.7 v0.7.0"
               ],
               "\n"
             )
@@ -225,6 +224,41 @@ describe("release", () => {
           expect(seen4).toBe("")
         })
       )
+  )
+
+  it.effect("uses the reviewed summary for this version in both the tag and the changelog", () =>
+    inTree(
+      {
+        ...files,
+        "releases/v0.7.0.txt": "feat: import three ingredients\n\nchore: carry forward prior records\n",
+        "releases/v0.8.0.txt": "feat: later work\n"
+      },
+      Effect.gen(function* () {
+        yield* started
+        yield* on("2026-11-29T12:00:00Z")
+        const result = yield* releasing("minor", green)
+        expect(result.tags).toEqual(["v0.7.0"])
+        const repo = yield* Repo
+        const notes = yield* repo.text(repo.join(repo.root, "CHANGELOG.md"))
+        const tag = yield* git("for-each-ref", "--format=%(contents)", "refs/tags/v0.7.0")
+        const summary = "Added\n\n- import three ingredients\n\nUpkeep\n\n- carry forward prior records"
+        expect(notes).toBe(`# Releases\n\n## v0.7.0 — 2026-11-29\n\n${summary}\n`)
+        // Git strips the Markdown heading as a comment from the annotated tag.
+        expect(tag).toBe(`v0.7.0\n\n${summary}`)
+      })
+    )
+  )
+
+  it.effect("refuses an empty reviewed summary before creating a release branch or tag", () =>
+    inTree(
+      R.set(files, "releases/v0.7.0.txt", ""),
+      Effect.gen(function* () {
+        yield* started
+        const result = yield* releasing("minor", green)
+        expect(result.lines).toEqual([expect.stringContaining("releases/v0.7.0.txt is empty")])
+        expect([result.branch, result.tags]).toEqual(["main", []])
+      })
+    )
   )
 
   it.effect("refuses a tree with changes, and makes nothing", () =>
@@ -261,10 +295,11 @@ describe("release", () => {
 
   it.effect("the real check is `bun run check:full` from the root, and what it exits with stops the release", () =>
     inTree(
-      {
-        ...files,
-        "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: { "check:full": "exit 3" } })
-      },
+      R.set(
+        files,
+        "package.json",
+        json({ name: "root", workspaces: ["packages/*"], scripts: { "check:full": "exit 3" } })
+      ),
       Effect.gen(function* () {
         yield* started
         const result = yield* releasing("minor", ReleaseCheck.layer)
@@ -530,7 +565,7 @@ describe("release", () => {
                 "  Picked with changes: each differs from the commit on main its message names. Nothing compares the two, so read each commit before approving the deploy:",
                 "    fix: the count is right (<hash> here, <hash> on main)",
                 "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
-                "  git push --atomic origin release/0.7 v0.7.1"
+                "  BEEP_KEPT_PUSH=1 git push --atomic origin release/0.7 v0.7.1"
               ],
               "\n"
             )
@@ -695,9 +730,11 @@ describe("release", () => {
           yield* git("tag", "-a", "v0.7.1", "-m", "v0.7.1")
           yield* published
           const found = yield* verifyTag("v0.7.1")
-          expect(A.map(printed(render(tagSentence)(found)), Str.replace(/[0-9a-f]{7} /, "<hash> "))).toEqual([
-            "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> (no message)"
-          ])
+          expect(A.map(printed(render(TagFinding.tagSentence)(found)), Str.replace(/[0-9a-f]{7} /, "<hash> "))).toEqual(
+            [
+              "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> (no message)"
+            ]
+          )
         })
       )
   )
@@ -758,10 +795,11 @@ describe("release", () => {
 
   it.effect("the release commit moves the lockfile's copy of the app's version, and nothing else in it", () =>
     inTree(
-      {
-        ...files,
-        "bun.lock": `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
-      },
+      R.set(
+        files,
+        "bun.lock",
+        `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
+      ),
       Effect.gen(function* () {
         yield* started
         yield* releasing("minor", green)
@@ -823,7 +861,8 @@ describe("release's rules", () => {
 })
 
 describe("release verify, the production deploy's guard", () => {
-  const verified = (tag: string) => Effect.map(verifyTag(tag), (found) => printed(render(tagSentence)(found)))
+  const verified = (tag: string) =>
+    Effect.map(verifyTag(tag), (found) => printed(render(TagFinding.tagSentence)(found)))
 
   /** v0.7.0 cut and pushed, and the checkout on release/0.7. */
   const released = Effect.gen(function* () {
@@ -1009,10 +1048,11 @@ describe("release verify, the production deploy's guard", () => {
       /** release/0.7 cut by hand from main, with what `change` does in its one release commit, tagged v0.7.0. */
       const cutByHand = <E>(change: Effect.Effect<void, E, Repo>) =>
         inTree(
-          {
-            ...files,
-            "bun.lock": `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
-          },
+          R.set(
+            files,
+            "bun.lock",
+            `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
+          ),
           Effect.gen(function* () {
             yield* started
             yield* git("switch", "-q", "-c", "release/0.7")
@@ -1043,20 +1083,17 @@ describe("release verify, the production deploy's guard", () => {
           yield* repo.write(repo.join(repo.root, file), text)
         })
       )
-      const asReleaseWrites = yield* cutByHand(
-        Effect.andThen(wrote("apps/inventory/package.json", appFile("0.7.0")), wrote("bun.lock", lockAt("0.7.0", "1")))
+      const asReleaseWrites = yield* wrote("apps/inventory/package.json", appFile("0.7.0")).pipe(
+        Effect.andThen(wrote("bun.lock", lockAt("0.7.0", "1"))),
+        cutByHand
       )
-      const script = yield* cutByHand(
-        Effect.andThen(
-          wrote(
-            "apps/inventory/package.json",
-            json({ name: "@inventory/app", version: "0.7.0", private: true, scripts: { postinstall: "anything" } })
-          ),
-          wrote("bun.lock", lockAt("0.7.0", "1"))
-        )
-      )
-      const resolution = yield* cutByHand(
-        Effect.andThen(wrote("apps/inventory/package.json", appFile("0.7.0")), wrote("bun.lock", lockAt("0.7.0", "2")))
+      const script = yield* wrote(
+        "apps/inventory/package.json",
+        json({ name: "@inventory/app", version: "0.7.0", private: true, scripts: { postinstall: "anything" } })
+      ).pipe(Effect.andThen(wrote("bun.lock", lockAt("0.7.0", "1"))), cutByHand)
+      const resolution = yield* wrote("apps/inventory/package.json", appFile("0.7.0")).pipe(
+        Effect.andThen(wrote("bun.lock", lockAt("0.7.0", "2"))),
+        cutByHand
       )
       const renamed = yield* cutByHand(
         Effect.gen(function* () {
@@ -1212,7 +1249,7 @@ describe("release verify-head, what the deploy runs after CI passed on a release
     ): Effect.Effect<{ readonly said: ReadonlyArray<string>; readonly tag: string }, RepoError, Repo>
   } = dual(2, (branch: string, commit: string) =>
     Effect.map(verifyHead({ branch, commit }), (found) => ({
-      said: A.map(printed(render(tagSentence)(found)), Str.replace(/\b[0-9a-f]{7}\b/g, "<hash>")),
+      said: A.map(printed(render(TagFinding.tagSentence)(found)), Str.replace(/\b[0-9a-f]{7}\b/g, "<hash>")),
       tag: O.getOrElse(deployable(found), () => "none")
     }))
   )

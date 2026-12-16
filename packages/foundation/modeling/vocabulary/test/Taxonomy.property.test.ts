@@ -8,7 +8,6 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { Relation, RelationKind, Taxonomy, Term, TermKind } from "@beep/vocabulary/Taxonomy"
@@ -39,7 +38,7 @@ const accepts = ({
   readonly kinds: ReadonlyArray<RelationKind>
 }) =>
   O.isSome(
-    S.decodeUnknownOption(Term)({
+    Term.decodeUnknownOption({
       ...termFields,
       id,
       kind,

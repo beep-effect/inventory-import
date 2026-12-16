@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6fef178c954f89329799aed6604fe211a538a5067721cede03549cdae455b39",
+  "review_key": "similar-code:review:v1:3534acaef656f960227443d2687fd39791b8040a4ec4069c52bfef4cea0aebac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiHoldsCode importsOf turns one import statement into tagged Imported cases with source and type-only flag, while literalCaseCode importedAs filters statements by module and returns local names only."
+}

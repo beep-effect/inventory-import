@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4efc2cab56b37a16e49921111ac13c7b6a5d32cd3de191bfd2f55711be472481",
+  "review_key": "similar-code:review:v1:118af92c38cc39618b71c7fe66873863fbbe8cc13b741164c413c0246c0345e6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "chainMethods in DocFacets.rules lists the method names of a TypeScript call chain; valuesGiven in internalsCode lists the root identifiers of every value passed into an oxc expression. Only the recursive-descent shape is shared."
+}

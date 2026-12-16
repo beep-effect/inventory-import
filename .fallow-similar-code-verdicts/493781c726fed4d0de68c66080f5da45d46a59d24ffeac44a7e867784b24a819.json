@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:493781c726fed4d0de68c66080f5da45d46a59d24ffeac44a7e867784b24a819",
+  "review_key": "similar-code:review:v1:4a62522de76a1b34b224b31efda81babee781fab2762a906b1967026c81490d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Bar in TableSkeleton.component.tsx and Bar in vendored data-table-frame-skeleton.tsx draw the same three-width grey bar; the vendored Bar is module-private in src/components, which is never edited, so the first-party skeleton cannot import it."
+}

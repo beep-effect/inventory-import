@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87195e681d48f3abc8902a52d17eb070af84d1cef84955a49f5252083ccdb91d",
+  "review_key": "similar-code:review:v1:1393ade0375aa1d5d779f48803e23793173a18b5b8229705e6b70152fa8af92c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DerivedFrame renders the scrolling table/card viewport; DerivedTable owns the toolbar, state, and frame composition."
+}

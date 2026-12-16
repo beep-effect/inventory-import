@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c9e5473dba40de6e5fc39cdc6efc5dafd38b004e08843503251fe60d90c5ab8",
+  "review_key": "similar-code:review:v1:658dd40b0723f78b43a07746ad742909edce4c95523a39fd08890c8908ea946e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UntypedNote headed 'Could not type' and UntypedNoteLeftOut headed 'Not shown' both pass their own heading and line to Note."
+}

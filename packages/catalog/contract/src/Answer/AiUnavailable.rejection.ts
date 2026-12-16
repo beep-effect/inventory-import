@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -20,7 +21,13 @@ import { AiTrouble } from "./values/AiTrouble.value.ts"
  * empty credit is not "try again", since trying again will not help; the exact cause is in the server's log. The
  * server words every `AiUnavailable` with these, and so does the line that says the rules answered instead.
  *
- * @example modelSentences.busy // "The model is busy right now. Try again in a minute."
+ * **Example** (Explaining a temporary model outage)
+ *
+ * ```ts
+ * import { modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+ *
+ * modelSentences.Busy // => "The model is busy right now. Try again in a minute."
+ * ```
  */
 const englishTroubles = {
   NoKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
@@ -31,7 +38,11 @@ const englishTroubles = {
   Down: "The model is not answering right now. Try again later."
 } satisfies Catalog<typeof AiTrouble>
 
-/** The model troubles, rendered by the active reader. */
+/**
+ * The model troubles, rendered by the active reader.
+ *
+ * @category constants
+ */
 export const modelTroubles = {
   cases: AiTrouble,
   en: englishTroubles,
@@ -82,13 +93,23 @@ export const modelTroubles = {
   "es-MX": {}
 } satisfies Book<typeof AiTrouble>
 
-/** The same catalog words that the app supplies to its shared failure presenter. */
+/**
+ * The same catalog words that the app supplies to its shared failure presenter.
+ *
+ * @category constants
+ */
 export const modelSentences = R.map(englishTroubles, (_text, kind) => English.words.say(kind, modelTroubles))
 
 /**
+ * No model could answer. Features fall back to their non-AI path.
+ *
+ * **Details**
+ *
  * The model could not be used: no key, AI turned off, a provider that is down or busy, a timeout, or an answer that
- * did not fit. `reason` is `modelSentences[kind]`, a sentence for the person (`aiUnavailable` makes it); the
+ * did not fit. `reason` is what `modelTroubles` says for `kind`, a sentence for the person (`aiUnavailable` makes it); the
  * provider's own text goes to the log, never to the screen.
+ *
+ * @category errors
  */
 export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: unique symbol }>(
   $I.id("AiUnavailable")
@@ -106,9 +127,28 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
   get reason(): string {
     return English.words.say(this.kind, modelTroubles)
   }
+
+  /**
+   * Translate the model port's failure to the fields the contract exposes, through `aiUnavailable`, so a bad answer is
+   * retryable whatever the driver says: the driver marks it not retryable, so its retry policy (`isTransient`) does
+   * not ask again, but the person may ask again and the next answer may fit.
+   */
+  static readonly mapError = Effect.mapError(
+    (error: {
+      readonly _tag: "ModelUnavailable"
+      readonly trouble: AiTrouble
+      readonly retryable: boolean
+    }): AiUnavailable => aiUnavailable({ kind: error.trouble, retryable: error.retryable })
+  )
+
+  static readonly is = S.is(this)
 }
-/** `AiUnavailable` on the wire. */
 export declare namespace AiUnavailable {
+  /**
+   * `AiUnavailable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AiUnavailable"
     readonly kind: AiTrouble.Encoded
@@ -119,8 +159,20 @@ export declare namespace AiUnavailable {
 /**
  * The failure of a model call of this kind, worded by `modelSentences`.
  *
- * @example
- * aiUnavailable({ kind: "busy", retryable: true }).reason // "The model is busy right now. Try again in a minute."
+ * **Details**
+ *
+ * A bad answer is always retryable, whatever `retryable` is given: the next answer may fit, and its sentence says try
+ * again. Every adapter of a model port, live or scripted, makes its failure here, so they all say the same.
+ *
+ * **Example** (The failure of a model call of this kind, worded by modelSentences)
+ *
+ * ```ts
+ * import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+ *
+ * aiUnavailable({ kind: "Busy", retryable: true }).reason // => "The model is busy right now. Try again in a minute."
+ * ```
+ *
+ * @category constructors
  */
 export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>
-  AiUnavailable.make(input)
+  AiUnavailable.make({ kind: input.kind, retryable: AiTrouble.is.BadAnswer(input.kind) || input.retryable })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a9ac21d1e163036a5e6a84468554b7a2711479d6a756ae89b246706ed13d9a3a",
+  "review_key": "similar-code:review:v1:9ec33e67fd6826525f29561fa3ec016f6c3f66b80f8c484560d216e2511724e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellValueChange in the review region shows a cell's from and to in the reader's words with a hover card for the cut text; ProposedValue in the ui kit is the generic was and now chip with English words and a title. The review's own cell against the kit's general one."
+}

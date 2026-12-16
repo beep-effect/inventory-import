@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c0d1621423a040885cd8f4ed75a3ba53b5c2386457b9941bf24b6af6c47cbd69",
+  "review_key": "similar-code:review:v1:b36c94f797bfa473cc82c70134942e8cd3452c0222b45efd299fe6d44d96d161",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propsTypesFix touching asks whether a comment starts its line (only blanks before it on that line); idiomsCode followedByBlank asks whether a blank line or the end follows a place. Opposite sides of a comment, different tests."
+}

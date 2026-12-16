@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f92a778d52a229aa5bc3fa940328841a3fb833ecb8283917fa3f6bfa683f78f",
+  "review_key": "similar-code:review:v1:d9600669ee15f87d6b7e254783de55c8a5027f95b2eeb20d17c260df037923b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ResultStep takeBackAvailability turns the snapshot's async status into Checking or Unavailable and delegates; takeBackFromSnapshot decides Ready, Refresh or Writing from a loaded state."
+}

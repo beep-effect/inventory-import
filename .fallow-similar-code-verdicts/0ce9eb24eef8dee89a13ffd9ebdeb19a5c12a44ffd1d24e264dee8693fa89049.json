@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ce9eb24eef8dee89a13ffd9ebdeb19a5c12a44ffd1d24e264dee8693fa89049",
+  "review_key": "similar-code:review:v1:f49ab8ef5c685bcd0e7dced49dcb22067af47f42b8b67b709a75f425659e2860",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain configures a job without turbo width or times; laws configures forced law checks with timings and run reads."
+}

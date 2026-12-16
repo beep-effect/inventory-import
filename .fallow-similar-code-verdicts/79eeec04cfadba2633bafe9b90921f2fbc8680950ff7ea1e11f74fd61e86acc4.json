@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:79eeec04cfadba2633bafe9b90921f2fbc8680950ff7ea1e11f74fd61e86acc4",
+  "review_key": "similar-code:review:v1:44168f466edc56faf317e595c4ad673072dd5ddf2a3f586b5bea337f2400f1a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageContent (message.tsx) renders `message-content` as <div> with \"flex w-full min-w-0 flex-col\"; MessageScrollerContent (message-scroller.tsx) renders `message-scroller-content` as <MessageScrollerPrimitive.Content> with \"flex h-max min-h-full flex-col\". The same Content part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

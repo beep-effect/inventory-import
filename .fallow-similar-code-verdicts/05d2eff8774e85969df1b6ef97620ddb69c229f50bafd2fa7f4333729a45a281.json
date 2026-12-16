@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05d2eff8774e85969df1b6ef97620ddb69c229f50bafd2fa7f4333729a45a281",
+  "review_key": "similar-code:review:v1:bd08bf5282e07b2b5fc9437154e305bfe87ce9eb16a04a1bacb5ab70958239f4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

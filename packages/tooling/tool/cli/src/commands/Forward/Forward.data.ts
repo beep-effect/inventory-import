@@ -5,15 +5,17 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { Forwarded } from "./Forward.schema.ts"
 import { ForwardTarget } from "./Forward.schema.ts"
 
 /**
  * Each forwarded CLI's folder, entry and the line `beep --help` gives its group.
  *
- * @category data
+ * @category constants
  */
-export const forwardTargets: { readonly [Cli in Forwarded]: ForwardTarget } = {
+export const forwardTargets: R.ReadonlyRecord<Forwarded, ForwardTarget> = {
   agents: ForwardTarget.make({
     folder: "packages/tooling/tool/agent-record",
     entry: "src/bin.main.ts",
@@ -25,6 +27,11 @@ export const forwardTargets: { readonly [Cli in Forwarded]: ForwardTarget } = {
     entry: "cli/src/bin.main.ts",
     description:
       "The app's own CLI (apps/inventory/cli): its database, dev server, build, telemetry and journeys; every word after `app` is handed to it"
+  }),
+  map: ForwardTarget.make({
+    folder: "packages/tooling/tool/app-map",
+    entry: "src/bin.main.ts",
+    description: "Scrub captured app traffic using a target file"
   }),
   ontology: ForwardTarget.make({
     folder: "packages/ontology",

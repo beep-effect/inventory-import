@@ -17,7 +17,7 @@ import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { isCoveredBy } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./budget.ts"
+import { LawRead, Unread } from "./budget.ts"
 import { silencings } from "./directives.ts"
 import { codeFiles } from "./listed.ts"
 import type { StatementAt, StatementsRead } from "./tryCode.ts"
@@ -25,7 +25,15 @@ import type { StatementAt, StatementsRead } from "./tryCode.ts"
 /**
  * Whether `file`, from the root, is one of `leftOut`: a folder by its closing slash, a file by its whole path.
  *
- * @example isLeftOutBy([".agents/", "a/b.ts"])("a/b.ts") // true
+ * **Example** (Matching an excluded directory and an exact file)
+ *
+ * ```ts
+ * import { isLeftOutBy } from "./statementLaw.ts"
+ *
+ * isLeftOutBy([".agents/", "a/b.ts"])("a/b.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isLeftOutBy =
   (leftOut: ReadonlyArray<string>) =>
@@ -35,14 +43,26 @@ export const isLeftOutBy =
 /**
  * The paths not read, as a law's output names them each time.
  *
- * @example notReadOf([".agents/", "a/b.ts"]) // ".agents/ and a/b.ts are not read"
+ * **Example** (Naming several paths)
+ *
+ * ```ts
+ * import { notReadOf } from "./statementLaw.ts"
+ *
+ * notReadOf([".agents/", "a/b.ts"]) // => ".agents/ and a/b.ts are not read"
+ * ```
+ *
+ * @category formatting
  */
 export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
-  `${A.join(A.dropRight(leftOut, 1), ", ")} and ${A.join(A.takeRight(leftOut, 1), "")} are not read`
+  leftOut.length === 1
+    ? `${A.join(leftOut, "")} is not read`
+    : `${A.join(A.dropRight(leftOut, 1), ", ")} and ${A.join(A.takeRight(leftOut, 1), "")} are not read`
 
 /**
  * The fields of the findings every law of this shape has beside its own: nothing found, the refusal that heads the
  * lines, a listing git could not give, a comment that would turn the law off, and a file it did not read.
+ *
+ * @category constants
  */
 export const statementFindings = {
   Clean: {},
@@ -75,7 +95,11 @@ export const statementFindings = {
   }
 }
 
-/** One law of this shape: its span's name, what it leaves out, how it reads a file, and how it says each finding. */
+/**
+ * One law of this shape: its span's name, what it leaves out, how it reads a file, and how it says each finding.
+ *
+ * @category models
+ */
 export interface StatementLaw<Finding, Form> {
   readonly name: string
   /** What is not read, each from the root: a folder with its closing slash, a file by its whole path. */
@@ -119,7 +143,7 @@ const findingsIn: {
     const said = LawRead.$match(statements, {
       Read: ({ found }): ReadonlyArray<Finding> => A.flatMap(found, (statement) => law.found({ file, statement })),
       Stopped: ({ line, unread }): ReadonlyArray<Finding> =>
-        A.of(law.make.unread({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+        A.of(law.make.unread({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) }))
     })
     return A.appendAll(comments, said)
   }
@@ -130,7 +154,7 @@ const findingsIn: {
  * refusal and each finding, or that nothing was found. A list git could not give is not an empty list: nothing was
  * checked, and the law says so.
  *
- * @category rules
+ * @category programs
  */
 export const statementLawOf = <Finding, Form>(law: StatementLaw<Finding, Form>) =>
   Effect.fn(law.name)(function* (): Effect.fn.Return<ReadonlyArray<Finding>, RepoError, Repo> {

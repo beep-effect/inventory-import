@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:afbb5716683255b33ac9ca74e11626e7bca04fbae0649f944f79616883fcfd23",
+  "review_key": "similar-code:review:v1:4d6acd3773952b77f6249fbc394aa8165fdc01a71710f6fb2e2b82a32cbdd8fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rawNumberAt reads one exact XMP-beepQA key as a number; numberTag finds a tag under its bare name or any group prefix. Both read through the shared finiteNumberOf; the lookups differ."
+}

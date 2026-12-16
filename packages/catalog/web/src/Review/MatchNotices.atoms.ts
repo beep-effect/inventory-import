@@ -46,7 +46,7 @@ const matchNoticesOf = (input: {
   readonly review: {
     readonly columnsAt: ColumnsAt
     readonly decisions: ReadonlyArray<DecisionRow>
-    readonly namesByChange: Readonly<Record<string, string>>
+    readonly namesByChange: R.ReadonlyRecord<string, string>
     readonly takenBack: ReadonlyArray<TakenBack>
   }
   readonly dismissed: ReadonlyArray<string>
@@ -54,7 +54,7 @@ const matchNoticesOf = (input: {
   readonly words: WordsShape
 }): ReadonlyArray<{ readonly key: string; readonly text: string }> => {
   const { review, dismissed, canDecide, words } = input
-  const decisions = R.fromEntries(A.map(review.decisions, (decision) => [decision.row, decision] as const))
+  const decisions = R.fromIterableBy(review.decisions, (decision) => decision.row)
   const matches = HashMap.fromIterable(A.map(review.columnsAt, (entry) => [entry.matching, entry] as const))
   const groups = A.groupBy(
     review.takenBack,
@@ -72,11 +72,14 @@ const matchNoticesOf = (input: {
           O.exists(change, (at) => saved.holds > at && decidedAgain(saved.decision, part))
         )
     )
-    const ordered = inFileOrder(R.fromEntries(A.map(affected, ({ rowId }) => [rowId, true] as const)))
+    const ordered = inFileOrder(R.fromIterableWith(affected, ({ rowId }) => [rowId, true] as const))
     const rows = A.map(ordered, ([rowId]) => rowId)
     if (A.isReadonlyArrayEmpty(rows)) return []
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
-    const before = O.map(HashMap.get(matches, part.matching - 1), (entry) => entry.columns[part.field])
+    const before = matches.pipe(
+      HashMap.get(part.matching - 1),
+      O.map((entry) => entry.columns[part.field])
+    )
     const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
       FieldColumn.guards.Column(before)
         ? A.findFirst(fields, (field) => {
@@ -106,7 +109,11 @@ const matchNoticesOf = (input: {
   })
 }
 
-/** The notices for this member and import, including matches made before this screen opened. */
+/**
+ * The notices for this member and import, including matches made before this screen opened.
+ *
+ * @category constructors
+ */
 export const modelMatchNoticesOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const actor = get(member)
@@ -127,7 +134,11 @@ export const modelMatchNoticesOf = perKey((id: ImportId) =>
   })
 )
 
-/** Dismiss this notice for this member and import. Other members' notices remain in their own browser state. */
+/**
+ * Dismiss this notice for this member and import. Other members' notices remain in their own browser state.
+ *
+ * @category constructors
+ */
 export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
@@ -136,11 +147,12 @@ export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
         const dismissed = takeBackDismissalsOf(dismissalsKey({ actor: MemberRef.of(actor), id }))
         ctx.set(
           dismissed,
-          O.some(
-            O.match(ctx.get(dismissed), {
+          ctx.get(dismissed).pipe(
+            O.match({
               onNone: () => [notice],
               onSome: (keys) => A.dedupe([...keys, notice])
-            })
+            }),
+            O.some
           )
         )
       })

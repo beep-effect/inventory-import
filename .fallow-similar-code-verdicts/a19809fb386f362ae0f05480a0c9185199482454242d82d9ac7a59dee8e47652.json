@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a19809fb386f362ae0f05480a0c9185199482454242d82d9ac7a59dee8e47652",
+  "review_key": "similar-code:review:v1:5f20ee9208c8ee0ea52ff378d7770efd31a451ee8b2fa1c73799a9b902ab71ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "InputGroup (input-group.tsx) renders `input-group` as <div> with \"group/input-group relative flex w-full\"; InputGroupInput (input-group.tsx) renders `input-group-control` as <Input> with \"flex-1 rounded-none border-0 bg-transparent\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

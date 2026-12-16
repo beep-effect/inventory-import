@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63161a857cb9e233732adb5eac72fd353ccf0397b4d612b4925a6877f60ae8d2",
+  "review_key": "similar-code:review:v1:0995dcc1b00333ddeb59b067fb2f55f3a20b0723730d3b84505771509c64bfa4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode asComment keeps any comment with its type, while tryCode docComment keeps only `/**` block doc comments."
+}

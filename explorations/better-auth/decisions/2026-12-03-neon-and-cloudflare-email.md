@@ -11,6 +11,8 @@ options:
   - "Prove storage first"
 recommended: "Neon and Cloudflare Email"
 answer: "Neon and Cloudflare Email"
+superseded_by:
+  - "explorations/better-auth/decisions/2026-12-04-resend-for-hosted-inbox#sender for the dedicated inbox trial"
 ---
 
 # Neon and Cloudflare Email for the first provider proof

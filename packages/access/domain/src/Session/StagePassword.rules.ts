@@ -1,11 +1,11 @@
 /**
- * The password the test accounts take on a deployed stage. Benjamin's decision "infra, the test accounts' password":
- * the password written in the repository opens the test accounts only on a developer's own machine. A deployed test
- * or preview stage is given one of its own (the `TEST_ACCOUNT_PASSWORD` setting, minted by its stack), and there the
- * repository's password is refused for every account.
+ * Choose what to verify for a local test account. The repository's test password applies on a developer's local
+ * machine. A deployed test or preview stage uses its own `TEST_ACCOUNT_PASSWORD` and refuses the repository password.
  *
- * The seeded rows hold the hash of the repository's password, so the rule answers with what to hold against the
- * stored hash: the stage's password stands in for the repository's, and the repository's own stands for nothing.
+ * **Details**
+ *
+ * The seeded rows still hold the repository password's hash. When the stage password matches, verify the value
+ * corresponding to that existing hash without accepting the repository password from the caller.
  *
  * @packageDocumentation
  */
@@ -36,9 +36,18 @@ const sameText: {
  * What to hold against an account's stored hash for the password a person typed, or none when it is refused
  * without looking.
  *
- * @example passwordToVerify({ stage: O.none(), repository: "local-test-password", typed: "local-test-password" }) // O.some("local-test-password"): a developer's machine
- * @example passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "4f1c" }) // O.some("local-test-password"): the stage's password opens a test account
- * @example passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "local-test-password" }) // O.none(): refused on a deployed stage
+ * **Example** (Choosing the password to verify on a developer machine and a deployed stage)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { passwordToVerify } from "./StagePassword.rules.ts"
+ *
+ * passwordToVerify({ stage: O.none(), repository: "local-test-password", typed: "local-test-password" }) // => O.some("local-test-password")
+ * passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "4f1c" }) // => O.some("local-test-password")
+ * passwordToVerify({ stage: O.some("4f1c"), repository: "local-test-password", typed: "local-test-password" }) // => O.none()
+ * ```
+ *
+ * @category getters
  */
 export const passwordToVerify = (input: {
   /** The stage's own password for its test accounts; none on a developer's machine and in production. */

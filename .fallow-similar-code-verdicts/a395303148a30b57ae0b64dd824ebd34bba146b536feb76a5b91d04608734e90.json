@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a395303148a30b57ae0b64dd824ebd34bba146b536feb76a5b91d04608734e90",
+  "review_key": "similar-code:review:v1:e5890b53dcbd74f23228fac44f86df7389bee8b9df8750ee605f9d0ce387d2c5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixture plain encodes a reading result to a table or problem object; asRecorded also round-trips it through JSON as the recorded file holds it. One wraps the other."
+}

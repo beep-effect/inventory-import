@@ -18,8 +18,10 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -27,18 +29,20 @@ import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.v
 import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 import { ItemInsert, ItemsPiece } from "../src/internal/importRows.ts"
-import { jsonPieces, pieceBytes } from "../src/internal/pieces.ts"
+import { jsonPieces } from "../src/internal/pieces.ts"
 
+const pieceBytes = 1_000_000
 const runs = { arbitrary: { runs: 200 } }
 
 const anItem = Arbitrary.schema(ItemInsert)
 
 const readBoundRows = S.decodeEffect(S.fromJsonString(S.Array(S.Unknown)))
-const encodeItem = S.encodeEffect(ItemInsert)
 const assertPiece = Effect.fnUntraced(function* (items: ItemsPiece): Effect.fn.Return<void, S.SchemaError> {
   const text = yield* S.encodeEffect(ItemsPiece)(items)
   const rows = yield* readBoundRows(text)
-  const expected = yield* Effect.forEach(items, (item) => encodeItem(ItemInsert.make(item)), { concurrency: 1 })
+  const expected = yield* Effect.forEach(items, (item) => ItemInsert.encodeEffect(ItemInsert.make(item)), {
+    concurrency: 1
+  })
   expect(rows).toEqual(expected)
 })
 
@@ -67,7 +71,7 @@ class BoundaryText extends S.Opaque<BoundaryText, { readonly brand: unique symbo
   })
 ) {}
 
-const bytesPerChar: Readonly<Record<LongText["char"], number>> = { a: 1, é: 2, '"': 2, "€": 3 }
+const bytesPerChar: R.ReadonlyRecord<LongText["char"], number> = { a: 1, é: 2, '"': 2, "€": 3 }
 
 /**
  * A piece drawn to land on the edge: one to three values of up to 100,000 characters, then a last value of "a"s sized
@@ -145,31 +149,35 @@ const item = ItemInsert.make({
 const items = new TestSchema.Asserts(ItemInsert)
 // Two items are the same when their values are, field by field, as the codec's own equivalence says: a cost by its
 // value, never by the fields a decimal happens to keep inside it.
-const sameItem = S.toEquivalence(ItemInsert)
 
 describe("an item as a confirm writes it", () => {
   it.effect("is written with every field and the key of its SKU", () => items.encoding().succeedEffect(item, written))
 
   it.effect("writes inactive and discontinued stocking with their exact columns", () =>
     Effect.andThen(
-      items.encoding().succeedEffect(ItemInsert.make({ ...item, stocking: inactive }), { ...written, isActive: 0 }),
       items
         .encoding()
-        .succeedEffect(ItemInsert.make({ ...item, stocking: discontinued(DateTime.makeUnsafe("2025-02-26")) }), {
-          ...written,
-          isActive: 0,
-          discontinuedOn: "2025-02-26"
-        })
+        .succeedEffect(ItemInsert.make(Struct.assign(item, { stocking: inactive })), { ...written, isActive: 0 }),
+      items
+        .encoding()
+        .succeedEffect(
+          ItemInsert.make(Struct.assign(item, { stocking: discontinued(DateTime.makeUnsafe("2025-02-26")) })),
+          {
+            ...written,
+            isActive: 0,
+            discontinuedOn: "2025-02-26"
+          }
+        )
     )
   )
 
   it.effect(
     "reads back without its key, whatever key was written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(ItemInsert)(written)
-      assertTrue(sameItem(read, item), "the written item reads back as the item")
-      const readOtherKey = yield* S.decodeEffect(ItemInsert)({ ...written, skuKey: "aat 7076" })
-      assertTrue(sameItem(readOtherKey, item), "an item written with another key reads back as the item")
+      const read = yield* ItemInsert.decodeEffect(written)
+      assertTrue(ItemInsert.equivalence(read, item), "the written item reads back as the item")
+      const readOtherKey = yield* ItemInsert.decodeEffect({ ...written, skuKey: "aat 7076" })
+      assertTrue(ItemInsert.equivalence(readOtherKey, item), "an item written with another key reads back as the item")
       expect(A.map([read, readOtherKey], P.hasProperty("skuKey"))).toEqual([false, false])
     })
   )
@@ -184,7 +192,7 @@ describe("the items a confirm writes", () => {
     "an item is written with the key of its own SKU",
     [anItem],
     Effect.fnUntraced(function* ([item]): Effect.fn.Return<void, S.SchemaError> {
-      const row = yield* S.encodeEffect(ItemInsert)(item)
+      const row = yield* ItemInsert.encodeEffect(item)
       expect(row.skuKey).toBe(skuKey({ sku: row.sku }))
     }),
     runs
@@ -192,8 +200,8 @@ describe("the items a confirm writes", () => {
 
   it.effect("binds distinct items and quantities in the supplied order", () =>
     assertPiece([
-      ItemInsert.make({ ...item, sku: "ZZZ-0100", quantityOnHand: 19 }),
-      ItemInsert.make({ ...item, sku: "AAA-0100", quantityOnHand: 3 })
+      ItemInsert.make(Struct.assign(item, { sku: "ZZZ-0100", quantityOnHand: 19 })),
+      ItemInsert.make(Struct.assign(item, { sku: "AAA-0100", quantityOnHand: 3 }))
     ])
   )
 
@@ -227,14 +235,10 @@ describe("the items a confirm writes", () => {
       const pieces = yield* pipe(texts, jsonPieces({ of: S.String, most }))
       expect(A.flatten(pieces)).toEqual(texts)
       // The pieces as the values drawn, in order, so each is measured from the drawing alone.
-      const drawn = A.reduce(
-        pieces,
-        { at: 0, groups: A.empty<ReadonlyArray<Pick<LongText, "size" | "char">>>() },
-        (cut, group) => ({
-          at: cut.at + group.length,
-          groups: A.append(cut.groups, A.take(A.drop(longs, cut.at), group.length))
-        })
-      ).groups
+      const [, drawn] = A.mapAccum(pieces, 0, (at, group) => {
+        const next = at + group.length
+        return [next, A.take(A.drop(longs, at), group.length)]
+      })
       A.forEach(drawn, (group, index) => {
         if (group.length > 1) expect(pieceSize(group)).toBeLessThanOrEqual(pieceBytes)
         const next = O.flatMap(A.get(drawn, index + 1), A.head)

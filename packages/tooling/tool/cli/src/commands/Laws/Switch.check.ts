@@ -6,20 +6,21 @@
  */
 
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { scratchpadFolder } from "../../Repo.schema.ts"
-import type { Line } from "../../Report.schema.ts"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { isLeftOutBy, notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
-import type { Statement, StatementsRead } from "./internal/tryCode.ts"
-import { nodesIn, readStatements, scanWords } from "./internal/tryCode.ts"
+import type { StatementsRead } from "./internal/tryCode.ts"
+import { nodesIn, readStatements, wordsOf } from "./internal/tryCode.ts"
 
-const leftOut = [".agents/", `${scratchpadFolder}/`]
+const leftOut = [".agents/"]
 const notRead = notReadOf(leftOut)
 
 /**
@@ -40,26 +41,20 @@ export const readSwitches = (input: { readonly file: string; readonly source: st
     find: {
       inTree: (program) =>
         nodesIn({ program, pick: (node) => (node.type === "SwitchStatement" ? O.some(true) : O.none()) }),
-      inScan: (code) => {
-        const found: Array<Statement<true>> = []
-        scanWords({
-          code,
-          visit: ({ at, after, before, word }) => {
-            if (
-              word === "switch" &&
-              before !== "." &&
-              O.isSome(
-                Str.match(/^\s*(?:(?:\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\r\n\u2028\u2029]*)\s*)*\(/)(
-                  Str.slice(after)(code)
-                )
+      inScan: (code) =>
+        A.fromIterable(
+          Iterable.flatMap(wordsOf(code), ({ at, after, before, word }) =>
+            word === "switch" &&
+            before !== "." &&
+            O.isSome(
+              Str.match(/^\s*(?:(?:\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\r\n\u2028\u2029]*)\s*)*\(/)(
+                Str.slice(after)(code)
               )
-            ) {
-              found.push({ at, form: true })
-            }
-          }
-        })
-        return found
-      }
+            )
+              ? [{ at, form: true as const }]
+              : []
+          )
+        )
     }
   })
 
@@ -74,7 +69,31 @@ export const SwitchFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file and line of the switch statement" })),
     inExample: S.Boolean.pipe(S.annotateKey({ description: "Whether the switch is in a JSDoc example" }))
   }
-}).pipe($I.annotate("SwitchFinding", { description: "A finding from the switch statement law" }))
+}).pipe(
+  $I.annotate("SwitchFinding", { description: "A finding from the switch statement law" }),
+  withStatics((schema) => ({
+    /**
+     * Renders the switch law's findings as the command's output and errors.
+     *
+     * @category formatting
+     */
+    switchFindingSentence: schema.match({
+      Clean: () => out(`switch:check OK  no switch statement is written (${notRead})`),
+      Refused: () =>
+        err(`switch:check FAIL  a switch statement is written or a file could not be checked (${notRead})`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place, inExample }) => {
+        const example = inExample ? " in a JSDoc example" : ""
+        return err(
+          `${place}  a switch statement${example}. Use effect/Match for open values or predicates, the schema union's .match or .matchOrElse (S.TaggedUnion or S.toTaggedUnion), or the Data.TaggedEnum's $match (or $matchOrElse if the union provides it).`
+        )
+      },
+      Silenced: ({ place, directive }) =>
+        err(`${place}  remove the directive that disables the switch rule (${directive})`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
+)
 
 export type SwitchFinding = typeof SwitchFinding.Type
 
@@ -92,26 +111,6 @@ export declare namespace SwitchFinding {
     | { readonly _tag: "Silenced"; readonly place: string; readonly directive: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
-
-/**
- * Renders the switch law's findings as the command's output and errors.
- *
- * @category formatting
- */
-export const switchFindingSentence: (finding: SwitchFinding) => Line = SwitchFinding.match({
-  Clean: () => out(`switch:check OK  no switch statement is written (${notRead})`),
-  Refused: () => err(`switch:check FAIL  a switch statement is written or a file could not be checked (${notRead})`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, inExample }) => {
-    const example = inExample ? " in a JSDoc example" : ""
-    return err(
-      `${place}  a switch statement${example}. Use effect/Match for open values or predicates, the schema union's .match or .matchOrElse (S.TaggedUnion or S.toTaggedUnion), or the Data.TaggedEnum's $match (or $matchOrElse if the union provides it).`
-    )
-  },
-  Silenced: ({ place, directive }) =>
-    err(`${place}  remove the directive that disables the switch rule (${directive})`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
 
 /**
  * Rejects every switch statement in the code files Git would commit and their JSDoc examples.

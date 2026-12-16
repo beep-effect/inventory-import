@@ -13,6 +13,7 @@ import * as Tuple from "effect/Tuple"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepositoryName, Sha256, harnessNames } from "./Common.schema.ts"
 import { ObjectKey } from "./Evidence.schema.ts"
@@ -119,7 +120,22 @@ export class ReplayCandidate extends S.Opaque<ReplayCandidate, { readonly brand:
     ),
     cutBy: ParserVersion.pipe(S.annotateKey({ description: "The version of the cut that wrote it" }))
   }).pipe($I.annotate("ReplayCandidate", { description: "A failing case cut from one session" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(ReplayCandidate)
+  static readonly is = S.is(ReplayCandidate)
+  static readonly FromJson = S.fromJsonString(ReplayCandidate).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+
+  static readonly Decoded = S.toType(ReplayCandidate).pipe(
+    withStatics((codec) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(codec)
+    }))
+  )
+}
 
 export declare namespace ReplayCandidate {
   /**
@@ -155,7 +171,23 @@ export const UncutReason = LiteralKit([
   "DigestMismatch",
   "NotText",
   "Erased"
-]).pipe($I.annotate("UncutReason", { description: "Why a failed merge's session could not be cut" }))
+]).pipe(
+  $I.annotate("UncutReason", { description: "Why a failed merge's session could not be cut" }),
+  withStatics((schema) => ({
+    /**
+     * The reason, in words a person can act on.
+     *
+     * @category getters
+     */
+    uncutWords: schema.match({
+      SeveralSessions: () => "more than one session is linked to the merge, so none is cut",
+      SegmentsMissing: () => "the session's segments are not in the record that was read",
+      DigestMismatch: () => "a segment's bytes do not match its digest",
+      NotText: () => "the session's bytes are not UTF-8 text",
+      Erased: () => "the session, or a segment of it, was erased from the record, so the loop may not keep it"
+    })
+  }))
+)
 export type UncutReason = typeof UncutReason.Type
 export declare namespace UncutReason {
   /**
@@ -165,19 +197,6 @@ export declare namespace UncutReason {
    */
   export type Encoded = UncutReason
 }
-
-/**
- * The reason, in words a person can act on.
- *
- * @category getters
- */
-export const uncutWords = UncutReason.match({
-  SeveralSessions: () => "more than one session is linked to the merge, so none is cut",
-  SegmentsMissing: () => "the session's segments are not in the record that was read",
-  DigestMismatch: () => "a segment's bytes do not match its digest",
-  NotText: () => "the session's bytes are not UTF-8 text",
-  Erased: () => "the session, or a segment of it, was erased from the record, so the loop may not keep it"
-})
 
 /**
  * A failed merge whose session could not be cut

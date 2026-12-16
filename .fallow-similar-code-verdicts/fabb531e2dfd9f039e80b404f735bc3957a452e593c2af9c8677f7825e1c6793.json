@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fabb531e2dfd9f039e80b404f735bc3957a452e593c2af9c8677f7825e1c6793",
+  "review_key": "similar-code:review:v1:5b7fe82bdc56ec8b1373bf938d27910ba520b5d451173644099abcdd10747074",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

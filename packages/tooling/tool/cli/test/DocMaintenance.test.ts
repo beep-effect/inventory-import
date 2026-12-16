@@ -9,14 +9,17 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
+import { CheckFailed } from "../src/Cli.errors.ts"
+import { given } from "../src/Groups.command.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
@@ -35,16 +38,20 @@ const extractFindings = Effect.fn("DocMaintenanceTest.extractFindings")(function
 ): Effect.fn.Return<
   DocPackageFindings,
   CheckFailed | CheckRunFailed | RepoError,
-  Repo | DocExtractor | FileSystem.FileSystem | HostBudget | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+  | Repo
+  | DocExtractor
+  | FileSystem.FileSystem
+  | Path.Path
+  | HostBudget
+  | TurboCache
+  | Scope.Scope
+  | ChildProcessSpawner.ChildProcessSpawner
 > {
   const repo = yield* Repo
   yield* docsModel({ package: O.some("."), force: true })
-  yield* documentationLaw(law)({ local: true, list: false, write: false })
+  yield* documentationLaw(law)({ local: true, list: false })
   return yield* repo.json(DocPackageFindings)(repo.join(repo.cwd, `.data/docs/${law}.json`))
 })
-const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
-  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(test, extractor))
-
 const source = A.join(
   [
     'import * as Domain from "@alchemy.run/domain"',
@@ -112,7 +119,7 @@ describe("documentation record maintenance", () => {
           expect((yield* fix)[0]?.text).toContain("0 places changed")
           const afterSecond = yield* repo.text(path)
           expect(afterSecond).toBe(repaired)
-        }).pipe(withExtractor),
+        }).pipe(given(DocExtractorLive)),
         pkgDir
       ),
     60_000
@@ -559,7 +566,7 @@ describe("documentation record maintenance", () => {
           expect((yield* fix)[0]?.text).toContain("0 places changed")
           const afterSecond = yield* repo.text(path)
           expect(afterSecond).toBe(afterFirst)
-        }).pipe(withExtractor),
+        }).pipe(given(DocExtractorLive)),
         pkgDir
       ),
     60_000
@@ -597,11 +604,8 @@ describe("documentation record maintenance", () => {
           expect(before.leads).toHaveLength(2)
           const baseline = yield* extractFindings("doc-categories")
           expect(A.filter(baseline.places, (place) => place.key === `${file}#@twin-words`)).toHaveLength(2)
-          yield* documentationLedgers({ law: O.some("doc-categories"), write: true, list: false })
-          yield* documentationLedgers({ law: O.some("doc-categories"), write: false, list: false })
-          const ledger = repo.join(repo.root, "packages/sample/ledgers/doc-categories-twin-words.json")
-          const held = yield* repo.text(ledger)
-          expect(held).toContain(`"${file}": 2`)
+          const gate = yield* Effect.flip(documentationLedgers({ law: O.some("doc-categories"), list: false }))
+          expect(gate).toBeInstanceOf(CheckFailed)
           const fix = (kind: "leads" | "categories") => (write: boolean) => fixDocRecords({ kind, asked: pkg, write })
           for (const kind of ["categories", "leads"] as const) {
             yield* fix(kind)(false)
@@ -632,7 +636,7 @@ describe("documentation record maintenance", () => {
           }
           const afterSecond = yield* repo.text(path)
           expect(afterSecond).toBe(repaired)
-        }).pipe(withExtractor),
+        }).pipe(given(DocExtractorLive)),
         pkgDir
       ),
     60_000

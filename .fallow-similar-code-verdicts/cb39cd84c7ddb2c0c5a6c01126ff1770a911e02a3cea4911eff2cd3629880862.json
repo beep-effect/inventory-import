@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb39cd84c7ddb2c0c5a6c01126ff1770a911e02a3cea4911eff2cd3629880862",
+  "review_key": "similar-code:review:v1:580a937b00af49442ef1fccc150107f05a684aaeaf163edbbcf68bf63a233840",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "finishClass decides the whole result of a bracket class (poisoned, unterminated, empty or combined), and singleLiteralCharClassIsAnEscapeNotMagic handles only the one case of a single literal character, which finishClass calls."
+}

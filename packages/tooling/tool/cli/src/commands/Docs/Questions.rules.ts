@@ -38,7 +38,11 @@ const targetGoal = (edge: Edge.Field): O.Option<string> =>
     ? goalFolder(edge.target.path)
     : O.none()
 
-/** Own documents, typed decisions, and frozen logs cited by the goal's specification or plan. */
+/**
+ * Own documents, typed decisions, and frozen logs cited by the goal's specification or plan.
+ *
+ * @category getters
+ */
 export const packetPaths = (input: {
   readonly graph: DocumentGraph
   readonly goal: string
@@ -56,14 +60,18 @@ export const packetPaths = (input: {
   const external = A.flatMap(graph.edges, (edge) =>
     Edge.guards.Field(edge) &&
     O.contains(targetGoal(edge), goal) &&
-    O.exists(HashMap.get(graph.documents, edge.from), isDecision)
+    graph.documents.pipe(HashMap.get(edge.from), O.exists(isDecision))
       ? [edge.from]
       : []
   )
   return sorted([...A.map(own, (doc) => doc.path), ...logs, ...external])
 }
 
-/** Sources whose unreadable contents leave the requested packet incomplete. */
+/**
+ * Sources whose unreadable contents leave the requested packet incomplete.
+ *
+ * @category getters
+ */
 export const packetProblems = (input: {
   readonly graph: DocumentGraph
   readonly goal: string
@@ -89,17 +97,21 @@ export const packetProblems = (input: {
   return sorted([...unread, ...malformed, ...missingLogs])
 }
 
-/** Explicit citations in an active goal’s specification or plan to a superseded decision. */
+/**
+ * Explicit citations in an active goal’s specification or plan to a superseded decision.
+ *
+ * @category getters
+ */
 export const supersededDependencies = (graph: DocumentGraph): ReadonlyArray<string> => {
   const superseded = (path: string) =>
-    O.exists(
-      HashMap.get(graph.documents, path),
-      (doc) => isDecision(doc) && hasValue({ doc, key: "state", value: "superseded" })
+    graph.documents.pipe(
+      HashMap.get(path),
+      O.exists((doc) => isDecision(doc) && hasValue({ doc, key: "state", value: "superseded" }))
     )
   const active = (goal: string) =>
-    O.exists(
-      HashMap.get(graph.documents, goal + "/SPEC.md"),
-      (doc) => O.contains(doc.type, "Goal") && hasValue({ doc, key: "status", value: "active" })
+    graph.documents.pipe(
+      HashMap.get(goal + "/SPEC.md"),
+      O.exists((doc) => O.contains(doc.type, "Goal") && hasValue({ doc, key: "status", value: "active" }))
     )
   return sorted(
     A.flatMap(graph.edges, (edge) =>
@@ -113,7 +125,11 @@ export const supersededDependencies = (graph: DocumentGraph): ReadonlyArray<stri
   )
 }
 
-/** Root product decisions whose body cites an existing goal or a file in it. */
+/**
+ * Root product decisions whose body cites an existing goal or a file in it.
+ *
+ * @category getters
+ */
 export const productCitations = (graph: DocumentGraph): ReadonlyArray<string> =>
   sorted(
     A.flatMap(documentsOf(graph), (doc) => {
@@ -121,10 +137,14 @@ export const productCitations = (graph: DocumentGraph): ReadonlyArray<string> =>
       const goals = sorted(
         A.flatMap(doc.links, ({ target }) => {
           if (!LinkTarget.isAnyOf(["Document", "File"])(target)) return []
-          return A.fromOption(
-            O.filter(goalFolder(target.path), (goal) =>
-              O.exists(HashMap.get(graph.documents, goal + "/SPEC.md"), (spec) => O.contains(spec.type, "Goal"))
-            )
+          return goalFolder(target.path).pipe(
+            O.filter((goal) =>
+              graph.documents.pipe(
+                HashMap.get(goal + "/SPEC.md"),
+                O.exists((spec) => O.contains(spec.type, "Goal"))
+              )
+            ),
+            A.fromOption
           )
         })
       )
@@ -132,7 +152,11 @@ export const productCitations = (graph: DocumentGraph): ReadonlyArray<string> =>
     })
   )
 
-/** The same refusal wording as the other checked link fields. */
+/**
+ * The same refusal wording as the other checked link fields.
+ *
+ * @category getters
+ */
 export const invalidDecides = (graph: DocumentGraph): ReadonlyArray<string> =>
   sorted(
     A.flatMap(graph.edges, (edge) => {
@@ -145,8 +169,14 @@ export const invalidDecides = (graph: DocumentGraph): ReadonlyArray<string> =>
     })
   )
 
-/** Distinct source paths of each term's resolved document uses and narrower terms. */
-export const termUsers = (graph: DocumentGraph): Readonly<Record<string, ReadonlyArray<string>>> => {
+/**
+ * Distinct source paths of each term's resolved document uses and narrower terms.
+ *
+ * @category getters
+ */
+export const termUsers = (
+  graph: DocumentGraph
+): Readonly<R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<string>>> => {
   const uses = A.flatMap(graph.edges, (edge) =>
     Edge.guards.Field(edge) &&
     (edge.field === "terms" || (edge.field === "broader" && isTermFile(edge.from))) &&
@@ -156,11 +186,15 @@ export const termUsers = (graph: DocumentGraph): Readonly<Record<string, Readonl
   )
   return R.map(
     A.groupBy(uses, (use) => use.term),
-    (group) => sorted(A.map(group, (use) => use.source))
+    (group) => A.sort(A.dedupe(A.map(group, (use) => use.source)), Order.String)
   )
 }
 
-/** Terms without an incoming typed relation, in path order. */
+/**
+ * Terms without an incoming typed relation, in path order.
+ *
+ * @category getters
+ */
 export const unusedTerms = (graph: DocumentGraph): ReadonlyArray<string> => {
   const users = termUsers(graph)
   return sorted(

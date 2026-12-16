@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:018204c91bcf5d34c1fa8e303150d1988e067fa4fecef78287eca932d957f59c",
+  "review_key": "similar-code:review:v1:d8068f8de1b61324a6fff634c47e4a30909e8b0522dce90b655dbe1444e5d456",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c6 checks gist disjoint pairs; c5 checks gist parents and cycles. Different rules."
+}

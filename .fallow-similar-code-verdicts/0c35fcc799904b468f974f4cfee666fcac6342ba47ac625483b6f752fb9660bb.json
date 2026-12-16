@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c35fcc799904b468f974f4cfee666fcac6342ba47ac625483b6f752fb9660bb",
+  "review_key": "similar-code:review:v1:043712f7aa6f7bf63dacbb7fef07d2307234fca26fc133ff86168aae83754405",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ResultTableStatus is the status column's cell and delegates to ResultTableOutcome, which draws the pill. Already one implementation."
+}

@@ -1,5 +1,5 @@
 /**
- * `Confidence`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Expresses a fix source's confidence as a word for display.
  *
  * @packageDocumentation
  */
@@ -8,14 +8,21 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** How sure a fix's source is, in a word, never a percentage. */
+/**
+ * How sure a fix's source is, in a word, never a percentage.
+ *
+ * @category models
+ */
 export const Confidence = LiteralKit(["High", "Medium", "Low"]).pipe(
   $I.annotate("Confidence", { description: "How sure a fix's source is, in a word, never a percentage." })
 )
 
-/** The decoded value of `Confidence`. */
 export type Confidence = typeof Confidence.Type
-/** The encoded value of `Confidence`, written out. */
 export declare namespace Confidence {
+  /**
+   * The encoded value of `Confidence`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "High" | "Medium" | "Low"
 }

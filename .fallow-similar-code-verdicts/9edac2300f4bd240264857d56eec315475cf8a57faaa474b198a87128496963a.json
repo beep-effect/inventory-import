@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9edac2300f4bd240264857d56eec315475cf8a57faaa474b198a87128496963a",
+  "review_key": "similar-code:review:v1:ea03e3383b6f0517771c29313ec65c40633403f6179a4ed3da1f24ef6118c5c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportBatches importedLine words a confirm's created and replaced counts; takenBackLine words a take-back's removed, restored and kept counts with singular forms."
+}

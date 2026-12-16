@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { DuckDBConnection } from "@duckdb/node-api"
@@ -25,7 +24,7 @@ const query = <T>(args: {
   readonly table: WitnessTable
   readonly run: (connection: DuckDBConnection) => Effect.Effect<T, TableUnreadable>
 }) => {
-  const failed = unreadable(args.table)
+  const failed = TableUnreadable.fromQueryError(args.table)
   return Effect.acquireUseRelease(
     Effect.tryPromise({ try: () => DuckDBInstance.create(":memory:", { threads: "1" }), catch: failed }),
     (db) =>
@@ -35,18 +34,19 @@ const query = <T>(args: {
     (db) => Effect.sync(() => db.closeSync())
   )
 }
-const unreadable = (table: WitnessTable) => (error: unknown) => TableUnreadable.make({ table, reason: String(error) })
 
-const decode = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
-
-/** Read closed UTC day intervals using the Hive partition in the Parquet glob. */
+/**
+ * Read closed UTC day intervals using the Hive partition in the Parquet glob.
+ *
+ * @category constructors
+ */
 export const tableReaderLayer = (tables: string) => {
   const rows: TableReaderShape["rows"] = Effect.fn("TableReader.rows")((request) => {
     const directory = pipe(tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
     const glob = `${directory}/${request.table}/date=*/*.parquet`
     const from = O.match(request.from, { onNone: () => null, onSome: DateTime.formatIsoDateUtc })
     const through = O.match(request.through, { onNone: () => null, onSome: DateTime.formatIsoDateUtc })
-    const failed = unreadable(request.table)
+    const failed = TableUnreadable.fromQueryError(request.table)
     return query({
       table: request.table,
       run: Effect.fnUntraced(function* (connection): Effect.fn.Return<ReadonlyArray<WitnessRow>, TableUnreadable> {
@@ -66,8 +66,8 @@ export const tableReaderLayer = (tables: string) => {
         return yield* Effect.forEach(
           result.getRows(),
           (value) =>
-            decode(value[0]).pipe(
-              Effect.mapError(() => TableUnreadable.make({ table: request.table, reason: "invalid Witness row" })),
+            WitnessRow.FromJson.decodeUnknownEffect(value[0]).pipe(
+              Effect.mapError(TableUnreadable.fromRowDecodeError(request.table)),
               Effect.filterOrFail(
                 (row) => row.kind === request.table,
                 () => TableUnreadable.make({ table: request.table, reason: "row belongs to another table" })

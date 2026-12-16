@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8267327d85b5acf25e3333ab96cdc5413ab5c41eae284494ad86ca1a8b258844",
+  "review_key": "similar-code:review:v1:0f8908eddc1962dc0a7f0f43276a40826e9743e628152ef7be9cfb2d580914af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resultRowOf in ResultTable.atoms.ts projects a stored RowOutcome into a browser ResultRow for HeldTable, whereas rowOutcomeOf in packages/catalog/domain/src/Draft/ImportResult.rules.ts constructs a domain RowOutcome from draft/confirm state."
+}

@@ -15,12 +15,18 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
-/** What `ReviewStepSkeleton` takes: the review's title when the page knows it. */
+/**
+ * What `ReviewStepSkeleton` takes: the review's title when the page knows it.
+ *
+ * @category models
+ */
 export type ReviewStepSkeletonProps = { readonly title?: string }
 
 /**
  * The review while its code or its rows are on their way, in the review's own bands: the title row, the filter row,
  * the grid with its header and 36px rows, and the bar with the import button. On a phone, the one-decision queue.
+ *
+ * @category constructors
  */
 export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
   const narrow = useAtomValue(isNarrow)

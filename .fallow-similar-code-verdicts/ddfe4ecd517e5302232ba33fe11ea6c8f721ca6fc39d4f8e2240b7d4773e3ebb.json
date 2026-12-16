@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ddfe4ecd517e5302232ba33fe11ea6c8f721ca6fc39d4f8e2240b7d4773e3ebb",
+  "review_key": "similar-code:review:v1:fc6f2e32c90423f09ff4e75375e7e49c8a0e585e329e3a4a991ac9732fb949f6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DateFilterValue is the filter menu's date field for one filter row; DataTableDateFilterContent is the toolbar's date filter of a whole column, with its own trigger and Clear."
+}

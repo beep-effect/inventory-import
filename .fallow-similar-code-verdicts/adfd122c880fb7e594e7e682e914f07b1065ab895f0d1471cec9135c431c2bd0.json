@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:adfd122c880fb7e594e7e682e914f07b1065ab895f0d1471cec9135c431c2bd0",
+  "review_key": "similar-code:review:v1:22af079125124b530df4e0d2348f3e7b4da83162df3e5acf5d6b2f8a38008a65",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "delegatedLayer builds the delegated lane with makeLayer and a delegated config; appOnlyLayer builds the app-only lane with makeAppOnlyLayer and a client-secret credential. Both sit over the same HTTP double, but they are the two lanes the tests compare."
+}

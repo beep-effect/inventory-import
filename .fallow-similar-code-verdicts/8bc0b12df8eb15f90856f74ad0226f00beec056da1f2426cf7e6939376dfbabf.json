@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8bc0b12df8eb15f90856f74ad0226f00beec056da1f2426cf7e6939376dfbabf",
+  "review_key": "similar-code:review:v1:1bf5d1e66fd6a75838d7b3f84c26db3ae92f501c28d6998c426ad5f9360d028f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SwitchThumb and Switch are two parts of switch.tsx: SwitchThumb renders <SwitchThumbPart> with \"pointer-events-none block rounded-full bg-background ring-0 transition-transform ...\"; Switch renders <SwitchPart> with \"peer group/switch inline-flex shrink-0 items-center rounded-full ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

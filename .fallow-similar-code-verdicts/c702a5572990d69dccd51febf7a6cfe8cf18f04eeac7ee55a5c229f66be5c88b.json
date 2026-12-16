@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c702a5572990d69dccd51febf7a6cfe8cf18f04eeac7ee55a5c229f66be5c88b",
+  "review_key": "similar-code:review:v1:1f3d66b25dfb87113a0bf7e7c629da76f2341d0681e4fe1404cf7d898024d12b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitlementsOp reads company entitlements through invokeEntitlements. readNoIdOp reads a singleton entity through invokeEntity. Both take an optional request and no id; the method and the result differ."
+}

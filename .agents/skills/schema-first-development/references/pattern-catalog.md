@@ -579,12 +579,11 @@ Decide with the import test:
 | only the instance and what the schema's file already imports | a static on the class |
 | a module that imports this schema back, or another concept's behavior | the package's `.behavior.ts` |
 | a service | a service method, with an accessor on the service class (EF-8b) |
-| a decode or encode | an `S.*` call at the use site, never a static |
+| a decode or encode | the exact Effect operation name on its schema or named wire view |
 
 A `S.toTaggedUnion(...)` result is a const with no class body. Give it statics
 with `SchemaUtils.withStatics` as the last step of its pipe
-(`packages/tooling/library/repo-utils/src/TSMorph/TSMorph.model.ts`); a
-function only its own module calls may stay free (`handleOf(account)`).
+after annotation and other combinators that rebuild the schema. Call the member through the schema even in the same module.
 
 Statics live on the class only: `X.annotate(...)` and `X.pipe(...)` return the
 underlying schema without them, and a subclass keeps them only when written
@@ -592,14 +591,10 @@ underlying schema without them, and a subclass keeps them only when written
 
 ## 8. Use JSON String Codecs
 
-For JSON string boundaries:
-
-- `S.fromJsonString(S.Unknown)` for unknown JSON payloads
-- `S.fromJsonString(MySchema)` when the string should decode directly into a
-  known domain schema
-
-Avoid wrapping `JSON.parse` with Effect code unless a very unusual boundary
-forces it.
+Read unclassified JSON text with `UnknownValue.FromJson.decodeEffect(text)` from `@beep/schema/Wire`.
+A domain schema exposes its representation as `MySchema.FromJson`, defined with `S.fromJsonString(MySchema)`.
+Choose the decoding or encoding operation that preserves the boundary's error channel.
+For a JSON array of rows, call `Row.Collection.FromJson.decodeEffect(text)`.
 
 ## 9. Add Reusable Custom Checks
 

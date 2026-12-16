@@ -1,6 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it. Local change: the config key is read back with a schema, not `JSON.parse` (globalJson, 2026-11-30).
+ * Builds a table configuration from its columns and query options. It associates column IDs with parsers and
+ * reports configuration IDs that do not match a column.
  *
  * @packageDocumentation
  */
@@ -18,8 +18,8 @@ import * as Str from "effect/String"
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import {
@@ -72,6 +72,11 @@ type ConfigQuery<TColumns extends DataTableColumnConfigs> = DataTableQuery<
 
 type ColumnFilterParser<TColumnId extends string> = ReturnType<typeof getColumnFilterParser<TColumnId>>
 
+/**
+ * Column settings and query defaults used to configure a table.
+ *
+ * @category models
+ */
 export interface DataTableConfigOptions<TColumns extends DataTableColumnConfigs> {
   // Local change: `| undefined`, so a config built by `createDataTableConfig` (whose `id` is `string | undefined`)
   // can be handed to `useDataTable` under this repo's exact optional property types.
@@ -84,6 +89,11 @@ export interface DataTableConfigOptions<TColumns extends DataTableColumnConfigs>
   enableGlobalFilter?: boolean
 }
 
+/**
+ * The configured column metadata and query parser shared by table consumers.
+ *
+ * @category models
+ */
 export interface DataTableConfig<TColumns extends DataTableColumnConfigs = DataTableColumnConfigs> {
   readonly id: string | undefined
   readonly columns: TColumns
@@ -99,10 +109,25 @@ export interface DataTableConfig<TColumns extends DataTableColumnConfigs = DataT
   parse(search: LoaderInput): ConfigQuery<TColumns>
 }
 
+/**
+ * Table configuration options supplied independently of the column definitions.
+ *
+ * @category models
+ */
 export type DataTableConfigInput = Omit<DataTableConfigOptions<DataTableColumnConfigs>, "columns">
 
+/**
+ * The query type produced by a particular table configuration’s parser.
+ *
+ * @category models
+ */
 export type InferDataTableQuery<TConfig extends { parse: (search: never) => unknown }> = ReturnType<TConfig["parse"]>
 
+/**
+ * Build column-aware query parsers and defaults for a records table.
+ *
+ * @category constructors
+ */
 export function createDataTableConfig<const TColumns extends DataTableColumnConfigs>({
   id,
   columns,
@@ -168,16 +193,49 @@ export function createDataTableConfig<const TColumns extends DataTableColumnConf
   })
 }
 
+/**
+ * Recognize a prepared table configuration.
+ *
+ * @category predicates
+ */
 export function getIsDataTableConfig(
   config: DataTableConfigInput | undefined
 ): config is DataTableConfigInput & Omit<DataTableConfig, "parse"> {
   return config !== undefined && "stateParsers" in config
 }
 
+/**
+ * Apply the configured sorting and filter settings to a column definition.
+ *
+ * @category combinators
+ */
 export const applyColumnConfig: {
+  /**
+   * Data-last. Enabling a configured text filter.
+   *
+   * **Example** (Enabling a configured text filter)
+   *
+   * ```ts
+   * import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * const column = applyColumnConfig({ sku: { variant: "text" } })({ id: "sku" })
+   * column.enableColumnFilter // => true
+   * ```
+   */
   (
     configs: DataTableColumnConfigs
   ): <TData extends RowData>(column: ColumnDef<DataTableFeatures, TData>) => ColumnDef<DataTableFeatures, TData>
+  /**
+   * Data-first. Disabling sorting for an unconfigured column.
+   *
+   * **Example** (Disabling sorting for an unconfigured column)
+   *
+   * ```ts
+   * import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * applyColumnConfig({ id: "price" }, {}).enableSorting // => false
+   * ```
+   */
   <TData extends RowData>(
     column: ColumnDef<DataTableFeatures, TData>,
     configs: DataTableColumnConfigs
@@ -196,7 +254,7 @@ export const applyColumnConfig: {
     }
 
     const columnId = getColumnId(column)
-    const config = columnId !== undefined && R.has(configs, columnId) ? configs[columnId] : undefined
+    const config = columnId === undefined ? undefined : O.getOrUndefined(R.get(configs, columnId))
     if (config === undefined) {
       return { ...column, enableColumnFilter: false, enableSorting: false }
     }
@@ -211,8 +269,13 @@ export const applyColumnConfig: {
   }
 )
 
+/**
+ * Read the table settings represented by its column definitions.
+ *
+ * @category getters
+ */
 export function getColumnConfigs<TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) {
-  const configs: DataTableColumnConfigs = {}
+  const configs: DataTableColumnConfigs = R.empty<string, DataTableColumnConfig>()
 
   for (const column of getLeafColumns(columns)) {
     const columnId = getColumnId(column)
@@ -223,10 +286,37 @@ export function getColumnConfigs<TData extends RowData>(columns: readonly Column
   return configs
 }
 
+/**
+ * Encode table options and column settings in a reusable configuration key.
+ *
+ * @category converting
+ */
 export const getConfigInputKey: {
+  /**
+   * Data-last. Distinguishing two table identities.
+   *
+   * **Example** (Distinguishing two table identities)
+   *
+   * ```ts
+   * import { getConfigInputKey } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getConfigInputKey({ id: "items" })([]) === getConfigInputKey({ id: "vendors" })([]) // => false
+   * ```
+   */
   (
     config: DataTableConfigInput
   ): <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) => string
+  /**
+   * Data-first. Writing an empty configuration with an empty column map.
+   *
+   * **Example** (Writing an empty configuration with an empty column map)
+   *
+   * ```ts
+   * import { getConfigInputKey } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getConfigInputKey([], {}) // => '{"columns":{}}'
+   * ```
+   */
   <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[], config: DataTableConfigInput): string
 } = dual(
   2,
@@ -257,23 +347,59 @@ class ConfigInputKey extends S.Opaque<ConfigInputKey, { readonly brand: unique s
       description: "A data table's config input and its columns' configs, as its key holds them."
     })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ConfigInputKey).pipe(
+    withStatics((codec) => ({
+      decodeResult: S.decodeResult(codec)
+    }))
+  )
+}
 
-const decodeConfigInputKey = S.decodeResult(S.fromJsonString(ConfigInputKey))
-
+/**
+ * Reconstruct a table configuration from its encoded key.
+ *
+ * @category converting
+ */
 export function createConfigFromInputKey(key: string) {
   // The key is only ever written by `getConfigInputKey`; one it did not write throws, as `JSON.parse` threw.
   const options: DataTableConfigOptions<DataTableColumnConfigs> = Result.getOrThrowWith(
-    decodeConfigInputKey(key),
+    ConfigInputKey.FromJson.decodeResult(key),
     identity
   )
   return createDataTableConfig(options)
 }
 
+/**
+ * Find configured column identifiers without a corresponding column.
+ *
+ * @category getters
+ */
 export const getUnmatchedConfigIds: {
+  /**
+   * Data-last. Ignoring an entry whose column exists.
+   *
+   * **Example** (Ignoring an entry whose column exists)
+   *
+   * ```ts
+   * import { getUnmatchedConfigIds } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getUnmatchedConfigIds([{ id: "sku" }])({ sku: {} }) // => []
+   * ```
+   */
   <TData extends RowData>(
     columns: readonly ColumnDef<DataTableFeatures, TData>[]
   ): (configs: DataTableColumnConfigs) => string[]
+  /**
+   * Data-first. Reporting a removed column still present in the configuration.
+   *
+   * **Example** (Reporting a removed column still present in the configuration)
+   *
+   * ```ts
+   * import { getUnmatchedConfigIds } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getUnmatchedConfigIds({ sku: {}, price: {} }, [{ id: "sku" }]) // => ["price"]
+   * ```
+   */
   <TData extends RowData>(
     configs: DataTableColumnConfigs,
     columns: readonly ColumnDef<DataTableFeatures, TData>[]
@@ -290,7 +416,7 @@ export const getUnmatchedConfigIds: {
 )
 
 function getFilterVariants<TColumns extends DataTableColumnConfigs>(columns: TColumns) {
-  const variants: Record<string, FilterVariant> = {}
+  const variants = R.empty<string, FilterVariant>()
 
   for (const [columnId, config] of R.toEntries(columns)) {
     if (config.variant !== undefined) variants[columnId] = config.variant
@@ -311,12 +437,15 @@ function getKeys<TKey extends string>(record: Record<TKey, unknown>) {
 }
 
 const fromKeys: {
-  <TKey extends string, TValue>(getValue: (key: TKey) => TValue): (keys: readonly TKey[]) => Record<TKey, TValue>
-  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue>
-} = dual(
-  2,
-  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue> =>
-    R.fromEntries(A.map(keys, (key): [TKey, TValue] => [key, getValue(key)])) as Record<TKey, TValue>
+  <TKey extends string, TValue>(
+    getValue: (key: TKey) => TValue
+  ): (keys: readonly TKey[]) => Record<R.ReadonlyRecord.NonLiteralKey<TKey>, TValue>
+  <TKey extends string, TValue>(
+    keys: readonly TKey[],
+    getValue: (key: TKey) => TValue
+  ): Record<R.ReadonlyRecord.NonLiteralKey<TKey>, TValue>
+} = dual(2, <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue) =>
+  R.fromIterableWith(keys, (key) => [key, getValue(key)])
 )
 
 interface StateParsersOptions {

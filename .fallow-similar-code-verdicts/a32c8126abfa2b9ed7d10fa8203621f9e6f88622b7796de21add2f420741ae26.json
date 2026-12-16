@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a32c8126abfa2b9ed7d10fa8203621f9e6f88622b7796de21add2f420741ae26",
+  "review_key": "similar-code:review:v1:44e60f9721560904f425c02e4703801f1eee77c0e6954f471a9d9add3b1932bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\"; SheetTitle (sheet.tsx) renders `sheet-title` as <SheetPrimitive.Title> with \"font-semibold text-foreground\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

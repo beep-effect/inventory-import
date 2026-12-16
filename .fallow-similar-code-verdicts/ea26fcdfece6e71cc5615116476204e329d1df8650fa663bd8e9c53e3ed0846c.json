@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea26fcdfece6e71cc5615116476204e329d1df8650fa663bd8e9c53e3ed0846c",
+  "review_key": "similar-code:review:v1:80265e2bedeb9438403c102bb78eee4adfa5a2ca42a95dd255aa643fe2739716",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with \"@container/card-header grid auto-rows-min grid-rows-[auto_auto]\"; DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

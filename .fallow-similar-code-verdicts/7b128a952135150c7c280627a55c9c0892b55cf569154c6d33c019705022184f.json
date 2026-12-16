@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b128a952135150c7c280627a55c9c0892b55cf569154c6d33c019705022184f",
+  "review_key": "similar-code:review:v1:963fa87ef94eff29d8b1eecef343079ba9cd56da11d7c78076c66bcaa5f79b23",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "`memberAs` of SuggestPress.test.ts makes a member of the test's organization from an id, a display name and a role. `person` of packages/kernel/test/Kernel.test.ts builds the kernel's own test member; the kernel's tests are not a package the catalog's web tests may import. Each is one `Member.make` call over different inputs; a shared builder would only rename the constructor."
+}

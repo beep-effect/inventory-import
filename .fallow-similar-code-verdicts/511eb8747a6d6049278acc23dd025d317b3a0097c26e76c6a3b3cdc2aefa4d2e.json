@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:511eb8747a6d6049278acc23dd025d317b3a0097c26e76c6a3b3cdc2aefa4d2e",
+  "review_key": "similar-code:review:v1:a553f6f6b55d729a7a558a5dbb07298a788e2bbe65a2e577d4797fb3c0b0c685",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode memberOf reads a callee's member name in brackets through writtenText (any string-valued node) and after a dot through any name field, including a private #name, while tryCode dottedProperty refuses a bracketed member and returns none for a node that is not a member expression."
+}

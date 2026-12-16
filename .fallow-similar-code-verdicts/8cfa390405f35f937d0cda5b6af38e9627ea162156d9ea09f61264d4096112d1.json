@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8cfa390405f35f937d0cda5b6af38e9627ea162156d9ea09f61264d4096112d1",
+  "review_key": "similar-code:review:v1:6c4631156fd566fbe2baaac512283a3fe875e5f495985bf7182d407998b62433",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "post in the sign-in-code test sends a POST and returns one set-cookie header; post in the email-code-flows test also sends a given cookie and returns every set-cookie header. Different answers for different flows."
+}

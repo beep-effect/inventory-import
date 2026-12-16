@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2a79b38c9890635d3fa245dc2ec439098e09e0cb0978ccda7385e4cca994cbb",
+  "review_key": "similar-code:review:v1:18515d1b2ae8457c2244de496284d57b2a77e3fd414ebd76cfcf95d7de6c4d83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxItemIcon (combobox.tsx) renders <ComboboxItemIconPart> with \"flex shrink-0 items-center justify-center\"; CommandItemIcon (command.tsx) renders <CommandItemIconPart> with \"flex shrink-0 items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

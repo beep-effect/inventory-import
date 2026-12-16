@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67d5e2016a01a424d48e2c42e72a1974196e24ca43f8d831f8bf037ef1f904d9",
+  "review_key": "similar-code:review:v1:64f5575dffc9f7002be211210bf1dac3f867d30d3c06b2ba1bb81d6f541cc73c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode bare unwraps parentheses, chains, non-null, as and satisfies, while atomBuildsCode bare also unwraps angle-bracket type assertions and instantiation expressions; different wrapper sets."
+}

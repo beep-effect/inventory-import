@@ -4,10 +4,16 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ChangeState } from "./values/ChangeState.value.ts"
 
-/** How a chip's state is read aloud before its value. */
-export const changeStateWords: Readonly<Record<Exclude<ChangeState, "Applied">, string>> = {
+/**
+ * How a chip's state is read aloud before its value.
+ *
+ * @category constants
+ */
+export const changeStateWords: R.ReadonlyRecord<Exclude<ChangeState, "Applied">, string> = {
   Proposed: "proposed",
   Accepted: "accepted"
 }

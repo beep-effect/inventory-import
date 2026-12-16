@@ -21,6 +21,8 @@ import * as S from "effect/Schema"
 
 import * as oxigraph from "oxigraph"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Triple } from "../../src/Graph.schema.ts"
 import { $I } from "../../src/internal/identity.ts"
 
@@ -31,7 +33,9 @@ export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique s
   "NotAsked",
   { reason: S.String.pipe(S.annotateKey({ description: "Why the query could not return the requested result" })) },
   { description: "A query that could not return the requested table or boolean" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /** `NotAsked` on the wire. */
 export declare namespace NotAsked {
   export interface Encoded {
@@ -68,7 +72,11 @@ class Answer extends S.Opaque<Answer, { readonly brand: unique symbol }>()(
 ) {}
 
 /** What Oxigraph writes for a SELECT or an ASK, as SPARQL Results JSON. */
-const Results = S.fromJsonString(S.Union([Table, Answer]))
+const Results = S.fromJsonString(S.Union([Table, Answer])).pipe(
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 
 /** What `query` over `graph` answers, read while the store is open: a table or a boolean. */
 const run: {
@@ -95,7 +103,7 @@ const run: {
             return store.query(query, { results_format: "application/sparql-results+json" })
           },
           catch: refused
-        }).pipe(Effect.flatMap((written) => Effect.mapError(S.decodeUnknownEffect(Results)(written), refused))),
+        }).pipe(Effect.flatMap((written) => Effect.mapError(Results.decodeUnknownEffect(written), refused))),
       (store) =>
         Effect.sync(() => {
           const dispose = Symbol.dispose in store ? store[Symbol.dispose] : undefined

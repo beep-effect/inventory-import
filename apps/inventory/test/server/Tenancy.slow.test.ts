@@ -26,14 +26,45 @@ const at = "2026-11-17T00:00:00.000Z"
 
 /** Runs a statement that must be refused, and says how the database refused it. */
 const refused = <A, R>(statement: Effect.Effect<A, SqlError.SqlError, R>) =>
-  Effect.map(Effect.flip(statement), (error) => `${error.reason._tag}: ${String(error.reason.cause)}`)
+  statement.pipe(
+    Effect.flip,
+    Effect.map((error) => `${error.reason._tag}: ${String(error.reason.cause)}`)
+  )
 
 // Tables that are not one organization's data: the tenants themselves, Better Auth's own, and the search index's
 // shadow tables (the index rows carry organizationId and are only ever queried with it).
-const notTenantData = ["organization", "user", "session", "account", "verification", "invitation", "rateLimit"]
+const notTenantData = [
+  "organization",
+  "user",
+  "session",
+  "account",
+  "verification",
+  "invitation",
+  "rateLimit",
+  "operatorActivity",
+  "teamMember",
+  "jwks",
+  "oauthClient",
+  "oauthResource",
+  "oauthClientResource",
+  "oauthRefreshToken",
+  "oauthAccessToken",
+  "oauthConsent",
+  "oauthClientAssertion",
+  "apikey",
+  "deviceCode",
+  "subscription"
+]
 // The one index of a tenant table that does not start with organizationId: Better Auth finds a person's memberships
-// before any organization is known (migrations/20261118191225_0001_init/migration.sql, part 2).
-const crossTenantIndexes = ["member_userId_idx", "member_userId_createdAt_idx"]
+// before any organization is known.
+const crossTenantIndexes = ["member_userId_idx", "member_userId_createdAt_idx", "organizationRole_role_idx"]
+
+/** The tables whose own primary key on `id` alone is Better Auth's. */
+const pluginKeyed = ["member", "team", "organizationRole"]
+
+/** Whether an index is Better Auth's primary key of its table, which starts with `id` rather than the tenant. */
+const isPluginKey = ({ table, index }: { readonly table: string; readonly index: string }) =>
+  A.contains(pluginKeyed, table) && Str.startsWith(`sqlite_autoindex_${table}_1`)(index)
 
 layer(TestDatabase)("tenancy in the database", (it) => {
   it.effect(
@@ -44,10 +75,12 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         Request: S.Void,
         Result: S.Struct({ name: S.String }),
         execute: () => sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-          AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' AND name NOT LIKE 'itemSearch%' ORDER BY name`
+          AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' AND name NOT LIKE 'itemSearch%'
+          AND name NOT LIKE 'itemRowSearch%' ORDER BY name`
       })(undefined)
       const tenant = A.filter(tables, (table) => !A.contains(notTenantData, table.name))
       expect(A.map(tenant, (table) => table.name)).toEqual([
+        "accessProjectionMarker",
         "activity",
         "confirmPlan",
         "confirmPlanPiece",
@@ -74,8 +107,9 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "itemRow",
         "itemRowCopy",
         "member",
-        "modelCall",
-        "projectionMarker"
+        "organizationRole",
+        "projectionMarker",
+        "team"
       ])
       for (const table of tenant) {
         const columns = yield* SqlSchema.findAll({
@@ -98,7 +132,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
           })(index.name)
           // A table's own primary key on `id` alone (member) is the plugin's; every other key starts with the tenant.
           const leads = A.map(first, (column) => column.name)
-          if (table.name === "member" && Str.startsWith("sqlite_autoindex_member_1")(index.name)) continue
+          if (isPluginKey({ table: table.name, index: index.name })) continue
           expect([table.name, index.name, leads]).toEqual([table.name, index.name, ["organizationId"]])
         }
       }
@@ -152,10 +186,6 @@ layer(TestDatabase)("tenancy in the database", (it) => {
               source, decidedBy, how, createdAt)
             VALUES ('org_northline', 'imp_p', 'bat_p', 2, 'XXX-0001', 'uom', 'ea', 'EA', 'Rule', 'Person',
               'AcceptedProposal', ${at})`
-        ),
-        yield* refused(
-          sql`INSERT INTO modelCall (id, organizationId, actorId, kind, createdAt)
-            VALUES ('call_n', 'org_northline', 'mem_dana', 'View', ${at})`
         )
       ]
       for (const error of errors) expect(error).toContain("FOREIGN KEY constraint failed")

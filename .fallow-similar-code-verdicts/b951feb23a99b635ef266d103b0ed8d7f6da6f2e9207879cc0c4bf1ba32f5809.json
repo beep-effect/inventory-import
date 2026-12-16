@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b951feb23a99b635ef266d103b0ed8d7f6da6f2e9207879cc0c4bf1ba32f5809",
+  "review_key": "similar-code:review:v1:d8fdb4e9e5537c59126ee51c699ba3e41986cec609387e1a7f0481478446e79d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt; DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

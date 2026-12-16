@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a945ffc257b03012ebb95bfe028ed5d1acabd41cd5d07212f84bbc6bebd3f4e1",
+  "review_key": "similar-code:review:v1:42c3d9aae81d204431ffb85d6d3caa1c9d09acb7e3e99b46cb0633a72d021ef8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "serialOf builds a serial from parts and time; gregorianSerialDay computes the day count. Caller and callee via serialDay."
+}

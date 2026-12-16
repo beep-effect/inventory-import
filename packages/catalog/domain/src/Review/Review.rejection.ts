@@ -26,7 +26,7 @@ import type { ImportKey } from "../values/ImportKey.id.ts"
 /**
  * Refuse a row already owned by a different import or organization.
  *
- * @category predicates
+ * @category programs
  */
 export const requireRowOfImport = Effect.fn("Review.requireRowOfImport")(function* ({
   row,
@@ -95,7 +95,9 @@ export class GroupedAfter extends Domain.Rejection(
   $I.named("GroupedAfter", {
     description: "A later act on a group is still in force: the number of the import's last group in force"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * An undo landed on the row that the sender's screen had not received: whose, and of which change
@@ -114,7 +116,9 @@ export class UndoneSince extends Domain.Rejection(
   $I.named("UndoneSince", {
     description: "An undo landed on the row that the sender's screen had not received: whose, and of which change"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The named row or group step is unavailable to the sender for undo
@@ -136,7 +140,10 @@ export class NotYourStep extends Domain.Rejection(
     )
   },
   $I.named("NotYourStep", { description: "The named row or group step is unavailable to the sender for undo" })
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * The decision was made before a confirm that stands, so it is not undone here
@@ -182,7 +189,7 @@ type Opened = {
 /**
  * Open a decide of the review: read the sender and require the import open for them, as `openImport` does.
  *
- * @category predicates
+ * @category programs
  */
 export const openReview = Effect.fn("Review.openReview")(function* (
   read: Domain.Decision.Read<typeof Import>
@@ -214,7 +221,7 @@ type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
  * the two refusals, where a copy is answered as the first time, with nothing new: `O.none()`. Asked once before them,
  * its comparisons would multiply every way through the decide for the prover.
  *
- * @category predicates
+ * @category programs
  */
 export const openRowReview: {
   /**
@@ -247,7 +254,7 @@ export const openRowReview: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const cmd = { importId, opening: 0, sawGroup: 0 }
-   * const after = Effect.runSync(Effect.provideService(openRowReview(() => false)({ read: life, row, cmd }), CurrentActor, actor))
+   * const after = openRowReview(() => false)({ read: life, row, cmd }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * O.isSome(after) && after.value.actor.memberId // => "ana"
    * ```
@@ -283,7 +290,7 @@ export const openRowReview: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const cmd = { importId, opening: 0, sawGroup: 0 }
-   * const after = Effect.runSync(Effect.provideService(openRowReview({ read: life, row, cmd }, () => false), CurrentActor, actor))
+   * const after = openRowReview({ read: life, row, cmd }, () => false).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * O.isSome(after) && after.value.actor.memberId // => "ana"
    * ```

@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** One match's take-back as the draft reads it: the revision the match wrote, and the rows it names. */
+/**
+ * The match revision and rows whose decisions it took back
+ *
+ * **Details**
+ *
+ * One match's take-back as the draft reads it: the revision the match wrote, and the rows it names.
+ *
+ * @category models
+ */
 export class TakenBackAt extends S.Opaque<TakenBackAt, { readonly brand: unique symbol }>()(
   S.Struct({ revision: S.Int, rows: S.Array(S.String) }).pipe(
     $I.annotate("TakenBackAt", {
@@ -17,6 +25,11 @@ export class TakenBackAt extends S.Opaque<TakenBackAt, { readonly brand: unique 
   )
 ) {}
 export declare namespace TakenBackAt {
+  /**
+   * The encoded form accepted by the `TakenBackAt` schema, with `revision`, `rows`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly rows: ReadonlyArray<string>

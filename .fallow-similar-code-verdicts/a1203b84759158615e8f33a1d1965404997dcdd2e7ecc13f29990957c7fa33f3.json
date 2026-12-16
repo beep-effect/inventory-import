@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a1203b84759158615e8f33a1d1965404997dcdd2e7ecc13f29990957c7fa33f3",
+  "review_key": "similar-code:review:v1:7c093ad2654280455ead412e534d8a422a04180e899347008604eca81a6f5d6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "takeBackOffered asks whether the reader may press Take back (they can import, the import is not taken back, it still removes or restores an item); noLongerTakenBack asks whether every item it touched was changed since (nothing removable or restorable and some changed). Opposite questions over the same take-back numbers."
+}

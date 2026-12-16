@@ -17,7 +17,10 @@ export class SubmitFailed extends S.TaggedError<SubmitFailed, { readonly brand: 
     cause: S.Defect({ includeStack: true })
   },
   { description: "The form's submit returned an error" }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => SubmitFailed.make({ cause })
+}
 
 export declare namespace SubmitFailed {
   export interface Encoded {
@@ -33,7 +36,10 @@ export class DigestFailed extends S.TaggedError<DigestFailed, { readonly brand: 
     cause: S.Defect({ includeStack: true })
   },
   { description: "The browser could not compute the file's digest" }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => DigestFailed.make({ cause })
+}
 
 export declare namespace DigestFailed {
   export interface Encoded {
@@ -44,13 +50,13 @@ export declare namespace DigestFailed {
 
 /** Press a form's Save, as its submit button does, and wait for it to settle. */
 export const submitted = (form: Pick<AnyFormApi, "handleSubmit">): Effect.Effect<void, SubmitFailed> =>
-  Effect.tryPromise({ try: () => form.handleSubmit(), catch: (cause) => SubmitFailed.make({ cause }) })
+  Effect.tryPromise({ try: () => form.handleSubmit(), catch: SubmitFailed.fromCause })
 
 /** The SHA-256 digest of some bytes, as the browser works it out. */
 export const sha256 = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<ArrayBuffer, DigestFailed> =>
   Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", bytes),
-    catch: (cause) => DigestFailed.make({ cause })
+    catch: DigestFailed.fromCause
   })
 
 /** A module a test loads after resetting the module graph failed to resolve or to evaluate. */

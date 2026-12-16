@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a04d6c64069dd8c60245cb2b552049ac4afd0055c7b0bb4e13f3c37c8bf8962",
+  "review_key": "similar-code:review:v1:d52eed224fe624a4265994f7e5a27ab1a2766cdfdb158821832f6d4f5ee03e8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialDirectory filters the D1 directory by a PostgreSQL directory-link check; actingAs is a test layer that always answers one member. Different directories."
+}

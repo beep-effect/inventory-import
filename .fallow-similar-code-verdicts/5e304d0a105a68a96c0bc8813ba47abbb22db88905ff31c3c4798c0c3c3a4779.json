@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e304d0a105a68a96c0bc8813ba47abbb22db88905ff31c3c4798c0c3c3a4779",
+  "review_key": "similar-code:review:v1:a996e1810431a77e34854561d75f5897fffbaca08b368bd1cb34b237fe7276d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyHeader (empty.tsx) renders `empty-header` as <div> with \"flex max-w-sm flex-col items-center\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

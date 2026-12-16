@@ -1,10 +1,9 @@
 /**
- * Every package with screens the app mounts must be in the two lists Tailwind reads class names from, or the classes
- * only its screens use are missing from the stylesheet and nothing else fails: every text is right and the layout is
- * wrong. The two lists are the `@source` lines of `apps/inventory/src/web/index.css` (development) and
- * `screenPackages` in `apps/inventory/vite.config.ts` (the production build narrows the sources to the files the
- * entry reaches in them). A package has screens when it has a `.tsx` file under `src`; it is the app's when the app
- * declares it.
+ * Checks that Tailwind can find classes used by every screen package the app declares as a dependency.
+ * A package qualifies when its source contains a TSX file. Its source directory must appear in the development
+ * stylesheet's `@source` directives, and its package directory must appear under its name in `screenPackages`
+ * for the production build. Production narrows the scan to files reachable from the entry. Missing a package
+ * can leave a screen's text intact while the styles used only by that screen disappear.
  *
  * @packageDocumentation
  */
@@ -16,17 +15,22 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Every package with screens in both lists, or what is missing
+ *
+ * **Details**
+ *
  * What `laws screens` finds: every package with screens in both lists, or a refusal and each thing missing.
  *
- * @category schemas
+ * @category models
  */
 export const ScreensFinding = S.TaggedUnion({
   Listed: {
@@ -50,38 +54,117 @@ export const ScreensFinding = S.TaggedUnion({
   NoFolder: {
     where: S.String.pipe(S.annotateKey({ description: "The folder an @source line names, which does not exist" }))
   }
-}).pipe($I.annotate("ScreensFinding", { description: "Every package with screens in both lists, or what is missing" }))
+}).pipe(
+  $I.annotate("ScreensFinding", { description: "Every package with screens in both lists, or what is missing" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    screensSentence: schema.match({
+      Listed: ({ names }) =>
+        out(`check-screens OK  ${names.length} packages with screens, each in both lists: ${A.join(names, ", ")}`),
+      Refused: () => err("check-screens FAIL"),
+      NoBlock: () => err("  apps/inventory/vite.config.ts has no `const screenPackages = { ... }` to read"),
+      NoSource: ({ name, where, add }) =>
+        err(
+          `  ${name} has screens (${where}/src) and no \`@source\` line in apps/inventory/src/web/index.css: add @source "${add}";`
+        ),
+      NotListed: ({ name, where }) =>
+        err(
+          `  ${name} has screens and is not in \`screenPackages\` in apps/inventory/vite.config.ts with its folder (${where}): the production stylesheet would lack its classes`
+        ),
+      NoPackage: ({ name, where }) => err(`  screenPackages names ${name} at ${where}, which is no package`),
+      NoFolder: ({ where }) => err(`  index.css names the source ${where}, which does not exist`)
+    })
+  }))
+)
 
-/**
- * The decoded value of `ScreensFinding`.
- *
- * @category models
- */
 export type ScreensFinding = typeof ScreensFinding.Type
 
-/** The encoded value of `ScreensFinding`, written out, and each of its cases. */
 export declare namespace ScreensFinding {
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"Listed"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type Listed = Extract<ScreensFinding, { readonly _tag: "Listed" }>
+  /**
+   * The wire representation of the `Listed` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Listed {
+    /**
+     * The `Listed` case of `ScreensFinding` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Listed"
       readonly names: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ScreensFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ScreensFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoBlock"`.
+   *
+   * @category models
+   */
   export type NoBlock = Extract<ScreensFinding, { readonly _tag: "NoBlock" }>
+  /**
+   * The wire representation of the `NoBlock` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoBlock {
+    /**
+     * The `NoBlock` case of `ScreensFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoBlock"
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoSource"`.
+   *
+   * @category models
+   */
   export type NoSource = Extract<ScreensFinding, { readonly _tag: "NoSource" }>
+  /**
+   * The wire representation of the `NoSource` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoSource {
+    /**
+     * The `NoSource` case of `ScreensFinding` in its serialized form, with `name`, `where`, `add`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoSource"
       readonly name: string
@@ -89,29 +172,79 @@ export declare namespace ScreensFinding {
       readonly add: string
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NotListed"`.
+   *
+   * @category models
+   */
   export type NotListed = Extract<ScreensFinding, { readonly _tag: "NotListed" }>
+  /**
+   * The wire representation of the `NotListed` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotListed {
+    /**
+     * The `NotListed` case of `ScreensFinding` in its serialized form, with `name`, `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotListed"
       readonly name: string
       readonly where: string
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoPackage"`.
+   *
+   * @category models
+   */
   export type NoPackage = Extract<ScreensFinding, { readonly _tag: "NoPackage" }>
+  /**
+   * The wire representation of the `NoPackage` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoPackage {
+    /**
+     * The `NoPackage` case of `ScreensFinding` in its serialized form, with `name`, `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoPackage"
       readonly name: string
       readonly where: string
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoFolder"`. Read the decoded payload from `where`.
+   *
+   * @category models
+   */
   export type NoFolder = Extract<ScreensFinding, { readonly _tag: "NoFolder" }>
+  /**
+   * The wire representation of the `NoFolder` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoFolder {
+    /**
+     * The `NoFolder` case of `ScreensFinding` in its serialized form, with `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoFolder"
       readonly where: string
     }
   }
+  /**
+   * The encoded form accepted by the `ScreensFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Listed.Encoded
     | Refused.Encoded
@@ -123,31 +256,9 @@ export declare namespace ScreensFinding {
 }
 
 /**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const screensSentence: (finding: ScreensFinding) => Line = ScreensFinding.match({
-  Listed: ({ names }) =>
-    out(`check-screens OK  ${names.length} packages with screens, each in both lists: ${A.join(names, ", ")}`),
-  Refused: () => err("check-screens FAIL"),
-  NoBlock: () => err("  apps/inventory/vite.config.ts has no `const screenPackages = { ... }` to read"),
-  NoSource: ({ name, where, add }) =>
-    err(
-      `  ${name} has screens (${where}/src) and no \`@source\` line in apps/inventory/src/web/index.css: add @source "${add}";`
-    ),
-  NotListed: ({ name, where }) =>
-    err(
-      `  ${name} has screens and is not in \`screenPackages\` in apps/inventory/vite.config.ts with its folder (${where}): the production stylesheet would lack its classes`
-    ),
-  NoPackage: ({ name, where }) => err(`  screenPackages names ${name} at ${where}, which is no package`),
-  NoFolder: ({ where }) => err(`  index.css names the source ${where}, which does not exist`)
-})
-
-/**
  * Compares the packages with screens against both lists.
  *
- * @category rules
+ * @category programs
  */
 export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Return<
   ReadonlyArray<ScreensFinding>,
@@ -163,7 +274,7 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
   const packagesDir = repo.join(repo.root, "packages")
   const workspaces = A.filter(all, (workspace) => Str.startsWith(`${packagesDir}/`)(workspace.dir))
   const appPackage = yield* repo.json(Manifest)(repo.join(app, "package.json"))
-  const declared = R.keys({ ...appPackage.dependencies, ...appPackage.devDependencies })
+  const declared = R.keys(R.union(appPackage.dependencies, appPackage.devDependencies, (_, next) => next))
   const withScreens = yield* Effect.filter(
     A.filter(workspaces, (workspace) => O.exists(workspace.manifest.name, (name) => A.contains(declared, name))),
     (workspace) =>
@@ -171,21 +282,21 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
     { concurrency: 1 }
   )
 
-  // `@source "../../../../packages/x/src";` lines, as folders.
+  // Tailwind resolves each source directory relative to the stylesheet.
   const cssText = yield* repo.text(css)
   const sources = A.dedupe(
     A.map(A.fromIterable(Str.matchAll(/^@source "([^"]+)";/gm)(cssText)), (match) =>
       repo.resolve(repo.dirname(css), match[1] ?? "")
     )
   )
-  // The entries of `screenPackages`: `"@scope/name": fileURLToPath(new URL("../../packages/x", import.meta.url))`.
+  // Vite resolves each package directory relative to the configuration module.
   const viteText = yield* repo.text(vite)
   const block = O.fromNullishOr(/const screenPackages = \{([\s\S]*?)\n\}/.exec(viteText))
-  const listed = R.fromEntries(
-    O.match(block, {
-      onNone: () => A.empty<readonly [string, string]>(),
+  const listed = block.pipe(
+    O.match({
+      onNone: () => R.empty<string, string>(),
       onSome: (found) =>
-        A.map(
+        R.fromIterableWith(
           A.fromIterable(
             Str.matchAll(/"([^"]+)":\s*fileURLToPath\(new URL\("([^"]+)", import\.meta\.url\)\)/g)(found[1] ?? "")
           ),

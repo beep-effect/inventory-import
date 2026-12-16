@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:220eab262137ec9e5b36d6499b414be6e4fc7b4b18caf8bf0e285ae68c2893a4",
+  "review_key": "similar-code:review:v1:9b664de1db7b678bb0bcd18d18c5014fbc3c256379d535904f4fe843284b9576",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.lt and SemVer.lte are public comparison methods; lt is true only for -1 while lte also accepts 0."
+}

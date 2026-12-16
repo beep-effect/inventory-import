@@ -1,8 +1,10 @@
 /**
- * `ci`: the steps of the workflows that were inline shell or script, as commands (`docs/standards/commands-only.md`).
+ * The `ci` commands run individual workflow steps from the repository root.
  * A workflow's step runs one as `bun run beep ci <step>`, with the same `env:` it gave the shell; each hands its
  * results to the runner's files, and prints them on standard output where those are not set, so each runs on a
  * workstation too.
+ *
+ * **Details**
  *
  * - `ci ledger-base` (ci.yml, `rest`): the base the bans' ledgers are compared with on a push.
  * - `ci tested-main` (ci.yml, `rest`): on a pull request, the `main` the run merged the head with, for the merge gate.
@@ -12,10 +14,30 @@
  * - `ci release-head <branch> <tag> <commit>` (`production`): deploy only while the commit CI checked is still the
  *   head.
  * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
- *   to the commit it checked (docs/reference.md).
- * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
+ *   to the commit it checked.
+ * - `ci security <base> [<pr>]` (ci.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
+ * - `ci similar-code-scan <base> <dir>` (ci.yml, `similar-code-review`): fallow's similar-code discovery of a change,
+ *   run again while its run limit left functions without a vector, and in halves when it reached the comparison limit.
+ * - `ci similar-code-full <dir>` (fallow.yml, `similar-code`): fallow's similar-code discovery of the whole repository,
+ *   in slices of source files, so every pair is compared under fallow's comparison limit.
+ * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review`): complete similar-code discoveries, each of
+ *   their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
+ * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
+ *   its red jobs and the merges since the last green night.
+ * - `ci pre-push` and `ci preflight`: the publication check of a push, in a lease folder on disk.
+ * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
+ * - `ci census [--since <instant>] [--until <instant>] [--json]`: a census of `ci.yml`'s runs in a window, their wait
+ *   for a runner and their work.
+ * - `ci census-pulls [--since <instant>] [--until <instant>] [--json]`: runs and billed job-minutes for each merged pull
+ *   request, and the time from a push to both required gates by class of change.
+ * - `ci plan [--github] [--verify <partition>]... <base>`: the partitions a run allocates from the partition table, and
+ *   the check an allocated job runs on the plan it was given.
+ * - `ci relevance [--since <instant>] [--until <instant>] [--json]`: for each merged pull request, the billed minutes
+ *   spent on jobs and tasks its change could not fail, by event and cause.
+ * - `ci relevance-weekly [--budget <calls>] [--emit] [--rehearse]`: nightly cache warming and Monday issue check
+ *   for weekly CI relevance.
  *
  * @packageDocumentation
  */
@@ -23,6 +45,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Argument from "effect/cli/Argument"
@@ -30,9 +53,14 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
+import { LocalStage } from "../Check/CheckChanged.schema.ts"
+import { ProcessTable } from "../Check/ProcessTable.service.ts"
+import { ciCensusCommand } from "./Census.command.ts"
+import { ciCensusPullsCommand } from "./CensusPulls.command.ts"
 import {
   ledgerBaseStep,
   maskDeployEmails,
+  nightRedStep,
   nightlyFailedStep,
   referenceStep,
   releaseHeadStep,
@@ -43,8 +71,23 @@ import {
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
+import { ciPlanCommand } from "./CiPlan.command.ts"
+import { fallowTestsStep } from "./FallowTests.task.ts"
+import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
+import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
+import { ciRelevanceCommand, ciRelevanceWeeklyCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
+import {
+  formerVerdictsFile,
+  scanAttempts,
+  similarCodeFullStep,
+  similarCodeScanStep,
+  similarCodeSplitStep,
+  similarCodeStep,
+  sliceFiles,
+  verdictsFolder
+} from "./SimilarCode.task.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
 
@@ -53,29 +96,41 @@ const ciMaskDeployEmailsCommand = Command.make("mask-deploy-emails", {}, () => m
   example({ does: "Registers deploy allowlist emails with the Actions runner before showing a plan" })
 )
 
-/** `ci ledger-base`. */
+/**
+ * `ci ledger-base`.
+ *
+ * @category programs
+ */
 export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerBaseStep()).pipe(
   Command.withShortDescription(
     "On a push: an earlier passing push that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
   ),
   Command.withDescription(
-    "`ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
+    "`ci.yml`, job `laws`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
   ),
   example({ does: "Writes the step's ledger_base from an earlier push that holds every ledger" })
 )
 
-/** `ci shared-cache`. */
+/**
+ * `ci shared-cache`.
+ *
+ * @category programs
+ */
 export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => sharedCacheStep()).pipe(
   Command.withShortDescription(
     "Turbo's shared cache for the job from API, TEAM, TOKEN and MODE: TURBO_API, TURBO_TEAM, TURBO_TOKEN and TURBO_CACHE for its later steps, or none when one is not given"
   ),
   Command.withDescription(
-    "`ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty."
+    "`ci.yml`, three jobs (`laws`, `parts`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty."
   ),
   example({ does: "Sets turbo's shared cache for the job's later steps, or none when a setting is missing" })
 )
 
-/** `ci robot-pin`. */
+/**
+ * `ci robot-pin`.
+ *
+ * @category programs
+ */
 export const ciRobotPinCommand = Command.make("robot-pin", {}, () => robotPinStep()).pipe(
   Command.withShortDescription(
     "The reasoner's pin (packages/ontology/robot.lock.json): XDG_CACHE_HOME for the job, and java, sha256 and folder as the step's outputs"
@@ -86,18 +141,26 @@ export const ciRobotPinCommand = Command.make("robot-pin", {}, () => robotPinSte
   example({ does: "Reads the reasoner's pin and sets its cache folder, java, sha256 and folder for the job" })
 )
 
-/** `ci tested-main`. */
+/**
+ * `ci tested-main`.
+ *
+ * @category programs
+ */
 export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedMainStep()).pipe(
   Command.withShortDescription(
     "On a pull request: the main the run merged the head with (the checkout's first parent), as the step's `main`, which the next step's name shows the merge gate"
   ),
   Command.withDescription(
-    "`ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, \"The main this run tested, <sha>\", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job."
+    "`ci.yml`, job `plan`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, \"The main this run tested, <sha>\", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job."
   ),
   example({ does: "Writes the step's main: the main this pull request's run merged its head with" })
 )
 
-/** `ci staging-turn <commit>`. */
+/**
+ * `ci staging-turn <commit>`.
+ *
+ * @category programs
+ */
 export const ciStagingTurnCommand = Command.make("staging-turn", { commit }, (args) =>
   stagingTurnStep(args.commit)
 ).pipe(
@@ -113,7 +176,11 @@ export const ciStagingTurnCommand = Command.make("staging-turn", { commit }, (ar
   })
 )
 
-/** `ci release-head <branch> <tag> <commit>`. */
+/**
+ * `ci release-head <branch> <tag> <commit>`.
+ *
+ * @category programs
+ */
 export const ciReleaseHeadCommand = Command.make(
   "release-head",
   {
@@ -135,7 +202,11 @@ export const ciReleaseHeadCommand = Command.make(
   })
 )
 
-/** `ci reference <commit>`. */
+/**
+ * `ci reference <commit>`.
+ *
+ * @category programs
+ */
 export const ciReferenceCommand = Command.make("reference", { commit }, (args) => referenceStep(args.commit)).pipe(
   Command.withShortDescription(
     "After a passing push run of main: the reference point (branch `reference`) moves forward to the commit, never back and never forced; exit 1 when main's history does not hold the commit or git refuses"
@@ -149,7 +220,22 @@ export const ciReferenceCommand = Command.make("reference", { commit }, (args) =
   })
 )
 
-/** `ci security <base> [<pr>]`. */
+const ciFallowTestsCommand = Command.make(
+  "fallow-tests",
+  { report: Argument.String("report").pipe(Argument.withDescription("The native Fallow audit JSON file")) },
+  ({ report }) => fallowTestsStep(report)
+).pipe(
+  Command.withDescription(
+    "Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits."
+  ),
+  example({ words: "fallow-results.json", does: "Checks introduced test functions against the PR complexity limits" })
+)
+
+/**
+ * `ci security <base> [<pr>]`.
+ *
+ * @category programs
+ */
 export const ciSecurityCommand = Command.make(
   "security",
   {
@@ -165,7 +251,7 @@ export const ciSecurityCommand = Command.make(
     "fallow's security candidates on the lines changed since a commit, as Markdown in the run's summary and in a pull request's sticky comment. Advisory: never fails on a finding"
   ),
   Command.withDescription(
-    "`fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
+    "`ci.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
   ),
   example({
     words: "origin/main 812",
@@ -173,7 +259,106 @@ export const ciSecurityCommand = Command.make(
   })
 )
 
-/** `ci nightly-failed <sentence>`. */
+/**
+ * `ci similar-code-scan <base> <dir>`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeScanCommand = Command.make(
+  "similar-code-scan",
+  {
+    base: Argument.String("base").pipe(
+      Argument.withDescription("The commit the change is compared with, such as HEAD^1 in a merge commit")
+    ),
+    dir: Argument.String("dir").pipe(Argument.withDescription("The folder each discovery's JSON is written to"))
+  },
+  ({ base, dir }) => similarCodeScanStep({ base, dir })
+).pipe(
+  Command.withShortDescription(
+    "fallow's similar-code discovery of the functions changed since <base>, run again while its run limit left functions without a vector, and in halves when it reached the comparison limit"
+  ),
+  Command.withDescription(
+    `\`ci.yml\`, job \`similar-code-review\`: runs \`fallow similar-code --changed-since <base> --format json\` into <dir>/slice-000.json, and runs it again, at most ${scanAttempts} times in all, while the embedding phase skipped functions for \`provider-failure\` or \`timeout\`: fallow stops embedding at 15 minutes it fixes, and each run reuses the vectors the last one cached, so the discovery does not depend on how warm the cache was. Prints, after each run, how many functions still have no vector. A change whose pairs pass the 1,000,000 comparisons fallow fixes for one run is scanned again in halves of its files, as \`similar-code-full\` does, until none reaches that limit or it is one file. \`ci similar-code <dir>\` then reviews every candidate. A run of fallow that ends with a non-zero exit code fails.`
+  ),
+  example({
+    words: 'HEAD^1 "$RUNNER_TEMP/similar-code"',
+    does: "Writes the discoveries of the functions the merge commit changed, every pair of them compared"
+  })
+)
+
+/**
+ * `ci similar-code-full <dir>`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeFullCommand = Command.make(
+  "similar-code-full",
+  {
+    dir: Argument.String("dir").pipe(Argument.withDescription("The folder each slice's discovery JSON is written to"))
+  },
+  ({ dir }) => similarCodeFullStep(dir)
+).pipe(
+  Command.withShortDescription(
+    "fallow's similar-code discovery of the whole repository, in slices of source files, every pair compared"
+  ),
+  Command.withDescription(
+    `\`fallow.yml\`, job \`similar-code\`: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. \`ci similar-code <dir>\` then reviews every candidate.`
+  ),
+  example({
+    words: '"$RUNNER_TEMP/similar-code"',
+    does: "Writes one discovery for each slice of the repository's source files, every pair of functions compared"
+  })
+)
+
+/**
+ * `ci similar-code-split`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeSplitCommand = Command.make("similar-code-split", {}, () => similarCodeSplitStep()).pipe(
+  Command.withShortDescription(
+    `Moves the verdicts left in ${formerVerdictsFile} into ${verdictsFolder}, one file for each, and deletes the file`
+  ),
+  Command.withDescription(
+    `Run on a branch after merging \`main\`, when the branch added verdicts to ${formerVerdictsFile}: writes each verdict to ${verdictsFolder}/<its candidate id's last part>.json, skips a candidate whose file is there, and deletes ${formerVerdictsFile}. Says how many it moved and how many it left. With no ${formerVerdictsFile}, it says so and changes nothing.`
+  ),
+  example({ does: "Moves this branch's verdicts from the former file into the folder" })
+)
+
+/**
+ * `ci similar-code <candidates>...`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeCommand = Command.make(
+  "similar-code",
+  {
+    candidates: Argument.String("candidates").pipe(
+      Argument.withDescription(
+        "Each JSON file `fallow similar-code --format json` wrote, one for each shard of the scan, or the folder they are in"
+      ),
+      Argument.atLeast(1)
+    )
+  },
+  ({ candidates }) => similarCodeStep(candidates)
+).pipe(
+  Command.withShortDescription(
+    `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFolder}; exit 1 with what is open`
+  ),
+  Command.withDescription(
+    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan, or every discovery of a folder, which fails when it holds none; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+  ),
+  example({
+    words: '"$RUNNER_TEMP/similar-code"',
+    does: "Checks that each discovery is complete and that every candidate has a verdict"
+  })
+)
+
+/**
+ * `ci nightly-failed <sentence>`.
+ *
+ * @category programs
+ */
 export const ciNightlyFailedCommand = Command.make(
   "nightly-failed",
   {
@@ -195,6 +380,24 @@ export const ciNightlyFailedCommand = Command.make(
   })
 )
 
+/**
+ * `ci night-red`.
+ *
+ * @category programs
+ */
+export const ciNightRedCommand = Command.make("night-red", {}, () => nightRedStep()).pipe(
+  Command.withShortDescription(
+    "The nightly run of everything on main is red: comment on the open main-nightly issue, or open it"
+  ),
+  Command.withDescription(
+    "`ci.yml`, after a red nightly run of everything on main (`schedule`, or `workflow_dispatch` when asked for again): names the run's red jobs, read from GitHub (`GITHUB_RUN_ID`), and the pull requests merged since the last green night (the commit of `ci.yml`'s last passing `schedule` or `workflow_dispatch` run on main, and the merges after it in git's first-parent history, which needs the whole history checked out), and comments it on the open issue labelled `main-nightly`, or opens \"The nightly run of everything on main is red\" with it, through `gh` (`GH_TOKEN`). A red night is main red: the merge gate (`pr merge`) reads the same run and refuses until it is mended. The run's address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`; one unset is a failure that names it."
+  ),
+  example({ does: "Names the red night's jobs and the merges since the last green night on the main-nightly issue" })
+)
+
+/** The hook's leases, over the host's process table: the commands that check a push or list its leftovers use them. */
+const leasesLive = PrePushLeases.layer.pipe(Layer.provide(ProcessTable.layer))
+
 /** The Lefthook adapter for Git's pre-push protocol. */
 const ciPrePushCommand = Command.make(
   "pre-push",
@@ -207,9 +410,10 @@ const ciPrePushCommand = Command.make(
       Effect.flatMap((input) => prePush({ input, remote: location }))
     )
 ).pipe(
+  Command.provide(leasesLive),
   Command.withShortDescription("Check Git's feature-branch updates from pre-push stdin against freshly fetched main"),
   Command.withDescription(
-    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main."
+    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs); its steps' TMPDIR is a short folder of the lease's own, `~/.cache/beep/t/<nonce>`, so a socket bound under it fits a Unix socket's path. It first removes the leases whose process is gone, and its own lease is removed when it ends."
   ),
   example({ words: "origin <push-url>", does: "Reads Git's pre-push records and checks the named branch updates" })
 )
@@ -219,21 +423,66 @@ const ciPreflightCommand = Command.make(
   "preflight",
   {
     head: Argument.String("head").pipe(Argument.withDescription("The commit or ref to check")),
-    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin"))
+    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin")),
+    stage: Flag.Literals("stage", LocalStage.literals).pipe(
+      Flag.withDescription(
+        "reached: every step CI selects for the change, CI's heavy jobs' included; first: the plan's first stage alone, the laws, as the pre-push hook runs it"
+      ),
+      Flag.withDefault("reached")
+    )
   },
-  ({ head, remote }) => preflight({ ref: head, remote })
+  ({ head, remote, stage }) => preflight({ ref: head, remote, stage })
 ).pipe(
+  Command.provide(leasesLive),
   Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
   Command.withDescription(
-    "Run the same offline checks as the pre-push hook in a temporary clone. Prints the tested commit, base, tree, job selections and steps that require Actions or Cloudflare."
+    "Run the offline checks CI selects for the change in a clone in its lease folder on disk, to diagnose a failed run; with `--stage first`, only the plan's first stage, the laws, which is what the pre-push hook runs. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
   ),
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
 )
 
-/** The group's steps, which a test runs with a runner and a GitHub of its own. */
+/** What the publication check left: listed, and removed with `--remove` where that is proved safe. */
+const ciLeftoversCommand = Command.make(
+  "leftovers",
+  {
+    remove: Flag.Boolean("remove").pipe(
+      Flag.withDescription(
+        "Remove the leases whose process is gone, and the hook's old folders and refs of this repository that no process has open and that were not touched for two hours"
+      ),
+      Flag.withDefault(false)
+    ),
+    legacyIn: Flag.String("legacy-in").pipe(
+      Flag.withDescription(
+        "A temporary folder to look in for the hook's old folders, besides TMPDIR and /tmp. Repeat for each folder"
+      ),
+      Flag.atLeast(1),
+      Flag.optional
+    )
+  },
+  ({ remove, legacyIn }) => ciLeftovers({ remove, legacyIn: O.getOrElse(legacyIn, A.empty<string>) })
+).pipe(
+  Command.provide(leasesLive),
+  Command.withShortDescription(
+    "List what the publication check left: leases live and dead, and its old folders and refs; --remove removes what is proved safe"
+  ),
+  Command.withDescription(
+    "Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), the steps' TMPDIR folders in `~/.cache/beep/t/` that no lease of this repository holds (TEMP, with the lease their `.beep-lease` names, size and age; a running push of another repository shows there as LIVE), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, which also removes a TEMP folder whose `.beep-lease` names a lease of its own name whose owner is proved gone, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own."
+  ),
+  example({
+    words: "--remove --legacy-in ~/.cache/agent-tmp",
+    does: "Lists the leftovers, then removes the dead leases and the old ones that may go"
+  })
+)
+
+/**
+ * The group's steps, which a test runs with a runner and a GitHub of its own.
+ *
+ * @category constants
+ */
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
   ciMaskDeployEmailsCommand,
+  ciNotHeldCommand,
   ciTestedMainCommand,
   ciSharedCacheCommand,
   ciRobotPinCommand,
@@ -241,12 +490,28 @@ export const ciSteps = A.make(
   ciReleaseHeadCommand,
   ciReferenceCommand,
   ciSecurityCommand,
+  ciFallowTestsCommand,
+  ciSimilarCodeScanCommand,
+  ciSimilarCodeFullCommand,
+  ciSimilarCodeSplitCommand,
+  ciSimilarCodeCommand,
   ciNightlyFailedCommand,
+  ciNightRedCommand,
   ciPrePushCommand,
-  ciPreflightCommand
+  ciPreflightCommand,
+  ciLeftoversCommand,
+  ciCensusCommand,
+  ciCensusPullsCommand,
+  ciPlanCommand,
+  ciRelevanceCommand,
+  ciRelevanceWeeklyCommand
 )
 
-/** The `ci` group, with the runner's files and GitHub through `gh`. */
+/**
+ * The `ci` group, with the runner's files and GitHub through `gh`.
+ *
+ * @category programs
+ */
 export const ciCommand = Command.make("ci").pipe(
   Command.withShortDescription("The workflows' steps that were inline shell or script, as commands"),
   Command.withDescription(

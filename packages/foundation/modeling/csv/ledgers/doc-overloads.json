@@ -1,7 +1,0 @@
-{
-  "packages/foundation/modeling/csv/src/Csv.ts": 18,
-  "packages/foundation/modeling/csv/src/CsvOptions.schema.ts": 8,
-  "packages/foundation/modeling/csv/src/CsvPosition.schema.ts": 2,
-  "packages/foundation/modeling/csv/src/CsvTable.schema.ts": 2,
-  "packages/foundation/modeling/csv/src/internal/machine.ts": 4
-}

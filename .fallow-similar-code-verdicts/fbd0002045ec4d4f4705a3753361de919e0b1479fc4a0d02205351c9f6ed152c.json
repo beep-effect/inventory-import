@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbd0002045ec4d4f4705a3753361de919e0b1479fc4a0d02205351c9f6ed152c",
+  "review_key": "similar-code:review:v1:0e5e34af1c3ebfff9a53ca902d7c76f4157d26e5087ba9728c957a9850609535",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "explicitIndentBlockSeqStart reacts to a block sequence root with an explicit indentation indicator, while flowMapIndicatorKeyStart reacts to a flow-sourced map root whose output begins with an explicit-key indicator; each is a separate libyaml emitter rule."
+}

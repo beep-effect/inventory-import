@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:475ea464e8e42d0fa656c39f16b8020f0b49714d5f1a9e309fde3552d4728901",
+  "review_key": "similar-code:review:v1:1d380a25711c1d3e00e2b78887ebcced45262c52bd9f571d5792d9b7475eda52",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageFooter (message.tsx) renders `message-footer` as <div> with \"flex max-w-full min-w-0 items-center\"; CardFooter (card.tsx) renders `card-footer` as <div> with \"flex items-center px-6 [.border-t]:pt-6\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

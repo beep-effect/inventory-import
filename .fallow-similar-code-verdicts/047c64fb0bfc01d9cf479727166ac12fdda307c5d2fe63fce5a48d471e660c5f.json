@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:047c64fb0bfc01d9cf479727166ac12fdda307c5d2fe63fce5a48d471e660c5f",
+  "review_key": "similar-code:review:v1:a6bf00750ecd7e672b021a4e6578a0c359d9bd90d1d63e7c0b98abbf449509e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-host outcomeInsertOf maps a PlannedRow to the stored outcome insert (Ready/Update/Already/NotImported); catalog-contract outcomeOf maps a stored outcome kind (Created/Updated/TakenBack/...) to the RowOutcome read model. Different input and output vocabularies."
+}

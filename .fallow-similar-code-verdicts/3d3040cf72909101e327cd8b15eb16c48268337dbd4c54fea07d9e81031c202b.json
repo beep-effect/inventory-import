@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3d3040cf72909101e327cd8b15eb16c48268337dbd4c54fea07d9e81031c202b",
+  "review_key": "similar-code:review:v1:9a5b591608494cd4101e86d6fd746c6f768b46329295437cffb5f0f60aba643f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsJudge judge classifies one Effect import's specifiers into ImportFaults by module shape, while effectImportsCode judgeCode parses a file and calls judge for each Effect import, adding re-export and comment hits; caller and callee."
+}

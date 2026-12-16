@@ -15,36 +15,39 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
 
 import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import type { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
-import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { Role } from "@inventory/kernel/Role"
+import { toast } from "@inventory/ui/components/toast"
 
 import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient } from "../Access.runtime.ts"
 import { accessApi } from "../Access.runtime.ts"
 import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
+import { emailRefused } from "../Access/AuthWords.data.ts"
 import { $I } from "../internal/identity.ts"
 import { addOpen } from "./People.atoms.ts"
 
-/** What the email box says when it is empty: the contract's own sentence for an email left out of `AddPerson`. */
+/**
+ * What the email box says when it is empty: the contract's own sentence for an email left out of `AddPerson`.
+ *
+ * @category constants
+ */
 export const emailMissing = "Give the email the person signed up with."
 
 /**
- * What it says of an email the contract does not read as one: the sentence `sayError` says when the server refuses
- * the email of a request.
+ * What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`.
+ *
+ * @category constants
  */
-export const emailRefused = "Email was not accepted. Check it and try again."
-
-/** What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`. */
 export const roleRefused = "Choose a role: viewer, editor or admin."
 
 /**
@@ -56,7 +59,7 @@ const EmailField = S.String.pipe(
   S.decodeTo(
     S.Trim.check(
       S.isNonEmpty({ message: emailMissing }).abort(),
-      S.makeFilter((text) => O.isSome(S.decodeOption(EmailToFind)(text)), { message: emailRefused })
+      S.makeFilter((text) => O.isSome(EmailToFind.decodeOption(text)), { message: emailRefused })
     )
   ),
   S.decodeTo(EmailToFind)
@@ -77,19 +80,28 @@ class AddPersonFields extends S.Opaque<AddPersonFields, { readonly brand: unique
 ) {}
 
 /**
+ * The Add person form, read into the AddPerson that is sent
+ *
+ * **Details**
+ *
  * The Add person form's boxes read into the `AddPerson` that is sent. Its encoded side is what the form holds: the
  * email as typed, and the role chosen.
+ *
+ * @category models
  */
 export const AddPersonForm = AddPersonFields.pipe(
   S.decodeTo(S.toType(AddPerson)),
   $I.annotate("AddPersonForm", { description: "The Add person form, read into the AddPerson that is sent" })
 )
 
-/** The `AddPerson` the form sends. */
 export type AddPersonForm = typeof AddPersonForm.Type
 
-/** What the Add person form holds as typed: the email as typed, and the role chosen. */
 export declare namespace AddPersonForm {
+  /**
+   * What the Add person form holds as typed: the email as typed, and the role chosen.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: string
     readonly role: Role.Encoded
@@ -109,7 +121,8 @@ type AddFailure = Effect.Error<ReturnType<AccessApiClient["people"]["add"]>> | N
 
 /**
  * Sends what was read and waits for the answer. Not optimistic: only the server knows whose email it is. An answer
- * that adds nobody fails with its `AddPersonProblem`; one that adds them says so and closes the dialog.
+ * that adds nobody fails with its `AddPersonProblem`; one that adds them says so and closes the dialog; one recorded
+ * before the list showed it says the server's sentence as news, with no failure title, and closes the dialog too.
  */
 const add = Effect.fn("AddPerson.send")(function* (
   payload: AddPerson
@@ -117,8 +130,15 @@ const add = Effect.fn("AddPerson.send")(function* (
   const registry = yield* AtomRegistry.AtomRegistry
   yield* AtomRegistry.mount(registry, sendAdd)
   registry.set(sendAdd, payload)
-  const outcome = yield* AtomRegistry.getResult(registry, sendAdd, { suspendOnWaiting: true })
-  const person = yield* Effect.fromResult(outcome)
+  const answer = yield* AtomRegistry.getResult(registry, sendAdd, { suspendOnWaiting: true })
+  if (ListBehind.is(answer)) {
+    yield* Effect.sync(() => {
+      toast.info(answer.reason)
+      registry.set(addOpen, false)
+    })
+    return Person.make(answer.person)
+  }
+  const person = yield* Effect.fromResult(answer)
   yield* Effect.sync(() => {
     toast.success(`${person.name} added as ${person.role}`)
     registry.set(addOpen, false)
@@ -141,5 +161,9 @@ export const addPersonFormFor = (words: WordsShape) =>
     }
   })
 
-/** The English add-person form for callers without a reader. */
+/**
+ * The English add-person form for callers without a reader.
+ *
+ * @category constants
+ */
 export const addPersonForm = addPersonFormFor(English.words)

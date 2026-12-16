@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60252035e3f3bc769f47920add0050a82d631ff0440a799553b38da415a2ae18",
+  "review_key": "similar-code:review:v1:b5fff477267077a04ed5029595d32ede0ad77c11439daa6733bee041a247e089",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "getKeys in vendored data-table-parsers.ts keeps only own keys (R.has filter); getKeys in vendored data-table-config.ts returns R.keys as is. Module-private in two vendored files, never edited."
+}

@@ -1,7 +1,9 @@
 /**
  * The audit trail's read side on D1. Lines are written by the adapters that do the thing a line records, in the same
  * batch as that thing (an upload, an import, a change of role), never on their own, but for the line of a confirm or
- * take-back that died on our side, written after it (`ImportStore.failed`).
+ * take-back that died on our side, written after it (`ImportStore.failed`). Where the app runs the catalog's model,
+ * the lines it keeps of confirms and take-backs (`ImportLineSource`) are merged in, and a trail line one of them stands
+ * in for is left out: each confirm and take-back is said once.
  *
  * @packageDocumentation
  */
@@ -17,48 +19,83 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { count as countRows, desc, eq } from "drizzle-orm"
 
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import * as English from "@beep/locale/English"
 
+import { newestTrail, ownLinesToRead, trailPage } from "@inventory/access-domain/Activity/ActivityTrail.rules"
 import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { ImportLines } from "@inventory/kernel/ImportLine"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { activity } from "./Activity.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { readRefused } from "./internal/storage.ts"
 
-/** A historical literal line or a recorded fact, with its original actor and time. */
+/**
+ * The columns of an Activity line before wording it for the reader
+ *
+ * **Details**
+ *
+ * A historical literal line or a recorded fact, with its original actor and time.
+ *
+ * @category models
+ */
 export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Struct.omit(Activity.fields, ["actionLabel"]),
-    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
+    pressId: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The confirm or take-back press id when the line records one" }),
+      S.OptionFromNullOr
+    )
   }).pipe(
     $I.annotate("StoredActivity", {
       description: "The columns of an Activity line before wording it for the reader"
     })
   )
-) {}
+) {
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
 export declare namespace StoredActivity {
-  /** The persisted audit fields accepted by the storage decoder. */
+  /**
+   * The persisted audit fields accepted by the storage decoder.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly organizationId: string
     readonly actorId: string
     readonly actorName: string
+    readonly operator: string | null
     readonly action: string
     readonly detail: string
     readonly agent: string | null
     readonly reference: string | null
     readonly createdAt: string
     readonly fact: string | null
+    readonly pressId: string | null
   }
 }
+
+/** One organization's newest lines, as many as the page needs. */
+class RecentAsked extends S.Opaque<RecentAsked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organization: OrganizationId.pipe(S.annotateKey({ description: "The organization whose lines are read" })),
+    most: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "How many of its newest lines to read" })
+    )
+  }).pipe($I.annotate("RecentAsked", { description: "One organization's newest audit lines, as many as a page needs" }))
+) {}
 
 /** How many lines of the audit trail one organization has, as the count query answers it. */
 class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
@@ -71,27 +108,34 @@ class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique sym
  * `AuditTrailStore` over the `activity` table, read through Drizzle. Every query names the organization, so none can
  * forget its tenant.
  *
+ * **Details**
+ *
+ * Where `ImportLineSource` is provided beneath it (the app, beside the catalog's model), a page merges the model's
+ * lines in and leaves out the trail's lines they stand in for, reading that many more of the trail so the page stays
+ * whole. Without it, a page is the trail alone, as before the model kept lines.
+ *
  * @category layers
  */
 export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1Client> = Layer.effect(
   AuditTrailStore,
   Effect.gen(function* () {
     const query = yield* drizzleReads
-    // Every column of the line, newest first, the newest 500.
+    // The lines the catalog's model keeps, where the app runs it; none where it runs no model.
+    const imports = yield* Effect.serviceOption(ImportLineSource)
+    // Decode stored activity separately so malformed records trigger a warning before the read fails.
     const findRecent = SqlSchema.findAll({
-      Request: OrganizationId,
+      Request: RecentAsked,
       Result: S.Unknown,
-      execute: (organizationId) =>
+      execute: ({ organization, most }) =>
         query((db) =>
           db
             .select()
             .from(activity)
-            .where(eq(activity.organizationId, organizationId))
+            .where(eq(activity.organizationId, organization))
             .orderBy(desc(activity.createdAt))
-            .limit(500)
+            .limit(most)
         )
     })
-    const decodeActivity = S.decodeUnknownEffect(S.Array(StoredActivity))
     const countOf = SqlSchema.findOne({
       Request: OrganizationId,
       Result: ActivityCount,
@@ -103,8 +147,14 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
       query: Parameters<AuditTrailStoreShape["recent"]>[0]
     ): Effect.fn.Return<ReadonlyArray<Activity>, StorageUnavailable> {
       const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
-      const recorded = yield* findRecent(organization).pipe(readRefused("Activities.recent"))
-      const rows = yield* decodeActivity(recorded).pipe(
+      const model = yield* O.match(imports, {
+        onNone: () => Effect.succeed(ImportLines.none),
+        onSome: (source) => source.recent({ organization, most: trailPage })
+      })
+      const recorded = yield* findRecent(RecentAsked.make({ organization, most: ownLinesToRead(model.standIn) })).pipe(
+        readRefused("Activities.recent")
+      )
+      const rows = yield* StoredActivity.Collection.decodeUnknownEffect(recorded).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.logWarning("Activities.recent: stored records could not be read").pipe(
             Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
@@ -112,17 +162,24 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
         )
       )
       const render = sayActivity(words)
-      return A.map(rows, ({ fact, ...row }) =>
-        Activity.make(
-          O.match(fact, {
+      const worded = (stored: StoredActivity): Activity => {
+        const row = Struct.omit(stored, ["fact", "pressId"])
+        return stored.fact.pipe(
+          O.match({
             onNone: () => row,
             onSome: (entry) => {
               const { action: actionLabel, detail } = render(entry)
               return { ...row, action: activityActionCode(entry), actionLabel, detail }
             }
-          })
+          }),
+          (activity) => Activity.make(activity)
         )
+      }
+      // The model's lines carry no agent or reference, and are worded as the trail's are.
+      const kept = A.map(model.lines, (line) =>
+        worded(StoredActivity.make(Struct.assign(line, { agent: O.none(), reference: O.none(), pressId: O.none() })))
       )
+      return newestTrail({ own: A.map(rows, worded), model: kept, standIn: model.standIn })
     })
     const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
       organization: OrganizationId
@@ -138,3 +195,4 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
     return AuditTrailStore.of({ recent, count })
   })
 ).pipe(Layer.provide(Drizzle.layer))
+import { withStatics } from "@beep/schema/SchemaUtils"

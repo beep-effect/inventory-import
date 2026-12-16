@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1627ec7fddf85516b5e190a92be784a327a992318edc844b305e8fceec849ba",
+  "review_key": "similar-code:review:v1:738310019aac300fabb5a79473e41bca7a81cc1a7d8a09f907ad5c8c5a45e63f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "fromOxigraphGraph and fromN3Graph read the same four graph cases, but from different libraries' term types, into different carriers and errors (a Result of OxigraphSparqlError against an Effect of N3TurtleCodecError). They live in two independent driver packages that do not depend on each other."
+}

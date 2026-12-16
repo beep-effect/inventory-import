@@ -13,7 +13,15 @@ import { Instant } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
 
-/** An item an import created that someone changed afterwards: what it is, who changed it last and when. */
+/**
+ * An item changed after the import that created it
+ *
+ * **Details**
+ *
+ * An item an import created that someone changed afterwards: what it is, who changed it last and when.
+ *
+ * @category models
+ */
 export class ChangedItem extends S.Opaque<ChangedItem, { readonly brand: unique symbol }>()(
   S.Struct({
     sku: S.String.annotateKey({ description: "The item's SKU" }),
@@ -27,8 +35,12 @@ export class ChangedItem extends S.Opaque<ChangedItem, { readonly brand: unique 
     changedAt: Instant.pipe(nullAsNone({ description: "When it was last changed; null when that was not stored" }))
   }).pipe($I.annotate("ChangedItem", { description: "An item changed after the import that created it" }))
 ) {}
-/** `ChangedItem` on the wire. */
 export declare namespace ChangedItem {
+  /**
+   * `ChangedItem` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sku: string
     readonly name: string

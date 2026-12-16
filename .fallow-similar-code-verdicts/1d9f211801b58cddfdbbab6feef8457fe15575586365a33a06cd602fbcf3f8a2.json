@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d9f211801b58cddfdbbab6feef8457fe15575586365a33a06cd602fbcf3f8a2",
+  "review_key": "similar-code:review:v1:31a5fe1bb99597d839c765183d0adf2775fc08b014ff525648374809cc754166",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

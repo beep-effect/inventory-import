@@ -1,12 +1,46 @@
+import {
+  HoverCardArrow as HoverCardArrowPart,
+  HoverCardContent as HoverCardContentPart,
+  HoverCard as HoverCardPart,
+  HoverCardTrigger as HoverCardTriggerPart
+} from "@ui-sdk/react/hover-card"
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { HoverCard as HoverCardPrimitive } from "radix-ui"
 
-function HoverCard({ ...props }: React.ComponentProps<typeof HoverCardPrimitive.Root>) {
-  return <HoverCardPrimitive.Root data-slot="hover-card" {...props} />
-}
+import { kitChoices } from "@inventory/ui/KitChoices.data"
+import { nativeParts } from "@inventory/ui/NativeParts.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { popupParts } from "@inventory/ui/components/PopupParts.data"
 
-function HoverCardTrigger({ ...props }: React.ComponentProps<typeof HoverCardPrimitive.Trigger>) {
-  return <HoverCardPrimitive.Trigger data-slot="hover-card-trigger" {...props} />
+// ui-sdk's Hover Card: a preview that opens when the pointer rests on its trigger or keyboard focus stays on it
+// (`delay`, 600 ms by default; `closeDelay`, 300 ms). The trigger is a link (an `a`, so give it an `href`); anything
+// else is given through `render`, and it must be focusable to open for keyboard users. The content opens in the
+// browser's top layer in place (no portal), and the layer strips the browser's popover box, so these classes draw it.
+
+const HoverCard = nativeParts.HoverCard.bind({ HoverCard: HoverCardPart })
+
+// A trigger drawn as text (`variant="text"`) is cut to one line, with the ring a keyboard user sees once the text is
+// made focusable (a `tabIndex` on the element `render` gives).
+const hoverCardTriggerVariants = cva("", {
+  variants: {
+    variant: kitChoices.hoverCardTriggerVariant.bind({
+      default: "",
+      text: "truncate rounded-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    })
+  },
+  defaultVariants: {
+    variant: kitChoices.hoverCardTriggerVariant.initial
+  }
+})
+
+function HoverCardTrigger({
+  className,
+  variant,
+  ...props
+}: Omit<React.ComponentProps<typeof HoverCardTriggerPart>, "className"> &
+  VariantProps<typeof hoverCardTriggerVariants> & { readonly className?: string }) {
+  return <HoverCardTriggerPart className={cn(hoverCardTriggerVariants({ variant }), className)} {...props} />
 }
 
 function HoverCardContent({
@@ -14,21 +48,44 @@ function HoverCardContent({
   align = "center",
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
+}: Omit<React.ComponentProps<typeof HoverCardContentPart>, "className"> & { readonly className?: string }) {
   return (
-    <HoverCardPrimitive.Portal data-slot="hover-card-portal">
-      <HoverCardPrimitive.Content
-        data-slot="hover-card-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 w-64 origin-(--radix-hover-card-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          className
-        )}
-        {...props}
-      />
-    </HoverCardPrimitive.Portal>
+    <HoverCardContentPart
+      align={align}
+      sideOffset={sideOffset}
+      className={cn(popupParts.HoverCardContent.className, className)}
+      {...props}
+    />
   )
 }
 
-export { HoverCard, HoverCardTrigger, HoverCardContent }
+// The card places the arrow on the edge that faces its trigger and writes that side on it; the square is turned so
+// its two bordered edges face outward.
+const HoverCardArrow = styledPart(HoverCardArrowPart)(popupParts.HoverCardArrow)
+
+export {
+  /**
+   * Preview additional information about an item without leaving the page.
+   *
+   * @category constructors
+   */
+  HoverCard,
+  /**
+   * See which item the preview belongs to.
+   *
+   * @category constructors
+   */
+  HoverCardArrow,
+  /**
+   * Reveal the preview by hovering over or focusing its trigger.
+   *
+   * @category constructors
+   */
+  HoverCardTrigger,
+  /**
+   * Read the preview positioned beside the item it describes.
+   *
+   * @category constructors
+   */
+  HoverCardContent
+}

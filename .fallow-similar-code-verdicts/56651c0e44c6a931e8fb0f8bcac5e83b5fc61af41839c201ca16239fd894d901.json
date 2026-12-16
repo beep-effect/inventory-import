@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:56651c0e44c6a931e8fb0f8bcac5e83b5fc61af41839c201ca16239fd894d901",
+  "review_key": "similar-code:review:v1:1193964158ed690da9a96ac87c939002b82014f6c3c10236a4e9f030567b1d68",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c16 checks the properties an identity criterion rests on; c10 checks scheme concepts. Different rules."
+}

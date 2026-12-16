@@ -25,7 +25,7 @@ import * as Witness from "@beep/agent-record-model/Witness"
 
 const runs = { arbitrary: { runs: 50 } }
 const holdsBytes = HashSet.make("Chunk", "StoredObject", "Redacted")
-const exportsByName: Readonly<Record<string, unknown>> = {
+const exportsByName: R.ReadonlyRecord<string, unknown> = {
   ...Errors,
   ...Claim,
   ...Common,

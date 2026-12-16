@@ -22,13 +22,50 @@ import { TableProblem } from "./EffectIdioms.schema.ts"
  * it, and doubled when both do. A needs or exclusion key that is not
  * installed is stale, and so is an overlay key the index does not list.
  *
- * @param installed - The extracted modules.
- * @param tables - The curated tables to check.
- * @returns One case per problem: unplaced, doubled, then stale entries.
- * @category validation
+ * `installed` — The extracted modules.
+ *
+ * `tables` — The curated tables to check.
+ *
+ * Returns one case per problem: unplaced, doubled, then stale entries.
+ *
+ *
+ * @category getters
  */
 export const effectModuleTableProblems: {
+  /**
+   * Data-last. Reporting an exclusion for an uninstalled module.
+   *
+   * **Example** (Reporting an exclusion for an uninstalled module)
+   *
+   * ```ts
+   * import { effectModuleTableProblems } from "./EffectIdioms.rules.ts"
+   * import { EffectInstalledModules, EffectModuleTables } from "./EffectIdioms.schema.ts"
+   * import * as SemVer from "effect/SemVer"
+   *
+   * const installed = EffectInstalledModules.make({ effectVersion: SemVer.make({ major: 4, minor: 0, patch: 0 }), modules: [] })
+   * const tables = EffectModuleTables.make({ needs: {}, exclusions: {}, overlay: {} })
+   *
+   * const stale = EffectModuleTables.make({ ...tables, exclusions: { "effect/Old": "Retired" } })
+   * effectModuleTableProblems(stale)(installed).length // => 1
+   * ```
+   */
   (tables: EffectModuleTables): (installed: EffectInstalledModules) => ReadonlyArray<TableProblem>
+  /**
+   * Data-first. Matching empty tables to an empty installation.
+   *
+   * **Example** (Matching empty tables to an empty installation)
+   *
+   * ```ts
+   * import { effectModuleTableProblems } from "./EffectIdioms.rules.ts"
+   * import { EffectInstalledModules, EffectModuleTables } from "./EffectIdioms.schema.ts"
+   * import * as SemVer from "effect/SemVer"
+   *
+   * const installed = EffectInstalledModules.make({ effectVersion: SemVer.make({ major: 4, minor: 0, patch: 0 }), modules: [] })
+   * const tables = EffectModuleTables.make({ needs: {}, exclusions: {}, overlay: {} })
+   *
+   * effectModuleTableProblems(installed, tables) // => []
+   * ```
+   */
   (installed: EffectInstalledModules, tables: EffectModuleTables): ReadonlyArray<TableProblem>
 } = dual(2, (installed: EffectInstalledModules, tables: EffectModuleTables): ReadonlyArray<TableProblem> => {
   const specifiers = HashSet.fromIterable(A.map(installed.modules, (module) => module.specifier))

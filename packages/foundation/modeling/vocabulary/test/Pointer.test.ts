@@ -109,7 +109,7 @@ class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
 
 const fieldsOf = ({ fields }: SchemaMarks): Record<string, MarkReading> => {
   assertTrue(O.isSome(fields), "Expected record fields")
-  return R.fromEntries(A.map(fields.value, (field) => [field.name, field.mark]))
+  return R.fromIterableWith(fields.value, (field) => [field.name, field.mark])
 }
 
 describe("the makers", () => {
@@ -215,7 +215,7 @@ describe("reading a struct", () => {
     const reading = readKeyMark(S.String.annotateKey(forward).ast)
     assertTrue(MarkReading.guards.Path(reading))
     const [step] = reading.path.nodes
-    assertTrue(S.is(NodeStepRead)(step))
+    assertTrue(NodeStepRead.is(step))
     expect(step.direction).toBe("Forward")
     expect(step.fixed).toEqual([])
   })
@@ -396,7 +396,7 @@ describe("reading a Model.Class", () => {
 
   it("keeps the insert variant's generated id: make still takes a row with no id", () => {
     const row = LoanRow.insert.make({ status: "Open", lender: O.none(), hidden: O.none() })
-    expect(S.is(S.String.check(S.isUUID(4)))(row.id)).toBe(true)
+    assertTrue(S.is(S.String.check(S.isUUID(4)))(row.id))
   })
 })
 
@@ -415,7 +415,7 @@ describe("reading marks that are not well formed", () => {
 
   it("rejects empty, singleton and repeated several-mark keys", () => {
     for (const keys of [[], ["term"], ["term", "term"]]) {
-      expect(S.is(SeveralMarks)({ kind: "Several", keys })).toBe(false)
+      expect(SeveralMarks.is({ kind: "Several", keys })).toBe(false)
     }
   })
 
@@ -426,13 +426,13 @@ describe("reading marks that are not well formed", () => {
       ["noTerm", "path"],
       ["term", "noTerm", "path"]
     ]) {
-      assertFalse(S.is(SeveralMarks)({ kind: "Several", keys }))
+      assertFalse(SeveralMarks.is({ kind: "Several", keys }))
     }
-    assertTrue(S.is(SeveralMarks)({ kind: "Several", keys: ["term", "noTerm"] }))
+    assertTrue(SeveralMarks.is({ kind: "Several", keys: ["term", "noTerm"] }))
   })
 
   it("reports a hand-written term that is not a CURIE", () => {
-    const mark: Readonly<Record<string, unknown>> = { term: 5 }
+    const mark: R.ReadonlyRecord<string, unknown> = R.singleton("term", 5)
     const reading = readKeyMark(S.String.pipe(S.annotateKey(mark)).ast)
     expect(reading).toMatchObject({ kind: "Malformed", key: "term" })
   })
@@ -456,18 +456,18 @@ describe("reading marks that are not well formed", () => {
       | DeferredNoTermRead
     > {
       const noTerm = { reason: "Screen", slice: "party" }
-      const refusal = yield* Effect.flip(S.decodeUnknownEffect(NoTermRead, { onExcessProperty: "error" })(noTerm))
+      const refusal = yield* Effect.flip(NoTermRead.decodeUnknownEffect(noTerm, { onExcessProperty: "error" }))
       const message = 'Expected no excess property\n  at ["slice"]'
       expect(refusal.message).toBe(message)
       const expected = MalformedMark.make({ key: "noTerm", message })
-      const mark: Readonly<Record<string, unknown>> = { noTerm }
+      const mark: R.ReadonlyRecord<string, unknown> = R.singleton("noTerm", noTerm)
       expect(readKeyMark(S.String.annotateKey(mark).ast)).toEqual(expected)
       expect(readSchemaMark(S.String.annotate(mark).ast)).toEqual(expected)
     })
   )
 
   it("reports a deferred reason with no slice", () => {
-    const mark: Readonly<Record<string, unknown>> = { noTerm: { reason: "Deferred" } }
+    const mark: R.ReadonlyRecord<string, unknown> = R.singleton("noTerm", { reason: "Deferred" })
     const noSlice = readKeyMark(S.String.annotateKey(mark).ast)
     expect(noSlice).toMatchObject({ kind: "Malformed", key: "noTerm" })
   })
@@ -481,23 +481,23 @@ describe("reading marks that are not well formed", () => {
     "rejects a final node step with strict decoding and in both mark readers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly [...NodeStepRead[], ValueStepRead]> {
       const path = [{ property: "lib:loanOf", node: "lib:Loan" }]
-      const refusal = yield* Effect.flip(S.decodeUnknownEffect(LiftPathRead, { onExcessProperty: "error" })(path))
+      const refusal = yield* Effect.flip(LiftPathRead.decodeUnknownEffect(path, { onExcessProperty: "error" }))
       const message = 'Expected no excess property\n  at [0]["node"]'
       expect(refusal.message).toBe(message)
       const expected = MalformedMark.make({ key: "path", message })
-      const mark: Readonly<Record<string, unknown>> = { path }
+      const mark: R.ReadonlyRecord<string, unknown> = R.singleton("path", path)
       expect(readKeyMark(S.String.annotateKey(mark).ast)).toEqual(expected)
       expect(readSchemaMark(S.String.annotate(mark).ast)).toEqual(expected)
     })
   )
 
   it("requires a value step in both annotation stores and allows it to stand alone", () => {
-    const empty: Readonly<Record<string, unknown>> = { path: [] }
+    const empty: R.ReadonlyRecord<string, unknown> = R.singleton("path", [])
     const missing = MalformedMark.make({ key: "path", message: "Missing key\n  at [0]" })
     expect(readKeyMark(S.String.annotateKey(empty).ast)).toEqual(missing)
     expect(readSchemaMark(S.String.annotate(empty).ast)).toEqual(missing)
 
-    const valueOnly: Readonly<Record<string, unknown>> = { path: [{ property: "lib:loanStatus" }] }
+    const valueOnly: R.ReadonlyRecord<string, unknown> = R.singleton("path", [{ property: "lib:loanStatus" }])
     const expected = PathReading.make({
       path: LiftRoute.make({ nodes: [], value: ValueStepRead.make({ property: "lib:loanStatus" }) })
     })
@@ -520,28 +520,28 @@ describe("reading marks that are not well formed", () => {
         value: ValueStepRead.make({ property: "lib:loanStatus" })
       })
     })
-    const mark: Readonly<Record<string, unknown>> = { path }
+    const mark: R.ReadonlyRecord<string, unknown> = R.singleton("path", path)
     expect(readKeyMark(S.String.annotateKey(mark).ast)).toEqual(expected)
   })
 
   it("reports a path that has a value step before a node step", () => {
     const path = [{ property: "lib:loanStatus" }, { property: "lib:loanOf", node: "lib:Loan" }]
-    const mark: Readonly<Record<string, unknown>> = { path }
+    const mark: R.ReadonlyRecord<string, unknown> = R.singleton("path", path)
     expect(readKeyMark(S.String.annotateKey(mark).ast)).toMatchObject({ kind: "Malformed", key: "path" })
   })
 
   it("reports a path that explicitly sets reverse to false", () => {
     const path = [{ property: "lib:loanOf", node: "lib:Loan", reverse: false }, { property: "lib:loanStatus" }]
-    const mark: Readonly<Record<string, unknown>> = { path }
+    const mark: R.ReadonlyRecord<string, unknown> = R.singleton("path", path)
     expect(readKeyMark(S.String.annotateKey(mark).ast)).toMatchObject({ kind: "Malformed", key: "path" })
   })
 
   it("reads undefined as absent and null as malformed in both annotation stores", () => {
-    const absent: Readonly<Record<string, unknown>> = { term: undefined }
+    const absent: R.ReadonlyRecord<string, unknown> = R.singleton("term", undefined)
     expect(readKeyMark(S.String.annotateKey(absent).ast)).toEqual(none)
     expect(readSchemaMark(S.String.annotate(absent).ast)).toEqual(none)
 
-    const malformed: Readonly<Record<string, unknown>> = { term: null }
+    const malformed: R.ReadonlyRecord<string, unknown> = R.singleton("term", null)
     expect(readKeyMark(S.String.annotateKey(malformed).ast)).toMatchObject({ kind: "Malformed", key: "term" })
     expect(readSchemaMark(S.String.annotate(malformed).ast)).toMatchObject({ kind: "Malformed", key: "term" })
   })
@@ -550,7 +550,7 @@ describe("reading marks that are not well formed", () => {
 describe("the no-term reasons, read", () => {
   it("every reason of the closed list decodes as a case of NoTermRead", () => {
     for (const reason of NoTermReason.literals) {
-      expect(S.is(NoTermRead)({ reason })).toBe(true)
+      expect(NoTermRead.is({ reason })).toBe(true)
     }
   })
 })
@@ -630,7 +630,7 @@ describe("every reading schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       { arbitrary: { runs: 30 } }
     )

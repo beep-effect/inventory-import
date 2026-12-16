@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eba19e6c1753588321a053f4f2240791fd9d1059f5ef2ae3a9d56dbbc6dd79ad",
+  "review_key": "similar-code:review:v1:acd8c679e41280a1c2f0d1c5a4c966a323e42109ef8aea974c9a4dd8e1ae88f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

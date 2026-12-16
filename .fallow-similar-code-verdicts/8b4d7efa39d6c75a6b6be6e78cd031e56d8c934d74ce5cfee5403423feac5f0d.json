@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b4d7efa39d6c75a6b6be6e78cd031e56d8c934d74ce5cfee5403423feac5f0d",
+  "review_key": "similar-code:review:v1:7691b9e1356cabae15ffc1f4fbb10e1a348978959656928266ef8057435b4976",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "collectionsCode isGlobalRead matches reads of named properties on global objects (e.g. Map/Set statics), while tagsCode isTagRead matches any member read of a `_tag` key; different targets."
+}

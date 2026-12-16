@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f78e9acbdb2172a0dcd937a568e84399e77f5f5c7265f49f5c1527957ce0a29e",
+  "review_key": "similar-code:review:v1:51b884fa7369b6c881be2e46c801f655e4c10564cc42f25163f8358ffeeba3b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "baselineRounds builds the BaselineChild runs of a check baseline (warm-up, copies, edits); baselineDryLines prints those rounds as the --dry plan with a time estimate."
+}

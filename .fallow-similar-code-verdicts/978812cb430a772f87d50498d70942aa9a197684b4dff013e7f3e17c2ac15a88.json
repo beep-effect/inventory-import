@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:978812cb430a772f87d50498d70942aa9a197684b4dff013e7f3e17c2ac15a88",
+  "review_key": "similar-code:review:v1:adca2fd58e617be3f07532de92d1d48f1be931acacdb5ed4b7acd3987df92834",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

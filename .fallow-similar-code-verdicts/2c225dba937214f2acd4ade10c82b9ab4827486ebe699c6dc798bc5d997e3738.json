@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c225dba937214f2acd4ade10c82b9ab4827486ebe699c6dc798bc5d997e3738",
+  "review_key": "similar-code:review:v1:f0334af2ab632d9fe45046202528d49b1406fb26387b38a4cd7e0ecba2f7c2c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipArrow (tooltip.tsx) renders <TooltipArrowPart> with \"size-2.5 rotate-45 rounded-[2px] bg-foreground\"; TourArrow (tour.tsx) renders <PopoverArrowPart> with \"size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

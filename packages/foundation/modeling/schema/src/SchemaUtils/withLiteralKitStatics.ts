@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/withLiteralKitStatics.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/src/SchemaUtils/withLiteralKitStatics.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Reattach LiteralKit keyed helpers after a schema derivation that builds a new schema.
  *
@@ -6,8 +6,10 @@
  * @since 0.0.0
  */
 
+import { withKeyedGuards } from "../LiteralKit/internal/builders.ts";
 import { withStatics } from "./withStatics.ts";
 import type * as A from "@beep/utils/Array";
+import type * as S from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
 import type { LiteralKit as LiteralKitSchema } from "../LiteralKit/index.ts";
 
@@ -23,19 +25,24 @@ import type { LiteralKit as LiteralKitSchema } from "../LiteralKit/index.ts";
  * @category type-level
  * @since 0.0.0
  */
-export interface LiteralKitStatics<L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>
-  extends LiteralKitStaticsRecord<L> {}
+export interface LiteralKitStatics<
+  L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>,
+  Schema extends S.Constraint = LiteralKitSchema<L>,
+> extends LiteralKitStaticsRecord<L, Schema> {}
 
 // `withStatics` takes a record type, and an interface has no implicit index
 // signature, so the implementation builds the alias and the signature names
 // the interface.
-type LiteralKitStaticsRecord<L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>> = Pick<
-  LiteralKitSchema<L>,
-  "is" | "Enum" | "match" | "matchOrElse" | "toTaggedUnion"
->;
+type LiteralKitStaticsRecord<
+  L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>,
+  Schema extends S.Constraint,
+> = Pick<LiteralKitSchema<L>, "anyOf" | "Enum" | "match" | "matchOrElse" | "toTaggedUnion"> & {
+  readonly is: (<I>(input: I) => input is I & Schema["Type"]) &
+    Pick<LiteralKitSchema<L>["is"], keyof LiteralKitSchema<L>["is"]>;
+};
 
 /**
- * Copies a kit's keyed helpers (`is`, `Enum`, `match`, `matchOrElse`, `toTaggedUnion`) onto
+ * Copies a kit's keyed helpers (`is`, `anyOf`, `Enum`, `match`, `matchOrElse`, `toTaggedUnion`) onto
  * a schema derived from it.
  *
  * **Details**
@@ -63,13 +70,16 @@ type LiteralKitStaticsRecord<L extends A.NonEmptyReadonlyArray<SchemaAST.Literal
  */
 export const withLiteralKitStatics = <const L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>(
   literalKit: LiteralKitSchema<L>
-): (<S extends object>(schema: S) => S & LiteralKitStatics<L>) =>
-  withStatics(
-    (): LiteralKitStaticsRecord<L> => ({
-      is: literalKit.is,
+): (<Schema extends S.Constraint>(schema: Schema) => Schema & LiteralKitStatics<L, Schema>) =>
+  <Schema extends S.Constraint>(schema: Schema) =>
+    withStatics(schema, (target): LiteralKitStaticsRecord<L, Schema> => ({
+      is: withKeyedGuards<Schema, Pick<LiteralKitSchema<L>["is"], keyof LiteralKitSchema<L>["is"]>>({
+        schema: target,
+        guards: literalKit.is,
+      }),
+      anyOf: literalKit.anyOf,
       Enum: literalKit.Enum,
       match: literalKit.match,
       matchOrElse: literalKit.matchOrElse,
       toTaggedUnion: literalKit.toTaggedUnion,
-    })
-  );
+    }));

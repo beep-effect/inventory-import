@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a5768247ef8c087cb61caf578969e3f127883b3923c0f3f2ef2d23836dd6177d",
+  "review_key": "similar-code:review:v1:895ac36fb5cfbb37e8095ac9f54da292dee34f398f5347114e4033c098c4d93b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTable is the frame: the toolbar, the heading rows, the body and the totals. WindowedBody is the body of a long list, drawing only the lines near the view. One renders the other."
+}

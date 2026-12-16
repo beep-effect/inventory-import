@@ -23,14 +23,16 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { beforeEach, vi } from "vitest"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { EnvLine, TakenLine, envLinesOf, envTextOf, setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
+import { EnvLine, TakenLine, envLinesOf, envTextOf } from "../src/commands/Infra/InfraSetup.schema.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
 import {
   Answered,
@@ -65,6 +67,7 @@ import {
 } from "../src/commands/Infra/InfraSetup.task.ts"
 import type { Answer, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
 import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstation.service.ts"
+import { options } from "./support/infraOptions.ts"
 import type { TreeResult } from "./support/tree.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -80,7 +83,7 @@ const untouched = A.join(
   "\n"
 )
 
-/** What op says when its client cannot reach the 1Password app, as Benjamin's run printed it. */
+/** What op says when its client cannot reach the 1Password app, as a real run printed it. */
 const opDownSaid =
   "[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset"
 
@@ -100,7 +103,7 @@ interface World {
   readonly cloudflare: boolean
   readonly accounts: ReadonlyArray<{ readonly id: string; readonly name: string }>
   /** Each Alchemy profile with what it is connected to, as `profile list` prints it. */
-  readonly profiles: Readonly<Record<string, string>>
+  readonly profiles: R.ReadonlyRecord<string, string>
   readonly vaults: ReadonlyArray<{ readonly id: string; readonly name: string }>
   readonly items: ReadonlyArray<{
     readonly id: string
@@ -119,7 +122,7 @@ interface World {
   /** How many `alchemy profile list` calls answer before the listing fails; each call counts. */
   readonly listFailsAfter: number
   /** The account each profile ends up connected to when Alchemy's own login is used. */
-  readonly connects: Readonly<Record<string, string>>
+  readonly connects: R.ReadonlyRecord<string, string>
   /** The account the owner's own token belongs to. */
   readonly tokenAccount: string
   /** The second account's token: whether it verifies, and what it allows (none when it may not say). */
@@ -164,7 +167,7 @@ const world = (over: Partial<World> = {}): MutableRef.MutableRef<World> =>
       "inventory-production": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"
     },
     tokenAccount: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
-    token: { active: true, allows: O.some(previewTokenNeeds) },
+    token: { active: true, allows: O.some(A.append(previewTokenNeeds, "Access: Apps and Policies Write")) },
     opFails: O.none(),
     opDown: O.none(),
     opRefuses: O.none(),
@@ -187,6 +190,279 @@ const answer: {
   workstationAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
 )
 
+/** The fixture’s three 1Password failure modes. */
+const opFailureReply = ({
+  w,
+  asked,
+  self
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly self: string
+}): Answer | undefined => {
+  if (self === "op" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
+    return workstationAnswer({ stdout: "", stderr: `${opDownSaid}\n`, code: 1 })
+  }
+  if (self === "op" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
+    return workstationAnswer({ stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 })
+  }
+  if (self === "op" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
+    return workstationAnswer({ stdout: "", stderr: `${opHeldSaid}\n`, code: 1 })
+  }
+  return undefined
+}
+
+/** The preview subdomain and signed-in Cloudflare account. */
+const cloudflareAccountReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (Str.includes("/workers/subdomain")(asked)) {
+    return O.match(w.current.subdomainError, {
+      onNone: () => answer(json({ success: true, errors: [], result: { subdomain: "previews-owner" } }), {}),
+      onSome: (code) =>
+        answer(json({ success: false, errors: [{ code, message: `error ${code} from Cloudflare` }], result: null }), {})
+    })
+  }
+  if (asked === "cf auth whoami") {
+    return w.current.cloudflare
+      ? answer(
+          json({
+            authenticated: true,
+            tokenValid: true,
+            email: "owner@example.test",
+            accounts: w.current.accounts
+          }),
+          {}
+        )
+      : answer(json({ authenticated: false, accounts: [] }), {})
+  }
+  return undefined
+}
+
+/** The active zone and its owner. */
+const cloudflareZoneReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (asked === "cf zones list --name beep-effect.com --status active") {
+    if (O.isSome(w.current.zoneFails))
+      return workstationAnswer({ stdout: "", stderr: w.current.zoneFails.value, code: 1 })
+    const zones = w.current.zone.pipe(
+      A.fromOption,
+      A.map((id) => ({
+        name: "beep-effect.com",
+        account: w.current.zoneNamed
+          ? {
+              id,
+              name: A.findFirst(w.current.accounts, (one) => one.id === id).pipe(
+                O.match({ onNone: () => "Zone holder", onSome: (one) => one.name })
+              )
+            }
+          : { id }
+      }))
+    )
+    return answer(json(zones), {})
+  }
+  return undefined
+}
+
+/** Token identity and permissions. */
+const cloudflareTokenReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (Str.endsWith("cf accounts tokens verify")(asked)) {
+    if (O.isSome(w.current.verifyRaw)) return w.current.verifyRaw.value
+    return answer(
+      json({ id: "0123456789abcdef0123456789abcdef", status: w.current.token.active ? "active" : "disabled" }),
+      {}
+    )
+  }
+  if (Str.includes("cf accounts tokens get 0123456789abcdef0123456789abcdef")(asked)) {
+    return O.match(w.current.token.allows, {
+      onNone: () => answer("", { code: 1 }),
+      onSome: (names) =>
+        answer(json({ policies: [{ effect: "allow", permission_groups: A.map(names, (name) => ({ name })) }] }), {})
+    })
+  }
+  return undefined
+}
+
+/** The configured profile and its recorded account. */
+const profileShowReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  const shown = Str.match(/^bunx alchemy profile show --profile (\S+)$/)(asked)
+  if (O.isSome(shown)) {
+    const name = `${shown.value[1]}`
+    const providers = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
+    if (!Str.includes("Cloudflare (")(providers))
+      return answer(`- ${name}`, { code: R.has(w.current.profiles, name) ? 0 : 1 })
+    const account = Str.includes("Cloudflare (stored)")(providers)
+      ? O.some(w.current.tokenAccount)
+      : R.get(w.current.connects, name)
+    // A profile the tool cannot say an account for: its Cloudflare lines carry none.
+    if (O.isNone(account)) return answer(`- ${name}\n  Cloudflare (oauth) — needs a login again`, {})
+    // As the tool prints it: part of a token among the lines, which must reach nothing.
+    return answer(
+      A.join(
+        [`- ${name}`, "  Cloudflare (oauth) — ok", `    accessToken: ${secret}`, `    accountId: ${account.value}`],
+        "\n"
+      ),
+      {}
+    )
+  }
+  return undefined
+}
+
+/** The test comparison of profile and token accounts. */
+const profileComparisonReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  // The comparison 1Password fills: 0 the same, 3 they differ, and whatever `opFails` says when 1Password
+  // itself does not answer.
+  const compared = Str.match(/^op run --env-file \S+ -- sh -c .*\|\| exit 3 sh (\S+)$/)(asked)
+  if (O.isSome(compared)) {
+    return O.match(w.current.opFails, {
+      onSome: (code) => answer("", { code }),
+      onNone: () => answer("", { code: compared.value[1] === w.current.tokenAccount ? 0 : 3 })
+    })
+  }
+  return undefined
+}
+
+/** Profile listing and creation. */
+const profileListReply = ({
+  w,
+  asked,
+  args
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly args: ReadonlyArray<string>
+}): Answer | undefined => {
+  if (asked === "bunx alchemy profile list") {
+    w.current = { ...w.current, listFailsAfter: w.current.listFailsAfter - 1 }
+    if (w.current.listFailsAfter < 0) return answer("", { code: 1 })
+    return answer(
+      A.join(
+        [
+          `Profiles (${R.size(w.current.profiles)})`,
+          ...R.collect(w.current.profiles, (name, to) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`)
+        ],
+        "\n"
+      ),
+      {}
+    )
+  }
+  if (Str.startsWith("bunx alchemy profile create ")(asked)) {
+    w.current = {
+      ...w.current,
+      profiles: R.set(w.current.profiles, `${A.last(args).pipe(O.getOrElse(() => ""))}`, "")
+    }
+    return answer("", {})
+  }
+  return undefined
+}
+
+/** The fixture’s vaults, items and GitHub login. */
+const vaultAndGitHubReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (asked === "op vault list --format json") {
+    if (O.isSome(w.current.vaultsFail))
+      return workstationAnswer({ stdout: "", stderr: w.current.vaultsFail.value, code: 1 })
+    return answer(json(w.current.vaults), {})
+  }
+  if (Str.startsWith("op item list ")(asked)) return answer(json(w.current.items), {})
+  if (asked === "gh api user --jq .login") {
+    return O.match(w.current.github, {
+      onNone: () => answer("", { code: 1 }),
+      onSome: (login) => answer(`${login}\n`, {})
+    })
+  }
+  return undefined
+}
+
+/** Replies to account and credential discovery. */
+const accountReply = ({
+  w,
+  asked,
+  self
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly self: string
+}): Answer | undefined =>
+  opFailureReply({ w, asked, self }) ??
+  cloudflareAccountReply({ w, asked }) ??
+  cloudflareZoneReply({ w, asked }) ??
+  cloudflareTokenReply({ w, asked })
+
+/** Replies to profile discovery and creation. */
+const profileReply = ({
+  w,
+  asked,
+  args
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly args: ReadonlyArray<string>
+}): Answer | undefined =>
+  profileShowReply({ w, asked }) ?? profileComparisonReply({ w, asked }) ?? profileListReply({ w, asked, args })
+
+/** The tool's provider label when a profile is edited. */
+const profileProviderText = ({ provider, handed }: { readonly provider: string; readonly handed: string }): string =>
+  `${provider} (${provider === "GitHub" ? "gh-cli" : provider === "1Password" ? "desktop" : Str.includes("--method stored")(handed) ? "stored" : "oauth"})`
+
+/** Updates the profile fixture after a successful edit command. */
+const applyProfileEdit = ({
+  w,
+  handed
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly handed: string
+}): void => {
+  const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
+  if (O.isSome(edited)) {
+    const name = `${edited.value[1]}`
+    const added = A.map(
+      A.filter(
+        Str.split(" ")(`${edited.value[2]}`),
+        (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
+      ),
+      (provider) => profileProviderText({ provider, handed })
+    )
+    const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
+    w.current = {
+      ...w.current,
+      profiles: R.set(w.current.profiles, name, A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", "))
+    }
+  }
+}
+
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
   const line: {
@@ -203,140 +479,12 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
       Effect.sync(() => {
         const asked = line(self, args)
         w.current = { ...w.current, log: [...w.current.log, `ask: ${asked}`] }
-        if (self === "op" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
-          return { stdout: "", stderr: `${opDownSaid}\n`, code: 1 }
-        }
-        if (self === "op" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
-          return { stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 }
-        }
-        if (self === "op" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
-          return { stdout: "", stderr: `${opHeldSaid}\n`, code: 1 }
-        }
-        if (Str.includes("/workers/subdomain")(asked)) {
-          return O.match(w.current.subdomainError, {
-            onNone: () => answer(json({ success: true, errors: [], result: { subdomain: "previews-owner" } }), {}),
-            onSome: (code) =>
-              answer(
-                json({ success: false, errors: [{ code, message: `error ${code} from Cloudflare` }], result: null }),
-                {}
-              )
-          })
-        }
-        if (asked === "cf auth whoami") {
-          return w.current.cloudflare
-            ? answer(
-                json({
-                  authenticated: true,
-                  tokenValid: true,
-                  email: "owner@example.test",
-                  accounts: w.current.accounts
-                }),
-                {}
-              )
-            : answer(json({ authenticated: false, accounts: [] }), {})
-        }
-        if (asked === "cf zones list --name beep-effect.com --status active") {
-          if (O.isSome(w.current.zoneFails)) return { stdout: "", stderr: w.current.zoneFails.value, code: 1 }
-          const zones = A.map(A.fromOption(w.current.zone), (id) => ({
-            name: "beep-effect.com",
-            account: w.current.zoneNamed
-              ? {
-                  id,
-                  name: A.findFirst(w.current.accounts, (one) => one.id === id).pipe(
-                    O.match({ onNone: () => "Zone holder", onSome: (one) => one.name })
-                  )
-                }
-              : { id }
-          }))
-          return answer(json(zones), {})
-        }
-        if (Str.endsWith("cf accounts tokens verify")(asked)) {
-          if (O.isSome(w.current.verifyRaw)) return w.current.verifyRaw.value
-          return answer(
-            json({ id: "0123456789abcdef0123456789abcdef", status: w.current.token.active ? "active" : "disabled" }),
-            {}
-          )
-        }
-        if (Str.includes("cf accounts tokens get 0123456789abcdef0123456789abcdef")(asked)) {
-          return O.match(w.current.token.allows, {
-            onNone: () => answer("", { code: 1 }),
-            onSome: (names) =>
-              answer(
-                json({ policies: [{ effect: "allow", permission_groups: A.map(names, (name) => ({ name })) }] }),
-                {}
-              )
-          })
-        }
-        const shown = Str.match(/^bunx alchemy profile show --profile (\S+)$/)(asked)
-        if (O.isSome(shown)) {
-          const name = `${shown.value[1]}`
-          const providers = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
-          if (!Str.includes("Cloudflare (")(providers))
-            return answer(`- ${name}`, { code: R.has(w.current.profiles, name) ? 0 : 1 })
-          const account = Str.includes("Cloudflare (stored)")(providers)
-            ? O.some(w.current.tokenAccount)
-            : R.get(w.current.connects, name)
-          // A profile the tool cannot say an account for: its Cloudflare lines carry none.
-          if (O.isNone(account)) return answer(`- ${name}\n  Cloudflare (oauth) — needs a login again`, {})
-          // As the tool prints it: part of a token among the lines, which must reach nothing.
-          return answer(
-            A.join(
-              [
-                `- ${name}`,
-                "  Cloudflare (oauth) — ok",
-                `    accessToken: ${secret}`,
-                `    accountId: ${account.value}`
-              ],
-              "\n"
-            ),
-            {}
-          )
-        }
-        // The comparison 1Password fills: 0 the same, 3 they differ, and whatever `opFails` says when 1Password
-        // itself does not answer.
-        const compared = Str.match(/^op run --env-file \S+ -- sh -c .*\|\| exit 3 sh (\S+)$/)(asked)
-        if (O.isSome(compared)) {
-          return O.match(w.current.opFails, {
-            onSome: (code) => answer("", { code }),
-            onNone: () => answer("", { code: compared.value[1] === w.current.tokenAccount ? 0 : 3 })
-          })
-        }
-        if (asked === "bunx alchemy profile list") {
-          w.current = { ...w.current, listFailsAfter: w.current.listFailsAfter - 1 }
-          if (w.current.listFailsAfter < 0) return answer("", { code: 1 })
-          return answer(
-            A.join(
-              [
-                `Profiles (${R.size(w.current.profiles)})`,
-                ...A.map(
-                  R.toEntries(w.current.profiles),
-                  ([name, to]) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`
-                )
-              ],
-              "\n"
-            ),
-            {}
-          )
-        }
-        if (Str.startsWith("bunx alchemy profile create ")(asked)) {
-          w.current = {
-            ...w.current,
-            profiles: { ...w.current.profiles, [`${A.last(args).pipe(O.getOrElse(() => ""))}`]: "" }
-          }
-          return answer("", {})
-        }
-        if (asked === "op vault list --format json") {
-          if (O.isSome(w.current.vaultsFail)) return { stdout: "", stderr: w.current.vaultsFail.value, code: 1 }
-          return answer(json(w.current.vaults), {})
-        }
-        if (Str.startsWith("op item list ")(asked)) return answer(json(w.current.items), {})
-        if (asked === "gh api user --jq .login") {
-          return O.match(w.current.github, {
-            onNone: () => answer("", { code: 1 }),
-            onSome: (login) => answer(`${login}\n`, {})
-          })
-        }
-        return answer("", { code: 1 })
+        return (
+          accountReply({ w, asked, self }) ??
+          profileReply({ w, asked, args }) ??
+          vaultAndGitHubReply({ w, asked }) ??
+          answer("", { code: 1 })
+        )
       })
   )
   const quiet: WorkstationShape["quiet"] = dual(
@@ -369,7 +517,7 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
       Effect.sync(() => {
         const handed = line(self, args)
         if (self === "sh") return w.current.terminal ? 0 : 1
-        const names = A.map(R.toEntries(given), ([name, value]) => `${name}=${value}`)
+        const names = R.collect(given, (name, value) => `${name}=${value}`)
         w.current = {
           ...w.current,
           log: [
@@ -381,26 +529,7 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         if (code !== 0) return code
         if (handed === "cf auth login") w.current = { ...w.current, cloudflare: true }
         if (handed === "gh auth login") w.current = { ...w.current, github: O.some("octo-owner") }
-        const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
-        if (O.isSome(edited)) {
-          const name = `${edited.value[1]}`
-          const added = A.map(
-            A.filter(
-              Str.split(" ")(`${edited.value[2]}`),
-              (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
-            ),
-            (provider) =>
-              `${provider} (${provider === "GitHub" ? "gh-cli" : provider === "1Password" ? "desktop" : Str.includes("--method stored")(handed) ? "stored" : "oauth"})`
-          )
-          const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
-          w.current = {
-            ...w.current,
-            profiles: {
-              ...w.current.profiles,
-              [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
-            }
-          }
-        }
+        applyProfileEdit({ w, handed })
         return 0
       })
   )
@@ -440,22 +569,13 @@ const workstationTests = layer(
   { buildPerTest: true }
 )
 
-const options = (over: Partial<SetupOptions> = {}): SetupOptions =>
-  setupOptions({
-    sizes: ["test-stage"],
-    dryRun: false,
-    user: "ben",
-    vault: O.none(),
-    previewAccount: O.none(),
-    productionAccount: O.none(),
-    previewProfile: "inventory-preview",
-    productionProfile: "inventory-production",
-    approver: O.none(),
-    ...over
-  })
-
 // The references of the two lists of emails, the previews' gate and production's sign-up list: made up too.
 const listLines = ['PREVIEW_ACCESS="op://Vault/Preview Access/emails"', 'SIGN_UP="op://Vault/Sign Up/emails"']
+const stagingLines = [
+  'STAGING_CLOUDFLARE_API_TOKEN="op://Vault/Staging/ACCOUNT_API_TOKEN"',
+  'STAGING_CLOUDFLARE_ACCOUNT_ID="op://Vault/Staging/ACCOUNT_ID"',
+  'STAGING_TEST_ACCOUNT_PASSWORD="op://Vault/Staging Test Account/password"'
+]
 
 /** His own file with only the two lists, as a production run alone needs it. */
 const listsOnly = O.some(A.join([...listLines, ""], "\n"))
@@ -466,6 +586,7 @@ const own = O.some(
     [
       'PREVIEW_CLOUDFLARE_API_TOKEN="op://Vault/Second Account/ACCOUNT_API_TOKEN"',
       'PREVIEW_CLOUDFLARE_ACCOUNT_ID="op://Vault/Second Account/ACCOUNT_ID"',
+      ...stagingLines,
       ...listLines,
       ""
     ],
@@ -478,7 +599,7 @@ type RunOptions = {
   readonly env?: string
   readonly mine?: O.Option<string>
   /** Other files of the repository, such as a root `.env`. */
-  readonly beside?: Readonly<Record<string, string>>
+  readonly beside?: R.ReadonlyRecord<string, string>
 }
 
 /** One run in a repository holding this `op.env`: why it stopped (if it did), and the file afterwards. */
@@ -508,7 +629,7 @@ const run: {
     inTree(
       {
         [opEnvFile]: env,
-        ...O.match(mine, { onNone: () => ({}), onSome: (text) => ({ [localEnvFile]: text }) }),
+        ...R.getSomes({ [localEnvFile]: mine }),
         ...beside
       },
       Effect.gen(function* () {
@@ -757,6 +878,30 @@ workstationTests("infra setup: the previews' password", (it) => {
   )
 
   it.effect(
+    "the explicitly named vault supplies both the item lookup and the recorded reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const vault = "vaultbbbbbbbbbbbbbbbbbbbb2"
+      const item = "itemaaaaaaaaaaaaaaaaaaaaa7"
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        vaults: [
+          { id: "vaultaaaaaaaaaaaaaaaaaaaa1", name: "First" },
+          { id: vault, name: "Deploys" }
+        ],
+        items: [{ id: item, title: previewPasswordItem, additional_information: secret }]
+      })
+      const result = yield* run(w, options({ sizes: ["staging"], vault: O.some("Deploys") }), {})
+      expect(result.stopped).toEqual(O.none())
+      expect(A.filter(w.current.log, Str.startsWith("ask: op item list"))).toEqual([
+        `ask: op item list --vault ${vault} --format json`
+      ])
+      expect(result.env).toContain(`PREVIEW_TEST_ACCOUNT_PASSWORD=op://${vault}/${item}/password`)
+      expect(A.filter(w.current.log, Str.startsWith("quiet: op item create"))).toEqual([])
+    })
+  )
+
+  it.effect(
     "an item that is there is used, not made again; a reference that is there asks 1Password nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const there = world({
@@ -807,10 +952,13 @@ workstationTests("infra setup: the previews' password", (it) => {
         forms,
         (line) => {
           const w = world({ accounts: productionOnly, profiles: connected })
-          return Effect.map(run(w, options({ sizes: ["staging"] }), { env: `# a comment\n\n${line}\n` }), (result) => ({
-            w,
-            result
-          }))
+          return w.pipe(
+            run(options({ sizes: ["staging"] }), { env: `# a comment\n\n${line}\n` }),
+            Effect.map((result) => ({
+              w,
+              result
+            }))
+          )
         },
         { concurrency: 1 }
       )
@@ -868,13 +1016,12 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       const w = world({ accounts, profiles: connected, zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2") })
       const result = yield* run(w, options({ sizes: ["test-stage", "production"] }), {})
       expect(result.stopped).toEqual(O.none())
-      const asked =
-        'confirm: Use "Production" for production and "Previews" for previews, test stages and staging? -> yes'
+      const asked = 'confirm: Use "Production" for production and "Previews" for previews and test stages? -> yes'
       expect(at(w, asked)).toBeGreaterThan(-1)
       expect(at(w, asked)).toBeLessThan(at(w, "ask: bunx alchemy profile list"))
       expect(A.some(w.current.log, Str.startsWith("choose: Which Cloudflare account"))).toBe(false)
       expect(
-        at(w, 'say: Cloudflare: production is "Production"; previews, test stages and staging are "Previews".')
+        at(w, 'say: Cloudflare: production is "Production"; previews and test stages are "Previews".')
       ).toBeLessThan(at(w, asked))
       const refused = world({
         accounts,
@@ -883,8 +1030,37 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         yes: (question) => !Str.startsWith('Use "Production" for production')(question)
       })
       const stopped = yield* run(refused, options({ sizes: ["test-stage", "production"] }), {})
-      expect(O.getOrElse(stopped.stopped, () => "")).toContain("were not confirmed")
+      expect(stopped.stopped).toEqual(
+        O.some(
+          "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
+        )
+      )
       expect(A.some(started(refused), Str.includes("alchemy"))).toBe(false)
+    })
+  )
+
+  it.effect(
+    "declining the two explicitly named accounts stops before touching an Alchemy profile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const question = 'Use "Production" for production and "Previews" for previews and test stages?'
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"),
+        yes: (asked) => asked !== question
+      })
+      const result = yield* run(
+        w,
+        options({
+          sizes: ["test-stage", "production"],
+          previewAccount: O.some("Previews"),
+          productionAccount: O.some("Production")
+        }),
+        {}
+      )
+      expect(w.current.log).toContain(`confirm: ${question} -> no`)
+      expect(result.stopped).toEqual(O.some("Stopped: the accounts were not confirmed."))
+      expect(A.some(started(w), Str.includes("alchemy"))).toBe(false)
     })
   )
 
@@ -960,6 +1136,12 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         'ask: op run --env-file packages/infra/env/op.env.local -- sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens get 0123456789abcdef0123456789abcdef'
       ])
       expect(at(w, "cf accounts tokens get")).toBeLessThan(at(w, "ask: op vault list"))
+      const stagingVerify = at(
+        w,
+        'CLOUDFLARE_API_TOKEN="$STAGING_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$STAGING_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens verify'
+      )
+      expect(stagingVerify).toBeGreaterThan(-1)
+      expect(stagingVerify).toBeLessThan(at(w, "ask: op vault list"))
       expect(A.takeRight(started(w), 2)).toEqual([
         `hand: ${under} plan packages/infra/src/GitHub.stack.ts --stage prod --profile inventory-production | ${given}`,
         `hand: ${under} deploy packages/infra/src/GitHub.stack.ts --stage prod --profile inventory-production --yes | ${given}`
@@ -1062,11 +1244,14 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
     "the two lists of emails are references the stacks take, and a run without them stops before anything",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       // His own file without the lists: the repository's stack would write neither, so nothing is started.
-      const tokenOnly = O.some(
-        'PREVIEW_CLOUDFLARE_API_TOKEN="op://Vault/Second Account/ACCOUNT_API_TOKEN"\nPREVIEW_CLOUDFLARE_ACCOUNT_ID="op://Vault/Second Account/ACCOUNT_ID"\n'
+      const credentialsOnly = O.map(own, (text) =>
+        A.join(
+          A.filter(Str.split("\n")(text), (line) => !A.contains(listLines, line)),
+          "\n"
+        )
       )
       const without = world({ accounts: productionOnly, profiles: connected })
-      const stopped = yield* run(without, options({ sizes: ["staging"] }), { env: untouched, mine: tokenOnly })
+      const stopped = yield* run(without, options({ sizes: ["staging"] }), { env: untouched, mine: credentialsOnly })
       const said = O.getOrElse(stopped.stopped, () => "")
       expect(said).toContain('PREVIEW_ACCESS="op://<vault>/<item>/<field>" and SIGN_UP="op://<vault>/<item>/<field>"')
       expect(said).toContain("packages/infra/env/op.env.local")
@@ -1196,10 +1381,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       )
       expect(result.stopped).toEqual(O.none())
       expect(
-        at(
-          right,
-          'confirm: Use "Production" for production and "Previews" for previews, test stages and staging? -> yes'
-        )
+        at(right, 'confirm: Use "Production" for production and "Previews" for previews and test stages? -> yes')
       ).toBeLessThan(at(right, "ask: bunx alchemy profile list"))
     })
   )
@@ -1542,7 +1724,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
       expect(
         at(
           all,
-          "and one token in production's account (\"Production\", bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2); previews and staging then deploy into the previews' account (previews-owner.workers.dev, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1) with your token)"
+          "and one token in production's account (\"Production\", bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2); previews deploy into the previews' account (previews-owner.workers.dev, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1), and staging uses its own account and credential)"
         )
       ).toBeGreaterThan(-1)
     })
@@ -1621,6 +1803,20 @@ workstationTests("infra setup: the second account by its token", (it) => {
   )
 
   it.effect(
+    "a test-stage token without Access triggers a warning before publishing it for pull request previews",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const limited = world({
+        token: { active: true, allows: O.some(previewTokenNeeds) },
+        yes: (question) => question !== "Go on with this token?"
+      })
+      const result = yield* run(limited, options({ sizes: ["staging"] }), {})
+      expect(O.getOrElse(result.stopped, () => "")).toContain("Stopped at the previews' token")
+      expect(at(limited, "lacks: Access: Apps and Policies Write")).toBeGreaterThan(-1)
+      expect(A.some(started(limited), Str.includes("alchemy deploy"))).toBe(false)
+    })
+  )
+
+  it.effect(
     "a token that lacks a permission, or may not show its own, is said and asked about before the profile",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const lacking = world({
@@ -1689,7 +1885,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
       expect(O.getOrElse(third.stopped, () => "")).toContain(
         `${opEnvFile} names PREVIEW_CLOUDFLARE_API_TOKEN and PREVIEW_CLOUDFLARE_ACCOUNT_ID, and the repository's stack would take them from there`
       )
-      expect(O.getOrElse(third.stopped, () => "")).toContain("move both lines there")
+      expect(O.getOrElse(third.stopped, () => "")).toContain("move those lines there")
       const idOnly = world()
       const fourth = yield* run(idOnly, options(), {
         env: `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
@@ -1725,9 +1921,9 @@ workstationTests("infra setup: what a run says it will do", (it) => {
       const result = yield* run(w, options({ sizes: ["staging"] }), {})
       expect(result.stopped).toEqual(O.none())
       const steps = stepsFor(["staging"])
-      // --staging says it deploys no stage and reaches both accounts, before any tool is started.
+      // --staging says it deploys no stage and uses separate accounts, before any tool is started.
       expect(at(w, "say: `--staging`: the repository's stack, which deploys no stage itself")).toBe(0)
-      expect(at(w, "it reaches both Cloudflare accounts")).toBeLessThan(at(w, "ask:"))
+      expect(at(w, "It uses separate Cloudflare credentials")).toBeLessThan(at(w, "ask:"))
       expect(at(w, `say: This run has ${steps.length} steps.`)).toBeGreaterThan(-1)
       // Each step is in the map and in its heading under the same number and title.
       A.forEach(steps, (step, index) => {
@@ -1857,11 +2053,11 @@ workstationTests("infra setup: what it reads", (it) => {
       EnvLine.cases.Commented.make({ name: "B", text: Redacted.make("  # B=x") }),
       EnvLine.cases.Other.make({ text: Redacted.make("note") })
     ])
-    const written: O.Option<ReadonlyArray<EnvLine.Encoded>> = S.encodeOption(S.Array(EnvLine))(
+    const written: O.Option<ReadonlyArray<EnvLine.Encoded>> = EnvLine.Collection.encodeOption(
       envLinesOf("A=op://v/i/f\n  # B=x\nnote")
     )
     assertSome(
-      O.flatMap(written, S.encodeOption(S.fromJsonString(S.Unknown))),
+      O.flatMap(written, UnknownValue.FromJson.encodeOption),
       '[{"_tag":"Assignment","name":"A","value":"op://v/i/f"},{"_tag":"Commented","name":"B","text":"  # B=x"},{"_tag":"Other","text":"note"}]'
     )
     expect(withReference({ text: "", name: "A", reference: "op://v/i/f" })).toBe("A=op://v/i/f\n")
@@ -2286,13 +2482,25 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
           O.some(tokenLine),
           "names PREVIEW_CLOUDFLARE_ACCOUNT_ID, and"
         ],
-        ["staging without them", options({ sizes: ["staging"] }), untouched, O.none(), "makes none there"]
+        ["staging without them", options({ sizes: ["staging"] }), untouched, O.none(), "makes none there"],
+        [
+          "staging with only legacy preview credentials",
+          options({ sizes: ["staging"] }),
+          untouched,
+          O.map(own, (text) =>
+            A.join(
+              A.filter(Str.split("\n")(text), (line) => !Str.startsWith("STAGING_")(line)),
+              "\n"
+            )
+          ),
+          "needs separate staging credentials"
+        ]
       ]
       for (const [, given, env, file, words] of cases) {
         const real = O.getOrElse((yield* run(world(), given, { env, mine: file })).stopped, () => "")
         expect(real).toContain(words)
         const dry = world({ terminal: false })
-        yield* run(dry, { ...given, dryRun: true }, { env, mine: file })
+        yield* run(dry, Struct.assign(given, { dryRun: true }), { env, mine: file })
         expect(A.filter(dry.current.log, Str.includes("As things are"))).toEqual([
           `say: As things are, a run stops before step 1: ${real}`
         ])
@@ -2315,6 +2523,9 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
           committed: untouched,
           token: referenceGiven({ ...given, name: "PREVIEW_CLOUDFLARE_API_TOKEN" }),
           accountId: referenceGiven({ ...given, name: "PREVIEW_CLOUDFLARE_ACCOUNT_ID" }),
+          stagingToken: referenceGiven({ ...given, name: "STAGING_CLOUDFLARE_API_TOKEN" }),
+          stagingAccountId: referenceGiven({ ...given, name: "STAGING_CLOUDFLARE_ACCOUNT_ID" }),
+          stagingPassword: referenceGiven({ ...given, name: "STAGING_TEST_ACCOUNT_PASSWORD" }),
           access: referenceGiven({ ...given, name: "PREVIEW_ACCESS" }),
           signUp: referenceGiven({ ...given, name: "SIGN_UP" }),
           previewByToken: true,

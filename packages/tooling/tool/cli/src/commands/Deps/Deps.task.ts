@@ -2,6 +2,8 @@
  * `deps update`: every dependency of every package moved to the newest version its registry calls `latest`, except
  * the ones held back, each with its reason.
  *
+ * **Details**
+ *
  * - **Every package.** The root's `package.json` and every workspace's are read, the root's `catalog` too when
  *   versions are kept there once. A dependency keeps the way it is written: an exact version stays exact, `^1.2.3`
  *   stays a caret range, `~1.2.3` a tilde range.
@@ -14,7 +16,7 @@
  *   published later than the others), none of them moves, and the command says which is behind.
  * - **What cannot be compared stays.** An address (`https://...tgz`), a file, a tag or a range of several parts is
  *   not a version the registry can be asked about, and is named as skipped.
- * - **A patched dependency stops the update.** A patch is made for one version (docs/patches.md). When a dependency
+ * - **A patched dependency stops the update.** A patch applies to a specific dependency version. When a dependency
  *   the repository patches has a newer version, nothing is moved, and the command names the patches to re-make for
  *   the new version or to drop: moved along with the rest, bun would install it unpatched with one warning line.
  *   A folder of patches whose headers do not say which package they are for stops it the same way: the package it
@@ -44,6 +46,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
@@ -52,9 +55,10 @@ import { Line, err, out } from "../../Report.schema.ts"
 import { syncSpan } from "../../Sync.rules.ts"
 import { fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
-import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
+import { Drift, Plan, SyncFinding as SyncFindingSchema, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
 import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
 import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
@@ -62,11 +66,20 @@ import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
 /**
  * A held group's label as its reason and, after " To move: ", what moves it by hand.
  *
- * @example
- * heldBecause("Pinned as one set. To move: `bun run beep vendor alchemy repin main`")
- * // { reason: "Pinned as one set.", move: some("`bun run beep vendor alchemy repin main`") }
+ * **Example** (Keeping the manual update command with its hold reason)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { heldBecause } from "./Deps.task.ts"
+ *
+ * const held = heldBecause("Pinned as one set. To move: bun run beep vendor alchemy repin main")
+ * held.reason
+ * // => "Pinned as one set."
+ * O.getOrNull(held.move)
+ * // => "bun run beep vendor alchemy repin main"
+ * ```
+ *
+ * @category converting
  */
 export const heldBecause = (label: string): { readonly reason: string; readonly move: O.Option<string> } => {
   const parts = Str.split(" To move: ")(label)
@@ -90,9 +103,13 @@ const HoldLabel = S.String.pipe(
 )
 
 /**
+ * The dependencies .syncpackrc.json holds back, each group with its reason
+ *
+ * **Details**
+ *
  * The parts of `.syncpackrc.json` that say which dependencies are held back, and why.
  *
- * @category schemas
+ * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("DepsSyncpackFile"))(
   {
@@ -118,10 +135,16 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
     )
   },
   { description: "The dependencies .syncpackrc.json holds back, each group with its reason" }
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(SyncpackFile)
+}
 
-/** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
+  /**
+   * `SyncpackFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly updateGroups?: ReadonlyArray<{
       readonly label?: string
@@ -184,13 +207,18 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
 /**
  * A plain version (`1.2.3`, `1.2.3-beta.4`) read into its parts; anything else is none.
  *
- * @category rules
+ * @category converting
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(dependencyVersion.fromString)(text)
 
 const versionPattern = new RegExp(String.raw`^(\d+)\.(\d+)\.(\d+)(?:-(${prereleasePattern.source}))?$`)
 const VersionText = S.String.check(S.isPattern(versionPattern))
-const RegistryVersion = S.Trim.pipe(S.decodeTo(VersionText))
+const RegistryVersion = S.Trim.pipe(
+  S.decodeTo(VersionText),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 const plainDigits = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 0 })
 const DependencyVersion = VersionText.pipe(
   S.decodeTo(
@@ -208,9 +236,9 @@ const DependencyVersion = VersionText.pipe(
         `${A.join(
           A.map(numbers, (number) => (number === Infinity ? Str.repeat(309)("9") : plainDigits.format(number))),
           "."
-        )}${O.getOrElse(
-          O.map(pre, (suffix) => `-${suffix}`),
-          () => ""
+        )}${pre.pipe(
+          O.map((suffix) => `-${suffix}`),
+          O.getOrElse(() => "")
         )}`
     })
   ),
@@ -219,12 +247,19 @@ const DependencyVersion = VersionText.pipe(
   })
 )
 
-/** Dependency version codecs for comparable parts and the text accepted in manifests. */
+/**
+ * Dependency version codecs for comparable parts and the text accepted in manifests.
+ *
+ * @category constants
+ */
 export const dependencyVersion = { parts: Version, fromString: DependencyVersion }
 
 /** An identifier of a pre-release that is all digits. */
 const NumericIdentifier = S.String.check(S.isPattern(/^\d+$/)).pipe(
-  $I.annotate("NumericIdentifier", { description: "A pre-release identifier that is all digits" })
+  $I.annotate("NumericIdentifier", { description: "A pre-release identifier that is all digits" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** One identifier of a pre-release, read once: a number when it is all digits, its text otherwise. */
@@ -237,7 +272,7 @@ const Identifier = Data.taggedEnum<Identifier>()
 /** A pre-release's identifiers, in order: `beta.4` is the text `beta`, then the number 4. */
 const identifiersOf = (pre: string): ReadonlyArray<Identifier> =>
   A.map(Str.split(".")(pre), (part) =>
-    S.is(NumericIdentifier)(part) ? Identifier.Numeric({ value: Number(part) }) : Identifier.Text({ text: part })
+    NumericIdentifier.is(part) ? Identifier.Numeric({ value: Number(part) }) : Identifier.Text({ text: part })
   )
 
 /** Numbers by their value, before any text; texts by their characters. */
@@ -263,10 +298,21 @@ const byRelease: Order.Order<Version> = Order.combine(
 /**
  * Whether a version was released after another.
  *
- * @example
- * O.zipWith(versionOf("4.1.5"), versionOf("4.1.4"), (candidate, current) => newerThan(current)(candidate)) // some(true)
+ * **Example** (Comparing patch versions numerically)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { newerThan, versionOf } from "./Deps.task.ts"
+ *
+ * const current = O.getOrThrow(versionOf("4.1.9"))
+ * const candidate = O.getOrThrow(versionOf("4.1.10"))
+ * newerThan(current)(candidate)
+ * // => true
+ * newerThan(candidate)(current)
+ * // => false
+ * ```
+ *
+ * @category predicates
  */
 export const newerThan =
   (current: Version) =>
@@ -282,7 +328,7 @@ type Lead = typeof Lead.Type
  * How a dependency is written: what leads its version (`^`, `~`, or nothing for an exact one) and the version.
  * A workspace or catalog reference, an address, a tag and a range of several parts are none.
  *
- * @category rules
+ * @category converting
  */
 export const writtenAs = (spec: string): O.Option<{ readonly lead: Lead; readonly version: Version }> => {
   const lead: Lead = Str.startsWith("^")(spec) ? "^" : Str.startsWith("~")(spec) ? "~" : ""
@@ -321,10 +367,15 @@ const dependency = S.String.pipe(S.annotateKey({ description: "The dependency's 
 const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json files it is written" }))
 
 /**
- * What `deps update` says about a dependency: it moves, it is held, it cannot be compared, or its family cannot
+ * A dependency that moves, is held, is skipped, or waits
+ *
+ * **Details**
+ *
+ * What `deps update` says: a summary of the run; a dependency that moves, is held, or cannot be compared; patches that
+ * stop the run; whether the install ran or failed; a line version-sync printed; or a family that cannot
  * move together.
  *
- * @category schemas
+ * @category models
  */
 export const DepsFinding = S.TaggedUnion({
   Summary: {
@@ -375,18 +426,73 @@ export const DepsFinding = S.TaggedUnion({
   Synced: {
     line: Line.pipe(S.annotateKey({ description: "A line version-sync printed after the move" }))
   }
-}).pipe($I.annotate("DepsFinding", { description: "A dependency that moves, is held, is skipped, or waits" }))
+}).pipe(
+  $I.annotate("DepsFinding", { description: "A dependency that moves, is held, is skipped, or waits" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    depsSentence: schema.match({
+      Summary: ({ packages, dependencies, moving, held, skipped, written }) =>
+        out(
+          `deps:update  ${plural(packages, "package.json", "package.json files")}, ${plural(dependencies, "dependency", "dependencies")}: ${moving} ${
+            written ? "moved" : "to move"
+          }, ${held} held, ${skipped} not compared${written ? "" : " (nothing written)"}`
+        ),
+      Held: ({ name, spec, latest }) =>
+        out(
+          `  held  ${name} ${spec}${O.match(latest, { onNone: () => "", onSome: (newest) => ` (newest ${newest})` })}`
+        ),
+      HeldBecause: ({ reason }) => out(`        why: ${reason}`),
+      HeldMoves: ({ how }) => out(`        to move: ${how}`),
+      Skipped: ({ name, spec, why }) => out(`  skip  ${name} ${spec}: ${why}`),
+      Together: ({ family, versions }) =>
+        out(
+          `  wait  ${family} are not at one newest version (${A.join(versions, ", ")}): none of them moves until they are`
+        ),
+      Move: ({ name, from, to, files, written }) =>
+        out(
+          `  ${written ? "moved" : "move "}  ${name} ${from} -> ${to} (${plural(files, "package.json", "package.json files")})`
+        ),
+      Patched: ({ name, to, appliesTo, folder }) =>
+        err(
+          `deps:update STOP  ${name} would move to ${to}, and ${folder} holds patches made for ${appliesTo}. Nothing was moved: bun would install ${name} unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run \`bun run beep deps update\` again`
+        ),
+      PatchesUnread: ({ folder }) =>
+        err(
+          `deps:update STOP  ${folder}: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run \`bun run beep patches check\`, finish the headers, then run \`bun run beep deps update\` again`
+        ),
+      Installed: () => out("deps:update  bun install ran: bun.lock and node_modules follow the new versions"),
+      InstallFailed: ({ files, output }) =>
+        err(
+          `deps:update FAIL  bun install did not finish, so the ${files} files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: \`bun install\` puts it back. Fix what bun said, then run \`bun run beep deps update\` again. bun said:\n${output}`
+        ),
+      Synced: ({ line }) => line
+    })
+  }))
+)
 
-/**
- * The decoded value of `DepsFinding`.
- *
- * @category models
- */
 export type DepsFinding = typeof DepsFinding.Type
-/** `DepsFinding` on the wire. */
 export declare namespace DepsFinding {
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Summary"`.
+   *
+   * @category models
+   */
   export type Summary = Extract<DepsFinding, { readonly _tag: "Summary" }>
+  /**
+   * The wire representation of the `Summary` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Summary {
+    /**
+     * The `Summary` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Summary"
       readonly packages: number
@@ -397,8 +503,23 @@ export declare namespace DepsFinding {
       readonly written: boolean
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<DepsFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `DepsFinding` in its serialized form, with `name`, `spec`, `latest`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly name: string
@@ -406,22 +527,67 @@ export declare namespace DepsFinding {
       readonly latest?: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"HeldBecause"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type HeldBecause = Extract<DepsFinding, { readonly _tag: "HeldBecause" }>
+  /**
+   * The wire representation of the `HeldBecause` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HeldBecause {
+    /**
+     * The `HeldBecause` case of `DepsFinding` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HeldBecause"
       readonly reason: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"HeldMoves"`. Read the decoded payload from `how`.
+   *
+   * @category models
+   */
   export type HeldMoves = Extract<DepsFinding, { readonly _tag: "HeldMoves" }>
+  /**
+   * The wire representation of the `HeldMoves` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HeldMoves {
+    /**
+     * The `HeldMoves` case of `DepsFinding` in its serialized form, with `how`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HeldMoves"
       readonly how: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Skipped"`.
+   *
+   * @category models
+   */
   export type Skipped = Extract<DepsFinding, { readonly _tag: "Skipped" }>
+  /**
+   * The wire representation of the `Skipped` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Skipped {
+    /**
+     * The `Skipped` case of `DepsFinding` in its serialized form, with `name`, `spec`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Skipped"
       readonly name: string
@@ -429,16 +595,46 @@ export declare namespace DepsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Together"`.
+   *
+   * @category models
+   */
   export type Together = Extract<DepsFinding, { readonly _tag: "Together" }>
+  /**
+   * The wire representation of the `Together` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Together {
+    /**
+     * The `Together` case of `DepsFinding` in its serialized form, with `family`, `versions`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Together"
       readonly family: string
       readonly versions: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Move"`.
+   *
+   * @category models
+   */
   export type Move = Extract<DepsFinding, { readonly _tag: "Move" }>
+  /**
+   * The wire representation of the `Move` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Move {
+    /**
+     * The `Move` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Move"
       readonly name: string
@@ -448,8 +644,23 @@ export declare namespace DepsFinding {
       readonly written: boolean
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Patched"`.
+   *
+   * @category models
+   */
   export type Patched = Extract<DepsFinding, { readonly _tag: "Patched" }>
+  /**
+   * The wire representation of the `Patched` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Patched {
+    /**
+     * The `Patched` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Patched"
       readonly name: string
@@ -458,34 +669,99 @@ export declare namespace DepsFinding {
       readonly folder: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"PatchesUnread"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type PatchesUnread = Extract<DepsFinding, { readonly _tag: "PatchesUnread" }>
+  /**
+   * The wire representation of the `PatchesUnread` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchesUnread {
+    /**
+     * The `PatchesUnread` case of `DepsFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchesUnread"
       readonly folder: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Installed"`.
+   *
+   * @category models
+   */
   export type Installed = Extract<DepsFinding, { readonly _tag: "Installed" }>
+  /**
+   * The wire representation of the `Installed` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Installed {
+    /**
+     * The `Installed` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Installed"
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"InstallFailed"`.
+   *
+   * @category models
+   */
   export type InstallFailed = Extract<DepsFinding, { readonly _tag: "InstallFailed" }>
+  /**
+   * The wire representation of the `InstallFailed` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InstallFailed {
+    /**
+     * The `InstallFailed` case of `DepsFinding` in its serialized form, with `files`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InstallFailed"
       readonly files: number
       readonly output: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Synced"`.
+   *
+   * @category models
+   */
   export type Synced = Extract<DepsFinding, { readonly _tag: "Synced" }>
+  /**
+   * The wire representation of the `Synced` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Synced {
+    /**
+     * The `Synced` case of `DepsFinding` in its serialized form, with `line`, `to`, `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Synced"
       readonly line: { readonly to: Stream; readonly text: string }
     }
   }
+  /**
+   * The encoded form accepted by the `DepsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Summary.Encoded
     | Held.Encoded
@@ -538,12 +814,56 @@ class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("DepsPlan", { description: "The dependency update findings and edits" }))
 ) {}
 
-export type { Hold, Ask, Version, PatchedDependency, DepsInput, DepsPlan }
+/**
+ * One dependency hold and its reason
+ *
+ * @category models
+ */
+export type { Hold }
+
+/**
+ * One manifest’s request for a dependency
+ *
+ * @category models
+ */
+export type { Ask }
+
+/**
+ * The comparable numeric and prerelease parts of a dependency version
+ *
+ * @category models
+ */
+export type { Version }
+
+/**
+ * A dependency with a patch that holds its version
+ *
+ * @category models
+ */
+export type { PatchedDependency }
+
+/**
+ * The inputs to the dependency update planner
+ *
+ * @category models
+ */
+export type { DepsInput }
+
+/**
+ * The dependency update findings and edits
+ *
+ * @category models
+ */
+export type { DepsPlan }
 
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
 const apart = ["@effect/tsgo", "@effect/language-service"]
 
-/** Whether a dependency is released with `effect` at the same version. */
+/**
+ * Whether a dependency is released with `effect` at the same version.
+ *
+ * @category predicates
+ */
 export const movesWithEffect = (name: string): boolean =>
   name === "effect" || (Str.startsWith("@effect/")(name) && !A.contains(apart, name))
 
@@ -551,7 +871,7 @@ export const movesWithEffect = (name: string): boolean =>
  * The dependencies the registry has to be asked about: every one written as a version, the held ones too, so a
  * held dependency is shown with how far behind it is.
  *
- * @category rules
+ * @category getters
  */
 export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
   A.sort(
@@ -582,7 +902,7 @@ const Judgement = Data.taggedEnum<Judgement>()
 /**
  * What moves and what does not, from the files' text, the held list and the registry's answers.
  *
- * @category rules
+ * @category constructors
  */
 export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPlan => {
   const input = DepsInput.make(request)
@@ -671,9 +991,9 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
   const stopped = A.isReadonlyArrayNonEmpty(stops) || A.isReadonlyArrayNonEmpty(unread)
   const written = input.written && !stopped
 
-  const moves = A.map(
-    R.toEntries(A.groupBy(moving, (move) => `${move.ask.name}\n${move.ask.spec.value}\n${move.to}`)),
-    ([, same]): DepsFinding => {
+  const moves = R.collect(
+    A.groupBy(moving, (move) => `${move.ask.name}\n${move.ask.spec.value}\n${move.to}`),
+    (_, same): DepsFinding => {
       const first = A.headNonEmpty(same)
       return DepsFinding.cases.Move.make({
         name: first.ask.name,
@@ -726,59 +1046,13 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
   })
 }
 
-const plural: {
-  (one: string, many: string): (number: number) => string
-  (number: number, one: string, many: string): string
-} = dual(3, (number: number, one: string, many: string): string => `${number} ${number === 1 ? one : many}`)
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const depsSentence: (finding: DepsFinding) => Line = DepsFinding.match({
-  Summary: ({ packages, dependencies, moving, held, skipped, written }) =>
-    out(
-      `deps:update  ${plural(packages, "package.json", "package.json files")}, ${plural(dependencies, "dependency", "dependencies")}: ${moving} ${
-        written ? "moved" : "to move"
-      }, ${held} held, ${skipped} not compared${written ? "" : " (nothing written)"}`
-    ),
-  Held: ({ name, spec, latest }) =>
-    out(`  held  ${name} ${spec}${O.match(latest, { onNone: () => "", onSome: (newest) => ` (newest ${newest})` })}`),
-  HeldBecause: ({ reason }) => out(`        why: ${reason}`),
-  HeldMoves: ({ how }) => out(`        to move: ${how}`),
-  Skipped: ({ name, spec, why }) => out(`  skip  ${name} ${spec}: ${why}`),
-  Together: ({ family, versions }) =>
-    out(
-      `  wait  ${family} are not at one newest version (${A.join(versions, ", ")}): none of them moves until they are`
-    ),
-  Move: ({ name, from, to, files, written }) =>
-    out(
-      `  ${written ? "moved" : "move "}  ${name} ${from} -> ${to} (${plural(files, "package.json", "package.json files")})`
-    ),
-  Patched: ({ name, to, appliesTo, folder }) =>
-    err(
-      `deps:update STOP  ${name} would move to ${to}, and ${folder} holds patches made for ${appliesTo}. Nothing was moved: bun would install ${name} unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run \`bun run beep deps update\` again`
-    ),
-  PatchesUnread: ({ folder }) =>
-    err(
-      `deps:update STOP  ${folder}: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run \`bun run beep patches check\`, finish the headers, then run \`bun run beep deps update\` again`
-    ),
-  Installed: () => out("deps:update  bun install ran: bun.lock and node_modules follow the new versions"),
-  InstallFailed: ({ files, output }) =>
-    err(
-      `deps:update FAIL  bun install did not finish, so the ${files} files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: \`bun install\` puts it back. Fix what bun said, then run \`bun run beep deps update\` again. bun said:\n${output}`
-    ),
-  Synced: ({ line }) => line
-})
-
 // literal-case: package.json's own field names
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const
 
 /**
  * Every place a `package.json` asks for a dependency, from its text.
  *
- * @category rules
+ * @category getters
  */
 export const asksIn =
   (file: string) =>
@@ -804,6 +1078,8 @@ export const asksIn =
  * What `deps update` needs from the package manager: the registry's newest version of a dependency (none when it has
  * no such package), and an install that brings the lockfile and `node_modules` to what the files now say. A test
  * gives its own, so it asks no registry and installs nothing.
+ *
+ * @category models
  */
 export interface PackageManager {
   readonly newest: (name: string) => Effect.Effect<O.Option<string>, RepoError, Repo>
@@ -813,13 +1089,13 @@ export interface PackageManager {
 /**
  * bun: `bun info <name> version` asks the registry it is configured for, `bun install` installs.
  *
- * @category rules
+ * @category programs
  */
 export const bun: PackageManager = {
   newest: Effect.fn("Deps.bun.newest")(function* (name: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
     const repo = yield* Repo
     const answer = yield* repo.run("bun", ["info", name, "version"])
-    return answer.code === 0 ? S.decodeOption(RegistryVersion)(answer.stdout) : O.none<string>()
+    return answer.code === 0 ? RegistryVersion.decodeOption(answer.stdout) : O.none<string>()
   }),
   install: Effect.gen(function* () {
     const repo = yield* Repo
@@ -829,13 +1105,46 @@ export const bun: PackageManager = {
 }
 
 /**
- * `deps update`: reads every package.json and the held list, asks the registry, and in `write` mode rewrites the
- * versions, installs, and brings the places that repeat a version along.
+ * `deps update`: reads every package.json and the held list, asks the registry, and in `"Write"` mode rewrites the
+ * versions, brings the places that repeat a version along, then installs once; a failed install puts every file back.
  *
- * @category rules
+ * @category programs
  */
 export const depsUpdate: {
+  /**
+   * Data-last. Reporting an unreachable registry.
+   *
+   * **Example** (Reporting an unreachable registry)
+   *
+   * ```ts
+   * import { depsUpdate } from "./Deps.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const packages = { newest: () => Effect.succeedNone, install: Effect.succeed({ code: 0, output: "" }) }
+   *
+   * const manifest = '{"name":"root","workspaces":[],"dependencies":{"sample":"1.0.0"}}'
+   * const failure = await Effect.runPromise(inTree({"package.json": manifest}, Effect.flip(depsUpdate(packages)("Check"))))
+   * failure._tag // => "RepoError"
+   * ```
+   */
   (packages: PackageManager): (mode: Mode) => Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
+  /**
+   * Data-first. Summarizing an empty dependency set.
+   *
+   * **Example** (Summarizing an empty dependency set)
+   *
+   * ```ts
+   * import { depsUpdate } from "./Deps.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const packages = { newest: () => Effect.succeedNone, install: Effect.succeed({ code: 0, output: "" }) }
+   *
+   * const findings = await Effect.runPromise(inTree({}, depsUpdate("Check", packages)))
+   * findings[0]?._tag // => "Summary"
+   * ```
+   */
   (mode: Mode, packages: PackageManager): Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
 } = dual(
   2,
@@ -920,11 +1229,13 @@ export const depsUpdate: {
     })
     // Read when it runs: by then `kept` holds every file written.
     const putBack = Effect.suspend(() =>
-      Effect.forEach(
-        A.fromIterable(kept),
-        ([absolute, before]) =>
-          O.match(before, { onNone: () => repo.remove(absolute), onSome: (text) => repo.write(absolute, text) }),
-        { concurrency: 1, discard: true }
+      kept.pipe(
+        A.fromIterable,
+        Effect.forEach(
+          ([absolute, before]) =>
+            O.match(before, { onNone: () => repo.remove(absolute), onSome: (text) => repo.write(absolute, text) }),
+          { concurrency: 1, discard: true }
+        )
       )
     )
     const moved = Effect.gen(function* () {
@@ -958,7 +1269,9 @@ export const depsUpdate: {
     }
     return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
       plan.findings,
-      A.map(synced, (finding: SyncFinding) => DepsFinding.cases.Synced.make({ line: syncSentence(finding) })),
+      A.map(synced, (finding: SyncFinding) =>
+        DepsFinding.cases.Synced.make({ line: SyncFindingSchema.syncSentence(finding) })
+      ),
       [DepsFinding.cases.Installed.make({})]
     ])
   })

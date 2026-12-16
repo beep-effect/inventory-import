@@ -2,6 +2,8 @@
  * The recorded exceptions of a package with its own profile, held to account: today `@inventory/ui` alone, for its
  * vendored components (stage D). Run from the package's folder with its ceiling file.
  *
+ * **Details**
+ *
  * 1. The package's Effect plugin options (its `tsconfig.base.json`) must equal the root's (`tsconfig.base.json`,
  *    copied from beep-effect) everywhere but `overrides`: `plugins` replaces the inherited list whole, so a drift
  *    would be silent otherwise.
@@ -29,6 +31,9 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -38,12 +43,14 @@ import { jsoncOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Seconds, stopwatch } from "../../internal/time.ts"
 
-const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 /**
- * One finding of the type-checker's Effect diagnostics.
+ * One finding of the Effect diagnostics: where, and which rule
  *
- * @category schemas
+ * **Details**
+ *
+ * The file path is absolute, and the line and column count from 1. `Finding.equivalence` compares two findings field by field.
+ *
+ * @category models
  */
 export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>($I.id("Finding"))(
   {
@@ -53,9 +60,15 @@ export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>
     name: S.String.pipe(S.annotateKey({ description: "The rule that fired" }))
   },
   { description: "One finding of the Effect diagnostics: where, and which rule" }
-) {}
-/** `Finding` on the wire. */
+) {
+  static readonly equivalence = S.toEquivalence(Finding)
+}
 export declare namespace Finding {
+  /**
+   * `Finding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly line: number
@@ -65,10 +78,14 @@ export declare namespace Finding {
 }
 
 /**
+ * The style findings counted against the ceiling, or a refusal
+ *
+ * **Details**
+ *
  * What `quality strict` finds: the ledger's counts by rule with where each finding is, and the total against the
  * ceiling; or a refusal.
  *
- * @category schemas
+ * @category models
  */
 export const StrictFinding = S.TaggedUnion({
   NoPlugin: {},
@@ -98,52 +115,159 @@ export const StrictFinding = S.TaggedUnion({
     total: S.Int.pipe(S.annotateKey({ description: "The count, now below the ceiling" })),
     ceilingFile: S.String.pipe(S.annotateKey({ description: "The ceiling file to lower" }))
   }
-}).pipe($I.annotate("StrictFinding", { description: "The style findings counted against the ceiling, or a refusal" }))
+}).pipe(
+  $I.annotate("StrictFinding", { description: "The style findings counted against the ceiling, or a refusal" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    strictSentence: schema.match({
+      NoPlugin: () => fail("no @effect/language-service plugin in tsconfig.base.json"),
+      Drift: () =>
+        fail("the package's plugin options differ from the root's outside `overrides`: copy the root's block again"),
+      NoCeilingFile: () => fail("name the ceiling file: beep-cli quality strict strict-ceiling.json"),
+      Ledger: ({ rules, own }) => out(`Stage C ledger: ${A.join(rules, ", ")} in own code (${A.join(own, ", ")}).`),
+      RuleCount: ({ rule, count }) => out(`  ${rule}: ${count}`),
+      At: ({ file, line, column }) => out(`    ${file}:${line}:${column}`),
+      More: ({ count }) => out(`    and ${count} more (--all lists them)`),
+      Total: ({ total, ceiling, seconds }) =>
+        out(`Total: ${total}, ceiling ${ceiling} (${seconds.pipe(Duration.toSeconds, Num.round(1)).toFixed(1)} s).`),
+      Above: ({ by }) => fail(`${by} new finding(s) above the ceiling: write them the Effect way`),
+      Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
+    })
+  }))
+)
 
-/**
- * The decoded value of `StrictFinding`.
- *
- * @category models
- */
 export type StrictFinding = typeof StrictFinding.Type
-/** `StrictFinding` on the wire. */
 export declare namespace StrictFinding {
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"NoPlugin"`.
+   *
+   * @category models
+   */
   export type NoPlugin = Extract<StrictFinding, { readonly _tag: "NoPlugin" }>
+  /**
+   * The wire representation of the `NoPlugin` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoPlugin {
+    /**
+     * The `NoPlugin` case of `StrictFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoPlugin"
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Drift"`.
+   *
+   * @category models
+   */
   export type Drift = Extract<StrictFinding, { readonly _tag: "Drift" }>
+  /**
+   * The wire representation of the `Drift` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Drift {
+    /**
+     * The `Drift` case of `StrictFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Drift"
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"NoCeilingFile"`.
+   *
+   * @category models
+   */
   export type NoCeilingFile = Extract<StrictFinding, { readonly _tag: "NoCeilingFile" }>
+  /**
+   * The wire representation of the `NoCeilingFile` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoCeilingFile {
+    /**
+     * The `NoCeilingFile` case of `StrictFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoCeilingFile"
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Ledger"`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<StrictFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `StrictFinding` in its serialized form, with `rules`, `own`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly rules: ReadonlyArray<string>
       readonly own: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"RuleCount"`.
+   *
+   * @category models
+   */
   export type RuleCount = Extract<StrictFinding, { readonly _tag: "RuleCount" }>
+  /**
+   * The wire representation of the `RuleCount` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RuleCount {
+    /**
+     * The `RuleCount` case of `StrictFinding` in its serialized form, with `rule`, `count`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RuleCount"
       readonly rule: string
       readonly count: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<StrictFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `StrictFinding` in its serialized form, with `file`, `line`, `column`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -151,15 +275,45 @@ export declare namespace StrictFinding {
       readonly column: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"More"`. Read the decoded payload from `count`.
+   *
+   * @category models
+   */
   export type More = Extract<StrictFinding, { readonly _tag: "More" }>
+  /**
+   * The wire representation of the `More` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace More {
+    /**
+     * The `More` case of `StrictFinding` in its serialized form, with `count`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "More"
       readonly count: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Total"`.
+   *
+   * @category models
+   */
   export type Total = Extract<StrictFinding, { readonly _tag: "Total" }>
+  /**
+   * The wire representation of the `Total` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Total {
+    /**
+     * The `Total` case of `StrictFinding` in its serialized form, with `total`, `ceiling`, `seconds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Total"
       readonly total: number
@@ -167,21 +321,56 @@ export declare namespace StrictFinding {
       readonly seconds: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Above"`. Read the decoded payload from `by`.
+   *
+   * @category models
+   */
   export type Above = Extract<StrictFinding, { readonly _tag: "Above" }>
+  /**
+   * The wire representation of the `Above` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Above {
+    /**
+     * The `Above` case of `StrictFinding` in its serialized form, with `by`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Above"
       readonly by: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Below"`.
+   *
+   * @category models
+   */
   export type Below = Extract<StrictFinding, { readonly _tag: "Below" }>
+  /**
+   * The wire representation of the `Below` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Below {
+    /**
+     * The `Below` case of `StrictFinding` in its serialized form, with `total`, `ceilingFile`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Below"
       readonly total: number
       readonly ceilingFile: string
     }
   }
+  /**
+   * The encoded form accepted by the `StrictFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | NoPlugin.Encoded
     | Drift.Encoded
@@ -197,31 +386,17 @@ export declare namespace StrictFinding {
 
 const fail = (message: string): Line => err(`check:strict FAIL  ${message}`)
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.match({
-  NoPlugin: () => fail("no @effect/language-service plugin in tsconfig.base.json"),
-  Drift: () =>
-    fail("the package's plugin options differ from the root's outside `overrides`: copy the root's block again"),
-  NoCeilingFile: () => fail("name the ceiling file: beep-cli quality strict strict-ceiling.json"),
-  Ledger: ({ rules, own }) => out(`Stage C ledger: ${A.join(rules, ", ")} in own code (${A.join(own, ", ")}).`),
-  RuleCount: ({ rule, count }) => out(`  ${rule}: ${count}`),
-  At: ({ file, line, column }) => out(`    ${file}:${line}:${column}`),
-  More: ({ count }) => out(`    and ${count} more (--all lists them)`),
-  Total: ({ total, ceiling, seconds }) =>
-    out(`Total: ${total}, ceiling ${ceiling} (${Num.round(Duration.toSeconds(seconds), 1).toFixed(1)} s).`),
-  Above: ({ by }) => fail(`${by} new finding(s) above the ceiling: write them the Effect way`),
-  Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
-})
-
 class Diagnostics extends S.Opaque<Diagnostics, { readonly brand: unique symbol }>()(
   S.Struct({
     diagnostics: S.Array(Finding).pipe(S.annotateKey({ description: "Every finding in the project" }))
   }).pipe($I.annotate("Diagnostics", { description: "The type-checker's diagnostics report" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(Diagnostics).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /** At most this many characters of a tool's standard error go into a refusal. */
 const stderrShown = 500
@@ -241,10 +416,10 @@ const byCountThenName = Order.combine(
 /**
  * Findings grouped by rule, most first, each finding once even when two projects include its file.
  *
- * @category rules
+ * @category getters
  */
 export const groupFindings = (findings: ReadonlyArray<Finding>) => {
-  const once = A.dedupeWith(findings, S.toEquivalence(Finding))
+  const once = A.dedupeWith(findings, Finding.equivalence)
   return { total: once.length, rules: A.sort(R.toEntries(A.groupBy(once, (finding) => finding.name)), byCountThenName) }
 }
 
@@ -252,7 +427,8 @@ const field: {
   (key: string): (value: unknown) => unknown
   (value: unknown, key: string): unknown
 } = dual(2, (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined))
-const record = (value: unknown): Record<string, unknown> => (P.isObject(value) ? { ...value } : {})
+const record = (value: unknown): Record<string, unknown> =>
+  P.isObject(value) ? { ...value } : R.empty<string, unknown>()
 const list = (value: unknown): ReadonlyArray<unknown> => (A.isArray(value) ? value : [])
 
 class StrictProject extends S.Opaque<StrictProject, { readonly brand: unique symbol }>()(
@@ -280,6 +456,10 @@ const StrictProjectJson = jsoncOf(
       })
     )
   )
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 type PluginWithoutLedger = { readonly overrides: ReadonlyArray<unknown> }
@@ -291,19 +471,74 @@ const withoutLedger: {
 } = dual(2, (plugin: Record<string, unknown>, rules: ReadonlyArray<string>): PluginWithoutLedger => {
   const ledgered = (override: unknown): boolean => {
     const severity = record(field(field(override, "options"), "diagnosticSeverity"))
-    return R.keys(severity).length === rules.length && A.every(rules, (rule) => severity[rule] === "off")
+    return R.size(severity) === rules.length && A.every(rules, (rule) => severity[rule] === "off")
   }
   return { ...plugin, overrides: A.filter(list(plugin["overrides"]), (override) => !ledgered(override)) }
 })
+
+/** Reports the ledger, findings and difference from the ceiling. */
+const strictSummary = ({
+  drift,
+  ledger,
+  perRule,
+  total,
+  seconds,
+  ceilingFile
+}: {
+  readonly drift: ReadonlyArray<StrictFinding>
+  readonly ledger: StrictCeiling
+  readonly perRule: ReadonlyArray<StrictFinding>
+  readonly total: number
+  readonly seconds: Duration.Duration
+  readonly ceilingFile: string
+}): ReadonlyArray<StrictFinding> =>
+  A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
+    drift,
+    [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],
+    perRule,
+    [StrictFinding.cases.Total.make({ total, ceiling: ledger.ceiling, seconds })],
+    total > ledger.ceiling ? [StrictFinding.cases.Above.make({ by: total - ledger.ceiling })] : [],
+    total < ledger.ceiling ? [StrictFinding.cases.Below.make({ total, ceilingFile })] : []
+  ])
 
 /**
  * Checks the package in the folder the command was started in. `ceilingFile` is its ceiling file; `all` lists every
  * finding instead of the first three of each rule.
  *
- * @category rules
+ * @category programs
  */
 export const strict: {
+  /**
+   * Data-last. Requesting a ceiling for a configured plugin.
+   *
+   * **Example** (Requesting a ceiling for a configured plugin)
+   *
+   * ```ts
+   * import { strict } from "./Strict.check.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const findings = await Effect.runPromise(inTree({"tsconfig.base.json": '{"compilerOptions":{"plugins":[{"name":"@effect/language-service"}]}}'}, strict(false)(O.none())))
+   * findings[0]?._tag // => "NoCeilingFile"
+   * ```
+   */
   (all: boolean): (ceilingFile: O.Option<string>) => Effect.Effect<ReadonlyArray<StrictFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting a configuration without the Effect plugin.
+   *
+   * **Example** (Reporting a configuration without the Effect plugin)
+   *
+   * ```ts
+   * import { strict } from "./Strict.check.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const findings = await Effect.runPromise(inTree({"tsconfig.base.json":"{}"}, strict(O.none(), false)))
+   * findings[0]?._tag // => "NoPlugin"
+   * ```
+   */
   (ceilingFile: O.Option<string>, all: boolean): Effect.Effect<ReadonlyArray<StrictFinding>, RepoError, Repo>
 } = dual(
   2,
@@ -335,7 +570,7 @@ export const strict: {
         })
       }
       const text = yield* repo.text(tsconfig)
-      const config = yield* S.decodeEffect(StrictProjectJson)(text).pipe(
+      const config = yield* StrictProjectJson.decodeEffect(text).pipe(
         Effect.mapError((cause) =>
           RepoError.make({ path: tsconfig, message: `${tsconfig} is not what was expected: ${cause.message}` })
         )
@@ -354,12 +589,12 @@ export const strict: {
     if (O.isNone(own) || O.isNone(root)) {
       return A.of<StrictFinding>(StrictFinding.cases.NoPlugin.make({}))
     }
-    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(
+    const ownText = yield* UnknownValue.FromJson.encodeEffect({ ...own.value, overrides: [] }).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(Unencodable.make({ message: "this package's Effect plugin options did not encode" }))
       )
     )
-    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(
+    const rootText = yield* UnknownValue.FromJson.encodeEffect({ ...root.value, overrides: [] }).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(Unencodable.make({ message: "the root's Effect plugin options did not encode" }))
       )
@@ -377,7 +612,7 @@ export const strict: {
         message: "@effect/tsgo/dist/effect-tsgo.cjs is not installed: run `bun install` at the repository root."
       })
     }
-    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(
+    const lspconfig = yield* UnknownValue.FromJson.encodeEffect(withoutLedger(own.value, ledger.rules)).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(Unencodable.make({ message: "the language server's options did not encode" }))
       )
@@ -400,7 +635,7 @@ export const strict: {
         message: `the diagnostics tool printed no report (exit ${answer.code})${saidOnError(answer.stderr)}, so the findings are not known: fix what it says and run it again`
       })
     }
-    const report = yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
+    const report = yield* Diagnostics.FromJson.decodeEffect(answer.stdout).pipe(
       Effect.mapError((cause) =>
         RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
       )
@@ -430,13 +665,6 @@ export const strict: {
       ])
     })
     const seconds = yield* elapsed
-    return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
-      drift,
-      [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],
-      perRule,
-      [StrictFinding.cases.Total.make({ total, ceiling: ledger.ceiling, seconds })],
-      total > ledger.ceiling ? [StrictFinding.cases.Above.make({ by: total - ledger.ceiling })] : [],
-      total < ledger.ceiling ? [StrictFinding.cases.Below.make({ total, ceilingFile: ceilingFile.value })] : []
-    ])
+    return strictSummary({ drift, ledger, perRule, total, seconds, ceilingFile: ceilingFile.value })
   })
 )

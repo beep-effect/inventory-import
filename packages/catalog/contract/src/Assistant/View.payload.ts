@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { maxPrompt } from "./View.read.ts"
 import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
@@ -18,7 +20,15 @@ import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
 // The limit is checked after the trim, so the document's own `maxLength` cannot state it: the sentence does.
 const promptDescription = `What the person wants to see, in their words. Spaces around it are dropped; what is left is 1 to ${maxPrompt} characters`
 
-/** What the screen sends: the person's request and the table's columns, which every answer is checked against. */
+/**
+ * A request for a view of a table, with the table's columns
+ *
+ * **Details**
+ *
+ * What the screen sends: the person's request and the table's columns, which every answer is checked against.
+ *
+ * @category models
+ */
 export class ViewRequest extends S.Opaque<ViewRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     prompt: S.Trim.check(S.isNonEmpty(), S.isMaxLength(maxPrompt))
@@ -31,9 +41,15 @@ export class ViewRequest extends S.Opaque<ViewRequest, { readonly brand: unique 
     columns: ColumnCatalog,
     searchable: S.Boolean.annotateKey({ description: "The table has a search box over every column" })
   }).pipe($I.annotate("ViewRequest", { description: "A request for a view of a table, with the table's columns" }))
-) {}
-/** `ViewRequest` on the wire. */
+) {
+  static readonly Prompt = this.fields.prompt.pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
+}
 export declare namespace ViewRequest {
+  /**
+   * `ViewRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly prompt: string
     readonly table: string

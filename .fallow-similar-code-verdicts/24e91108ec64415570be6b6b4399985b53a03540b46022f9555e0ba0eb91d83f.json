@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:24e91108ec64415570be6b6b4399985b53a03540b46022f9555e0ba0eb91d83f",
+  "review_key": "similar-code:review:v1:0eca5c5251a4fd56a3d57479fdc3241566edffa79979e460273996af278f7a15",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableCell draws a body cell, marked when refused; DataTableFootCell draws a foot cell whose words sit on the lower line beside a calculation's menu. Different rows, different classes."
+}

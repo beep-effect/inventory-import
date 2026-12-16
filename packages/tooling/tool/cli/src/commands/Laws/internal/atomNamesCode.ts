@@ -1,8 +1,11 @@
 /**
  * What the law of atom names (`AtomNames.check.ts`) reads in one `.atoms.ts` file, from its syntax tree alone: no
  * other file is opened and no type is asked for. The one thing a reader must not break: only the names the file
- * exports are read (explorations/module-taxonomy/decisions/2026-11-29-how-an-atom-is-named.md, "The law reads the
- * exported names of a `.atoms.ts` file"), and what makes an export keyed or scoped is read from the call that makes it.
+ * exports are read, and what makes an export keyed or scoped is read from the call that makes it.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-how-an-atom-is-named
  *
  * An exported name is any value the file exports: a `const` (each name of a destructuring too), a function, a class,
  * an enum, a name given in `export { … }` (a local one, an import handed on, or a re-export from another module), and
@@ -27,7 +30,7 @@
  * `x` with; one handed on from an import or re-exported from another module is read for its suffix only, since its
  * maker is in a file this law does not open.
  *
- * What it cannot read, each passed as no place, and held by review (docs/ui.md, "State is atoms"):
+ * What it cannot read, each passed as no place, and held by review (the UI guide, "State is atoms"):
  *
  * - Noun against verb: a name does not say whether it reads (`notices`) or writes (`dismissNotice`).
  * - The converse of `Of` and `Scope`: `Of` also ends plain functions (`lockOf`, `formOf`), so a name ending in `Of`
@@ -55,39 +58,57 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import { endingOf } from "../Kinds.schema.ts"
-import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  calledAs,
+  child,
+  declarationOf,
+  isNode,
+  isPipe,
+  lawReadOf,
+  nameOf,
+  nodes,
+  sourceOf,
+  specifierName,
+  syntaxNodeTypes
+} from "./tryCode.ts"
 
 /**
+ * What is wrong with an exported name of an atoms file
+ *
+ * **Details**
+ *
  * What is wrong with an exported name: a keyed atom that does not end in `Of`, a scoped one that does not end in
  * `Scope`, or a name that ends in `Atom`.
  *
- * @category schemas
+ * @category models
  */
 export const AtomNameFault = LiteralKit(["Keyed", "Scoped", "Suffix"]).pipe(
   $I.annotate("AtomNameFault", { description: "What is wrong with an exported name of an atoms file" })
 )
 
-/**
- * The decoded value of `AtomNameFault`.
- *
- * @category models
- */
 export type AtomNameFault = typeof AtomNameFault.Type
 
-/** The encoded value of `AtomNameFault`, written out. */
 export declare namespace AtomNameFault {
+  /**
+   * The encoded value of `AtomNameFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Keyed" | "Scoped" | "Suffix"
 }
 
 /**
+ * One exported name of an atoms file that breaks the rule
+ *
+ * **Details**
+ *
  * One exported name that breaks the rule: where, what it is called, what is wrong, and the name to write instead.
  *
- * @category schemas
+ * @category models
  */
 export class AtomNameAt extends S.Opaque<AtomNameAt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -98,8 +119,12 @@ export class AtomNameAt extends S.Opaque<AtomNameAt, { readonly brand: unique sy
   }).pipe($I.annotate("AtomNameAt", { description: "One exported name of an atoms file that breaks the rule" }))
 ) {}
 
-/** The encoded value of `AtomNameAt`, written out. */
 export declare namespace AtomNameAt {
+  /**
+   * The encoded value of `AtomNameAt`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly name: string
@@ -108,13 +133,25 @@ export declare namespace AtomNameAt {
   }
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type AtomNamesRead = LawRead<AtomNameAt>
 
 /**
  * Whether a file, by its name, is an atoms file: its ending is `atoms` (`X.atoms.ts`, `X.atoms.tsx`).
  *
- * @example isAtomsFile("packages/catalog/web/src/Notices/Notices.atoms.ts") // true
+ * **Example** (Recognizing an atoms module)
+ *
+ * ```ts
+ * import { isAtomsFile } from "./atomNamesCode.ts"
+ *
+ * isAtomsFile("packages/catalog/web/src/Notices/Notices.atoms.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isAtomsFile = (file: string): boolean => O.contains(endingOf(file), "atoms")
 
@@ -128,24 +165,27 @@ const scopedModule = "@effect/atom-react/ScopedAtom"
 const scopedModules: ReadonlyArray<string> = [scopedModule, "@effect/atom-react"]
 
 /**
+ * How an exported value of an atoms file is made, as the law reads it
+ *
+ * **Details**
+ *
  * How a value is made, as far as this law reads it: by `perKey` or `Atom.family`, by the scoped constructor, or
  * otherwise.
  *
- * @category schemas
+ * @category models
  */
 export const Maker = LiteralKit(["Keyed", "Scoped", "Other"]).pipe(
   $I.annotate("Maker", { description: "How an exported value of an atoms file is made, as the law reads it" })
 )
 
-/**
- * The decoded value of `Maker`.
- *
- * @category models
- */
 export type Maker = typeof Maker.Type
 
-/** The encoded value of `Maker`, written out. */
 export declare namespace Maker {
+  /**
+   * The encoded value of `Maker`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Keyed" | "Scoped" | "Other"
 }
 
@@ -210,17 +250,30 @@ const joinMakers = (all: ReadonlyArray<Makers>): Makers => ({
   types: A.flatMap(all, (one) => one.types)
 })
 
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const heldBy = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
-
 /**
  * The names a binding pattern binds: an identifier's, or each of a destructuring's, defaults and rests included. Also
  * read by block-files' rule `holds` (`uiHoldsCode.ts`), for the names a UI file exports.
  *
- * @example boundBy(pattern of "{ a, b: [c] }") // [a, c]
+ * **Example** (Reading the binding names from nested destructuring)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { child, nodes } from "./tryCode.ts"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { boundBy } from "./atomNamesCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "const { a, b: [c] } = pair"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const declaration = O.getOrThrow(A.head(nodes(program["body"])))
+ * const entry = O.getOrThrow(A.head(nodes(declaration["declarations"])))
+ * const pattern = O.getOrThrow(child(entry, "id"))
+ * A.map(boundBy(pattern), (node) => node["name"]) // => ["a", "c"]
+ * ```
+ *
+ * @category getters
  */
 export const boundBy = (pattern: Node): ReadonlyArray<Node> => {
   if (pattern.type === syntaxNodeTypes.Identifier) return [pattern]
@@ -259,18 +312,16 @@ const isMemberOf = (input: {
   )
 }
 
-/** Whether a callee is an identifier named one of `names`. */
-const calledAs =
-  (names: ReadonlyArray<string>) =>
-  (callee: unknown): boolean =>
-    isNode(callee) && callee.type === syntaxNodeTypes.Identifier && A.contains(names, nameOf(callee))
+/** Whether a callee makes an atom per key: `perKey`, `family`, or the member of a namespace or `Atom` by that name. */
+const isKeyed = ({ makers, callee }: { readonly makers: Makers; readonly callee: unknown }): boolean =>
+  calledAs(makers.perKey)(callee) ||
+  calledAs(makers.family)(callee) ||
+  isMemberOf({ node: callee, objects: makers.namespaces, property: "perKey" }) ||
+  isMemberOf({ node: callee, objects: makers.atom, property: "family" })
 
-/** Whether a callee is `<something>.pipe`. */
-const isPipe = (callee: unknown): callee is Node =>
-  isNode(callee) &&
-  callee.type === "MemberExpression" &&
-  callee["computed"] !== true &&
-  O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
+/** Whether a callee makes a scoped atom. */
+const isScoped = ({ makers, callee }: { readonly makers: Makers; readonly callee: unknown }): boolean =>
+  calledAs(makers.scopedMake)(callee) || isMemberOf({ node: callee, objects: makers.scopedAtom, property: "make" })
 
 /** How a value is made: read through `as`, `satisfies`, `!` and brackets, and a `.pipe(…)` through its receiver. */
 const makerOf =
@@ -281,18 +332,8 @@ const makerOf =
     const callee = bare(node["callee"])
     if (isPipe(callee))
       return O.match(child(callee, "object"), { onNone: () => Maker.Enum.Other, onSome: makerOf(makers) })
-    if (
-      calledAs(makers.perKey)(callee) ||
-      calledAs(makers.family)(callee) ||
-      isMemberOf({ node: callee, objects: makers.namespaces, property: "perKey" }) ||
-      isMemberOf({ node: callee, objects: makers.atom, property: "family" })
-    )
-      return Maker.Enum.Keyed
-    if (
-      calledAs(makers.scopedMake)(callee) ||
-      isMemberOf({ node: callee, objects: makers.scopedAtom, property: "make" })
-    )
-      return Maker.Enum.Scoped
+    if (isKeyed({ makers, callee })) return Maker.Enum.Keyed
+    if (isScoped({ makers, callee })) return Maker.Enum.Scoped
     return Maker.Enum.Other
   }
 
@@ -313,7 +354,16 @@ const typeDeclarations: ReadonlyArray<string> = [
 /**
  * The fault of one exported name made by `maker`, if it has one, with the name to write instead.
  *
- * @example faultOf({ name: "rowsAtom", maker: "Keyed" }) // O.some({ fault: "Keyed", instead: "rowsOf" })
+ * **Example** (Suggesting a name for a keyed atom)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { faultOf } from "./atomNamesCode.ts"
+ *
+ * faultOf({ name: "rowsAtom", maker: "Keyed" }) // => O.some({ fault: "Keyed", instead: "rowsOf" })
+ * ```
+ *
+ * @category getters
  */
 export const faultOf = (input: {
   readonly name: string
@@ -344,7 +394,23 @@ const byLine: Order.Order<AtomNameAt> = Order.mapInput(Order.Number, (found: Ato
 /**
  * Every exported name of an atoms file's tree that breaks the rule, in the order of their lines.
  *
- * @example atomNamesOf({ program, source: "export const rowsAtom = Atom.make(1)" }) // [rowsAtom, suffix, line 1, rows]
+ * **Example** (Suggesting the unsuffixed name for an exported atom)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { atomNamesOf } from "./atomNamesCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "export const rowsAtom = Atom.make(1)"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const places = atomNamesOf({ program, source })
+ * A.map(places, (p) => [p.name, p.instead]) // => [["rowsAtom", "rows"]]
+ * ```
+ *
+ * @category getters
  */
 export const atomNamesOf = ({
   program,
@@ -355,7 +421,7 @@ export const atomNamesOf = ({
 }): ReadonlyArray<AtomNameAt> => {
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
-  const declarations = A.filterMap(body, Filter.fromPredicateOption(heldBy))
+  const declarations = A.filterMap(body, Filter.fromPredicateOption(declarationOf))
   // The file that declares `perKey` (`@beep/browser`'s `PerKey.runtime.ts`) calls it by its own name.
   const ownPerKey = A.flatMap(declarations, (declaration) =>
     A.filter(
@@ -408,14 +474,14 @@ export const atomNamesOf = ({
   const locals = A.flatMap(body, (statement) =>
     statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration"
       ? []
-      : O.match(heldBy(statement), { onNone: () => [], onSome: declared })
+      : O.match(declarationOf(statement), { onNone: () => [], onSome: declared })
   )
   const typesOnly = (name: string): boolean =>
     !A.some(locals, (local) => local.name === name) &&
     (A.contains(makers.types, name) ||
       A.some(body, (statement) =>
         O.exists(
-          heldBy(statement),
+          declarationOf(statement),
           (declaration) => A.contains(typeDeclarations, declaration.type) && idOf(declaration) === name
         )
       ))
@@ -464,18 +530,22 @@ const idOf = (node: Node): string => O.match(child(node, "id"), { onNone: () => 
 /**
  * Every exported name of an atoms file that breaks the rule, or where and why it was not read.
  *
- * @example readAtomNames({ file: "a.atoms.ts", source: "export const rowsAtom = 1" }).found // [rowsAtom, suffix]
+ * **Example** (Finding an Atom suffix even on an ordinary exported value)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readAtomNames } from "./atomNamesCode.ts"
+ *
+ * const report = readAtomNames({ file: "sample.atoms.ts", source: "export const rowsAtom = 1" })
+ * const places = report._tag === "Read" ? report.found : []
+ * A.map(places, (p) => [p.line, p.name, p.fault]) // => [[1, "rowsAtom", "Suffix"]]
+ * ```
+ *
+ * @category getters
  */
-export const readAtomNames = (input: { readonly file: string; readonly source: string }): AtomNamesRead => {
-  const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): AtomNamesRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  return LawRead.Read({ found: atomNamesOf({ program: whole.program.value, source }) })
-}
+export const readAtomNames = (input: { readonly file: string; readonly source: string }): AtomNamesRead =>
+  lawReadOf({
+    ...input,
+    stopped: (at): AtomNamesRead => LawRead.Stopped(at),
+    read: ({ program }): AtomNamesRead => LawRead.Read({ found: atomNamesOf({ program, source: input.source }) })
+  })

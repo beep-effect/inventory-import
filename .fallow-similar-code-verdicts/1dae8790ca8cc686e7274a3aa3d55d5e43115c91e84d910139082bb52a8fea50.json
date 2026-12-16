@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1dae8790ca8cc686e7274a3aa3d55d5e43115c91e84d910139082bb52a8fea50",
+  "review_key": "similar-code:review:v1:23f200ac964346a5690dfee628ac06547c4c4f8b0254bb9906dada9615212d83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "flagRefusal checks ref and warm-up label restrictions; copiesRefusal checks worktree count against the requested parallelism."
+}

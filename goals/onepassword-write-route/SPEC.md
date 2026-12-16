@@ -2,7 +2,7 @@
 type: Goal
 title: 1Password write route
 description: Replace the former human writer with the workstation service account in live guidance and code.
-status: active
+status: done
 from: explorations/agent-autonomy
 ---
 
@@ -35,12 +35,12 @@ The PATH `op` shim is the write route for the ten agent vaults. Live instruction
 
 ## Acceptance
 
-- [ ] `command -v op-human` fails. `op-doctor` reports the selected backend without referring to the retired helper. A metadata-only check confirms the pre-write-scope backup is absent.
-- [ ] A controlled test item in an approved vault can be created and edited through PATH `op`. The receipt contains only metadata and an `op://` reference. A fresh session selects the current credential.
-- [ ] In beep-effect, `bun run beep models check --offline` passes after projection. Vault-layout and GitHub App mint tests exercise PATH `op` and the write-capability failure.
-- [ ] DankStation Ops corpus and GitLab provisioning tests exercise the service-account path. Its record validator passes.
-- [ ] In Inventory Import, `bun test InfraSetup.test.ts` exercises service-account setup and retry guidance. `bun run beep docs check` passes.
-- [ ] The closing `rg -n 'op-human'` inventory across the three repositories and harness config directories lists only frozen or dated records. The receipt also records restarted sessions and verifies that remote, CI and Connect delivery were kept in place.
+- [x] `command -v op-human` fails. `op-doctor` reports the selected backend without referring to the retired helper. A metadata-only check confirms the pre-write-scope backup is absent.
+- [x] A controlled test item in an approved vault can be created and edited through PATH `op`. The receipt contains only metadata and an `op://` reference. A fresh session selects the current credential.
+- [x] In beep-effect, `bun run beep models check --offline` passes after projection. Vault-layout and GitHub App mint tests exercise PATH `op` and the write-capability failure. Met by the six Asking Benjamin surfaces and the 13 vault-layout and GitHub App mint tests; the eight model-routing findings are out of scope ([decision](../../explorations/agent-autonomy/decisions/2026-12-15-the-model-check-box-covers-this-goal-only.md)).
+- [x] DankStation Ops corpus and GitLab provisioning tests exercise the service-account path. Its record validator passes.
+- [x] In Inventory Import, `bun test InfraSetup.test.ts` exercises service-account setup and retry guidance. `bun run beep docs check` passes.
+- [x] The closing `rg -n 'op-human'` inventory across the three repositories and harness config directories lists only frozen or dated records. The receipt also records restarted sessions and verifies that remote, CI and Connect delivery were kept in place.
 
 ## Decisions
 
@@ -51,3 +51,4 @@ The PATH `op` shim is the write route for the ten agent vaults. Live instruction
 - [Keep the packets here and open PRs in the changed repositories](../../explorations/agent-autonomy/decisions/2026-12-04-the-goals-live-here.md)
 - [Preserve the hard stops](../../explorations/agent-autonomy/decisions/2026-12-04-the-hard-stops-are-money-deletion-people-and-dns.md)
 - [Start two rewrites and seed the builds](../../explorations/agent-autonomy/decisions/2026-12-04-the-two-rewrites-start-at-once.md)
+- [The model-check box covers only this goal's part](../../explorations/agent-autonomy/decisions/2026-12-15-the-model-check-box-covers-this-goal-only.md)

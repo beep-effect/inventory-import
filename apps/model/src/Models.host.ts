@@ -1,16 +1,7 @@
 /**
- * The model's Worker as it is put together, apart from the platform it runs on: every model it hosts, the Worker's
- * own session in front of each, and the Worker's answer built from them. The Worker gives it Cloudflare's Durable
- * Objects and the one session lookup over its D1 binding (`ModelWorker.main.ts`), and its test gives it `Domain.InMemory`
- * and the same lookup over stores in memory (`sessionsOver`, `SignIn.layer.ts`), so the test calls the Worker's own
- * composition and not one put together beside it: only the platform and the stores differ, and what the Worker reads
- * from its bindings is the harness test's (`apps/inventory/test/stack`). The one thing not to break: every model of
- * the Worker is provided the one platform it is given, so they share one platform and one workflow engine
- * (`@alchemy.run/domain/src/Cloudflare/index.ts`, `layerDurableObjects`), and the session in front of them is the
- * Worker's (`Session.layer.ts`), never one a caller chooses. And each model is built in a context of its own: a built
- * model is one service, `Model.Internals` (`@alchemy.run/domain/src/Model.ts:83-123`), which its Apis read when they
- * are resolved (`@alchemy.run/domain/src/Api.ts:730-734`), so two models merged into one context would leave the
- * first one's Apis reading the second's (seen: "TakeCall is served, but no hosted aggregate handles it").
+ * Builds each model’s APIs in a separate context. Resolving two models in the same context can make the first API
+ * dispatch commands against the second model’s aggregates. All models share one platform, workflow engine and
+ * Worker-owned session lookup. Tests exercise this composition with the in-memory platform and stores.
  *
  * @packageDocumentation
  */
@@ -18,51 +9,88 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Redacted from "effect/Redacted"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Base64Url from "effect/encoding/Base64Url"
 
+import * as Domain from "@alchemy.run/domain"
+
+import type { AccessModelPorts } from "@inventory/access-domain/Access.model"
+import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
+import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import type { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
+import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
+import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import { AccessHosted } from "./Access.host.ts"
+import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
-import { CatalogServerSession, CatalogSession, UsageSession } from "./Session.layer.ts"
+import { AccessAdminSession, AccessSession, CatalogSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
+
+/**
+ * Apply the hosted model's WebSocket membership check when the site serves a member API in memory.
+ *
+ * @category combinators
+ */
+export { serveMemberRequest } from "./Session.layer.ts"
+
+/**
+ * Where the access model's three Apis are served on the model's Worker, for the site that reaches them.
+ *
+ * @category constants
+ */
+export { accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
 
 /** The usage model with the Worker's session in front of it. */
 const usageModel = Layer.merge(UsageSession, UsageHosted)
 
+const usernameModel = Usernames.layer(UsernameReads, { legacyData: false })
+
 /** The catalog's model with the Worker's session in front of it. */
 const catalogModel = Layer.merge(CatalogSession, CatalogHosted)
+
+/** The access model with the Worker's two sessions in front of it: a member's, and a named operator's own. */
+const accessModel = Layer.mergeAll(AccessSession, AccessAdminSession, AccessHosted)
 
 /**
  * Each model the Worker hosts, built, in a context of its own: what its Apis are resolved in, and what an in-process
  * client of it is given.
  *
- * @category models
+ * @category services
  */
 export interface HostedModelsShape {
+  /** The private username registry for this deployment. */
+  readonly usernames: Context.Context<Layer.Success<typeof usernameModel> | Domain.ReceiptKey>
   /** The usage model, its session and its internals. */
-  readonly usage: Context.Context<Layer.Success<typeof usageModel>>
+  readonly usage: Context.Context<Layer.Success<typeof usageModel> | Domain.ReceiptKey>
   /** The catalog's model, its session and its internals. */
-  readonly catalog: Context.Context<Layer.Success<typeof catalogModel>>
-  /**
-   * The same catalog model behind the server Api's session (`CatalogServerSession`), which reads the agent the site's
-   * Worker names: what the server Api is resolved in, and what an in-process client of it is given.
-   */
-  readonly catalogServer: Context.Context<Layer.Success<typeof catalogModel>>
+  readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
+  /** The access model, its session and its internals. */
+  readonly access: Context.Context<Layer.Success<typeof accessModel> | Domain.ReceiptKey>
 }
 
 /**
- * The models of the Worker, each built on the one platform, the one session lookup and the catalog's stores.
+ * The models of the Worker, each built on the one platform, the one session lookup and the stores of the catalog and
+ * of the access model.
  *
  * @category services
  */
@@ -70,13 +98,19 @@ export class HostedModels extends Context.Service<HostedModels, HostedModelsShap
 
 /**
  * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded
- * read judged by `sessions`, the one session lookup: the usage model and the catalog's (host-14), the access model's
- * at move 6. The platform, the lookup and the stores are built once and each model is built over them, so they share
- * one platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write
- * and read `catalogStores`: the stores on D1 in the Worker (`catalogStoresOn`), on a test database or their twins
- * in a test. This is what the Worker exports apart from its platform, so a test builds it whole on the memory host.
+ * read judged by `sessions`, the one session lookup: the usage model, the catalog's (host-14) and the access model's.
+ * The platform, the lookup and the stores are built once and each model is built over them, so they share one
+ * platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write and
+ * read `catalogStores`: the Worker's D1 stores (`CatalogStoresD1`), on a test database or their twins in a test. The
+ * access model's projection and queries write and read `accessStores` the same way (`AccessStoresD1`, or
+ * `AccessModelStoresMemory` in a test). Every model's Apis sign their receipts with the one key `receipts` builds, so
+ * a member's read waits for a write the server's Api took (`Domain.ReceiptKey`): without it, a read sent with the receipt of a write it may not yet
+ * see is refused at once. This is what the Worker exports apart from its platform, so a test builds it whole on the
+ * memory host.
+ *
+ * @category constructors
  */
-export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
+export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<
@@ -84,52 +118,77 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
     | ItemRowStore
     | ConfirmPlanStore
     | HeldItems
+    | ItemPages
     | ImportBatchStore
     | ImportResultStore
-    | TakeBackPreviewStore,
+    | TakeBackPreviewStore
+    | SuggestionStore
+    | Context.Service.Identifier<typeof Suggester>
+    | Context.Service.Identifier<typeof SuggesterStatus>
+    | ImportListStore,
     E3,
     R3
   >
+  readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
+  readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
 }) =>
   Layer.effect(
     HostedModels,
     Effect.gen(function* () {
-      const shared = yield* Layer.build(Layer.mergeAll(host.platform, host.sessions, host.catalogStores))
-      const usage: HostedModelsShape["usage"] = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
-      const catalog: HostedModelsShape["catalog"] = yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared))
-      // The built model, with the server Api's session in place of the member's: one model, two sessions.
-      const serverSession = yield* Layer.build(CatalogServerSession).pipe(Effect.provideContext(shared))
-      const catalogServer: HostedModelsShape["catalogServer"] = Context.merge(catalog, serverSession)
-      return HostedModels.of({ usage, catalog, catalogServer })
+      const shared = yield* Layer.build(
+        Layer.mergeAll(host.platform, host.sessions, host.catalogStores, host.accessStores)
+      )
+      const receipts = yield* Layer.build(host.receipts)
+      const usageBuilt = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
+      const usage: HostedModelsShape["usage"] = Context.merge(usageBuilt, receipts)
+      // The catalog's passes take their model calls from the usage model built here, not over a binding.
+      const allowance = yield* Layer.build(CallAllowanceOverUsage).pipe(Effect.provideContext(usageBuilt))
+      const catalogBuilt = yield* Layer.build(catalogModel).pipe(
+        Effect.provideContext(Context.merge(shared, allowance))
+      )
+      const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
+      const usernamesBuilt = yield* Layer.build(usernameModel).pipe(Effect.provideContext(shared))
+      const usernames: HostedModelsShape["usernames"] = Context.merge(usernamesBuilt, receipts)
+      const accessBuilt = yield* Layer.build(accessModel).pipe(Effect.provideContext(shared))
+      const access: HostedModelsShape["access"] = Context.merge(accessBuilt, receipts)
+      return HostedModels.of({ usage, catalog, usernames, access })
     })
   )
 
 /**
  * What the Worker answers: its `fetch`, with each model it hosts at that model's two addresses (`Model.route.ts`): the
- * usage model and the catalog's, each model's Apis resolved in its own context. Resolved once, when the Worker
- * starts, on the models `modelsOn` provides.
+ * usage model, the catalog's and the access model's (at its own three addresses), each model's Apis resolved in its own
+ * context. Resolved once, when the Worker starts, on the models `modelsOn` provides.
+ *
+ * @category programs
  */
 export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels
   const hosted: HostedApis = {
+    usernameServer: yield* Effect.provideContext(UsernameServerApi, models.usernames),
     usage: yield* Effect.provideContext(usageServed, models.usage),
     catalog: {
       member: yield* Effect.provideContext(CatalogMemberApi, models.catalog),
-      server: yield* Effect.provideContext(CatalogServerApi, models.catalogServer)
-    }
+      server: yield* Effect.provideContext(CatalogServerApi, models.catalog)
+    },
+    accessMember: yield* Effect.provideContext(AccessMemberApi, models.access),
+    accessServer: yield* Effect.provideContext(AccessServerApi, models.access),
+    accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access)
   }
   return { fetch: routeByModel(hosted) }
 })
 
 /**
- * The Worker's answer on its host's `platform`, `sessions` and `catalogStores`, with its `telemetry` exporter: what
- * `Effect.provide(Layer.merge(modelsOn(host), telemetry))` does, the library's own form
- * (`DomainCloudflare.layerDurableObjects`'s example), written out: the models and the exporter built in a scope of the
- * Worker's start, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
+ * The Worker's answer on its host's `platform`, `sessions`, `catalogStores` and `accessStores`, with its `telemetry`
+ * exporter: what `Effect.provide(Layer.merge(modelsOn(host), telemetry))` does, the library's own form
+ * (`DomainCloudflare.layerDurableObjects`'s example), written out: the models, the exporter and each Api's RPC dispatcher held
+ * by the caller's scope, which must outlive every request, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
  * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.layer.ts`), or none in a test, which records
  * its spans with a tracer of its own.
+ *
+ * @category programs
  */
-export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
+export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<
@@ -137,16 +196,36 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
     | ItemRowStore
     | ConfirmPlanStore
     | HeldItems
+    | ItemPages
     | ImportBatchStore
     | ImportResultStore
-    | TakeBackPreviewStore,
+    | TakeBackPreviewStore
+    | SuggestionStore
+    | Context.Service.Identifier<typeof Suggester>
+    | Context.Service.Identifier<typeof SuggesterStatus>
+    | ImportListStore,
     E4,
     R4
   >
+  readonly accessStores: Layer.Layer<AccessModelPorts, E6, R6>
+  readonly receipts: Layer.Layer<Domain.ReceiptKey, E5, R5>
   readonly telemetry: Layer.Layer<never, E3, R3>
 }) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
-    Effect.flatMap((services) => Effect.provideContext(modelsWorker, services)),
-    Effect.scoped
+    Effect.flatMap((services) => Effect.provideContext(modelsWorker, services))
   )
+
+/**
+ * A receipt key made at random when it is built, for a host whose every Api runs in this one process: a test, or the
+ * site's in-process models. A Worker's isolates each build their own, so the deployed model Worker signs with the
+ * stack's secret instead (`ModelServices.layer.ts`).
+ *
+ * @category layers
+ */
+export const processReceiptKey: Layer.Layer<Domain.ReceiptKey> = Layer.unwrap(
+  Effect.gen(function* () {
+    const bytes = yield* SecureRandom.SecureRandom.use((random) => random.randomBytes(32))
+    return Domain.SecretReceiptKey(Redacted.make(Base64Url.encode(bytes)))
+  })
+).pipe(Layer.provide(SecureRandom.layerWebCrypto))

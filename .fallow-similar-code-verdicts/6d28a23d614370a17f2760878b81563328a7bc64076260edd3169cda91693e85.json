@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d28a23d614370a17f2760878b81563328a7bc64076260edd3169cda91693e85",
+  "review_key": "similar-code:review:v1:5f3187cc56ddabc5410e9538bb1d61dccf840fc93cdd1e83b92a36f8de433376",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classify picks General, Date, ZeroPadded or delegates; fixedFormat parses fixed number formats. Caller and callee."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89cb2a867d610d79e72560bee28f5fa51205d4cf6bfc2ad9093aceed1319fc76",
+  "review_key": "similar-code:review:v1:1625f062e33504ed04ad662e55e7779b0fba45cd1e02da24a5f64bd87cca4b6e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "eventPropsCode declaredTypesOf returns type alias and interface declarations with names, while shapesCode declaredAtTop returns every top-level statement's node with an exported flag."
+}

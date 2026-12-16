@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17f2a7f8e49bedc24dc419d39da85e950e406cb0529c5165b5d5d0d2b4dd1736",
+  "review_key": "similar-code:review:v1:c9a58f71519b04bf437318d089eb22e065c39093ca1777c39817174cf747b0ca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "waitsCode readWaits finds waits whose kind depends on whether the file is a test and returns LawRead cases; promiseCode readPromises walks with enclosing context and returns PromiseRead cases of promise uses. Different laws on a shared reading frame."
+}

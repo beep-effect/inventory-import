@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7f21d07663eadc672406e1509295bfb183acfb2855b4832480d0012f4b70426",
+  "review_key": "similar-code:review:v1:ef462831cbcd96387126d659696dab284b48c0f3ee96c21af20b9ba9479a519d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourHeader (tour.tsx) renders <div> (slot `tour-header`) with \"flex flex-col gap-1.5 pe-6 text-start\"; DrawerHeader (drawer.tsx) renders <div> (slot `drawer-header`) with \"flex flex-col gap-1.5 p-4 group-[[data-side=bottom]]/drawer-content:gap-0.5 group-[[data-side=bottom]]/drawer-content:text-center ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f65cc58b61b6ccf8ac89bfc77a8cf85ebfb9122c7cc1e8bc4b5675e8dc94305f",
+  "review_key": "similar-code:review:v1:f115ee721ea1298772e2a9ede3cc9e87989a7a893c0d43d5a95f83eb6e8c828f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxLabel and ComboboxValueIcon are two parts of combobox.tsx: ComboboxLabel renders <ComboboxLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\"; ComboboxValueIcon renders <ComboboxValueIconPart> with \"flex shrink-0 items-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

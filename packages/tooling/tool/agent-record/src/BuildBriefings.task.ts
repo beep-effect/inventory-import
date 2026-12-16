@@ -43,7 +43,7 @@ export const buildRepositoryBriefings = Effect.fn("agents.buildRepositoryBriefin
     program: "beep-cli",
     args: ["docs", "briefing-evidence", enrolled.repository, "--enrollment", input.file, "--through", tip]
   })
-  const evidence = yield* S.decodeEffect(S.fromJsonString(BriefingEvidence))(raw).pipe(
+  const evidence = yield* BriefingEvidence.FromJson.decodeEffect(raw).pipe(
     Effect.mapError(() => TransferStopped.make({ reason: "Could not decode the pinned briefing evidence." }))
   )
   if (evidence.through !== tip)

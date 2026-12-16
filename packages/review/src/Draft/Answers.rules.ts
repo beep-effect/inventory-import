@@ -27,12 +27,6 @@ import { RowView, proposedMark } from "./values/RowView.value.ts"
 // column all draw from it, so the three can never disagree on which answer a row offers.
 // ---------------------------------------------------------------------------------------------------------------
 
-/**
- * A row's own answer. `Pick`: a pick with no default, equal buttons for the caller's choices. `Guess`: a model's guess
- * its guard rated low, so the row asks for a typed value and offers the guess beside the box. `Choose`: a proposal
- * with alternatives, one button per value. `Accept`: a proposal taken in one press. `Type`: a value to type. `None`:
- * nothing on this screen. Made and read in memory only, so a `Data.TaggedEnum` (SF-6); branch with `RowAnswer.$match`.
- */
 export type RowAnswer = Data.TaggedEnum<{
   readonly Pick: { readonly column: string; readonly choices: ReadonlyArray<Choice> }
   readonly Guess: { readonly column: string; readonly fix: Fix }
@@ -41,15 +35,71 @@ export type RowAnswer = Data.TaggedEnum<{
   readonly Type: { readonly column: string }
   readonly None: {}
 }>
-/** Builds and tells apart a row's own answers. */
+/**
+ * Builds and tells apart a row's own answers.
+ *
+ * **Details**
+ *
+ * A row's own answer. `Pick`: a pick with no default, equal buttons for the caller's choices. `Guess`: a model's
+ * guess its guard rated low, so the row asks for a typed value and offers the guess beside the box. `Choose`: a
+ * proposal with alternatives, one button per value. `Accept`: a proposal taken in one press. `Type`: a value to type.
+ * `None`: nothing on this screen. Made and read in memory only, so a `Data.TaggedEnum` (SF-6); branch with
+ * `RowAnswer.$match`.
+ *
+ * @category constructors
+ */
 export const RowAnswer = Data.taggedEnum<RowAnswer>()
 
 /**
  * The answer a row offers for `problem`: the caller's pick first, then a weak guess (typed, with the guess beside the
  * box), a proposal with alternatives, a proposal alone, and a value to type into the problem's cell.
+ *
+ * @category getters
  */
 export const answerOf: {
+  /**
+   * Data-last. Leaving a problem with no actionable cell unanswered.
+   *
+   * **Example** (Leaving a problem with no actionable cell unanswered)
+   *
+   * ```ts
+   * import { answerOf } from "@inventory/review/Draft/Answers.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * const issue = Problem.make({ kind: "other" })
+   * answerOf(view)(issue)._tag // => "None"
+   * ```
+   */
   (view: RowView): (problem: Problem) => RowAnswer
+  /**
+   * Data-first. Offering a typed correction for the named cell.
+   *
+   * **Example** (Offering a typed correction for the named cell)
+   *
+   * ```ts
+   * import { answerOf } from "@inventory/review/Draft/Answers.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * const issue = Problem.make({ kind: "missing", answer: { kind: "Type", column: "sku" } })
+   * answerOf(issue, view)._tag // => "Type"
+   * ```
+   */
   (problem: Problem, view: RowView): RowAnswer
 } = dual(2, (problem: Problem, view: RowView): RowAnswer => {
   if (ProblemAnswer.guards.Pick(problem.answer))
@@ -74,7 +124,6 @@ export const answerOf: {
 // Picks with no default, group words, and the caller's own answer on a row
 // ---------------------------------------------------------------------------------------------------------------
 
-/** One entry of "Other answers": typing a value, leaving the row out, or the caller's own answer. */
 export type OtherAnswer = Data.TaggedEnum<{
   /** Type a value instead of taking the proposal. */
   readonly Type: {}
@@ -82,7 +131,15 @@ export type OtherAnswer = Data.TaggedEnum<{
   /** The caller's own answer for the row (`rowAction`). */
   readonly Extra: { readonly label: string }
 }>
-/** Builds and tells apart the entries of "Other answers". */
+/**
+ * Builds and tells apart the entries of "Other answers".
+ *
+ * **Details**
+ *
+ * One entry of "Other answers": typing a value, leaving the row out, or the caller's own answer.
+ *
+ * @category constructors
+ */
 export const OtherAnswer = Data.taggedEnum<OtherAnswer>()
 
 /**
@@ -90,6 +147,8 @@ export const OtherAnswer = Data.taggedEnum<OtherAnswer>()
  * (`rowAction`): typing a value when the row's own answer is a proposal (typing is the row's own answer when there is
  * none, and a pick has none), leaving the row out, then the caller's answer, each in full. Undefined when the caller
  * has none for this row: the row then shows "Leave out" as any row does.
+ *
+ * @category getters
  */
 export function otherAnswers(input: {
   readonly view: RowView

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c58ef89a58a4bea4730c6459e3f7469106ca5b4c2f86cb4f8a1b9794f77fa5ae",
+  "review_key": "similar-code:review:v1:ae25f1d4d1bd490c5e032460d60ec2eeec91eeff90833c91e9b783f7f808c49e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SidebarFooter (sidebar.tsx) renders `sidebar-footer` as <div> with \"flex flex-col gap-2 p-2\"; DrawerFooter (drawer.tsx) renders `drawer-footer` as <div> with \"mt-auto flex flex-col gap-2\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

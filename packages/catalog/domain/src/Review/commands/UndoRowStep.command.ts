@@ -16,11 +16,13 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
 import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted } from "../../Import/Import.rejection.ts"
+import type * as ImportState from "../../Import/Import.state.ts"
 import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as StepUndone from "../../Row/events/StepUndone.event.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { Below, CUT } from "../../values/Below.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -56,7 +58,9 @@ export class NotWhatWasUnder extends Domain.Rejection(
   $I.named("NotWhatWasUnder", {
     description: "The level brought to go under the decision put back is not the one recorded"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The decisions below this one are no longer kept
@@ -72,7 +76,9 @@ export class HistoryEnds extends Domain.Rejection(
   "HistoryEnds",
   {},
   $I.named("HistoryEnds", { description: "The decisions below this one are no longer kept" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Take back the sender's own decision on one row, bringing the level it uncovers
@@ -128,7 +134,12 @@ export class Command extends Domain.Command(
   $I.named("UndoRowStep", {
     description: "Take back the sender's own decision on one row, bringing the level it uncovers"
   })
-) {}
+) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = rejectionUnion(this.rejects)
+
+  static readonly is = S.is(this)
+}
 
 export declare namespace Command {
   /**
@@ -181,6 +192,61 @@ export type Refusal =
   | NotYourStep
 
 /**
+ * The decided row an undo takes back, as its sender's screen must have it: no undo landed on it unseen, the matching
+ * now, no group in force over it, decided after the standing confirm, and with a history to put back.
+ */
+const requireCurrent = Effect.fnUntraced(function* (act: {
+  readonly row: RowState.Decided
+  readonly cmd: Command
+  readonly life: { readonly state: ImportState.Open }
+}): Effect.fn.Return<void, UndoneSince | MatchedSince | GroupedAfter | DecidedBeforeTheConfirm | HistoryEnds> {
+  const { row, cmd, life } = act
+  // An undo landed on the row that the sender's screen has not received: another person decided over the sender's
+  // decision and took that back, so the row holds the sender's decision again, as the screen that is behind shows it.
+  // The press names what the row holds and would be applied from a screen that has neither act. It is refused with
+  // who took that undo and of which change, and held, as a row's act is.
+  if (cmd.sawUndone !== row.undone.change) {
+    return yield* UndoneSince.make({ by: row.undone.by, change: row.undone.change })
+  }
+  // An undo puts back the decision under the one taken back, another person's included, on the matching that one
+  // was made on. Pressed on a screen that has not received a match, it is refused and held as a row's act is.
+  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
+  // A group in force was decided after this decision and covers the row: it was drawn on a screen that had the
+  // decision, as a later group was on one that had an earlier group. Refused and shown; once the group is taken back,
+  // the decision can be.
+  if (cmd.covered) return yield* GroupedAfter.make({ last: life.state.topGroup })
+  // What a standing confirm wrote is taken back with the import, not here.
+  if (row.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})
+  if (row.under.change < 0) return yield* HistoryEnds.make({})
+})
+
+/**
+ * Whether a level was kept under the decision an undo puts back. What goes under it must be what was under it, to the
+ * letter; nothing, when nothing was, and a level let go when the rest was let go. Refuses `NotWhatWasUnder` otherwise.
+ */
+const keptUnder = Effect.fnUntraced(function* (act: {
+  readonly row: RowState.Decided
+  readonly cmd: Command
+}): Effect.fn.Return<boolean, NotWhatWasUnder> {
+  const { row, cmd } = act
+  const kept = Str.isNonEmpty(row.below) && row.below !== CUT
+  if (kept && (!sizesAreTrue(cmd.next) || seal({ level: cmd.next, below: cmd.below }) !== row.below)) {
+    return yield* NotWhatWasUnder.make({})
+  }
+  return kept
+})
+
+/**
+ * What goes under the decision an undo puts back: the level and text it brings when one was kept, else no level, or a
+ * level let go when the rest was let go.
+ */
+const levelUnder = (act: { readonly kept: boolean; readonly row: RowState.Decided; readonly cmd: Command }) => {
+  const { kept, row, cmd } = act
+  const next = kept ? cmd.next : row.below === CUT ? letGo : noLevel
+  return { next, below: kept ? cmd.below : "" }
+}
+
+/**
  * What `Undoing` decides of `UndoRowStep`: the events to record on the import and on the row, or a refusal.
  *
  * **Details**
@@ -223,7 +289,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, undo: 1, madeOn: 0, sawUndone: 0, next: noLevel, below: "" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, row }).pipe(Effect.flip), CurrentActor, actor))
+   * const after = decide(command)({ life, row }).pipe(Effect.flip, Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after._tag // => "NotYourStep"
    * ```
@@ -260,7 +326,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, undo: 1, madeOn: 0, sawUndone: 0, next: noLevel, below: "" })
-   * const after = Effect.runSync(Effect.provideService(decide({ life, row }, command).pipe(Effect.flip), CurrentActor, actor))
+   * const after = decide({ life, row }, command).pipe(Effect.flip, Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after._tag // => "NotYourStep"
    * ```
@@ -288,36 +354,15 @@ export const decide: {
       if (sentAgain(actor.memberId)) return []
       return yield* NotYourStep.make({ otherAuthor: holdsStep })
     }
-    // An undo landed on the row that the sender's screen has not received: another person decided over the sender's
-    // decision and took that back, so the row holds the sender's decision again, as the screen that is behind shows it.
-    // The press names what the row holds and would be applied from a screen that has neither act. It is refused with
-    // who took that undo and of which change, and held, as a row's act is.
-    if (cmd.sawUndone !== row.state.undone.change) {
-      return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })
-    }
-    // An undo puts back the decision under the one taken back, another person's included, on the matching that one
-    // was made on. Pressed on a screen that has not received a match, it is refused and held as a row's act is.
-    if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
-    // A group in force was decided after this decision and covers the row: it was drawn on a screen that had the
-    // decision, as a later group was on one that had an earlier group. Refused and shown; once the group is taken back,
-    // the decision can be.
-    if (cmd.covered) return yield* GroupedAfter.make({ last: life.state.topGroup })
-    // What a standing confirm wrote is taken back with the import, not here.
-    if (row.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})
-    if (row.state.under.change < 0) return yield* HistoryEnds.make({})
-    // What goes under the decision put back must be what was under it, to the letter; nothing, when nothing was, and
-    // a level let go when the rest was let go.
-    const kept = Str.isNonEmpty(row.state.below) && row.state.below !== CUT
-    if (kept && (!sizesAreTrue(cmd.next) || seal({ level: cmd.next, below: cmd.below }) !== row.state.below)) {
-      return yield* NotWhatWasUnder.make({})
-    }
-    const next = kept ? cmd.next : row.state.below === CUT ? letGo : noLevel
+    yield* requireCurrent({ row: row.state, cmd, life })
+    const kept = yield* keptUnder({ row: row.state, cmd })
+    const { next, below } = levelUnder({ kept, row: row.state, cmd })
     const under = row.state.under
     return [
       row.record(
         StepUndone.Event.make({
           next,
-          below: kept ? cmd.below : "",
+          below,
           undo: cmd.undo,
           step: cmd.step,
           by: actor.memberId

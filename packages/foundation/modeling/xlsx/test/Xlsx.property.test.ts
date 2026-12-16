@@ -58,7 +58,7 @@ describe("a workbook written and read back", () => {
     > {
       const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
       const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
-      expect(S.is(XlsxWorkbook)(read.workbook)).toBe(true)
+      expect(XlsxWorkbook.is(read.workbook)).toBe(true)
       expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
     }),
     runs
@@ -122,6 +122,8 @@ describe("a workbook written and read back", () => {
         "  two spaces each side  ",
         "line one\r\nline two\rline three\nline four\ttab",
         "_x0041_ is not an A, and _x005F_ is itself",
+        "😀_x0041_x0042_ and adjacent _x0000__xFFFF_",
+        "literal _X0041_, _x12G4_ and incomplete _x123",
         "control \u0001\u001f and \ufffe\uffff",
         "lone \ud800 and \udc00 surrogates, paired \ud83d\ude00",
         "<tag attr=\"1\"> & 'quotes' ]]>",
@@ -214,7 +216,7 @@ describe("a workbook written and read back", () => {
 
   it.prop("has a canonical form that canonical leaves alone", [workbooks], ([workbook]) => {
     const canonical = XlsxWorkbook.canonical(workbook)
-    expect(S.is(XlsxWorkbook)(canonical)).toBe(true)
+    expect(XlsxWorkbook.is(canonical)).toBe(true)
     expect(XlsxWorkbook.canonical(canonical)).toEqual(canonical)
   })
 })
@@ -268,7 +270,9 @@ describe("the codecs", () => {
       ])
 
       const heading = Str.repeat(MAX_CELL_CHARS + 1)("x")
-      const failure = yield* recordCodec.encode([{ [heading]: sku }]).pipe(Effect.withTracer(tracer), Effect.exit)
+      const failure = yield* recordCodec
+        .encode([R.singleton(heading, sku)])
+        .pipe(Effect.withTracer(tracer), Effect.exit)
       expect(Exit.isFailure(failure)).toBe(true)
       const span = spans[4]
       assertDefined(span)
@@ -343,7 +347,7 @@ describe("the codecs", () => {
   it.effect(
     "refuses bytes that are no workbook as a schema issue",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxWorkbook> {
-      const error = yield* Effect.flip(S.decodeEffect(Xlsx.XlsxFromBytes)(new Uint8Array([1, 2, 3])))
+      const error = yield* Effect.flip(Xlsx.XlsxFromBytes.decodeEffect(new Uint8Array([1, 2, 3])))
       expect(error.message).toContain("not an .xlsx workbook")
     })
   )
@@ -364,7 +368,10 @@ describe("the codecs", () => {
   it.effect(
     "one sheet's rows under its first row's headings, through a row schema",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
-      const codec = Xlsx.bind(Xlsx.sheetFromBytes(Item, { sheet: "Items", header: "First" }, XlsxCodecOptions.default))
+      const codec = Item.pipe(
+        Xlsx.sheetFromBytes({ sheet: "Items", header: "First" }, XlsxCodecOptions.default),
+        Xlsx.bind
+      )
       const items = [
         Item.make({
           SKU: XlsxText.make({ text: "BRK-040" }),
@@ -412,7 +419,7 @@ describe("the codecs", () => {
       const input = { sheet: "Items", header: "First" } as const
       const options = XlsxCodecOptions.default
       const records = Xlsx.bind(Xlsx.recordsFromBytes(input, options))
-      const items = Xlsx.bind(Xlsx.sheetFromBytes(Item, input, options))
+      const items = Item.pipe(Xlsx.sheetFromBytes(input, options), Xlsx.bind)
       const bytes = yield* records.encode([
         {
           SKU: XlsxText.make({ text: "BRK-040" }),
@@ -529,7 +536,7 @@ describe("sheet comparison keys", () => {
       S.SchemaError | XlsxWorkbook | XlsxStringifyError | XlsxParseError
     > {
       const name = "MiXeD İ Σ"
-      const key = yield* S.decodeEffect(XlsxSheetNameKey)(name)
+      const key = yield* XlsxSheetNameKey.decodeEffect(name)
       expect(key).toBe("mixed i̇ σ")
       const workbook = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name }) })] })
       const sheet = XlsxWorkbook.sheet(workbook, "MIXED İ Σ")

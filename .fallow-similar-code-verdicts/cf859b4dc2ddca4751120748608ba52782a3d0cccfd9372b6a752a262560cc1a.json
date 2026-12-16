@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf859b4dc2ddca4751120748608ba52782a3d0cccfd9372b6a752a262560cc1a",
+  "review_key": "similar-code:review:v1:ea53cd203832f73ec2151feef443c3f3bb3685d80a60a01f10de8b7005cf9678",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellReading compared writes a value in curly quotes and says 'empty' for an empty one; said writes straight quotes and has no empty case."
+}

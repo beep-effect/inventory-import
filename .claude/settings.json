@@ -2,6 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(bun run:*)",
+      "Bash(bun run beep push)",
+      "Bash(bun run beep push --no-verify)",
       "Bash(bun install:*)",
       "Bash(bunx oxlint:*)",
       "Bash(bunx tsc:*)",
@@ -19,7 +21,6 @@
       "Bash(wc:*)",
       "Bash(head:*)",
       "Bash(python3:*)",
-      "mcp__shadcn",
       "mcp__playwright",
       "mcp__playwright-qa",
       "mcp__fallow",
@@ -59,11 +60,11 @@
     ]
   },
   "enabledMcpjsonServers": [
-    "shadcn",
     "playwright",
     "better-auth",
     "fallow",
-    "traits"
+    "traits",
+    "firecrawl"
   ],
   "hooks": {
     "PreToolUse": [
@@ -74,6 +75,17 @@
             "type": "command",
             "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook bash",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook ask",
+            "timeout": 10,
+            "statusMessage": "Checking the question marks its recommended option first"
           }
         ]
       },
@@ -95,22 +107,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts laws format-hook",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook defaults",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook shapes",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook idioms",
+            "command": "if [ -n \"$GROK_HOOK_EVENT\" ] || [ -n \"$CURSOR_PROJECT_DIR\" ]; then exit 0; fi; PATH=\"$HOME/.local/share/mise/shims:$PATH\" BEEP_EDIT_HARNESS=claude-code bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook edit",
             "timeout": 20
           }
         ]
@@ -123,6 +120,16 @@
             "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook schema-idiom",
             "timeout": 5,
             "statusMessage": "Checking schema idioms"
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook redact",
+            "timeout": 10
           }
         ]
       }

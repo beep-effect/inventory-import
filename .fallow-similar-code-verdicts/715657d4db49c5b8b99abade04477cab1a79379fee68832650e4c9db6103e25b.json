@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:715657d4db49c5b8b99abade04477cab1a79379fee68832650e4c9db6103e25b",
+  "review_key": "similar-code:review:v1:c5bb52bd309efebb689f09e0375b6d0b15f32cdd5783eb4dfb031360a0a507ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "saidAsOne folds the three law hooks' answers into one answer (refusals joined, hints joined, refused counts kept); answerWords renders one answer as the words an agent reads (refusal then hint past a blank line, or the hint alone). A fold over answers versus a rendering of one."
+}

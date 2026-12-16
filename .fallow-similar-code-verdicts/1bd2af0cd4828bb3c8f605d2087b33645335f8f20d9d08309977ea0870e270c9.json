@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bd2af0cd4828bb3c8f605d2087b33645335f8f20d9d08309977ea0870e270c9",
+  "review_key": "similar-code:review:v1:a70bf1066b17287070ae5c992469100cd7dfb9a196e7372901ecd765d849ace3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderTrack and SliderValue are two parts of slider.tsx: SliderTrack renders <SliderTrackPart> with \"relative grow rounded-full bg-muted data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full ...\"; SliderValue renders <SliderValuePart> with \"text-sm text-muted-foreground tabular-nums\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

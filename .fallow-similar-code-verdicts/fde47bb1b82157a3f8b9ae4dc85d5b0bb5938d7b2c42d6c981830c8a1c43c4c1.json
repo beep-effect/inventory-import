@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fde47bb1b82157a3f8b9ae4dc85d5b0bb5938d7b2c42d6c981830c8a1c43c4c1",
+  "review_key": "similar-code:review:v1:12717a3518512b72fef668e7340e936a0bca2f3c79589acb47cce3856fdb07d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unwrapped in shapesCode strips satisfies/as/parentheses over oxc objects; unwrapped in DocFacets.rules strips more wrappers over the TypeScript compiler API. Different parsers and wrapper sets."
+}

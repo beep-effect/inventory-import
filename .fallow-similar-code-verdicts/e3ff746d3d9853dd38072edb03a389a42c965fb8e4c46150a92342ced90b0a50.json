@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3ff746d3d9853dd38072edb03a389a42c965fb8e4c46150a92342ced90b0a50",
+  "review_key": "similar-code:review:v1:be2cd5a91671de570ffbb7cccf91660f2482f4136e461f9f126b25eccf749bdc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "typeFindings checks declared document types' frontmatter keys and README type words, while graphFindings reports type counts, unparsed frontmatter and missing link targets; different findings over the same graph."
+}

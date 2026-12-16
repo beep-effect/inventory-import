@@ -10,6 +10,8 @@ import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Sha256 } from "./Common.schema.ts"
 import { Erased, Manifest } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -20,7 +22,15 @@ const evidencePath = S.String.check(
   )
 )
 
-/** A replacement exists only for a manifest that still describes surviving files. */
+/**
+ * A checked deletion or a retained manifest
+ *
+ * **Details**
+ *
+ * A replacement exists only for a manifest that still describes surviving files.
+ *
+ * @category models
+ */
 export class EraseEdit extends S.Opaque<EraseEdit, { readonly brand: unique symbol }>()(
   S.Struct({
     key: evidencePath,
@@ -41,7 +51,15 @@ export declare namespace EraseEdit {
   }
 }
 
-/** The operator identity is attached by the Worker using its credential binding. */
+/**
+ * The evidence changes for one recoverable erase
+ *
+ * **Details**
+ *
+ * The operator identity is attached by the Worker using its credential binding.
+ *
+ * @category models
+ */
 export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique symbol }>()(
   S.Struct({
     operation: Sha256,
@@ -51,7 +69,14 @@ export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique sy
     reason: S.NonEmptyString,
     edits: S.NonEmptyArray(EraseEdit)
   }).pipe($I.annotate("EraseBatch", { description: "The evidence changes for one recoverable erase" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(EraseBatch).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 export declare namespace EraseBatch {
   /**
    * The request body that identifies an erase and lists the checked edits to apply.
@@ -68,7 +93,15 @@ export declare namespace EraseBatch {
   }
 }
 
-/** An active operation can be resumed by the same command after an interrupted write or rebuild. */
+/**
+ * The active erase operation and its request fingerprint
+ *
+ * **Details**
+ *
+ * An active operation can be resumed by the same command after an interrupted write or rebuild.
+ *
+ * @category models
+ */
 export class EraseStatus extends S.Opaque<EraseStatus, { readonly brand: unique symbol }>()(
   S.Struct({ operation: S.optionalKey(Sha256), request: S.optionalKey(Sha256), revision: S.optionalKey(Sha256) }).pipe(
     $I.annotate("EraseStatus", { description: "The active erase operation and its request fingerprint" })
@@ -88,7 +121,11 @@ export declare namespace EraseStatus {
 }
 
 const errors = [HttpApiError.Unauthorized, HttpApiError.Conflict, HttpApiError.InternalServerError] as const
-/** Every erase endpoint requires the dedicated erase credential. */
+/**
+ * Every erase endpoint requires the dedicated erase credential.
+ *
+ * @category constants
+ */
 export const eraseGroup = HttpApiGroup.make("erase").add(
   HttpApiEndpoint.get("status", "/erase", { success: EraseStatus, error: errors }),
   HttpApiEndpoint.post("start", "/erase", { payload: EraseBatch, error: errors }),

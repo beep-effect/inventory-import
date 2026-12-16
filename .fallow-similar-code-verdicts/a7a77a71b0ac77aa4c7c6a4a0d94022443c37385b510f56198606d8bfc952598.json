@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7a77a71b0ac77aa4c7c6a4a0d94022443c37385b510f56198606d8bfc952598",
+  "review_key": "similar-code:review:v1:6f0d1db8342517f045caabb5e77d9fc1f939c12eb79c659ad45ef1333cd7715e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isValidH16 checks one to four hex digits, while isValidIPvFuture checks the whole vHEX.tail IP-future form; only the hex-digit idea is shared."
+}

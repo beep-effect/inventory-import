@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d95f6e0454f32a73d774d07594af6baeb55799f1eb892deed38da620450efa69",
+  "review_key": "similar-code:review:v1:c54582b0ce78527ba04f8385c8335965d9ffa158581b3164c39af2916166bd3f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints calleeMember returns the [object, name] pair of a non-computed identifier member callee on the typed oxc AST, while failuresCode memberCall returns any member-expression callee node of a loose Node."
+}

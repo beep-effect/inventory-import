@@ -45,7 +45,15 @@ const binary = S.Uint8Array.pipe(HttpApiSchema.asUint8Array())
 const generation = S.String.check(S.isPattern(/^[0-9a-f-]{36}$/))
 const partition = S.String.check(S.isPattern(/^date=\d{4}-\d{2}-\d{2}\/part-[a-f0-9]{64}\.parquet$/))
 
-/** The continuation is absent after the final page. */
+/**
+ * The evidence keys on one page of the private bucket
+ *
+ * **Details**
+ *
+ * The continuation is absent after the final page.
+ *
+ * @category models
+ */
 export class EvidencePage extends S.Opaque<EvidencePage, { readonly brand: unique symbol }>()(
   S.Struct({ keys: S.Array(S.String), cursor: S.optionalKey(S.String) }).pipe(
     $I.annotate("EvidencePage", { description: "The evidence keys on one page of the private bucket" })
@@ -53,13 +61,26 @@ export class EvidencePage extends S.Opaque<EvidencePage, { readonly brand: uniqu
 ) {}
 
 export declare namespace EvidencePage {
+  /**
+   * The encoded form accepted by the `EvidencePage` schema, with `keys`, `cursor`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly keys: ReadonlyArray<string>
     readonly cursor?: string
   }
 }
 
-/** The current generation is absent before the first publication. */
+/**
+ * The complete Witness generation readers can open
+ *
+ * **Details**
+ *
+ * The current generation is absent before the first publication.
+ *
+ * @category models
+ */
 export class WitnessGeneration extends S.Opaque<WitnessGeneration, { readonly brand: unique symbol }>()(
   S.Struct({ generation: S.optionalKey(generation) }).pipe(
     $I.annotate("WitnessGeneration", { description: "The complete Witness generation readers can open" })
@@ -67,12 +88,21 @@ export class WitnessGeneration extends S.Opaque<WitnessGeneration, { readonly br
 ) {}
 
 export declare namespace WitnessGeneration {
+  /**
+   * The encoded form accepted by the `WitnessGeneration` schema, with `generation`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly generation?: string
   }
 }
 
-/** Only these operations accept the independent rebuild credential. */
+/**
+ * Only these operations accept the independent rebuild credential.
+ *
+ * @category constants
+ */
 export const rebuildGroup = HttpApiGroup.make("rebuild").add(
   HttpApiEndpoint.get("checkpoint", "/outcomes/checkpoint", {
     query: { repository: RepositoryName },

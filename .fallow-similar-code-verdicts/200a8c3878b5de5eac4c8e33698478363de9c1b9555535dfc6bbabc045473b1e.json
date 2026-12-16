@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:200a8c3878b5de5eac4c8e33698478363de9c1b9555535dfc6bbabc045473b1e",
+  "review_key": "similar-code:review:v1:d0390224844e9f2a6fc0bf1c3ad42549597881343de232f49ef1068d6126bce9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The package's DataTableFilterItem draws one row of the filter menu; the experiment's FilterMenuRows binds the whole package menu to its query's state. FilterMenuRows renders the menu that renders the rows."
+}

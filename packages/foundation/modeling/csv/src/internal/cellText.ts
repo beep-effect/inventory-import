@@ -5,12 +5,29 @@
  * @packageDocumentation
  */
 
-import { identity } from "effect/Function"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-const cell = S.decodeResult(S.Trim)
-/** CsvTrimRule selects this parser transformation; a typed string always decodes successfully. */
-export const CsvText = {
-  apply: (text: string): string => Result.match(cell(text), { onFailure: () => text, onSuccess: identity })
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { $I } from "./identity.ts"
+
+/**
+ * Cell text after the reader applies its trim rule
+ *
+ * @category models
+ */
+export const CsvText = S.Trim.pipe(
+  $I.annotate("CsvText", { description: "Cell text after the reader applies its trim rule" }),
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
+
+export type CsvText = typeof CsvText.Type
+
+export declare namespace CsvText {
+  /**
+   * Cell text before the reader applies trimming.
+   *
+   * @category models
+   */
+  export type Encoded = string
 }

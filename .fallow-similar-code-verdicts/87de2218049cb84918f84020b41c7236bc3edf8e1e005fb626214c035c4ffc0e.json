@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87de2218049cb84918f84020b41c7236bc3edf8e1e005fb626214c035c4ffc0e",
+  "review_key": "similar-code:review:v1:5ef0e48cb2ca0e9a378bb91551275075b1f7f4310a3fa650ed0bbe4efbd6d410",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReviewRegion RegionWithTable builds the data table and its scope; RegionWithGrid renders the grid from them. Provider and consumer."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3f6a9de65e38dddca9797d1b3dbaf79147b224c784b67658dbc566d7424150a",
+  "review_key": "similar-code:review:v1:50e6afc76e0ea3ef412467c8a515cc486209bed3d992e6409db088dc525380ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "valueSaid in DocumentTypes.check describes a parsed frontmatter value, quoting text; keySaid in Corpus.rules describes a YAML key node (scalar, alias, sequence, map) that is not text."
+}

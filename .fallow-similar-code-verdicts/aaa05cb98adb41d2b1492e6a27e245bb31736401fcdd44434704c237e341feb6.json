@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aaa05cb98adb41d2b1492e6a27e245bb31736401fcdd44434704c237e341feb6",
+  "review_key": "similar-code:review:v1:6902fae86902d410e716db34b97d49cfa5a8153c9e742b478ff4d572d371ae99",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

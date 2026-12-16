@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:850326d488d8fab89e20b1f39de73feb18d8f10add7cf3ff1e650ef011f03272",
+  "review_key": "similar-code:review:v1:b85d1c9814a6d35ac8dc45e7620cfb3f62fdf50c6f06159605da006926e82438",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldTableOf builds a held table's binding of atoms. useDerivedState is the hook that reads those atoms, with the slots and resize, for DerivedTable. The binding and its reader."
+}

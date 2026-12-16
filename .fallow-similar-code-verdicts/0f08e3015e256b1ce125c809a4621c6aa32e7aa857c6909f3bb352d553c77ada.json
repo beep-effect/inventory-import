@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f08e3015e256b1ce125c809a4621c6aa32e7aa857c6909f3bb352d553c77ada",
+  "review_key": "similar-code:review:v1:a66ce39a9519551d7a35244f7ea802d74863bd4260d1a544c4daf0d639510872",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax localNamedExports lists the local names an export statement makes, skipping type-only exports and optionally type specifiers, while blocksCode exportedBy lists the exported names (writtenName of 'exported'), keeps type exports and reads only a declaration's id, not destructured names."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e974b616fb163ac2c6531beb591b78e5b75239ff0f95167f302a00f0659a28a",
+  "review_key": "similar-code:review:v1:ed0109d7fdc02f904dcbf45d2dc331b428a074da94fc8675a80ce53d5a0b954c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "liveWithFileSystem runs the installer on the native platform with a mutated FileSystem and a caller fetch; liveWithSpawner runs it on the memory filesystem with a caller spawner and a fetch that always fails. Each swaps a different dependency."
+}

@@ -10,12 +10,13 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import { likeBytes, maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
+import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import {
   WordMatch,
   closeMatches,
@@ -26,8 +27,6 @@ import {
   wordsLeftOut,
   wordsToCheck
 } from "@inventory/catalog-domain/Item/ItemSearch.rules"
-const decodeQuery = S.decodeUnknownEffect(ItemQuery)
-const decodeParams = S.decodeUnknownEffect(ItemQueryParams)
 const asked = { page: 1, perPage: 20, sorting: [], filters: [], joinOperator: "and" }
 
 /** SQLite's LIKE with `ESCAPE '\'`, ignoring case: what the server compares a pattern with. */
@@ -56,14 +55,14 @@ describe("the search in the query", () => {
     "is part of the query, at most 200 characters, and an address without it searches nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ItemQuery> {
       const longest = Str.repeat(maxSearch)("x")
-      const ok = yield* decodeQuery({ ...asked, search: longest })
+      const ok = yield* ItemQuery.decodeUnknownEffect({ ...asked, search: longest })
       expect(ok.search).toBe(longest)
-      const refused = yield* decodeQuery({ ...asked, search: `${longest}x` }).pipe(Effect.flip)
+      const refused = yield* ItemQuery.decodeUnknownEffect({ ...asked, search: `${longest}x` }).pipe(Effect.flip)
       expect(String(refused)).toContain("200")
       const params = { page: "1", perPage: "20", sort: "[]", filters: "[]", joinOperator: "and" }
-      const without = yield* decodeParams(params)
+      const without = yield* ItemQueryParams.decodeUnknownEffect(params)
       expect(without.search).toBe("")
-      const typed = yield* decodeParams({ ...params, search: "m8 washer" })
+      const typed = yield* ItemQueryParams.decodeUnknownEffect({ ...params, search: "m8 washer" })
       expect(typed.search).toBe("m8 washer")
     })
   )
@@ -114,6 +113,28 @@ describe("the words of a search", () => {
 
 const letters = ["a", "b", "e", "k", "s", "w", "1", "8", "-", "%", "_", '"'] as const
 const Letter = S.Literals(letters)
+type Letter = typeof Letter.Type
+declare namespace Letter {
+  export type Encoded = (typeof letters)[number]
+}
+
+/** A word typed with one slip at position `i`. */
+type Slip = (slip: {
+  readonly stored: ReadonlyArray<Letter>
+  readonly i: number
+  readonly letter: Letter
+}) => ReadonlyArray<Letter>
+
+/** The stored word as typed, by its slip: a letter left out, one too many, one wrong, or two side by side swapped. */
+const slips: R.ReadonlyRecord<"Missing" | "Extra" | "Wrong" | "Swapped", Slip> = {
+  Missing: ({ stored, i }) => [...A.take(stored, i), ...A.drop(stored, i + 1)],
+  Extra: ({ stored, i, letter }) => [...A.take(stored, i), letter, ...A.drop(stored, i)],
+  Wrong: ({ stored, i, letter }) => [...A.take(stored, i), letter, ...A.drop(stored, i + 1)],
+  Swapped: ({ stored, i }) =>
+    i + 1 < stored.length
+      ? [...A.take(stored, i), ...A.reverse(A.take(A.drop(stored, i), 2)), ...A.drop(stored, i + 2)]
+      : stored
+}
 
 describe("a word with one letter different", () => {
   it.prop(
@@ -127,16 +148,7 @@ describe("a word with one letter different", () => {
     ({ stored, edit, at, letter }) => {
       const n = stored.length
       const i = Math.min(at, n - 1)
-      const typed =
-        edit === "Missing"
-          ? [...A.take(stored, i), ...A.drop(stored, i + 1)]
-          : edit === "Extra"
-            ? [...A.take(stored, i), letter, ...A.drop(stored, i)]
-            : edit === "Wrong"
-              ? [...A.take(stored, i), letter, ...A.drop(stored, i + 1)]
-              : i + 1 < n
-                ? [...A.take(stored, i), ...A.reverse(A.take(A.drop(stored, i), 2)), ...A.drop(stored, i + 2)]
-                : stored
+      const typed = slips[edit]({ stored, i, letter })
       const word = A.join(typed, "")
       const text = `Item ${A.join(stored, "")} M8`
       // Typed as stored (a wrong letter that is the same letter, a swap of two equal ones), it is simply contained.
@@ -166,7 +178,7 @@ describe("a word too long to read one letter off", () => {
     expect(plan({ words: [fits], found: [] })).toEqual([
       WordMatch.cases.Close.make({ word: fits, patterns: closeMatches(fits) })
     ])
-    expect(A.every(closeMatches(fits), (pattern) => bytes(pattern) <= likeBytes)).toBe(true)
+    expect(A.every(closeMatches(fits), (pattern) => bytes(pattern) <= 50)).toBe(true)
     const long = Str.repeat(48)("q")
     expect(plan({ words: [long], found: [] })).toEqual([
       WordMatch.cases.Indexed.make({ word: long, phrase: phrase(long) })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90742fa9eda6c9e2d4554686f80e2a6bc9845bfeb509dffcae18b3c61b22386f",
+  "review_key": "similar-code:review:v1:6204210f8d95ddfad2f0c2c6e34c2830f684be3378a6fce92477555dd3988e6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PaginationEllipsis (pagination.tsx) renders <PaginationEllipsisPart> with \"flex size-9 items-center justify-center\"; BreadcrumbEllipsis (breadcrumb.tsx) renders <span> (slot `breadcrumb-ellipsis`) with \"flex size-9 items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

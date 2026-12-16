@@ -1,7 +1,6 @@
 /**
  * The layer's tests, on the supplier fixture: a form opens from its schema, reads every problem at once, is validated
- * by TanStack Form on its house rule, and puts a refusal back on the box it is about. The item editor's own tests
- * were moved to the catalog (goals/forms, step 6).
+ * by TanStack Form on its house rule, and puts a refusal back on the box it is about. The catalog covers the item editor itself.
  *
  * @packageDocumentation
  */
@@ -79,19 +78,25 @@ class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symb
     ).annotateKey({ description: "Every refusal the server reports by box" })
   },
   { description: "The server refused the supplier and gave issues by path" }
-) {}
+) {
+  static readonly is = S.is(BadRequest)
+}
 
 class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>($I.id("Offline"))(
   "Offline",
   {},
   { description: "The supplier could not be sent while offline" }
-) {}
+) {
+  static readonly is = S.is(Offline)
+}
 
 class Down extends S.TaggedError<Down, { readonly brand: unique symbol }>($I.id("Down"))(
   "Down",
   { reference: S.String.annotateKey({ description: "The reference for a failure on our side" }) },
   { description: "The submit may have failed on our side" }
-) {}
+) {
+  static readonly is = S.is(Down)
+}
 
 const downSaid = "It may not have gone through. Reload the page to see what is stored."
 const downReference = "7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c"
@@ -102,9 +107,9 @@ const forms = makeForms({
       Cause.findErrorOption,
       O.match({
         onSome: (error) =>
-          S.is(Down)(error)
+          Down.is(error)
             ? { sentence: downSaid, reference: O.some(error.reference) }
-            : plainSentence(S.is(Offline)(error) ? "You are offline. Nothing was saved." : "Something went wrong."),
+            : plainSentence(Offline.is(error) ? "You are offline. Nothing was saved." : "Something went wrong."),
         onNone: () =>
           cause.pipe(
             Cause.findDefect,
@@ -117,7 +122,7 @@ const forms = makeForms({
       }),
       O.some
     ),
-  issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
+  issues: (error) => (BadRequest.is(error) ? O.some(error.issues) : O.none())
 })
 
 const supplierStandingWords = { Active: "active", Inactive: "inactive", Closed: "Closed" } as const
@@ -429,14 +434,14 @@ describe("TanStack Form with the definition as its validator", () => {
       yield* Effect.promise(() => form.handleSubmit())
       const said = form.state.errorMap.onDynamic
       assertDefined(said)
-      expect(R.keys(said).length).toBe(4)
+      expect(R.size(said)).toBe(4)
       expect(said["leadDays"]?.[0]?.message).toBe(badSaid.leadDays)
 
       form.setFieldValue("leadDays", "4")
       const after = form.state.errorMap.onDynamic
       assertDefined(after)
       expect(after["leadDays"]).toBeUndefined()
-      expect(R.keys(after).length).toBe(3)
+      expect(R.size(after)).toBe(3)
     })
   )
 
@@ -509,7 +514,7 @@ describe("Save pressed through the definition's atom", () => {
       yield* AtomRegistry.getResult(registry, supplierForm.pressOf(form))
       const said = form.state.errorMap.onDynamic
       assertDefined(said)
-      expect(R.keys(said).length).toBe(4)
+      expect(R.size(said)).toBe(4)
       const notSubmitted = registry.get(supplierForm.submitOf(form))
       assertTrue(AsyncResult.isInitial(notSubmitted))
     })
@@ -663,7 +668,7 @@ describe("a refusal put back on the form", () => {
   it("prefers server paths to a tag mapping and leaves an unsaid failure empty", () => {
     const definition = makeForms({
       say: () => O.none(),
-      issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
+      issues: (error) => (BadRequest.is(error) ? O.some(error.issues) : O.none())
     }).make({
       schema: SupplierForm,
       submit: dual(
@@ -1037,9 +1042,9 @@ describe("form schemas", () => {
   it("keeps constructor defaults out of decoding", () => {
     expect(FormSentence.make({ sentence: "Try again." })).toEqual({ sentence: "Try again.", reference: O.none() })
     expect(Problems.make({})).toEqual({ form: O.none(), fields: {} })
-    assertNone(S.decodeUnknownOption(FormSentence)({ sentence: "Try again." }))
-    assertNone(S.decodeUnknownOption(Problems)({ fields: {} }))
-    assertNone(S.decodeUnknownOption(Problems)({ form: O.none() }))
+    assertNone(FormSentence.decodeUnknownOption({ sentence: "Try again." }))
+    assertNone(Problems.decodeUnknownOption({ fields: {} }))
+    assertNone(Problems.decodeUnknownOption({ form: O.none() }))
   })
 
   it("documents the defaulted keys", () => {

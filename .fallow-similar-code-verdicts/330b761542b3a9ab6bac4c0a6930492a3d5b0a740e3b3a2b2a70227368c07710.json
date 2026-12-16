@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:330b761542b3a9ab6bac4c0a6930492a3d5b0a740e3b3a2b2a70227368c07710",
+  "review_key": "similar-code:review:v1:b89a6ba3d10919a65a0a692fd55162c6725bee89c1f50e04f4a9ddfe946b6c72",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Complementary test helpers in canonical.ts: toCanonicalFields reclassifies importer dependency specifiers while makeTestLockfile wraps an already-built LockfileFields bundle with a format into a Lockfile."
+}

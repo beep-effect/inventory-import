@@ -1,7 +1,8 @@
 /**
  * What the words law (`Words.check.ts`) reads in one file, from its syntax tree: the names its module declares at the
- * top, exported or not, that end `Words` or `Sentence` (explorations/module-taxonomy, 2026-11-29 "four smaller
- * conventions" and 2026-11-30 "the words law reads values only"). Each name is one place, at the line of its name:
+ * top, exported or not, that end `Words` or `Sentence`. Each name is one place, at the line of its name:
+ *
+ * **Details**
  *
  * - A value named `...Words` is a table of constants, and sits in a `.data.ts` file. A table is an object literal or an
  *   array literal with no function in it, at any depth, through `as const`, `satisfies` or a type written on its name,
@@ -21,10 +22,13 @@
  * parameter); a re-export and an import (the place is where the value is declared); a property named `words`; a name
  * with `Words` or `Sentence` in its middle (`sourceWordsFor`, `rowsWord`); a `declare const`; an `enum`; and a
  * function's overload signatures (its body is the one place). The file's own name is not read either
- * (`internal/authWords.ts` is a file name, not a declaration).
+ * (`authWords.ts` is a file name, not a declaration).
  *
  * The file is read the way the other laws read one (`tryCode.ts`): refused at the place being read when the scan before
  * parsing or the parser cannot read it, never passed in silence.
+ *
+ * decision: 2026-11-29-four-smaller-conventions-join-the-ui-grammar
+ * decision: 2026-11-30-the-words-law-reads-values-only
  *
  * @packageDocumentation
  */
@@ -39,53 +43,67 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { child, declarationOf, isNode, lawReadOf, nameOf, namespaceImports, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * What a name ending Words or Sentence breaks
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a function named `...Words`, a value named `...Words` that is no table, a table
  * named `...Words` outside a `.data.ts`, and a function named `...Sentence` outside a `.rules.ts`.
  *
- * @category schemas
+ * @category models
  */
 export const WordsKind = LiteralKit(["FunctionWords", "ValueWords", "TableOutsideData", "SentenceOutsideRules"]).pipe(
   $I.annotate("WordsKind", { description: "What a name ending Words or Sentence breaks" })
 )
 
-/**
- * The decoded value of `WordsKind`.
- *
- * @category models
- */
 export type WordsKind = typeof WordsKind.Type
 
-/**
- * `WordsKind` as it is written.
- *
- * @category models
- */
 export declare namespace WordsKind {
+  /**
+   * `WordsKind` encodes as `"FunctionWords"`, `"ValueWords"`, `"TableOutsideData"`, or `"SentenceOutsideRules"`.
+   *
+   * @category models
+   */
   export type Encoded = "FunctionWords" | "ValueWords" | "TableOutsideData" | "SentenceOutsideRules"
 }
 
-/** One place: its line, from 1, the name declared there, and its kind. */
+/**
+ * One place: its line, from 1, the name declared there, and its kind.
+ *
+ * @category models
+ */
 export interface WordsAt {
   readonly line: number
   readonly name: string
   readonly kind: WordsKind
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type WordsRead = LawRead<WordsAt>
 
-/** Whether a file is a `.data.ts`: where a table of words sits. */
+/**
+ * Whether a file is a `.data.ts`: where a table of words sits.
+ *
+ * @category predicates
+ */
 export const isDataFile = (file: string): boolean => Str.endsWith(".data.ts")(file)
 
-/** Whether a file is a `.rules.ts`: where a sentence builder sits. */
+/**
+ * Whether a file is a `.rules.ts`: where a sentence builder sits.
+ *
+ * @category predicates
+ */
 export const isRulesFile = (file: string): boolean => Str.endsWith(".rules.ts")(file)
 
 /** A member's name after a dot, or "" for a computed member. */
@@ -117,7 +135,16 @@ const callsEffectFn = (call: Node): boolean => {
  * Whether a value is a function by its syntax: an arrow, a function expression, `dual(…)`, or `Effect.fn(…)` and
  * `Effect.fnUntraced(…)`.
  *
- * @example isFunctionValue(arrow) // true
+ * **Example** (Recognizing an arrow and rejecting a number literal)
+ *
+ * ```ts
+ * import { isFunctionValue } from "./wordsCode.ts"
+ *
+ * isFunctionValue({ type: "ArrowFunctionExpression", start: 0, end: 7 }) // => true
+ * isFunctionValue({ type: "Literal", value: 1, start: 0, end: 1 }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const isFunctionValue = (value: unknown): boolean => {
   const node = bare(value)
@@ -141,18 +168,6 @@ const holdsConstants = (value: unknown): boolean => {
   return true
 }
 
-/** The names a module imports whole (`import * as Atom from …`): a `make` of one of them is no schema's. */
-const namespacesOf = (body: ReadonlyArray<Node>): ReadonlyArray<string> =>
-  A.flatMap(body, (statement) =>
-    statement.type === "ImportDeclaration"
-      ? A.flatMap(nodes(statement["specifiers"]), (specifier) =>
-          specifier.type === "ImportNamespaceSpecifier"
-            ? O.match(child(specifier, "local"), { onNone: () => [], onSome: (local) => [nameOf(local)] })
-            : []
-        )
-      : []
-  )
-
 /**
  * Whether a value is a table of constants: an object or an array literal with no function in it, or a schema's `make`
  * given one object literal; never a namespace's `make` (`Atom.make`).
@@ -162,8 +177,15 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
   if (!isNode(node)) return false
   if (node.type === "ObjectExpression" || node.type === "ArrayExpression") return holdsConstants(node)
   if (node.type !== "CallExpression") return false
-  const callee = bare(node["callee"])
-  const args = nodes(node["arguments"])
+  return (
+    schemaMake({ callee: bare(node["callee"]), namespaces: input.namespaces }) &&
+    givenOneTable(nodes(node["arguments"]))
+  )
+}
+
+/** Whether a callee is a named value's `make`, never a namespace's (`Atom.make`). */
+const schemaMake = (input: { readonly callee: unknown; readonly namespaces: ReadonlyArray<string> }): boolean => {
+  const callee = input.callee
   return (
     isNode(callee) &&
     callee.type === "MemberExpression" &&
@@ -171,14 +193,17 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
     O.exists(O.liftPredicate(bare(callee["object"]), isNode), (made) => {
       const name = made.type === syntaxNodeTypes.Identifier ? nameOf(made) : ""
       return Str.isNonEmpty(name) && !A.contains(input.namespaces, name)
-    }) &&
-    A.length(args) === 1 &&
-    A.every(args, (arg) => {
-      const given = bare(arg)
-      return isNode(given) && given.type === "ObjectExpression" && holdsConstants(given)
     })
   )
 }
+
+/** Whether a call is given one object literal that holds constants alone. */
+const givenOneTable = (args: ReadonlyArray<Node>): boolean =>
+  A.length(args) === 1 &&
+  A.every(args, (arg) => {
+    const given = bare(arg)
+    return isNode(given) && given.type === "ObjectExpression" && holdsConstants(given)
+  })
 
 /** The names a destructuring binds, each with where its name starts. */
 const boundIn = (pattern: unknown): ReadonlyArray<{ readonly name: string; readonly start: number }> => {
@@ -218,12 +243,6 @@ const kindOf = (input: {
     ? O.some(WordsKind.Enum.SentenceOutsideRules)
     : O.none()
 }
-
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const heldBy = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
 
 /** A place before its line is known: where its name starts, the name and its kind. */
 interface Placed {
@@ -276,7 +295,21 @@ const byLine: Order.Order<WordsAt> = Order.mapInput(Order.Number, (found: WordsA
  * Every place in a module's tree: each name it declares at the top that ends `Words` or `Sentence` and breaks the
  * rule, in the order of their lines.
  *
- * @example wordsOf({ file: "a.screen.tsx", program, source: "const aWords = { a: 'A' }" }) // [{ line: 1, name: "aWords", kind: "TableOutsideData" }]
+ * **Example** (Finding a word table declared in a screen)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { wordsOf } from "./wordsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "const aWords = { a: 'A' }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * wordsOf({ file: "a.screen.tsx", program, source }) // => [{ line: 1, name: "aWords", kind: "TableOutsideData" }]
+ * ```
+ *
+ * @category getters
  */
 export const wordsOf = (input: {
   readonly file: string
@@ -286,8 +319,8 @@ export const wordsOf = (input: {
   const body = nodes(input.program["body"])
   const lineAt = linesOf(input.source)
   const places = A.flatMap(
-    A.filterMap(body, Filter.fromPredicateOption(heldBy)),
-    placesOf({ file: input.file, namespaces: namespacesOf(body) })
+    A.filterMap(body, Filter.fromPredicateOption(declarationOf)),
+    placesOf({ file: input.file, namespaces: namespaceImports(body) })
   )
   return A.sort(
     A.map(places, ({ kind, name, start }) => ({ line: lineAt(start), name, kind })),
@@ -298,18 +331,23 @@ export const wordsOf = (input: {
 /**
  * Every place in `source` that breaks the words rule, or where and why it was not read.
  *
- * @example readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" }).found // [{ line: 1, name: "aWords", kind: "FunctionWords" }]
+ * **Example** (Finding a words function in a rules file)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { readWords } from "./wordsCode.ts"
+ *
+ * const report = readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, name: "aWords", kind: "FunctionWords" }]
+ * ```
+ *
+ * @category getters
  */
-export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead => {
-  const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): WordsRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  return LawRead.Read({ found: wordsOf({ file, program: whole.program.value, source }) })
-}
+export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead =>
+  lawReadOf({
+    ...input,
+    stopped: (at): WordsRead => LawRead.Stopped(at),
+    read: ({ program }): WordsRead =>
+      LawRead.Read({ found: wordsOf({ file: input.file, program, source: input.source }) })
+  })

@@ -4,6 +4,7 @@ title: "Confirm asks again when an item it would replace changed since the previ
 date: 2026-12-01
 state: answered
 governs:
+  - apps/inventory/test/server/ConfirmReplaceChanged.slow.test.ts
   - packages/catalog/domain/src/Confirm/ConfirmDigest.rules.ts#confirmPicture
 ---
 

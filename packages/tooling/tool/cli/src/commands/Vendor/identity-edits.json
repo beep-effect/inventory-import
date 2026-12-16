@@ -464,5 +464,1101 @@
         "to": "  $I.annotate(\"Email\", { description: \"RFC 5322 compliant email address\" })\n"
       }
     ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/CanonicalHashSet.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"CanonicalHashSet\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"CanonicalHashSet\", {\n",
+        "to": "    $I.annotate(\"CanonicalHashSet\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.annotations.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/annotations\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"AnnotationFields\", {\n",
+        "to": "  $I.annotate(\"AnnotationFields\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"AnnotationConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "      \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  })\n",
+        "to": "      \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Annotation\", {\n",
+        "to": "  $I.annotate(\"Annotation\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.invariant.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/invariant\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"RequirementStrength\", {\n",
+        "to": "  $I.annotate(\"RequirementStrength\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantScope\", {\n",
+        "to": "  $I.annotate(\"InvariantScope\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantDecidability\", {\n",
+        "to": "  $I.annotate(\"InvariantDecidability\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"TypeLevelEnforcement\", {\n",
+        "to": "    $I.annotate(\"TypeLevelEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annote(\"RuntimeValidatorIdentifierPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "      message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    })\n",
+        "to": "      message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"RuntimeValidatorIdentifier\", {\n",
+        "to": "  $I.annotate(\"RuntimeValidatorIdentifier\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"RuntimeEnforcement\", {\n",
+        "to": "    $I.annotate(\"RuntimeEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"StaticAnalysisEnforcement\", {\n",
+        "to": "    $I.annotate(\"StaticAnalysisEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"TestEnforcement\", {\n",
+        "to": "    $I.annotate(\"TestEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"DocumentedEnforcement\", {\n",
+        "to": "    $I.annotate(\"DocumentedEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"NotEnforced\", {\n",
+        "to": "    $I.annotate(\"NotEnforced\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantEnforcement\", {\n",
+        "to": "  $I.annotate(\"InvariantEnforcement\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantDescriptorFields\", {\n",
+        "to": "  $I.annotate(\"InvariantDescriptorFields\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"InvariantDescriptorConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  })\n",
+        "to": "    message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"InvariantDescriptor\", {\n",
+        "to": "    $I.annotate(\"InvariantDescriptor\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.policy.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/policy\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"StrictPolicy\", {\n",
+        "to": "    $I.annotate(\"StrictPolicy\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"DiagnosticPolicy\", {\n",
+        "to": "    $I.annotate(\"DiagnosticPolicy\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"LosslessPolicy\", {\n",
+        "to": "    $I.annotate(\"LosslessPolicy\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformancePolicy\", {\n",
+        "to": "  $I.annotate(\"ConformancePolicy\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.profile.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/profile\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformanceProfileFields\", {\n",
+        "to": "  $I.annotate(\"ConformanceProfileFields\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"ConformanceProfileConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  })\n",
+        "to": "    message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ConformanceProfile\", {\n",
+        "to": "    $I.annotate(\"ConformanceProfile\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.report.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/report\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformancePathSegment\", {\n",
+        "to": "  $I.annotate(\"ConformancePathSegment\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ViolationIssue\", {\n",
+        "to": "    $I.annotate(\"ViolationIssue\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"IndeterminateIssue\", {\n",
+        "to": "    $I.annotate(\"IndeterminateIssue\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformanceIssue\", {\n",
+        "to": "  $I.annotate(\"ConformanceIssue\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"ConformingReportConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique profileIds and checkedInvariantIds\",\n  })\n",
+        "to": "    message: \"Expected unique profileIds and checkedInvariantIds\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ConformingReport\", {\n",
+        "to": "    $I.annotate(\"ConformingReport\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"NonConformingReportConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n",
+        "to": "    title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"NonConformingReport\", {\n",
+        "to": "    $I.annotate(\"NonConformingReport\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"IndeterminateReportConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n",
+        "to": "    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"IndeterminateReport\", {\n",
+        "to": "    $I.annotate(\"IndeterminateReport\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformanceReport\", {\n",
+        "to": "  $I.annotate(\"ConformanceReport\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.source.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/source\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annote(\"GitObjectIdPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "      description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    })\n",
+        "to": "      description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"GitObjectId\", {\n",
+        "to": "  $I.annotate(\"GitObjectId\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"ValidCalendarDate\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  })\n",
+        "to": "    message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"SpecificationDate\", {\n",
+        "to": "  $I.annotate(\"SpecificationDate\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"SpecificationSourceRole\", {\n",
+        "to": "  $I.annotate(\"SpecificationSourceRole\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"GitCommitRevision\", {\n",
+        "to": "    $I.annotate(\"GitCommitRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ReleaseRevision\", {\n",
+        "to": "    $I.annotate(\"ReleaseRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"DatedSnapshotRevision\", {\n",
+        "to": "    $I.annotate(\"DatedSnapshotRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"RegistryVersionRevision\", {\n",
+        "to": "    $I.annotate(\"RegistryVersionRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"RetrievedSnapshotRevision\", {\n",
+        "to": "    $I.annotate(\"RetrievedSnapshotRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"PackageRevision\", {\n",
+        "to": "    $I.annotate(\"PackageRevision\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"SpecificationRevision\", {\n",
+        "to": "  $I.annotate(\"SpecificationRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"SpecificationSource\", {\n",
+        "to": "    $I.annotate(\"SpecificationSource\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"SpecificationReference\", {\n",
+        "to": "    $I.annotate(\"SpecificationReference\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/ContentHash.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"ContentHash\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"ContentHash\", {\n",
+        "to": "  $I.annotate(\"ContentHash\", {\n"
+      },
+      {
+        "from": "    $I.annote(\"DomainTagPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "    })\n",
+        "to": "    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"DomainTag\", {\n",
+        "to": "  $I.annotate(\"DomainTag\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ActivityId\", {\n",
+        "to": "  $I.annotate(\"ActivityId\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/IeeeNumber.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"IeeeNumber\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"NonFiniteSpelling\", {\n",
+        "to": "  $I.annotate(\"NonFiniteSpelling\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"IeeeNumber\", {\n",
+        "to": "  $I.annotate(\"IeeeNumber\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/PatternOntology/PatternOntology.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"PatternOntology\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"PoPattern\", {\n",
+        "to": "  $I.annotate(\"PoPattern\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"PoContainment\", {\n",
+        "to": "  $I.annotate(\"PoContainment\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"PoPatternAxes\", {\n",
+        "to": "    $I.annotate(\"PoPatternAxes\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"PoTaggedConstructor\", {\n",
+        "to": "    $I.annotate(\"PoTaggedConstructor\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"PoConservation\", {\n",
+        "to": "  $I.annotate(\"PoConservation\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/PosixPath.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"PosixPath\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"PosixPath\", {\n",
+        "to": "  $I.annotate(\"PosixPath\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"NativePathToPosixPath\", {\n",
+        "to": "  $I.annotate(\"NativePathToPosixPath\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Sha256.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Sha256\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256Hex\", {\n",
+        "to": "  $I.annotate(\"Sha256Hex\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256PrefixedDigest\", {\n",
+        "to": "  $I.annotate(\"Sha256PrefixedDigest\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256PrefixedDigestFromHex\", {\n",
+        "to": "  $I.annotate(\"Sha256PrefixedDigestFromHex\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256HexFromBytes\", {\n",
+        "to": "  $I.annotate(\"Sha256HexFromBytes\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256HexFromHexBytes\", {\n",
+        "to": "  $I.annotate(\"Sha256HexFromHexBytes\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/URL.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"URL\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"URLStr\", {\n",
+        "to": "  $I.annotate(\"URLStr\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"HttpsUrl\", {\n",
+        "to": "  $I.annotate(\"HttpsUrl\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/WellFormedText.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"WellFormedText\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annote(\"WellFormedTextPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "    })\n",
+        "to": "    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WellFormedText\", {\n",
+        "to": "  $I.annotate(\"WellFormedText\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Signal.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Signal\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n",
+        "to": "  $I.annotate(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n",
+        "to": "    $I.annotate(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n",
+        "to": "  $I.annotate(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n",
+        "to": "    $I.annotate(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ClassifierProbability\", {\n",
+        "to": "    $I.annotate(\"ClassifierProbability\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n",
+        "to": "    $I.annotate(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n",
+        "to": "  $I.annotate(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n",
+        "to": "  $I.annotate(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/UnitInterval.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"UnitInterval\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"UnitInterval\", {\n",
+        "to": "  $I.annotate(\"UnitInterval\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/CredentialPatternBank/CredentialPatternBank.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"CredentialPatternBank\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"CredentialCategory\", {\n",
+        "to": "  $I.annotate(\"CredentialCategory\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"CredentialRule\", {\n",
+        "to": "    $I.annotate(\"CredentialRule\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"CredentialMatch\", {\n",
+        "to": "    $I.annotate(\"CredentialMatch\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FileExtension.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"FileExtension\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"ApplicationExtension\", {\n",
+        "to": "  $I.annotate(\"ApplicationExtension\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"VideoExtension\", {\n",
+        "to": "  $I.annotate(\"VideoExtension\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"TextExtension\", {\n",
+        "to": "  $I.annotate(\"TextExtension\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ImageExtension\", {\n",
+        "to": "  $I.annotate(\"ImageExtension\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"AudioExtension\", {\n",
+        "to": "  $I.annotate(\"AudioExtension\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"MiscExtension\", {\n",
+        "to": "  $I.annotate(\"MiscExtension\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"FileExtension\", {\n",
+        "to": "  $I.annotate(\"FileExtension\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FileName.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"FileName\");\n",
+        "to": ""
+      },
+      {
+        "from": "$I.annote(\"FileNameStemNonEmptyCheck\", {\n        title: \"File Name Stem Non Empty\",\n        description: \"A file name with a non-empty stem before the final extension separator.\",\n        message: \"File name stems must not be empty\",\n      })",
+        "to": "{\n        title: \"File Name Stem Non Empty\",\n        description: \"A file name with a non-empty stem before the final extension separator.\",\n        message: \"File name stems must not be empty\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FileNameStemNoNullByteCheck\", {\n        title: \"File Name Stem No Null Byte\",\n        description: \"A file-name stem without embedded NUL bytes.\",\n        message: \"File name stems must not contain embedded NUL bytes\",\n      })",
+        "to": "{\n        title: \"File Name Stem No Null Byte\",\n        description: \"A file-name stem without embedded NUL bytes.\",\n        message: \"File name stems must not contain embedded NUL bytes\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FileNameStemNoPosixSeparatorCheck\", {\n        title: \"File Name Stem No Posix Separator\",\n        description: \"A file-name stem that does not contain the POSIX path separator /.\",\n        message: \"File name stems must not contain /\",\n      })",
+        "to": "{\n        title: \"File Name Stem No Posix Separator\",\n        description: \"A file-name stem that does not contain the POSIX path separator /.\",\n        message: \"File name stems must not contain /\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FileNameStemNoWindowsSeparatorCheck\", {\n        title: \"File Name Stem No Windows Separator\",\n        description: \"A file-name stem that does not contain the Windows path separator \\\\.\",\n        message: \"File name stems must not contain \\\\\",\n      })",
+        "to": "{\n        title: \"File Name Stem No Windows Separator\",\n        description: \"A file-name stem that does not contain the Windows path separator \\\\.\",\n        message: \"File name stems must not contain \\\\\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FileNameKnownExtensionCheck\", {\n        arbitraryConstraint: {\n          patterns: [{ source: `^[a-zA-Z0-9_-]{1,16}\\\\.(?:${A.join(FileExtension.literals, \"|\")})$`, flags: \"\" }],\n        },\n        title: \"File Name Known Extension\",\n        description: \"A file name whose final extension segment is a known file extension.\",\n        message: \"File names must end with a known file extension\",\n      })",
+        "to": "{\n        arbitraryConstraint: {\n          patterns: [{ source: `^[a-zA-Z0-9_-]{1,16}\\\\.(?:${A.join(FileExtension.literals, \"|\")})$`, flags: \"\" }],\n        },\n        title: \"File Name Known Extension\",\n        description: \"A file name whose final extension segment is a known file extension.\",\n        message: \"File names must end with a known file extension\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FileNameChecks\", {\n    title: \"File Name\",\n    description: \"Checks for a portable file name with a non-empty stem and known final extension.\",\n  })",
+        "to": "{\n    title: \"File Name\",\n    description: \"Checks for a portable file name with a non-empty stem and known final extension.\",\n  }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"FileName\", {\n",
+        "to": "  $I.annotate(\"FileName\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FilePath/FilePath.guards.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "$I.annote(\"HasNullByteCheck\", {\n      title: \"Has Null Byte\",\n      description: \"A string that contains an embedded NUL byte.\",\n      message: \"Path text must contain an embedded NUL byte\",\n    })",
+        "to": "{\n      title: \"Has Null Byte\",\n      description: \"A string that contains an embedded NUL byte.\",\n      message: \"Path text must contain an embedded NUL byte\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"HasNullByte\", {\n",
+        "to": "  $I.annotate(\"HasNullByte\", {\n"
+      },
+      {
+        "from": "$I.annote(\"SupportedWindowsNamespaceCheck\", {\n      title: \"Supported Windows Namespace\",\n      description: \"A path string that does not start with \\\\\\\\?\\\\ or \\\\\\\\.\\\\.\",\n      message: \"Windows namespace paths starting with \\\\\\\\?\\\\ or \\\\\\\\.\\\\ are not supported\",\n    })",
+        "to": "{\n      title: \"Supported Windows Namespace\",\n      description: \"A path string that does not start with \\\\\\\\?\\\\ or \\\\\\\\.\\\\.\",\n      message: \"Windows namespace paths starting with \\\\\\\\?\\\\ or \\\\\\\\.\\\\ are not supported\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"SupportedWindowsNamespace\", {\n",
+        "to": "  $I.annotate(\"SupportedWindowsNamespace\", {\n"
+      },
+      {
+        "from": "$I.annote(\"UsesPosixSeparatorCheck\", {\n      title: \"Uses Posix Separator\",\n      description: \"A string that contains the POSIX path separator /.\",\n      message: \"Path text must contain the POSIX separator /\",\n    })",
+        "to": "{\n      title: \"Uses Posix Separator\",\n      description: \"A string that contains the POSIX path separator /.\",\n      message: \"Path text must contain the POSIX separator /\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"UsesPosixSeparator\", {\n",
+        "to": "  $I.annotate(\"UsesPosixSeparator\", {\n"
+      },
+      {
+        "from": "$I.annote(\"UsesWindowsSeparatorCheck\", {\n      title: \"Uses Windows Separator\",\n      description: \"A string that contains the Windows path separator \\\\.\",\n      message: \"Path text must contain the Windows separator \\\\\",\n    })",
+        "to": "{\n      title: \"Uses Windows Separator\",\n      description: \"A string that contains the Windows path separator \\\\.\",\n      message: \"Path text must contain the Windows separator \\\\\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"UsesWindowsSeparator\", {\n",
+        "to": "  $I.annotate(\"UsesWindowsSeparator\", {\n"
+      },
+      {
+        "from": "$I.annote(\"EndsWithSeparatorCheck\", {\n      title: \"Ends With Separator\",\n      description: \"A string that ends with either / or \\\\.\",\n      message: \"Path text must end with a path separator\",\n    })",
+        "to": "{\n      title: \"Ends With Separator\",\n      description: \"A string that ends with either / or \\\\.\",\n      message: \"Path text must end with a path separator\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"EndsWithSeparator\", {\n",
+        "to": "  $I.annotate(\"EndsWithSeparator\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FilePath/FilePath.roots.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "$I.annote(\"WindowsDriveRootCheck\", {\n      title: \"Windows Drive Root\",\n      description: \"A Windows drive root in the form `<letter>:` with an optional trailing separator.\",\n      message: \"Windows drive roots must look like C: or C:\\\\\",\n    })",
+        "to": "{\n      title: \"Windows Drive Root\",\n      description: \"A Windows drive root in the form `<letter>:` with an optional trailing separator.\",\n      message: \"Windows drive roots must look like C: or C:\\\\\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WindowsDriveRoot\", {\n",
+        "to": "  $I.annotate(\"WindowsDriveRoot\", {\n"
+      },
+      {
+        "from": "$I.annote(\"WindowsUncRootCheck\", {\n      title: \"Windows UNC Root\",\n      description: \"A UNC root in the form \\\\\\\\server\\\\share without a trailing separator.\",\n      message: \"Windows UNC roots must look like \\\\\\\\server\\\\share\",\n    })",
+        "to": "{\n      title: \"Windows UNC Root\",\n      description: \"A UNC root in the form \\\\\\\\server\\\\share without a trailing separator.\",\n      message: \"Windows UNC roots must look like \\\\\\\\server\\\\share\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WindowsUncRoot\", {\n",
+        "to": "  $I.annotate(\"WindowsUncRoot\", {\n"
+      },
+      {
+        "from": "$I.annote(\"HasLeafSegmentNotPosixRootCheck\", {\n          title: \"Has Leaf Segment Not Posix Root\",\n          description: \"A path that is not exactly the POSIX root /.\",\n          message: \"File paths must not be the POSIX root /\",\n        })",
+        "to": "{\n          title: \"Has Leaf Segment Not Posix Root\",\n          description: \"A path that is not exactly the POSIX root /.\",\n          message: \"File paths must not be the POSIX root /\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"HasLeafSegmentNoTrailingSeparatorCheck\", {\n          title: \"Has Leaf Segment No Trailing Separator\",\n          description: \"A path that does not end with a trailing path separator.\",\n          message: \"File paths must not end with a path separator\",\n        })",
+        "to": "{\n          title: \"Has Leaf Segment No Trailing Separator\",\n          description: \"A path that does not end with a trailing path separator.\",\n          message: \"File paths must not end with a path separator\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"HasLeafSegmentNotWindowsDriveRootCheck\", {\n          title: \"Has Leaf Segment Not Windows Drive Root\",\n          description: \"A path that is not only a Windows drive root.\",\n          message: \"File paths must not be only a Windows drive root\",\n        })",
+        "to": "{\n          title: \"Has Leaf Segment Not Windows Drive Root\",\n          description: \"A path that is not only a Windows drive root.\",\n          message: \"File paths must not be only a Windows drive root\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"HasLeafSegmentNotWindowsUncRootCheck\", {\n          title: \"Has Leaf Segment Not Windows UNC Root\",\n          description: \"A path that is not only a Windows UNC root.\",\n          message: \"File paths must not be only a Windows UNC root\",\n        })",
+        "to": "{\n          title: \"Has Leaf Segment Not Windows UNC Root\",\n          description: \"A path that is not only a Windows UNC root.\",\n          message: \"File paths must not be only a Windows UNC root\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"HasLeafSegmentChecks\", {\n      title: \"Has Leaf Segment\",\n      description: \"Checks for a path string that includes a concrete leaf segment.\",\n    })",
+        "to": "{\n      title: \"Has Leaf Segment\",\n      description: \"Checks for a path string that includes a concrete leaf segment.\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"HasLeafSegment\", {\n",
+        "to": "  $I.annotate(\"HasLeafSegment\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FilePath/FilePath.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "  $I.annoteSchema(\"SupportedPathFamily\", {\n",
+        "to": "  $I.annotate(\"SupportedPathFamily\", {\n"
+      },
+      {
+        "from": "$I.annote(\"FilePathNonEmptyCheck\", {\n        title: \"File Path Non-empty\",\n        description: \"A file path string that is not empty.\",\n        message: \"File path must not be empty\",\n      })",
+        "to": "{\n        title: \"File Path Non-empty\",\n        description: \"A file path string that is not empty.\",\n        message: \"File path must not be empty\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FilePathNoNullByteCheck\", {\n        title: \"File Path No Null Byte\",\n        description: \"A file path string without embedded NUL bytes.\",\n        message: \"File path must not contain embedded NUL bytes\",\n      })",
+        "to": "{\n        title: \"File Path No Null Byte\",\n        description: \"A file path string without embedded NUL bytes.\",\n        message: \"File path must not contain embedded NUL bytes\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FilePathHasLeafSegmentCheck\", {\n        title: \"File Path Has Leaf Segment\",\n        description: \"A file path string that includes a leaf segment and is not just a root.\",\n        message: \"File path must include a leaf segment\",\n      })",
+        "to": "{\n        title: \"File Path Has Leaf Segment\",\n        description: \"A file path string that includes a leaf segment and is not just a root.\",\n        message: \"File path must include a leaf segment\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FilePathSupportedFamilyCheck\", {\n        title: \"File Path Supported Family\",\n        description: \"A file path string that matches a supported POSIX or Windows path family.\",\n        message: \"File path must use supported POSIX or Windows file path syntax\",\n      })",
+        "to": "{\n        title: \"File Path Supported Family\",\n        description: \"A file path string that matches a supported POSIX or Windows path family.\",\n        message: \"File path must use supported POSIX or Windows file path syntax\",\n      }"
+      },
+      {
+        "from": "$I.annote(\"FilePathChecks\", {\n    title: \"File Path\",\n    description: \"Checks for a file path string accepted by at least one supported filesystem path family.\",\n  })",
+        "to": "{\n    title: \"File Path\",\n    description: \"Checks for a file path string accepted by at least one supported filesystem path family.\",\n  }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"FilePath\", {\n",
+        "to": "  $I.annotate(\"FilePath\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FilePath/FilePath.segments.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "  $I.annoteSchema(\"WindowsDotSegment\", {\n",
+        "to": "  $I.annotate(\"WindowsDotSegment\", {\n"
+      },
+      {
+        "from": "$I.annote(\"WindowsPlainPathSegmentNoSeparatorsCheck\", {\n          title: \"Windows Plain Path Segment Without Separators\",\n          description: \"A Windows path segment that does not contain / or \\\\.\",\n          message: \"Windows path segments must not contain / or \\\\\",\n        })",
+        "to": "{\n          title: \"Windows Plain Path Segment Without Separators\",\n          description: \"A Windows path segment that does not contain / or \\\\.\",\n          message: \"Windows path segments must not contain / or \\\\\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsPlainPathSegmentCharacterCheck\", {\n          title: \"Windows Plain Path Segment Characters\",\n          description: 'A Windows path segment without reserved characters <>:\"|?*.',\n          message: 'Windows path segments must not contain <>:\"|?*',\n        })",
+        "to": "{\n          title: \"Windows Plain Path Segment Characters\",\n          description: 'A Windows path segment without reserved characters <>:\"|?*.',\n          message: 'Windows path segments must not contain <>:\"|?*',\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsPlainPathSegmentTrailingCheck\", {\n          title: \"Windows Plain Path Segment Trailing Character\",\n          description: \"A Windows path segment that does not end with a trailing dot or space.\",\n          message: \"Windows path segments must not end with a dot or space\",\n        })",
+        "to": "{\n          title: \"Windows Plain Path Segment Trailing Character\",\n          description: \"A Windows path segment that does not end with a trailing dot or space.\",\n          message: \"Windows path segments must not end with a dot or space\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"ValidWindowsPlainPathSegmentChecks\", {\n      title: \"Valid Windows Plain Path Segment\",\n      description: \"Checks for a Windows path segment that is neither empty nor structurally invalid.\",\n    })",
+        "to": "{\n      title: \"Valid Windows Plain Path Segment\",\n      description: \"Checks for a Windows path segment that is neither empty nor structurally invalid.\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ValidWindowsPlainPathSegment\", {\n",
+        "to": "  $I.annotate(\"ValidWindowsPlainPathSegment\", {\n"
+      },
+      {
+        "from": "$I.annote(\"ValidWindowsRootSegmentCheck\", {\n      title: \"Valid Windows Root Segment\",\n      description: \"A Windows root segment that is not . or ..\",\n      message: \"Windows root segments must not be . or ..\",\n    })",
+        "to": "{\n      title: \"Valid Windows Root Segment\",\n      description: \"A Windows root segment that is not . or ..\",\n      message: \"Windows root segments must not be . or ..\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ValidWindowsRootSegment\", {\n",
+        "to": "  $I.annotate(\"ValidWindowsRootSegment\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ValidWindowsPathSegment\", {\n",
+        "to": "  $I.annotate(\"ValidWindowsPathSegment\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WindowsSegments\", {\n",
+        "to": "  $I.annotate(\"WindowsSegments\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ValidWindowsUncRest\", {\n",
+        "to": "  $I.annotate(\"ValidWindowsUncRest\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ValidWindowsUncSegments\", {\n",
+        "to": "  $I.annotate(\"ValidWindowsUncSegments\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FilePath/FilePath.shared.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I as $SchemaIdentity } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": " * const identifier = $I`ExampleCheck`\n",
+        "to": " * const identifier = $I.id(\"ExampleCheck\")\n"
+      },
+      {
+        "from": "export const $I = $SchemaId.create(\"FilePath\");\n",
+        "to": "export const $I = $SchemaIdentity;\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/FilePath/FilePath.windows.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "$I.annote(\"WindowsDrivePathSupportedNamespaceCheck\", {\n          title: \"Windows Drive Path Supported Namespace\",\n          description: \"A drive path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows drive paths must not use unsupported namespace prefixes\",\n        })",
+        "to": "{\n          title: \"Windows Drive Path Supported Namespace\",\n          description: \"A drive path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows drive paths must not use unsupported namespace prefixes\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsDrivePathPrefixCheck\", {\n          title: \"Windows Drive Path Prefix\",\n          description: \"A drive path that starts with `<letter>:`.\",\n          message: \"Windows drive paths must start with a drive prefix like C:\",\n        })",
+        "to": "{\n          title: \"Windows Drive Path Prefix\",\n          description: \"A drive path that starts with `<letter>:`.\",\n          message: \"Windows drive paths must start with a drive prefix like C:\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsDrivePathLeafSegmentCheck\", {\n          title: \"Windows Drive Path Leaf Segment\",\n          description: \"A drive path that includes a leaf segment and is not only a drive root.\",\n          message: \"Windows drive paths must include a leaf segment\",\n        })",
+        "to": "{\n          title: \"Windows Drive Path Leaf Segment\",\n          description: \"A drive path that includes a leaf segment and is not only a drive root.\",\n          message: \"Windows drive paths must include a leaf segment\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsDrivePathSegmentsCheck\", {\n          title: \"Windows Drive Path Segments\",\n          description: \"A drive path whose segments after the drive prefix are valid Windows path segments.\",\n          message: \"Windows drive paths must contain valid Windows path segments after the drive prefix\",\n        })",
+        "to": "{\n          title: \"Windows Drive Path Segments\",\n          description: \"A drive path whose segments after the drive prefix are valid Windows path segments.\",\n          message: \"Windows drive paths must contain valid Windows path segments after the drive prefix\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsDrivePathChecks\", {\n      title: \"Windows Drive Path\",\n      description: \"Checks for a Windows drive path with a leaf segment.\",\n    })",
+        "to": "{\n      title: \"Windows Drive Path\",\n      description: \"Checks for a Windows drive path with a leaf segment.\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WindowsDrivePath\", {\n",
+        "to": "  $I.annotate(\"WindowsDrivePath\", {\n"
+      },
+      {
+        "from": "$I.annote(\"WindowsUncPathSupportedNamespaceCheck\", {\n          title: \"Windows UNC Path Supported Namespace\",\n          description: \"A UNC path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows UNC paths must not use unsupported namespace prefixes\",\n        })",
+        "to": "{\n          title: \"Windows UNC Path Supported Namespace\",\n          description: \"A UNC path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows UNC paths must not use unsupported namespace prefixes\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsUncPathPrefixCheck\", {\n          title: \"Windows UNC Path Prefix\",\n          description: \"A UNC path that starts with two leading backslashes.\",\n          message: \"Windows UNC paths must start with \\\\\\\\\",\n        })",
+        "to": "{\n          title: \"Windows UNC Path Prefix\",\n          description: \"A UNC path that starts with two leading backslashes.\",\n          message: \"Windows UNC paths must start with \\\\\\\\\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsUncPathNoPosixSeparatorCheck\", {\n          title: \"Windows UNC Path No Posix Separator\",\n          description: \"A UNC path that does not contain the POSIX separator /.\",\n          message: \"Windows UNC paths must not contain /\",\n        })",
+        "to": "{\n          title: \"Windows UNC Path No Posix Separator\",\n          description: \"A UNC path that does not contain the POSIX separator /.\",\n          message: \"Windows UNC paths must not contain /\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsUncPathLeafSegmentCheck\", {\n          title: \"Windows UNC Path Leaf Segment\",\n          description: \"A UNC path that includes a leaf segment and is not only a UNC root.\",\n          message: \"Windows UNC paths must include a leaf segment\",\n        })",
+        "to": "{\n          title: \"Windows UNC Path Leaf Segment\",\n          description: \"A UNC path that includes a leaf segment and is not only a UNC root.\",\n          message: \"Windows UNC paths must include a leaf segment\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsUncPathSegmentsCheck\", {\n          title: \"Windows UNC Path Segments\",\n          description: \"A UNC path whose segments form `[server, share, ...rest]` with valid Windows path segments.\",\n          message: \"Windows UNC paths must include valid server, share, and leaf segments\",\n        })",
+        "to": "{\n          title: \"Windows UNC Path Segments\",\n          description: \"A UNC path whose segments form `[server, share, ...rest]` with valid Windows path segments.\",\n          message: \"Windows UNC paths must include valid server, share, and leaf segments\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsUncPathChecks\", {\n      title: \"Windows UNC Path\",\n      description: \"Checks for a Windows UNC file path.\",\n    })",
+        "to": "{\n      title: \"Windows UNC Path\",\n      description: \"Checks for a Windows UNC file path.\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WindowsUncPath\", {\n",
+        "to": "  $I.annotate(\"WindowsUncPath\", {\n"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathSupportedNamespaceCheck\", {\n          title: \"Windows Relative Path Supported Namespace\",\n          description: \"A Windows relative path that does not use an unsupported namespace prefix.\",\n          message: \"Windows relative paths must not use unsupported namespace prefixes\",\n        })",
+        "to": "{\n          title: \"Windows Relative Path Supported Namespace\",\n          description: \"A Windows relative path that does not use an unsupported namespace prefix.\",\n          message: \"Windows relative paths must not use unsupported namespace prefixes\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathWindowsSeparatorCheck\", {\n          title: \"Windows Relative Path Uses Windows Separator\",\n          description: \"A Windows relative path that contains at least one backslash separator.\",\n          message: \"Windows relative paths must contain a Windows separator\",\n        })",
+        "to": "{\n          title: \"Windows Relative Path Uses Windows Separator\",\n          description: \"A Windows relative path that contains at least one backslash separator.\",\n          message: \"Windows relative paths must contain a Windows separator\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathNoPosixSeparatorCheck\", {\n          title: \"Windows Relative Path No Posix Separator\",\n          description: \"A Windows relative path that does not contain the POSIX separator /.\",\n          message: \"Windows relative paths must not contain /\",\n        })",
+        "to": "{\n          title: \"Windows Relative Path No Posix Separator\",\n          description: \"A Windows relative path that does not contain the POSIX separator /.\",\n          message: \"Windows relative paths must not contain /\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathNotUncCheck\", {\n          title: \"Windows Relative Path Not UNC\",\n          description: \"A Windows relative path that does not start with a UNC prefix.\",\n          message: \"Windows relative paths must not start with \\\\\\\\\",\n        })",
+        "to": "{\n          title: \"Windows Relative Path Not UNC\",\n          description: \"A Windows relative path that does not start with a UNC prefix.\",\n          message: \"Windows relative paths must not start with \\\\\\\\\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathNotDrivePrefixedCheck\", {\n          title: \"Windows Relative Path Not Drive Prefixed\",\n          description: \"A Windows relative path that does not begin with a drive prefix.\",\n          message: \"Windows relative paths must not start with a drive prefix like C:\",\n        })",
+        "to": "{\n          title: \"Windows Relative Path Not Drive Prefixed\",\n          description: \"A Windows relative path that does not begin with a drive prefix.\",\n          message: \"Windows relative paths must not start with a drive prefix like C:\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathLeafSegmentCheck\", {\n          title: \"Windows Relative Path Leaf Segment\",\n          description: \"A Windows relative path that includes a leaf segment and does not end with a separator.\",\n          message: \"Windows relative paths must include a leaf segment\",\n        })",
+        "to": "{\n          title: \"Windows Relative Path Leaf Segment\",\n          description: \"A Windows relative path that includes a leaf segment and does not end with a separator.\",\n          message: \"Windows relative paths must include a leaf segment\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathSegmentsCheck\", {\n          title: \"Windows Relative Path Segments\",\n          description: \"A Windows relative path whose segments are valid Windows path segments.\",\n          message: \"Windows relative paths must contain valid Windows path segments\",\n        })",
+        "to": "{\n          title: \"Windows Relative Path Segments\",\n          description: \"A Windows relative path whose segments are valid Windows path segments.\",\n          message: \"Windows relative paths must contain valid Windows path segments\",\n        }"
+      },
+      {
+        "from": "$I.annote(\"WindowsRelativePathChecks\", {\n      title: \"Windows Relative Path\",\n      description: \"Checks for a Windows relative path that uses backslashes and contains a leaf segment.\",\n    })",
+        "to": "{\n      title: \"Windows Relative Path\",\n      description: \"Checks for a Windows relative path that uses backslashes and contains a leaf segment.\",\n    }"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WindowsRelativePath\", {\n",
+        "to": "  $I.annotate(\"WindowsRelativePath\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/MimeType.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"MimeType\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"MimeType\", {\n",
+        "to": "    $I.annotate(\"MimeType\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Fn/Fn.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Fn\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"Fn\", {\n",
+        "to": "    $I.annotate(\"Fn\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"Fn\", {\n",
+        "to": "    $I.annotate(\"Fn\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"AnyFn\", {\n",
+        "to": "  $I.annotate(\"AnyFn\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/SafeRemoteHost.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"SafeRemoteHost\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I`BlockedHostError`\n",
+        "to": "  $I.id(\"BlockedHostError\")\n"
+      },
+      {
+        "from": "  $I.annoteError<BlockedHostError>(\"BlockedHostError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  })\n",
+        "to": "    description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  }\n"
+      }
+    ]
   }
 ]

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c3bbc9e742eac24c7596e43ace162b3280393b6cd2188dc218746661ef73bbab",
+  "review_key": "similar-code:review:v1:f1569395463a5ff09520a0e7416163c91b4192c8ef3cc8fda2261e132df33bcd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterFieldSelector (data-table) lists a TanStack table's filterable columns for one filter (generic TData); the scratchpad's FilterFieldSelector lists the query's fields for one row by filterKey. The scratchpad experiment stays apart from the kit until it graduates."
+}

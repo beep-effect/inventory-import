@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:155d3ab58c3415d7ae49a034029010c0f1d176226b5784ae170e9a98d15f9c59",
+  "review_key": "similar-code:review:v1:0de2c58c52479ba55c9202de274c121773675b155b22baabf778c26dff84d317",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterMenu draws the filter popover, sortable list container and add or reset controls; DataTableFilterItem draws one row inside that list with its join operator, field, operator, value picker and remove button. Parent and child components in the same menu."
+}

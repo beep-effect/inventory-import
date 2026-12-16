@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5689b15ee9375ff04c297445c2c6b88147900b7a52c332f8b50bf94534c492b",
+  "review_key": "similar-code:review:v1:80d16b12bef21e50f49a27a022eacf3f8b032300900cbe66036a162f4046a068",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "endOfYear sets December 31; startOfMonth keeps the month and sets day 1. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

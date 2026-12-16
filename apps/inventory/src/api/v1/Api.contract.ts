@@ -1,14 +1,12 @@
 /**
- * The API contract, version 1. The server implements it (src/server) and the browser calls it through a client
- * derived from this same definition (src/web/Runtime/Api.runtime.ts), so a renamed field is a compile error on both sides.
- * Sign-in routes are never versioned: Better Auth answers /api/auth/*, beside this (@inventory/access-host/SignIn).
+ * Defines version 1 of the inventory HTTP API. The Worker implements this contract and the browser derives
+ * its client from it, so changing a field is checked at both ends. Better Auth handles sign-in separately
+ * under `/api/auth`.
  *
  * @packageDocumentation
  */
 
-import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
@@ -19,29 +17,46 @@ import { RequestValidation } from "@beep/locale/RequestValidation"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
-import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import { $I } from "../../internal/identity.ts"
 import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
 
+/**
+ * The shared URL prefix for the versioned inventory API.
+ *
+ * @category constants
+ */
 export { apiPrefix } from "./Version.data.ts"
 
-/** The OpenAPI document generated from this contract. Served in development and in production. */
+/**
+ * The OpenAPI document generated from this contract. Served in development and in production.
+ *
+ * @category constants
+ */
 export const openApiPath = `${apiPrefix}/openapi.json` as const
 
-/** The API reference page (Scalar). Served in development only: a production build has no such route. */
+/**
+ * The API reference page (Scalar). Served in development only: a production build has no such route.
+ *
+ * @category constants
+ */
 export const docsPath = `${apiPrefix}/docs` as const
 
-/** One step of the model plan: a provider, the model asked first, and the models that provider falls back to. */
+/**
+ * One provider in the order the server tries them.
+ *
+ * **Details**
+ *
+ * One step of the model plan: a provider, the model asked first, and the models that provider falls back to.
+ *
+ * @category models
+ */
 export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }>()(
   S.Struct({
     provider: AiProvider,
@@ -52,8 +67,12 @@ export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }
   }).pipe($I.annotate("AiRoute", { description: "One provider in the order the server tries them." }))
 ) {}
 
-/** The encoded form of `AiRoute`. */
 export declare namespace AiRoute {
+  /**
+   * The encoded form of `AiRoute`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly provider: AiProvider.Encoded
     readonly model: string
@@ -61,7 +80,15 @@ export declare namespace AiRoute {
   }
 }
 
-/** Whether a language model can be used right now, and in which order the server will try them. */
+/**
+ * What will answer a model call, so nobody waits on a missing key.
+ *
+ * **Details**
+ *
+ * Whether a language model can be used right now, and in which order the server will try them.
+ *
+ * @category models
+ */
 export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
@@ -82,8 +109,12 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
   )
 ) {}
 
-/** The encoded form of `AiStatus`. */
 export declare namespace AiStatus {
+  /**
+   * The encoded form of `AiStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly available: boolean
     readonly provider: AiProvider.Encoded | "None"
@@ -93,7 +124,15 @@ export declare namespace AiStatus {
   }
 }
 
-/** Health of the stack as the current member sees it. The activity count is their organization's only. */
+/**
+ * Whether the database answers and what will answer a model call.
+ *
+ * **Details**
+ *
+ * Health of the stack as the current member sees it. The activity count is their organization's only.
+ *
+ * @category models
+ */
 export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     database: S.Struct({
@@ -111,54 +150,23 @@ export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: uniqu
   )
 ) {}
 
-/** The encoded form of `SystemStatus`. */
 export declare namespace SystemStatus {
+  /**
+   * The encoded form of `SystemStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly database: { readonly ok: boolean; readonly activityCount: number }
     readonly ai: AiStatus.Encoded
   }
 }
 
-/** One round trip to the model, timed, so a person can see the key works before relying on it. */
-export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }>()(
-  S.Struct({
-    model: S.String.annotateKey({ description: "The model that answered." }),
-    reply: S.String.annotateKey({ description: "What the model said back to the test prompt" }),
-    millis: S.Natural.annotateKey({
-      description: "How long the whole call took, retries and fallbacks included.",
-      examples: [840]
-    }).pipe(
-      S.decodeTo(
-        S.Duration.check(
-          S.makeFilter((elapsed) => Duration.isFinite(elapsed) && !Duration.isNegative(elapsed), {
-            description: "A finite nonnegative elapsed time"
-          })
-        ),
-        SchemaTransformation.transform({
-          decode: Duration.millis,
-          encode: (elapsed) => Number(Duration.toNanosUnsafe(elapsed) / 1_000_000n)
-        })
-      )
-    ),
-    answeredBy: AnsweredBy
-  }).pipe(
-    $I.annotate("AiCheck", {
-      description: "The model's answer to a short test prompt, and how long it took."
-    })
-  )
-) {}
-
-/** The encoded form of `AiCheck`. */
-export declare namespace AiCheck {
-  export interface Encoded {
-    readonly model: string
-    readonly reply: string
-    readonly millis: number
-    readonly answeredBy: AnsweredBy.Encoded
-  }
-}
-
-/** Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key. */
+/**
+ * Liveness and configuration. The endpoint names the actor: the count is tenant data.
+ *
+ * @category models
+ */
 export class SystemApi extends HttpApiGroup.make("system")
   .add(
     HttpApiEndpoint.get("status", "/status", { success: SystemStatus, error: StorageUnavailable })
@@ -166,15 +174,6 @@ export class SystemApi extends HttpApiGroup.make("system")
       .annotate(
         OpenApi.Description,
         "Whether the database answers, how many audit-trail rows the caller's organization has, and which model, if any, will answer a model call. Any member may read it."
-      ),
-    HttpApiEndpoint.post("checkAi", "/ai-check", {
-      success: AiCheck,
-      error: [AiUnavailable, Forbidden, ModelCallsUsedUp, ModelCallsUncounted]
-    })
-      .annotate(OpenApi.Summary, "Ask the model for a short reply, to see the key works")
-      .annotate(
-        OpenApi.Description,
-        "Sends one short prompt to the model and times the answer. It spends one of the organization's daily model calls, so it counts as a write: needs the editor role. Answers 503 when no model could answer and 429 when the day's calls are used up."
       )
   )
   .middleware(Identity)
@@ -186,6 +185,8 @@ export class SystemApi extends HttpApiGroup.make("system")
  * Everything the browser can call. A request that does not match its Schema gets a 400 with a bounded list of
  * validation issues (`errors: "all"`, `RequestValidation`); a write that did not come
  * from this app's own pages is refused first (`SameOrigin`).
+ *
+ * @category models
  */
 export class Api extends HttpApi.make("inventory")
   .add(SystemApi)

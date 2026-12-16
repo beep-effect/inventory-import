@@ -1,0 +1,46 @@
+{
+  "name": "@beep/quickbooks-online",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Effect-native QuickBooks Online Accounting API v3 driver with full operation coverage, OAuth 2.0 lifecycle and typed faults",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./Config": "./src/QuickBooksConfig.config.ts",
+    "./Errors": "./src/QuickBooksError.errors.ts",
+    "./Model": "./src/QuickBooksModel.schema.ts",
+    "./Credentials": "./src/QuickBooksCredentials.service.ts",
+    "./OAuth": "./src/QuickBooksOAuth.service.ts",
+    "./Retry": "./src/QuickBooksRetry.service.ts",
+    "./Pagination": "./src/QuickBooksPagination.rules.ts",
+    "./Protocol": "./src/QuickBooksProtocol.service.ts",
+    "./OperationsSchema": "./src/QuickBooksOperations.schema.ts",
+    "./Operations": "./src/QuickBooksOperations.service.ts",
+    "./TestLayer": "./src/QuickBooksTest.test-layer.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

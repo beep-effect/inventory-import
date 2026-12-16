@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b7c4083b52c4abcf8cb8a5fbcd2d7a8fbf2899d750d37b8ab875a952bc3b352",
+  "review_key": "similar-code:review:v1:3498aafd4303e74d57d449b5f6a4ec5cc1b448b5c3d547136791b67b20d0a28d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "calleeMember in SchemaIdiomHints.rules answers the object and property of a non-computed oxc member callee; calleeName in DocFacets.rules answers only the name of a TypeScript API identifier or property callee."
+}

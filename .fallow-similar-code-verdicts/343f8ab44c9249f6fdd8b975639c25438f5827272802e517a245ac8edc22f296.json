@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:343f8ab44c9249f6fdd8b975639c25438f5827272802e517a245ac8edc22f296",
+  "review_key": "similar-code:review:v1:858d69be08481e7db2cbed5663364fdc5b03fbdba8974a8c7d17adbad91a962c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode mutableProperties walks with property and conditional-type context to flag mutable properties and arrays; schemaTypesBroken compares exported schemas with their type lines. Only the law shape is shared."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:307a69cb3a62a6722ea921003b997e2fad8e7d50b0600a12c178d9b97062d521",
+  "review_key": "similar-code:review:v1:959fc11d163a814cea1391acd8e8276d9aed7a3e59f2cbb962cffe464e0b9faa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseRelativeIriReferenceEnd reads a relative reference without a scheme, while parseIriEnd reads an absolute IRI through parseAbsoluteIriEnd and then a fragment; they implement different RFC 3987 productions."
+}

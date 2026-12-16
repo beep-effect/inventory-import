@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fe9257aff9737e63f36f9b65bb6343e437c8dbe54f39a48aacbb41e74a7bfd9a",
+  "review_key": "similar-code:review:v1:b7c2433cc4fab98b4821933b3b5f9b6e3b72f1ede9ba7b32e95289321a0fb2ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runWidths composes the width rules for a run (shared, ceiling, memory); ceilingWidths is one of them, capping widths at the host's configured ceilings. Caller and callee."
+}

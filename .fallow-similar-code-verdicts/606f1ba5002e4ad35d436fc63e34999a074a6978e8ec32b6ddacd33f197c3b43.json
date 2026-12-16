@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:606f1ba5002e4ad35d436fc63e34999a074a6978e8ec32b6ddacd33f197c3b43",
+  "review_key": "similar-code:review:v1:e233d010c9a5cf412492906488fa60eda7d64929b0f59e89bb1c5260d7583ac2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Different provenance fields: who took an import back and at which change, against who created an item, from which import, confirm and row."
+}

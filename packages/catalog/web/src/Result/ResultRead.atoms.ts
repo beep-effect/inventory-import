@@ -1,0 +1,220 @@
+/**
+ * One import's Result as the step reads it: the model's numbers and rows once the confirm's items are written, "Writing
+ * your items" while they are being written, or the stored result an import the model has no record of keeps. The one
+ * thing not to break: nothing is counted before it is stored, and a result whose counts are not its rows is refused,
+ * never shown.
+ *
+ * @packageDocumentation
+ */
+
+import type * as Context from "effect/Context"
+import * as Data from "effect/Data"
+import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+
+import { perKey } from "@beep/browser/PerKey"
+
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
+import { apiRuntime } from "@inventory/client/Api.runtime"
+import { ConsistencyTimeout } from "@inventory/client/ConsistencyTimeout.schema"
+import type { Commit } from "@inventory/client/Receipt.schema"
+import { failureOf } from "@inventory/client/SayError.rules"
+
+import { catalogKeys } from "../Catalog.data.ts"
+import { catalogModel } from "../Catalog.runtime.ts"
+import { importViewOf } from "../Import/ImportView.atoms.ts"
+import { atLeastShown, importMatching } from "../Import/Imports.atoms.ts"
+
+type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
+type CountsError = Effect.Error<ReturnType<MemberClient["ImportResultCounts"]>>
+type OutcomesError = Effect.Error<ReturnType<MemberClient["ImportOutcomes"]>>
+/** What the model's read can fail with: every refusal but `ImportNotFound`, which keeps today's read. */
+type ModelReadError = Exclude<CountsError, { readonly _tag: "ImportNotFound" }> | OutcomesError | S.SchemaError
+/** What today's read of the import can fail with. */
+type ViewReadError = Atom.Failure<ReturnType<typeof importViewOf>>
+
+export type ResultAnswer = Data.TaggedEnum<{
+  readonly Counted: { readonly result: ImportResult }
+  readonly Writing: { readonly confirmed: O.Option<{ readonly importedBy: string; readonly importedAt: DateTime.Utc }> }
+  readonly Stored: { readonly result: O.Option<ImportResult> }
+}>
+
+/**
+ * What the Result step shows for one import, with its constructors, matcher (`ResultAnswer.$match`) and guards.
+ *
+ * **Details**
+ *
+ * `Counted` is the model's answer once the confirm's items are written: its counts and every row, made into the
+ * `ImportResult` the step draws. `Writing` is the model's answer while they are being written, with who confirmed and
+ * when, and no count; none of the two when the model's wait for its projection ran out, which is still a write in
+ * progress. `Stored` is today's read of the import (`ImportView.result`), for an import the model has no record of.
+ *
+ * @category models
+ */
+export const ResultAnswer = Data.taggedEnum<ResultAnswer>()
+
+/** Rows asked for a page: the most the query hands out, so a file of 50,000 rows is 100 reads. */
+const pageSize = 500
+
+/** How long the step waits before asking again while the items are being written. */
+const writingAskedAgainAfter = "2 seconds"
+
+/** A result made of the counts and the rows, refused unless the counts are the rows of each outcome (`addsUp`). */
+const countedResult = S.decodeEffect(S.toType(ImportResult))
+
+/** Every row of the import, a page at a time, to the last page, in the order the model hands them out. */
+const everyRow = (input: {
+  readonly client: MemberClient
+  readonly importId: ImportId
+  readonly atLeast: ReadonlyArray<Commit>
+}): Effect.Effect<Array<RowOutcome>, OutcomesError> =>
+  Stream.paginate(O.none<string>(), (after) =>
+    Effect.map(
+      input.client.ImportOutcomes(
+        { importId: input.importId },
+        O.match(after, {
+          onNone: () => ({ atLeast: input.atLeast, take: pageSize }),
+          onSome: (cursor) => ({ atLeast: input.atLeast, take: pageSize, after: cursor })
+        })
+      ),
+      (page) => [page.entries, O.map(O.fromNullOr(page.cursor), O.some)] as const
+    )
+  ).pipe(Stream.runCollect)
+
+/**
+ * The model's answer for one import, or none where the step keeps today's read: the model has no record of the import
+ * (`ImportNotFound`: it was confirmed before Confirm went through the model, or by the fallback that finishes it
+ * without one), or no confirm of it yet.
+ */
+const modelAnswer = Effect.fnUntraced(function* (input: {
+  readonly client: MemberClient
+  readonly importId: ImportId
+  readonly atLeast: ReadonlyArray<Commit>
+}): Effect.fn.Return<O.Option<ResultAnswer>, ModelReadError> {
+  const counts = yield* input.client.ImportResultCounts({ importId: input.importId }, { atLeast: input.atLeast }).pipe(
+    Effect.asSome,
+    Effect.catchTag("ImportNotFound", () => Effect.succeedNone)
+  )
+  if (O.isNone(counts)) return O.none()
+  return yield* ResultCounts.match(counts.value, {
+    // The model holds the import and no confirm of it while the step is open on a confirmed import: today's read has
+    // the result its confirm stored, and showing that loses nothing.
+    NotConfirmed: (): Effect.Effect<O.Option<ResultAnswer>> => Effect.succeedNone,
+    Writing: ({ importedBy, importedAt }): Effect.Effect<O.Option<ResultAnswer>> =>
+      Effect.succeedSome(ResultAnswer.Writing({ confirmed: O.some({ importedBy, importedAt }) })),
+    Written: (written): Effect.Effect<O.Option<ResultAnswer>, OutcomesError | S.SchemaError> =>
+      everyRow(input).pipe(
+        Effect.flatMap((rows) =>
+          countedResult({
+            importedBy: written.importedBy,
+            importedAt: written.importedAt,
+            created: written.created,
+            updated: written.updated,
+            already: written.already,
+            notImported: written.notImported,
+            takenBack: written.takenBack,
+            fixed: { rows: written.fixedRows, cells: written.fixedCells },
+            rows
+          })
+        ),
+        Effect.map((result) => O.some(ResultAnswer.Counted({ result })))
+      )
+  })
+})
+
+/**
+ * The model's answer for one import, asked no older than the import's status the page shows and any confirm this page
+ * sent; asked again by itself after a wait for the projection ran out (`back`).
+ */
+const modelAnswerOf = perKey((id: ImportId) =>
+  catalogModel.queried(
+    (client, get, atLeast) => modelAnswer({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }),
+    { reactivityKeys: catalogKeys.import(id), keep: "Page" }
+  )
+)
+
+/** Whether a read failed because the model's wait for its projection ran out: the items are still being written. */
+const timedOut = <A, E>(read: AsyncResult.AsyncResult<A, E>): boolean =>
+  AsyncResult.isFailure(read) && read.cause.pipe(failureOf, O.exists(ConsistencyTimeout.is))
+
+/** Whether the model's last answer, with nothing asked now, is that the items are still being written. */
+const stillWriting = <E>(read: AsyncResult.AsyncResult<O.Option<ResultAnswer>, E>): boolean =>
+  !read.waiting &&
+  (timedOut(read) || (AsyncResult.isSuccess(read) && O.exists(read.value, ResultAnswer.$is("Writing"))))
+
+/**
+ * While the items are being written, the model is asked again after a short wait, each time it answers so, until they
+ * are written: the step keeps saying "Writing your items" meanwhile.
+ */
+const writingAskedAgainOf = perKey((id: ImportId) =>
+  apiRuntime.atom((get) =>
+    stillWriting(get(modelAnswerOf(id)))
+      ? Effect.sleep(writingAskedAgainAfter).pipe(
+          Effect.andThen(Effect.sync(() => get.registry.refresh(modelAnswerOf(id))))
+        )
+      : Effect.void
+  )
+)
+
+/**
+ * One import's Result as the step shows it: the model's answer when the model has the import, today's stored result
+ * when it has none, and "Writing your items" while the model's wait ran out. Any other failure is the read's failure.
+ *
+ * @category constructors
+ */
+export const resultAnswerOf = perKey((id: ImportId) =>
+  Atom.readable((get): AsyncResult.AsyncResult<ResultAnswer, ModelReadError | ViewReadError> => {
+    const read = modelAnswerOf(id)
+    // The import's status watch, kept open while the step is: its position is what the model's read waits for, so a
+    // reload or a take-back is never answered from counts older than the status the page already holds.
+    get.mount(importMatching.shown(id))
+    get.mount(read.back)
+    get.mount(writingAskedAgainOf(id))
+    const model = get(read)
+    if (timedOut(model)) {
+      return AsyncResult.success<ResultAnswer>(ResultAnswer.Writing({ confirmed: O.none() }), {
+        waiting: model.waiting
+      })
+    }
+    return AsyncResult.flatMap(model, (answer, answered) =>
+      O.match(answer, {
+        onSome: (shown) => AsyncResult.success<ResultAnswer>(shown, { waiting: answered.waiting }),
+        onNone: () =>
+          AsyncResult.map(get(importViewOf(id)), (view): ResultAnswer => ResultAnswer.Stored({ result: view.result }))
+      })
+    )
+  })
+)
+
+/**
+ * The result the step draws, as the last answer held it: the same object while the answers say the same, so the rows
+ * worked out from it are worked out once per answer. None while there is none to draw (being written, not read yet).
+ *
+ * @category constructors
+ */
+export const shownResultOf = perKey((id: ImportId) =>
+  Atom.withEquality(
+    Atom.readable((get) =>
+      get(resultAnswerOf(id)).pipe(
+        AsyncResult.value,
+        O.flatMap((answer) =>
+          ResultAnswer.$match(answer, {
+            Counted: ({ result }) => O.some(result),
+            Writing: () => O.none<ImportResult>(),
+            Stored: ({ result }) => result
+          })
+        )
+      )
+    ),
+    O.makeEquivalence((a: ImportResult, b: ImportResult) => a === b)
+  )
+)

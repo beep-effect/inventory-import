@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38ecb420eb0344a42f0b611aaa280f28165d04a8d43aad51f8022804394e74ab",
+  "review_key": "similar-code:review:v1:baaef0154aa9881ea8e71497bc0d3c3b9a2c849129efdf5017e9a2ca0aee50e9",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseReferenceList reads any list keyword and its issues from one line, while parseClosingList keeps only the lists whose keyword closes an issue and narrows them to ClosingList; one is built on the other."
+}

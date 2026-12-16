@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:978941734d9150ae633d2d253190481d72ceb8afae75639821537b97f9d72db8",
+  "review_key": "similar-code:review:v1:c87cdd5859c0c529e56b88c74c7657700ac130564752bbc8f8090b8ff88b8836",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toBlankNodeEscape formats non-alphanumeric characters as _uXXXX for synthetic blank node labels; percentEncodeCharacter formats characters as %XX hex escapes for PN_LOCAL."
+}

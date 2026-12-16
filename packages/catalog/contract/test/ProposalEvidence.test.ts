@@ -6,10 +6,11 @@
 
 import { expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
-import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { englishEvidence, storedEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
-import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { CellExcerpt } from "@inventory/catalog-contract/Import/values/CellExcerpt.value"
+import { ProposalEvidence, recordedEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 
 const c = ProposalEvidence.cases
 const name = { row: 13, description: "Brass bolt" }
@@ -109,12 +110,26 @@ it.each(examples)("preserves the displayed and stored English of %j", (evidence,
   expect(storedEvidence(evidence)).toBe(original)
 })
 
+it("preserves the fields of each proposal when recording a long source cell", () => {
+  const prefix = Str.repeat(80)("v")
+  const text = prefix + "x"
+  const excerpt = CellExcerpt.make({ prefix, length: 81 })
+  const vendor = c.PreferredLabel.make({ name: text })
+  const categoryEvidence = c.CategoryNoPeers.make({ ...category, written: text })
+  const trimmed = c.TrimSpaces.make({ cell: text, rows: 1 })
+  const legacy = c.Legacy.make({ text })
+  expect(recordedEvidence(vendor)).toStrictEqual({ ...vendor, name: excerpt })
+  expect(recordedEvidence(categoryEvidence)).toStrictEqual({ ...categoryEvidence, written: excerpt })
+  expect(recordedEvidence(trimmed)).toStrictEqual({ ...trimmed, cell: excerpt })
+  expect(recordedEvidence(legacy)).toStrictEqual(legacy)
+  expect(vendor.name).toBe(text)
+})
+
 const preferred = c.PreferredChoice.make({ count: 2, names: ["Acme", "Bolt"] })
 const peers = c.CategoryPeers.make({ ...category, agree: 1, peers: 2, first: "brass", to: "components" })
 const heading = c.ColumnExamples.make({ ...column, examples: ["Bolt", "Nut"] })
 const spaces = c.TrimSpaces.make({ cell: "  Bolt  ", rows: 1 })
 const stock = c.ThousandsCount.make({ cell: "1,023", rows: 2, clippedDigits: "1023", field: "quantityOnHand" })
-const decodeEvidence = S.decodeUnknownOption(ProposalEvidence)
 
 it.each([
   { ...preferred, names: [] },
@@ -131,5 +146,5 @@ it.each([
   { ...c.ColumnEvidence.make(column), filled: 5 },
   { ...stock, field: "name" }
 ])("refuses inconsistent evidence %j", (evidence) => {
-  assertNone(decodeEvidence(evidence))
+  assertNone(ProposalEvidence.decodeUnknownOption(evidence))
 })

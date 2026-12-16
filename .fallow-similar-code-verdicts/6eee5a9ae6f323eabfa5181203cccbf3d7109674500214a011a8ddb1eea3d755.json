@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6eee5a9ae6f323eabfa5181203cccbf3d7109674500214a011a8ddb1eea3d755",
+  "review_key": "similar-code:review:v1:136a09553eccbf0b672185f49a2bae34515d120eea87bb3886bc730baf05e01b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode unwrapped peels satisfies, as and parentheses on untyped law nodes, while TemporalIdioms unwrapped peels typed oxc Expressions and also non-null and angle-bracket assertions; different node types and wrapper sets."
+}

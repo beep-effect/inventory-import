@@ -1,8 +1,10 @@
 /**
- * What the `PreToolUse` hook on Bash refuses (DECISIONS, 2026-11-29, answer 8): a command that runs `gh pr create`,
+ * What the `PreToolUse` hook on Bash refuses: a command that runs `gh pr create`,
  * or `gh pr edit` with a body (`--body`, `--body-file`, `-b`, `-F`), since either writes a body without the
  * provenance footer; and `gh pr merge`, which merges past the merge gate (`pr merge`), all but `--disable-auto`. The
  * refusal names the line to write instead.
+ *
+ * **Details**
  *
  * The command is split into simple commands the way a shell would at `;`, `&&`, `||`, `|`, `&`, a line break and
  * parentheses (so `$(gh pr create …)` is read too), and each into words with its quotes taken off. A simple command
@@ -39,7 +41,7 @@ const append: {
   (character: string): (word: O.Option<string>) => O.Option<string>
   (word: O.Option<string>, character: string): O.Option<string>
 } = dual(2, (word: O.Option<string>, character: string): O.Option<string> =>
-  O.some(`${O.match(word, { onNone: () => "", onSome: (text) => text })}${character}`)
+  O.some(`${O.getOrElse(word, () => "")}${character}`)
 )
 
 const endWord = (state: Lexing): Lexing =>
@@ -57,29 +59,48 @@ const endCommand = (state: Lexing): Lexing => {
 
 const separators = ";&|\n()"
 
-/** One character more of the command. */
-const step: {
-  (character: string): (state: Lexing) => Lexing
-  (state: Lexing, character: string): Lexing
-} = dual(2, (state: Lexing, character: string): Lexing => {
-  if (state.escaped) return { ...state, word: append(state.word, character), escaped: false }
-  if (O.isSome(state.quote)) {
-    if (character === state.quote.value) return { ...state, quote: O.none() }
-    if (character === "\\" && state.quote.value === '"') return { ...state, escaped: true }
-    return { ...state, word: append(state.word, character) }
-  }
+/** A character read: the state and the character. */
+interface Read {
+  readonly state: Lexing
+  readonly character: string
+}
+
+/** The character taken into the word as it is. */
+const taken = ({ character, state }: Read): Lexing => ({ ...state, word: append(state.word, character) })
+
+/** One character inside quotes: the closing quote ends them, a backslash in double quotes escapes. */
+const stepQuoted = ({ character, quote, state }: Read & { readonly quote: "'" | '"' }): Lexing => {
+  if (character === quote) return { ...state, quote: O.none() }
+  if (character === "\\" && quote === '"') return { ...state, escaped: true }
+  return taken({ state, character })
+}
+
+/** One character outside quotes: an escape, an opening quote, a separator, a blank or a word's character. */
+const stepBare = ({ character, state }: Read): Lexing => {
   if (character === "\\") return { ...state, escaped: true }
   if (character === "'" || character === '"')
     return { ...state, quote: O.some(character), word: append(state.word, "") }
   if (Str.includes(character)(separators)) return endCommand(state)
   if (character === " " || character === "\t") return endWord(state)
-  return { ...state, word: append(state.word, character) }
+  return taken({ state, character })
+}
+
+/** One character more of the command. */
+const step: {
+  (character: string): (state: Lexing) => Lexing
+  (state: Lexing, character: string): Lexing
+} = dual(2, (state: Lexing, character: string): Lexing => {
+  if (state.escaped) return { ...taken({ state, character }), escaped: false }
+  return O.match(state.quote, {
+    onNone: () => stepBare({ state, character }),
+    onSome: (quote) => stepQuoted({ state, character, quote })
+  })
 })
 
 /**
  * A shell command as its simple commands, each as its words with the quotes taken off.
  *
- * @category parsing
+ * @category converting
  */
 export const simpleCommands = (command: string): ReadonlyArray<Words> =>
   endCommand(A.reduce(A.fromIterable(command), started, step)).commands
@@ -89,7 +110,7 @@ const wrappers = ["env", "command", "exec", "time", "nohup"]
 /**
  * The words from the program on: assignments and wrappers before it dropped.
  *
- * @category parsing
+ * @category getters
  */
 export const program = (words: Words): Words =>
   A.dropWhile(words, (word) => A.contains(wrappers, word) || O.isSome(Str.match(/^[A-Za-z_][A-Za-z0-9_]*=/)(word)))
@@ -122,17 +143,17 @@ const flagValue: {
 )
 
 /** Whether the words carry a body: `--body`, `--body-file`, `-b`, `-F`, in any of their forms. */
-const hasBody = (words: Words): boolean =>
-  A.some(
-    words,
-    (word) =>
-      word === "--body" ||
-      word === "--body-file" ||
-      Str.startsWith("--body=")(word) ||
-      Str.startsWith("--body-file=")(word) ||
-      (Str.startsWith("-b")(word) && !Str.startsWith("--")(word)) ||
-      (Str.startsWith("-F")(word) && !Str.startsWith("--")(word))
-  )
+const bodyFlags = ["--body", "--body-file"]
+
+/** Whether a word is a short flag starting `-b` or `-F`, its value joined or not. */
+const isShortBodyFlag = (word: string): boolean =>
+  (Str.startsWith("-b")(word) || Str.startsWith("-F")(word)) && !Str.startsWith("--")(word)
+
+/** Whether a word is a body flag, long or short, with or without its value joined. */
+const isBodyFlag = (word: string): boolean =>
+  A.some(bodyFlags, (flag) => word === flag || Str.startsWith(`${flag}=`)(word)) || isShortBodyFlag(word)
+
+const hasBody = (words: Words): boolean => A.some(words, isBodyFlag)
 
 /** A word for the shell, in single quotes when it needs them. */
 const quoted = (word: string): string =>
@@ -141,13 +162,24 @@ const quoted = (word: string): string =>
 const why =
   "Refused: a pull request's body is written with the repository's command, which ends it with the provenance footer naming the session that owns it (CLAUDE.md, \"Finished work becomes a pull request\")."
 
-/** The refusal of `gh pr create …`, with the line that does the same through `pr open`. */
-const createRefusal = (args: Words): string => {
-  const title = O.match(flagValue(args, "--title", "-t"), { onNone: () => "'<title>'", onSome: quoted })
-  const bodyFile = O.match(flagValue(args, "--body-file", "-F"), {
+/** The body file the command names, quoted for a shell: a placeholder when it names none or reads standard input. */
+const bodyFileOf = (args: Words): string =>
+  O.match(flagValue(args, "--body-file", "-F"), {
     onNone: () => "<file.md>",
     onSome: (file) => (file === "-" ? "<file.md>" : quoted(file))
   })
+
+/** The pull request number the command names: a placeholder when it names none. */
+const targetOf = (args: Words): string =>
+  O.getOrElse(
+    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
+    () => "<number>"
+  )
+
+/** The refusal of `gh pr create …`, with the line that does the same through `pr open`. */
+const createRefusal = (args: Words): string => {
+  const title = O.match(flagValue(args, "--title", "-t"), { onNone: () => "'<title>'", onSome: quoted })
+  const bodyFile = bodyFileOf(args)
   const base = O.match(flagValue(args, "--base", "-B"), {
     onNone: () => "",
     onSome: (name) => ` --base ${quoted(name)}`
@@ -161,14 +193,8 @@ const createRefusal = (args: Words): string => {
 
 /** The refusal of `gh pr edit … --body…`, with the line that does the same through `pr body`. */
 const editRefusal = (args: Words): string => {
-  const target = O.match(
-    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    { onNone: () => "<number>", onSome: (number) => number }
-  )
-  const bodyFile = O.match(flagValue(args, "--body-file", "-F"), {
-    onNone: () => "<file.md>",
-    onSome: (file) => (file === "-" ? "<file.md>" : quoted(file))
-  })
+  const target = targetOf(args)
+  const bodyFile = bodyFileOf(args)
   return `${why}\nWrite instead:\n  bun run beep pr body ${target} --body-file ${bodyFile}\nA title or a label is still changed with gh pr edit, without a body flag.`
 }
 
@@ -177,10 +203,7 @@ const editRefusal = (args: Words): string => {
  * through the gate instead.
  */
 const mergeRefusal = (args: Words): string => {
-  const target = O.match(
-    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    { onNone: () => "<number>", onSome: (number) => number }
-  )
+  const target = targetOf(args)
   const auto = A.contains(args, "--auto")
     ? "\n--auto is gone for gated merges: it merges later, on a main nobody checked. --wait waits for the run instead."
     : ""
@@ -188,44 +211,59 @@ const mergeRefusal = (args: Words): string => {
 }
 
 /** The words without `-R <repo>` or `--repo <repo>`, whose value would otherwise read as the subcommand. */
-const withoutRepo = (args: Words): Words =>
-  A.reduce(args, { kept: A.empty<string>(), skip: false }, (state, word) =>
-    state.skip
-      ? { kept: state.kept, skip: false }
-      : word === "-R" || word === "--repo"
-        ? { kept: state.kept, skip: true }
-        : { kept: A.append(state.kept, word), skip: false }
-  ).kept
+const withoutRepo = (args: Words): Words => {
+  const [, kept] = A.mapAccum(args, false, (skip, word): [boolean, O.Option<string>] =>
+    skip ? [false, O.none()] : word === "-R" || word === "--repo" ? [true, O.none()] : [false, O.some(word)]
+  )
+  return A.getSomes(kept)
+}
+
+const readyRefusal = (args: Words): string => {
+  const number = O.getOrElse(
+    A.findFirst(args, (word) => /^[0-9]+$/.test(word)),
+    () => "<number>"
+  )
+  return `A draft's prospective merge must pass before it is ready. Run bun run beep pr ready ${number}.`
+}
+
+/** Each `gh pr` verb the hook refuses: when its arguments make it one to refuse, and what it says instead. */
+const refusedVerbs: ReadonlyArray<{
+  readonly verb: string
+  readonly refuses: (args: Words) => boolean
+  readonly say: (args: Words) => string
+}> = [
+  { verb: "create", refuses: () => true, say: createRefusal },
+  { verb: "edit", refuses: hasBody, say: editRefusal },
+  { verb: "ready", refuses: (args) => !A.contains(args, "--undo"), say: readyRefusal },
+  { verb: "merge", refuses: (args) => !A.contains(args, "--disable-auto"), say: mergeRefusal }
+]
+
+const sameWords = A.makeEquivalence(Str.Equivalence)
 
 /** The refusal for one simple command, if it is one the hook refuses. */
 const refusalOf = (words: Words): O.Option<string> => {
   const run = program(words)
-  return O.flatMap(O.filter(A.head(run), isGh), () => {
-    const args = A.drop(run, 1)
-    const verb = A.take(
-      A.filter(withoutRepo(args), (word) => !Str.startsWith("-")(word)),
-      2
-    )
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "create"])) return O.some(createRefusal(args))
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "edit"]) && hasBody(args)) return O.some(editRefusal(args))
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "ready"]) && !A.contains(args, "--undo")) {
-      const number = O.getOrElse(
-        A.findFirst(args, (word) => /^[0-9]+$/.test(word)),
-        () => "<number>"
+  return A.head(run).pipe(
+    O.filter(isGh),
+    O.flatMap(() => {
+      const args = A.drop(run, 1)
+      const verb = A.take(
+        A.filter(withoutRepo(args), (word) => !Str.startsWith("-")(word)),
+        2
       )
-      return O.some(`A draft's prospective merge must pass before it is ready. Run bun run beep pr ready ${number}.`)
-    }
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "merge"]) && !A.contains(args, "--disable-auto"))
-      return O.some(mergeRefusal(args))
-    return O.none()
-  })
+      return A.findFirst(
+        refusedVerbs,
+        (refused) => sameWords(verb, ["pr", refused.verb]) && refused.refuses(args)
+      ).pipe(O.map((refused) => refused.say(args)))
+    })
+  )
 }
 
 /**
  * The refusal for a Bash command, if any of its simple commands runs `gh pr create`, `gh pr edit` with a body, or
  * `gh pr merge` other than `--disable-auto`.
  *
- * @category rules
+ * @category getters
  */
 export const refusalFor = (command: string): O.Option<string> =>
   A.head(A.filterMap(simpleCommands(command), Filter.fromPredicateOption(refusalOf)))

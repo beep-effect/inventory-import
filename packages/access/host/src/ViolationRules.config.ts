@@ -21,7 +21,7 @@ import { authRules } from "./internal/authChecks.ts"
 /**
  * Count each predicate independently so an operator can identify the rule a row breaks.
  *
- * @category rules
+ * @category constructors
  */
 export const accessViolationRules = () => {
   const dialect = new SQLiteDialect()

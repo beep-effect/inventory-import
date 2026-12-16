@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f97846f9be695aa8268ca1afeecdc192251406c28efebd3aebfae83558689bd6",
+  "review_key": "similar-code:review:v1:6cb2088264b15aa6770be22e5643016d55711493ab382a14b74899c0bc2c5b80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSearchBox takes only the search's text atom and its working flag; the kit's SearchBox takes a TanStack table. The new table's search box keeps its own narrow contract, and TableSearch stays for the screens still on the kit's table."
+}

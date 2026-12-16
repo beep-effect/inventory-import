@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:847ac2b357b559bf438e33275a4d4ff3d1d762d204032fa75eb932c0fdfeca79",
+  "review_key": "similar-code:review:v1:49a0a8b60f7f0234f7d3cca26d052d716f676fb64107797e8c3e09735795acee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decide routes any request to its judge by where it goes (an identity host, a sign-in host, off the target, a denied path, an endpoint). signInHostAtOnce is one judge's first step: it settles a sign-in host's request before its type is read. Both are early returns over a request; they decide different things."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e96a297b744f93d93d1f843e9b58e527380ca3031012845eb6cbe0ffdd21d2b2",
+  "review_key": "similar-code:review:v1:20aeb1bf31afcf54c6977e59ca4f16e1384af37d3dd56ed9b06d329699bdba75",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's date filter (data-table) (DataTableDateFilterContent) reads and writes a TanStack column's filter as timestamps; the scratchpad's date filter (DataTableDateFilter) takes year-month-day values and reports through onChange, with quick ranges. The scratchpad experiment stays apart from the kit until it graduates."
+}

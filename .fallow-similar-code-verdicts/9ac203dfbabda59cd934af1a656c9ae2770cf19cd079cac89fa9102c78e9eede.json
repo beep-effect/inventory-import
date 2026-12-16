@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ac203dfbabda59cd934af1a656c9ae2770cf19cd079cac89fa9102c78e9eede",
+  "review_key": "similar-code:review:v1:0ba3695c2f067d8f1c7255fc13658242e5a7e0b00d755e5bb337b5998e31f9fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SortableItem is the reorderable list item container with layout variants and item context; SortableItemHandle is the drag grip button inside it that binds pointer/keyboard drag events. Distinct primitive parts."
+}

@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -60,7 +61,9 @@ it.effect(
     )
     assertTrue(ImportState.guards.Open(staged))
     for (const accepted of ["unrecorded", "Unrecorded"]) {
-      const state = ImportState.Open.make({ ...staged, planHistory: ConfirmPlanHistory.make({ accepted, fenced: "" }) })
+      const state = ImportState.Open.make(
+        Struct.assign(staged, { planHistory: ConfirmPlanHistory.make({ accepted, fenced: "" }) })
+      )
       const result = yield* AuthorizeConfirmPlanExpiry.decide(
         state,
         AuthorizeConfirmPlanExpiry.Command.make({
@@ -76,9 +79,12 @@ it.effect(
 it.effect(
   "an unused plan is fenced before deletion and an accepted plan stays protected",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-    const model = yield* Layer.build(
-      Layer.merge(ExpiryModel.layer(Layer.empty).pipe(Layer.provide(InMemory.make().layer)), ConfirmPlanStoreMemory)
-    ).pipe(Effect.orDie)
+    const model = yield* ExpiryModel.layer(Layer.empty).pipe(
+      Layer.provide(InMemory.make().layer),
+      Layer.merge(ConfirmPlanStoreMemory),
+      Layer.build,
+      Effect.orDie
+    )
     const imports = Context.get(model, Import)
     const plans = Context.get(model, ConfirmPlanStore)
     yield* imports
@@ -212,9 +218,12 @@ it.effect("the same import refuses a confirm whose plan was fenced", () =>
 it.effect(
   "sweeping preserves an ambiguous candidate and deletes it only after the import can authorize expiry",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-    const model = yield* Layer.build(
-      Layer.merge(ExpiryModel.layer(Layer.empty).pipe(Layer.provide(InMemory.make().layer)), ConfirmPlanStoreMemory)
-    ).pipe(Effect.orDie)
+    const model = yield* ExpiryModel.layer(Layer.empty).pipe(
+      Layer.provide(InMemory.make().layer),
+      Layer.merge(ConfirmPlanStoreMemory),
+      Layer.build,
+      Effect.orDie
+    )
     const imports = Context.get(model, Import)
     const plans = Context.get(model, ConfirmPlanStore)
     const plan = StagedConfirmPlan.make({

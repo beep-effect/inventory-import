@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { flagsVocabulary } from "../internal/pascalReviewText.ts"
 
@@ -24,7 +26,10 @@ export const Flags = S.String.pipe(
   S.decodeTo(S.String.check(S.isMaxLength(600_000)), flagsVocabulary),
   $I.annotate("Flags", {
     description: "A row's decision as text: the flags the contract's RowDecision is stored as"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type Flags = typeof Flags.Type
 export declare namespace Flags {

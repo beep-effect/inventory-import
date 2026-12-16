@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc1261d409e502b663a7cd65e3986edd4a7979fad77b962968b83993826d5ffe",
+  "review_key": "similar-code:review:v1:b062a6a188cd530f01c27cce2560f3249d3d2f58c54f876738f76ef0d8f002bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "masked is fixture with the Known coverage, Clear residue and unauthorized action that a masked case always has. Wrapper and base."
+}

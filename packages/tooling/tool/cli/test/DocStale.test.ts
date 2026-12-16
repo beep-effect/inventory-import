@@ -4,12 +4,17 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { docsStale } from "../src/commands/Docs/DocStale.task.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const bin = new URL("../src/bin.main.ts", import.meta.url).pathname
@@ -53,6 +58,15 @@ const stale = Effect.fn("DocStaleTest.stale")(function* (
   expect(result.code, result.stderr).toBe(0)
   return Str.trim(result.stdout)
 })
+
+const readQueues = { asked: O.none<string>(), seed: false, write: false, reviewed: A.empty<string>() }
+const queueLines = (options: Parameters<typeof docsStale>[0]) =>
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((extractor) => docsStale(options).pipe(Effect.provideContext(extractor))),
+    Effect.map((lines) => A.map(lines, (line) => line.text)),
+    Effect.scoped
+  )
 
 const assertQueue = Effect.fn("DocStaleTest.assertQueue")(function* (input: {
   readonly expected: string
@@ -236,6 +250,79 @@ it.effect(
         ])
         expect(merged.code, merged.stderr).toBe(0)
         yield* assertQueue({ expected: `${first}:2  ${oneId}` })
+        const queue = yield* queueLines(readQueues)
+        expect(queue).toEqual([`${first}:2  ${oneId}`])
+      })
+    ),
+  60_000
+)
+
+it.effect(
+  "keeps simplified merge history accurate across unrelated and two-sided merges",
+  () =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const file = repo.join(repo.root, first)
+        const otherFile = repo.join(repo.root, second)
+        const runGit = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<void, RepoError> {
+          const result = yield* repo.run("git", args)
+          expect(result.code, result.stderr).toBe(0)
+        })
+        const mergeNoFf = (branchName: string) =>
+          runGit([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.test",
+            "-c",
+            "commit.gpgsign=false",
+            "merge",
+            "--no-ff",
+            "--no-edit",
+            branchName
+          ])
+
+        yield* onMain()
+        yield* stale(["--seed"])
+        yield* commitAll("Review ledger")
+
+        yield* runGit(["checkout", "-qb", "unrelated"])
+        yield* repo.write(otherFile, "/** Reads another value. */\nexport const other = 50\n")
+        yield* commitAll("Change another file cleanly")
+        yield* runGit(["checkout", "-q", "work"])
+        yield* mergeNoFf("unrelated")
+
+        yield* runGit(["checkout", "-qb", "side"])
+        const revised = Str.replace(
+          "return value + 1",
+          "return value + 2"
+        )(Str.replace("Reads one.", "Reads two.")(original))
+        yield* repo.write(file, revised)
+        yield* commitAll("Revise export one and its block")
+        yield* repo.write(file, Str.replace("return value + 2", "return value + 3")(revised))
+        yield* commitAll("Edit export one body only")
+
+        yield* runGit(["checkout", "-q", "work"])
+        yield* repo.write(
+          file,
+          Str.replace(
+            "two = 2",
+            "two = 20"
+          )(Str.replace("Reads grouped values.", "Reads paired grouped values.")(original))
+        )
+        yield* commitAll("Revise export two and its block on mainline")
+        yield* mergeNoFf("side")
+
+        const expected = [`${first}:2  ${oneId}`, `${second}:2  ${secondId}`]
+        const beforeReview = yield* queueLines(readQueues)
+        expect(beforeReview).toEqual(expected)
+
+        yield* stale(["--package", "@fixture/first", "--write", "--reviewed", oneId])
+        yield* stale(["--package", "@fixture/second", "--write", "--reviewed", secondId])
+        const afterReview = yield* queueLines(readQueues)
+        expect(afterReview).toEqual([emptyQueue])
       })
     ),
   60_000
@@ -310,8 +397,12 @@ it.effect(
         yield* repo.write(repo.join(repo.root, dest), body)
         const expected = `${dest}:2  RootDeclaration:Value:@fixture/first/renamed.one`
         yield* assertQueue({ expected })
+        const beforeCommit = yield* queueLines(readQueues)
+        expect(beforeCommit).toEqual([expected])
         yield* commitAll("Rename and change body")
         yield* assertQueue({ expected })
+        const afterCommit = yield* queueLines(readQueues)
+        expect(afterCommit).toEqual([expected])
         yield* stale([
           "--package",
           "@fixture/first",
@@ -325,7 +416,85 @@ it.effect(
         yield* assertQueue({ expected: emptyQueue })
         yield* commitAll("Rename a reviewed export without changes")
         yield* assertQueue({ expected: emptyQueue })
+        const reviewedQueue = yield* queueLines(readQueues)
+        expect(reviewedQueue).toEqual([emptyQueue])
       })
     ),
   60_000
 )
+
+describe("the documentation queue task", () => {
+  it.effect(
+    "reports every missing ledger and updates only the selected package's review",
+    () =>
+      inTree(
+        fixture,
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const selected = { ...readQueues, asked: O.some("@fixture/first") }
+          const unseeded = yield* queueLines(readQueues)
+          expect(unseeded).toEqual([
+            `docs stale  missing ${firstLedger}. Run with --seed to initialize it.`,
+            `docs stale  missing ${secondLedger}. Run with --seed to initialize it.`
+          ])
+          const seeded = yield* queueLines({ ...selected, seed: true })
+          expect(seeded).toEqual([`docs stale  wrote ${firstLedger}`])
+          yield* repo.write(repo.join(repo.root, first), Str.replace("return value + 1", "return value + 2")(original))
+          const byFolder = yield* queueLines({ ...readQueues, asked: O.some("packages/first") })
+          expect(byFolder).toEqual([`${first}:2  ${oneId}`])
+          const written = yield* queueLines({
+            ...selected,
+            asked: O.some(repo.join(repo.root, "packages/first")),
+            write: true,
+            reviewed: [oneId]
+          })
+          expect(written).toEqual([`docs stale  wrote ${firstLedger}`])
+          const afterWrite = yield* queueLines(selected)
+          expect(afterWrite).toEqual([emptyQueue])
+          const secondSeeded = yield* repo.exists(repo.join(repo.root, secondLedger))
+          expect(secondSeeded).toBe(false)
+        })
+      ),
+    60_000
+  )
+
+  it.effect.each([
+    { scope: "an unscoped write", options: { ...readQueues, write: true } },
+    {
+      scope: "a seed combined with a write",
+      options: { ...readQueues, asked: O.some("@fixture/first"), seed: true, write: true }
+    },
+    { scope: "a read carrying acknowledgments", options: { ...readQueues, reviewed: [oneId] } }
+  ])("refuses $scope", ({ options }) =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const failure = yield* Effect.flip(queueLines(options))
+        expect(failure).toMatchObject({
+          path: "docs stale",
+          message: "--write needs --package and cannot be combined with --seed. --reviewed needs --write."
+        })
+      })
+    )
+  )
+
+  it.effect.each(["@fixture/missing", "@fixture/first"])("requires exactly one match for %s", (name) =>
+    inTree(
+      { ...fixture, "packages/second/package.json": json({ name: "@fixture/first" }) },
+      Effect.gen(function* () {
+        yield* onMain()
+        const failure = yield* Effect.flip(queueLines({ ...readQueues, asked: O.some(name), seed: true }))
+        expect(failure).toMatchObject({
+          path: name,
+          message: "give the folder or name of one package under apps/ or packages/"
+        })
+        const repo = yield* Repo
+        const firstSeeded = yield* repo.exists(repo.join(repo.root, firstLedger))
+        const secondSeeded = yield* repo.exists(repo.join(repo.root, secondLedger))
+        expect(firstSeeded).toBe(false)
+        expect(secondSeeded).toBe(false)
+      })
+    )
+  )
+})

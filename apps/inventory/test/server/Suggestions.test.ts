@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -24,19 +25,19 @@ import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowR
 import { englishSuggestionAnswer, englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { SuggestionBy, suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { SuggestSource } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import { digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import { ProposedSuggestion, digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
@@ -48,17 +49,17 @@ import { stage } from "./support/files.ts"
 
 const sourceOf: {
   (
-    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+    flags: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>
   ): (suggestions: ReadonlyArray<Suggestion>) => Effect.Effect<SuggestSource>
   (
     suggestions: ReadonlyArray<Suggestion>,
-    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+    flags: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>
   ): Effect.Effect<SuggestSource>
 } = dual(
   2,
   (
     suggestions: ReadonlyArray<Suggestion>,
-    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+    flags: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>
   ): Effect.Effect<SuggestSource> =>
     Effect.map(stage(new File([messy], "items_messy.csv")), (table): SuggestSource => ({
       table,
@@ -67,7 +68,7 @@ const sourceOf: {
         ...noHistory,
         table,
         choices: [],
-        decisions: R.map(flags, decisionFromFlags),
+        decisions: R.map(flags, RowDecision.fromFlags),
         storedItems: [],
         suggestions
       }),
@@ -117,7 +118,9 @@ describe("the guard", () => {
         })
       })
       expect(
-        A.map(checked.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]))
+        A.map(checked.suggestions, (s) =>
+          ProposedSuggestion.guards.Column(s) ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]
+        )
       ).toEqual([
         [83, "Name", "Copper Plate 1/4in", "Model"],
         [116, "Category", "Packaging", "Model"]
@@ -185,10 +188,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.
         const proposed = yield* propose({
           source,
           fileName: "items_messy.csv",
-          take: Effect.as(
-            Ref.update(taken, (n) => n + 1),
-            AllowanceAnswer.cases.Taken.make({})
-          )
+          take: taken.pipe(Ref.update(Num.increment), Effect.as(AllowanceAnswer.cases.Taken.make({})))
         })
         expect(SuggestionAnswer.guards.Rules(proposed.answeredBy)).toBe(true)
         const calls = yield* Ref.get(taken)
@@ -204,7 +204,9 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.
           SuggestionLine.cases.CategoriesLeft.make({ count: 2 })
         ])
         expect(
-          A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
+          A.map(proposed.suggestions, (s) =>
+            ProposedSuggestion.guards.Column(s) ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]
+          )
         ).toEqual([
           [7, "Nylon Coil", "Rule", "Low"],
           [83, "Copper Plate 1/4in", "Rule", "Low"]
@@ -235,14 +237,13 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       const proposed = yield* propose({
         source,
         fileName: "items_messy.csv",
-        take: Effect.as(
-          Ref.update(taken, (n) => n + 1),
-          AllowanceAnswer.cases.Taken.make({})
-        )
+        take: taken.pipe(Ref.update(Num.increment), Effect.as(AllowanceAnswer.cases.Taken.make({})))
       })
       expect([SuggestionAnswer.guards.Model(proposed.answeredBy), yield* Ref.get(taken)]).toEqual([true, 1])
       expect(
-        A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
+        A.map(proposed.suggestions, (s) =>
+          ProposedSuggestion.guards.Column(s) ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]
+        )
       ).toEqual([
         [7, "Nylon Coil", "Model", "Medium"],
         [40, "FinishedGoods", "Model", "Low"]
@@ -265,7 +266,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       expect(englishSuggestionAnswer(usedUp.answeredBy)).toBe(
         "Answered by the fixed rules, not a model: The day's 40 AI calls are used, so the rules answered."
       )
-      expect(A.every(usedUp.suggestions, (s) => s.by.kind === "Rule")).toBe(true)
+      expect(A.every(usedUp.suggestions, (s) => SuggestionBy.guards.Rule(s.by))).toBe(true)
       // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
       const unreached = yield* propose({
         source,
@@ -278,7 +279,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       expect(englishSuggestionAnswer(unreached.answeredBy)).toBe(
         "Answered by the fixed rules, not a model: The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
       )
-      expect(A.every(unreached.suggestions, (s) => s.by.kind === "Rule")).toBe(true)
+      expect(A.every(unreached.suggestions, (s) => SuggestionBy.guards.Rule(s.by))).toBe(true)
     })
   )
 })

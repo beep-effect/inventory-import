@@ -1,6 +1,6 @@
 /**
- * Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` (docs/standards/imports.md, IM-1; decision "import
- * organization, round six"): after an agent edits a file, the file's own checkout's oxfmt formats that one file, so
+ * Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` (the Imports standard, IM-1): after an agent
+ * edits a file, the file's own checkout's oxfmt formats that one file, so
  * its imports are in their layers and the rest of it is as `bun run format` leaves it, and the agent's next read is
  * the file `format:check` wants. The one thing not to break: it never refuses and never fails. Formatting is a repair,
  * so a payload it cannot read, a file oxfmt does not format, a checkout without oxfmt or an oxfmt that fails all end
@@ -16,15 +16,21 @@ import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { checkoutOf } from "./Scripts.check.ts"
 
 /**
+ * A PostToolUse payload for an edit: its file
+ *
+ * **Details**
+ *
  * What the hook reads of Claude Code's payload: the file an edit wrote.
  *
- * @category schemas
+ * @category models
  */
 export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -32,32 +38,40 @@ export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand:
       file_path: S.String.pipe(S.annotateKey({ description: "The file the edit wrote, absolute" }))
     }).pipe(S.annotateKey({ description: "The arguments of the Edit, Write or MultiEdit call" }))
   }).pipe($I.annotate("FormatHookInput", { description: "A PostToolUse payload for an edit: its file" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(FormatHookInput).pipe(
+    withStatics((codec) => ({
+      decodeUnknownOption: S.decodeUnknownOption(codec)
+    }))
+  )
+}
 
-/**
- * `FormatHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace FormatHookInput {
+  /**
+   * The encoded form accepted by the `FormatHookInput` schema, with `tool_input`, `file_path`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool_input: { readonly file_path: string }
   }
 }
 
-const decodeHookInput = S.decodeUnknownOption(S.fromJsonString(FormatHookInput))
-
-/** The files oxfmt formats: code, JSON and CSS. A Markdown file is left as it is written. */
-const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
+/**
+ * The files oxfmt formats: code, JSON and CSS. A Markdown file is left as it is written.
+ *
+ * @category constants
+ */
+export const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
 
 /**
  * Formats the file one payload names, in its own checkout, with that checkout's oxfmt; says whether it ran.
  *
- * @category use-cases
+ * @category programs
  */
 export const formatHook = Effect.fn("FormatHook.formatHook")(
   function* (stdin: string): Effect.fn.Return<boolean, RepoError, Repo> {
-    const payload = decodeHookInput(stdin)
+    const payload = FormatHookInput.FromJson.decodeUnknownOption(stdin)
     if (O.isNone(payload)) return false
     const repo = yield* Repo
     const file = repo.resolve(payload.value.tool_input.file_path)
@@ -76,7 +90,7 @@ export const formatHook = Effect.fn("FormatHook.formatHook")(
  * The hook's program: read the payload from standard input and format its file. It prints nothing and always ends
  * with exit 0.
  *
- * @category use-cases
+ * @category programs
  */
 export const formatHookMain = Effect.fn("FormatHook.formatHookMain")(function* (): Effect.fn.Return<
   void,

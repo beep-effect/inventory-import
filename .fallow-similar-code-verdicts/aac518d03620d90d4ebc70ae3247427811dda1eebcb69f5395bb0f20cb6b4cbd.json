@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aac518d03620d90d4ebc70ae3247427811dda1eebcb69f5395bb0f20cb6b4cbd",
+  "review_key": "similar-code:review:v1:432873851afcf1108736e73d834b8b21a64533c974e33f8e8ac2a4edc6147753",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageFooter (message.tsx) renders `message-footer` as <div> with \"flex max-w-full min-w-0 items-center\"; AlertDialogFooter (alert-dialog.tsx) renders `alert-dialog-footer` as <div> with \"flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

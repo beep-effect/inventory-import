@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f110f77a3d4810cc8f7a6ca06a18e12ef1c3568bb714765b6cf50ab1a7076884",
+  "review_key": "similar-code:review:v1:9011c698ab835b323f2b6bde197067efccee38870a9cae7e627d71f9c16e535a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemCell ItemCellHeaderEnd right-aligns the column header; ItemCellHeader draws it unaligned."
+}

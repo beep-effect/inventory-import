@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:304bed9abdcb0db20741fe38eeff2bdd6693734892f38b31776e1c0a5c31bd49",
+  "review_key": "similar-code:review:v1:add2db7e0a42b8262f4f8c1b52334451842e7bbf3becce22975b0fb11518c054",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c10 checks scheme concepts; c8 checks property domains and ranges. Different rules."
+}

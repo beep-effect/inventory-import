@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ba7118574694d75a72817ad11c922fb852c26cf040aeadf2e74b288751c2309",
+  "review_key": "similar-code:review:v1:af713bcefa8fb5bccadb9d01a33ef29efb2de019180412988a56fd2fef06bec4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIcon and MenuItemIndicator are two parts of menu.tsx: MenuItemIcon renders <MenuItemIconPart> with \"flex shrink-0 items-center justify-center\"; MenuItemIndicator renders <MenuItemIndicatorPart> with \"flex items-center justify-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

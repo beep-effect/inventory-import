@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d9937a384c073c9fed43403f598b080fc92334b8f2ecfe93f709c547f19377a2",
+  "review_key": "similar-code:review:v1:d40f16812632e7fd17899b844619f3d8d92de299afc9b90196decaaa4a628f41",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "loopLawsCode literalUnionAliases reports type aliases that are unions of string literals, while shapesCode mutableProperties reports properties and mapped types missing readonly; only the program walk is shared."
+}

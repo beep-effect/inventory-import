@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5959cdaba1f4e1673449219d6ade662e4f2f87841d57627af69a7ec70dd69b6",
+  "review_key": "similar-code:review:v1:a91e67506e1d32795d52c682611239a54118338671d32c0da534b80fcde1d0f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "organizationLinks actorKeys declares the primary key and actor foreign key of an actor's row; draftLinks declares the import draft foreign key. Different constraints."
+}

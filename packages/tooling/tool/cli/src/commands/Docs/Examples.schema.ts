@@ -18,8 +18,13 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { unlistedCase } from "../Laws/internal/listed.ts"
 
 /**
+ * How a fence runs: Run (type-checked and run), Check (type-checked only) or Broken (neither)
+ *
+ * **Details**
+ *
  * How a fence runs: `Run` is type-checked and run, `Check` (```` ```ts check ````) type-checked only, `Broken`
  * (```` ```ts broken ````) neither, since it fails today.
  *
@@ -31,23 +36,22 @@ export const FenceMode = LiteralKit(["Run", "Check", "Broken"]).pipe(
   })
 )
 
-/**
- * The decoded value of `FenceMode`.
- *
- * @category models
- */
 export type FenceMode = typeof FenceMode.Type
 
-/**
- * The encoded value of `FenceMode`, written out.
- *
- * @category models
- */
 export declare namespace FenceMode {
+  /**
+   * `FenceMode` encodes as `"Run"`, `"Check"`, or `"Broken"`.
+   *
+   * @category models
+   */
   export type Encoded = "Run" | "Check" | "Broken"
 }
 
 /**
+ * One ts fence of a doc block: its line, its title, how it runs and its code
+ *
+ * **Details**
+ *
  * One `ts` fence of a doc block: where it is, the example's title when it has one, how it runs, and its code.
  *
  * @category models
@@ -67,12 +71,12 @@ export class DocFence extends S.Opaque<DocFence, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * The encoded value of `DocFence`, written out.
- *
- * @category models
- */
 export declare namespace DocFence {
+  /**
+   * The encoded form accepted by the `DocFence` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly title: O.Option<string>
@@ -82,6 +86,10 @@ export declare namespace DocFence {
 }
 
 /**
+ * A fence's code as a module, with the place of each // => line its test requires to have run
+ *
+ * **Details**
+ *
  * A fence's code made a module of its own: its text, and the place of each `// =>` line it holds, as
  * `<file>:<line>` from the root, which the fence's test requires to have run.
  *
@@ -102,12 +110,12 @@ export class FenceModule extends S.Opaque<FenceModule, { readonly brand: unique 
   )
 ) {}
 
-/**
- * The encoded value of `FenceModule`, written out.
- *
- * @category models
- */
 export declare namespace FenceModule {
+  /**
+   * The encoded form accepted by the `FenceModule` schema, with `text`, `assertions`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly assertions: ReadonlyArray<string>
@@ -115,6 +123,10 @@ export declare namespace FenceModule {
 }
 
 /**
+ * What one run of docs examples is asked
+ *
+ * **Details**
+ *
  * What one run of `docs examples` is asked: whether to write, and the one package to look at, or every package.
  *
  * @category models
@@ -132,12 +144,12 @@ export class ExamplesRun extends S.Opaque<ExamplesRun, { readonly brand: unique 
   }).pipe($I.annotate("ExamplesRun", { description: "What one run of docs examples is asked" }))
 ) {}
 
-/**
- * The encoded value of `ExamplesRun`, written out.
- *
- * @category models
- */
 export declare namespace ExamplesRun {
+  /**
+   * The encoded form accepted by the `ExamplesRun` schema, with `write`, `only`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly write: boolean
     readonly only: O.Option<string>
@@ -145,6 +157,10 @@ export declare namespace ExamplesRun {
 }
 
 /**
+ * Whether each package's generated examples are current
+ *
+ * **Details**
+ *
  * What `docs examples` finds: every package's generated examples are current, one was written, one is missing,
  * stale or not needed, a fence cannot be made a test as written, a package holds fences its own type-check or tests
  * would not reach, git could not list the files, or the folder asked for holds no package.
@@ -174,27 +190,20 @@ export const ExamplesFinding = S.TaggedUnion({
       S.annotateKey({ description: "What the package lacks: a tsconfig that includes test, or a test script" })
     )
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }
 }).pipe($I.annotate("ExamplesFinding", { description: "Whether each package's generated examples are current" }))
 
-/**
- * The decoded value of `ExamplesFinding`.
- *
- * @category models
- */
 export type ExamplesFinding = typeof ExamplesFinding.Type
 
-/**
- * The encoded value of `ExamplesFinding`, written out.
- *
- * @category models
- */
 export declare namespace ExamplesFinding {
+  /**
+   * The encoded form accepted by the `ExamplesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Clean"

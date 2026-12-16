@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dee3fc9eaaf1513383fe505a28a0a01678cc800b8cdddce480819272dcac0eae",
+  "review_key": "similar-code:review:v1:616bcfa46568c2448fb1c86674f16444856e218eefad0faa7a070c156b8e511e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnTheGroupToo and TheImportIsStagedInItsUploadsOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

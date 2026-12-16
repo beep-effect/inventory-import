@@ -11,12 +11,16 @@ import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { ceilings, ceilingsSentence } from "./Ceilings.check.ts"
-import { strict, strictSentence } from "./Strict.check.ts"
+import { CeilingsFinding, ceilings } from "./Ceilings.check.ts"
+import { StrictFinding, strict } from "./Strict.check.ts"
 
-/** `quality ceilings`: the packages' recorded ceilings add up to at most the cap. */
+/**
+ * `quality ceilings`: the packages' recorded ceilings add up to at most the cap.
+ *
+ * @category programs
+ */
 export const ceilingsCommand = Command.make("ceilings", {}, () =>
-  Effect.flatMap(ceilings(), emit(ceilingsSentence))
+  Effect.flatMap(ceilings(), emit(CeilingsFinding.ceilingsSentence))
 ).pipe(
   Command.withDescription("The stage C ceilings of the packages with screens add up to at most the cap"),
   example({ does: "Checks that the screen packages' stage C ceilings add up to at most the cap" })
@@ -31,9 +35,13 @@ const all = Flag.Boolean("all").pipe(
   Flag.withDefault(false)
 )
 
-/** `quality strict <ceiling file>`: the package in the current folder still has exactly its recorded findings. */
+/**
+ * `quality strict <ceiling file> [--all]`: the package in the current folder has the root's plugin options and exactly the style findings its ceiling records. `--all` lists every finding instead of three of each rule.
+ *
+ * @category programs
+ */
 export const strictCommand = Command.make("strict", { ceilingFile, all }, (flags) =>
-  Effect.flatMap(strict(flags.ceilingFile, flags.all), emit(strictSentence))
+  flags.ceilingFile.pipe(strict(flags.all), Effect.flatMap(emit(StrictFinding.strictSentence)))
 ).pipe(
   Command.withDescription(
     "The package in this folder has the root's plugin options, and exactly the style findings its ceiling records"
@@ -44,7 +52,11 @@ export const strictCommand = Command.make("strict", { ceilingFile, all }, (flags
   ])
 )
 
-/** The `quality` group. */
+/**
+ * The `quality` group.
+ *
+ * @category programs
+ */
 export const qualityCommand = Command.make("quality").pipe(
   Command.withDescription("What a package's strictness is measured against"),
   example({ words: "--help", does: "Lists the quality commands" }),

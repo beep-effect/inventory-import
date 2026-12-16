@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38d65d9825c116076488296f2fae9e57fd37b09a632c2fc06cdd9cc02795425c",
+  "review_key": "similar-code:review:v1:dbc88ed721eae4875506f7c5afebd62582d3e2506901fffd8db8f50f1ab6fbbc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "JSONC's withUnsetMembers adds an unset key to every object of a value; Markdown's withoutPositions drops every position key. Both recurse through arrays and records, but they make opposite changes for different tests."
+}

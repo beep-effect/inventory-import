@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c831c63c5f1276f12473c5b97fac5cd5f3e38656c1e48fdbd52f7f06ff3b4a46",
+  "review_key": "similar-code:review:v1:6b3b5f35997d99855e66691b4b7da444f4a1b8755ddc912a659a80e7e35463bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.AnEditThatChangesNothingRecordsNothing requires an EditItem that names the record and aisle label a stored item already holds to record no event; Item.ASecondCreateChangesNothing requires CreateItem on a stored item to leave its organization, creator, fields and version. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

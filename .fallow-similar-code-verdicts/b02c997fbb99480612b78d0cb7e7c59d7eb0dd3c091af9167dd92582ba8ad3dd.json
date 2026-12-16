@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b02c997fbb99480612b78d0cb7e7c59d7eb0dd3c091af9167dd92582ba8ad3dd",
+  "review_key": "similar-code:review:v1:de694f8f7436051ab67062fecded44eb1591b954eba8a03fdec5da0700678820",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames and WithItsText are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

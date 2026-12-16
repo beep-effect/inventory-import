@@ -3,6 +3,9 @@ type: Decision
 title: "beep is the one door: it forwards to the app's and ontology's CLIs"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Forward/Forward.schema.ts
+  - packages/tooling/tool/cli/test/Forward.test.ts
 ---
 
 With [the root's scripts a short named list](2026-12-03-the-roots-scripts-are-a-short-named-list.md), the root names

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70565314ae1f4cf3bfa1d5c104269f4ceff0cd0d6d3ae8898f6a33764179f569",
+  "review_key": "similar-code:review:v1:d88f53571110f15461aa78dc1c978754ccc3d12defdedd170bc9d1beff0faaf7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "newJobs picks the red jobs to tell (not yet recorded for their pull request, within the hour, not a hold), oldest first; recordAfter builds the record after a pass (old lines past 48 hours dropped, a line for each job of a pull request whose every send went through or that found no thread). Both filter by time and by a HashSet of the shared toldKey, which is already the one shared part; they answer different questions over different inputs."
+}

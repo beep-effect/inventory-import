@@ -17,27 +17,35 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
+import { DubTokenSetting } from "./DubLead.config.ts"
+import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
+import { orBlank } from "./internal/blankSetting.ts"
 import { $I } from "./internal/identity.ts"
 
 const emptyUrl = ""
+
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
   S.decodeTo(
     S.Option(PublicUrl),
     SchemaTransformation.transform({
-      decode: (url) => (P.isString(url) ? O.none() : O.some(url)),
-      encode: (url): "" | URL => O.match(url, { onNone: () => emptyUrl, onSome: (value) => value })
+      decode: (url): O.Option<URL> => (P.isString(url) ? O.none() : O.some(url)),
+      encode: orBlank<"" | URL>(emptyUrl)
     })
   ),
   $I.annotate("OptionalPublicUrl", { description: "The public sign-in origin, or none for an empty setting" })
 )
 
 /**
+ * A deployed stage's own password for its test accounts
+ *
+ * **Details**
+ *
  * A deployed stage's own password for its test accounts: any text but the password written in the repository. That
  * one opens the test accounts on every developer's machine, so a stage given it would open them to anyone who has read
  * the README. Blank stays allowed here: blank is no password at all.
  *
- * @category settings
+ * @category models
  */
 export const StagePassword = S.String.check(
   S.makeFilter((password: string) => password !== testAccountPassword, {
@@ -46,10 +54,13 @@ export const StagePassword = S.String.check(
     expected: "a password other than the one written in the repository"
   })
 ).pipe($I.annotate("StagePassword", { description: "A deployed stage's own password for its test accounts" }))
-/** The decoded value of `StagePassword`. */
 export type StagePassword = typeof StagePassword.Type
-/** The encoded value of `StagePassword`, written out: the password as the setting holds it. */
 export declare namespace StagePassword {
+  /**
+   * The text supplied by the stage sign-in setting before it is redacted in code.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -68,14 +79,14 @@ const optionalSecret = ({
   readonly value: typeof S.String
   readonly nonBlank: typeof S.String
 }) => {
-  const redactedNonBlank = S.Redacted(nonBlank)
+  const redactedNonBlank = S.Redacted(nonBlank).pipe(withStatics((schema) => ({ is: S.is(schema) })))
   return value.pipe(
     S.Redacted,
     S.decodeTo(
       S.Option(redactedNonBlank),
       SchemaTransformation.transform({
-        decode: O.liftPredicate(S.is(redactedNonBlank)),
-        encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
+        decode: O.liftPredicate(redactedNonBlank.is),
+        encode: orBlank(Redacted.make(""))
       })
     )
   )
@@ -85,18 +96,35 @@ const SigningSecret = optionalSecret({ value: S.String, nonBlank: NonBlankSecret
   $I.annotate("SigningSecret", { description: "The cookie signing secret, or none for a blank setting" })
 )
 
+const OptionalClientId = S.String.pipe(
+  S.decodeTo(
+    S.Option(NonBlankSecret),
+    SchemaTransformation.transform({
+      decode: O.liftPredicate(S.is(NonBlankSecret)),
+      encode: orBlank("")
+    })
+  ),
+  $I.annotate("OptionalClientId", { description: "A provider client id, or none for a blank setting" })
+)
+
 const OptionalStagePassword = optionalSecret({
   value: StagePassword,
   nonBlank: StagePassword.check(nonBlankCheck)
 }).pipe($I.annotate("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
 
-/** Codecs for the optional origin and redacted secrets read from the environment. */
-export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword }
+/**
+ * Codecs for the optional origin and redacted secrets read from the environment.
+ *
+ * @category constants
+ */
+export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword, OptionalClientId }
 
 /**
  * The sign-in settings. The shortest secret accepted, 32 characters, is `@beep/better-auth`'s rule. `production` is
  * the build's: a production build turns the breached-password check on and the test accounts off unless a variable
  * says otherwise.
+ *
+ * **Details**
  *
  * - `BETTER_AUTH_SECRET`: secret. Signs the session cookies; at least 32 characters (`openssl rand -base64 32`).
  *   Required in production. In development `bun run dev` writes one into `.dev.vars` when there is none.
@@ -114,8 +142,19 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   here. Unset on a developer's machine and in production.
  * - `SIGN_UP`: who may make an account. `open`, `closed`, or the emails that may, separated by commas. Default:
  *   closed in a production build, open in development. A value that is not `open` never opens it.
+ * - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the Google web client's id and secret. Both set, Google sign-in
+ *   and One Tap are on. Either missing, both stay off. The secret is redacted. The id is public.
+ * - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: the Entra application's id and secret. Both set, Microsoft
+ *   sign-in is on. Either missing, it stays off.
+ * - `STRIPE_SECRET_KEY`: secret. A Stripe test key (`sk_test_` or `rk_test_`), supplied from an `op://` reference.
+ *   Empty leaves billing off. A live key (`sk_live_` or `rk_live_`) refuses to start. Set it only together with
+ *   `STRIPE_WEBHOOK_SECRET`.
+ * - `STRIPE_WEBHOOK_SECRET`: secret. The `whsec_` value Stripe signs webhooks with, supplied from an `op://` reference.
+ *   Empty leaves billing off.
+ * - `DUB_API_KEY`: secret. A Dub token, supplied from an `op://` reference. Empty sends no lead. A lead is Dub's click
+ *   id and the new account's id, and only for an email sign-up the admission rule allows.
  *
- * @category settings
+ * @category constructors
  */
 export const authSettings = (build: { readonly production: boolean }) =>
   Config.all({
@@ -128,12 +167,22 @@ export const authSettings = (build: { readonly production: boolean }) =>
     ),
     signUp: Config.schema(SignUpSetting, "SIGN_UP").pipe(
       Config.withDefault(build.production ? SignUpInvited.make({ emails: [] }) : SignUpOpen.make({}))
-    )
+    ),
+    googleClientId: Config.schema(OptionalClientId, "GOOGLE_CLIENT_ID").pipe(Config.withDefault(O.none())),
+    googleClientSecret: Config.schema(SigningSecret, "GOOGLE_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
+    microsoftClientId: Config.schema(OptionalClientId, "MICROSOFT_CLIENT_ID").pipe(Config.withDefault(O.none())),
+    microsoftClientSecret: Config.schema(SigningSecret, "MICROSOFT_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
+    stripeSecretKey: Config.schema(StripeSecretSetting, "STRIPE_SECRET_KEY").pipe(Config.withDefault(O.none())),
+    stripeWebhookSecret: Config.schema(WebhookSecretSetting, "STRIPE_WEBHOOK_SECRET").pipe(
+      Config.withDefault(O.none())
+    ),
+    dubToken: Config.schema(DubTokenSetting, "DUB_API_KEY").pipe(Config.withDefault(O.none()))
   })
 
 /**
  * The decoded sign-in settings.
  *
- * @category settings
+ * @category models
  */
 export type AuthSettings = Config.Success<ReturnType<typeof authSettings>>
+import { withStatics } from "@beep/schema/SchemaUtils"

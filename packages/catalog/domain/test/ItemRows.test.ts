@@ -24,9 +24,11 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
@@ -49,12 +51,15 @@ import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/I
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { ChangedSince } from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -95,6 +100,9 @@ const replaced = ItemReplaced.Event.make({
 })
 const restored = ItemRestored.Event.make({ importId: second, fields: asFirst, version: "v1" })
 const removed = ItemRemoved.Event.make({ importId: first })
+// A person's edit of the bolt: a new record, kept in aisle A-12.
+const asEdited = '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.1"}'
+const edited = ItemEdited.Event.make({ fields: asEdited, aisle: "A-12", version: "e1", by: "ana" })
 
 /** The bolt's row as the first import's create wrote it. */
 const rowAsFirst = ItemRow.make({
@@ -177,8 +185,39 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const late = yield* handed([create], [input(replaced, 2)], [create])
       expect(HashMap.size(late.rows)).toBe(1)
       expect(HashMap.get(late.rows, bolt)).toEqual(
-        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, version: "v2" })))
       )
+    })
+  )
+
+  it.effect(
+    "a create that carries the date its item was stored on writes that date, not its commit's, and a rebuild writes it again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const stored = DateTime.makeUnsafe("2026-01-05T09:00:00Z")
+      const seeded = input(
+        ItemCreated.Event.make({
+          organizationId: "org_prairie",
+          createdBy: "ana",
+          importId: first,
+          confirm: "confirm-1",
+          row: 7,
+          part: 0,
+          fields: asFirst,
+          version: "v1",
+          createdOn: CreatedOn.cases.On.make({ at: stored })
+        }),
+        1
+      )
+      const committed = input(created, 1)
+      // What each create writes: the date it carries, and a create with no date its commit's.
+      expect(
+        A.map([writeOf(seeded), writeOf(committed)], (write) => (ItemRowWrite.guards.Created(write) ? write.at : null))
+      ).toEqual([stored, committed.envelope.at])
+      const once = yield* handed([seeded], [seeded])
+      expect(O.map(HashMap.get(once.standing, bolt), (standing) => standing.createdAt)).toEqual(O.some(stored))
+      // The rows written again from the same events, on a store that holds nothing: the same date.
+      const rebuilt = yield* handed([seeded])
+      expect(rebuilt.standing).toEqual(once.standing)
     })
   )
 
@@ -189,7 +228,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const state = yield* handed([input(created, 1), replace], [input(created, 1), replace])
       expect(state.copies).toEqual([copyOfFirst])
       expect(HashMap.get(state.rows, bolt)).toEqual(
-        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, version: "v2" })))
       )
     })
   )
@@ -200,7 +239,26 @@ describe("ItemRows, each event handed twice to its handler", () => {
       const restore = input(restored, 3)
       const state = yield* handed([input(created, 1), input(replaced, 2), restore], [restore])
       expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
-      expect(state.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+      expect(state.copies).toEqual([ReplacedCopy.make(Struct.assign(copyOfFirst, { restored: true }))])
+    })
+  )
+
+  it.effect(
+    "one ItemEdited handed twice writes the record, the aisle label and the version once, and keeps no copy",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const edit = input(edited, 2)
+      const state = yield* handed([input(created, 1), edit], [edit])
+      expect(HashMap.get(state.rows, bolt)).toEqual(
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asEdited, aisle: "A-12", version: "e1" })))
+      )
+      expect(state.copies).toEqual([])
+      expect(HashSet.size(state.marks)).toBe(2)
+      // Handed again after a later import replaced the item: the edit is already written, and the label stays.
+      const later = ItemReplaced.Event.make(Struct.assign(replaced, { was: asEdited, wasVersion: "e1" }))
+      const late = yield* handed([input(created, 1), edit], [input(later, 3)], [edit])
+      expect(HashMap.get(late.rows, bolt)).toEqual(
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, aisle: "A-12", version: "v2" })))
+      )
     })
   )
 
@@ -219,7 +277,9 @@ describe("ItemRows, each event handed twice to its handler", () => {
 
 // A second item of the same organization, and the bolt's SKU in another organization.
 const nut = itemKeyOf({ organizationId: "org_prairie", sku: "NUT-0007" })
-const nutCreated = ItemCreated.Event.make({ ...created, row: 8, fields: '{"sku":"NUT-0007"}', version: "n1" })
+const nutCreated = ItemCreated.Event.make(
+  Struct.assign(created, { row: 8, fields: '{"sku":"NUT-0007"}', version: "n1" })
+)
 const nutRemoved = ItemRemoved.Event.make({ importId: first })
 const lakesideBolt = itemKeyOf({ organizationId: "org_lakeside", sku: "BLT-0042" })
 
@@ -236,7 +296,7 @@ describe("ItemRows, one organization's batch of several items", () => {
       ])
       expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
       expect(HashMap.has(state.rows, nut)).toBe(false)
-      expect(state.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+      expect(state.copies).toEqual([ReplacedCopy.make(Struct.assign(copyOfFirst, { restored: true }))])
     })
   )
 
@@ -252,7 +312,7 @@ describe("ItemRows, one organization's batch of several items", () => {
       const overlapping = yield* handed(mixed, [inputOf(nutRemoved, nut, 2), input(restored, 3)], [...mixed])
       expect(HashMap.get(overlapping.rows, bolt)).toEqual(O.some(rowAsFirst))
       expect(HashMap.has(overlapping.rows, nut)).toBe(false)
-      expect(overlapping.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+      expect(overlapping.copies).toEqual([ReplacedCopy.make(Struct.assign(copyOfFirst, { restored: true }))])
     })
   )
 
@@ -270,27 +330,26 @@ describe("ItemRows, one organization's batch of several items", () => {
     "one batch of 70 items' creates is one write of the store, and stores 70 rows",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const writes = yield* Ref.make(0)
-      const counted = Layer.effect(
-        ItemRowStore,
-        Effect.map(Effect.service(ItemRowStore), (inner) =>
+      const counted = ItemRowStore.pipe(
+        Effect.service,
+        Effect.map((inner) =>
           ItemRowStore.of({
             ...inner,
             write: dual(
               2,
               (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void, StorageUnavailable> =>
-                Effect.andThen(
-                  Ref.update(writes, (n) => n + 1),
-                  inner.write(self, organizationId)
-                )
+                writes.pipe(Ref.update(Num.increment), Effect.andThen(inner.write(self, organizationId)))
             )
           })
-        )
-      ).pipe(Layer.provideMerge(itemRowsMemory))
+        ),
+        Layer.effect(ItemRowStore),
+        Layer.provideMerge(itemRowsMemory)
+      )
       const built = yield* Layer.build(ItemRowsLive.pipe(Layer.provideMerge(counted)))
       const runtime = yield* Layer.build(RuntimeContext.phantom)
       const batch = A.makeBy(70, (index) => {
         const item = itemKeyOf({ organizationId: "org_prairie", sku: `BBB-${index + 1}` })
-        return inputOf(ItemCreated.Event.make({ ...created, row: index + 1 }), item, 1)
+        return inputOf(ItemCreated.Event.make(Struct.assign(created, { row: index + 1 })), item, 1)
       })
       yield* Context.get(built, ItemRows).handle(batch).pipe(Effect.provideContext(runtime))
       const calls = yield* Ref.get(writes)
@@ -305,7 +364,11 @@ describe("ItemRows, one organization's batch of several items", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const built = yield* Layer.build(itemRowsMemory)
       const store = Context.get(built, ItemRowStore)
-      const stray = inputOf(ItemCreated.Event.make({ ...created, organizationId: "org_lakeside" }), lakesideBolt, 1)
+      const stray = inputOf(
+        ItemCreated.Event.make(Struct.assign(created, { organizationId: "org_lakeside" })),
+        lakesideBolt,
+        1
+      )
       const exit = yield* Effect.exit(store.write(A.map([inputOf(nutCreated, nut, 1), stray], writeOf), "org_prairie"))
       expect(Exit.hasDies(exit)).toBe(true)
       const state = yield* Ref.get(Context.get(built, ItemRowsMemory).ref)
@@ -321,11 +384,12 @@ describe("ItemRows, one organization's batch of several items", () => {
  * events, then answers what the twin holds.
  */
 const hosted = Effect.gen(function* () {
-  const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
+  const rows = yield* HeldItemsMemory.pipe(Layer.provideMerge(itemRowsMemory), Layer.build)
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),
@@ -369,7 +433,8 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
           importId: first,
           confirm: "confirm-1",
           row: 7,
-          part: 0
+          part: 0,
+          createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )
       expect(HashMap.get(afterCreate.rows, bolt)).toEqual(O.some(rowAsFirst))
@@ -385,7 +450,7 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
         })
       )
       expect(HashMap.get(afterReplace.rows, bolt)).toEqual(
-        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+        O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, version: "v2" })))
       )
       expect(afterReplace.copies).toEqual([copyOfFirst])
 

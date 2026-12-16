@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a091642d7ea276ad95cf892af9c861e06fe21fee42271371b2bf75ff9c587be",
+  "review_key": "similar-code:review:v1:abd47a2ab3d2a9c9aad8f49723dce7636295189e544f0e4b2d2422faf3d71a7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "taskOf parses a turbo.json task key into the TurboTask cases; taskNameOf decodes a key and answers only the bare task name, falling back to the key itself."
+}

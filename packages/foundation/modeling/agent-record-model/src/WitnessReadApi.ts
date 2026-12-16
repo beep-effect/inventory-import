@@ -32,7 +32,9 @@ export class WitnessPartition extends S.Opaque<WitnessPartition, { readonly bran
     table: WitnessTable,
     partition
   }).pipe($I.annotate("WitnessPartition", { description: "The table and relative Parquet filename" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(WitnessPartition)
+}
 
 export declare namespace WitnessPartition {
   /**
@@ -67,7 +69,7 @@ export declare namespace WitnessReadToken {
 /**
  * Reader administration and the scoped queries for reading the current partitions.
  *
- * @category programs
+ * @category constants
  */
 export const witnessReadGroup = HttpApiGroup.make("witness").add(
   HttpApiEndpoint.post("issue", "/witness/readers", {

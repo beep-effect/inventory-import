@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e7f79529757b9a09d8a2144cb6ade9e547fcbf2675fb94f948465f6c48ed94c",
+  "review_key": "similar-code:review:v1:9abb721321e115af9700029cc4dc094963854d909308de6b520635ae7a3911b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableFilterMenuContent renders the TanStack Table filter popover and sortable list UI; the scratchpad's FilterMenuRows binds FilterMenuScope atom state and facets into the scratchpad's DataTableFilterMenu primitive. Different packages, state models, and responsibilities."
+}

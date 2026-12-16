@@ -6,12 +6,19 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../src/internal/identity.ts"
 
 /** The nonempty identifier of a fixture note. */
 export const NoteId = S.NonEmptyString.pipe(
   S.brand("NoteId"),
-  $I.annotate("NoteId", { description: "The nonempty identifier of a fixture note" })
+  $I.annotate("NoteId", { description: "The nonempty identifier of a fixture note" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
 /** The decoded fixture identifier. */
 export type NoteId = typeof NoteId.Type

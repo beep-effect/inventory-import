@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6457003a186f7fe0cabf65cbfd21eab246fcc7abacd7e6dc6f13b292fb8960a6",
+  "review_key": "similar-code:review:v1:1f0cd8f0951dbac4d9ed57da14524c84899502fc4568450e6ee64568d7799ba1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Standing problemsAfterRivals folds a row's pending problems, asking resolveRivals for those with rivals; resolveRivals decides one problem's keeper and contenders. Caller and callee."
+}

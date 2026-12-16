@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7eba77478bd74d4f690c8ace116e58fb5811f6e524ba091d5a03f4564600e3f6",
+  "review_key": "similar-code:review:v1:7df904ec98b491ba1c9ff15582e9e7cffcf1826a56ca4f59c303951dfe0277ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsLength matches a length member or a call of A.length or Str.length. isGlobalRead matches globalThis.Map, window.Set and self.Set. Both test a member expression; the names they accept are different."
+}

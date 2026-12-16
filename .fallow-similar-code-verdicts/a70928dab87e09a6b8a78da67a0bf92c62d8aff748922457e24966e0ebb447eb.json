@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a70928dab87e09a6b8a78da67a0bf92c62d8aff748922457e24966e0ebb447eb",
+  "review_key": "similar-code:review:v1:ba0aa0ea506dc4e9e19970cc4999bc6d995d2ea1707fcc4bb6cf69ed9a764e05",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\"; DialogDescription (dialog.tsx) renders `dialog-description` as <DialogPrimitive.Description> with \"text-sm text-muted-foreground\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

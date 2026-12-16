@@ -7,7 +7,11 @@
 
 import { catalogKeys } from "../Catalog.data.ts"
 
-/** What a confirm, a reopen or a take-back changes besides the import itself: what lists it and what it wrote. */
+/**
+ * What a confirm, a reopen or a take-back changes besides the import itself: what lists it and what it wrote.
+ *
+ * @category constants
+ */
 export const afterImportChange = [
   ...catalogKeys.openImports,
   ...catalogKeys.pastImports,

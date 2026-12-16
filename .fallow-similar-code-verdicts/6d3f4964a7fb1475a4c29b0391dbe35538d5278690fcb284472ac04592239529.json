@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d3f4964a7fb1475a4c29b0391dbe35538d5278690fcb284472ac04592239529",
+  "review_key": "similar-code:review:v1:dafc598611ed3001125fb7a699c686b5decd7c2f3d30eac11be74f263215ebdd",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uncommentedFields copies a node's tag, anchor and span without any comment fields for the stringifier, while collectionFieldsWithComments copies a collection's style and merges existing and incoming comment fields during comment attribution."
+}

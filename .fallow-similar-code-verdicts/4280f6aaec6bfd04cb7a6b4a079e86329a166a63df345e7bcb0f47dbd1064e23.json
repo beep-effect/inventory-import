@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4280f6aaec6bfd04cb7a6b4a079e86329a166a63df345e7bcb0f47dbd1064e23",
+  "review_key": "similar-code:review:v1:6ba7e3d36d71671e64af3fe9b6229c641f5dc4dcd8679fc88069dbb415c50fec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RunGuard.test phaseLine renders a GuardPhase as a trace line for assertions, while pollEvery maps a phase to its polling interval; different results of the same match."
+}

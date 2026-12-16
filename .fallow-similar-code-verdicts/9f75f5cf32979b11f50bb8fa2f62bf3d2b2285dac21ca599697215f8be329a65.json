@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f75f5cf32979b11f50bb8fa2f62bf3d2b2285dac21ca599697215f8be329a65",
+  "review_key": "similar-code:review:v1:991a154625f8d33014cf47c287e7097001c43601bc2f576db95f95b57ac0ea2e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literal in Manchester.ts writes a value as a Manchester literal. keyOf in Expression.ts makes an index key, prefixing the value's type to its JSON so that 1 and \"1\" differ. A literal for people and a key for a map."
+}

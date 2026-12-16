@@ -8,7 +8,7 @@ status: draft
 
 # Sign-in
 
-Better Auth 1.7.29 (pinned) handles sign-up, sign-in, sign-out, sessions and organizations. Handlers do not know it
+Better Auth 1.7.30 (pinned) handles sign-up, sign-in, sign-out, sessions and organizations. Handlers do not know it
 exists: they read `CurrentActor` and call `requireRole`, as before. The rules it meets, each with its check, are in
 [the sign-in standard](standards/sign-in.md).
 
@@ -71,6 +71,20 @@ browser ── cookie inventory.session_token ──> Worker
   Lighthouse on a phone: mobile Performance 76 for a sign-in page drawn only after the answer, 97 drawn at once.
 - **`HeaderIdentity`** in `@inventory/access-host/AccessTest` (a header names the member) is for tests only. It is marked pure, the Worker never
   provides it, and `bun run build` fails if it appears in the Worker bundle (`build identity`, `apps/inventory/cli/src/commands/Build/Identity.command.ts`).
+- **Better Auth's Test Utils** (`withTestUtils` in `@inventory/access-host/AccessTest`) is for a test's own construction of Better
+  Auth only: `(await auth.$context).test` makes and saves users, organizations and members, and opens a session for a user with no
+  password (`getAuthHeaders`, `login`). `packages/access/host/test/AuthOptions.slow.test.ts` builds its user and session that way. It opens
+  a session for anyone, so `build identity` refuses a Worker bundle that carries it, by a string only the plugin's code holds
+  (`testUtilsMarker` in `apps/inventory/src/build/ProductionIdentity.rules.ts`).
+- **Better Auth's own API reference.** A development build adds Better Auth's `openAPI` plugin (`withAuthReference`,
+  `packages/access/host/src/AuthReference.config.ts`; `signIn`'s `apiReference`), so `/api/auth/open-api/generate-schema` serves
+  Better Auth's OpenAPI document, and the reference page at `/api/v1/docs` offers it as "Authentication" beside "Inventory API".
+  The two documents stay apart (both define a `Member` schema) and each keeps its own base, `/api/v1` and `/api/auth`. Better
+  Auth's own HTML page at `/api/auth/reference` stays closed (404): it would load Scalar from a CDN. The document names the
+  session cookie Better Auth really sets (`inventory.session_token`, `__Secure-` over https) as its one security scheme, in place
+  of the generator's `apiKeyCookie` and bearer schemes, which no installed plugin reads. A production build serves neither the
+  page nor the document: `/api/auth/open-api/generate-schema` answers 404 there, since publishing Better Auth's routes has not
+  been decided.
 
 ## Settings
 
@@ -85,6 +99,7 @@ are in `.dev.vars.example`.
 | `TEST_ACCOUNTS` | on in development, off in production | Offers the seeded test accounts in one click; only accounts the database holds are offered |
 | `TEST_ACCOUNT_PASSWORD` | unset | Secret. A deployed test or preview stage's own password for its test accounts, minted by its stack. Set, it opens them, the password written in the repository is refused for every account, and no test account is offered in one click (`packages/access/domain/src/Session/StagePassword.rules.ts`) |
 | `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
+| `AUTH_OPERATOR_EMAILS` | unset: nobody | The emails of the named operators, separated by commas, the same way `SIGN_UP` names accounts. An operator may remove a second factor, end sessions, ban or unban, and sign in as a person for one hour. An organization's admin is not an operator by that role. Setting a password, creating or removing an account, and changing a role or membership through the Admin plugin are closed |
 
 ## Security settings
 
@@ -161,7 +176,19 @@ Better Auth's command line cannot reach D1, so its tables are migrations like an
    which is why `better-auth` is held and moved by hand (`bun run beep deps update` says how).
    `bun run beep app auth schema --check` says the same in a second, without D1.
 
+Run `bun run beep app auth schema --store postgres --check` for the integration store. It starts a temporary PostgreSQL cluster on a private socket, applies each checked-in migration, and compares Better Auth's plugin requirements with the resulting database and Drizzle declarations. A missing column or an outdated snapshot fails the check. The cluster closes when the command finishes.
+
 Better Auth's tables come first in `20261118191225_0001_init/migration.sql`, because `member.userId` references `user`.
+
+Staging can move its Better Auth tables to PostgreSQL by a deploy phase, `STAGING_AUTH_STORE` (`D1`, `Standby` or
+`Postgres`). `bun run beep app auth store copy` copies them from D1 into the empty Neon store in one transaction, and
+`bun run beep app auth store readback [--bound]` compares the two stores by counts, ids and digests and refuses on any
+difference except differing values in transient `rateLimit` (its count and ids are still compared). Because D1 is read
+table by table over HTTP with no write lock, a pre-switch readback is a quiet-window observation rather than a
+standalone cutover gate; the authoritative check is `readback --bound` after both Workers bind PostgreSQL and stop
+writing to D1, paired with a sign-in check before persisting `Postgres`. Both print ids, counts and digests only. The
+order of the deploys, the readbacks and the rollback is in
+[the step's history](../goals/better-auth-plugins/history/2026-12-09-staging-postgres-cutover.md).
 
 ## Test accounts and a deployed database
 
@@ -175,12 +202,30 @@ A deployed test or preview stage is seeded with the same accounts and gets a pas
 (`TEST_ACCOUNT_PASSWORD`, minted by the stack). There the password above opens nothing, sign-up is closed, and the
 sign-in page offers no account in one click: whoever deployed the stage has the password and types it.
 
+## Turnstile on the integration stage
+
+Deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
+On the first apply, leave `AUTH_INTEGRATION_TURNSTILE_HOST` unset. Read the hostname from the deployed site's
+`url` output and set `AUTH_INTEGRATION_TURNSTILE_HOST` to that hostname without the scheme or path. Apply the
+same Alchemy stage again. It creates a managed widget for that hostname and binds its verification secret to the website.
+
+Set `AUTH_INTEGRATION_TURNSTILE_SITE_KEY` to the second apply's public `authTurnstileSiteKey` output. Run
+`bun run beep app auth trial` with the same hostname and the other trial settings. The command reads the widget
+and both Workers through Distilled. It checks the hostname, pre-clearance setting, public key and secret binding
+before allowing fixture preparation. Record this provider readback separately from any browser challenge or
+sign-in result. Retain the public site key so the teardown check can confirm the widget is gone.
+
 ## Checking it by hand
 
-`curl -c jar -H 'origin: http://localhost:1337' -H 'content-type: application/json'
--d '{"email":"priya@example-works.test","password":"local-test-password"}' localhost:1337/api/auth/sign-in/email`, then
-`curl -b jar localhost:1337/api/v1/identity/me` (on `bun run dev`; plain Vite answers on 5173). A request without the cookie gets `{"_tag":"NotSignedIn",...}` (401),
-whatever headers it sends.
+Set `inventory_origin` to the HTTPS origin `bun run dev` prints, then sign in and read the session.
+
+```sh
+curl -c jar -H "origin: $inventory_origin" -H 'content-type: application/json' \
+  -d '{"email":"priya@example-works.test","password":"local-test-password"}' "$inventory_origin/api/auth/sign-in/email"
+curl -b jar "$inventory_origin/api/v1/identity/me"
+```
+
+A request without the cookie gets `{"_tag":"NotSignedIn",...}` (401).
 
 ## Not done
 

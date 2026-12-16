@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -87,8 +88,8 @@ it.effect(
       ],
       more: true
     })
-    const encoded = yield* S.encodeEffect(RequestRejected)(original)
-    const rejected = yield* S.decodeEffect(RequestRejected)(encoded)
+    const encoded = yield* RequestRejected.encodeEffect(original)
+    const rejected = yield* RequestRejected.decodeEffect(encoded)
     const problems = [
       "Quantity on row 7 must be between 1 and 1000.",
       "Quantity on row 8.2 is required.",
@@ -157,7 +158,7 @@ describe("saying a failure", () => {
     ]
     const error = HttpApiError.BadRequestProblem.make({ detail: "Request validation failed", errors: issues })
     const changed = Object.assign(error, { errors: [...issues, { message: "No usable path" }] })
-    expect(S.is(HttpApiError.BadRequestProblem)(changed)).toBe(true)
+    assertTrue(S.is(HttpApiError.BadRequestProblem)(changed))
     const said = sayError(changed, { fields: { action: "Action", alsoAction: "Action", detail: "Detail", "": "Line" } })
     expect(said.sentence).toBe("4 things need a look before it can be saved.")
     expect(said.problems).toEqual([
@@ -372,14 +373,14 @@ const toasted = vi.hoisted(() =>
   Array<{
     readonly title: string
     readonly description: unknown
-    readonly action: { readonly onClick: () => void } | undefined
+    readonly action: { readonly onAction: () => void } | undefined
   }>()
 )
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => undefined, {
+vi.mock("@ui-sdk/react/toast", () => ({
+  toast: Object.assign(() => "1", {
     error: (
       title: string,
-      options?: { readonly description?: unknown; readonly action?: { readonly onClick: () => void } }
+      options?: { readonly description?: unknown; readonly action?: { readonly onAction: () => void } }
     ) => toasted.push({ title, description: options?.description, action: options?.action })
   })
 }))
@@ -411,13 +412,15 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
       problems: [],
       reference: O.none()
     })
-    expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(O.some(sayError(moved, { fields: {} })))
+    expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(moved.pipe(sayError({ fields: {} }), O.some))
   })
 
   it("renders the reload toast and located request errors in the reader's Spanish", () => {
-    const reader = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag: readerTags.spanish })))
+    const reader = wordsFor(
+      Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish })))
+    )
     toasted.length = 0
-    toastCause(Cause.fail(unloaded), { reader, lead: O.none() })
+    unloaded.pipe(Cause.fail, toastCause({ reader, lead: O.none() }))
     expect(toasted).toMatchObject([
       {
         title: "Ya hay una versión nueva disponible",
@@ -444,9 +447,9 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     toasted.length = 0
     toastError(unloaded, { lead: O.none() })
-    toastCause(Cause.fail(unloaded), { lead: O.none() })
+    unloaded.pipe(Cause.fail, toastCause({ lead: O.none() }))
     // A button the screen gives wins.
-    const own = { label: "Open", onClick: () => undefined }
+    const own = { label: "Open", onAction: () => undefined }
     toastError(unloaded, { lead: O.none(), action: own })
     // Any other failure gets none.
     toastError(moved, { lead: O.none() })
@@ -461,7 +464,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
       }
     ])
     expect(reload).not.toHaveBeenCalled()
-    toasted[0]?.action?.onClick()
+    toasted[0]?.action?.onAction()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
@@ -476,7 +479,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
           failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
         )
       )
-      expect(S.is(ChunkNotLoaded)(missing)).toBe(true)
+      expect(ChunkNotLoaded.is(missing)).toBe(true)
       const loaded = yield* loadChunk(() => import("@inventory/client/File.browser"))
       expect(loaded.fileBytes).toBe(fileBytes)
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
@@ -484,7 +487,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
           failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
       })
       const moved = yield* Effect.flip(fileBytes(gone))
-      expect(S.is(FileMoved)(moved)).toBe(true)
+      expect(FileMoved.is(moved)).toBe(true)
       const bytes = yield* fileBytes(new File(["SKU\n"], "items.csv"))
       expect(new TextDecoder().decode(bytes)).toBe("SKU\n")
     })
@@ -493,7 +496,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
   it.effect(
     "keeps the stack of what the browser rejected with when it is encoded: both ends are ours",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(ChunkNotLoaded)(unloaded)
+      const encoded = yield* ChunkNotLoaded.encodeEffect(unloaded)
       expect(encoded.cause).toHaveProperty("stack")
     })
   )
@@ -601,7 +604,7 @@ describe("a model's call that failed before its handler answered", () => {
   })
 
   // A 5xx does not say whether a command was stored before its answer was lost, so its words never promise that
-  // nothing changed (Benjamin, 2026-11-27): they say to reload and look before pressing again.
+  // nothing changed: they say to reload and look before pressing again.
   it("never says nothing was changed for a server error, of the app's request or a model's call", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     for (const error of [answered(500), answered(503), rpcOver(answered(502))]) {
@@ -615,102 +618,103 @@ describe("a model's call that failed before its handler answered", () => {
 
   // The library sends a call's request with no check of its status, so without the kit's HTTP client a 503 reaches
   // the person as "Received empty HTTP response from RPC server": not asked again, and said as an unreadable answer.
-  it.live("over the kit's HTTP client, is asked again and said as today's for a 503, a 502 or a 429 served", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        vi.spyOn(console, "log").mockImplementation(() => undefined)
-        const ourSide = sayError(answered(500), { fields: {} })
-        const tooMany = sayError(answered(429), { fields: {} })
-        const seen = yield* Effect.forEach(
-          [503, 502, 429],
-          (status) =>
-            Effect.map(servedAnswer(status), (failure) => {
-              assertTrue(S.is(RpcClientError.RpcClientError)(failure))
-              assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
-              assertTrue(failure.reason.cause instanceof HttpClientError.StatusCodeError)
-              return [
-                failure.reason.cause.response.status,
-                isTransient(failure),
-                sayError(failure, { fields: {} })
-              ] as const
-            }),
-          { concurrency: 1 }
-        )
-        expect(seen).toEqual([
-          [503, true, ourSide],
-          [502, true, ourSide],
-          [429, true, tooMany]
-        ])
-      })
-    )
+  it.live(
+    "over the kit's HTTP client, is asked again and said as today's for a 503, a 502 or a 429 served",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HttpServerError.ServeError | BumpAnswer, Scope.Scope> {
+      vi.spyOn(console, "log").mockImplementation(() => undefined)
+      const ourSide = sayError(answered(500), { fields: {} })
+      const tooMany = sayError(answered(429), { fields: {} })
+      const seen = yield* Effect.forEach(
+        [503, 502, 429],
+        (status) =>
+          Effect.map(servedAnswer(status), (failure) => {
+            assertTrue(S.is(RpcClientError.RpcClientError)(failure))
+            assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
+            assertTrue(failure.reason.cause instanceof HttpClientError.StatusCodeError)
+            return [
+              failure.reason.cause.response.status,
+              isTransient(failure),
+              sayError(failure, { fields: {} })
+            ] as const
+          }),
+        { concurrency: 1 }
+      )
+      expect(seen).toEqual([
+        [503, true, ourSide],
+        [502, true, ourSide],
+        [429, true, tooMany]
+      ])
+    }, Effect.scoped)
   )
 
-  it.live("cancels a rejected RPC body and leaves successful model responses readable", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        vi.spyOn(console, "log").mockImplementation(() => undefined)
-        const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
-        const cancel = vi.fn()
-        const rejected = new Response(new ReadableStream<Uint8Array>({ cancel }), {
-          status: 503,
-          headers: { [referenceHeader]: reference }
+  it.live(
+    "cancels a rejected RPC body and leaves successful model responses readable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BumpAnswer | HttpClientError.HttpClientError, Scope.Scope> {
+      vi.spyOn(console, "log").mockImplementation(() => undefined)
+      const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+      const cancel = vi.fn()
+      const rejected = new Response(new ReadableStream<Uint8Array>({ cancel }), {
+        status: 503,
+        headers: R.singleton(referenceHeader, reference)
+      })
+      const first = Uint8Array.of(1, 2)
+      const second = Uint8Array.of(3, 4)
+      const streamed = new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(first)
+            controller.enqueue(second)
+            controller.close()
+          }
         })
-        const first = Uint8Array.of(1, 2)
-        const second = Uint8Array.of(3, 4)
-        const streamed = new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              controller.enqueue(first)
-              controller.enqueue(second)
-              controller.close()
-            }
-          })
+      )
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(rejected).mockResolvedValueOnce(streamed)
+      const url = "http://localhost:5173"
+      const client = yield* Layer.build(
+        CountingApi.layerClientWebSocket(url).pipe(
+          Layer.provide(Layer.merge(modelHttpClient, Socket.layerWebSocketConstructorGlobal))
         )
-        const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(rejected).mockResolvedValueOnce(streamed)
-        const url = "http://localhost:5173"
-        const client = yield* Layer.build(
-          CountingApi.layerClientWebSocket(url).pipe(
-            Layer.provide(Layer.merge(modelHttpClient, Socket.layerWebSocketConstructorGlobal))
-          )
-        )
-        const api = yield* Effect.service(CountingApi.Client).pipe(Effect.provideContext(client))
-        const failure = yield* api
-          .Bump({ counterId: CounterIds.press, by: 1 })
-          .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.flip)
-        assertTrue(S.is(RpcClientError.RpcClientError)(failure))
-        assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
-        assertTrue(failure.reason.cause instanceof HttpClientError.StatusCodeError)
-        expect(failure.reason.cause.response.status).toBe(503)
-        expect(isTransient(failure)).toBe(true)
-        expect(sayError(failure, { fields: {} }).reference).toEqual(O.some(reference))
-        expect(cancel).toHaveBeenCalledTimes(1)
+      )
+      const api = yield* Effect.service(CountingApi.Client).pipe(Effect.provideContext(client))
+      const failure = yield* api
+        .Bump({ counterId: CounterIds.press, by: 1 })
+        .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.flip)
+      assertTrue(S.is(RpcClientError.RpcClientError)(failure))
+      assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
+      assertTrue(failure.reason.cause instanceof HttpClientError.StatusCodeError)
+      expect(failure.reason.cause.response.status).toBe(503)
+      expect(isTransient(failure)).toBe(true)
+      expect(sayError(failure, { fields: {} }).reference).toEqual(O.some(reference))
+      expect(cancel).toHaveBeenCalledTimes(1)
 
-        const http = yield* Layer.build(modelHttpClient)
-        const bytes = yield* HttpClient.get(url).pipe(
-          Effect.flatMap((response) => Stream.runCollect(response.stream)),
-          Effect.provideService(FetchHttpClient.Fetch, fetch),
-          Effect.provideContext(http)
-        )
-        expect(bytes).toEqual([first, second])
-      })
-    )
+      const http = yield* Layer.build(modelHttpClient)
+      const bytes = yield* HttpClient.get(url).pipe(
+        Effect.flatMap((response) => Stream.runCollect(response.stream)),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+        Effect.provideContext(http)
+      )
+      expect(bytes).toEqual([first, second])
+    }, Effect.scoped)
   )
 
-  it.live("says a failure its Api does not declare as the server's own, from what the client receives", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        vi.spyOn(console, "log").mockImplementation(() => undefined)
-        const host = yield* Layer.build(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
-        const api = yield* CountingApi.clientInProcess.pipe(Effect.provideContext(host))
-        const cause = yield* api.Break({ counterId: CounterIds.press }).pipe(Effect.sandbox, Effect.flip)
-        const failure = cause.pipe(Cause.squash)
-        expect(sayError(failure, { fields: {} })).toEqual(sayError(answered(500), { fields: {} }))
-        expect(isTransient(failure)).toBe(false)
-        const missing = Object.assign(new Error(), { message: undefined })
-        expect(sayError(missing, { fields: {} }).title).toBe("Something went wrong")
-        expect(sayError(new Error("Different message"), { fields: {} }).title).toBe("Something went wrong")
-      })
-    )
+  it.live(
+    "says a failure its Api does not declare as the server's own, from what the client receives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Success<ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["Break"]>>,
+      Scope.Scope
+    > {
+      vi.spyOn(console, "log").mockImplementation(() => undefined)
+      const host = yield* Layer.build(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
+      const api = yield* CountingApi.clientInProcess.pipe(Effect.provideContext(host))
+      const cause = yield* api.Break({ counterId: CounterIds.press }).pipe(Effect.sandbox, Effect.flip)
+      const failure = cause.pipe(Cause.squash)
+      expect(sayError(failure, { fields: {} })).toEqual(sayError(answered(500), { fields: {} }))
+      expect(isTransient(failure)).toBe(false)
+      const missing = Object.assign(new Error(), { message: undefined })
+      expect(sayError(missing, { fields: {} }).title).toBe("Something went wrong")
+      expect(sayError(new Error("Different message"), { fields: {} }).title).toBe("Something went wrong")
+    }, Effect.scoped)
   )
 })
 

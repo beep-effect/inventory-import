@@ -1,18 +1,19 @@
 /**
  * A ledger line follows a split, or a move git does not see, by naming the files on main its places came from
- * (`internal/ledger.ts`, `carriedAgainst`; Benjamin, 2026-11-29: a moved or split file's entries follow it, and the
- * count never grows). Each rule runs through a law that keeps a plain ledger (`laws diagnostics`), in a repository
+ * (`ledger.ts`, `carriedAgainst`: a moved or split file's entries follow it, and the count never grows). Each rule runs through a law that keeps a plain ledger (`laws diagnostics`), in a repository
  * whose main holds the file before the split, as `Diagnostics.test.ts` builds one.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-moved-files-ledger-entries-follow-it-and-never-grow
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -21,23 +22,16 @@ import { vi } from "vitest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { diagnostics, diagnosticsLedger, diagnosticsSentence } from "../src/commands/Laws/Diagnostics.check.ts"
+import { DiagnosticsFinding, diagnostics, diagnosticsLedger } from "../src/commands/Laws/Diagnostics.check.ts"
 import { LedgerLine, writeLedger } from "../src/commands/Laws/internal/ledger.ts"
-import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
+import { directives } from "./support/diagnostics.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
-
-/** `count` directives, one a line: the law counts each. */
-const directives = (count: number) =>
-  A.join(
-    A.makeBy(count, (i) => `/* ${diagnosticDirective} floatingEffect:off */ export const a${i} = ${i}\n`),
-    ""
-  )
 
 const big = "packages/x/src/big.ts"
 const left = "packages/x/src/left.ts"
 const right = "packages/x/src/right.ts"
-const ledger = (entries: Readonly<Record<string, unknown>>) => ({ [diagnosticsLedger]: json(entries) })
+const ledger = (entries: R.ReadonlyRecord<string, unknown>) => R.singleton(diagnosticsLedger, json(entries))
 const ok = [expect.stringContaining("out: diagnostics:check OK")]
 
 /** Writes `tree` into the repository, a file given as "" removed. */
@@ -69,7 +63,7 @@ const commit = Effect.fn("commit")(function* (message: string): Effect.fn.Return
   ])
 })
 
-const run = Effect.map(diagnostics(), (found) => printed(render(diagnosticsSentence)(found)))
+const run = Effect.map(diagnostics(), (found) => printed(render(DiagnosticsFinding.diagnosticsSentence)(found)))
 
 /** The law, in a repository whose main holds `at.main`, with `at.after` written on the branch. */
 const split = (at: { readonly main: Tree; readonly after: Tree }) =>
@@ -83,20 +77,20 @@ const split = (at: { readonly main: Tree; readonly after: Tree }) =>
   )
 
 /** Main holds big.ts at 6 places. */
-const onMainBig = { ...ledger({ [big]: 6 }), [big]: directives(6) }
+const onMainBig = R.set(ledger(R.singleton(big, 6)), big, directives(6))
 
 describe("a ledger line follows a split", () => {
   it("a line is a number, or its places with the files on main they came from, never an empty from", () => {
     const asserts = new TestSchema.Asserts(LedgerLine)
     asserts.arbitrary().verifyGeneration()
-    expect(Result.isSuccess(S.decodeResult(LedgerLine)({ places: 3, from: [big] }))).toBe(true)
-    expect(Result.isFailure(S.decodeUnknownResult(LedgerLine)({ places: 3, from: [] }))).toBe(true)
-    expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 0, from: [big] }))).toBe(true)
-    expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 3, from: [""] }))).toBe(true)
+    expect(Result.isSuccess(LedgerLine.decodeResult({ places: 3, from: [big] }))).toBe(true)
+    expect(Result.isFailure(LedgerLine.decodeUnknownResult({ places: 3, from: [] }))).toBe(true)
+    expect(Result.isFailure(LedgerLine.decodeResult({ places: 0, from: [big] }))).toBe(true)
+    expect(Result.isFailure(LedgerLine.decodeResult({ places: 3, from: [""] }))).toBe(true)
     // A number alone reads as a plain line, and each line writes as it was read.
-    expect(S.decodeResult(LedgerLine)(3)).toEqual(Result.succeed(expect.objectContaining({ kind: "Plain", places: 3 })))
-    expect(Result.flatMap(S.decodeResult(LedgerLine)(3), S.encodeResult(LedgerLine))).toEqual(Result.succeed(3))
-    expect(Result.flatMap(S.decodeResult(LedgerLine)({ places: 3, from: [big] }), S.encodeResult(LedgerLine))).toEqual(
+    expect(LedgerLine.decodeResult(3)).toEqual(Result.succeed(expect.objectContaining({ kind: "Plain", places: 3 })))
+    expect(Result.flatMap(LedgerLine.decodeResult(3), LedgerLine.encodeResult)).toEqual(Result.succeed(3))
+    expect(Result.flatMap(LedgerLine.decodeResult({ places: 3, from: [big] }), LedgerLine.encodeResult)).toEqual(
       Result.succeed({ places: 3, from: [big] })
     )
   })
@@ -124,7 +118,11 @@ describe("a ledger line follows a split", () => {
         "packages/y/package.json": json({ name: "y" })
       }
       const moved = "packages/y/src/moved.ts"
-      const main = { ...packages, "packages/x/ledgers/diagnostics.json": json({ [big]: 6 }), [big]: directives(6) }
+      const main = {
+        ...packages,
+        "packages/x/ledgers/diagnostics.json": json(R.singleton(big, 6)),
+        [big]: directives(6)
+      }
       // big.ts keeps 1; left.ts takes 3; 2 go to another package, listed in that package's part.
       const carried = yield* split({
         main,
@@ -133,7 +131,7 @@ describe("a ledger line follows a split", () => {
             [big]: 1,
             [left]: { places: 3, from: [big] }
           }),
-          "packages/y/ledgers/diagnostics.json": json({ [moved]: { places: 2, from: [big] } }),
+          "packages/y/ledgers/diagnostics.json": json(R.singleton(moved, { places: 2, from: [big] })),
           [big]: directives(1),
           [left]: directives(3),
           [moved]: directives(2)
@@ -145,7 +143,7 @@ describe("a ledger line follows a split", () => {
         main,
         after: {
           "packages/x/ledgers/diagnostics.json": json({ [big]: 1, [left]: 3 }),
-          "packages/y/ledgers/diagnostics.json": json({ [moved]: { places: 2, from: [big] } }),
+          "packages/y/ledgers/diagnostics.json": json(R.singleton(moved, { places: 2, from: [big] })),
           [big]: directives(1),
           [left]: directives(3),
           [moved]: directives(2)
@@ -220,10 +218,7 @@ describe("a ledger line follows a split", () => {
       const nowhere = "packages/x/src/nowhere.ts"
       const said = yield* split({
         main: onMainBig,
-        after: {
-          ...ledger({ [big]: 6, [left]: { places: 1, from: [nowhere] } }),
-          [left]: directives(1)
-        }
+        after: R.set(ledger({ [big]: 6, [left]: { places: 1, from: [nowhere] } }), left, directives(1))
       })
       expect(said).toContain(
         `err: ${left}  is in ${diagnosticsLedger} with ${nowhere} in its from, but main's ${diagnosticsLedger} does not list ${nowhere}: from names the files main lists that its places came from (the first file of a chain, if ${nowhere} is new in this change too), or fix the file instead`
@@ -236,7 +231,7 @@ describe("a ledger line follows a split", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const main = { ...ledger({ [left]: 3, [right]: 2 }), [left]: directives(3), [right]: directives(2) }
       const joined = (places: number) => ({
-        ...ledger({ [big]: { places, from: [left, right] } }),
+        ...ledger(R.singleton(big, { places, from: [left, right] })),
         [left]: "",
         [right]: "",
         [big]: directives(places)
@@ -256,7 +251,7 @@ describe("a ledger line follows a split", () => {
     "a chain: a carried file main holds is a source like any other",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       // Main already holds left.ts as carried from big.ts, by an earlier change.
-      const main = { ...ledger({ [left]: { places: 3, from: [big] } }), [left]: directives(3) }
+      const main = R.set(ledger(R.singleton(left, { places: 3, from: [big] })), left, directives(3))
       const again = yield* split({
         main,
         after: {
@@ -273,26 +268,26 @@ describe("a ledger line follows a split", () => {
   it.effect(
     "a from main holds stays while its line is as main has it, and goes in the change that changes the line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const main = { ...ledger({ [left]: { places: 3, from: [big] } }), [left]: directives(3) }
+      const main = R.set(ledger(R.singleton(left, { places: 3, from: [big] })), left, directives(3))
       // Unchanged on a later branch (or on main after an unrelated merge): nothing is said.
       const unchanged = yield* split({ main, after: { "README.md": "# later\n" } })
       expect(unchanged).toEqual(ok)
       const lowered = yield* split({
         main,
-        after: { ...ledger({ [left]: { places: 2, from: [big] } }), [left]: directives(2) }
+        after: R.set(ledger(R.singleton(left, { places: 2, from: [big] })), left, directives(2))
       })
       expect(lowered).toContain(
         `err: ${left}  has a from in ${diagnosticsLedger}, but main's ${diagnosticsLedger} lists ${left} already, so its from has done its work: write its number alone ("${left}": 2)`
       )
-      const alone = yield* split({ main, after: { ...ledger({ [left]: 2 }), [left]: directives(2) } })
+      const alone = yield* split({ main, after: R.set(ledger(R.singleton(left, 2)), left, directives(2)) })
       expect(alone).toEqual(ok)
       // A from written on a line main lists without one is refused too.
-      const plain = { ...ledger({ [left]: 3 }), [left]: directives(3) }
-      const added = yield* split({ main: plain, after: ledger({ [left]: { places: 3, from: [big] } }) })
+      const plain = R.set(ledger(R.singleton(left, 3)), left, directives(3))
+      const added = yield* split({ main: plain, after: ledger(R.singleton(left, { places: 3, from: [big] })) })
       expect(added).toContainEqual(expect.stringContaining(`err: ${left}  has a from in ${diagnosticsLedger}`))
       // A from main holds that loses a source, at the same number, is a changed line too.
-      const two = { ...ledger({ [left]: { places: 3, from: [big, right] } }), [left]: directives(3) }
-      const fewer = yield* split({ main: two, after: ledger({ [left]: { places: 3, from: [big] } }) })
+      const two = R.set(ledger(R.singleton(left, { places: 3, from: [big, right] })), left, directives(3))
+      const fewer = yield* split({ main: two, after: ledger(R.singleton(left, { places: 3, from: [big] })) })
       expect(fewer).toContainEqual(expect.stringContaining(`err: ${left}  has a from in ${diagnosticsLedger}`))
     })
   )
@@ -312,7 +307,7 @@ describe("a ledger line follows a split", () => {
           })
           yield* commit("splits big.ts")
           const pushed = Str.trim((yield* repo.run("git", ["rev-parse", "HEAD"])).stdout)
-          yield* write({ ...ledger({ [big]: 2, [left]: { places: 3, from: [big] } }), [left]: directives(3) })
+          yield* write(R.set(ledger({ [big]: 2, [left]: { places: 3, from: [big] } }), left, directives(3)))
           // CI names the branch's last passing push, which lists left.ts: main's merge base still does not.
           vi.stubEnv("LEDGER_BASE", pushed)
           return yield* run

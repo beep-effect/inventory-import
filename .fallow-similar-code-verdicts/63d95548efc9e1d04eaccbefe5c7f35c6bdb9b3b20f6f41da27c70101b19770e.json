@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63d95548efc9e1d04eaccbefe5c7f35c6bdb9b3b20f6f41da27c70101b19770e",
+  "review_key": "similar-code:review:v1:21edd89bb3ccbc7a043f08a7f938118a3e1822f038c4a2ff647e1e3371ec08ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "JobsTableCellReason renders the review's reason in muted text; JobsTableCellDue renders the job's due date in tabular numerals. Different fields and styling."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a091ca95c4bf032ae4ecfaba950ab712da0983b2d068d84866b11c88cb72e6c5",
+  "review_key": "similar-code:review:v1:4dc45f0917777e71d24ecd87bc2381da8d6cb2e8fc178ddd452f70cbc4df9673",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both routes share authStartup, authRules and composeAuth. signIn builds one D1 layer with the configured signup policy. trialSignIn denies signup, reads the Stripe trial price only with plugin routes enabled, selects a PostgreSQL browser or SCIM driver per request and checks that directory writes reached D1 before returning success. Combining the handlers would mix admission rules and request lifetimes."
+}

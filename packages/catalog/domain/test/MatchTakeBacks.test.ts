@@ -1,8 +1,8 @@
 /**
  * What a draft keeps of its matches' take-backs (every entry while the import is open, counted only by the rows it can
  * name), what a judgement read and whether it is still so, and that a `madeOn` key naming no row of the save is not
- * read, over the twins. What a match takes back is tested in the model's reader (`OutOfForce.test.ts`); the match is
- * the model's `MatchColumn`, so no case here sends one.
+ * read (a confirm sets none: one carrying a decision is refused), over the twins. What a match takes back is tested in
+ * the model's reader (`OutOfForce.test.ts`); the match is the model's `MatchColumn`, so no case here sends one.
  *
  * @packageDocumentation
  */
@@ -15,22 +15,22 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AlreadyImported,
   DraftMoved,
   ImportNotFound,
+  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { AcceptsTakenBack, DecisionsInConfirm, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -81,7 +81,7 @@ const reviewed = tableOf(
   "reviewed.csv"
 )
 
-const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
+const flags = (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>) => R.map(set, RowDecision.fromFlags)
 
 /** The two items stocked and confirmed, then `table` staged: the import to decide and match on. */
 const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Return<
@@ -99,6 +99,7 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
   | ImportNotFound
   | Cause.NoSuchElementError
   | RevisionAhead
+  | DecisionsInConfirm
   | UploadNotFound
   | StorageUnavailable,
   Effect.Services<typeof importsEndpoints>
@@ -118,10 +119,10 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
   return { imports, view, params: { id: view.id } }
 })
 
-describe("a madeOn key that names no row of the save", () => {
+describe("a madeOn key that names no row of the confirm", () => {
   layer(App)("is not read", (it) => {
     it.effect(
-      "a save and a confirm are judged on the rows they set only, and not refused for a key beside them",
+      "a confirm sets no row, so no key is read; one that sets a row is refused before its keys are",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -130,13 +131,9 @@ describe("a madeOn key that names no row of the save", () => {
         | AlreadyImported
         | DraftBusy
         | ImportNotFound
-        | {
-            readonly revision: number
-            readonly changed: boolean
-            readonly notApplied: ReadonlyArray<StaleAccept>
-            readonly decidedSince: ReadonlyArray<DecidedSince>
-          }
+        | ImportView
         | RevisionAhead
+        | DecisionsInConfirm
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError
@@ -144,31 +141,16 @@ describe("a madeOn key that names no row of the save", () => {
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, view, params } = yield* seeded(reviewed)
-        const set = flags({ "row-2": { out: true } })
-        const saved = yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              {
-                over: {},
-                madeOn: { "row-2": view.revision, "row-99": 999_999 },
-                set,
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        expect(saved.changed).toBe(true)
+        // It sets no row (its decisions were saved before it), so no key of its `madeOn` is read, even one ahead.
         const confirmed = yield* imports
           .commit({
             params,
             payload: ConfirmRequest.make(
               {
                 ...confirmPress(),
-                revision: saved.revision,
-                madeOn: { "row-2": saved.revision, "not-a-row": 999_999 },
-                set,
+                revision: view.revision,
+                madeOn: { "row-2": 999_999, "not-a-row": 999_999 },
+                set: {},
                 clear: []
               },
               { disableChecks: true }
@@ -176,20 +158,26 @@ describe("a madeOn key that names no row of the save", () => {
           })
           .pipe(as(marcus))
         expect(confirmed.status).toBe("Imported")
-        // A row it does set, named on a revision the draft has not reached, is still refused.
-        const { params: other } = yield* seeded(reviewed)
-        const ahead = yield* Effect.flip(
+        // One that sets a row is refused before any key is read: the decision is saved first.
+        const { params: other, view: otherView } = yield* seeded(reviewed)
+        const carried = yield* Effect.flip(
           imports
-            .decide({
+            .commit({
               params: other,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-2": 999_999 }, set, clear: [] },
+              payload: ConfirmRequest.make(
+                {
+                  ...confirmPress(),
+                  revision: otherView.revision,
+                  madeOn: { "row-2": 999_999 },
+                  set: flags({ "row-2": { out: true } }),
+                  clear: []
+                },
                 { disableChecks: true }
               )
             })
             .pipe(as(marcus))
         )
-        expect(S.is(RevisionAhead)(ahead)).toBe(true)
+        expect(DecisionsInConfirm.is(carried)).toBe(true)
       })
     )
   })
@@ -247,8 +235,8 @@ describe("what a judgement read, and whether it is still so", () => {
   const now = { items: [item], created: [{ rowNumber: 3, part: 0 }], suggestions: [suggestion] }
 
   it("is a schema of its own: an item's id is an ItemId, and nothing read is a value it built", () => {
-    expect([S.is(ItemsAsRead)(read), S.is(ItemsAsRead)(noItemsRead), noItemsRead.asked]).toEqual([true, true, false])
-    expect(S.is(ItemsAsRead)({ ...read, items: [{ id: "item-1", revision: 1 }] })).toBe(false)
+    expect([ItemsAsRead.is(read), ItemsAsRead.is(noItemsRead), noItemsRead.asked]).toEqual([true, true, false])
+    expect(ItemsAsRead.is(Struct.assign(read, { items: [{ id: "item-1", revision: 1 }] }))).toBe(false)
   })
 
   it("is still so only while the items, the created rows and the suggestions it read are all as read", () => {

@@ -149,8 +149,8 @@ Check: `bun run beep laws boundaries`, `bun run beep check types`, `bun run beep
 ### PS-10. Inside a package, a relative path
 
 [imports.md](imports.md) IM-5: a file of a package's `src` reaches another by a relative path, never by the
-package's own name. The kit's vendored components and hooks keep the aliases `components.json` writes, which IM-5
-already exempts; nothing else imports its own package by name. `laws internals`, rule `self-import`, counts the
+package's own name. The kit's vendored components and hooks keep reaching each other by the package's name, which
+IM-5 already exempts; nothing else imports its own package by name. `laws internals`, rule `self-import`, counts the
 exempted ones.
 
 Check: `bun run beep laws imports`

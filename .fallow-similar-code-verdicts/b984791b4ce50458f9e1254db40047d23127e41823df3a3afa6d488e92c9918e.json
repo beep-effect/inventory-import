@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b984791b4ce50458f9e1254db40047d23127e41823df3a3afa6d488e92c9918e",
+  "review_key": "similar-code:review:v1:6f50aea93f35847d641d4010bf5099d4487809a71a4ab92287bcf5f7f94ba8d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "doneOf records the result of editing a file; recordOf aggregates a call's counts, status and timing without the file or source."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:447db3c5071d379b99ce11943084e89c61ba5b075694b6499f4c5aea1d56d07a",
+  "review_key": "similar-code:review:v1:ec5415f5fc7c7eda9cc76358f58911c4cf8c49da76771982a80d377928e66e77",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "atLeast states only the shortest length; between states the shortest and the longest. Named constructors of one schema that make different constraints."
+}

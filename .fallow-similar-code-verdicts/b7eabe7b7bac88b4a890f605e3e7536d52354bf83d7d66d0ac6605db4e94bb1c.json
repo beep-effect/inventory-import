@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b7eabe7b7bac88b4a890f605e3e7536d52354bf83d7d66d0ac6605db4e94bb1c",
+  "review_key": "similar-code:review:v1:a6a3e7213d324cb4430e14db844871f5c5295c6f8f471005204d22d89fd563a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UiComponents.test found returns whole UiComponent records of a component file; names returns only component names of an a.tsx file."
+}

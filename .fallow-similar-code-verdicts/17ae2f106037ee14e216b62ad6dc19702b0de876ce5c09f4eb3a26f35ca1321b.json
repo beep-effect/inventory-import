@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17ae2f106037ee14e216b62ad6dc19702b0de876ce5c09f4eb3a26f35ca1321b",
+  "review_key": "similar-code:review:v1:1c1d64fd986357700f2883092bb468017a1db62817940ef25da68a0de65a95e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders `tooltip-trigger` as <TooltipPrimitive.Trigger>; ContextMenuTrigger (context-menu.tsx) renders `context-menu-trigger` as <ContextMenuPrimitive.Trigger>. The same Trigger wrapper over two different primitives (TooltipPrimitive.Trigger, ContextMenuPrimitive.Trigger), kept as shadcn ships them."
+}

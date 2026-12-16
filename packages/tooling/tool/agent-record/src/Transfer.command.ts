@@ -9,13 +9,12 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -27,7 +26,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
-import { LocalEnrollment, LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { enroll, send } from "./Transfer.task.ts"
 
 const enrollment = Flag.String("enrollment").pipe(
@@ -62,16 +61,45 @@ const files = Effect.fn("agents.transferFiles")(function* (args: {
     data: path.join(home, ".local", "share", "agent-record")
   }
 })
-/** Validate an origin before attaching a private credential. */
-export const urlOf = (value: string | undefined) => {
-  const url = value !== undefined && URL.canParse(value) ? new URL(value) : undefined
-  const local =
-    url?.protocol === "http:" &&
-    (url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]")
-  return url !== undefined && (url.protocol === "https:" || local) && url.origin === value
-    ? Effect.succeed(url.origin)
-    : Effect.fail(TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }))
-}
+/** The value read as a URL, when it is one. */
+const parsedUrl = (value: string | undefined): O.Option<URL> =>
+  value !== undefined && URL.canParse(value) ? O.some(new URL(value)) : O.none()
+/** The loopback hosts a plain-HTTP Worker origin may name, for local work. */
+const loopbackHosts = ["127.0.0.1", "localhost", "[::1]"]
+/** Whether a URL is plain HTTP to this machine's loopback. */
+const isLoopbackHttp = (url: URL): boolean => url.protocol === "http:" && A.contains(loopbackHosts, url.hostname)
+/** Whether the URL is an HTTPS or loopback origin written exactly as given, with no path. */
+const isTransferOrigin = ({ url, value }: { readonly url: URL; readonly value: string | undefined }): boolean =>
+  (url.protocol === "https:" || isLoopbackHttp(url)) && url.origin === value
+/**
+ * Validate an origin before attaching a private credential.
+ *
+ * @category predicates
+ */
+export const urlOf = (value: string | undefined) =>
+  pipe(
+    parsedUrl(value),
+    O.filter((url) => isTransferOrigin({ url, value })),
+    O.match({
+      onNone: () =>
+        Effect.fail(
+          TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." })
+        ),
+      onSome: (url) => Effect.succeed(url.origin)
+    })
+  )
+/** The Worker origin the enrollment file saved; a stop with the reason given when the file cannot be read as one. */
+const savedWorker: {
+  (reason: string): (file: string) => Effect.Effect<string | undefined, TransferStopped, FileSystem.FileSystem>
+  (file: string, reason: string): Effect.Effect<string | undefined, TransferStopped, FileSystem.FileSystem>
+} = dual(2, (file: string, reason: string): Effect.Effect<string | undefined, TransferStopped, FileSystem.FileSystem> =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.readFileString(file)),
+    Effect.flatMap(LocalEnrollment.FromJson.decodeEffect),
+    Effect.mapBoth({ onSuccess: (local) => local.worker, onFailure: () => TransferStopped.make({ reason }) })
+  )
+)
+
 type CommandError = Config.ConfigError | PlatformError.PlatformError | TransferStopped
 type Services = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
 
@@ -94,7 +122,11 @@ const resolveAdmin = Effect.fn("agents.resolveAdmin")(function* (
   return secret
 })
 
-/** Enroll one machine and the clones whose sessions it captures. */
+/**
+ * Enroll one machine and the clones whose sessions it captures.
+ *
+ * @category programs
+ */
 export const enrollCommand = Command.make(
   "enroll",
   {
@@ -120,18 +152,14 @@ export const enrollCommand = Command.make(
       },
       { concurrency: 1 }
     )
-    const fs = yield* FileSystem.FileSystem
     const fallback = O.isNone(args.worker)
-      ? yield* fs.readFileString(locations.enrollmentFile).pipe(
-          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
-          Effect.mapBoth({
-            onSuccess: (local) => local.worker,
-            onFailure: () => TransferStopped.make({ reason: "Give --worker for the first enrollment." })
-          })
-        )
+      ? yield* savedWorker(locations.enrollmentFile, "Give --worker for the first enrollment.")
       : undefined
-    const url = yield* urlOf(O.getOrElse(args.worker, () => fallback))
-    const local = yield* S.decodeUnknownEffect(LocalEnrollment)({
+    const url = yield* args.worker.pipe(
+      O.getOrElse(() => fallback),
+      urlOf
+    )
+    const local = yield* LocalEnrollment.decodeUnknownEffect({
       person: args.person,
       machine: args.machine,
       worker: url,
@@ -161,14 +189,21 @@ export const enrollCommand = Command.make(
 )
 
 const groupClones = (pairs: ReadonlyArray<{ readonly repository: string; readonly clone: string }>) =>
-  A.map(R.toEntries(A.groupBy(pairs, (pair) => pair.repository)), ([repository, items]) => ({
-    repository,
-    clones: A.map(items, (item) => item.clone)
-  }))
+  R.collect(
+    A.groupBy(pairs, (pair) => pair.repository),
+    (repository, items) => ({
+      repository,
+      clones: A.map(items, (item) => item.clone)
+    })
+  )
 
 const quantity = (count: number) => (unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`
 
-/** Send queued capture runs. */
+/**
+ * Send queued capture runs.
+ *
+ * @category programs
+ */
 export const sendCommand = Command.make(
   "send",
   {
@@ -182,20 +217,10 @@ export const sendCommand = Command.make(
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<void, CommandError, Services> {
     const locations = yield* files(args)
-    const fs = yield* FileSystem.FileSystem
     const given = yield* O.match(args.worker, {
       onSome: Effect.succeed,
       onNone: () =>
-        fs.readFileString(locations.enrollmentFile).pipe(
-          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
-          Effect.mapBoth({
-            onSuccess: (local) => local.worker,
-            onFailure: () =>
-              TransferStopped.make({
-                reason: "Unable to read the enrollment; give --worker or check the enrollment."
-              })
-          })
-        )
+        savedWorker(locations.enrollmentFile, "Unable to read the enrollment; give --worker or check the enrollment.")
     })
     const url = yield* urlOf(given)
     const summary = yield* send({ ...locations, url, data: O.getOrElse(args.data, () => locations.data) })

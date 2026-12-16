@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9b508f317a77dc9ed4aa5daca0c82eb01ffd4508c9471718716e09c774b3e45",
+  "review_key": "similar-code:review:v1:433b621f81a037b7b4bb2d2bd290fd9bc19bb9d6756d3917c049e8fdc56e17d8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterJoinOperator (data-table) offers the raw join operators of JOIN_OPERATORS and narrows the choice with JoinOperators.is; the scratchpad's FilterJoinOperator offers its And/Or joins in words (joinWords) and finds the chosen one with A.findFirst. The scratchpad experiment stays apart from the kit until it graduates."
+}

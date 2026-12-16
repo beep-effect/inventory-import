@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d25eafc0ebea7ee9af401ac200d5737a22f46fee97bcb88d5aa80e1c2281b5d",
+  "review_key": "similar-code:review:v1:17ce7c3f773a7985298c53652f5bff9d42744d3e4f29bf3b0c784ec4751ba71c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "optionalDefect is an optional Defect with stack and an always-equal equivalence; optionalDefectMessage is an optional NonEmptyString message. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

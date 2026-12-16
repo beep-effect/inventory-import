@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a43c7a5c5c066c226ce14a9859cfb50b9311ae0d719aacb3e35360f7b2e1bd8e",
+  "review_key": "similar-code:review:v1:a68f20deca38e4036217663783c94fb76c29e8bd0f2535221add96edb84b78f4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ontologyTermsCode declared lists every declared name (const or not, functions and classes too) with its node and a constant flag; SchemaIdiomHints declaredConsts keeps only const variable declarators that have an initializer and returns [name, init] pairs on the typed oxc AST."
+}

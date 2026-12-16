@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f709f7218153f2fc9430fd7f076b326ab257c889101094a6d6452485703209fd",
+  "review_key": "similar-code:review:v1:75c7c06d27acab8261cedb6f9dd168c472aca0308651284639503b7c4e07addf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverClose and Popover are two parts of popover.tsx: PopoverClose renders <PopoverClosePart>; Popover renders <PopoverPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

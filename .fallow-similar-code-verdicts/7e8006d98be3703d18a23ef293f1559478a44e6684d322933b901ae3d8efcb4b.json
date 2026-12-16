@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e8006d98be3703d18a23ef293f1559478a44e6684d322933b901ae3d8efcb4b",
+  "review_key": "similar-code:review:v1:b0da3ba881c713bb2c3e26e4f5c00e0980044ae4a6b40c9c021bcace78c70453",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isBlockMapCstNode accepts only block mappings, used to tell an implicit key from a scalar, while isMapCstNode accepts block and flow mappings, used to choose the map walk at all."
+}

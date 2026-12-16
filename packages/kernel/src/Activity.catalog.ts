@@ -11,23 +11,45 @@ import type { Book } from "@beep/locale/Catalog"
 import { SourceHash, modelEntry } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { withJsonText } from "@beep/schema/Wire"
 
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The assignment or removal of a file column in a recorded match. */
+/**
+ * A column assigned or cleared by a match in an import
+ *
+ * **Details**
+ *
+ * The assignment or removal of a file column in a recorded match.
+ *
+ * @category models
+ */
 export const MatchPart = S.TaggedUnion({
   Assigned: { key: S.String, field: S.String, letter: S.String, heading: S.String, fileName: S.String },
   Cleared: { key: S.String, field: S.String, fileName: S.String }
 }).pipe($I.annotate("MatchPart", { description: "A column assigned or cleared by a match in an import" }))
-/** The number of earlier decisions a column match reversed, grouped by decision kind. */
+/**
+ * Decisions taken back by a match, counted by kind
+ *
+ * **Details**
+ *
+ * The number of earlier decisions a column match reversed, grouped by decision kind.
+ *
+ * @category models
+ */
 export const MatchCount = S.TaggedUnion({
   Accept: { count: S.Natural },
   Stored: { count: S.Natural },
   Twin: { count: S.Natural },
   Undo: { count: S.Natural }
 }).pipe($I.annotate("MatchCount", { description: "Decisions taken back by a match, counted by kind" }))
-/** Messages identifying the field and file column that a match changed. */
+/**
+ * Messages identifying the field and file column that a match changed.
+ *
+ * @category constants
+ */
 export const matchParts = {
   cases: MatchPart,
   en: {
@@ -52,7 +74,11 @@ export const matchParts = {
   },
   "es-MX": {}
 } satisfies Book<typeof MatchPart>
-/** Plural messages for decisions reversed by a column match. */
+/**
+ * Plural messages for decisions reversed by a column match.
+ *
+ * @category constants
+ */
 export const matchCounts = {
   cases: MatchCount,
   en: {
@@ -106,7 +132,15 @@ const downloadFields = {
   rows: S.Natural
 }
 
-/** Facts stored with an audit event so each reader can see its details in their own language. */
+/**
+ * The recorded details of an action shown in Activity
+ *
+ * **Details**
+ *
+ * Facts stored with an audit event so each reader can see its details in their own language.
+ *
+ * @category models
+ */
 export const ActivityFact = S.TaggedUnion({
   Matched: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },
   MatchedWithTakeBacks: { parts: S.Array(MatchPart), takeBacks: S.Array(MatchCount) },
@@ -118,6 +152,13 @@ export const ActivityFact = S.TaggedUnion({
   PersonAdded: { name: S.String, role: Role },
   PersonRemoved: { name: S.String, role: Role },
   RoleChanged: { name: S.String, from: Role, to: Role },
+  TeamCreated: { team: S.String },
+  TeamRenamed: { from: S.String, to: S.String },
+  TeamDeleted: { team: S.String },
+  TeamMemberAdded: { name: S.String, team: S.String },
+  TeamMemberRemoved: { name: S.String, team: S.String },
+  DefinedRoleGranted: { name: S.String, role: S.String },
+  DefinedRoleRevoked: { name: S.String, role: S.String },
   ConfirmFailed: { fileName: S.String },
   TakeBackFailed: { fileName: S.String },
   Uploaded: { fileName: S.String, rows: S.Natural },
@@ -127,11 +168,19 @@ export const ActivityFact = S.TaggedUnion({
   ReopenedForRows: { fileName: S.String },
   ItemEdited: { sku: S.String, name: S.String },
   Imported: { fileName: S.String, created: S.Natural, updated: S.Natural },
-  TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
-}).pipe($I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }))
+  TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural },
+  FinishedTakeBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
+}).pipe(
+  $I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }),
+  withJsonText
+)
 export type MatchPart = typeof MatchPart.Type
 export declare namespace MatchPart {
-  /** The file and field information carried by a recorded column assignment or removal. */
+  /**
+   * The file and field information carried by a recorded column assignment or removal.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Assigned"
@@ -145,7 +194,11 @@ export declare namespace MatchPart {
 }
 export type MatchCount = typeof MatchCount.Type
 export declare namespace MatchCount {
-  /** The decision kind and count written when a match reverses earlier decisions. */
+  /**
+   * The decision kind and count written when a match reverses earlier decisions.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Accept"; readonly count: number }
     | { readonly _tag: "Stored"; readonly count: number }
@@ -154,7 +207,11 @@ export declare namespace MatchCount {
 }
 export type ActivityFact = typeof ActivityFact.Type
 export declare namespace ActivityFact {
-  /** The tagged audit event and its recorded parameters before decoding. */
+  /**
+   * The tagged audit event and its recorded parameters before decoding.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Matched"
@@ -192,6 +249,13 @@ export declare namespace ActivityFact {
     | { readonly _tag: "PersonAdded"; readonly name: string; readonly role: Role.Encoded }
     | { readonly _tag: "PersonRemoved"; readonly name: string; readonly role: Role.Encoded }
     | { readonly _tag: "RoleChanged"; readonly name: string; readonly from: Role.Encoded; readonly to: Role.Encoded }
+    | { readonly _tag: "TeamCreated"; readonly team: string }
+    | { readonly _tag: "TeamRenamed"; readonly from: string; readonly to: string }
+    | { readonly _tag: "TeamDeleted"; readonly team: string }
+    | { readonly _tag: "TeamMemberAdded"; readonly name: string; readonly team: string }
+    | { readonly _tag: "TeamMemberRemoved"; readonly name: string; readonly team: string }
+    | { readonly _tag: "DefinedRoleGranted"; readonly name: string; readonly role: string }
+    | { readonly _tag: "DefinedRoleRevoked"; readonly name: string; readonly role: string }
     | { readonly _tag: "Uploaded"; readonly fileName: string; readonly rows: number }
     | { readonly _tag: "RemovedOpen"; readonly fileName: string; readonly rows: number }
     | { readonly _tag: "RemovedAfterTakeBack"; readonly fileName: string; readonly rows: number }
@@ -208,6 +272,13 @@ export declare namespace ActivityFact {
         readonly restored: number
         readonly kept: number
       }
+    | {
+        readonly _tag: "FinishedTakeBack"
+        readonly fileName: string
+        readonly removed: number
+        readonly restored: number
+        readonly kept: number
+      }
 }
 
 /**
@@ -217,7 +288,10 @@ export declare namespace ActivityFact {
  */
 export const DownloadFact = S.Union([ActivityFact.cases.Downloaded, ActivityFact.cases.ReviewDownload]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" })
+  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type DownloadFact = typeof DownloadFact.Type
 export declare namespace DownloadFact {
@@ -235,7 +309,11 @@ const Count = S.TaggedUnion({
   Restored: { count: S.Natural },
   Kept: { count: S.Natural }
 }).pipe($I.annotate("Count", { description: "The number of items affected by one part of an import or take-back" }))
-/** Plural phrases for items replaced, removed, restored or kept. */
+/**
+ * Plural phrases for items replaced, removed, restored or kept.
+ *
+ * @category constants
+ */
 export const counts = {
   cases: Count,
   en: {
@@ -278,7 +356,11 @@ export const counts = {
   "es-MX": {}
 } satisfies Book<typeof Count>
 
-/** Action codes exposed by the Activity API across reader languages. */
+/**
+ * Action codes exposed by the Activity API across reader languages.
+ *
+ * @category converting
+ */
 export const activityActionCode = ActivityFact.match({
   Matched: () => "MatchedAColumn",
   MatchedWithTakeBacks: () => "MatchedAColumn",
@@ -290,6 +372,13 @@ export const activityActionCode = ActivityFact.match({
   PersonAdded: () => "AddedPerson",
   PersonRemoved: () => "RemovedPerson",
   RoleChanged: () => "ChangedRole",
+  TeamCreated: () => "CreatedTeam",
+  TeamRenamed: () => "RenamedTeam",
+  TeamDeleted: () => "DeletedTeam",
+  TeamMemberAdded: () => "AddedTeamMember",
+  TeamMemberRemoved: () => "RemovedTeamMember",
+  DefinedRoleGranted: () => "GrantedDefinedRole",
+  DefinedRoleRevoked: () => "RevokedDefinedRole",
   ConfirmFailed: () => "ImportFailed",
   TakeBackFailed: () => "TakeBackFailed",
   Uploaded: () => "UploadedAFile",
@@ -299,10 +388,15 @@ export const activityActionCode = ActivityFact.match({
   ReopenedForRows: () => "ReopenedAnImport",
   ItemEdited: () => "EditedAnItem",
   Imported: () => "ImportedItems",
-  TookBack: () => "TookBackAnImport"
+  TookBack: () => "TookBackAnImport",
+  FinishedTakeBack: () => "FinishedACutOffTakeBack"
 })
 
-/** Short labels for the action column of the audit trail. */
+/**
+ * Short labels for the action column of the audit trail.
+ *
+ * @category constants
+ */
 export const actions = {
   cases: ActivityFact,
   en: {
@@ -316,6 +410,13 @@ export const actions = {
     PersonAdded: "Added a person",
     PersonRemoved: "Removed a person",
     RoleChanged: "Changed a role",
+    TeamCreated: "Created a team",
+    TeamRenamed: "Renamed a team",
+    TeamDeleted: "Deleted a team",
+    TeamMemberAdded: "Added someone to a team",
+    TeamMemberRemoved: "Removed someone from a team",
+    DefinedRoleGranted: "Granted a defined role",
+    DefinedRoleRevoked: "Revoked a defined role",
     ConfirmFailed: "Import failed, nothing was written",
     TakeBackFailed: "Take-back failed, nothing was changed",
     Uploaded: "Uploaded a file",
@@ -325,7 +426,8 @@ export const actions = {
     ReopenedForRows: "Reopened an import",
     ItemEdited: "Edited an item",
     Imported: "Imported items",
-    TookBack: "Took back an import"
+    TookBack: "Took back an import",
+    FinishedTakeBack: "Finished a take-back that was interrupted"
   },
   es: {
     Matched: modelEntry({
@@ -472,7 +574,11 @@ export const actions = {
   "es-MX": {}
 } satisfies Book<typeof ActivityFact>
 
-/** Messages describing the recorded facts behind an audit action. */
+/**
+ * Messages describing the recorded facts behind an audit action.
+ *
+ * @category constants
+ */
 export const details = {
   cases: ActivityFact,
   en: {
@@ -491,6 +597,13 @@ export const details = {
     PersonAdded: "{$name} as {$role}",
     PersonRemoved: "{$name} ({$role})",
     RoleChanged: "{$name}: {$from} to {$to}",
+    TeamCreated: "{$team}",
+    TeamRenamed: "{$from} to {$to}",
+    TeamDeleted: "{$team}",
+    TeamMemberAdded: "{$name} to {$team}",
+    TeamMemberRemoved: "{$name} from {$team}",
+    DefinedRoleGranted: "{$name}: {$role}",
+    DefinedRoleRevoked: "{$name}: {$role}",
     ConfirmFailed: "{$fileName}",
     TakeBackFailed: "{$fileName}",
     Uploaded: ".input {$rows :integer useGrouping=never}\n{{{$fileName}: {$rows} rows staged, nothing imported yet}}",
@@ -502,7 +615,8 @@ export const details = {
     ReopenedForRows: "{$fileName}: to fix the rows that were not imported",
     ItemEdited: "{$sku} {$name}",
     Imported: ".input {$created :integer useGrouping=never}\n{{Created {$created} items{$updated} from {$fileName}}}",
-    TookBack: "{$fileName}: removed {$removed}{$restored}{$kept}"
+    TookBack: "{$fileName}: removed {$removed}{$restored}{$kept}",
+    FinishedTakeBack: "{$fileName}: removed {$removed}{$restored}{$kept}"
   },
   es: {
     Matched: modelEntry({
@@ -665,9 +779,17 @@ export const details = {
   }
 } satisfies Book<typeof ActivityFact>
 
-/** The audit catalogs included in the edition recorded with an import. */
+/**
+ * The audit catalogs included in the edition recorded with an import.
+ *
+ * @category constants
+ */
 export const activityBooks = { actions, details, counts, matchParts, matchCounts }
-/** Render the action label and detail of one audit event for the reader. */
+/**
+ * Render the action label and detail of one audit event for the reader.
+ *
+ * @category formatting
+ */
 export const sayActivity = (words: WordsShape) => (fact: ActivityFact) => ({
   action: words.say(fact, actions),
   detail: words.say(fact, details)

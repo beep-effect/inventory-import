@@ -69,7 +69,7 @@ afterEach(() => {
 
 describe("the browser's storage", () => {
   it("keeps the key and the text as given: no prefix, no encoding", () => {
-    const kept: Record<string, string> = {}
+    const kept: Record<string, string> = R.empty<string, string>()
     const storage = browserStorage(() => storageOf(kept))
     storage.write("inventory:tab", "6f1c2d3e-0a4b-4c5d-8e6f-7a8b9c0d1e2f")
     storage.write("signed-in", "yes")
@@ -87,7 +87,7 @@ describe("the tab's id, kept under inventory:tab in the tab's own storage", () =
   })
 
   it("reads a kept text that is no v4 UUID as no id, and writes a new one over it", () => {
-    // The tab has only ever written v4 UUIDs here (since 2026-11-20): any other text is no id it made.
+    // The tab has only ever written v4 UUIDs here: any other text is no id it made.
     const tab: Record<string, string> = { "inventory:tab": "tab-1" }
     openTab({ tab, locks: false })
     const registry = AtomRegistry.make()
@@ -98,7 +98,7 @@ describe("the tab's id, kept under inventory:tab in the tab's own storage", () =
   })
 
   it("is a new UUID v4 written as plain text when nothing was kept, under that one key", () => {
-    const tab: Record<string, string> = {}
+    const tab: Record<string, string> = R.empty<string, string>()
     openTab({ tab, locks: false })
     const registry = AtomRegistry.make()
     const id = registry.get(thisTab)

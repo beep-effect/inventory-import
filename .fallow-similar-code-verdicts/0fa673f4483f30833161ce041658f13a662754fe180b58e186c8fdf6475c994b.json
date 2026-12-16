@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0fa673f4483f30833161ce041658f13a662754fe180b58e186c8fdf6475c994b",
+  "review_key": "similar-code:review:v1:ba21cc91c11fbe9d40b314653b91e8c9c30f43984c451548594a8e7004c27146",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selfLink and unexportedLink are two rules of the public-surface law with different conditions."
+}

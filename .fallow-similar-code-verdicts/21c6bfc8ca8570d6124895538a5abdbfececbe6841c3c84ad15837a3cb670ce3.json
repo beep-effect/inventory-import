@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21c6bfc8ca8570d6124895538a5abdbfececbe6841c3c84ad15837a3cb670ce3",
+  "review_key": "similar-code:review:v1:8c399c4b3055f77b45571ccc5cef01ef2799134d615140f87a32295efe98f81e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "queried runs any SQL through wrangler execute --json and flattens the results; ledger is one use of queried that selects the d1_migrations rows and decodes them as LedgerRow. Caller and callee, not two copies."
+}

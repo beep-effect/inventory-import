@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b28775999f821672ca4e61a99ec7d4fb6d8596460b98e63b6142d7f92f5f9d92",
+  "review_key": "similar-code:review:v1:79b5b5215742c0a22e89aff74261db51b4b163c8cdb20c38ad5743ac1e48df05",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authColumns accountFields and teamMemberFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+}

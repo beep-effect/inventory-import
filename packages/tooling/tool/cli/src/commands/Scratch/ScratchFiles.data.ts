@@ -1,8 +1,8 @@
 /**
  * The scratchpad's own configuration, kept here: `scratch new` writes a file that is missing, `scratch check` names one
- * that differs, and the slow test of the templates builds its scratchpad from these texts. So CI reads nothing of the
- * scratchpad (decision "the scratchpad", 2026-11-22, its install: out of the workspaces, its own lock). The
- * package.json is written only when missing: an experiment's libraries change it afterwards.
+ * that differs, and the slow test of the templates builds its scratchpad from these texts. The diagnostics gate also
+ * checks the scratchpad, which has its own lockfile. The CLI writes package.json only when missing because
+ * experiments can add their own libraries.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,7 @@ const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 /**
  * The scratchpad's files, from its folder.
  *
- * @category data
+ * @category constants
  */
 export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
   templateFile({
@@ -31,12 +31,22 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       '  "license": "MIT",',
       '  "type": "module",',
       '  "scripts": {',
-      '    "types": "tsrs -p tsconfig.json",',
+      '    "serve": "vite --config vite.config.ts",',
       '    "tests": "vitest run",',
-      '    "serve": "vite --config vite.config.ts"',
+      '    "types": "tsrs -p tsconfig.json"',
       "  },",
       '  "dependencies": {},',
       '  "devDependencies": {}',
+      "}"
+    ])
+  }),
+  templateFile({
+    name: ".oxlintrc.json",
+    text: lines([
+      "{",
+      '  "$schema": "../node_modules/@effect/tsgo/oxlint-schema.json",',
+      '  "extends": ["../.oxlintrc.web.jsonc", "../.oxlintrc.atoms.jsonc"],',
+      '  "ignorePatterns": ["**/.state/**", "**/node_modules/**", "**/dist/**"]',
       "}"
     ])
   }),
@@ -45,8 +55,8 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
     text: lines([
       "{",
       "  // One project for every experiment: the repository's profile with nothing turned off, so the type-checker and the",
-      "  // Effect diagnostics say of an experiment what they would say of a package. Nothing but `bun run beep scratch check`",
-      "  // reads it. An experiment may draw a screen, so the browser's types and JSX are on. The scratchpad's own configuration",
+      "  // Effect diagnostics say of an experiment what they would say of a package. Both the configs law and `bun run beep scratch check`",
+      "  // read it. An experiment may draw a screen, so the browser's types and JSX are on. The scratchpad's own configuration",
       "  // files are in it too: the experiments' isolation (their port, their cache) rests on them.",
       '  "extends": "../tsconfig.base.json",',
       '  "$schema": "../node_modules/@effect/tsgo/schema.json",',
@@ -57,7 +67,8 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       '    "types": ["node", "vite/client"],',
       '    "jsx": "react-jsx"',
       "  },",
-      '  "include": ["experiments", "*.config.ts"]',
+      '  "include": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],',
+      '  "exclude": ["**/node_modules", "**/.state", "**/*.bombadil.ts"]',
       "}"
     ])
   }),
@@ -71,7 +82,7 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       "// nothing from the workspaces.",
       "export default defineConfig({",
       "  test: {",
-      '    include: ["experiments/**/*.test.{ts,tsx}"],',
+      '    include: ["experiments/*/test/**/*.test.{ts,tsx}"],',
       "    passWithNoTests: true,",
       "    testTimeout: 30_000,",
       "    hookTimeout: 60_000,",
@@ -95,6 +106,10 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       "export default defineConfig({",
       "  plugins: [react(), tailwindcss()],",
       '  cacheDir: ".state/vite",',
+      "  // Every page module of the served experiment is scanned for its dependencies at start, the lazily loaded ones too:",
+      '  // a dependency first met when a lazy chunk loads made Vite optimize again mid-session ("Outdated Optimize Dep"),',
+      '  // and the page then held two copies of React ("Invalid hook call").',
+      '  optimizeDeps: { entries: ["**/*.tsx", "!**/*.test.tsx", "!**/node_modules/**", "!.state/**"] },',
       "  server: { port: 5273, strictPort: false }",
       "})"
     ])

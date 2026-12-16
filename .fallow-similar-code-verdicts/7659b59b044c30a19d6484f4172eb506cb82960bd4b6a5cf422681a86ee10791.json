@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7659b59b044c30a19d6484f4172eb506cb82960bd4b6a5cf422681a86ee10791",
+  "review_key": "similar-code:review:v1:ed72ac2b942cfddc9997ac8496616a84766cfe0abe7f6f5b1dab28b9b26ccaec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DateFilterValue is the filter menu's date field of one TanStack filter; the scratchpad's DataTableDateFilter is a toolbar date chip with quick ranges."
+}

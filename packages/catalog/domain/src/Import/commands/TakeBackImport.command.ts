@@ -89,6 +89,18 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
+ * Refuses `MoreKeptThanInForce` when a take-back keeps more items than are in force, or more replaced items than were
+ * replaced.
+ */
+const keptFits = Effect.fnUntraced(function* (act: {
+  readonly s: ImportState.Imported | ImportState.Open
+  readonly cmd: Command
+}): Effect.fn.Return<void, MoreKeptThanInForce> {
+  const { s, cmd } = act
+  if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
+})
+
+/**
  * Takes back everything a confirmed or reopened import has in force, recording one `ImportTakenBack` at the next
  * change number: it removes what was not kept, and puts back what was replaced and not kept.
  *
@@ -128,7 +140,7 @@ export const decide: {
    * }))
    * const before = ItemsWritten.evolve(closed, ItemsWritten.Event.make({ plan: "plan-1", created: 2, updated: 0, skipped: [] }))
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 4, kept: 1, keptReplaced: 0 })
-   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.removed // => 1
    * after[0]?.kept // => 1
@@ -165,7 +177,7 @@ export const decide: {
    * }))
    * const before = ItemsWritten.evolve(closed, ItemsWritten.Event.make({ plan: "plan-1", created: 2, updated: 0, skipped: [] }))
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 4, kept: 1, keptReplaced: 0 })
-   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.removed // => 1
    * after[0]?.kept // => 1
@@ -195,7 +207,7 @@ export const decide: {
     if (s.standing < 1) return yield* NotImported.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
-    if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
+    yield* keptFits({ s, cmd })
     return [
       ImportTakenBack.Event.make({
         change: s.changes + 1,
@@ -204,7 +216,8 @@ export const decide: {
         restored: s.replaced - cmd.keptReplaced,
         keptReplaced: cmd.keptReplaced,
         by: actor.memberId,
-        since: s.tookBackAt
+        since: s.tookBackAt,
+        operator: actor.operator
       })
     ]
   })

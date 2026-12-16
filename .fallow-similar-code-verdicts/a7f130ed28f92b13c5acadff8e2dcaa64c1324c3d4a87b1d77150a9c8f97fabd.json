@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7f130ed28f92b13c5acadff8e2dcaa64c1324c3d4a87b1d77150a9c8f97fabd",
+  "review_key": "similar-code:review:v1:6a2f5716eff31bd8f39b93c7984df90f56e08c08ef3c8e7fbb7beb4dfa0a1d4f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderControl and SliderTrack are two parts of slider.tsx: SliderControl renders <SliderControlPart> with \"relative flex w-full touch-none items-center select-none ...\"; SliderTrack renders <SliderTrackPart> with \"relative grow rounded-full bg-muted data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

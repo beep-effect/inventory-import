@@ -3,6 +3,8 @@
  * with the type guard every typed column carries (TB-9), named `<table>_<column>_<rule>` (TB-10). Small and ours, beside
  * the tables, after beep-effect's `@beep/effect-drizzle`, and kept thin.
  *
+ * **Details**
+ *
  * - `ruleOf` reads a column's schema, on its encoded side, into a `ColumnRule`: a `LiteralKit` (any `S.Literals`) is a
  *   list of literals, `isInt` an integer, a bound of `isGreaterThan`, `isLessThan` or `isBetween` a range, a length
  *   filter a length, a NULL member (an `Option` stored as NULL) the NULL branch. A rule it cannot read (a pattern, a
@@ -21,12 +23,15 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
 import { sql } from "drizzle-orm"
@@ -133,7 +138,7 @@ export type WrittenCheckName<N extends string> = string extends N
  * checkName({ table: "item", column: "uom", rule: "known" }) // "item_uom_known"
  * ```
  *
- * @category rules
+ * @category constructors
  */
 export const checkName = <const T extends string, const C extends string, const R extends string>(parts: {
   readonly table: T & CheckSegment<T>
@@ -146,30 +151,25 @@ export const checkName = <const T extends string, const C extends string, const 
  * `CheckName`, one whose table is another table, or a duplicate, or one whose column is absent from the table or predicate. A table's test asserts
  * this is empty.
  *
- * @category rules
+ * @category getters
  */
 export const misnamedChecks = (table: SQLiteTable): ReadonlyArray<string> => {
   const { name, columns, checks } = getTableConfig(table)
   const columnNames = HashSet.fromIterable(A.map(columns, (column) => column.name))
-  const seen = MutableHashSet.empty<string>()
   const dialect = new SQLiteDialect()
-  return A.map(
-    A.filter(checks, (built) => {
-      const repeated = MutableHashSet.has(seen, built.name)
-      MutableHashSet.add(seen, built.name)
-      return (
-        repeated ||
-        !O.exists(
-          checkNameOf(built.name),
-          (parts) =>
-            parts.table === name &&
-            HashSet.has(columnNames, parts.column) &&
-            mentionsColumn(dialect.sqlToQuery(built.value, "indexes").sql, parts.column)
-        )
+  const [, findings] = A.mapAccum(checks, HashSet.empty<string>(), (seen, built) => {
+    const invalid =
+      HashSet.has(seen, built.name) ||
+      !O.exists(
+        checkNameOf(built.name),
+        (parts) =>
+          parts.table === name &&
+          HashSet.has(columnNames, parts.column) &&
+          mentionsColumn(dialect.sqlToQuery(built.value, "indexes").sql, parts.column)
       )
-    }),
-    (built) => built.name
-  )
+    return [HashSet.add(seen, built.name), invalid ? O.some(built.name) : O.none()]
+  })
+  return A.getSomes(findings)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -215,7 +215,7 @@ const literals = (values: A.NonEmptyReadonlyArray<CheckLiteral>): ReadonlyArray<
       A.filter(list, (literal) => typeOfLiteral(literal) === type),
       {
         onEmpty: (): ReadonlyArray<ValueRule> => [],
-        onNonEmpty: (group) => [ValueRule.make({ ...typed([type]), oneOf: O.some(group) })]
+        onNonEmpty: (group) => [ValueRule.make(Struct.assign(typed([type]), { oneOf: O.some(group) }))]
       }
     )
   )
@@ -225,32 +225,23 @@ const literals = (values: A.NonEmptyReadonlyArray<CheckLiteral>): ReadonlyArray<
 const listed = (values: A.NonEmptyReadonlyArray<CheckLiteral>): O.Option<ColumnRule> =>
   O.some(ColumnRule.make({ nullable: false, values: literals(values) }))
 
-/** The tighter of two lower ends: the higher, and at the same value the one that leaves the value out. */
-const higher = (bounds: { readonly kept: O.Option<Bound>; readonly next: Bound }): O.Option<Bound> =>
-  O.some(
-    O.match(bounds.kept, {
+/** Intersect two range ends, keeping an exclusive end when their values coincide. */
+const tighterBound = (bounds: {
+  readonly kept: O.Option<Bound>
+  readonly next: Bound
+  readonly prefer: typeof Num.isGreaterThan
+}): O.Option<Bound> =>
+  bounds.kept.pipe(
+    O.match({
       onNone: () => bounds.next,
-      onSome: (kept) =>
-        kept.value === bounds.next.value
-          ? Bound.make({ value: kept.value, exclusive: kept.exclusive || bounds.next.exclusive })
-          : kept.value > bounds.next.value
-            ? kept
-            : bounds.next
-    })
-  )
-
-/** The tighter of two upper ends: the lower, and at the same value the one that leaves the value out. */
-const lower = (bounds: { readonly kept: O.Option<Bound>; readonly next: Bound }): O.Option<Bound> =>
-  O.some(
-    O.match(bounds.kept, {
-      onNone: () => bounds.next,
-      onSome: (kept) =>
-        kept.value === bounds.next.value
-          ? Bound.make({ value: kept.value, exclusive: kept.exclusive || bounds.next.exclusive })
-          : kept.value < bounds.next.value
-            ? kept
-            : bounds.next
-    })
+      onSome: (kept) => {
+        if (kept.value === bounds.next.value) {
+          return Bound.make({ value: kept.value, exclusive: kept.exclusive || bounds.next.exclusive })
+        }
+        return bounds.prefer(kept.value, bounds.next.value) ? kept : bounds.next
+      }
+    }),
+    O.some
   )
 
 /** Where a filter's payload is read: the payload, and the key of the number wanted. */
@@ -275,32 +266,39 @@ const boundAt = (found: PayloadKey & { readonly exclusive: boolean }): O.Option<
 const filtersOf = (checks: ReadonlyArray<SchemaAST.Check<never>>): ReadonlyArray<SchemaAST.Filter<never>> =>
   A.flatMap(checks, (one) => ("checks" in one ? filtersOf(one.checks) : [one]))
 
-/** The rule with a lower end, the tighter of it and the one it had. */
-const withMinimum = (step: { readonly rule: ValueRule; readonly bound: O.Option<Bound> }): ValueRule =>
-  O.match(step.bound, {
-    onNone: () => step.rule,
-    onSome: (next) => ValueRule.make({ ...step.rule, minimum: higher({ kept: step.rule.minimum, next }) })
-  })
+/** The stricter end of a range is the greater minimum or the lesser maximum. */
+const preferBound = { minimum: Num.isGreaterThan, maximum: Num.isLessThan }
 
-/** The rule with an upper end, the tighter of it and the one it had. */
-const withMaximum = (step: { readonly rule: ValueRule; readonly bound: O.Option<Bound> }): ValueRule =>
-  O.match(step.bound, {
-    onNone: () => step.rule,
-    onSome: (next) => ValueRule.make({ ...step.rule, maximum: lower({ kept: step.rule.maximum, next }) })
-  })
+/** Apply a bound to one end of a rule, keeping the stricter of the two. */
+const withBound =
+  (end: keyof typeof preferBound) =>
+  (step: { readonly rule: ValueRule; readonly bound: O.Option<Bound> }): ValueRule =>
+    O.match(step.bound, {
+      onNone: () => step.rule,
+      onSome: (next) =>
+        ValueRule.make(
+          Struct.assign(
+            step.rule,
+            R.singleton(end, tighterBound({ kept: step.rule[end], next, prefer: preferBound[end] }))
+          )
+        )
+    })
+
+const withMinimum = withBound("minimum")
+const withMaximum = withBound("maximum")
 
 /** The more of two fewest lengths: a text must have both. */
 const fewest = (lengths: { readonly kept: O.Option<number>; readonly next: O.Option<number> }): O.Option<number> =>
   O.match(lengths.next, {
     onNone: () => lengths.kept,
-    onSome: (next) => O.some(O.match(lengths.kept, { onNone: () => next, onSome: (kept) => Math.max(kept, next) }))
+    onSome: (next) => lengths.kept.pipe(O.match({ onNone: () => next, onSome: (kept) => Math.max(kept, next) }), O.some)
   })
 
 /** The less of two most lengths: a text must keep within both. */
 const most = (lengths: { readonly kept: O.Option<number>; readonly next: O.Option<number> }): O.Option<number> =>
   O.match(lengths.next, {
     onNone: () => lengths.kept,
-    onSome: (next) => O.some(O.match(lengths.kept, { onNone: () => next, onSome: (kept) => Math.min(kept, next) }))
+    onSome: (next) => lengths.kept.pipe(O.match({ onNone: () => next, onSome: (kept) => Math.min(kept, next) }), O.some)
   })
 
 /** The rule with a length's ends, each the tighter of it and the one it had. */
@@ -309,11 +307,12 @@ const withLength = (step: {
   readonly minimum: O.Option<number>
   readonly maximum: O.Option<number>
 }): ValueRule =>
-  ValueRule.make({
-    ...step.rule,
-    minLength: fewest({ kept: step.rule.minLength, next: step.minimum }),
-    maxLength: most({ kept: step.rule.maxLength, next: step.maximum })
-  })
+  ValueRule.make(
+    Struct.assign(step.rule, {
+      minLength: fewest({ kept: step.rule.minLength, next: step.minimum }),
+      maxLength: most({ kept: step.rule.maxLength, next: step.maximum })
+    })
+  )
 
 /** What one known filter does to a rule, given the filter's payload. */
 type Tighten = (step: { readonly rule: ValueRule; readonly payload: unknown }) => ValueRule
@@ -323,7 +322,7 @@ type Tighten = (step: { readonly rule: ValueRule; readonly payload: unknown }) =
  * the filter checks), reading its `payload`.
  */
 const known = HashMap.fromIterable<string, Tighten>([
-  ["effect/schema/isInt", ({ rule }) => ValueRule.make({ ...rule, types: ["integer"] })],
+  ["effect/schema/isInt", ({ rule }) => ValueRule.make(Struct.assign(rule, { types: ["integer"] } as const))],
   [
     "effect/schema/isGreaterThan",
     ({ rule, payload }) => withMinimum({ rule, bound: boundAt({ payload, key: "exclusiveMinimum", exclusive: true }) })
@@ -378,10 +377,13 @@ const tightened = (step: { readonly rule: ValueRule; readonly filter: SchemaAST.
   O.match(O.fromNullishOr(step.filter.annotations?.representation), {
     onNone: () => step.rule,
     onSome: ({ id, payload }) =>
-      O.match(HashMap.get(known, id), {
-        onNone: () => step.rule,
-        onSome: (tighten) => tighten({ rule: step.rule, payload })
-      })
+      known.pipe(
+        HashMap.get(id),
+        O.match({
+          onNone: () => step.rule,
+          onSome: (tighten) => tighten({ rule: step.rule, payload })
+        })
+      )
   })
 
 /** The rule a node's filters make of `start`. */
@@ -421,36 +423,25 @@ const deepest = 16
 const one = (rule: ValueRule): O.Option<ColumnRule> => O.some(ColumnRule.make({ nullable: false, values: [rule] }))
 
 /** The rule an encoded node holds, if the reader knows the node. */
-const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.Option<ColumnRule> => {
-  const { ast } = node
-  return SchemaAST.isNull(ast)
-    ? O.some(ColumnRule.make({ nullable: true, values: [] }))
-    : SchemaAST.isString(ast)
-      ? one(withFilters({ start: typed(["text"]), ast }))
-      : SchemaAST.isTemplateLiteral(ast)
-        ? one(typed(["text"]))
-        : SchemaAST.isNumber(ast)
-          ? one(withFilters({ start: typed(["integer", "real"]), ast }))
-          : SchemaAST.isBoolean(ast)
-            ? listed([false, true])
-            : SchemaAST.isLiteral(ast)
-              ? P.isBigInt(ast.literal)
-                ? O.none()
-                : listed([ast.literal])
-              : SchemaAST.isEnum(ast)
-                ? A.match(
-                    A.map(ast.enums, ([, value]) => value),
-                    {
-                      onEmpty: () => O.none(),
-                      onNonEmpty: listed
-                    }
-                  )
-                : SchemaAST.isUnion(ast)
-                  ? O.map(O.all(A.map(ast.types, (member) => read({ ast: member, depth: node.depth }))), joined)
-                  : SchemaAST.isSuspend(ast) && node.depth < deepest
-                    ? read({ ast: ast.thunk(), depth: node.depth + 1 })
-                    : O.none()
-}
+const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.Option<ColumnRule> =>
+  Match.value(node.ast).pipe(
+    Match.tags({
+      Null: () => O.some(ColumnRule.make({ nullable: true, values: [] })),
+      String: (ast) => one(withFilters({ start: typed(["text"]), ast })),
+      TemplateLiteral: () => one(typed(["text"])),
+      Number: (ast) => one(withFilters({ start: typed(["integer", "real"]), ast })),
+      Boolean: () => listed([false, true]),
+      Literal: (ast) => (P.isBigInt(ast.literal) ? O.none() : listed([ast.literal])),
+      Enum: (ast) =>
+        A.match(
+          A.map(ast.enums, ([, value]) => value),
+          { onEmpty: O.none, onNonEmpty: listed }
+        ),
+      Union: (ast) => O.map(O.all(A.map(ast.types, (member) => read({ ast: member, depth: node.depth }))), joined),
+      Suspend: (ast) => (node.depth < deepest ? read({ ast: ast.thunk(), depth: node.depth + 1 }) : O.none())
+    }),
+    Match.orElse(() => O.none())
+  )
 
 /**
  * The rule a column's schema holds on its encoded side, the side SQLite stores: the type guard of its type, and the
@@ -460,13 +451,16 @@ const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.
  *
  * **Example** (A count that is never negative)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
  * import { ruleOf } from "@beep/d1/DrizzleCheck"
  *
- * ruleOf(S.Int.check(S.isGreaterThanOrEqualTo(0))) // integer, at least 0, never NULL
+ * const rule = ruleOf(S.Int.check(S.isGreaterThanOrEqualTo(0)))
+ * O.map(rule, (value) => value.nullable) // => O.some(false)
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const ruleOf = (schema: S.Top): O.Option<ColumnRule> => read({ ast: SchemaAST.toEncoded(schema.ast), depth: 0 })
 
@@ -518,8 +512,14 @@ const rangeParts = (ends: {
   readonly maximum: O.Option<Bound>
 }): ReadonlyArray<SQL> =>
   A.appendAll(
-    O.toArray(O.map(ends.minimum, (bound) => endOf({ column: ends.column, bound, above: true }))),
-    O.toArray(O.map(ends.maximum, (bound) => endOf({ column: ends.column, bound, above: false })))
+    ends.minimum.pipe(
+      O.map((bound) => endOf({ column: ends.column, bound, above: true })),
+      O.toArray
+    ),
+    ends.maximum.pipe(
+      O.map((bound) => endOf({ column: ends.column, bound, above: false })),
+      O.toArray
+    )
   )
 
 /** A length's ends as comparisons, the fewest first; a fewest of 0 says nothing. */
@@ -529,18 +529,21 @@ const lengthParts = (ends: {
   readonly maxLength: O.Option<number>
 }): ReadonlyArray<SQL> =>
   A.appendAll(
-    O.toArray(
-      O.flatMap(
-        O.filter(ends.minLength, (fewest) => fewest > 0),
-        (fewest) =>
-          O.some(
-            fewest === 1
-              ? sql`${ends.column} <> ''`
-              : sql`length(CAST(${ends.column} AS BLOB)) >= ${sql.raw(`${fewest}`)}`
-          )
-      )
+    ends.minLength.pipe(
+      O.filter((fewest) => fewest > 0),
+      O.flatMap((fewest) =>
+        O.some(
+          fewest === 1
+            ? sql`${ends.column} <> ''`
+            : sql`length(CAST(${ends.column} AS BLOB)) >= ${sql.raw(`${fewest}`)}`
+        )
+      ),
+      O.toArray
     ),
-    O.toArray(O.map(ends.maxLength, (most) => sql`length(${ends.column}) <= ${sql.raw(`${most}`)}`))
+    ends.maxLength.pipe(
+      O.map((most) => sql`length(${ends.column}) <= ${sql.raw(`${most}`)}`),
+      O.toArray
+    )
   )
 
 /** SQLite's rules for a column's affinity, in their order: the first whose words the declared type holds wins. */
@@ -556,7 +559,7 @@ const affinityRules: ReadonlyArray<readonly [RegExp, Affinity]> = [
  * `CHAR`, `CLOB` or `TEXT` is TEXT; `BLOB` or no type is BLOB; `REAL`, `FLOA` or `DOUB` is REAL; any other (`date`,
  * `numeric`) is NUMERIC.
  *
- * @category rules
+ * @category getters
  */
 export const affinityOf = (column: AnySQLiteColumn): Affinity => {
   const declared = column.getSQLType()
@@ -593,9 +596,10 @@ const storedOn = (guard: {
   readonly types: A.NonEmptyReadonlyArray<StoredType>
 }): Stored => {
   const types = A.dedupe(guard.types)
-  return O.match(
-    O.filter(HashMap.get(integerStoredAs, affinityOf(guard.column)), () => A.contains(types, "integer")),
-    {
+  return integerStoredAs.pipe(
+    HashMap.get(affinityOf(guard.column)),
+    O.filter(() => A.contains(types, "integer")),
+    O.match({
       onNone: (): Stored => ({ types, whole: false }),
       onSome: (asReal): Stored => ({
         types: A.dedupe(
@@ -603,7 +607,7 @@ const storedOn = (guard: {
         ),
         whole: !A.contains(types, "real")
       })
-    }
+    })
   )
 }
 
@@ -629,7 +633,7 @@ const guardParts = (guard: {
  * BLOB column, `IN ('integer', 'real')` and whole). A TEXT column stores a bound number as text before its check reads
  * it; there the guard holds NULL out, and on a column of another type (`date`) a number too.
  *
- * @category rules
+ * @category constructors
  */
 export const typeGuard = (guard: {
   readonly column: AnySQLiteColumn
@@ -640,7 +644,7 @@ export const typeGuard = (guard: {
  * The column holds one of `literals` (a `LiteralKit`'s `.literals`): `column IN (…)`, each literal written as SQL text,
  * a string quoted with each `'` doubled.
  *
- * @category rules
+ * @category constructors
  */
 export const literalsIn = (list: {
   readonly column: AnySQLiteColumn
@@ -651,7 +655,7 @@ export const literalsIn = (list: {
  * The column's number lies in a range: `column >= minimum` (or `>`, an exclusive end) and `column <= maximum` (or
  * `<`). With neither end, it holds anything (`1`).
  *
- * @category rules
+ * @category constructors
  */
 export const range = (ends: {
   readonly column: AnySQLiteColumn
@@ -667,7 +671,7 @@ export const range = (ends: {
  * its code units). Both are exact for ASCII text with no NUL; beyond it the check says less. With neither end, it
  * holds anything (`1`).
  *
- * @category rules
+ * @category constructors
  */
 export const lengthWithin = (ends: {
   readonly column: AnySQLiteColumn
@@ -680,7 +684,10 @@ const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: Va
   const { column, rule } = value
   return [
     ...guardParts({ column, types: rule.types, listed: O.isSome(rule.oneOf) }),
-    ...O.toArray(O.map(rule.oneOf, (list) => literalsIn({ column, literals: list }))),
+    ...rule.oneOf.pipe(
+      O.map((list) => literalsIn({ column, literals: list })),
+      O.toArray
+    ),
     ...rangeParts({ column, minimum: rule.minimum, maximum: rule.maximum }),
     ...lengthParts({ column, minLength: rule.minLength, maxLength: rule.maxLength })
   ]
@@ -692,14 +699,20 @@ const valueHolds = (value: { readonly column: AnySQLiteColumn; readonly rule: Va
  *
  * **Example** (A count that may be missing)
  *
- * ```ts broken
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { SQLiteDialect, integer, sqliteTable } from "drizzle-orm/sqlite-core"
  * import { holds, ruleOf } from "@beep/d1/DrizzleCheck"
  *
- * // "count" IS NULL OR (typeof("count") = 'integer' AND "count" >= 0)
- * O.map(ruleOf(S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(0)))), (rule) => holds({ column: t.count, rule }))
+ * const t = sqliteTable("items", { count: integer("count") })
+ * const rule = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.OptionFromNullOr, ruleOf, O.getOrThrow)
+ * const condition = new SQLiteDialect().sqlToQuery(holds({ column: t.count, rule })).sql
+ * Str.includes("IS NULL")(condition) // => true
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const holds = (written: { readonly column: AnySQLiteColumn; readonly rule: ColumnRule }): SQL => {
   const { column, rule } = written
@@ -721,16 +734,19 @@ export const holds = (written: { readonly column: AnySQLiteColumn; readonly rule
  * The SQL of the check a column's schema derives (`ruleOf`, then `holds`); `None` when the schema's encoded side is
  * not one the reader knows.
  *
- * @category rules
+ * @category converting
  */
 export const derived = (column: { readonly column: AnySQLiteColumn; readonly schema: S.Top }): O.Option<SQL> =>
-  O.map(ruleOf(column.schema), (rule) => holds({ column: column.column, rule }))
+  column.schema.pipe(
+    ruleOf,
+    O.map((rule) => holds({ column: column.column, rule }))
+  )
 
 /**
  * Several rules that must all hold, each in parentheses: a derived rule and a hand-written one folded into a column's
  * one named check.
  *
- * @category rules
+ * @category combinators
  */
 export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ each: rules, word: "AND", wrapped: true })
 
@@ -742,19 +758,27 @@ export const allOf = (rules: A.NonEmptyReadonlyArray<SQL>): SQL => joinedBy({ ea
  *
  * **Example** (The unit of an item, from its `LiteralKit`)
  *
- * ```ts broken
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as S from "effect/Schema"
+ * import { getTableConfig, sqliteTable, text } from "drizzle-orm/sqlite-core"
  * import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
  *
- * export const item = sqliteTable("item", { uom: text("uom").notNull() }, (t) => [
+ * const Uom = S.Literals(["each", "box"])
+ * const item = sqliteTable("item", { uom: text("uom").notNull() }, (t) => [
  *   ...derivedCheck({ name: checkName({ table: "item", column: "uom", rule: "known" }), column: t.uom, schema: Uom })
  * ])
+ * A.map(getTableConfig(item).checks, (check) => check.name) // => ["item_uom_known"]
  * ```
  *
- * @category rules
+ * @category constructors
  */
 export const derivedCheck = <const N extends string>(named: {
   readonly name: N & WrittenCheckName<N>
   readonly column: AnySQLiteColumn
   readonly schema: S.Top
 }): ReadonlyArray<CheckBuilder> =>
-  O.toArray(O.map(derived({ column: named.column, schema: named.schema }), (value) => check(named.name, value)))
+  derived({ column: named.column, schema: named.schema }).pipe(
+    O.map((value) => check(named.name, value)),
+    O.toArray
+  )

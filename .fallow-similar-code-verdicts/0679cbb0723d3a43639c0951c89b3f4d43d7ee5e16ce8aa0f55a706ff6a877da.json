@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0679cbb0723d3a43639c0951c89b3f4d43d7ee5e16ce8aa0f55a706ff6a877da",
+  "review_key": "similar-code:review:v1:a8fc77157764864abec242642bca0894767a16a5b10b5bf1c5cc084937ceaaed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "domainOf gives a property expression's domain: the named domain, the range of an inverse's property, or the first property's domain in a chain. rangeOf gives its range, mirrored. Each calls the other for an inverse."
+}

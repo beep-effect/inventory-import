@@ -8,16 +8,23 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "../../internal/identity.ts"
 
-/** The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets. */
+/**
+ * The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets.
+ *
+ * @category constants
+ */
 export const sessionCookieScheme = "sessionCookie"
 
 /**
@@ -65,7 +72,9 @@ class Operation extends S.Opaque<Operation, { readonly brand: unique symbol }>()
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("Operation", { description: "The read view of a generated OpenAPI operation" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(Operation)
+}
 
 /** The response reference used to recognize the cross-site refusal; inline schemas carry no reference. */
 class ResponseReference extends S.Opaque<ResponseReference, { readonly brand: unique symbol }>()(
@@ -79,7 +88,9 @@ class ResponseReference extends S.Opaque<ResponseReference, { readonly brand: un
       })
     ).pipe(S.annotateKey({ description: "Response media types" }), S.OptionFromOptionalKey)
   }).pipe($I.annotate("ResponseReference", { description: "Reference fields of an OpenAPI response" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(ResponseReference)
+}
 
 /** Every operation of the document, decoded where read, beside its original mutable write target. */
 const operationsOf = (
@@ -90,7 +101,7 @@ const operationsOf = (
       ? A.filterMap(
           methods,
           Filter.fromPredicateOption((method) =>
-            O.map(S.decodeUnknownOption(Operation)(item[method]), (read) => ({
+            O.map(Operation.decodeUnknownOption(item[method]), (read) => ({
               method,
               operation: objectAt(item, method),
               read
@@ -102,27 +113,36 @@ const operationsOf = (
 
 const refPrefix = "#/components/schemas/"
 
+/** The new `$ref` of a reference to a renamed component schema; none for any other value. */
+const renamedRef = ({
+  ref,
+  renamed
+}: {
+  readonly ref: unknown
+  readonly renamed: R.ReadonlyRecord<string, string>
+}): O.Option<string> =>
+  P.isString(ref) && Str.startsWith(refPrefix)(ref)
+    ? O.map(R.get(renamed, Str.slice(refPrefix.length)(ref)), (name) => `${refPrefix}${name}`)
+    : O.none()
+
 /** Every `$ref` to a component schema, anywhere in the document, pointed at the component's new name. */
 const renameRefs: {
-  (renamed: Readonly<Record<string, string>>): (node: unknown) => void
-  (node: unknown, renamed: Readonly<Record<string, string>>): void
-} = dual(2, (node: unknown, renamed: Readonly<Record<string, string>>): void => {
+  (renamed: R.ReadonlyRecord<string, string>): (node: unknown) => void
+  (node: unknown, renamed: R.ReadonlyRecord<string, string>): void
+} = dual(2, (node: unknown, renamed: R.ReadonlyRecord<string, string>): void => {
   if (A.isArray(node)) {
     for (const item of node) renameRefs(item, renamed)
     return
   }
   if (!P.isObject(node)) return
-  const ref = node["$ref"]
-  if (P.isString(ref) && Str.startsWith(refPrefix)(ref)) {
-    const name = Str.slice(refPrefix.length)(ref)
-    if (R.has(renamed, name)) node["$ref"] = `${refPrefix}${renamed[name]}`
-  }
+  const ref = renamedRef({ ref: node["$ref"], renamed })
+  if (O.isSome(ref)) R.assignProperty(node, "$ref", ref.value)
   for (const value of R.values(node)) renameRefs(value, renamed)
 })
 
 /** A part of the document as JSON writes it, told apart by its structure, not by Effect's opaque `Schema.Json`. */
-const DocumentPart = S.suspend((): S.Codec<S.Json> =>
-  S.Union([S.Null, S.Boolean, S.Finite, S.String, S.Array(DocumentPart), S.Record(S.String, DocumentPart)])
+const DocumentPartShape: S.Codec<S.Json> = S.suspend((): S.Codec<S.Json> =>
+  S.Union([S.Null, S.Boolean, S.Finite, S.String, S.Array(DocumentPartShape), S.Record(S.String, DocumentPartShape)])
 )
 
 /**
@@ -130,13 +150,14 @@ const DocumentPart = S.suspend((): S.Codec<S.Json> =>
  * Derived from the structure, so it compares afresh on every pass: `Equal.equals` would remember a pair of objects
  * that a later pass has changed in place.
  */
-const sameJson = S.toEquivalence(DocumentPart)
-const isDocumentPart = S.is(DocumentPart)
+const DocumentPart = DocumentPartShape.pipe(
+  withStatics((schema) => ({ equivalence: S.toEquivalence(schema), is: S.is(schema) }))
+)
 const sameShape: {
   (other: unknown): (one: unknown) => boolean
   (one: unknown, other: unknown): boolean
 } = dual(2, (one: unknown, other: unknown): boolean =>
-  isDocumentPart(one) && isDocumentPart(other) ? sameJson(one, other) : one === other
+  DocumentPart.is(one) && DocumentPart.is(other) ? DocumentPart.equivalence(one, other) : one === other
 )
 
 /** A regular expression's first capture, present only when the complete name matches. */
@@ -158,32 +179,30 @@ const shortComponentName = (name: string): string => {
 
 /** One pass of naming: true when a component was renamed or folded, so another pass may find more. */
 const nameOnce = (spec: Json): boolean => {
-  const schemas = objectAt(objectAt(spec, "components"), "schemas")
-  const renamed: Record<string, string> = {}
-  const occupied = { ...schemas }
-  for (const name of R.keys(schemas)) {
+  const components = objectAt(spec, "components")
+  const schemas = objectAt(components, "schemas")
+  const source = R.toEntries(schemas)
+  const [, aliases] = A.mapAccum(source, HashMap.fromIterable(source), (occupied, [name, schema]) => {
     const sameAs = (candidate: string): boolean =>
-      R.has(schemas, candidate) && sameShape(schemas[name], schemas[candidate])
+      O.exists(R.get(schemas, candidate), (matched) => sameShape(schema, matched))
     const original = O.flatMap(nameGroup(name, /^(.+)_\d+$/), (base) =>
       O.liftPredicate(R.has(schemas, base) ? base : shortComponentName(base), sameAs)
     )
-    if (O.isSome(original)) {
-      renamed[name] = original.value
-      continue
-    }
+    if (O.isSome(original)) return [occupied, [name, O.some(original.value)] as const] as const
     const plain = shortComponentName(name)
-    // Its own name when that is free, or when what holds it is the very same shape.
-    if (plain !== name && (!R.has(occupied, plain) || sameShape(schemas[name], occupied[plain]))) {
-      occupied[plain] = schemas[name]
-      renamed[name] = plain
+    const held = HashMap.get(occupied, plain)
+    if (plain !== name && (O.isNone(held) || sameShape(schema, held.value))) {
+      return [HashMap.set(occupied, plain, schema), [name, O.some(plain)] as const] as const
     }
-  }
-  const next: Json = {}
-  for (const [name, schema] of R.toEntries(schemas)) {
-    const to = O.match(O.fromNullishOr(renamed[name]), { onNone: () => name, onSome: identity })
-    if (!R.has(next, to)) next[to] = schema
-  }
-  objectAt(spec, "components")["schemas"] = next
+    return [occupied, [name, O.none<string>()] as const] as const
+  })
+  const renamed = R.getSomes(R.fromEntries(aliases))
+  const groups = A.groupBy(source, ([name]) => O.getOrElse(R.get(renamed, name), () => name))
+  R.assignProperty(
+    components,
+    "schemas",
+    R.map(groups, (entries) => A.headNonEmpty(entries)[1])
+  )
   renameRefs(spec, renamed)
   return !R.isEmptyRecord(renamed)
 }
@@ -201,7 +220,7 @@ const nameComponents = (spec: Json): void => {
 /**
  * Responses the server can never send, taken off the operations that list them. `SameOrigin` and `ProblemDetails`
  * cover the whole API, so Effect documents their errors on every operation; but `SameOrigin` lets every read through
- * (`RequestSource.allows` in @inventory/kernel/SameOrigin), so a GET never answers `CrossSiteRequest`, and an operation with no
+ * (`RequestSource.allows` in the kernel's `SameOrigin` module), so a GET never answers `CrossSiteRequest`, and an operation with no
  * path parameter, no query and no body has nothing a caller sent that could fail its Schema with a 400. A 403 that
  * also covers `Forbidden` (a role too low) is shared by both errors and is left as it is.
  */
@@ -209,12 +228,13 @@ const dropImpossibleResponses = (spec: Json): void => {
   for (const { method, operation, read } of operationsOf(spec)) {
     if (O.isNone(read.responses)) continue
     const responses = read.responses.value
-    const refused = O.flatMap(
-      O.flatMap(R.get(responses, "403"), S.decodeUnknownOption(ResponseReference)),
-      (response) =>
+    const refused = R.get(responses, "403").pipe(
+      O.flatMap(ResponseReference.decodeUnknownOption),
+      O.flatMap((response) =>
         O.flatMap(response.content, (content) =>
           O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
         )
+      )
     )
     if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`))
       delete objectAt(operation, "responses")["403"]
@@ -230,18 +250,21 @@ const dropImpossibleResponses = (spec: Json): void => {
  */
 const declareSessionCookie = (spec: Json): void => {
   const components = objectAt(spec, "components")
-  components["securitySchemes"] = {
-    ...objectAt(components, "securitySchemes"),
-    [sessionCookieScheme]: sessionCookie
-  }
+  R.assignProperty(
+    components,
+    "securitySchemes",
+    R.set(objectAt(components, "securitySchemes"), sessionCookieScheme, sessionCookie)
+  )
   for (const { operation, read } of operationsOf(spec)) {
     if (O.exists(read.responses, (responses) => R.has(responses, "401")))
-      operation["security"] = [{ [sessionCookieScheme]: [] }]
+      R.assignProperty(operation, "security", [R.singleton(sessionCookieScheme, [])])
   }
 }
 
 /**
  * The generated OpenAPI document with what only the document can say. Given to `OpenApi.Transform` on the `Api`.
+ *
+ * @category combinators
  */
 export const describeDocument = (spec: Json): Json => {
   nameComponents(spec)

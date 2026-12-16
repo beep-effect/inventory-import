@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a790f63ba91880f82e16d0023958a14d0ebec6611ed7d33c538b0b14254922e",
+  "review_key": "similar-code:review:v1:48023456d2a83b035e647ee2d6d7bbd6a745da4e9a715de73d5fcca2d5943ccf",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "literal in the ontology scratchpad writes a value as a Manchester literal. pythonRepr in AlchemyPin.rules.ts writes a value as Python source: None, True, False and a Python string. Two languages' literals; only the shape is shared."
+}

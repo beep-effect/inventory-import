@@ -3,6 +3,8 @@ type: Decision
 title: "a name of spaces only at sign-up"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/access/web/src/SignIn/values/OrganizationNameRefused.value.ts
 ---
 
 A product decision of `goals/forms`, step 4 (sign-in and sign-up). Asked by dialog, the recommended option first.

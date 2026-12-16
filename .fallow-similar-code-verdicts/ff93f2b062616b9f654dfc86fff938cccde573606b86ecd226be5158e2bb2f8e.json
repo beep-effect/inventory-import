@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff93f2b062616b9f654dfc86fff938cccde573606b86ecd226be5158e2bb2f8e",
+  "review_key": "similar-code:review:v1:0550e7580ae0dc3a707404bd6194b14b14992fcdd19d5dae8e0dd80a6088d3b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nextSteps in CreatePackage.task lists the steps a person still takes after creating a package; manifestOf in CreatePackage.data writes the new package.json. Different outputs from the same target."
+}

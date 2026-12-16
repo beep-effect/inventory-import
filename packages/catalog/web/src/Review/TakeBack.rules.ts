@@ -19,8 +19,17 @@ const rowsNamedInLine = 10
 /**
  * Name a match's affected rows and count, after the words that say what the match did.
  *
- * @example takenPartsSentence({ lead: "Marcus matched SKU again", kind: "Stored", count: 2, rows: ["row-4", "row-9"], words: englishWords })
- * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
+ * **Example** (Naming both rows whose answers were taken back)
+ *
+ * ```ts
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { takenPartsSentence } from "@inventory/catalog-web/Review/TakeBack.rules"
+ *
+ * takenPartsSentence({ lead: "Marcus matched SKU again", kind: "Stored", count: 2, rows: ["row-4", "row-9"], words: englishWords })
+ * // => "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
+ * ```
+ *
+ * @category formatting
  */
 export const takenPartsSentence = (taken: {
   readonly lead: string

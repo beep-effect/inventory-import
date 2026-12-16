@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48a8bb62751eb48c177600adbefadffae68fbba5a8576e01aaad596fde09e69e",
+  "review_key": "similar-code:review:v1:8f4aa71b0eac13b8e2437678856cb722d4a8cc31e900f940c876ffd2bb8752d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitySparseUpdateOp writes a body with sparse set. entitySendOp emails an entity by id and sends no body. A write and a send."
+}

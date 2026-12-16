@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:865cfc2fae5eb013d13f1437c3a68fec5383725a1fa4a9595f52575f335499a7",
+  "review_key": "similar-code:review:v1:6512640070ec80774f48dbd76c292b70f5430ad504f0fb7d761f308278ba9267",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct state-machine transition handlers in PnLocal tokenizer: stepNone starts Escape/Percent/Raw tokens from idle state, while stepPercent validates hex digits inside an active %XX escape."
+}

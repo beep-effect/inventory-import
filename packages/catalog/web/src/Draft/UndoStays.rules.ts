@@ -1,7 +1,5 @@
 /**
- * What the screen says once a group's undo has landed: each row of the group another person changed after it, which
- * keeps that decision whole (explorations/alchemy-domain, "Group undo, changed row" and "A warning before a group's
- * undo": said after the undo only, never before).
+ * Builds the notice shown after a group undo. It names each row that kept a later decision made by another person.
  *
  * @packageDocumentation
  */
@@ -27,8 +25,8 @@ interface Before {
 
 /** Each row's own decision after the undo, and the names recorded at each press. */
 interface After {
-  readonly own: Readonly<Record<string, { readonly change: number; readonly by: string }>>
-  readonly namesByChange: Readonly<Record<string, string>>
+  readonly own: R.ReadonlyRecord<string, { readonly change: number; readonly by: string }>
+  readonly namesByChange: R.ReadonlyRecord<string, string>
 }
 
 /**
@@ -55,11 +53,12 @@ export const staysAfterUndoFor =
     const c = ReviewScreen.cases
     return A.map(inFileOrder(changed), ([row, own]) => {
       const place = rowPlaceOf(row)
-      const sentence = say(
-        O.match(R.get(after.namesByChange, String(own.change)), {
+      const sentence = R.get(after.namesByChange, String(own.change)).pipe(
+        O.match({
           onNone: () => c.RowChangedAndStays.make({ place }),
           onSome: (name) => c.RowChangedByAndStays.make({ place, name })
-        })
+        }),
+        say
       )
       // A toast can name several rows. Add the separator only when combining their sentences.
       return Str.replace(/\.$/, "")(sentence)
@@ -69,6 +68,10 @@ export const staysAfterUndoFor =
 /**
  * Say which rows stay after a group undo, in English.
  *
- * @example staysAfterUndo({ before, after, undone: 5, me: "member-ana" }) // ["Row 14 was changed by Dana Whitfield and stays"]
+ * **Details**
+ *
+ * When Dana changes row 14 after the step being undone, the message names Dana and tells the reviewer that row 14 stays.
+ *
+ * @category formatting
  */
 export const staysAfterUndo = staysAfterUndoFor(English.words)

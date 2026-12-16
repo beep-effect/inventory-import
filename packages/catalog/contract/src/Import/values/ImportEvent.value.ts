@@ -5,7 +5,10 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -14,20 +17,62 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 
 /**
+ * What one confirm stored: the items it created and replaced, and the rows it found already there or left out
+ *
+ * **Details**
+ *
+ * The four counts a confirm's line of the history carries, wherever the line is read from.
+ *
+ * @category models
+ */
+export class ConfirmCounts extends S.Opaque<ConfirmCounts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    created: S.Natural.annotateKey({ description: "Items this confirm created" }),
+    updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
+    already: S.Natural.annotateKey({ description: "Rows it found already there" }),
+    notImported: S.Natural.annotateKey({ description: "Rows it left out" })
+  }).pipe(
+    $I.annotate("ConfirmCounts", {
+      description:
+        "What one confirm stored: the items it created and replaced, and the rows it found already there or left out"
+    })
+  )
+) {}
+export declare namespace ConfirmCounts {
+  /**
+   * The `ConfirmCounts` shape as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly created: number
+    readonly updated: number
+    readonly already: number
+    readonly notImported: number
+  }
+}
+
+/**
+ * A confirm of an import, or the take-back of one
+ *
+ * **Details**
+ *
  * One thing that happened to a confirmed import, for its history: a confirm, with what it did, or the take-back of
  * one, with how many of its items it removed, how many items it had replaced it put back as they were, and how many
  * it kept because they had changed since. Every number is
- * read from what the confirm and the take-back stored.
+ * read from what the confirm and the take-back stored. A take-back whose request was cut off between the catalog's
+ * model and D1, and that the server finished later, says so (`finishedLate`), so the Result step can tell the person.
+ *
+ * One thing that happened to a confirmed import, for its history.
+ *
+ * @category models
  */
 export const ImportEvent = S.TaggedUnion({
   Confirmed: {
     batchId: ConfirmId.annotateKey({ description: "The confirm's id: what a take-back names in `confirms`" }),
     by: personName("Who confirmed"),
     at: Instant.pipe(S.annotateKey({ description: "When" })),
-    created: S.Natural.annotateKey({ description: "Items this confirm created" }),
-    updated: S.Natural.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
-    already: S.Natural.annotateKey({ description: "Rows it found already there" }),
-    notImported: S.Natural.annotateKey({ description: "Rows it left out" })
+    ...ConfirmCounts.fields
   },
   TakenBack: {
     batchId: ConfirmId.annotateKey({
@@ -45,31 +90,70 @@ export const ImportEvent = S.TaggedUnion({
     kept: S.Natural.annotateKey({
       description:
         "Every item it kept because someone had changed it since (one it created, or one it replaced), across all the confirms it reversed"
-    })
+    }),
+    finishedLate: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.annotateKey({
+        description:
+          "The take-back's request was cut off after the catalog's model took the import back, and the server finished D1's take-back later, on a read or a reopen; false when the press finished it"
+      })
+    )
   }
-}).pipe($I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }))
-/** The decoded value of `ImportEvent`: one thing that happened to a confirmed import, for its history. */
+}).pipe(
+  $I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 export type ImportEvent = typeof ImportEvent.Type
-/** `ImportEvent` on the wire. */
 export declare namespace ImportEvent {
-  /** A confirm, with what it did. */
+  /**
+   * A confirm, with what it did.
+   *
+   * @category models
+   */
   export type Confirmed = Extract<ImportEvent, { readonly _tag: "Confirmed" }>
-  /** A take-back of one or more confirms. */
+  /**
+   * A take-back of one or more confirms.
+   *
+   * @category models
+   */
   export type TakenBack = Extract<ImportEvent, { readonly _tag: "TakenBack" }>
+  /**
+   * The encoded form accepted by the `ImportEvent` schema.
+   *
+   * @category models
+   */
   export type Encoded = Confirmed.Encoded | TakenBack.Encoded
+  /**
+   * The recorded counts for a confirmed batch. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Confirmed {
-    export interface Encoded {
+    /**
+     * The `Confirmed` case of `ImportEvent` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded extends ConfirmCounts.Encoded {
       readonly _tag: "Confirmed"
       readonly batchId: string
       readonly by: string
       readonly at: string
-      readonly created: number
-      readonly updated: number
-      readonly already: number
-      readonly notImported: number
     }
   }
+  /**
+   * The counts of removed, restored, and retained items after a take-back. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace TakenBack {
+    /**
+     * The `TakenBack` case of `ImportEvent` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenBack"
       readonly batchId: string
@@ -78,6 +162,7 @@ export declare namespace ImportEvent {
       readonly removed: number
       readonly restored: number
       readonly kept: number
+      readonly finishedLate: boolean
     }
   }
 }

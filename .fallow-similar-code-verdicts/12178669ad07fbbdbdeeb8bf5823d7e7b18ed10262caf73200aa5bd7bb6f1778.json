@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12178669ad07fbbdbdeeb8bf5823d7e7b18ed10262caf73200aa5bd7bb6f1778",
+  "review_key": "similar-code:review:v1:aa7d6070cc1cdd7fadceaadcb7ea7dff2370dc3b21d3521ec4862c229d90fa28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

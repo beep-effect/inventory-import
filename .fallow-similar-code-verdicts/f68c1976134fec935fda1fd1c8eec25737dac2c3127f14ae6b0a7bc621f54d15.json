@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f68c1976134fec935fda1fd1c8eec25737dac2c3127f14ae6b0a7bc621f54d15",
+  "review_key": "similar-code:review:v1:e754cab8e6265e1939d28a2b50ed6a4e9190a601f1a2f229b906a3e951035455",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart configures unforced hour-long model checks; slowTests configures forced tests with two workers and a shorter timeout."
+}

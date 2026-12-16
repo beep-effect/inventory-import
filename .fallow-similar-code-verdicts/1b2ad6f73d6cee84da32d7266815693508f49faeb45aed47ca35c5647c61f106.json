@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b2ad6f73d6cee84da32d7266815693508f49faeb45aed47ca35c5647c61f106",
+  "review_key": "similar-code:review:v1:8dfbecd9a240c32ca616546356c53266551e5c9fb72142d519dfeddd7cdc983d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PluginPermission teamActionAllowed asks whether a role, with its defined permissions, may take one team action; permissionsFitBase asks whether a whole set of permissions fits within its base role. Different questions over the same rule."
+}

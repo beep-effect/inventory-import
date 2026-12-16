@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98101f855fdad5c7db052fbeff41fcd8ff78ae7071a7cdd3f72fbc490613f599",
+  "review_key": "similar-code:review:v1:5aa661bd0b0e72356ee14e882f3c7ff716ee5242c41eaa13bfee7312c70adeef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "largePlan builds on planWith and replaces its plan with 1,000 rows and two replacements; planWith is the empty base plan."
+}

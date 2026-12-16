@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37ce2b264d2700b02c0c60deaf791bfd68f11d0b6ef328ed3451df770f19cc98",
+  "review_key": "similar-code:review:v1:c911641fcbef8da88b55d4fdf3742c3ebbcc36775a965d49291a3f9878d8bd39",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemFieldsOnWrites.test vendor takes vendorName and isPreferred; ItemFieldsBounds.test vendor takes only the name and fixes isPreferred false. Each contract test's own fixture."
+}

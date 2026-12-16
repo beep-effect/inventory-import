@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4cc386fc97e626372852f3afdeeb558cacc4dfbc7e96b5c38e1079e2040377c3",
+  "review_key": "similar-code:review:v1:89475815b73fdeef6df969f79b7cd9c54a2d0779f1181a7df14126cd9c576f72",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSliderFilter is a slider with bounds and a popover; DataTableRangeFilter is two text boxes. Different controls."
+}

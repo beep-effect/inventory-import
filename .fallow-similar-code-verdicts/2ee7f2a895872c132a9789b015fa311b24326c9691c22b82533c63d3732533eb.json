@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2ee7f2a895872c132a9789b015fa311b24326c9691c22b82533c63d3732533eb",
+  "review_key": "similar-code:review:v1:c6f4581003b124215a0a614d3182f9551aada380663b4e86bfa7888217f24161",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "successor builds the holder a handover names, knowing only a T3 thread and a machine, with every other session fact none and the harness Unknown; the test's holder builds a full fixture session with a title, harness ClaudeCode, entrypoint and model. Same constructor call, different data."
+}

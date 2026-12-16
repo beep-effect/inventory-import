@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a37bed8643896ceab6bcfb846e79227b8ccf4e4ecac41ac791aa312f4bea063",
+  "review_key": "similar-code:review:v1:75eecb50e330128fd6fe77327d88df9c1e02c6f75a0a564e35e3bc2b7aeb39f6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importUploads stillUploading checks the actor's upload row exists; importConfirm landed checks an item was written for the JSON row being read. Different tables and conditions."
+}

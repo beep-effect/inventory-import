@@ -20,7 +20,11 @@ import { CaseText, CellExcerpt, storedText } from "./values/CellExcerpt.value.ts
 import { ComparedValue } from "./values/ComparedValue.value.ts"
 import { MeasurementKey, RowLocation, RowReason } from "./values/RowReason.value.ts"
 
-/** Each reason in English, with the values its case supplies. */
+/**
+ * Each reason in English, with the values its case supplies.
+ *
+ * @category constants
+ */
 export const english = {
   NoColumn: "The file has no column for {$field}.",
   Missing: "{$field} is empty.",
@@ -364,7 +368,11 @@ const excerptStart = (value: string): string => {
   return /[\uD800-\uDBFF]$/.test(head) ? Str.takeLeft(79)(value) : head
 }
 
-/** A long value keeps its original length. The excerpt ends on a whole character. */
+/**
+ * A long value keeps its original length. The excerpt ends on a whole character.
+ *
+ * @category formatting
+ */
 export const excerpt = (input: ParameterGiven<CaseText> & { readonly quotes: readonly [string, string] }): string => {
   const { value, quotes, say } = input
   const text = storedText(value)
@@ -397,7 +405,11 @@ const compared = (given: ParameterContext & { readonly value: ComparedValue }): 
     : excerpt({ ...given, value: given.say(given.value, comparisonBook), quotes: ["“", "”"] })
 }
 
-/** The reason catalog with the field labels, quoted cells and exact amounts its messages use. */
+/**
+ * The reason catalog with the field labels, quoted cells and exact amounts its messages use.
+ *
+ * @category constants
+ */
 export const rowReasons = {
   cases: RowReason,
   en: english,
@@ -760,18 +772,38 @@ export const rowReasons = {
   }
 } satisfies Book<typeof RowReason>
 
-/** Formatters for the English Review screen and its stored outcomes. */
+/**
+ * Formatters for the English Review screen and its stored outcomes.
+ *
+ * @category constants
+ */
 export const englishReviewFormatters = English.formatters
-/** Words for the current English Review surface. */
+/**
+ * Words for the current English Review surface.
+ *
+ * @category constants
+ */
 export const englishWords = English.words
 
-/** Render a reason for the English review and for an outcome written as English. */
+/**
+ * Render a reason for the English review and for an outcome written as English.
+ *
+ * @category formatting
+ */
 export const englishReason = englishWords.say(rowReasons)
 
-/** The catalogs used when rendering this case and its nested parameters. */
+/**
+ * The catalogs used when rendering this case and its nested parameters.
+ *
+ * @category constants
+ */
 export const rowReasonBooks = { rowReasons, fieldBook, comparisonBook, details }
 
-/** The maximum rendered length of a stored result reason, in UTF-16 units. */
+/**
+ * The maximum rendered length of a stored result reason, in UTF-16 units.
+ *
+ * @category constants
+ */
 export const maxReason = 4000
 
 /**

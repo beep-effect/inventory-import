@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9962ad122010839a09b5c1ea03ad1d9f93cb74875dfc8eca7308c971e9a177c1",
+  "review_key": "similar-code:review:v1:c8e5c3a287fb6d9a3303baaaaf5fef40c84ea1251cb0d0324468660c9d92930d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Range.filter keeps the versions a range admits; dedupeSorted in VersionCache sorts versions and drops adjacent equal ones. Both call A.filter but filter on different conditions."
+}

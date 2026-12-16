@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5066e2ca146d77c2bab5485bd0a1297c912f885206e91b182dfeb5e4e15162d1",
+  "review_key": "similar-code:review:v1:f152ecb2a35723c9f66fe9019ab8e72ff8ce4cce78231bbcb30ebdd4483b882b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Libpff detects PST and can export a synthetic message. Tika classifies by extension and media type, extracts text or metadata and rejects archive export."
+}

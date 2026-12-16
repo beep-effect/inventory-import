@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c3acf41cde6aabaf5355a8265ec9c21e31cde5c96c36357af38d3a932a6aa0b5",
+  "review_key": "similar-code:review:v1:769b796fe031f00b3859467fb64549f3ace08d5524be52c46811ff2e08dc949f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ToggleGroupItem (toggle-group.tsx) renders `toggle-group-item` as <ToggleGroupPrimitive.Item> with \"w-auto min-w-0 shrink-0 px-3\"; ToggleGroup (toggle-group.tsx) renders `toggle-group` as <ToggleGroupPrimitive.Root> with \"group/toggle-group flex w-fit items-center\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8873266595d65203c88cdbf2458b5df7fb832eb0204725803de4a0c69e17e0ef",
+  "review_key": "similar-code:review:v1:9f15a3bd4d0852af17266cd9320d1d1c8816515c0f601398be609e09649c44cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.AReplaceIsOnlyOfAStoredItemOnTheVersionItNames checks ReplaceItem against command.expect and its new fields and version; Item.ARemovalIsOnlyOfAnUnchangedItem requires an item to become Removed only by RemoveItem on the version it names. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

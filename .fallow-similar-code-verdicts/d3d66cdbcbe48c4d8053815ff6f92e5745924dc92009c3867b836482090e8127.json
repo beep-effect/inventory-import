@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d3d66cdbcbe48c4d8053815ff6f92e5745924dc92009c3867b836482090e8127",
+  "review_key": "similar-code:review:v1:780ed677c49d890a16b815bf09f2c122121c9cc7a4628c6a54a8a4a925082260",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "proseAgainst compares plan prose lines as a multiset and reports ProseAdded/ProseRemoved, while planAgainstMain compares tables by heading and calls proseAgainst for the prose part."
+}

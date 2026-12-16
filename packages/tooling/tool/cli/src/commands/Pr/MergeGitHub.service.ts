@@ -1,14 +1,21 @@
 /**
  * What the merge gate asks GitHub, through `gh`: the pull request, its own run of CI on its head with that run's jobs
- * and the `main` it tested, `main`'s last finished push run, whether the pull request's base has a merge queue, a wait
- * for a run, and the merge. Every call the gate makes to GitHub goes through this one service, so a test stands in for
- * it and no test merges anything.
+ * and the `main` it tested, `main`'s last finished push run and its last finished nightly run, whether the pull request's base has a merge queue, a wait
+ * for a run, where the pull request stands in the merge queue, and the merge or the enqueue. Every call the gate makes
+ * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
  *
- * The merge request uses `--match-head-commit` and never `--auto`. Whether the base has a merge queue is read from the
- * pull request's `isMergeQueueEnabled`, the same answer `gh pr merge` acts on: where it is true gh admits the request
- * to the queue, and where it is false gh merges directly. When the pull request is not ready for the queue yet (most
- * often a check of it has not reported), gh falls back to auto-merge, which the repository does not allow, and the
- * service answers that as `ChecksPending`, not as a failure.
+ * **Details**
+ *
+ * Whether the base has a merge queue is read from the pull request's `isMergeQueueEnabled`. Where it has one, the gate
+ * adds the pull request to it with GitHub's `enqueuePullRequest`, naming the head it checked as `expectedHeadOid`; the
+ * queue's own settings decide how it lands. `gh pr merge` is not used there: on a base with a merge queue it asks for
+ * auto-merge, which the repository does not allow, so GitHub refuses it whatever the checks say. Where the base has
+ * none, the merge request is `gh pr merge --merge --match-head-commit`, never `--auto`.
+ *
+ * While a check the base requires has not passed, GitHub does not queue the pull request: it makes the enqueue an
+ * auto-merge request (an `auto_merge_enabled` event in the token's name), which queues it later without the gate. The
+ * service reads those checks (`gh pr checks --required`), waits for them, reads whether such a request stands, and
+ * takes it back (`disablePullRequestAutoMerge`) and a queue entry with it (`dequeuePullRequest`).
  *
  * @packageDocumentation
  */
@@ -19,16 +26,29 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { PullState } from "@beep/agent-record-model/Outcome"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { checksNotReported, jobStateOf, testedMainOf } from "./PrMerge.rules.ts"
+import {
+  earlierAttempts,
+  isCompleted,
+  jobStateOf,
+  requiredStateOf,
+  settled,
+  speakingAttempt,
+  testedMainOf
+} from "./PrMerge.rules.ts"
 import type { MainLanding } from "./PrMerge.schema.ts"
-import { CiJob, MainRun, MergeSubmission, MergeTarget, PrRun } from "./PrMerge.schema.ts"
+import { CiJob, MainRun, MergeSubmission, MergeTarget, PrRun, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
 
 /**
@@ -37,12 +57,21 @@ import type { PrNumber } from "./Provenance.schema.ts"
  * @category services
  */
 export interface MergeGitHubShape {
-  /** The pull request: its head, body, whether it is open or a draft, and its base. */
+  /** The pull request: its node id, head, body, whether it is open or a draft, and its base. */
   readonly target: (number: PrNumber) => Effect.Effect<MergeTarget, RepoError>
   /** The latest run of `ci.yml` for a pull request on this head, with its jobs and the `main` it names. */
   readonly prRun: (head: string) => Effect.Effect<PrRun, RepoError>
-  /** `main`'s last finished push run of `ci.yml`, a cancelled one passed over. */
+  /**
+   * `main`'s push run of `ci.yml` that speaks for it (`speakingAttempt`), read at the attempt that settled: a rerun
+   * still running or cancelled speaks through the attempt before it.
+   */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
+  /**
+   * `main`'s nightly run of `ci.yml` that speaks for it, the forced run of everything: of its `schedule` runs and its
+   * `workflow_dispatch` runs (the night asked for again), the newer of the two that speak, read at the attempt that
+   * settled, so a red night stays red while it runs again and after its rerun is cancelled.
+   */
+  readonly nightRun: Effect.Effect<MainRun, RepoError>
   /**
    * How the pull request's base takes its merge, from its `isMergeQueueEnabled`, which `gh pr merge` also acts on:
    * `Queue` where the base has a merge queue, `Direct` where it has none.
@@ -51,8 +80,33 @@ export interface MergeGitHubShape {
   /** Waits until a run has finished, whatever its end. */
   readonly watch: (runId: number) => Effect.Effect<void, RepoError>
   /**
-   * Submits the head and reads back what GitHub made of it: merged with its commit, in the merge queue (still open), or
-   * not taken yet because the pull request is not ready for the merge queue.
+   * Where the pull request stands now: its head as GitHub has it, its place in the merge queue when it is in it, and
+   * whether GitHub holds an auto-merge request for it.
+   */
+  readonly standing: (number: PrNumber) => Effect.Effect<QueueStanding, RepoError>
+  /**
+   * The checks the pull request's base requires, as GitHub reports them on its head (`gh pr checks --required`),
+   * whichever workflow runs them; none while none has reported.
+   */
+  readonly required: (number: PrNumber) => Effect.Effect<ReadonlyArray<CiJob>, RepoError>
+  /** Waits until every check the base requires has finished on the head, whatever its end. */
+  readonly watchRequired: (number: PrNumber) => Effect.Effect<void, RepoError>
+  /** Takes back GitHub's auto-merge request for the pull request, by its node id (`disablePullRequestAutoMerge`). */
+  readonly disableAutoMerge: (id: string) => Effect.Effect<void, RepoError>
+  /** Takes the pull request out of the merge queue, by its node id (`dequeuePullRequest`). */
+  readonly dequeue: (id: string) => Effect.Effect<void, RepoError>
+  /**
+   * Adds the pull request to its base's merge queue at the head named (`enqueuePullRequest` with `expectedHeadOid`) and
+   * answers its place there; any refusal of GitHub's fails with GitHub's words.
+   */
+  readonly enqueue: (enqueue: {
+    readonly number: PrNumber
+    readonly id: string
+    readonly head: string
+  }) => Effect.Effect<number, RepoError>
+  /**
+   * Merges the head directly where the base has no merge queue (`gh pr merge --merge --match-head-commit`) and reads
+   * back what GitHub made of it: merged with its commit, or still open.
    */
   readonly merge: (merge: {
     readonly number: PrNumber
@@ -67,13 +121,14 @@ export interface MergeGitHubShape {
  */
 export class MergeGitHub extends Context.Service<MergeGitHub, MergeGitHubShape>()($I.id("MergeGitHub")) {}
 
-/** A pull request as `gh pr view --json number,headRefOid,body,state,isDraft,baseRefName` gives it. */
+/** A pull request as `gh pr view --json number,id,headRefOid,body,state,isDraft,baseRefName` gives it. */
 class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     number: S.Int.pipe(S.annotateKey({ description: "Its number" })),
+    id: S.String.pipe(S.annotateKey({ description: "Its node id" })),
     headRefOid: S.String.pipe(S.annotateKey({ description: "Its head commit" })),
     body: S.String.pipe(S.annotateKey({ description: "Its body" })),
-    state: S.String.pipe(S.annotateKey({ description: "OPEN, CLOSED or MERGED" })),
+    state: PullState.pipe(S.annotateKey({ description: "OPEN, CLOSED or MERGED" })),
     isDraft: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a draft" })),
     baseRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges into" }))
   }).pipe($I.annotate("TargetOnWire", { description: "A pull request as gh views it" }))
@@ -82,23 +137,27 @@ class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbo
 /** What GitHub reports after a merge request. */
 class MergeReadback extends S.Opaque<MergeReadback, { readonly brand: unique symbol }>()(
   S.Struct({
-    state: S.String.annotateKey({ description: "GitHub's pull request state after submission" }),
+    state: PullState.pipe(S.annotateKey({ description: "GitHub's pull request state after submission" })),
     mergeCommit: S.OptionFromNullOr(S.Struct({ oid: S.String.annotateKey({ description: "The actual merge commit" }) }))
   }).pipe($I.annotate("MergeReadback", { description: "The pull request's state and merge commit after submission" }))
 ) {}
 
-/** Whether a pull request's base has a merge queue, as `gh api graphql` gives it. */
-class MergeQueueOnWire extends S.Opaque<MergeQueueOnWire, { readonly brand: unique symbol }>()(
+/** GraphQL's answer about one pull request of a repository, its fields `fields`. */
+const pullRequestAnswer = <Fields extends S.Struct.Fields>(fields: Fields) =>
   S.Struct({
     data: S.Struct({
       repository: S.Struct({
-        pullRequest: S.Struct({
-          isMergeQueueEnabled: S.Boolean.pipe(
-            S.annotateKey({ description: "Whether the pull request's base has a merge queue" })
-          )
-        }).pipe(S.annotateKey({ description: "The pull request" }))
+        pullRequest: S.Struct(fields).pipe(S.annotateKey({ description: "The pull request" }))
       }).pipe(S.annotateKey({ description: "The repository" }))
     }).pipe(S.annotateKey({ description: "GraphQL's answer" }))
+  })
+
+/** Whether a pull request's base has a merge queue, as `gh api graphql` gives it. */
+class MergeQueueOnWire extends S.Opaque<MergeQueueOnWire, { readonly brand: unique symbol }>()(
+  pullRequestAnswer({
+    isMergeQueueEnabled: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the pull request's base has a merge queue" })
+    )
   }).pipe(
     $I.annotate("MergeQueueOnWire", {
       description: "Whether a pull request's base has a merge queue, as gh api graphql gives it"
@@ -113,6 +172,96 @@ class MergeQueueOnWire extends S.Opaque<MergeQueueOnWire, { readonly brand: uniq
 const MERGE_QUEUE_QUERY =
   "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { isMergeQueueEnabled } } }"
 
+/** A place in the merge queue as GitHub counts it, the first being 1. */
+const queuePlace = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/** Where a pull request stands, as `gh api graphql` gives it: its head, and its merge queue entry or null. */
+class StandingOnWire extends S.Opaque<StandingOnWire, { readonly brand: unique symbol }>()(
+  pullRequestAnswer({
+    headRefOid: S.String.pipe(S.annotateKey({ description: "Its head commit" })),
+    mergeQueueEntry: S.OptionFromNullOr(
+      S.Struct({
+        position: queuePlace.pipe(S.annotateKey({ description: "Its place in the merge queue" }))
+      }).pipe(S.annotateKey({ description: "Its entry in the merge queue" }))
+    ).pipe(S.annotateKey({ description: "Its entry in the merge queue, null when it is not in it" })),
+    autoMergeRequest: S.OptionFromNullOr(
+      S.Struct({
+        mergeMethod: S.String.pipe(S.annotateKey({ description: "How the request would merge it" }))
+      }).pipe(S.annotateKey({ description: "GitHub's auto-merge request for it" }))
+    ).pipe(S.annotateKey({ description: "GitHub's auto-merge request for it, null when there is none" }))
+  }).pipe(
+    $I.annotate("StandingOnWire", {
+      description: "Where a pull request stands, as gh api graphql gives it"
+    })
+  )
+) {}
+
+/**
+ * The question where a pull request stands, for `gh api graphql`: its owner and name filled in by gh, its number passed
+ * as `number`. `mergeQueueEntry` is the field GitHub documents for a pull request's place in its base's merge queue,
+ * and `autoMergeRequest` the one for its auto-merge request, null when there is none.
+ */
+const STANDING_QUERY =
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid mergeQueueEntry { position } autoMergeRequest { mergeMethod } } } }"
+
+/**
+ * GitHub's answer to `enqueuePullRequest`, as `gh api graphql` prints it on standard output: the entry, or null with
+ * GraphQL's `errors` beside it (gh then exits 1). A refusal before the mutation ran leaves `data` out.
+ */
+class EnqueueOnWire extends S.Opaque<EnqueueOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    data: S.OptionFromNullOr(
+      S.Struct({
+        enqueuePullRequest: S.OptionFromNullOr(
+          S.Struct({
+            mergeQueueEntry: S.OptionFromNullOr(
+              S.Struct({
+                position: queuePlace.pipe(S.annotateKey({ description: "Its place in the merge queue" })),
+                state: S.String.pipe(
+                  S.annotateKey({ description: "QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE or LOCKED" })
+                )
+              }).pipe(S.annotateKey({ description: "The merge queue entry the enqueue answers" }))
+            ).pipe(S.annotateKey({ description: "The entry, null when none was made" }))
+          }).pipe(S.annotateKey({ description: "The mutation's payload" }))
+        ).pipe(S.annotateKey({ description: "The mutation's payload, null when it was refused" }))
+      }).pipe(S.annotateKey({ description: "GraphQL's data" }))
+    ).pipe(
+      S.annotateKey({ description: "GraphQL's data, null or left out when nothing ran" }),
+      S.withDecodingDefaultKey(Effect.succeed(null))
+    ),
+    errors: S.Array(
+      S.Struct({
+        message: S.String.pipe(S.annotateKey({ description: "GitHub's words" }))
+      }).pipe(S.annotateKey({ description: "One error GraphQL answers" }))
+    ).pipe(
+      S.annotateKey({ description: "GraphQL's errors, left out when there are none" }),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    )
+  }).pipe($I.annotate("EnqueueOnWire", { description: "GitHub's answer to enqueuePullRequest" }))
+) {}
+
+/**
+ * The enqueue, for `gh api graphql`: the pull request's node id passed as `id`, the head the gate checked as `oid`, so
+ * GitHub refuses it when the pull request was pushed since.
+ */
+const ENQUEUE_MUTATION =
+  "mutation($id: ID!, $oid: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $oid }) { mergeQueueEntry { position state } } }"
+
+/** Takes back a pull request's auto-merge request, for `gh api graphql`: its node id passed as `id`. */
+const DISABLE_AUTO_MERGE_MUTATION =
+  "mutation($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }"
+
+/** Takes a pull request out of its base's merge queue, for `gh api graphql`: its node id passed as `id`. */
+const DEQUEUE_MUTATION = "mutation($id: ID!) { dequeuePullRequest(input: { id: $id }) { clientMutationId } }"
+
+/** A required check as `gh pr checks --required --json name,bucket` gives it. */
+class RequiredCheckOnWire extends S.Opaque<RequiredCheckOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The check's name" })),
+    bucket: S.String.pipe(S.annotateKey({ description: "pass, fail, pending, skipping or cancel" }))
+  }).pipe($I.annotate("RequiredCheckOnWire", { description: "A required check as gh pr checks gives it" }))
+) {}
+
 /** A run as `gh run list --json databaseId,headSha,conclusion` gives it. */
 class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -120,6 +269,29 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
     headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })),
     conclusion: S.String.pipe(S.annotateKey({ description: "How it ended, empty while it runs" }))
   }).pipe($I.annotate("MergeRunOnWire", { description: "A workflow run as gh lists it" }))
+) {}
+
+/** The runs one page of `main`'s finished runs asks for. */
+const RUNS_PAGE = 20
+
+/** A workflow run as GitHub's REST list gives it. */
+class MergeRestRunOnWire extends S.Opaque<MergeRestRunOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.Int.pipe(S.annotateKey({ description: "The run's id" })),
+    head_sha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })),
+    run_attempt: S.Int.pipe(S.annotateKey({ description: "Which attempt of the run this is, the first being 1" })),
+    status: S.String.pipe(
+      S.annotateKey({ description: "Where the attempt is: queued, in progress, completed and so on" })
+    ),
+    conclusion: S.String.pipe(S.annotateKey({ description: "How it ended; null while it runs" }), S.OptionFromNullOr)
+  }).pipe($I.annotate("MergeRestRunOnWire", { description: "A workflow run as GitHub's REST API gives it" }))
+) {}
+
+/** One page of a workflow's runs as GitHub's REST list gives it. */
+class MergeRunsPageOnWire extends S.Opaque<MergeRunsPageOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    workflow_runs: S.Array(MergeRestRunOnWire).pipe(S.annotateKey({ description: "The page's runs, newest first" }))
+  }).pipe($I.annotate("MergeRunsPageOnWire", { description: "One page of a workflow's runs" }))
 ) {}
 
 /** A step of a job, by name. */
@@ -167,7 +339,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       2,
       <Sch extends S.Decoder<unknown>>(schema: Sch, step: string) =>
         (said: string): Decoded<Sch> =>
-          S.decodeEffect(S.fromJsonString(schema))(said).pipe(Effect.mapError(ghUndecoded(step)))
+          S.decodeEffect(S.fromJsonString(schema))(said).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
     )
 
     const target: MergeGitHubShape["target"] = Effect.fn("MergeGitHub.target")(function* (
@@ -176,15 +348,16 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       const step = `Reading pull request #${number}`
       const said = yield* gh({
         step,
-        args: ["pr", "view", `${number}`, "--json", "number,headRefOid,body,state,isDraft,baseRefName"],
+        args: ["pr", "view", `${number}`, "--json", "number,id,headRefOid,body,state,isDraft,baseRefName"],
         stdin: ""
       })
       const wire = yield* decoded(TargetOnWire, step)(said)
       return MergeTarget.make({
         number,
+        id: wire.id,
         head: wire.headRefOid,
         body: wire.body,
-        open: wire.state === "OPEN",
+        open: PullState.is.OPEN(wire.state),
         draft: wire.isDraft,
         base: wire.baseRefName
       })
@@ -233,20 +406,123 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     })
 
-    const mainRun: MergeGitHubShape["mainRun"] = Effect.gen(function* () {
-      const runs = yield* listed({
-        step: "Listing main's finished push runs",
-        filters: ["--branch", "main", "--event", "push", "--status", "completed", "--limit", "20"]
+    /** A run, or one attempt of it, as the gate weighs it. */
+    const attemptOf = (run: MergeRestRunOnWire): RunAttempt =>
+      RunAttempt.make({
+        runId: run.id,
+        head: run.head_sha,
+        attempt: run.run_attempt,
+        finished: isCompleted(run.status),
+        conclusion: run.conclusion
       })
-      const last = A.findFirst(runs, (run) => run.conclusion !== "cancelled" && run.conclusion !== "skipped")
-      if (O.isNone(last)) return MainRun.cases.None.make({})
-      const jobs = yield* jobsOf(last.value.databaseId)
-      return MainRun.cases.Found.make({
-        runId: last.value.databaseId,
-        head: last.value.headSha,
-        jobs: jobsAsRead(jobs)
+
+    /** A page of `main`'s runs of `ci.yml` made by one event, newest first, at their latest attempts, in any state. */
+    const runsPage = Effect.fn("MergeGitHub.runsPage")(function* (query: {
+      readonly event: string
+      readonly page: number
+    }): Effect.fn.Return<ReadonlyArray<RunAttempt>, RepoError> {
+      const step = `Listing main's ${query.event} runs, page ${query.page}`
+      const path =
+        `repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=main&event=${query.event}` +
+        `&per_page=${RUNS_PAGE}&page=${query.page}`
+      const said = yield* gh({ step, args: ["api", path], stdin: "" })
+      const wire = yield* decoded(MergeRunsPageOnWire, step)(said)
+      return A.map(wire.workflow_runs, attemptOf)
+    })
+
+    /** One earlier attempt of a run. */
+    const earlier = Effect.fn("MergeGitHub.earlier")(function* (asked: {
+      readonly runId: number
+      readonly attempt: number
+    }): Effect.fn.Return<RunAttempt, RepoError> {
+      const step = `Reading attempt ${asked.attempt} of run ${asked.runId}`
+      const path = `repos/{owner}/{repo}/actions/runs/${asked.runId}/attempts/${asked.attempt}`
+      const said = yield* gh({ step, args: ["api", path], stdin: "" })
+      const run = yield* decoded(MergeRestRunOnWire, step)(said)
+      return attemptOf(run)
+    })
+
+    /** A run's attempts, latest first: its latest alone when that settled, else every one, read one at a time. */
+    const attemptsOf = (latest: RunAttempt): Effect.Effect<ReadonlyArray<RunAttempt>, RepoError> =>
+      settled(latest)
+        ? Effect.succeed([latest])
+        : Effect.forEach(earlierAttempts(latest), (attempt) => earlier({ runId: latest.runId, attempt }), {
+            concurrency: 1
+          }).pipe(Effect.map(A.prepend(latest)))
+
+    /**
+     * Of these runs, newest first, the attempt that speaks (`speakingAttempt`): a run's earlier attempts are read only
+     * when its latest did not settle.
+     */
+    const speakingIn = (runs: ReadonlyArray<RunAttempt>): Effect.Effect<O.Option<RunAttempt>, RepoError> =>
+      O.match(A.head(runs), {
+        onNone: () => Effect.succeedNone,
+        onSome: (latest) =>
+          attemptsOf(latest).pipe(
+            Effect.flatMap((attempts) =>
+              O.match(speakingAttempt(attempts), {
+                onSome: (attempt) => Effect.succeedSome(attempt),
+                onNone: () => speakingIn(A.drop(runs, 1))
+              })
+            )
+          )
       })
-    }).pipe(Effect.withSpan("MergeGitHub.mainRun"))
+
+    /** Of `main`'s runs made by one event, the attempt that speaks: page by page until one does or none is left. */
+    const lastOn = (query: {
+      readonly event: string
+      readonly page: number
+    }): Effect.Effect<O.Option<RunAttempt>, RepoError> =>
+      runsPage(query).pipe(
+        Effect.flatMap((runs) =>
+          speakingIn(runs).pipe(
+            Effect.filterOrElse(
+              (speaking) => O.isSome(speaking) || A.isReadonlyArrayEmpty(runs),
+              () => lastOn({ event: query.event, page: query.page + 1 })
+            )
+          )
+        )
+      )
+
+    /** A run of `main` with the jobs of the attempt that speaks, as the gate reads them, or none. */
+    const asMainRun = Effect.fn("MergeGitHub.asMainRun")(function* (
+      speaking: O.Option<RunAttempt>
+    ): Effect.fn.Return<MainRun, RepoError> {
+      if (O.isNone(speaking)) return MainRun.cases.None.make({})
+      const { runId, attempt, head } = speaking.value
+      const step = `Reading the jobs of attempt ${attempt} of run ${runId}`
+      const said = yield* gh({
+        step,
+        args: ["run", "view", `${runId}`, "--attempt", `${attempt}`, "--json", "jobs"],
+        stdin: ""
+      })
+      const wire = yield* decoded(JobsOnWire, step)(said)
+      return MainRun.cases.Found.make({ runId, head, jobs: jobsAsRead(wire.jobs) })
+    })
+
+    const mainRun: MergeGitHubShape["mainRun"] = lastOn({ event: "push", page: 1 }).pipe(
+      Effect.flatMap(asMainRun),
+      Effect.withSpan("MergeGitHub.mainRun")
+    )
+
+    // A run's id grows with each run made, so the larger of the two is the later night.
+    const nightRun: MergeGitHubShape["nightRun"] = Effect.all(
+      [lastOn({ event: "schedule", page: 1 }), lastOn({ event: "workflow_dispatch", page: 1 })],
+      {
+        concurrency: 1
+      }
+    ).pipe(
+      Effect.map(([scheduled, asked]) =>
+        A.last(
+          A.sort(
+            A.flatMap([scheduled, asked], O.toArray),
+            Order.mapInput(Order.Number, (run: RunAttempt) => run.runId)
+          )
+        )
+      ),
+      Effect.flatMap(asMainRun),
+      Effect.withSpan("MergeGitHub.nightRun")
+    )
 
     const landing: MergeGitHubShape["landing"] = Effect.fn("MergeGitHub.landing")(function* (
       number: PrNumber
@@ -273,6 +549,113 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       return how
     })
 
+    const standing: MergeGitHubShape["standing"] = Effect.fn("MergeGitHub.standing")(function* (
+      number: PrNumber
+    ): Effect.fn.Return<QueueStanding, RepoError> {
+      const step = `Reading where #${number} stands in the merge queue`
+      const said = yield* gh({
+        step,
+        args: [
+          "api",
+          "graphql",
+          "-F",
+          "owner={owner}",
+          "-F",
+          "name={repo}",
+          "-F",
+          `number=${number}`,
+          "-f",
+          `query=${STANDING_QUERY}`
+        ],
+        stdin: ""
+      })
+      const wire = yield* decoded(StandingOnWire, step)(said)
+      const pullRequest = wire.data.repository.pullRequest
+      return QueueStanding.make({
+        head: pullRequest.headRefOid,
+        position: O.map(pullRequest.mergeQueueEntry, (entry) => entry.position),
+        autoMerge: O.isSome(pullRequest.autoMergeRequest)
+      })
+    })
+
+    const required: MergeGitHubShape["required"] = Effect.fn("MergeGitHub.required")(function* (
+      number: PrNumber
+    ): Effect.fn.Return<ReadonlyArray<CiJob>, RepoError> {
+      const step = `Reading the checks #${number}'s base requires`
+      // gh exits 0 with `--json` whatever the checks say, and fails with words on standard error when none has reported.
+      const asked = yield* repo.run("gh", ["pr", "checks", `${number}`, "--required", "--json", "name,bucket"], {
+        stdin: ""
+      })
+      const stderr = collapsedLine(asked.stderr)
+      if (asked.code !== 0) {
+        if (Str.includes("no required checks")(stderr) || Str.includes("no checks reported")(stderr)) return []
+        return yield* RepoError.make({ path: "gh", message: `${step} failed (gh exited ${asked.code}): ${stderr}` })
+      }
+      const checks = yield* decoded(S.Array(RequiredCheckOnWire), step)(asked.stdout)
+      return A.map(checks, (check) => CiJob.make({ name: check.name, state: requiredStateOf(check.bucket) }))
+    })
+
+    const watchRequired: MergeGitHubShape["watchRequired"] = Effect.fn("MergeGitHub.watchRequired")(function* (
+      number: PrNumber
+    ): Effect.fn.Return<void, RepoError> {
+      // `gh pr checks --watch` exits non-zero when a check fails; what they ended as is read again by the gate.
+      yield* repo.run("gh", ["pr", "checks", `${number}`, "--required", "--watch", "--interval", "30"], { stdin: "" })
+    })
+
+    /** Sends a mutation that names the pull request by its node id, and fails with gh's words when GitHub refuses it. */
+    const mutated = Effect.fn("MergeGitHub.mutated")(function* (request: {
+      readonly step: string
+      readonly id: string
+      readonly mutation: string
+    }): Effect.fn.Return<void, RepoError> {
+      yield* gh({
+        step: request.step,
+        args: ["api", "graphql", "-f", `id=${request.id}`, "-f", `query=${request.mutation}`],
+        stdin: ""
+      })
+    })
+
+    const disableAutoMerge: MergeGitHubShape["disableAutoMerge"] = (id) =>
+      mutated({ step: "Taking back GitHub's auto-merge request", id, mutation: DISABLE_AUTO_MERGE_MUTATION })
+
+    const dequeue: MergeGitHubShape["dequeue"] = (id) =>
+      mutated({ step: "Taking the pull request out of the merge queue", id, mutation: DEQUEUE_MUTATION })
+
+    const enqueue: MergeGitHubShape["enqueue"] = Effect.fn("MergeGitHub.enqueue")(function* (request: {
+      readonly number: PrNumber
+      readonly id: string
+      readonly head: string
+    }): Effect.fn.Return<number, RepoError> {
+      const step = `Adding #${request.number} to the merge queue at ${Str.slice(0, 8)(request.head)}`
+      // `-f`, not `-F`: a head of digits alone stays text. gh prints GraphQL's errors on standard output and exits 1.
+      const asked = yield* repo.run(
+        "gh",
+        ["api", "graphql", "-f", `id=${request.id}`, "-f", `oid=${request.head}`, "-f", `query=${ENQUEUE_MUTATION}`],
+        { stdin: "" }
+      )
+      const stderr = collapsedLine(asked.stderr)
+      const read = yield* Effect.result(decoded(EnqueueOnWire, step)(asked.stdout))
+      if (Result.isFailure(read)) {
+        if (asked.code === 0) return yield* read.failure
+        return yield* RepoError.make({ path: "gh", message: `${step} failed (gh exited ${asked.code}): ${stderr}` })
+      }
+      const answer = read.success
+      const entry = O.flatMap(answer.data, (data) =>
+        O.flatMap(data.enqueuePullRequest, (payload) => payload.mergeQueueEntry)
+      )
+      if (O.isSome(entry)) return entry.value.position
+      const errors = A.join(
+        A.map(answer.errors, (error) => collapsedLine(error.message)),
+        "; "
+      )
+      const said = Str.isNonEmpty(errors)
+        ? errors
+        : Str.isNonEmpty(stderr)
+          ? stderr
+          : "no merge queue entry, and no error"
+      return yield* RepoError.make({ path: "gh", message: `${step} failed (gh exited ${asked.code}): ${said}` })
+    })
+
     const watch: MergeGitHubShape["watch"] = Effect.fn("MergeGitHub.watch")(function* (
       runId: number
     ): Effect.fn.Return<void, RepoError> {
@@ -291,7 +674,6 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       )
       if (asked.code !== 0) {
         const said = collapsedLine(asked.stderr)
-        if (checksNotReported(said)) return MergeSubmission.cases.ChecksPending.make({ said })
         return yield* RepoError.make({
           path: "gh",
           message: `Merging #${request.number} failed (gh exited ${asked.code}): ${said}`
@@ -304,8 +686,8 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         stdin: ""
       })
       const readback = yield* decoded(MergeReadback, step)(said)
-      if (readback.state === "OPEN") return MergeSubmission.cases.Queued.make({})
-      if (readback.state === "MERGED" && O.isSome(readback.mergeCommit))
+      if (PullState.is.OPEN(readback.state)) return MergeSubmission.cases.Queued.make({})
+      if (PullState.is.MERGED(readback.state) && O.isSome(readback.mergeCommit))
         return MergeSubmission.cases.Merged.make({ commit: readback.mergeCommit.value.oid })
       return yield* RepoError.make({
         path: "pr merge",
@@ -313,6 +695,20 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     })
 
-    return MergeGitHub.of({ target, prRun, mainRun, landing, watch, merge })
+    return MergeGitHub.of({
+      target,
+      prRun,
+      mainRun,
+      nightRun,
+      landing,
+      watch,
+      standing,
+      required,
+      watchRequired,
+      disableAutoMerge,
+      dequeue,
+      enqueue,
+      merge
+    })
   })
 )

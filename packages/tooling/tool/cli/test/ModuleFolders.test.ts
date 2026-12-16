@@ -13,11 +13,12 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { moduleFolders, moduleFoldersLedger, moduleFoldersSentence } from "../src/commands/Laws/ModuleFolders.check.ts"
+import { ModuleFoldersFinding, moduleFolders, moduleFoldersLedger } from "../src/commands/Laws/ModuleFolders.check.ts"
 import {
   ModulePackage,
   contextStem,
@@ -111,7 +112,7 @@ describe("laws module-folders, one path", () => {
   })
 
   it("names the longest listed module a stem starts with", () => {
-    const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Item", "Items"] })
+    const pkg = ModulePackage.make(Struct.assign(catalogWeb, { modules: ["Item", "Items"] }))
     expect(placed(pkg)("packages/catalog/web/src/ItemsPage.screen.tsx")).toBe(
       "Root to packages/catalog/web/src/Items/ItemsPage.screen.tsx"
     )
@@ -129,7 +130,7 @@ describe("laws module-folders, one path", () => {
     ])
     expect(at("App.component.tsx")).toBe(`Root ${choose}`)
     // The review region has no context, so nothing sits at its root.
-    const review = ModulePackage.make({ ...catalogWeb, dir: "packages/review/", rootStems: [] })
+    const review = ModulePackage.make(Struct.assign(catalogWeb, { dir: "packages/review/", rootStems: [] }))
     expect(placed(review)("packages/catalog/web/src/Catalog.runtime.ts")).toBe(`Root ${choose}`)
   })
 
@@ -144,7 +145,7 @@ describe("laws module-folders, one path", () => {
     expect(at("Upload/Upload.test.ts")).toBe(`Test ${chooseTest("packages/catalog/web/test/")}`)
     expect(at("support/Notices.test.ts")).toBe("Test to packages/catalog/web/test/Notices/Notices.test.ts")
     expect(tested(appWeb)("apps/shop/test/web/Shell/Frame.test.tsx")).toBe("placed")
-    // The app's tests go under its test/web/, the root the law reads, never a bare test/<Module>/.
+    // The app's tests go under the web folder of its tests, the root the law reads, never a module folder of the bare test root.
     expect(tested(appWeb)("apps/shop/test/web/form.test.ts")).toBe(`Test ${chooseTest("apps/shop/test/web/")}`)
   })
 
@@ -179,7 +180,9 @@ describe("laws module-folders, one path", () => {
   })
 
   it("refuses a list whose names are no folders, that names one twice, or that names a module with no file", () => {
-    const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Notices", "Notices", "values", "a/b", "Upload"] })
+    const pkg = ModulePackage.make(
+      Struct.assign(catalogWeb, { modules: ["Notices", "Notices", "values", "a/b", "Upload"] })
+    )
     expect(listFaults(pkg, ["packages/catalog/web/src/Notices/Notices.rules.ts"])).toEqual([
       'lists the module "Notices" twice: write it once',
       'lists "values" as a module, which is no folder name of its own (one name, no slash or dot, never values or internal): write the module\'s folder name',
@@ -240,7 +243,7 @@ const ledgerPart = "packages/catalog/web/ledgers/module-folders.json"
 // git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote,
 // and `after` is the branch's change.
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
@@ -250,7 +253,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* moduleFolders()
-  return printed(render(moduleFoldersSentence)(found))
+  return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
 })
 
 const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
@@ -290,7 +293,7 @@ describe("laws module-folders, over a repository", () => {
       expect(said).toEqual([
         refused,
         `err: apps/shop/src/web/lib/Api.runtime.ts  sits in a folder that is not one of the modules listed in beep.modules of apps/shop/package.json: move it ${choose}, or list its module there; see ${standard}`,
-        // The app lists no module yet: its test goes under test/web/, into a module made and listed first.
+        // The app lists no module yet: its test goes under the web folder of its tests, into a module made and listed first.
         `err: apps/shop/test/web/failures.test.ts  is a test outside the test folder of a listed module: move it ${chooseTest("apps/shop/test/web/")}, once you make that module's folder and list it in beep.modules of apps/shop/package.json, which lists none yet; see ${standard}`,
         rootWords(file),
         `err: packages/catalog/web/test/Upload.test.ts  is a test outside the test folder of a listed module: move it ${chooseTest("packages/catalog/web/test/")}, one of the modules listed in beep.modules of packages/catalog/web/package.json; see ${standard}`,
@@ -325,14 +328,14 @@ describe("laws module-folders, over a repository", () => {
   it.effect(
     "holds a listed file, refuses an unlisted one, and lets the ledger only shrink",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 1 }), [file]: "export {}\n" }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 1)), [file]: "export {}\n" }
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([
         `out: module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists 1 file out of place (${notRead})`
       ])
       // A second file out of place is refused though the first is listed.
       const other = "packages/catalog/web/src/Imports.atoms.ts"
-      const unlisted = yield* inTree(held, inRepository({ [other]: "export {}\n" }))
+      const unlisted = yield* inTree(held, inRepository(R.singleton(other, "export {}\n")))
       expect(unlisted).toEqual([refused, rootWords(other)])
       // A file the ledger at main does not list cannot be added to it.
       const added = yield* inTree(
@@ -342,7 +345,7 @@ describe("laws module-folders, over a repository", () => {
       expect(added).toContain(
         `err: ${other}  is in ${ledgerPart} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       )
-      const raised = yield* inTree(held, inRepository({ [ledgerPart]: json({ [file]: 2 }) }))
+      const raised = yield* inTree(held, inRepository(R.singleton(ledgerPart, json(R.singleton(file, 2)))))
       expect(raised).toContain(
         `err: ${file}  is held at 2 in ${ledgerPart}, above the 1 main holds it to: a number only falls`
       )
@@ -354,7 +357,7 @@ describe("laws module-folders, over a repository", () => {
           yield* onMain()
           yield* repo.run("git", ["rm", "-q", file])
           const found = yield* moduleFolders()
-          return printed(render(moduleFoldersSentence)(found))
+          return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
         })
       )
       expect(gone).toContain(
@@ -366,11 +369,11 @@ describe("laws module-folders, over a repository", () => {
   it.effect(
     "takes a line off when its file moves into its module, and lets it follow a move to another wrong place",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 1 }), [file]: "export {}\n" }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 1)), [file]: "export {}\n" }
       const moveTo: {
-        (ledger: Readonly<Record<string, number>>): (to: string) => TreeResult<ReadonlyArray<string>, RepoError, Repo>
-        (to: string, ledger: Readonly<Record<string, number>>): TreeResult<ReadonlyArray<string>, RepoError, Repo>
-      } = dual(2, (to: string, ledger: Readonly<Record<string, number>>) =>
+        (ledger: R.ReadonlyRecord<string, number>): (to: string) => TreeResult<ReadonlyArray<string>, RepoError, Repo>
+        (to: string, ledger: R.ReadonlyRecord<string, number>): TreeResult<ReadonlyArray<string>, RepoError, Repo>
+      } = dual(2, (to: string, ledger: R.ReadonlyRecord<string, number>) =>
         inTree(
           held,
           Effect.gen(function* () {
@@ -380,19 +383,19 @@ describe("laws module-folders, over a repository", () => {
             yield* repo.run("git", ["mv", file, to])
             yield* repo.write(repo.join(repo.root, ledgerPart), json(ledger))
             const found = yield* moduleFolders()
-            return printed(render(moduleFoldersSentence)(found))
+            return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
           })
         )
       )
       const home = "packages/catalog/web/src/Notices/Upload.atoms.ts"
-      const intoModule = yield* moveTo(home, { [home]: 1 })
+      const intoModule = yield* moveTo(home, R.singleton(home, 1))
       expect(intoModule).toContain(
         `err: ${home}  is listed in ${moduleFoldersLedger} but breaks the rule no more: take its line off`
       )
       const cleaned = yield* moveTo(home, {})
       expect(cleaned).toEqual([clean])
       const astray = "packages/catalog/web/src/lib/Upload.atoms.ts"
-      const followed = yield* moveTo(astray, { [astray]: 1 })
+      const followed = yield* moveTo(astray, R.singleton(astray, 1))
       expect(followed).toEqual([expect.stringContaining("out: module-folders:check OK  no new file out of its module")])
     })
   )

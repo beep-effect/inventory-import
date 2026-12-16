@@ -21,7 +21,6 @@ import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -70,12 +69,12 @@ const fixtures = (readFileString: FileSystem.FileSystem["readFileString"]) =>
   Layer.mergeAll(
     Path.layer,
     Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({ readFileString })),
-    ConfigProvider.layer(ConfigProvider.fromEnv({ env: { CI: "true" } }))
+    ConfigProvider.layer(ConfigProvider.fromEnv({ env: R.singleton("CI", "true") }))
   )
 
 const packagePath = Str.slice(0, -"/test".length)(import.meta.dirname)
 const absentFiles = FileSystem.makeNoop({})
-const files = (contents: Readonly<Record<string, string>>) =>
+const files = (contents: R.ReadonlyRecord<string, string>) =>
   fixtures((file) =>
     O.match(R.get(contents, Str.slice(packagePath.length + 1)(file)), {
       onSome: Effect.succeed,
@@ -135,13 +134,13 @@ describe("the references a stack asks 1Password for", () => {
   })
 
   it.each(["op://vault/item/field", '"op://A Vault/An Item/ field "'])("writes %s back as it was read", (text) => {
-    assertSuccess(Result.flatMap(S.decodeResult(ReferenceValue)(text), S.encodeResult(ReferenceValue)), text)
+    assertSuccess(Result.flatMap(ReferenceValue.decodeResult(text), ReferenceValue.encodeResult), text)
   })
 
   it("a stage is asked only for what its plan reads: a test stage for nothing, production for its key and sign-up list, a preview for its gate", () => {
     expect(names("prod")).toEqual(["OPENROUTER_API_KEY", "SIGN_UP"])
     expect(names("pr-42")).toEqual(["PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_ACCESS"])
-    expect(names("staging")).toEqual(["PREVIEW_TEST_ACCOUNT_PASSWORD"])
+    expect(names("staging")).toEqual(["STAGING_TEST_ACCOUNT_PASSWORD"])
     expect(names("test_ben")).toEqual([])
     // A personal stage's stack names no secrets provider: its plan names no secret.
     expect(names("dev_ben")).toEqual([])
@@ -162,7 +161,7 @@ describe("the references a stack reads from its files", () => {
     )
   })
 
-  layer(files({ [opEnvFile]: text }))((it) => {
+  layer(files(R.singleton(opEnvFile, text)))((it) => {
     it.effect.each(["false", "0", ""])(
       "reads the committed file with CI=%j and no local file",
       Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
@@ -192,7 +191,7 @@ describe("the references a stack reads from its files", () => {
     )
   })
 
-  layer(files({ [ownEnvFile]: own }))((it) => {
+  layer(files(R.singleton(ownEnvFile, own)))((it) => {
     it.effect(
       "reads a local file when the committed file is absent",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
@@ -226,7 +225,7 @@ describe("a references file that is there but cannot be read", () => {
       "stops the stack, naming the file, and no committed reference stands in for it",
       // Flipped: the references the file would have given are the failure here.
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Record<string, string>, ReferenceServices> {
-        const refusal = yield* inProcess(Effect.flip(wanted), {})
+        const refusal = yield* wanted.pipe(Effect.flip, inProcess({}))
         expect(refusal).toBeInstanceOf(ReferenceFileUnreadable)
         expect(refusal).toMatchObject({ file: ownEnvFile, cause: unreadable })
         expect(refusal.message).toBe(
@@ -238,7 +237,7 @@ describe("a references file that is there but cannot be read", () => {
 })
 
 const vaultServices = Layer.mergeAll(
-  files({ [opEnvFile]: text }),
+  files(R.singleton(opEnvFile, text)),
   Layer.succeed(Alchemy.Stage, "prod"),
   Layer.succeed(Alchemy.Stack, {
     name: "test-references",
@@ -300,7 +299,7 @@ layer(vaultServices)("the stack's vault provider", (it) => {
       vault.mockReturnValue(
         new OnePassword.OnePasswordSecretsProvider({ layer: Layer.effectDiscard(Effect.fail(cause)) })
       )
-      const exit = yield* inProcess(Effect.exit(buildReferences), {})
+      const exit = yield* buildReferences.pipe(Effect.exit, inProcess({}))
       const refusal = SecretReferencesError.make({ cause })
       assertExitFailure(exit, Cause.fail(refusal))
       expect(refusal.message).toBe(

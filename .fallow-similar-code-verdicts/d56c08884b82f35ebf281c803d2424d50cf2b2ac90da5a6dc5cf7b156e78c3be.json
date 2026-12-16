@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d56c08884b82f35ebf281c803d2424d50cf2b2ac90da5a6dc5cf7b156e78c3be",
+  "review_key": "similar-code:review:v1:89f07bc9ab414c54679ee695e3e3e714e39d5d2f78b695600f2d830feadf41f5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "The XDG test's load runs loadOutboxConfig over an environment that always carries the test's credentials; agent-record's secretsFrom runs machineSecrets over one. Each test feeds its own package's config reader."
+}

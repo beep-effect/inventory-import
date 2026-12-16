@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:213dccfabb7f40a07a81a3cd2410df28369dbf5ba25d9b33ffbc8240c0d96c55",
+  "review_key": "similar-code:review:v1:290052f88532578add9570ce71df40715bf1846ae315833386b6b694c8426b61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withText writes a nonempty literal annotation field; withField dispatches annotation fields including examples and defaults, calling withText."
+}

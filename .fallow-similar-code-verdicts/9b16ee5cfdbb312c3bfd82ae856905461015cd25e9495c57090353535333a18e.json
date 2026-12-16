@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b16ee5cfdbb312c3bfd82ae856905461015cd25e9495c57090353535333a18e",
+  "review_key": "similar-code:review:v1:dced09ee07e9393c6c2853f57a23ed4637f265303c417ea76a2b2e9b8885b55c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectSeparator (select.tsx) renders <SelectSeparatorPart> with \"pointer-events-none -mx-1 my-1 h-px bg-border\"; FacetedSeparator (faceted.tsx) renders <SelectSeparatorPart> with \"mx-0 my-0.5 h-px w-full bg-border\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

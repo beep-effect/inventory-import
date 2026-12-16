@@ -35,7 +35,19 @@ export interface Ending {
  * The ending of a CLI whose own failures, named by `alsoSaid`, print their words before they reach the entry. The
  * help the CLI printed and a failure carrying its own message for the person are always taken as said.
  *
- * @example const { sayEnding } = makeEnding({ alsoSaid: S.is(GateFailed) })
+ * **Example** (Avoiding a second report for a failure already printed)
+ *
+ * ```ts
+ * import * as Cause from "effect/Cause"
+ * import * as O from "effect/Option"
+ * import { makeEnding } from "@beep/cli-help/Ending"
+ *
+ * const ending = makeEnding({ alsoSaid: (error) => error === "Gate failed" })
+ * const reported = ending.endingText(Cause.fail("Gate failed"))
+ * const unexpected = ending.endingText(Cause.fail("Unknown command"))
+ * O.isNone(reported) // => true
+ * O.isSome(unexpected) // => true
+ * ```
  *
  * @category constructors
  */

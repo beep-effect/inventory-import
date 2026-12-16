@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d61329dfe94600e2d1a6a8547efc131b51543cb55d1fd0c80fb530d73891958b",
+  "review_key": "similar-code:review:v1:20444033daeb691a68fe9cd99d864f22f37e93b6aeaeedbce98e1ce1b018f7c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scriptsCode extraRootScripts lists root package.json scripts not in the kept list; scriptLines lists every script whose value runs something, with what it runs. Different filters over the same manifest."
+}

@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -29,16 +30,13 @@ const toasted = vi.hoisted(() => ({
   calls: Array<{
     readonly title: string
     readonly description: unknown
-    readonly style?: { readonly whiteSpace?: string } | undefined
   }>()
 }))
-vi.mock("sonner", () => ({
+vi.mock("@ui-sdk/react/toast", () => ({
   toast: {
-    error: (
-      title: string,
-      options: { readonly description: unknown; readonly style?: { readonly whiteSpace?: string } | undefined }
-    ) => {
-      toasted.calls.push({ title, description: options.description, style: options.style })
+    error: (title: string, options: { readonly description: unknown }) => {
+      toasted.calls.push({ title, description: options.description })
+      return "1"
     }
   }
 }))
@@ -50,7 +48,7 @@ const openedAgain = TraceId.make("fedcba9876543210fedcba9876543210")
 
 const request = HttpClientRequest.get("http://localhost:5173/api/v1/activity")
 /** The answer of a handler that died: an empty body with the status, and the headers given. */
-const answered = (options: { readonly status: number; readonly headers: Readonly<Record<string, string>> }) =>
+const answered = (options: { readonly status: number; readonly headers: R.ReadonlyRecord<string, string> }) =>
   new HttpClientError.HttpClientError({
     reason: new HttpClientError.StatusCodeError({
       request,
@@ -78,7 +76,7 @@ beforeEach(() => {
 
 describe("the reference of a failure on our side", () => {
   it("is the trace id a 5xx answer carries, on a line of its own, and the same however often it is said", () => {
-    const failed = answered({ status: 500, headers: { [referenceHeader]: served } })
+    const failed = answered({ status: 500, headers: R.singleton(referenceHeader, served) })
     const said = sayError(failed, { fields: {} })
     expect(said.title).toBe("Something went wrong on our side")
     expect(said.reference).toEqual(O.some(served))
@@ -89,7 +87,7 @@ describe("the reference of a failure on our side", () => {
   })
 
   it("reads a wrapped HTTP reference and leaves an absent wrapper cause without one", () => {
-    const failed = answered({ status: 502, headers: { [referenceHeader]: served } })
+    const failed = answered({ status: 502, headers: R.singleton(referenceHeader, served) })
     const wrapped = RpcClientError.RpcClientError.make({
       reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(failed)
     })
@@ -109,7 +107,7 @@ describe("the reference of a failure on our side", () => {
   it("is none for a 5xx answer without the header, or with a value that is no trace id", () => {
     expect(sayError(answered({ status: 502, headers: {} }), { fields: {} }).reference).toEqual(O.none())
     expect(
-      sayError(answered({ status: 500, headers: { [referenceHeader]: "<script>" } }), { fields: {} }).reference
+      sayError(answered({ status: 500, headers: R.singleton(referenceHeader, "<script>") }), { fields: {} }).reference
     ).toEqual(O.none())
   })
 
@@ -122,7 +120,7 @@ describe("the reference of a failure on our side", () => {
     expect(said.reference).toEqual(O.none())
     expect(referenceLine(said)).toEqual(O.none())
     expect(
-      sayError(answered({ status: 429, headers: { [referenceHeader]: served } }), { fields: {} }).reference
+      sayError(answered({ status: 429, headers: R.singleton(referenceHeader, served) }), { fields: {} }).reference
     ).toEqual(O.none())
     expect(handed).toEqual(["Failure", "Failure"])
   })
@@ -168,7 +166,7 @@ describe("the reference of a failure on our side", () => {
   })
 
   it("is shown in a toast under the sentence, on its own line", () => {
-    toastError(answered({ status: 500, headers: { [referenceHeader]: served } }), { lead: O.none() })
+    toastError(answered({ status: 500, headers: R.singleton(referenceHeader, served) }), { lead: O.none() })
     toastError(
       Forbidden.make({
         detail: AccessReason.cases.MemberRole.make({
@@ -184,6 +182,5 @@ describe("the reference of a failure on our side", () => {
       `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${served}`,
       "You are a viewer in Example Works. This needs the editor role: ask an admin there."
     ])
-    expect(A.map(toasted.calls, (call) => call.style?.whiteSpace)).toEqual(["pre-line", undefined])
   })
 })

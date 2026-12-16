@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ccb9eb5cd99240073c9f9d710879abb1e7dc80b7184aad2199fe58751af06c50",
+  "review_key": "similar-code:review:v1:acd43d8aef962aa3adf95ae13690dee1c0e0bd86fada9159b75554bb899b183e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TestAssertsFix.test expectLeft takes the count of places still refused and reads the case as the fixed test file. ModuleHeadersFix.test expectLeft takes the file per case and expects exactly one place refused. Each asserts its own law's fix over its own files."
+}

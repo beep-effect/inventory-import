@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:912c1ae403b2445a0f031c98042b755aec3037822af1f96b7fb994d50c112f37",
+  "review_key": "similar-code:review:v1:224d83dbb6aa5e514068ab1d8b6d1ab39a2de2287a1c0293b90ab77aca4f4c3d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderControl and SliderThumb are two parts of slider.tsx: SliderControl renders <SliderControlPart> with \"relative flex w-full touch-none items-center select-none ...\"; SliderThumb renders <SliderThumbPart> with \"block size-4 shrink-0 rounded-full border border-primary ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

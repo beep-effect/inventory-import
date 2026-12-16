@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:62c777365c06b2e3e7b9a207016ff57716bdbc3bcd78199cafc2574103e8600a",
+  "review_key": "similar-code:review:v1:a8628408f6072f644b36eab7cfcfd99561f010c6989c27b26efe4e3f43ce68fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with a grid and container query; DrawerHeader (drawer.tsx) renders `drawer-header` as <div> with \"flex flex-col gap-1.5 p-4\" and side variants. The same Header part in two vendored components with different classes, kept as shadcn ships them."
+}

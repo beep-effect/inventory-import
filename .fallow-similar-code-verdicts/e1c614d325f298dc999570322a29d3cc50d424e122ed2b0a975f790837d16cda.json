@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1c614d325f298dc999570322a29d3cc50d424e122ed2b0a975f790837d16cda",
+  "review_key": "similar-code:review:v1:2f23c6b5a876c2fc67e998a10e08a2479c90d9290a667a81f7a498fba6dab551",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "findMemberOne reads one member from D1 and hydrates organization/user from PostgreSQL; hydrateOrganizationMembers reads an organization from PostgreSQL and attaches filtered, limited D1 members. Opposite query direction and hydration targets."
+}

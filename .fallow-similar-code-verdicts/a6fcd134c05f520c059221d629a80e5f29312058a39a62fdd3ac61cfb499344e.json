@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6fcd134c05f520c059221d629a80e5f29312058a39a62fdd3ac61cfb499344e",
+  "review_key": "similar-code:review:v1:e3a0c53fc6d01731a6b47b831a1414bcfd0e5a9952ed7b115e5dfa7f53cffe4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableDateFilter is the package's calendar filter; RangeCalendar in the experiment binds it to the experiment's query, for days or instants. One renders the other."
+}

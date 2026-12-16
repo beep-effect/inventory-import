@@ -3,13 +3,15 @@
  * @packageDocumentation
  */
 
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
 
 import { afterAll, expect, it, vi } from "vitest"
 
 vi.hoisted(() => vi.stubEnv("TZ", "America/Los_Angeles"))
 
-import { day, whenShort } from "@inventory/ui/Dates.rules"
+import { dateOfIsoDay, day, isoDayOf, whenShort } from "@inventory/ui/Dates.rules"
 import { parseLocalDate, parsePastedCellValue } from "@inventory/ui/components/data-grid/data-grid-utils"
 import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
 
@@ -59,4 +61,20 @@ it("hands a browser-local clipboard instant to the grid's native Date boundary",
   expect(parsePastedCellValue("2026-03-08T00:00:00", { variant: "date" })).toEqual({ value: midnight })
   expect(parseLocalDate("2026-3-8")).toEqual(midnight)
   expect(parseLocalDate("2026-02-30")).toBeNull()
+})
+
+it("writes the local calendar day of an evening west of UTC, not the UTC day", () => {
+  const evening = DateTime.toDateUtc(DateTime.makeUnsafe("2026-03-09T06:30:00.000Z"))
+  expect(isoDayOf(evening)).toBe("2026-03-08")
+  expect(isoDayOf(DateTime.toDateUtc(DateTime.makeUnsafe("2026-03-08T08:00:00.000Z")))).toBe("2026-03-08")
+})
+
+it("reads a calendar day back as local midnight and refuses text that is not a real day", () => {
+  const midnight = DateTime.toDateUtc(DateTime.makeUnsafe("2026-03-08T08:00:00.000Z"))
+  assertSome(dateOfIsoDay("2026-03-08"), midnight)
+  assertSome(O.map(dateOfIsoDay("2026-11-01"), isoDayOf), "2026-11-01")
+  assertNone(dateOfIsoDay("2026-02-30"))
+  assertNone(dateOfIsoDay("2026-3-8"))
+  assertNone(dateOfIsoDay("2026-03-08T00:00:00"))
+  assertNone(dateOfIsoDay(""))
 })

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
 import { and, eq, exists, isNull, notExists, sql } from "drizzle-orm"
@@ -32,8 +33,10 @@ import { importOutcome } from "../ImportOutcome.table.ts"
 import { importReplaced } from "../ImportReplaced.table.ts"
 import { importSuggestion } from "../ImportSuggestion.table.ts"
 import { item } from "../Item.table.ts"
+import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { Acting } from "./importRows.ts"
+import { preserveConfirmLines } from "./preserveConfirmLines.ts"
 import { storageRefused } from "./storage.ts"
 
 // An import may be removed while it is open and has no item in force: never confirmed, or every confirm taken back
@@ -84,7 +87,11 @@ const children = [
   importBatch
 ] as const
 
-/** The member that removes an import, its statements resolved once. */
+/**
+ * The member that removes an import, its statements resolved once.
+ *
+ * @category constructors
+ */
 export const removingOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit
 ): Effect.fn.Return<Pick<ImportStoreShape, "remove">, never, Drizzle> {
@@ -98,16 +105,13 @@ export const removingOf = Effect.fnUntraced(function* (
     build: ({ request: r, db }) =>
       db.insert(activity).select(
         db
-          .select({
-            id: sql`${r.activity}`.as("id"),
-            organizationId: sql`${r.org}`.as("organizationId"),
-            actorId: sql`${r.actor}`.as("actorId"),
-            actorName: sql`${r.name}`.as("actorName"),
-            action: sql`'Removed'`.as("action"),
-            detail: sql`''`.as("detail"),
-            createdAt: sql`${r.at}`.as("createdAt"),
-            fact: sql`${r.fact}`.as("fact")
-          })
+          .select(
+            activityColumns(r, {
+              action: sql`'Removed'`.as("action"),
+              detail: sql`''`.as("detail"),
+              fact: sql`${r.fact}`.as("fact")
+            })
+          )
           .from(sql`(SELECT 1)`)
           .where(removable({ db, org: r.org, id: r.id }))
       )
@@ -121,6 +125,15 @@ export const removingOf = Effect.fnUntraced(function* (
           .delete(from)
           .where(and(eq(from.organizationId, r.org), eq(from.importId, r.id), removable({ db, org: r.org, id: r.id })))
     })
+  const preserveLines = (source: "Model" | "Batch") =>
+    Drizzle.statement({
+      Request: Scope,
+      Result: NoRows,
+      build: ({ request: { org, id }, db }) =>
+        preserveConfirmLines({ db, organizationId: org, importId: id, guard: removable({ db, org, id }), source })
+    })
+  const preserveModelLines = yield* preserveLines("Model")
+  const preserveBatchLines = yield* preserveLines("Batch")
   const removeChildren = yield* Effect.forEach(children, removeFrom, { concurrency: 1 })
   const removeDraft = yield* Drizzle.statement({
     Request: Scope,
@@ -139,6 +152,7 @@ export const removingOf = Effect.fnUntraced(function* (
     Effect.fn("Imports.remove")(
       function* (draft: Draft, actor: Member): Effect.fn.Return<boolean, D1Error> {
         const at = yield* now
+        const operator = yield* actingOperatorName
         const activity = yield* random.uuidV4()
         const scope = Scope.make({ org: actor.organizationId, id: draft.id })
         // Every statement checks the same thing, so a retry, a second tab or a confirm landing in between writes
@@ -146,22 +160,26 @@ export const removingOf = Effect.fnUntraced(function* (
         // so the audit line is written first, while the check can still be true, and the import last.
         const answers = yield* batch([
           removedLine(
-            RemoveRequest.make({
-              ...Acting.ofMember(actor),
-              id: draft.id,
-              activity,
-              fact: (O.isNone(draft.confirmed)
-                ? ActivityFact.cases.RemovedOpen
-                : ActivityFact.cases.RemovedAfterTakeBack
-              ).make({ fileName: draft.fileName, rows: draft.rowCount }),
-              at
-            })
+            RemoveRequest.make(
+              Struct.assign(Acting.ofMember(actor), {
+                id: draft.id,
+                activity,
+                fact: (O.isNone(draft.confirmed)
+                  ? ActivityFact.cases.RemovedOpen
+                  : ActivityFact.cases.RemovedAfterTakeBack
+                ).make({ fileName: draft.fileName, rows: draft.rowCount }),
+                at,
+                operator
+              })
+            )
           ),
+          preserveModelLines(scope),
+          preserveBatchLines(scope),
           ...A.map(removeChildren, (removeChild) => removeChild(scope)),
           removeDraft(scope)
         ])
         // The last statement returns the import's id only when this batch was the one that removed it.
-        return O.isSome(O.flatMap(A.last(answers), A.last))
+        return A.last(answers).pipe(O.flatMap(A.last), O.isSome)
       },
       storageRefused({ step: "Imports.remove", during: "Write" })
     )

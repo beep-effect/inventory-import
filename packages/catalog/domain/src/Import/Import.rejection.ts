@@ -43,6 +43,8 @@ export class NotPermitted extends Domain.Rejection(
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly is = S.is(this)
 }
 
 /**
@@ -80,6 +82,9 @@ export class ImportNotFound extends Domain.Rejection(
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly encodeResult = S.encodeResult(this)
+  static readonly is = S.is(this)
 }
 /**
  * The import is not open for review
@@ -108,7 +113,9 @@ export class ReviewMovedOn extends Domain.Rejection(
   "ReviewMovedOn",
   { last: Change },
   $I.named("ReviewMovedOn", { description: "The sender's screen has not received every change of the import" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /**
  * The import was confirmed after this was made
  *
@@ -136,7 +143,9 @@ export class MatchedSince extends Domain.Rejection(
   "MatchedSince",
   { matching: S.Int },
   $I.named("MatchedSince", { description: "A column was matched again after this was made" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * This import is still being taken back. Try again in a moment.
@@ -171,7 +180,7 @@ type OwnedImportRefusal = ImportNotFound | NotPermitted
 /**
  * Require an editor before checking that the import belongs to their organization.
  *
- * @category predicates
+ * @category programs
  */
 export const requireOwnedImport = Effect.fn("Import.requireOwnedImport")(function* ({
   state,
@@ -187,7 +196,7 @@ export const requireOwnedImport = Effect.fn("Import.requireOwnedImport")(functio
 /**
  * Require an owned import that is still open for review.
  *
- * @category predicates
+ * @category programs
  */
 export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function* (
   access: ImportAccess
@@ -203,7 +212,7 @@ type OpenedImport = { readonly actor: Actor; readonly state: ImportState.Open }
 /**
  * The sender, read from `CurrentActor`, and the open import a command of the import requires of them.
  *
- * @category predicates
+ * @category programs
  */
 export const openImport = Effect.fn("Import.openImport")(function* (
   state: ImportState.State
@@ -215,7 +224,7 @@ export const openImport = Effect.fn("Import.openImport")(function* (
 /**
  * `openImport`, then `ReviewMovedOn` unless the sender's screen has received the import's last change, `seen`.
  *
- * @category predicates
+ * @category programs
  */
 export const openSeenImport: {
   /**
@@ -232,7 +241,7 @@ export const openSeenImport: {
    *
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 3, columns: "{}" })
-   * const after = Effect.runSync(Effect.provideService(openSeenImport({ seen: 3 })(before), CurrentActor, actor))
+   * const after = openSeenImport({ seen: 3 })(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after.state.changes // => 3
    * after.actor.memberId // => "ana"
@@ -255,7 +264,7 @@ export const openSeenImport: {
    *
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 3, columns: "{}" })
-   * const after = Effect.runSync(Effect.provideService(openSeenImport(before, { seen: 3 }), CurrentActor, actor))
+   * const after = openSeenImport(before, { seen: 3 }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after.state.changes // => 3
    * after.actor.memberId // => "ana"

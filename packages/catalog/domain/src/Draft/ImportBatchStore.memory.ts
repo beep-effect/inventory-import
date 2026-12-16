@@ -21,6 +21,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Struct from "effect/Struct"
 
 import { changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -62,7 +63,7 @@ export type ImportBatchesState = {
 /**
  * Nothing written.
  *
- * @category constructors
+ * @category constants
  */
 export const emptyBatches: ImportBatchesState = {
   files: HashMap.empty(),
@@ -224,6 +225,7 @@ export const confirmedOnce: {
               confirmedBy: write.by,
               confirmedByName: write.byName,
               confirmedAt: write.at,
+              confirmedOperator: write.operator,
               counts: O.none(),
               takeBack: O.none()
             })
@@ -340,24 +342,28 @@ export const writtenOnce: {
   const { write, plan } = from
   const { done } = write
   return once(state, write.place, (now) =>
-    O.match(
-      O.zipWith(
-        O.filter(HashMap.get(now.batches, write.plan.id), (batch) => batch.importId === write.importId),
-        HashMap.get(now.files, write.importId),
-        (batch, file) => ({ batch, file })
-      ),
-      {
+    now.batches.pipe(
+      HashMap.get(write.plan.id),
+      O.filter((batch) => batch.importId === write.importId),
+      O.zipWith(HashMap.get(now.files, write.importId), (batch, file) => ({ batch, file })),
+      O.match({
         onNone: () => now,
         onSome: ({ batch, file }) => {
           const wrote = confirmWrote({ importId: write.importId, batch: write.plan.id, plan, done, at: write.at })
-          const outcomes = O.match(HashMap.get(now.outcomes, write.importId), {
-            onNone: () => wrote.outcomes,
-            onSome: (was) => [...A.filter(was, (old) => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
-          })
+          const outcomes = now.outcomes.pipe(
+            HashMap.get(write.importId),
+            O.match({
+              onNone: () => wrote.outcomes,
+              onSome: (was) => [...A.filter(was, (old) => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
+            })
+          )
           const changes = A.reduce(wrote.changes, now.changes, (list, one) =>
             A.some(list, sameChange(one))
               ? list
-              : A.append(list, BatchChange.make({ ...one, change: changeFromStored(changeToStored(one.change)) }))
+              : A.append(
+                  list,
+                  BatchChange.make(Struct.assign(one, { change: changeFromStored(changeToStored(one.change)) }))
+                )
           )
           const { counts } = wrote
           // The installed Effect always gives the digest the id is worked out by; with none, no line is written.
@@ -367,19 +373,25 @@ export const writtenOnce: {
               organizationId: batch.organizationId,
               by: batch.confirmedBy,
               byName: batch.confirmedByName,
+              press: batch.id,
               ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.fileName }),
-              at: write.at
+              at: write.at,
+              operator: batch.confirmedOperator
             })
           )
           return {
             ...now,
-            batches: HashMap.set(now.batches, write.plan.id, ImportBatch.make({ ...batch, counts: O.some(counts) })),
+            batches: HashMap.set(
+              now.batches,
+              write.plan.id,
+              ImportBatch.make(Struct.assign(batch, { counts: O.some(counts) }))
+            ),
             outcomes: HashMap.set(now.outcomes, write.importId, outcomes),
             changes,
             lines: A.appendAll(now.lines, A.fromOption(line))
           }
         }
-      }
+      })
     )
   )
 })
@@ -457,19 +469,21 @@ export const tookBackOnce: {
     ...now,
     batches: HashMap.map(now.batches, (batch) =>
       batch.importId === write.importId && O.isNone(batch.takeBack)
-        ? ImportBatch.make({
-            ...batch,
-            takeBack: O.some(
-              BatchTakeBack.make({
-                id: write.takeBack,
-                change: write.change,
-                by: write.by,
-                byName: write.byName,
-                at: write.at,
-                counts: O.none()
-              })
-            )
-          })
+        ? ImportBatch.make(
+            Struct.assign(batch, {
+              takeBack: O.some(
+                BatchTakeBack.make({
+                  id: write.takeBack,
+                  change: write.change,
+                  by: write.by,
+                  byName: write.byName,
+                  at: write.at,
+                  operator: write.operator,
+                  counts: O.none()
+                })
+              )
+            })
+          )
         : batch
     )
   }))
@@ -587,21 +601,27 @@ export const walkedOnce: {
       restored: walk.restored,
       kept: walk.kept + walk.keptReplaced
     })
-    const outcomes = O.map(HashMap.get(now.outcomes, write.importId), A.map(afterWalk(walk)))
-    const line = O.map(batchLineId(write.place), (id) =>
-      BatchLine.make({
-        id,
-        organizationId: reversed[0].organizationId,
-        by: write.by,
-        byName: write.byName,
-        ...takenBackLine({
-          removed: counts.removed,
-          restored: counts.restored,
-          kept: counts.kept,
-          fileName: file.value.fileName
-        }),
-        at: write.at
-      })
+    const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.map(A.map(afterWalk(walk))))
+    // The take-back's command id, which every confirm it reversed holds: the press its line says.
+    const takeBack = O.flatMap(A.head(reversed), (batch) => batch.takeBack)
+    const line = O.flatMap(takeBack, (undo) =>
+      O.map(batchLineId(write.place), (id) =>
+        BatchLine.make({
+          id,
+          organizationId: reversed[0].organizationId,
+          by: write.by,
+          byName: write.byName,
+          press: undo.id,
+          ...takenBackLine({
+            removed: counts.removed,
+            restored: counts.restored,
+            kept: counts.kept,
+            fileName: file.value.fileName
+          }),
+          at: write.at,
+          operator: undo.operator
+        })
+      )
     )
     return {
       ...now,
@@ -609,10 +629,13 @@ export const walkedOnce: {
         HashMap.set(
           batches,
           batch.id,
-          ImportBatch.make({
-            ...batch,
-            takeBack: O.map(batch.takeBack, (takeBack) => BatchTakeBack.make({ ...takeBack, counts: O.some(counts) }))
-          })
+          ImportBatch.make(
+            Struct.assign(batch, {
+              takeBack: O.map(batch.takeBack, (takeBack) =>
+                BatchTakeBack.make(Struct.assign(takeBack, { counts: O.some(counts) }))
+              )
+            })
+          )
         )
       ),
       outcomes: O.match(outcomes, {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cea9b4ea421a0edec92a64d8e829198e06e87c8c1182fa452ac22f2a6333e35c",
+  "review_key": "similar-code:review:v1:6656c3b4bd62a0bc05f45e79cf41fedf9f6446e83c24374ea2fa2ff3b7af4f9c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "failuresCode memberCall gives a call's callee when it is a member. refCallbacksCode iteratorCallback finds the callback and the list an iterator call takes, in method or function form. Only the call-reading shape is shared."
+}

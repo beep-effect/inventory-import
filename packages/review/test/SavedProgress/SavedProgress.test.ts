@@ -1,13 +1,15 @@
 /**
  * What a refresh brings back. The rules that would hurt if wrong: progress saved for one person in one organization is
- * never read for anyone else; the decisions and the undo history come back exactly as they were left; a draft that no
- * longer decodes is never shown half; and what this browser kept before the atoms kept it is still read.
+ * never read for anyone else; what is kept comes back exactly as it was left; a version 1 record, which kept the
+ * decisions, is read as version 2 with everything but them; a record that does not decode is never shown half and the
+ * next write replaces it; and what this browser kept before the atoms kept it is still read.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Context from "effect/Context"
@@ -15,13 +17,13 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
-import * as HashMap from "effect/HashMap"
 import * as Logger from "effect/Logger"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import type { KeyValueStoreError } from "effect/persistence/KeyValueStore"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -31,17 +33,8 @@ import { vi } from "vitest"
 import { localStore } from "@beep/browser/Storage"
 import { throwInTest } from "@beep/test-throw"
 
-import { act } from "@inventory/review/Draft/Act.rules"
-import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
-import { fixableBy } from "@inventory/review/Draft/Standing.rules"
-import { Action } from "@inventory/review/Draft/values/Action.value"
-import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
-import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { density } from "@inventory/review/Grid/Density.atoms"
 import { storedJson } from "@inventory/review/Kept/Kept.browser"
-import { Problem } from "@inventory/review/Region/values/Problem.value"
-import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
-import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import {
   FileNotKept,
   dropFile,
@@ -51,21 +44,12 @@ import {
 } from "@inventory/review/SavedProgress/SavedFile.browser"
 import { fileKeepingOf, fileNotKeptOf, progressOf } from "@inventory/review/SavedProgress/SavedProgress.atoms"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
-import {
-  keepFailed,
-  keeping,
-  progressKey,
-  restoredReview,
-  storedReview
-} from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { keepFailed, keeping, progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
-import { StoredReview } from "@inventory/review/SavedProgress/values/StoredReview.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
-
-/** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
-const reviewColumns: ReadonlyArray<ReviewColumn> = []
 
 // The browser's storage, which outlives a refresh. `refuse` makes it a full disk: every write throws.
 const browser = vi.hoisted(() => {
@@ -130,14 +114,13 @@ const testPages = () => {
   return { page, settle }
 }
 const fresh = Effect.sync(() => {
-  browser.items = {}
+  browser.items = R.empty<string, string>()
   browser.refuse = false
   browser.calls = 0
 })
 
 const progress = (step: string): SavedProgress =>
   SavedProgress.make({
-    version: 1,
     step,
     file: O.some(
       StoredFile.make({
@@ -146,9 +129,6 @@ const progress = (step: string): SavedProgress =>
         lastModified: DateTime.makeUnsafe(1_763_000_000_000),
         sheet: O.none()
       })
-    ),
-    review: O.some(
-      StoredReview.make({ decisions: { "row-9": ReviewDecision.make({ edits: { qty: "2000" } }) }, undo: [] })
     ),
     decided: 1,
     needed: 4,
@@ -161,25 +141,23 @@ class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
 
 describe("saved progress", () => {
   it.effect(
-    "decodes old progress with every row ticked and round-trips unticked rows by fix group",
+    "decodes progress kept with no unticked rows as every row ticked, and round-trips unticked rows by fix group",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const old: SavedProgress.Encoded = {
-        version: 1,
+        version: 2,
         step: "review",
         file: null,
-        review: null,
         decided: 0,
         needed: 3,
         savedAt: "2026-11-29T12:00:00.000Z"
       }
-      const decoded = yield* S.decodeEffect(SavedProgress)(old)
+      const decoded = yield* SavedProgress.decodeEffect(old)
       expect(decoded.unticked).toEqual({})
 
       const unticked = { "unit:each": ["row-1", "row-3"], "cost:30.46": ["row-2"] }
-      const withTicks = SavedProgress.make({ ...decoded, unticked })
-      const codec = S.fromJsonString(SavedProgress)
-      const text = yield* S.encodeEffect(codec)(withTicks)
-      const read = yield* S.decodeEffect(codec)(text)
+      const withTicks = SavedProgress.make(Struct.assign(decoded, { unticked }))
+      const text = yield* SavedProgress.FromJson.encodeEffect(withTicks)
+      const read = yield* SavedProgress.FromJson.decodeEffect(text)
       expect(read).toEqual(withTicks)
       expect(read.unticked).toEqual(unticked)
     })
@@ -196,30 +174,30 @@ describe("saved progress", () => {
 
   it.effect(
     "never reads one member's progress for another member or another organization, and a clear leaves nothing",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const { page, settle } = testPages()
-          yield* fresh
-          const dana = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-          // Written with nobody reading it, as a Confirm or a decision made outside any screen writes it.
-          const first = yield* page
-          first.set(progressOf(O.some(dana)), O.some(progress("review")))
-          yield* settle
-          expect(R.keys(browser.items)).toEqual([progressKey(dana)])
-          const next = yield* page
-          expect(O.map(next.get(progressOf(O.some(dana))), (kept) => kept.step)).toEqual(O.some("review"))
-          expect(next.get(progressOf(O.some({ ...dana, memberId: "mem_marcus" })))).toEqual(O.none())
-          expect(next.get(progressOf(O.some({ ...dana, organizationId: "org_northline" })))).toEqual(O.none())
-          yield* settle
-          // Looking at somebody's progress that is not there writes nothing under their key.
-          expect(R.keys(browser.items)).toEqual([progressKey(dana)])
-          next.set(progressOf(O.some(dana)), O.none())
-          yield* settle
-          expect(R.keys(browser.items)).toEqual([])
-          expect((yield* page).get(progressOf(O.some(dana)))).toEqual(O.none())
-        })
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const dana = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+      // Written with nobody reading it, as a Confirm or a decision made outside any screen writes it.
+      const first = yield* page
+      first.set(progressOf(O.some(dana)), O.some(progress("review")))
+      yield* settle
+      expect(R.keys(browser.items)).toEqual([progressKey(dana)])
+      const next = yield* page
+      expect(O.map(next.get(progressOf(O.some(dana))), (kept) => kept.step)).toEqual(O.some("review"))
+      expect(next.get(progressOf(O.some({ ...dana, memberId: "mem_marcus" })))).toEqual(O.none())
+      expect(next.get(progressOf(O.some({ ...dana, organizationId: "org_northline" })))).toEqual(O.none())
+      yield* settle
+      // Looking at somebody's progress that is not there writes nothing under their key.
+      expect(R.keys(browser.items)).toEqual([progressKey(dana)])
+      next.set(progressOf(O.some(dana)), O.none())
+      yield* settle
+      expect(
+        R.isEmptyReadonlyRecord(browser.items),
+        `Unexpected storage keys: ${A.join(R.keys(browser.items), ", ")}`
+      ).toBe(true)
+      expect((yield* page).get(progressOf(O.some(dana)))).toEqual(O.none())
+    }, Effect.scoped)
   )
 
   it.prop("escapes separators and literal percent escapes in scope keys", { scope: Scope }, ({ scope }) => {
@@ -229,129 +207,131 @@ describe("saved progress", () => {
     expect(progressKey(left)).not.toBe(progressKey({ ...left, organizationId: `${scope.organizationId}%3A` }))
   })
 
-  it.effect("reads a version-one draft with undo saved before redo existed", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-        browser.items["progress:v1:org_prairie:mem_dana:import"] =
-          '{"version":1,"step":"review","file":null,"review":{"decisions":{"row-148":{"accepted":["sku"]}},"undo":[{"label":"1 fix accepted","before":[["row-148",null]],"focus":"row-148"}]},"decided":1,"needed":0,"savedAt":"2026-11-19T02:14:56.999Z"}'
-        const here = yield* page
-        const read = here.get(progressOf(O.some(scope)))
-        yield* settle
-        assertTrue(O.isSome(read), "Expected progress at the literal version-one key")
-        const review = read.value.review
-        assertTrue(O.isSome(review), "Expected a restored draft")
-        const state = restoredReview(review.value)
-        expect(O.map(HashMap.get(state.decisions, "row-148"), (decision) => decision.accepted)).toEqual(O.some(["sku"]))
-        expect(A.map(state.undo, (step) => [step.label, step.focus])).toEqual([["1 fix accepted", O.some("row-148")]])
-        expect(state.redo).toEqual([])
-      })
-    )
-  )
-
-  it.effect("writes nothing until a scope is present", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        const here = yield* page
-        const unresolved = progressOf(O.none())
-        here.set(unresolved, O.some(progress("review")))
-        yield* settle
-        expect(here.get(unresolved)).toEqual(O.none())
-        yield* settle
-        expect(browser.calls).toBe(0)
-      })
-    )
-  )
-
-  it.effect("keeps the file and the draft through successive partial saves", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        const here = yield* page
-        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-        const at = progressOf(O.some(scope))
-        const { file, review } = progress("review")
-        const now = yield* DateTime.now
-        here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" }, now }))
-        here.update(at, (before) => progressWith({ before, change: { decided: 2 }, now }))
-        here.update(at, (before) => progressWith({ before, change: { needed: 4 }, now }))
-        yield* settle
-        const text = browser.items[progressKey(scope)]
-        assertDefined(text)
-        const saved = yield* S.decodeEffect(S.fromJsonString(SavedProgress))(text)
-        expect([saved.step, saved.file, saved.review, saved.decided, saved.needed]).toEqual([
-          "review",
-          file,
-          review,
-          2,
-          4
-        ])
-      })
-    )
-  )
-
-  it.effect("does not offer a stored draft that no longer decodes, and the next write replaces it", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-        browser.items[progressKey(scope)] = '{"version":0,"step":"review"}'
-        const first = yield* page
-        expect(first.get(progressOf(O.some(scope)))).toEqual(O.none())
-        first.set(progressOf(O.some(scope)), O.some(progress("match")))
-        yield* settle
-        expect(O.map((yield* page).get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("match"))
-      })
-    )
-  )
-
-  it.effect("holds progress for the visit and warns without logging the draft or its key", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        const log = yield* Effect.acquireRelease(
-          Effect.sync(() => vi.spyOn(console, "log").mockImplementation(() => {})),
-          (log) => Effect.sync(() => log.mockRestore())
+  it.effect(
+    "reads a version-one record as version 2 without its decisions and history, and the next write is version 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Effect.Services<typeof Effect.scope>> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+      const key = "progress:v1:org_prairie:mem_dana:import"
+      const versionOne =
+        '{"version":1,"step":"review","file":null,"review":{"decisions":{"row-148":{"accepted":["sku"]}},"undo":[{"label":"1 fix accepted","before":[["row-148",null]],"focus":"row-148"}]},"decided":1,"needed":0,"savedAt":"2026-11-19T02:14:56.999Z"}'
+      browser.items[key] = versionOne
+      const here = yield* page
+      expect(here.get(progressOf(O.some(scope)))).toEqual(
+        O.some(
+          SavedProgress.make({
+            step: "review",
+            file: O.none(),
+            decided: 1,
+            needed: 0,
+            savedAt: DateTime.makeUnsafe("2026-11-19T02:14:56.999Z")
+          })
         )
-        yield* fresh
-        browser.refuse = true
-        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-        const here = yield* page
-        here.mount(progressOf(O.some(scope)))
-        here.set(progressOf(O.some(scope)), O.some(progress("review")))
-        yield* settle
-        expect(O.map(here.get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("review"))
-        expect(R.keys(browser.items)).toEqual([])
-        const warnings = A.filter(log.mock.calls, ([level]) => Str.includes("WARN")(String(level)))
-        expect(warnings.length).toBeGreaterThan(0)
-        for (const warning of warnings)
-          expect(A.drop(warning, 1)).toEqual(["The browser would not save review progress"])
-      })
-    )
+      )
+      yield* settle
+      expect(browser.items[key]).toBe(versionOne)
+      here.set(progressOf(O.some(scope)), O.some(progress("review")))
+      yield* settle
+      const text = browser.items[key]
+      assertDefined(text)
+      const kept = yield* SavedProgress.FromJson.decodeEffect(text)
+      expect([kept.version, kept.step, kept.decided, Str.includes('"review":')(text)]).toEqual([2, "review", 1, false])
+    }, Effect.scoped)
   )
 
-  it.effect("keeps the row height, and reads the bare word an older page of the app kept", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { page, settle } = testPages()
-        yield* fresh
-        browser.items["review-density"] = "comfortable"
-        const first = yield* page
-        expect(first.get(density)).toBe("Comfortable")
-        first.set(density, "Compact")
-        yield* settle
-        expect((yield* page).get(density)).toBe("Compact")
-        // With nothing kept it is Compact, and reading it keeps that.
-        yield* fresh
-        expect((yield* page).get(density)).toBe("Compact")
-      })
-    )
+  it.effect(
+    "writes nothing until a scope is present",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const here = yield* page
+      const unresolved = progressOf(O.none())
+      here.set(unresolved, O.some(progress("review")))
+      yield* settle
+      expect(here.get(unresolved)).toEqual(O.none())
+      yield* settle
+      expect(browser.calls).toBe(0)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps the file and the step through successive partial saves",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Effect.Services<typeof Effect.scope>> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const here = yield* page
+      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+      const at = progressOf(O.some(scope))
+      const { file } = progress("review")
+      const now = yield* DateTime.now
+      here.update(at, (before) => progressWith({ before, change: { file, step: "review" }, now }))
+      here.update(at, (before) => progressWith({ before, change: { decided: 2 }, now }))
+      here.update(at, (before) => progressWith({ before, change: { needed: 4 }, now }))
+      yield* settle
+      const text = browser.items[progressKey(scope)]
+      assertDefined(text)
+      const saved = yield* SavedProgress.FromJson.decodeEffect(text)
+      expect([saved.step, saved.file, saved.decided, saved.needed]).toEqual(["review", file, 2, 4])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "does not offer a stored draft that no longer decodes, and the next write replaces it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
+      const { page, settle } = testPages()
+      yield* fresh
+      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+      browser.items[progressKey(scope)] = '{"version":0,"step":"review"}'
+      const first = yield* page
+      expect(first.get(progressOf(O.some(scope)))).toEqual(O.none())
+      first.set(progressOf(O.some(scope)), O.some(progress("match")))
+      yield* settle
+      expect(O.map((yield* page).get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("match"))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "holds progress for the visit and warns without logging the draft or its key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
+      const { page, settle } = testPages()
+      const log = yield* Effect.acquireRelease(
+        Effect.sync(() => vi.spyOn(console, "log").mockImplementation(() => {})),
+        (log) => Effect.sync(() => log.mockRestore())
+      )
+      yield* fresh
+      browser.refuse = true
+      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+      const here = yield* page
+      here.mount(progressOf(O.some(scope)))
+      here.set(progressOf(O.some(scope)), O.some(progress("review")))
+      yield* settle
+      expect(O.map(here.get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("review"))
+      expect(
+        R.isEmptyReadonlyRecord(browser.items),
+        `Unexpected storage keys: ${A.join(R.keys(browser.items), ", ")}`
+      ).toBe(true)
+      const warnings = A.filter(log.mock.calls, ([level]) => Str.includes("WARN")(String(level)))
+      expect(warnings.length).toBeGreaterThan(0)
+      for (const warning of warnings) expect(A.drop(warning, 1)).toEqual(["The browser would not save review progress"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps the row height, and reads the bare word an older page of the app kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof Effect.scope>> {
+      const { page, settle } = testPages()
+      yield* fresh
+      browser.items["review-density"] = "comfortable"
+      const first = yield* page
+      expect(first.get(density)).toBe("Comfortable")
+      first.set(density, "Compact")
+      yield* settle
+      expect((yield* page).get(density)).toBe("Compact")
+      // With nothing kept it is Compact, and reading it keeps that.
+      yield* fresh
+      expect((yield* page).get(density)).toBe("Compact")
+    }, Effect.scoped)
   )
 
   it.effect(
@@ -376,117 +356,25 @@ describe("saved progress", () => {
     })
   )
 
-  // Rows with a problem in one column; the person types values and leaves rows out in any order.
-  const rows: ReadonlyArray<ReviewRow> = A.makeBy(6, (i) =>
-    ReviewRow.make({
-      id: `row-${i + 2}`,
-      line: i + 2,
-      cells: { name: `Item ${i}`, qty: "" },
-      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "blank", answer: { kind: "Type", column: "qty" } })))
-    })
-  )
-  class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
-    S.Struct({
-      row: S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })),
-      leaveOut: S.Boolean,
-      value: S.String.check(S.isMaxLength(12))
-    })
-  ) {}
-
-  const asText = S.fromJsonString(StoredReview)
-
   it.effect.prop(
-    "brings back every decision and the whole undo and redo history after a trip through storage",
-    {
-      steps: S.Array(Step).check(S.isMaxLength(12)),
-      undos: S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
-    },
-    Effect.fnUntraced(function* ({ steps, undos }): Effect.fn.Return<void, S.SchemaError> {
-      let state: ReviewState = emptyState
-      for (const step of steps) {
-        const row = rows[step.row]
-        assertDefined(row)
-        const action = step.leaveOut
-          ? Action.cases.LeaveOut.make({ rowIds: [row.id] })
-          : Action.cases.Edit.make({ rowId: row.id, column: "qty", value: step.value })
-        state = act({
-          columns: reviewColumns,
-          recheck: O.none(),
-          fixable: fixableBy([]),
-          rejects: false,
-          rows,
-          state,
-          action
-        }).state
-      }
-      for (let i = 0; i < undos; i++)
-        state = act({
-          columns: reviewColumns,
-          recheck: O.none(),
-          fixable: fixableBy([]),
-          rejects: false,
-          rows,
-          state,
-          action: Action.cases.Undo.make({})
-        }).state
-      // And one redo, so the redo history makes the trip too.
-      if (undos > 1)
-        state = act({
-          columns: reviewColumns,
-          recheck: O.none(),
-          fixable: fixableBy([]),
-          rejects: false,
-          rows,
-          state,
-          action: Action.cases.Redo.make({})
-        }).state
-      // What a refresh does: the decisions handed out, kept as JSON text, decoded and handed back.
-      const text = yield* S.encodeEffect(asText)(storedReview(state))
-      const stored = yield* S.decodeEffect(asText)(text)
-      const back = restoredReview(stored)
-      const plainOf = (decisions: ReviewState["decisions"]) => R.fromEntries(decisions)
-      const history = (of: ReviewState) =>
-        A.map(of.undo, (step) => [step.label, R.fromEntries(step.before), step.focus])
-      expect(plainOf(back.decisions)).toEqual(plainOf(state.decisions))
-      expect(history(back)).toEqual(history(state))
-      const redoHistory = (of: ReviewState) =>
-        A.map(of.redo, (step) => [step.label, R.fromEntries(step.before), step.focus])
-      expect(redoHistory(back)).toEqual(redoHistory(state))
-      // Undo after the refresh takes back the same step it would have taken before it.
-      if (A.isReadonlyArrayNonEmpty(state.undo)) {
-        expect(
-          plainOf(
-            act({
-              columns: reviewColumns,
-              recheck: O.none(),
-              fixable: fixableBy([]),
-              rejects: false,
-              rows,
-              state: back,
-              action: Action.cases.Undo.make({})
-            }).state.decisions
-          )
-        ).toEqual(
-          plainOf(
-            act({
-              columns: reviewColumns,
-              recheck: O.none(),
-              fixable: fixableBy([]),
-              rejects: false,
-              rows,
-              state,
-              action: Action.cases.Undo.make({})
-            }).state.decisions
-          )
-        )
-      }
-    })
+    "writes any progress as version 2 text and reads it back the same, and reads it the same as version 1 kept it",
+    [Arbitrary.schema(SavedProgress)],
+    Effect.fnUntraced(function* ([kept]): Effect.fn.Return<void, S.SchemaError> {
+      const text = yield* SavedProgress.FromJson.encodeEffect(kept)
+      const back = yield* SavedProgress.FromJson.decodeEffect(text)
+      expect(back).toEqual(kept)
+      expect([back.version, Str.includes('"review":')(text)]).toEqual([2, false])
+      const versionOne = Str.replace('{"version":2,', '{"version":1,"review":{"decisions":{},"undo":[]},')(text)
+      const fromVersionOne = yield* S.decodeEffect(S.fromJsonString(StoredProgress))(versionOne)
+      expect(fromVersionOne).toEqual(kept)
+    }),
+    { arbitrary: { runs: 50 } }
   )
 })
 
 // A request can finish before the transaction commits. Writes become readable only on commit.
 const indexedFiles = (refused: boolean) => {
-  const records: Record<string, unknown> = {}
+  const records: Record<string, unknown> = R.empty<string, unknown>()
   const opening: Array<() => void> = []
   const transactions: Array<{ readonly commit: () => void; readonly abort: () => void; readonly error: () => void }> =
     []
@@ -638,9 +526,9 @@ describe("the spreadsheet kept in IndexedDB", () => {
     const span = Context.getOption(fiber.context, Tracer.ParentSpan)
     warnings.push({
       message,
-      span: O.map(
-        O.filter(span, (span) => span instanceof Tracer.NativeSpan),
-        (span) => span.name
+      span: span.pipe(
+        O.filter((span) => span instanceof Tracer.NativeSpan),
+        O.map((span) => span.name)
       )
     })
   })

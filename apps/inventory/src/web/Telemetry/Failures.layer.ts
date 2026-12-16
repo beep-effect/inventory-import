@@ -3,6 +3,8 @@
  * collector never get the failure object, which carries request URLs with import ids; they get words, the error's tag
  * and the trace id.
  *
+ * **Details**
+ *
  * Two parts of the browser's one runtime (`appRuntime`):
  *
  * - `browserReporter` reports defects only, never a typed refusal and never an interrupt (decision "the browser
@@ -33,13 +35,18 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 
+import { LogKey, SpanValue } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
 
 import { TraceId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure. */
+/**
+ * The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure.
+ *
+ * @category constants
+ */
 export const errorType = "error.type"
 
 /** What names a failure: its `name`, its own or its class's (an `Error`'s is on its prototype, and read there). */
@@ -47,7 +54,9 @@ class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The failure's name: a tagged error's identifier, or a class's" }))
   }).pipe($I.annotate("Named", { description: "A failure's name" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(Named)
+}
 
 /**
  * A failure's kind, and nothing else of it: the last part of its `name`, as the server's lines say it. A schema's
@@ -62,19 +71,49 @@ class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
  * O.getOrNull(tagOf({ name: "Access/Forbidden" }))
  * // => "Forbidden"
  * ```
+ *
+ * @category getters
  */
 export const tagOf = (error: unknown): O.Option<string> =>
-  O.flatMap(S.decodeUnknownOption(Named)(error), ({ name }) => A.last(Str.split(name, "/")))
+  O.flatMap(Named.decodeUnknownOption(error), ({ name }) => A.last(Str.split(name, "/")))
 
 /** The tag of what a cause holds: its typed failure's, else its first defect's. */
 const tagOfCause = (cause: Cause.Cause<unknown>): O.Option<string> =>
-  O.orElse(O.flatMap(Cause.findErrorOption(cause), tagOf), () =>
-    cause.pipe(Cause.findDefect, Result.getSuccess, O.flatMap(tagOf))
+  cause.pipe(
+    Cause.findErrorOption,
+    O.flatMap(tagOf),
+    O.orElse(() => cause.pipe(Cause.findDefect, Result.getSuccess, O.flatMap(tagOf)))
+  )
+
+/** A scalar message, or the registered scalar fields of a structured message. */
+const exportablePart = (part: unknown): O.Option<SpanValue | Record<string, unknown>> => {
+  if (SpanValue.is(part)) return O.some(part)
+  if (!P.isObject(part)) return O.none()
+  const fields = R.filter(part, (value, key) => LogKey.is(key) && SpanValue.is(value))
+  return O.liftPredicate(fields, (fields) => !R.isEmptyReadonlyRecord(fields))
+}
+
+/**
+ * Sends browser message text, scalars and registered structured fields to OTLP. Raw failure objects and causes
+ * can carry request data and are removed before the exporter encodes the log.
+ *
+ * @category combinators
+ */
+export const exportedLogger = (logger: Logger.Logger<unknown, void>): Logger.Logger<unknown, void> =>
+  Logger.make((options) =>
+    logger.log({
+      ...options,
+      message: A.getSomes(A.map(A.ensure(options.message), exportablePart)),
+      cause: Cause.empty
+    })
   )
 
 /** The trace id of the span a fiber runs in, and none where it runs in no span: never a made-up id. */
 const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
-  O.flatMap(Context.getOption(fiber.context, Tracer.ParentSpan), (span) => S.decodeOption(TraceId)(span.traceId))
+  fiber.context.pipe(
+    Context.getOption(Tracer.ParentSpan),
+    O.flatMap((span) => TraceId.decodeOption(span.traceId))
+  )
 
 /**
  * One console line for a Warn, Error or Fatal log, and nothing for a lower level: the message's own words (a part
@@ -84,6 +123,8 @@ const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
  * **Details**
  *
  * A warning inside a traced import ends with `Reference` and the trace ID. An untraced warning contains the message alone when the log has no failure.
+ *
+ * @category constants
  */
 export const quietConsole = Logger.make<unknown, void>((options) => {
   if (LogLevel.isLessThan(options.logLevel, "Warn")) return
@@ -94,7 +135,10 @@ export const quietConsole = Logger.make<unknown, void>((options) => {
     A.getSomes([
       O.some(A.join(words, " ")),
       O.map(tag, (tag) => `(${tag})`),
-      O.map(referenceOf(options.fiber), (reference) => `Reference ${reference}`)
+      options.fiber.pipe(
+        referenceOf,
+        O.map((reference) => `Reference ${reference}`)
+      )
     ]),
     " "
   )
@@ -104,9 +148,12 @@ export const quietConsole = Logger.make<unknown, void>((options) => {
 })
 
 /**
- * Reports a defect, and nothing else: one Error line with the whole cause, on the reporting fiber's own services, so
- * it carries that fiber's trace id (as `reference`, the server's name for it) and goes to whatever the runtime logs to. A typed failure is a refusal the person
- * reads, and an interrupt is not a failure: neither is reported.
+ * Reports a defect as one Error line on the reporting fiber's own services, so
+ * it carries that fiber's trace id as `reference`. The development console can render its cause. The OTLP exporter
+ * receives the message, identifiers and failure kind.
+ * Typed refusals and interruptions produce no error report.
+ *
+ * @category constants
  */
 export const browserReporter: ErrorReporter.ErrorReporter = (() => {
   // One line per cause: Effect reports a cause once per reason. Weak, so a cause already written is let go with it;

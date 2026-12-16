@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6cbde2b1f44fe05d22aff08d0f16ec60fec6d0206312ecacfb80afc00b83410",
+  "review_key": "similar-code:review:v1:77b548480a16577333470f6088a2fcb9f81431476425408570c9ec9cf4496d9c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "afterFirstNewlineOrEnd scans forward for the first LF and returns the end when there is none; afterLastNewlineOrStart scans backward for the last LF and returns zero when there is none."
+}

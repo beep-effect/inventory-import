@@ -1,9 +1,11 @@
 /**
  * The judging half of `laws internals`: one workspace as it was read (its `exports`, its files and what each
- * imports), and every place in it that breaks a rule of docs/standards/internals.md. Nothing here reads a file, so
+ * imports), and every place in it that breaks a rule of the standard "Public surface and internals". Nothing here reads a file, so
  * a test gives it a workspace written out.
  *
- * A public signature is read as written (docs/standards/internals.md, PS-7): what an exported declaration states,
+ * **Details**
+ *
+ * A public signature is read as written (the standard "Public surface and internals", PS-7): what an exported declaration states,
  * and for a class what it extends. A type that is only inferred is not read.
  *
  * An export key is resolved as Node resolves it: an exact key first, then the pattern key with the longest text
@@ -15,6 +17,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -23,15 +26,19 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import type { InternalsRule } from "../Internals.schema.ts"
 import { Break, FileClass } from "../Internals.schema.ts"
 import type { Layer } from "../Kinds.schema.ts"
-import { normalize } from "./importPathsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
-/** One import or re-export of a file, as written. */
+/**
+ * One import or re-export of a file, as written.
+ *
+ * @category models
+ */
 export interface Link {
   readonly specifier: string
   readonly line: number
@@ -47,18 +54,26 @@ export interface Link {
   readonly locals: ReadonlyArray<string>
 }
 
-/** One exported declaration of a file and the names its written signature refers to. */
+/**
+ * One exported declaration of a file and the names its written signature refers to.
+ *
+ * @category models
+ */
 export interface Signature {
   readonly exported: string
   readonly line: number
   readonly names: ReadonlyArray<string>
 }
 
-/** One file under a workspace's `src/` or `test/`. */
+/**
+ * One file under a workspace's `src/` or `test/`.
+ *
+ * @category models
+ */
 export interface FileRead {
   /** From the root. */
   readonly path: string
-  /** From the workspace's folder: `src/internal/x.ts`. */
+  /** From the workspace's folder, as its `src` then `internal` then `x.ts`. */
   readonly within: string
   readonly is: FileClass
   readonly code: boolean
@@ -67,13 +82,17 @@ export interface FileRead {
   readonly signatures: ReadonlyArray<Signature>
 }
 
-/** One workspace as the law read it. */
+/**
+ * One workspace as the law read it.
+ *
+ * @category models
+ */
 export interface PackageRead {
   /** Its folder, from the root. */
   readonly dir: string
   readonly name: O.Option<string>
   /** Its `exports`; none when its `package.json` has no such field. */
-  readonly exports: O.Option<Readonly<Record<string, unknown>>>
+  readonly exports: O.Option<R.ReadonlyRecord<string, unknown>>
   /** The text of its `package.json`, for the line of a key. */
   readonly manifest: string
   readonly layer: O.Option<Layer>
@@ -86,10 +105,14 @@ export interface PackageRead {
   readonly files: ReadonlyArray<FileRead>
 }
 
-/** A workspace's name and exports, for an import that names it. */
+/**
+ * A workspace's name and exports, for an import that names it.
+ *
+ * @category models
+ */
 export interface Offered {
   readonly name: string
-  readonly exports: O.Option<Readonly<Record<string, unknown>>>
+  readonly exports: O.Option<R.ReadonlyRecord<string, unknown>>
 }
 
 const isPattern = (key: string): boolean => Str.includes("*")(key)
@@ -113,7 +136,15 @@ const internalAt = (within: string): O.Option<number> =>
 /**
  * Whether a path from a workspace's folder is under an `internal/` folder of its `src/`.
  *
- * @example isInternalPath("src/Review/internal/rows.ts") // true
+ * **Example** (Whether a path from a workspace's folder is under an internal/ folder of its src/)
+ *
+ * ```ts
+ * import { isInternalPath } from "./internalsCode.ts"
+ *
+ * isInternalPath("src/Review/internal/rows.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isInternalPath = (within: string): boolean => O.isSome(internalAt(within))
 
@@ -121,7 +152,16 @@ export const isInternalPath = (within: string): boolean => O.isSome(internalAt(w
  * What a pattern's `*` stands for in a text, when the pattern fits it. The `*` takes at least one character and may
  * take a `/`.
  *
- * @example captureOf({ pattern: "./*.value", text: "./Review/Row.value" }) // O.some("Review/Row")
+ * **Example** (What a pattern's  stands for in a text, when the pattern fits it)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { captureOf } from "./internalsCode.ts"
+ *
+ * captureOf({ pattern: "./*.value", text: "./Review/Row.value" }) // => O.some("Review/Row")
+ * ```
+ *
+ * @category getters
  */
 export const captureOf = (input: { readonly pattern: string; readonly text: string }): O.Option<string> =>
   O.flatMap(Str.indexOf("*")(input.pattern), (at) => {
@@ -137,7 +177,15 @@ export const captureOf = (input: { readonly pattern: string; readonly text: stri
 /**
  * The files a key's value names: the text itself, or every text under its conditions. `null` names none.
  *
- * @example targetsOf({ types: "./a.d.ts", default: "./a.js" }) // ["./a.d.ts", "./a.js"]
+ * **Example** (The files a key's value names: the text itself, or every text under its conditions)
+ *
+ * ```ts
+ * import { targetsOf } from "./internalsCode.ts"
+ *
+ * targetsOf({ types: "./a.d.ts", default: "./a.js" }) // => ["./a.d.ts", "./a.js"]
+ * ```
+ *
+ * @category getters
  */
 export const targetsOf = (value: unknown): ReadonlyArray<string> =>
   P.isString(value)
@@ -145,7 +193,7 @@ export const targetsOf = (value: unknown): ReadonlyArray<string> =>
     : A.isArray(value)
       ? A.flatMap(value, targetsOf)
       : P.isObject(value)
-        ? A.flatMap(R.toEntries(value), ([, inner]) => targetsOf(inner))
+        ? A.flatMap(R.values(value), targetsOf)
         : []
 
 interface Fit {
@@ -155,23 +203,24 @@ interface Fit {
 }
 
 /** Node's order of pattern keys: the longest text before the `*` first, then the longest key. */
-const bySpecificity: Order.Order<Fit> = Order.mapInput(
-  Order.Number,
-  (fit: Fit) => -(O.getOrElse(Str.indexOf("*")(fit.key), () => 0) * 10_000 + fit.key.length)
+const bySpecificity: Order.Order<Fit> = Order.flip(
+  Order.combine(
+    Order.mapInput(Order.Number, (fit: Fit) => O.getOrElse(Str.indexOf("*")(fit.key), () => 0)),
+    Order.mapInput(Order.Number, (fit: Fit) => fit.key.length)
+  )
 )
 
 /**
- * The files a subpath of a package opens, as Node resolves `exports`; none when no key fits it or the key that fits
- * is `null`.
+ * The winning export key, keeping null and conditional targets visible to manifest editors.
  *
- * @example openedBy({ exports: { "./*.value": "./src/*.value.ts", "./internal/*": null }, subpath: "./internal/a.value" }) // O.none()
+ * @category getters
  */
-export const openedBy = (input: {
-  readonly exports: Readonly<Record<string, unknown>>
+export const matchingExport = (input: {
+  readonly exports: R.ReadonlyRecord<string, unknown>
   readonly subpath: string
-}): O.Option<ReadonlyArray<string>> => {
+}): O.Option<Fit> => {
   const exact = isPattern(input.subpath) ? O.none() : R.get(input.exports, input.subpath)
-  if (O.isSome(exact)) return O.liftPredicate(targetsOf(exact.value), A.isReadonlyArrayNonEmpty)
+  if (O.isSome(exact)) return O.some({ key: input.subpath, value: exact.value, taken: "" })
   const fits = A.filterMap(
     R.toEntries(input.exports),
     Filter.fromPredicateOption(([key, value]) =>
@@ -180,15 +229,42 @@ export const openedBy = (input: {
         : O.none()
     )
   )
-  return O.flatMap(A.head(A.sort(fits, bySpecificity)), (fit) =>
+  return A.head(A.sort(fits, bySpecificity))
+}
+
+/**
+ * The files a subpath of a package opens, as Node resolves `exports`; none when no key fits it or the key that fits
+ * is `null`.
+ *
+ * **Example** (Keeping an explicitly blocked subpath private)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { openedBy } from "./internalsCode.ts"
+ *
+ * openedBy({ exports: { "./*.value": "./src/*.value.ts", "./internal/*": null }, subpath: "./internal/a.value" }) // => O.none()
+ * ```
+ *
+ * @category getters
+ */
+export const openedBy = (input: {
+  readonly exports: R.ReadonlyRecord<string, unknown>
+  readonly subpath: string
+}): O.Option<ReadonlyArray<string>> =>
+  O.flatMap(matchingExport(input), (fit) =>
     O.liftPredicate(
-      A.map(targetsOf(fit.value), (target) => Str.replace("*", fit.taken)(target)),
+      isPattern(fit.key)
+        ? A.map(targetsOf(fit.value), (target) => A.join(Str.split("*")(target), fit.taken))
+        : targetsOf(fit.value),
       A.isReadonlyArrayNonEmpty
     )
   )
-}
 
-/** One way into a file: the key that opens it and the subpath an import would write. */
+/**
+ * One way into a file: the key that opens it and the subpath an import would write.
+ *
+ * @category models
+ */
 export interface Way {
   readonly key: string
   readonly subpath: string
@@ -198,10 +274,18 @@ export interface Way {
  * Every way `exports` opens a file of the package (a path from its folder), each resolved as Node would, so a key
  * a `null` entry overrules is no way in.
  *
- * @example waysInto({ exports: { "./*.value": "./src/*.value.ts" }, within: "src/internal/a.value.ts" }) // [{ key: "./*.value", subpath: "./internal/a.value" }]
+ * **Example** (Finding wildcard exports that reach a source file)
+ *
+ * ```ts
+ * import { waysInto } from "./internalsCode.ts"
+ *
+ * waysInto({ exports: { "./*.value": "./src/*.value.ts" }, within: "src/internal/a.value.ts" }) // => [{ key: "./*.value", subpath: "./internal/a.value" }]
+ * ```
+ *
+ * @category getters
  */
 export const waysInto = (input: {
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
   readonly within: string
 }): ReadonlyArray<Way> => {
   const file = `./${input.within}`
@@ -212,7 +296,7 @@ export const waysInto = (input: {
         isPattern(key)
           ? O.map(captureOf({ pattern: target, text: file }), (taken): Way => ({
               key,
-              subpath: Str.replace("*", taken)(key)
+              subpath: A.join(Str.split("*")(key), taken)
             }))
           : target === file
             ? O.some<Way>({ key, subpath: key })
@@ -229,7 +313,16 @@ export const waysInto = (input: {
  * What the name of a file under `internal/` is, when it is not one camelCase word: PascalCase, or a name with a kind
  * ending. An index file is the barrel rule's.
  *
- * @example nameFormOf("src/internal/People.atoms.ts") // O.some("a kind ending (.atoms)")
+ * **Example** (Naming the kind suffix of an atoms file)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { nameFormOf } from "./internalsCode.ts"
+ *
+ * nameFormOf("src/internal/People.atoms.ts") // => O.some("a kind ending (.atoms)")
+ * ```
+ *
+ * @category getters
  */
 export const nameFormOf = (within: string): O.Option<string> => {
   const parts = Str.split(".")(baseOf(within))
@@ -273,38 +366,68 @@ const namesOf = (
 /**
  * Every import and re-export of a file with a written-out module name, in the order written, each with its line.
  *
- * @example readLinks({ file: "a.ts", source: 'export * from "./internal/b.ts"' }) // one link: reexport, all, line 1
+ * **Example** (Finding a wildcard re-export of an internal module)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readLinks } from "./internalsCode.ts"
+ *
+ * const links = readLinks({ file: "main.ts", source: 'export * from "./internal/b.ts"' })
+ * A.map(links, (link) => [link.specifier, link.line, link.reexport]) // => [["./internal/b.ts", 1, true]]
+ * ```
+ *
+ * @category getters
  */
 export const readLinks = (input: { readonly file: string; readonly source: string }): ReadonlyArray<Link> => {
   const { program } = parseSync(input.file, input.source)
   if (!isNode(program)) return []
   const lineAt = linesOf(input.source)
-  const found: Array<Link> = []
-  const walk = (node: Node): void => {
-    if (A.contains(linking, node.type)) {
-      const specifier = O.flatMap(child(node, "source"), stringValueOf)
-      if (O.isSome(specifier)) {
-        const names = namesOf(node)
-        const exported =
-          node.type === "ExportAllDeclaration" ? nameOf(O.getOrElse(child(node, "exported"), () => node)) : ""
-        found.push({
-          specifier: specifier.value,
-          line: lineAt(node.start),
-          reexport: node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration",
-          all: node.type === "ExportAllDeclaration" && Str.isEmpty(exported),
-          typeOnly: node.type === "TSImportType" || isTyped(node),
-          typeNames: A.map(
-            A.filter(names, (named) => named.typed),
-            (named) => named.name
-          ),
-          locals: node.type === "ImportDeclaration" ? A.map(names, (named) => named.local) : []
-        })
+  const walk = function* (): IterableIterator<Node> {
+    yield program
+    const pending = [children(program)[Symbol.iterator]()]
+    while (A.isArrayNonEmpty(pending)) {
+      const next = A.lastNonEmpty(pending).next()
+      if (next.done === true) {
+        pending.pop()
+      } else {
+        yield next.value
+        pending.push(children(next.value)[Symbol.iterator]())
       }
     }
-    for (const next of children(node)) walk(next)
   }
-  walk(program)
-  return found
+  return A.fromIterable(
+    Iterable.filterMap(
+      walk(),
+      Filter.fromPredicateOption((node: Node): O.Option<Link> => {
+        if (!A.contains(linking, node.type)) return O.none()
+        return child(node, "source").pipe(
+          O.flatMap(stringValueOf),
+          O.map((specifier) => {
+            const names = namesOf(node)
+            const exported =
+              node.type === "ExportAllDeclaration"
+                ? child(node, "exported").pipe(
+                    O.getOrElse(() => node),
+                    nameOf
+                  )
+                : ""
+            return {
+              specifier,
+              line: lineAt(node.start),
+              reexport: node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration",
+              all: node.type === "ExportAllDeclaration" && Str.isEmpty(exported),
+              typeOnly: node.type === "TSImportType" || isTyped(node),
+              typeNames: A.map(
+                A.filter(names, (named) => named.typed),
+                (named) => named.name
+              ),
+              locals: node.type === "ImportDeclaration" ? A.map(names, (named) => named.local) : []
+            }
+          })
+        )
+      })
+    )
+  )
 }
 
 /** The name a reference starts with: `A` of `A`, of `A.B` and of `A.B.C`. */
@@ -318,7 +441,7 @@ const rootOf = (node: Node): O.Option<string> =>
         : O.none()
 
 /** The keys under which a node holds what a type refers to. */
-const referring: Readonly<Record<string, string>> = {
+const referring: R.ReadonlyRecord<string, string> = {
   TSTypeReference: "typeName",
   TSTypeQuery: "exprName",
   TSInterfaceHeritage: "expression",
@@ -329,7 +452,10 @@ const referring: Readonly<Record<string, string>> = {
 /** Every name the types written anywhere under a node refer to. */
 const typeNamesUnder = (node: Node): ReadonlyArray<string> =>
   A.appendAll(
-    O.toArray(O.flatMap(R.get(referring, node.type), (key) => O.flatMap(child(node, key), rootOf))),
+    R.get(referring, node.type).pipe(
+      O.flatMap((key) => O.flatMap(child(node, key), rootOf)),
+      O.toArray
+    ),
     A.flatMap(children(node), typeNamesUnder)
   )
 
@@ -338,30 +464,35 @@ const typeNamesUnder = (node: Node): ReadonlyArray<string> =>
  * field of an argument. A name that is only called (`make` of `make(…)`, `$I` of a tagged template) is left out.
  */
 const valuesGiven = (node: Node): ReadonlyArray<string> =>
-  node.type === syntaxNodeTypes.Identifier || node.type === "MemberExpression"
-    ? O.toArray(rootOf(node))
-    : node.type === "CallExpression"
-      ? A.appendAll(
-          O.match(child(node, "callee"), {
-            onNone: () => A.empty<string>(),
-            onSome: (callee) =>
-              callee.type === "MemberExpression"
-                ? A.flatMap(O.toArray(child(callee, "object")), valuesGiven)
-                : callee.type === "CallExpression"
-                  ? valuesGiven(callee)
-                  : A.empty<string>()
-          }),
-          A.flatMap(nodes(node["arguments"]), valuesGiven)
-        )
-      : node.type === "ObjectExpression"
-        ? A.flatMap(nodes(node["properties"]), (property) =>
-            A.flatMap(O.toArray(child(property, property.type === "SpreadElement" ? "argument" : "value")), valuesGiven)
-          )
-        : node.type === "ArrayExpression"
-          ? A.flatMap(nodes(node["elements"]), valuesGiven)
-          : node.type === "SpreadElement"
-            ? A.flatMap(O.toArray(child(node, "argument")), valuesGiven)
-            : []
+  A.flatMap(O.toArray(R.get(valuesGivenBy, node.type)), (read) => read(node))
+
+/** The values a call is given: those of what it is called on, or of the call it is, and of its arguments. */
+const calledValues = (node: Node): ReadonlyArray<string> =>
+  A.appendAll(
+    O.match(child(node, "callee"), {
+      onNone: () => A.empty<string>(),
+      onSome: (callee) =>
+        callee.type === "MemberExpression"
+          ? A.flatMap(O.toArray(child(callee, "object")), valuesGiven)
+          : callee.type === "CallExpression"
+            ? valuesGiven(callee)
+            : A.empty<string>()
+    }),
+    A.flatMap(nodes(node["arguments"]), valuesGiven)
+  )
+
+/** The values each kind of expression is built from, by its type. */
+const valuesGivenBy: R.ReadonlyRecord<string, (node: Node) => ReadonlyArray<string>> = {
+  [syntaxNodeTypes.Identifier]: (node) => O.toArray(rootOf(node)),
+  MemberExpression: (node) => O.toArray(rootOf(node)),
+  CallExpression: calledValues,
+  ObjectExpression: (node) =>
+    A.flatMap(nodes(node["properties"]), (property) =>
+      A.flatMap(O.toArray(child(property, property.type === "SpreadElement" ? "argument" : "value")), valuesGiven)
+    ),
+  ArrayExpression: (node) => A.flatMap(nodes(node["elements"]), valuesGiven),
+  SpreadElement: (node) => A.flatMap(O.toArray(child(node, "argument")), valuesGiven)
+}
 
 /** What the types written under some keys of a node refer to. */
 const under = (input: { readonly node: Node; readonly keys: ReadonlyArray<string> }): ReadonlyArray<string> =>
@@ -378,7 +509,7 @@ const isFunction = (node: Node): boolean =>
 const memberNames = (member: Node): ReadonlyArray<string> =>
   A.appendAll(
     under({ node: member, keys: ["typeAnnotation"] }),
-    A.flatMap(A.filter(O.toArray(child(member, "value")), isFunction), (made: Node) =>
+    A.flatMap(child(member, "value").pipe(O.toArray, A.filter(isFunction)), (made: Node) =>
       under({ node: made, keys: functionKeys })
     )
   )
@@ -391,7 +522,7 @@ const declared = (statement: Node): ReadonlyArray<{ readonly name: string; reado
       name: specifierName(child(declarator, "id")),
       names: A.appendAll(
         A.flatMap(O.toArray(child(declarator, "id")), (id) => under({ node: id, keys: ["typeAnnotation"] })),
-        A.flatMap(A.filter(O.toArray(child(declarator, "init")), isFunction), (made: Node) =>
+        A.flatMap(child(declarator, "init").pipe(O.toArray, A.filter(isFunction)), (made: Node) =>
           under({ node: made, keys: functionKeys })
         )
       )
@@ -425,7 +556,15 @@ const declared = (statement: Node): ReadonlyArray<{ readonly name: string; reado
  * values that expression is given and its members' stated types. A type that is inferred is not written, so it is
  * not here.
  *
- * @example readSignatures({ file: "a.ts", source: "export const f = (x: A): B => x" }) // [{ exported: "f", line: 1, names: ["A", "B"] }]
+ * **Example** (Reading the named types in a function signature)
+ *
+ * ```ts
+ * import { readSignatures } from "./internalsCode.ts"
+ *
+ * readSignatures({ file: "a.ts", source: "export const f = (x: A): B => x" }) // => [{ exported: "f", line: 1, names: ["A", "B"] }]
+ * ```
+ *
+ * @category converting
  */
 export const readSignatures = (input: { readonly file: string; readonly source: string }): ReadonlyArray<Signature> => {
   const { program } = parseSync(input.file, input.source)
@@ -450,7 +589,7 @@ export const readSignatures = (input: { readonly file: string; readonly source: 
   })
 }
 
-/** The layers whose packages export by pattern key (docs/standards/internals.md, PS-4). */
+/** The layers whose packages export by pattern key (the standard "Public surface and internals", PS-4). */
 const patternLayers: ReadonlyArray<Layer> = ["contract", "domain", "web", "client", "review"]
 
 const keyLine = (input: { readonly manifest: string; readonly key: string }): number =>
@@ -459,7 +598,7 @@ const keyLine = (input: { readonly manifest: string; readonly key: string }): nu
     onSome: (at) => linesOf(input.manifest)(at)
   })
 
-/** Whether a key opens an index: `./index`, a folder's `/index`, or any key whose target is an index file. */
+/** Whether a key opens an index: the root's index key, a folder's `/index`, or any key whose target is an index file. */
 const isIndexKey = (input: { readonly key: string; readonly targets: ReadonlyArray<string> }): boolean =>
   input.key === "./index" || Str.endsWith("/index")(input.key)
     ? A.isReadonlyArrayNonEmpty(input.targets)
@@ -508,11 +647,11 @@ const keyBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
 }
 
 /** The `internal/` folders of a workspace, each from its folder. */
-const internalFolders = (pkg: PackageRead): ReadonlyArray<string> =>
+const internalFolders = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.dedupe(
     A.filterMap(
-      pkg.files,
-      Filter.fromPredicateOption(({ within }) =>
+      files,
+      Filter.fromPredicateOption((within) =>
         O.map(internalAt(within), (at) => Str.slice(0, at + "/internal".length)(within))
       )
     )
@@ -526,21 +665,27 @@ const denyKeyOf = (input: {
 }): O.Option<string> =>
   O.flatMap(Str.indexOf("*")(input.target), (at) => {
     const reach = Str.replace(/^\.\//, "")(Str.slice(0, at)(input.target))
-    const before = O.getOrElse(
-      O.map(Str.indexOf("*")(input.key), (star) => Str.slice(0, star)(input.key)),
-      () => "./"
+    const before = Str.indexOf("*")(input.key).pipe(
+      O.map((star) => Str.slice(0, star)(input.key)),
+      O.getOrElse(() => "./")
     )
     return Str.startsWith(reach)(input.folder)
       ? O.some(`${before}${Str.slice(reach.length)(input.folder)}/*`)
       : O.none()
   })
 
-/** The breaks of the rules read from where a workspace's `internal/` folders are. */
-const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
-  const exported = O.getOrElse(pkg.exports, (): Readonly<Record<string, unknown>> => ({}))
-  return A.flatMap(internalFolders(pkg), (folder) => {
+/**
+ * Every missing null key needed to close an internal folder against the export patterns.
+ *
+ * @category getters
+ */
+export const missingInternalDenials = (input: {
+  readonly exports: R.ReadonlyRecord<string, unknown>
+  readonly files: ReadonlyArray<string>
+}): ReadonlyArray<{ readonly key: string; readonly folder: string }> =>
+  A.flatMap(internalFolders(input.files), (folder) => {
     const needed = A.dedupe(
-      A.flatMap(R.toEntries(exported), ([key, value]) =>
+      A.flatMap(R.toEntries(input.exports), ([key, value]) =>
         isPattern(key)
           ? A.filterMap(
               targetsOf(value),
@@ -549,8 +694,20 @@ const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
           : A.empty<string>()
       )
     )
-    const open = A.filter(needed, (key) => !O.exists(R.get(exported, key), P.isNull))
-    return A.map(open, (key) =>
+    return A.map(
+      A.filter(needed, (key) => !O.exists(R.get(input.exports, key), P.isNull)),
+      (key) => ({ key, folder })
+    )
+  })
+
+/** The breaks of the rules read from where a workspace's `internal/` folders are. */
+const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> =>
+  A.map(
+    missingInternalDenials({
+      exports: O.getOrElse(pkg.exports, (): R.ReadonlyRecord<string, unknown> => R.empty()),
+      files: A.map(pkg.files, ({ within }) => within)
+    }),
+    ({ key, folder }) =>
       Break.make({
         rule: "undenied-internal",
         dir: pkg.dir,
@@ -559,9 +716,7 @@ const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
         detail: `a pattern key can reach ${folder}/: no "${key}": null`,
         vendored: pkg.vendored
       })
-    )
-  })
-}
+  )
 
 /** The file of a workspace a relative specifier names: as written, then with an ending, then its index. */
 const fileNamed = (input: {
@@ -569,7 +724,7 @@ const fileNamed = (input: {
   readonly from: string
   readonly specifier: string
 }): O.Option<FileRead> => {
-  const joined = normalize(`${dirOf(input.from)}/${withoutQuery(input.specifier)}`)
+  const joined = normalizedPath(`${dirOf(input.from)}/${withoutQuery(input.specifier)}`)
   return A.head(
     A.filterMap(
       [joined, `${joined}.ts`, `${joined}.tsx`, `${joined}/index.ts`, `${joined}/index.tsx`],
@@ -590,12 +745,8 @@ const offeredBy = (input: {
   )
 }
 
-/** The layers that are run and not imported (docs/standards/internals.md, "The words"). */
+/** The layers that are run and not imported (the standard "Public surface and internals", "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
-
-/** Whether a key opens a module: the manifest's own key opens no code anything imports. */
-const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
-  A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
 
 /**
  * A library whose keys are all exact: the one family PS-14 binds. A package whose keys open no module is a program
@@ -607,9 +758,186 @@ const exactLibrary = (pkg: PackageRead): boolean =>
   O.exists(
     pkg.exports,
     (exports) =>
-      A.some(R.toEntries(exports), opensModule) &&
-      A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
+      // The manifest's own key opens no code anything imports.
+      R.some(exports, (value, key) =>
+        A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
+      ) && R.every(exports, (value, key) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
   )
+
+/**
+ * The files that may forward another module whole, with why: the restore rehearsal's source overlay forwards every
+ * export of the operator-supplied Worker artifact, whose names it cannot know.
+ */
+const barrelExceptions: R.ReadonlyRecord<string, string> = R.singleton(
+  "apps/model/src/internal/rehearsalSource.ts",
+  "forwards the operator-supplied Worker artifact's exports, which it cannot list"
+)
+
+/** One file as its rules read it: its package, the files beside it, the ways into it, and how a break is placed. */
+interface FileContext {
+  readonly pkg: PackageRead
+  readonly file: FileRead
+  readonly files: HashMap.HashMap<string, FileRead>
+  readonly offered: ReadonlyArray<Offered>
+  readonly at: (found: { readonly rule: InternalsRule; readonly line: number; readonly detail: string }) => Break
+  readonly source: boolean
+  readonly inside: boolean
+  readonly ways: ReadonlyArray<Way>
+}
+
+/** A link as a rule of one file reads it. */
+interface LinkRead {
+  readonly context: FileContext
+  readonly link: Link
+}
+
+/** The file a relative link names, from the root of its package. */
+const targetOf = ({ context, link }: LinkRead): O.Option<string> =>
+  isRelative(link.specifier)
+    ? O.some(normalizedPath(`${dirOf(context.file.within)}/${withoutQuery(link.specifier)}`))
+    : O.none()
+
+/** Whether a link reaches into `internal/`. */
+const intoInternal = (read: LinkRead): boolean => O.exists(targetOf(read), isInternalPath)
+
+/** Whether the file a link names, outside `internal/`, imports this file back for its values. */
+const comesBack = ({ context, link }: LinkRead): boolean =>
+  O.exists(
+    fileNamed({ files: context.files, from: context.file.within, specifier: link.specifier }),
+    (other) =>
+      !isInternalPath(other.within) &&
+      A.some(
+        other.links,
+        (back) =>
+          !back.typeOnly &&
+          isRelative(back.specifier) &&
+          O.exists(
+            fileNamed({ files: context.files, from: other.within, specifier: back.specifier }),
+            (named) => named.within === context.file.within
+          )
+      )
+  )
+
+/** A source file that is an index file: a barrel. */
+const indexBreaks = ({ file, at }: FileContext): ReadonlyArray<Break> =>
+  stemOf(file.within) === "index" && file.code ? [at({ rule: "barrel", line: 1, detail: "an index file" })] : []
+
+/** A file inside `internal/` whose name has a form of its own. */
+const internalNameBreaks = ({ file, inside, at }: FileContext): ReadonlyArray<Break> =>
+  inside && file.code && !FileClass.is.Generated(file.is)
+    ? nameFormOf(file.within).pipe(
+        O.toArray,
+        A.map((form) => at({ rule: "internal-name", line: 1, detail: form }))
+      )
+    : []
+
+/** A file inside `internal/` that a pattern key opens. */
+const reachableBreaks = ({ inside, ways, at }: FileContext): ReadonlyArray<Break> =>
+  inside
+    ? A.map(
+        A.filter(ways, (way) => isPattern(way.key)),
+        (way) => at({ rule: "reachable-internal", line: 1, detail: `${way.key} opens it as ${way.subpath}` })
+      )
+    : []
+
+/** A public file of an exact library that no key opens. */
+const unexportedBreaks = ({ pkg, file, inside, ways, at }: FileContext): ReadonlyArray<Break> =>
+  !inside && file.code && !FileClass.is.Generated(file.is) && exactLibrary(pkg) && A.isReadonlyArrayEmpty(ways)
+    ? [at({ rule: "unexported-public", line: 1, detail: "outside internal/, and no key opens it" })]
+    : []
+
+/** A source file's own breaks, read from its name and the keys that open it. */
+const ownBreaks = (context: FileContext): ReadonlyArray<Break> =>
+  A.flatten([indexBreaks(context), internalNameBreaks(context), reachableBreaks(context), unexportedBreaks(context)])
+
+/** How a link's rule says a break of the file it reads. */
+const breakAt = ({ at }: FileContext): FileContext["at"] => at
+
+/** An `export *` in a source file that is not an index file or a listed exception. */
+const barrelLink = ({ context, link }: LinkRead): ReadonlyArray<Break> =>
+  context.source && link.all && stemOf(context.file.within) !== "index" && !R.has(barrelExceptions, context.file.path)
+    ? [breakAt(context)({ rule: "barrel", line: link.line, detail: `export * from "${link.specifier}"` })]
+    : []
+
+/** A public source file that re-exports from `internal/`. */
+const reexportedLink = (read: LinkRead): ReadonlyArray<Break> => {
+  const { context, link } = read
+  return context.source && !context.inside && link.reexport && intoInternal(read)
+    ? [
+        breakAt(context)({
+          rule: "reexported-internal",
+          line: link.line,
+          detail: `re-exports from "${link.specifier}"`
+        })
+      ]
+    : []
+}
+
+/** A file inside `internal/` that imports a file which imports it back. */
+const cycleLink = (read: LinkRead): ReadonlyArray<Break> => {
+  const { context, link } = read
+  return context.source && context.inside && !link.typeOnly && isRelative(link.specifier) && comesBack(read)
+    ? [
+        breakAt(context)({
+          rule: "internal-cycle",
+          line: link.line,
+          detail: `"${link.specifier}" imports this file back`
+        })
+      ]
+    : []
+}
+
+/** A source file that imports its own package by name. */
+const selfLink = ({ context, link }: LinkRead): ReadonlyArray<Break> =>
+  context.source &&
+  O.exists(context.pkg.name, (name) => link.specifier === name || Str.startsWith(`${name}/`)(link.specifier))
+    ? [breakAt(context)({ rule: "self-import", line: link.line, detail: `"${link.specifier}"` })]
+    : []
+
+/** An import of another workspace's subpath that its exports do not open. */
+const unexportedLink = ({ context, link }: LinkRead): ReadonlyArray<Break> =>
+  O.exists(offeredBy({ offered: context.offered, specifier: link.specifier }), ({ owner, subpath }) =>
+    O.exists(owner.exports, (exports) => O.isNone(openedBy({ exports, subpath })))
+  )
+    ? [breakAt(context)({ rule: "unexported-import", line: link.line, detail: `"${link.specifier}" is not exported` })]
+    : []
+
+/** The rules each link of a file is read by, in order. */
+const linkRules: ReadonlyArray<(read: LinkRead) => ReadonlyArray<Break>> = [
+  barrelLink,
+  reexportedLink,
+  cycleLink,
+  selfLink,
+  unexportedLink
+]
+
+/** Where a public file's exported signature names a value it took from `internal/`. */
+const signatureBreaks = (context: FileContext): ReadonlyArray<Break> => {
+  const { file, at } = context
+  const taken = A.flatMap(
+    A.filter(
+      file.links,
+      (link) =>
+        !link.reexport &&
+        intoInternal({ context, link }) &&
+        !O.exists(targetOf({ context, link }), (target) => stemOf(target) === "identity")
+    ),
+    (link: Link) => A.map(link.locals, (local) => ({ local, specifier: link.specifier }))
+  )
+  return context.source && !context.inside && A.isReadonlyArrayNonEmpty(context.ways)
+    ? A.flatMap(file.signatures, (signature) =>
+        A.map(
+          A.filter(taken, ({ local }) => A.contains(signature.names, local)),
+          ({ local, specifier }) =>
+            at({
+              rule: "internal-signature",
+              line: signature.line,
+              detail: `${signature.exported} names ${local} of "${specifier}"`
+            })
+        )
+      )
+    : []
+}
 
 /** The breaks of the rules read from one file. */
 const fileBreaks = (input: {
@@ -630,97 +958,20 @@ const fileBreaks = (input: {
     })
   const source = Str.startsWith("src/")(file.within) && !FileClass.is.Test(file.is)
   const inside = isInternalPath(file.within)
-  const exported = pkg.exports
-  const ways = O.match(exported, {
+  const ways = O.match(pkg.exports, {
     onNone: () => A.empty<Way>(),
     onSome: (exports) => waysInto({ exports, within: file.within })
   })
-  const targetOf = (link: Link): O.Option<string> =>
-    isRelative(link.specifier) ? O.some(normalize(`${dirOf(file.within)}/${withoutQuery(link.specifier)}`)) : O.none()
-  const intoInternal = (link: Link): boolean => O.exists(targetOf(link), isInternalPath)
-  const comesBack = (link: Link): boolean =>
-    O.exists(
-      fileNamed({ files: input.files, from: file.within, specifier: link.specifier }),
-      (other) =>
-        !isInternalPath(other.within) &&
-        A.some(
-          other.links,
-          (back) =>
-            !back.typeOnly &&
-            isRelative(back.specifier) &&
-            O.exists(
-              fileNamed({ files: input.files, from: other.within, specifier: back.specifier }),
-              (named) => named.within === file.within
-            )
-        )
-    )
-  const ofFile = source
-    ? A.flatten([
-        stemOf(file.within) === "index" && file.code ? [at({ rule: "barrel", line: 1, detail: "an index file" })] : [],
-        inside && file.code && !FileClass.is.Generated(file.is)
-          ? A.map(O.toArray(nameFormOf(file.within)), (form) => at({ rule: "internal-name", line: 1, detail: form }))
-          : [],
-        inside
-          ? A.map(
-              A.filter(ways, (way) => isPattern(way.key)),
-              (way) => at({ rule: "reachable-internal", line: 1, detail: `${way.key} opens it as ${way.subpath}` })
-            )
-          : [],
-        !inside && file.code && !FileClass.is.Generated(file.is) && exactLibrary(pkg) && A.isReadonlyArrayEmpty(ways)
-          ? [at({ rule: "unexported-public", line: 1, detail: "outside internal/, and no key opens it" })]
-          : []
-      ])
-    : []
-  const ofLinks = A.flatMap(file.links, (link) =>
-    A.flatten([
-      source && link.all && stemOf(file.within) !== "index"
-        ? [at({ rule: "barrel", line: link.line, detail: `export * from "${link.specifier}"` })]
-        : [],
-      source && !inside && link.reexport && intoInternal(link)
-        ? [at({ rule: "reexported-internal", line: link.line, detail: `re-exports from "${link.specifier}"` })]
-        : [],
-      source && inside && !link.typeOnly && isRelative(link.specifier) && comesBack(link)
-        ? [at({ rule: "internal-cycle", line: link.line, detail: `"${link.specifier}" imports this file back` })]
-        : [],
-      source && O.exists(pkg.name, (name) => link.specifier === name || Str.startsWith(`${name}/`)(link.specifier))
-        ? [at({ rule: "self-import", line: link.line, detail: `"${link.specifier}"` })]
-        : [],
-      O.exists(offeredBy({ offered: input.offered, specifier: link.specifier }), ({ owner, subpath }) =>
-        O.exists(owner.exports, (exports) => O.isNone(openedBy({ exports, subpath })))
-      )
-        ? [at({ rule: "unexported-import", line: link.line, detail: `"${link.specifier}" is not exported` })]
-        : []
-    ])
-  )
-  const taken = A.flatMap(
-    A.filter(
-      file.links,
-      (link) =>
-        !link.reexport && intoInternal(link) && !O.exists(targetOf(link), (target) => stemOf(target) === "identity")
-    ),
-    (link: Link) => A.map(link.locals, (local) => ({ local, specifier: link.specifier }))
-  )
-  const ofSignatures =
-    source && !inside && A.isReadonlyArrayNonEmpty(ways)
-      ? A.flatMap(file.signatures, (signature) =>
-          A.map(
-            A.filter(taken, ({ local }) => A.contains(signature.names, local)),
-            ({ local, specifier }) =>
-              at({
-                rule: "internal-signature",
-                line: signature.line,
-                detail: `${signature.exported} names ${local} of "${specifier}"`
-              })
-          )
-        )
-      : []
-  return A.flatten<ReadonlyArray<ReadonlyArray<Break>>>([ofFile, ofLinks, ofSignatures])
+  const context: FileContext = { ...input, at, source, inside, ways }
+  const ofFile = source ? ownBreaks(context) : []
+  const ofLinks = A.flatMap(file.links, (link) => A.flatMap(linkRules, (rule) => rule({ context, link })))
+  return A.flatten<ReadonlyArray<ReadonlyArray<Break>>>([ofFile, ofLinks, signatureBreaks(context)])
 }
 
 /**
  * Every place in one workspace that breaks a rule, in no order.
  *
- * @category rules
+ * @category getters
  */
 export const judgePackage = (input: {
   readonly pkg: PackageRead

@@ -13,8 +13,7 @@ import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { toast } from "sonner"
-
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { switchOrganization } from "@inventory/access-web/Session/Session.atoms"
 import { refreshSession, sessionView, stalePage } from "@inventory/access-web/Session/Session.atoms"
@@ -25,6 +24,7 @@ import { loadChunk } from "@inventory/client/Chunk.browser"
 import { sayError } from "@inventory/client/SayError.rules"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { toast } from "@inventory/ui/components/toast"
 
 import type { UnsentProgress } from "./SignOutProgress.browser.ts"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
@@ -184,9 +184,12 @@ export const signOutHere = Atom.fn((_: void, get) =>
 export const developmentSignIn = Atom.make((get) => {
   const view = get(sessionView)
   // The first test account the answer offers, with the password they share.
-  const first = O.flatMap(
-    O.flatMap(view.features, (features) => features.testAccounts),
-    (offer) => O.map(A.head(offer.accounts), (account) => ({ email: account.email, password: offer.password }))
+  const features: O.Option<SignInFeatures> = view.features
+  const first = features.pipe(
+    O.flatMap((features) => features.testAccounts),
+    O.flatMap((offer) =>
+      O.map(A.head(offer.accounts), (account) => ({ email: account.email, password: offer.password }))
+    )
   )
   if (!import.meta.env.DEV || !SessionView.guards.SignedOut(view) || O.isNone(first)) {
     return Effect.succeed(DevelopmentSignIn.Enum.Idle)

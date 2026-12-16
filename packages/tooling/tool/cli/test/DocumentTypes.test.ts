@@ -29,7 +29,7 @@ import {
   DocumentTypeName,
   ReferenceFrontmatter
 } from "../src/commands/Docs/DocumentType.schema.ts"
-import { keysOf, typeSentence, typesCheck, wordsNamed } from "../src/commands/Docs/DocumentTypes.check.ts"
+import { TypeFinding, keysOf, typesCheck, wordsNamed } from "../src/commands/Docs/DocumentTypes.check.ts"
 import { Generated, TextOrList } from "../src/commands/Docs/FrontmatterValue.schema.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
@@ -69,7 +69,7 @@ const checked = (tree: Tree) =>
     Effect.gen(function* () {
       yield* onMain()
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(typesCheck(), render(typeSentence)), corpus)
+      return yield* typesCheck().pipe(Effect.map(render(TypeFinding.typeSentence)), Effect.provideContext(corpus))
     })
   )
 
@@ -79,6 +79,99 @@ const refusalOf = (change: Tree) =>
     expect(report.failed).toBe(true)
     return printed(report)
   })
+
+/** A value for every possible key, including unknown keys. */
+const frontmatterValues = (type: DocumentTypeName): Record<string, unknown> => {
+  const stamp = { by: "reader", at: "2026-11-18T18:30:00Z" }
+  return {
+    type,
+    title: "T",
+    description: "D",
+    date: "2026-12-03",
+    state: "open",
+    chose: "benjamin",
+    asked: "dialog",
+    options: ["A", "B"],
+    recommended: "A",
+    answer: "B",
+    confirms: ["decisions/2026-12-03-b"],
+    reversal: "undo",
+    supersedes: ["a"],
+    superseded_by: ["b"],
+    governs: ["src/a.ts"],
+    from: "explorations/e",
+    about: "goals/g",
+    carriedFrom: "goals/g",
+    section: "How we work",
+    aliases: ["task"],
+    terms: ["terms/work"],
+    mistake: "Example.",
+    broader: "terms/work",
+    vocabulary: "Member",
+    status: type === "Goal" || type === "Exploration" ? "active" : "draft",
+    reach: "kit",
+    verified: stamp,
+    generated: stamp,
+    tags: ["a"],
+    stage: "capture",
+    next: "ask",
+    goals: ["g"],
+    unknown: "x"
+  }
+}
+
+/** A vocabulary-backed term accepts vocabulary instead of its description, never both. */
+const assertVocabulary = ({
+  decode,
+  minimal,
+  value
+}: {
+  readonly decode: (value: unknown) => O.Option<{ readonly type: DocumentTypeName }>
+  readonly minimal: Record<string, unknown>
+  readonly value: unknown
+}): void => {
+  assertNone(decode({ ...minimal, vocabulary: value }))
+  assertSome(
+    O.map(decode({ ...R.remove(minimal, "description"), vocabulary: value }), (doc) => doc.type),
+    "Term"
+  )
+}
+
+/** Checks all required and optional keys of a member or union decoder. */
+const assertDecodedKeys = ({
+  decode,
+  type,
+  minimal,
+  required,
+  allowed,
+  values
+}: {
+  readonly decode: (value: unknown) => O.Option<{ readonly type: DocumentTypeName }>
+  readonly type: DocumentTypeName
+  readonly minimal: Record<string, unknown>
+  readonly required: ReadonlyArray<string>
+  readonly allowed: ReadonlyArray<string>
+  readonly values: Record<string, unknown>
+}): void => {
+  assertSome(
+    O.map(decode(minimal), (value) => value.type),
+    type
+  )
+  for (const key of required) assertNone(decode(R.remove(minimal, key)))
+  for (const [key, value] of R.toEntries(values)) {
+    if (type === "Term" && key === "vocabulary") {
+      assertVocabulary({ decode, minimal, value })
+      continue
+    }
+    const decoded = decode({ ...minimal, [key]: value })
+    if (A.contains([...required, ...allowed], key))
+      assertSome(
+        O.map(decoded, (document) => document.type),
+        type
+      )
+    else assertNone(decoded)
+  }
+}
 
 describe("docs check, the schemas of the document types", () => {
   const common = ["type", "title", "description"]
@@ -123,70 +216,14 @@ describe("docs check, the schemas of the document types", () => {
     for (const type of DocumentTypeName.literals) {
       const [required, specific] = matrix[type]
       const allowed = type === "Term" ? specific : [...specific, "terms"]
-      const stamp = { by: "reader", at: "2026-11-18T18:30:00Z" }
-      const values: Record<string, unknown> = {
-        type,
-        title: "T",
-        description: "D",
-        date: "2026-12-03",
-        state: "open",
-        chose: "benjamin",
-        asked: "dialog",
-        options: ["A", "B"],
-        recommended: "A",
-        answer: "B",
-        confirms: ["decisions/2026-12-03-b"],
-        reversal: "undo",
-        supersedes: ["a"],
-        superseded_by: ["b"],
-        governs: ["src/a.ts"],
-        from: "explorations/e",
-        about: "goals/g",
-        carriedFrom: "goals/g",
-        section: "How we work",
-        aliases: ["task"],
-        terms: ["terms/work"],
-        mistake: "Example.",
-        broader: "terms/work",
-        vocabulary: "Member",
-        status: type === "Goal" || type === "Exploration" ? "active" : "draft",
-        reach: "kit",
-        verified: stamp,
-        generated: stamp,
-        tags: ["a"],
-        stage: "capture",
-        next: "ask",
-        goals: ["g"],
-        unknown: "x"
-      }
-      const minimal = R.fromEntries(A.map(required, (key) => [key, values[key]] as const))
+      const values = frontmatterValues(type)
+      const minimal = R.fromIterableWith(required, (key) => [key, values[key]] as const)
       const member = DocumentFrontmatter.cases[type]
       expect(A.sort(R.keys<string, S.Top>(member.fields), Order.String)).toEqual(
         A.sort([...required, ...allowed], Order.String)
       )
-      for (const decode of [S.decodeUnknownOption(member), S.decodeUnknownOption(DocumentFrontmatter)]) {
-        assertSome(
-          O.map(decode(minimal), (value) => value.type),
-          type
-        )
-        for (const key of required) assertNone(decode(R.remove(minimal, key)))
-        for (const [key, value] of R.toEntries(values)) {
-          if (type === "Term" && key === "vocabulary") {
-            assertNone(decode({ ...minimal, vocabulary: value }))
-            assertSome(
-              O.map(decode({ ...R.remove(minimal, "description"), vocabulary: value }), (doc) => doc.type),
-              "Term"
-            )
-            continue
-          }
-          const decoded = decode({ ...minimal, [key]: value })
-          if (A.contains([...required, ...allowed], key))
-            assertSome(
-              O.map(decoded, (document) => document.type),
-              type
-            )
-          else assertNone(decoded)
-        }
+      for (const decode of [S.decodeUnknownOption(member), DocumentFrontmatter.decodeUnknownOption]) {
+        assertDecodedKeys({ decode, type, minimal, required, allowed, values })
       }
       expect(S.resolveAnnotationsKey(member.fields.type)?.description).toBeDefined()
     }
@@ -201,7 +238,7 @@ describe("docs check, the schemas of the document types", () => {
         { by: "  \t ", at: "2026-12-03T18:00:00Z" },
         { by: "Reader", at: "2026-12-03T18:00:00Z", typo: "x" }
       ]) {
-        assertNone(S.decodeOption(DocumentFrontmatter)({ type: "Guide", title: "T", description: "D", [key]: stamp }))
+        assertNone(DocumentFrontmatter.decodeOption({ type: "Guide", title: "T", description: "D", [key]: stamp }))
       }
     }
   })
@@ -225,9 +262,9 @@ describe("docs check, the schemas of the document types", () => {
     const values = ["December 3, 2026", "12/03/2026", "42", "2026-12-03", "2026-02-31T00:00:00Z"]
     for (const at of values) {
       const stamp = { by: "reader", at }
-      assertNone(S.decodeOption(Generated)(stamp))
+      assertNone(Generated.decodeOption(stamp))
       for (const type of ["Guide", "Standard"]) {
-        assertNone(S.decodeUnknownOption(DocumentFrontmatter)({ type, title: "T", description: "D", verified: stamp }))
+        assertNone(DocumentFrontmatter.decodeUnknownOption({ type, title: "T", description: "D", verified: stamp }))
       }
     }
   })
@@ -403,11 +440,9 @@ describe("docs check, the schemas of the document types", () => {
       })
       expect(taken.failed).toBe(false)
       const refused = yield* refusalOf(
-        R.fromEntries(
-          A.map(
-            sets,
-            ({ folder, frontmatter, wrong }) => [`${folder}/wrong.md`, `---\n${frontmatter(wrong)}\n---\n`] as const
-          )
+        R.fromIterableWith(
+          sets,
+          ({ folder, frontmatter, wrong }) => [`${folder}/wrong.md`, `---\n${frontmatter(wrong)}\n---\n`] as const
         )
       )
       expect(A.map(refused, (line) => A.headNonEmpty(Str.split("\n")(line)))).toEqual([

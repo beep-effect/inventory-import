@@ -2,13 +2,14 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { throwSentence, throwStatements } from "../src/commands/Laws/Throw.check.ts"
+import { ThrowFinding, throwStatements } from "../src/commands/Laws/Throw.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -16,11 +17,11 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* throwStatements()
-  return render(throwSentence)(found)
+  return render(ThrowFinding.throwSentence)(found)
 })
 
 const notRead =
-  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/utils/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
+  ".agents/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/utils/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
 const clean = `out: throw:check OK  no throw statement is written (${notRead})`
 const refused = `err: throw:check FAIL  a throw statement is written. Write what each line says instead (${notRead}):`
 const instead =
@@ -166,7 +167,7 @@ describe("laws throw", () => {
     "refuses every throw statement, a tagged error's too, in every place it can stand, each at its line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/model/src/Forms.ts"
-      const report = yield* inTree({ [file]: forms }, inRepository)
+      const report = yield* inTree(R.singleton(file, forms), inRepository)
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         refused,
@@ -179,7 +180,7 @@ describe("laws throw", () => {
     "refuses a throw statement in a doc comment's example: under a tag, fenced, and in one that is no module",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/kernel/src/Root.ts"
-      const report = yield* inTree({ [file]: examples }, inRepository)
+      const report = yield* inTree(R.singleton(file, examples), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:5  ${inExample}`,
@@ -245,7 +246,6 @@ describe("laws throw", () => {
       const report = yield* inTree(
         {
           ".agents/skills/probe/scripts/probe.mjs": script,
-          "scratchpad/src/idea.ts": script,
           "packages/foundation/ui-system/ui/src/components/tour.tsx": script,
           "packages/foundation/ui-system/ui/src/hooks/use-store.ts": script,
           "packages/foundation/modeling/utils/src/Defect.ts": script,
@@ -261,6 +261,7 @@ describe("laws throw", () => {
           "packages/foundation/primitive/types/src/TString.types.ts": script,
           "packages/foundation/ui-system/ui/src/Theme.ts": script,
           "packages/foundation/testing/test-throw/src/other.ts": script,
+          "scratchpad/src/idea.ts": script,
           "packages/notes/scratchpad/Idea.ts": script
         },
         inRepository
@@ -271,7 +272,8 @@ describe("laws throw", () => {
         `err: packages/foundation/primitive/types/src/TString.types.ts:2  ${thrown}`,
         `err: packages/foundation/testing/test-throw/src/other.ts:2  ${thrown}`,
         `err: packages/foundation/ui-system/ui/src/Theme.ts:2  ${thrown}`,
-        `err: packages/notes/scratchpad/Idea.ts:2  ${thrown}`
+        `err: packages/notes/scratchpad/Idea.ts:2  ${thrown}`,
+        `err: scratchpad/src/idea.ts:2  ${thrown}`
       ])
     })
   )
@@ -287,7 +289,7 @@ throw "no"
 // ${off("eslint", "-next-line", { rules: "no-console" })}
 throw new Error("no")
 `
-      const report = yield* inTree({ [file]: silenced }, inRepository)
+      const report = yield* inTree(R.singleton(file, silenced), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:1  a comment that turns a rule against throw off (eslint-disable-next-line): no comment does. Remove it`,
@@ -306,7 +308,7 @@ throw new Error("no")
       const report = yield* inTree(
         {
           [file]: script,
-          "throw-ledger.json": json({ files: { [file]: 1 } }),
+          "throw-ledger.json": json({ files: R.singleton(file, 1) }),
           ".oxlintrc.json": json({ ignorePatterns: [file] }),
           "beep.json": json({ laws: { throw: false } })
         },
@@ -333,7 +335,7 @@ throw new Error("no")
     Effect.fnUntraced(
       function* (): Effect.fn.Return<Report, RepoError, Repo> {
         const found = yield* throwStatements()
-        return render(throwSentence)(found)
+        return render(ThrowFinding.throwSentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.ts": script }, rule),
       Effect.map((report) => {

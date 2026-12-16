@@ -16,7 +16,18 @@ import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchTex
 /**
  * A search longer than the box allows, said with its length. Nothing when it fits.
  *
- * @example searchTooLongSentence("x".repeat(201)) // O.some("A search can be at most 200 characters; this one has 201.")
+ * **Example** (A search longer than the box allows, said with its length)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
+ *
+ * import { searchTooLongSentence } from "@inventory/catalog-web/Items/ItemsAsked.rules"
+ *
+ * searchTooLongSentence(Str.repeat(201)("x")) // => O.some("A search can be at most 200 characters; this one has 201.")
+ * ```
+ *
+ * @category formatting
  */
 export const searchTooLongSentence = (search: string): O.Option<string> =>
   search.length > maxSearch
@@ -26,7 +37,18 @@ export const searchTooLongSentence = (search: string): O.Option<string> =>
 /**
  * A filter whose text is longer than a filter compares with, said with the longest one's length. Nothing when all fit.
  *
- * @example filterTooLongSentence([{ value: "x".repeat(201) }]) // O.some("A filter can compare at most 200 characters; one here has 201.")
+ * **Example** (Reporting a comparison beyond the filter limit)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
+ *
+ * import { filterTooLongSentence } from "@inventory/catalog-web/Items/ItemsAsked.rules"
+ *
+ * filterTooLongSentence([{ value: Str.repeat(201)("x") }]) // => O.some("A filter can compare at most 200 characters; one here has 201.")
+ * ```
+ *
+ * @category formatting
  */
 export const filterTooLongSentence = (filters: ReadonlyArray<Pick<ItemFilter.Encoded, "value">>): O.Option<string> => {
   const longest = A.reduce(

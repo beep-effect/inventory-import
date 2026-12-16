@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e9171557911fc95e37be46965474a088737450ea13d8968a9efb7533aaa2c19",
+  "review_key": "similar-code:review:v1:938fec4b677df52a6ba5581b649ecc24f0c339171c5754012320e6f366f0f98e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalsOf (ontology) reads a union's string literals; stringLiterals (scratchpad data-table) reads a list of ASTs. Different inputs, and scratchpad experiments do not import the ontology package."
+}

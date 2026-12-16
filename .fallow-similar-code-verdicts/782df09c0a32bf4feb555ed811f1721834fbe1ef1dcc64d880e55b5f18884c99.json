@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:782df09c0a32bf4feb555ed811f1721834fbe1ef1dcc64d880e55b5f18884c99",
+  "review_key": "similar-code:review:v1:3f45ad71e4680d93a5813d27c2a662b61ce94e333b160ede0ecb6a580824a927",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "largePlan builds a staged confirm plan of a thousand long rows and two replacements by calling planWith, which builds the empty plan. Caller and callee."
+}

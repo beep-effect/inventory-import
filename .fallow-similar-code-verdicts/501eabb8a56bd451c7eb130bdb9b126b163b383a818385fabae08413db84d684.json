@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:501eabb8a56bd451c7eb130bdb9b126b163b383a818385fabae08413db84d684",
+  "review_key": "similar-code:review:v1:e853e1426281fa28717eb97e9e400819f47808a0904928fceabb02b1c4a2e37d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "referencedConfig resolves a project reference's path to a folder's tsconfig.json; extendedConfig resolves an extends path, refusing package names and adding .json. Different tsconfig resolution rules."
+}

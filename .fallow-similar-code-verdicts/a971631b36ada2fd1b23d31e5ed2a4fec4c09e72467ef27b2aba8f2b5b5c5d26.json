@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a971631b36ada2fd1b23d31e5ed2a4fec4c09e72467ef27b2aba8f2b5b5c5d26",
+  "review_key": "similar-code:review:v1:1da8781d7a2d634502e110d9218388a62c01e45315ee5c5136fff6e77086c66e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "most keeps the smaller of two lengths (Math.min) and fewest the larger (Math.max): opposite combinations."
+}

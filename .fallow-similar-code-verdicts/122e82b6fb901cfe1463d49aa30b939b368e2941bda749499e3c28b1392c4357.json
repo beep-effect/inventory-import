@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:122e82b6fb901cfe1463d49aa30b939b368e2941bda749499e3c28b1392c4357",
+  "review_key": "similar-code:review:v1:53f6b940c5bba38f80c1d2fab93d15e7d79aa39b9248339371dfb95d5364a4e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectEmpty and SelectStatus are two parts of select.tsx: SelectEmpty renders <SelectEmptyPart> with \"py-6 text-center text-sm text-muted-foreground\"; SelectStatus renders <SelectStatusPart> with \"px-2 py-1.5 text-xs text-muted-foreground empty:hidden\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

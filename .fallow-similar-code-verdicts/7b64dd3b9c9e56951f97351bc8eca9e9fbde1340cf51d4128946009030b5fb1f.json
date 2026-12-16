@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b64dd3b9c9e56951f97351bc8eca9e9fbde1340cf51d4128946009030b5fb1f",
+  "review_key": "similar-code:review:v1:04988d27166b34aea1503c7f0eb96367190b4328df064f8534cdf5e6084e5f23",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Drawer and DrawerClose are two parts of drawer.tsx: Drawer renders <DrawerPart>; DrawerClose renders <DrawerClosePart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

@@ -20,7 +20,8 @@ import { makeList } from "../src/ListTable.runtime.ts"
 import { HistoryWindow } from "./support/History.twin.ts"
 
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  // An event target: ui-sdk listens on the document for how the person is interacting (keyboard or pointer).
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 afterAll(() => vi.unstubAllGlobals())
@@ -68,8 +69,7 @@ const drawn = (cell: unknown) =>
     : cell
 
 /**
- * The markup each cell drew while the cells were written inside ListTable.component.tsx (before ui-grammar step 8):
- * the classes and the hover words, byte for byte.
+ * Checks the rendered markup for each cell, including the classes and the text a hover reveals.
  */
 it("draws each kind of cell as it did, with its classes and its words on hover", () => {
   const registry = AtomRegistry.make()

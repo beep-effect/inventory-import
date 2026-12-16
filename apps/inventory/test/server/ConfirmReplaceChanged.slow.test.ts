@@ -1,8 +1,10 @@
 /**
- * An item a Confirm would replace, edited on the Items page between the preview and the press: the confirm is refused,
- * nothing is written, the edit stands, and the refusal names the item
- * (decisions/2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md). On the real
- * handlers, the catalog's model and SQL, a fresh D1.
+ * Edits an item between preview and Confirm using the catalog model, the real handlers and a fresh D1 database.
+ * Confirm must name the changed item in its refusal, leave the edit intact and write nothing.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview
  *
  * @packageDocumentation
  */
@@ -12,22 +14,29 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
+import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a Confirm whose replacement target was edited after the preview", (it) => {
@@ -38,12 +47,14 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<typeof upload>>
       | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["list"]>>
       | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
+      | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+      | Effect.Error<ReturnType<typeof savedBy>>
       | ImportView
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items">
+      TestApiNeeds<"imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -59,13 +70,24 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
         "SHH-9574,Oak Foam Insert XL,Oak foam insert for general use.,packaging,EA,14.10,"
       )(clean)
       expect(copy).not.toBe(clean)
-      // The preview: the second file, read with its Replace not yet sent.
-      const preview = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
-      const storedBefore = yield* client.items.list().pipe(marcus)
+      // The second file, staged, once the model has written the first import's items.
+      const staged = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
+      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+      // The preview: Marcus chooses Replace for the row, as the screen sends the act, and reads the review with it.
+      yield* savedBy({
+        who: Members.marcus,
+        id: staged.id,
+        set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
+      })
+      const preview = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      const storedBefore = yield* storedItems("org_prairie")
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
       // Another tab edits that item on the Items page.
       yield* client.items
-        .edit({ params: { id: insert.id }, payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert, edited" }) })
+        .edit({
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
+          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" }))
+        })
         .pipe(marcus)
       // Confirm, pressed on the preview read before the edit.
       const refused = yield* client.imports
@@ -74,18 +96,18 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
           payload: ConfirmRequest.make({
             ...pressed(preview),
             revision: preview.revision,
-            madeOn: { "row-2": preview.revision },
-            set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
         .pipe(marcus, Effect.flip)
-      assertTrue(S.is(DraftMoved)(refused), "expected the confirm refused as DraftMoved")
+      assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")
       // The other 24 rows are already there, so the digest covered their items too: the item is named for a look.
       expect(refused.reason).toBe(
         "An item this import would replace, or one it compares with, changed since this review, so nothing was changed. Look again at SHH-9574 (Oak Foam Insert, edited) before you confirm."
       )
-      const after = yield* client.items.list().pipe(marcus)
+      const after = yield* storedItems("org_prairie")
       const kept = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
       expect([kept.name, after.length]).toEqual(["Oak Foam Insert, edited", storedBefore.length])
     })

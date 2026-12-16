@@ -10,7 +10,11 @@ import * as Tuple from "effect/Tuple"
 import { $I } from "../../internal/identity.ts"
 import { Entry, EntryType } from "./Entry.value.ts"
 
-/** A decision on a phone: a group or a row, never a heading. */
+/**
+ * A decision on a phone: a group or a row, never a heading.
+ *
+ * @category models
+ */
 export const QueueEntry = EntryType.pick(["Group", "Row"])
   .mapMembers(() => Tuple.make(Entry.cases.Group, Entry.cases.Row))
   .pipe(
@@ -18,13 +22,24 @@ export const QueueEntry = EntryType.pick(["Group", "Row"])
     $I.annotate("QueueEntry", { description: "A decision on a phone: a group or a row, never a heading." })
   )
 
-/** The decoded value of `QueueEntry`. */
 export type QueueEntry = typeof QueueEntry.Type
-/** Each case of `QueueEntry`, and `QueueEntry` as it is encoded. */
 export declare namespace QueueEntry {
-  /** A group of identical fixes. */
+  /**
+   * A group of identical fixes.
+   *
+   * @category models
+   */
   export type Group = Extract<QueueEntry, { readonly type: "Group" }>
-  /** One row. */
+  /**
+   * One row.
+   *
+   * @category models
+   */
   export type Row = Extract<QueueEntry, { readonly type: "Row" }>
+  /**
+   * The encoded form accepted by the `QueueEntry` schema.
+   *
+   * @category models
+   */
   export type Encoded = Entry.Group.Encoded | Entry.Row.Encoded
 }

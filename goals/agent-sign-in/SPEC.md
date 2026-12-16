@@ -2,7 +2,7 @@
 type: Goal
 title: Agent sign-in
 description: Establish an agent Chrome profile and a repeatable password and one-time-code sign-in.
-status: active
+status: done
 from: explorations/agent-autonomy
 ---
 
@@ -33,9 +33,9 @@ An agent can use GitHub and Cloudflare from a dedicated Chrome profile. Use API 
 
 ## Acceptance
 
-- [ ] A fresh agent Chrome profile reaches GitHub confirm access and then the requested screen using the password and one-time code. The observed result is recorded without secret values.
-- [ ] The same profile signs into Cloudflare. The skill gives the API-first choice and the exact-screen handoff for a passkey-only, device or CAPTCHA blocker.
-- [ ] Two dated throwaway-account spike notes record the 1Password extension prompt via agent-desktop and the Chrome virtual authenticator with key material held in 1Password. The skill gains a passkey route only when a spike establishes one.
+- [x] A fresh agent Chrome profile reaches GitHub confirm access and then the requested screen using the password and one-time code. The observed result is recorded without secret values. Met by the [step-2 witness](history/2026-12-05-step-2-witness.md#github-confirm-access-with-the-password): the password alone was asked, after one GitHub Mobile sign-in ([decision](../../explorations/agent-autonomy/decisions/2026-12-05-the-github-witness-meets-the-first-acceptance-box.md)).
+- [x] The same profile signs into Cloudflare. The skill gives the API-first choice and the exact-screen handoff for a passkey-only, device or CAPTCHA blocker. [Witness](history/2026-12-05-step-2-witness.md#cloudflare-the-dashboard-loaded).
+- [x] Two dated throwaway-account spike notes record the 1Password extension prompt via agent-desktop and the Chrome virtual authenticator with key material held in 1Password. The skill gains a passkey route only when a spike establishes one. [Step 3](history/2026-12-05-step-3-extension-spike.md) and [step 4](history/2026-12-05-step-4-virtual-authenticator.md); step 4 established the agent-owned passkey route.
 
 ## Decisions
 
@@ -45,3 +45,4 @@ An agent can use GitHub and Cloudflare from a dedicated Chrome profile. Use API 
 - [Keep the packets here and open PRs in the changed repositories](../../explorations/agent-autonomy/decisions/2026-12-04-the-goals-live-here.md)
 - [Preserve the hard stops](../../explorations/agent-autonomy/decisions/2026-12-04-the-hard-stops-are-money-deletion-people-and-dns.md)
 - [Start two rewrites and seed the builds](../../explorations/agent-autonomy/decisions/2026-12-04-the-two-rewrites-start-at-once.md)
+- [The step-2 GitHub witness meets the first acceptance box](../../explorations/agent-autonomy/decisions/2026-12-05-the-github-witness-meets-the-first-acceptance-box.md)

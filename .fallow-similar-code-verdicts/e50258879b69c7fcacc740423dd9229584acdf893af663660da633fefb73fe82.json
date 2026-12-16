@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e50258879b69c7fcacc740423dd9229584acdf893af663660da633fefb73fe82",
+  "review_key": "similar-code:review:v1:238cf6b74f73e57ada85b05a2e1a7fb1208ea251ebed3ac9ee92becb4f1f40b6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode plainHelpersNotDual reads top-level declared helpers; staticsNotDual reads static methods of top-level classes. Two declaration forms of the same dual law."
+}

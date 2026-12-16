@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef378426adcf9b9dd3b9c7ea139bfbed96b0a0c80feeaddf90a623eac90b9d68",
+  "review_key": "similar-code:review:v1:66433d310787decbd55545f7cb5522cb7d8a51d17c4e1a673ccc3942d55e3db8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "createDataTableFilteredRowModel (vendored data-table-filters.ts) filters rows by all filters and resets paging; createDataTableFacetedRowModel builds one column's faceted rows ignoring that column's own filter."
+}

@@ -5,11 +5,16 @@
  */
 
 import { PageHeaderSkeleton } from "./PageHeader.component.tsx"
+import { screenParts } from "./ScreenParts.data.ts"
 import { TableSkeleton } from "./TableSkeleton.component.tsx"
 import { ViewsSkeleton } from "./Views.component.tsx"
 import type { SkeletonColumn } from "./values/SkeletonColumn.value.ts"
 
-/** What `TablePageSkeleton` takes: the page's title, its table's caption and columns, and what its header holds. */
+/**
+ * What `TablePageSkeleton` takes: the page's title, its table's caption and columns, and what its header holds.
+ *
+ * @category models
+ */
 export type TablePageSkeletonProps = {
   readonly title?: string
   readonly caption: string
@@ -19,10 +24,14 @@ export type TablePageSkeletonProps = {
   readonly views?: number
 }
 
-/** A page that is a header and a table, while its code or its rows are on their way. */
+/**
+ * A page that is a header and a table, while its code or its rows are on their way.
+ *
+ * @category constructors
+ */
 export function TablePageSkeleton(props: TablePageSkeletonProps) {
   return (
-    <div className="flex h-full flex-col" aria-busy="true">
+    <div className={screenParts.TablePageSkeleton.className} aria-busy="true">
       <PageHeaderSkeleton
         {...(props.title === undefined ? {} : { title: props.title })}
         {...(props.line === undefined ? {} : { line: props.line })}

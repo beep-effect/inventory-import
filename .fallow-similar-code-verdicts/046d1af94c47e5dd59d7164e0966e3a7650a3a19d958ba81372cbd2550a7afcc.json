@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:046d1af94c47e5dd59d7164e0966e3a7650a3a19d958ba81372cbd2550a7afcc",
+  "review_key": "similar-code:review:v1:857f9d090a11fd942f9cfc4d9844a55ff564d718818a2e3d0622c80d77f8af02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authColumns organizationRoleFields and sessionFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+}

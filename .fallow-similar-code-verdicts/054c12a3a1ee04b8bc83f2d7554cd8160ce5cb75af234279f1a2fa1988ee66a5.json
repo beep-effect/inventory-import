@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:054c12a3a1ee04b8bc83f2d7554cd8160ce5cb75af234279f1a2fa1988ee66a5",
+  "review_key": "similar-code:review:v1:97a18a62360dd0437dc8473caa0d5ed53ddaa42f13774fdaec71d11dbf3c1b76",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "atomNamesCode boundBy gives the identifier nodes a pattern binds. processExitsCode patternNames gives the names, unwrapping type wrappers and reading parameter properties. Nodes against names, and different pattern coverage."
+}

@@ -3,11 +3,10 @@
  * registry answers `<registry>/<name>/<commit>` with a redirect to the tarball, and the redirect is what names its
  * hash), and the tarball itself, checked against the SHA-256 its address states.
  *
- * An answer worth asking again (500, 502, 503 or 504, or no answer at all) is asked again, three times in all, two
- * seconds more between each: seen on 2026-11-29 (goals/repository-acceptance, step 2), one 500 from the registry
- * stopped a move. Every other failure stops the move with the sentence the Python script before it printed, naming the
- * package, the address and what came back. The reason after a status is the standard one for it, where the script
- * printed the one the server sent.
+ * **Details**
+ *
+ * Network failures and HTTP 500, 502, 503 and 504 responses get up to three attempts with increasing delays.
+ * Other failures stop the move immediately. Diagnostics identify the package, URL and response status.
  *
  * @packageDocumentation
  */
@@ -22,7 +21,6 @@ import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -32,7 +30,11 @@ import { $I } from "../../internal/identity.ts"
 import { NpmPackument } from "./AlchemyCeiling.schema.ts"
 import { addressSha256, registry } from "./AlchemyPin.rules.ts"
 
-/** npm's registry, where the library publishes its releases. */
+/**
+ * npm's registry, where the library publishes its releases.
+ *
+ * @category constants
+ */
 export const npmRegistry = "https://registry.npmjs.org"
 
 /** The statuses worth asking again: the server's own failure, or a gateway in front of it. */
@@ -105,19 +107,23 @@ const answerOf: (outcome: Result.Result<Answer, string>) => RegistryAnswer = Res
       ? RegistryAnswer.Busy({ status })
       : status === 404
         ? RegistryAnswer.NotFound()
-        : O.match(
-            O.filter(location, () => A.contains(redirects, status)),
-            {
+        : location.pipe(
+            O.filter(() => A.contains(redirects, status)),
+            O.match({
               onSome: (target) => RegistryAnswer.Redirect({ status, location: target }),
               onNone: () =>
                 status >= 200 && status < 400
                   ? RegistryAnswer.Answered({ status, body })
                   : RegistryAnswer.Refused({ status })
-            }
+            })
           )
 })
 
-/** What the registry does. */
+/**
+ * What the registry does.
+ *
+ * @category services
+ */
 export interface AlchemyRegistryShape {
   /** The address of the tarball of one commit's build of a package. */
   readonly tarballAddress: (build: {
@@ -194,7 +200,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
           attempt === tries
             ? stopped({ address, message: last })
             : Console.error(`  ${what}: ${address} answered ${said}; asking again (${attempt + 1} of ${tries})`).pipe(
-                Effect.andThen(Effect.sleep(Duration.times(Duration.seconds(2), attempt))),
+                Effect.andThen(Duration.seconds(2).pipe(Duration.times(attempt), Effect.sleep)),
                 Effect.andThen(asked({ ...request, attempt: attempt + 1 }))
               )
         return yield* RegistryAnswer.$match(answerOf(outcome), {
@@ -221,7 +227,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
           if (RegistryAnswer.$is("NotFound")(answer))
             return yield* stopped({
               address,
-              message: `${name}: the registry has no build of commit ${commit}. It builds commits of main only, and deletes a build a week after main has moved on.`
+              message: `${name}: the registry has no build of commit ${commit}. It builds commits of main and of pull requests, and deletes a build of main a week after main has moved on.`
             })
           if (answer.status >= 300)
             return yield* stopped({ address, message: `${name}: ${address} answered ${statusText(answer.status)}` })
@@ -242,7 +248,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
         function* (name): Effect.fn.Return<NpmPackument, RepoError> {
           const address = `${npmRegistry}/${name}`
           const body = yield* download({ address, name })
-          return yield* S.decodeEffect(S.fromJsonString(NpmPackument))(new TextDecoder().decode(body)).pipe(
+          return yield* NpmPackument.FromJson.decodeEffect(new TextDecoder().decode(body)).pipe(
             Effect.mapError((issue) =>
               stopped({
                 address,
@@ -261,7 +267,19 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
 /**
  * Whether bytes are the ones an address names: its SHA-256 is the one in the address.
  *
- * @example namedBy({ address, sha256 }) // true when the address states that hash
+ * **Example** (Refusing a registry file with the wrong digest)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { namedBy } from "./AlchemyRegistry.service.ts"
+ *
+ * const digest = Str.repeat(64)("a")
+ * const address = `https://pkg.alchemy.run/alchemy/-/${digest}.tgz`
+ * namedBy({ address, sha256: digest }) // => true
+ * namedBy({ address, sha256: Str.repeat(64)("b") }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const namedBy = ({ address, sha256 }: { readonly address: string; readonly sha256: string }): boolean =>
   O.contains(addressSha256(address), sha256)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6446cad857de328c4a50ce011c0668355cec2d2d35e9655b02c18dc07d4aefc",
+  "review_key": "similar-code:review:v1:d41f57e877aa1f5d0d5365df9d2dccdb766fddf23781c49b0fb972b592046e65",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "filesStop checks the whole env file (stray lines, required credentials per size, list lines) and calls missingListsStop, which checks only the preview-access and sign-up list references."
+}

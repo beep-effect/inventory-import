@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a5374ef0b9fa7d912dad524b3ca6cabe466fd388a6b30b3fb6e7cb6ab9199472",
+  "review_key": "similar-code:review:v1:f90637e8bfe16c2c159af412f0615bf4faa9322154b593ae48b00fb4707ca13d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importTakeBack ofTakeBack selects batch ids of a take-back; importConfirm draftRevision reads one draft's revision as a SQL value."
+}

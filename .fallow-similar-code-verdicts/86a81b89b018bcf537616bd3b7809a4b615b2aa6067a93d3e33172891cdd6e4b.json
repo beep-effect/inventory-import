@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:86a81b89b018bcf537616bd3b7809a4b615b2aa6067a93d3e33172891cdd6e4b",
+  "review_key": "similar-code:review:v1:7e4158cbecf3363a3841a97c3d83addbea5bb3da6639138d3b8da4cbc1581671",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitlementsOp reads company entitlements through invokeEntitlements. queryNoArgOp runs a query operation through invokeQuery and returns a page. Both take an optional request; the method and the result differ."
+}

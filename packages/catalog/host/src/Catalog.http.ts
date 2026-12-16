@@ -6,6 +6,21 @@
  * @packageDocumentation
  */
 
+/**
+ * Build the assistant endpoint that changes the requesting member’s view.
+ *
+ * @category programs
+ */
 export { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+/**
+ * Build the endpoints for staging, reading, and confirming imports.
+ *
+ * @category programs
+ */
 export { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+/**
+ * Build the item endpoints scoped to the signed-in member’s organization.
+ *
+ * @category programs
+ */
 export { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"

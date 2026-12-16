@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d7a9d200a927eae99f2d5d2b53792cb0533a7c223f88c01c3a86eebc522c46e",
+  "review_key": "similar-code:review:v1:ac899337449d35b1a09145258995c7de0cf7054a9e3b43586baf2ac3af9bac9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTitle (popover.tsx) renders `popover-title` as <div>; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

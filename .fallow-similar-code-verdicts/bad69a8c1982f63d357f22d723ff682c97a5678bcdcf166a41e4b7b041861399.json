@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bad69a8c1982f63d357f22d723ff682c97a5678bcdcf166a41e4b7b041861399",
+  "review_key": "similar-code:review:v1:eec236469743283815cea649df19afb1389ab9d05c2ddaff762debb9b4f0ed1d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "OTPInputGroup (otp-input.tsx) renders <OTPInputGroupPart> with \"flex items-center\"; ComboboxGroup (combobox.tsx) renders <ComboboxGroupPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

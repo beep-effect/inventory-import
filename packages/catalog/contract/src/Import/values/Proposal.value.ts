@@ -112,7 +112,7 @@ interface ReadingFields {
 /**
  * The established flags and pick lists derived from the proposal's reading.
  *
- * @category getters
+ * @category converting
  */
 export const proposalTraits: (reading: ProposalReading) => ReadingFields = ProposalReading.match({
   Form: () => ({ ...emptyPicks, ...noSuggestion, confidence: Confidence.Enum.High, lossless: true }),
@@ -148,11 +148,11 @@ const chooseReading = (fields: ReadingFields): ProposalReading => {
       ? reading.Suggested.make({ suggestionId: fields.suggestionId.value, confidence: fields.confidence })
       : reading.Legacy.make(fields)
   }
-  if (fields.lossless) {
-    return single && Confidence.is.High(fields.confidence) ? reading.Form.make({}) : reading.Legacy.make(fields)
-  }
-  if (Confidence.is.Low(fields.confidence)) return reading.Question.make(fields)
-  return single && Confidence.is.Medium(fields.confidence) ? reading.Likely.make({}) : reading.Legacy.make(fields)
+  return Confidence.match(fields.confidence, {
+    High: () => (fields.lossless && single ? reading.Form.make({}) : reading.Legacy.make(fields)),
+    Medium: () => (!fields.lossless && single ? reading.Likely.make({}) : reading.Legacy.make(fields)),
+    Low: () => (fields.lossless ? reading.Legacy.make(fields) : reading.Question.make(fields))
+  })
 }
 
 /**
@@ -183,8 +183,16 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
     ),
     $I.annotate("Proposal", { description: "The review's Proposal record." })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace Proposal {
+  /**
+   * The encoded form accepted by the `Proposal` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly field: Field.Encoded
     /** The kind of problem this change settles. */

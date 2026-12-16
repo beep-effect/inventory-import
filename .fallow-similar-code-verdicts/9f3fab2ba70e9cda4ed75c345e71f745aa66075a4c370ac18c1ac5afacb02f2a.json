@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f3fab2ba70e9cda4ed75c345e71f745aa66075a4c370ac18c1ac5afacb02f2a",
+  "review_key": "similar-code:review:v1:5c930feb9e4dc25351ad50829c95e7438fee48856fd347b9bc680655e2e12697",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loopLawsCode assertedOf reads assertTrue or assertFalse called on a guard. expectedOf reads expect(guard).toBe(true or false). Two written forms of a hand narrowing, each with its own reading."
+}

@@ -20,9 +20,9 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -36,6 +36,7 @@ import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { browserTimeZone } from "@beep/locale/ReaderRequest"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
@@ -47,6 +48,7 @@ import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchCol
 import { Event as ActCounted } from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -63,6 +65,7 @@ import {
   failAt,
   inNoOrganization,
   inNoOrganizationAs,
+  inNoOrganizationWithAuthenticator,
   nobody,
   openPage,
   organizationName,
@@ -82,6 +85,9 @@ const auth: {
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
     // Read as the session's module loads; no test here signs in or out through Better Auth.
     signOut: Effect.void,
     signIn: () => Effect.void,
@@ -89,11 +95,14 @@ vi.mock("@beep/better-auth/Client", () => ({
       Effect.suspend(() =>
         MutableRef.get(auth.refuses)
           ? Effect.fail(BetterAuthRefused.make({ status: O.some(403), sentence: O.some("Not a member.") }))
-          : O.match(MutableRef.get(auth.hold), {
-              // Never within the press: Better Auth's answer comes over the network.
-              onNone: () => Effect.callback((resume) => queueMicrotask(() => resume(Effect.void))),
-              onSome: Deferred.await
-            })
+          : auth.hold.pipe(
+              MutableRef.get,
+              O.match({
+                // Never within the press: Better Auth's answer comes over the network.
+                onNone: () => Effect.callback((resume) => queueMicrotask(() => resume(Effect.void))),
+                onSome: Deferred.await
+              })
+            )
       )
   }
 }))
@@ -180,9 +189,9 @@ const pressesAtOnce = MutableRef.make(true)
 /** The person at the page: Reload is pressed as soon as it is offered, while `pressesAtOnce` says so. */
 const withPerson = (page: { readonly registry: AtomRegistry.AtomRegistry; readonly session: SessionFiles }): void => {
   page.registry.subscribe(page.session.stalePage, (stale) => {
-    O.map(
-      O.filter(stale, () => MutableRef.get(pressesAtOnce)),
-      () => page.registry.set(page.session.reloadStalePage, undefined)
+    stale.pipe(
+      O.filter(() => MutableRef.get(pressesAtOnce)),
+      O.map(() => page.registry.set(page.session.reloadStalePage, undefined))
     )
   })
 }
@@ -1064,6 +1073,36 @@ describe("the screen that creates a first organization", () => {
       expect([t.page.left, t.who()]).toEqual([[], keyOf("mem_dana/org_prairie")])
     })
   )
+
+  const drawNoOrganization = Effect.fnUntraced(function* (
+    answer: string
+  ): Effect.fn.Return<string, never, Scope.Scope> {
+    const t = yield* loadAs({ ...pageStart() }, answer)
+    const { SignedIn } = yield* Effect.promise(() => import("../../../src/web/Shell/SignedIn.component.tsx"))
+    const shell = yield* Effect.promise(() => import("../../../src/web/Shell/Shell.atoms.ts"))
+    yield* AtomRegistry.getResult(t.registry, shell.developmentSignIn, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    yield* settle
+    return ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        RegistryContext,
+        { value: t.registry },
+        React.createElement(SignedIn, { title: "Inventory import", children: "WORKSPACE" })
+      )
+    )
+  })
+
+  it.effect(
+    "offers authenticator settings beside organization creation when the site enables authenticators",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const withoutAuthenticator = yield* drawNoOrganization(inNoOrganization)
+      expect(withoutAuthenticator).toContain("Create your organization")
+      expect(withoutAuthenticator).not.toContain("Authenticator app")
+
+      const withAuthenticator = yield* drawNoOrganization(inNoOrganizationWithAuthenticator("operator@example.com"))
+      expect(withAuthenticator).toContain("Create your organization")
+      expect(withAuthenticator).toContain("Authenticator app")
+    })
+  )
 })
 
 type CountRead = ReturnType<(typeof UsageMemberApi.Client)["Service"]["AllowanceToday"]["get"]>
@@ -1165,11 +1204,18 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       }
       server.readAs.push(server.cookie)
       const at = yield* DateTime.now
-      return lookups.SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
+      return lookups.SessionVerdict.judged({
+        member: signedIn,
+        at,
+        sessionEnds: O.none(),
+        operator: false,
+        impersonator: O.none()
+      })
     }),
     memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked): Effect.fn.Return<O.Option<Member>, never> {
       return yield* Effect.succeed(memberOfCookie(`${asked.id}/${asked.organizationId}`))
-    })
+    }),
+    operatorOf: lookups.noOperator
   })
   const built = yield* Layer.build(
     modelApp.modelsOn({
@@ -1177,12 +1223,15 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       sessions: Layer.succeed(lookups.SessionLookup, lookup),
       catalogStores: Layer.mergeAll(
         draftTwin.draftRowsMemory,
+        suggestionPassTwins,
         Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
         Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
-      )
+      ),
+      accessStores: AccessModelStoresMemory,
+      receipts: modelApp.processReceiptKey
     })
   )
-  const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
+  const hosted = yield* modelApp.HostedModels.pipe(Effect.service, Effect.provideContext(built))
   const usage = models
     .usageClientOver(Domain.protocolInProcess(memberApi.UsageMemberApi))
     .pipe(Layer.provide(Layer.succeedContext(hosted.usage)))
@@ -1233,23 +1282,23 @@ const stagedCatalog = Effect.gen(function* () {
   const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
   const initial = A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))
-  const encodeColumns = S.encodeEffect(ColumnsText)
-  const before = yield* encodeColumns(fieldColumnsOf(initial))
+  const before = yield* ColumnsText.encodeEffect(fieldColumnsOf(initial))
+  yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }, { consistency: "strong" })
   yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
-  return { browser, catalogModel, importId, initial, encodeColumns }
+  return { browser, catalogModel, importId, initial }
 })
 
 it.live(
   "a Catalog atom records a match and reads it through the member client",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-    const { browser: t, catalogModel, importId, initial, encodeColumns } = yield* stagedCatalog
+    const { browser: t, catalogModel, importId, initial } = yield* stagedCatalog
     const sku = ColumnMatch.cases.Person.make({
       field: "sku",
       column: O.some(ColumnPick.make({ index: 0, header: "Item code", examples: ["ABC"] }))
     })
-    const columns = yield* encodeColumns(fieldColumnsOf([...initial, sku]))
+    const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([...initial, sku]))
     const match = catalogModel.command<MatchColumn.Command>()(
-      (client, input, sent) => client.MatchColumn(input, { ...sent, consistency: "strong" }),
+      (client, input, sent) => client.MatchColumn(input, Struct.assign(sent, { consistency: "strong" } as const)),
       { reactivityKeys: O.none(), shows: O.none() }
     )
     t.registry.mount(match)
@@ -1271,7 +1320,7 @@ const catalogEdit = Effect.gen(function* () {
   const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))
   const reader = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const edit = catalogModel.command<DecideRow.Command>()(
-    (client, input, sent) => client.DecideRow(input, { ...sent, consistency: "strong" }),
+    (client, input, sent) => client.DecideRow(input, Struct.assign(sent, { consistency: "strong" } as const)),
     { reactivityKeys: O.none(), shows: O.none() }
   )
   browser.registry.mount(edit)
@@ -1312,7 +1361,7 @@ describe("Catalog commands use the pressing member's session", () => {
       const history = yield* t.acts.list(t.importId, { atLeast: [receipt] })
       const acts = A.map(history.entries, (entry) => entry.event)
       expect(acts).toHaveLength(1)
-      expect(A.map(A.filter(acts, S.is(ActCounted)), (act) => act.by)).toEqual(["mem_dana"])
+      expect(A.map(A.filter(acts, ActCounted.is), (act) => act.by)).toEqual(["mem_dana"])
     }, Effect.scoped)
   )
 

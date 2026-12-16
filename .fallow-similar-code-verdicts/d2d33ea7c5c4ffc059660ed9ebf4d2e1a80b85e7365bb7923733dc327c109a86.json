@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2d33ea7c5c4ffc059660ed9ebf4d2e1a80b85e7365bb7923733dc327c109a86",
+  "review_key": "similar-code:review:v1:c6c86c52de8e9be42a2a062d0d47227f50cb85514395cebf357189c4407de5b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "claim lets any identified session take an empty, released or lapsed record and refuses HeldByAnother; handover lets only the current holder write a named successor as the next generation with taken HandedOver and itself as predecessor, refusing NotHolder. Both write a RoleRecord, but who may write and what is written differ."
+}

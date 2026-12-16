@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72764aa2ae7416e919fe30c6faacacfcbbbcbc349c7b1c027877786b5a12b6d1",
+  "review_key": "similar-code:review:v1:2ccdcbe7f61911599c33864b23bfd63496531050d374f4483938031ff72c4760",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ANewDayStartsAtOne fixes the count after a day change at 1; ADayChangesOnlyForward fixes the direction of the change, a later or equal day, never an earlier one. Both read the Counting guards, but one constrains taken and the other constrains day."
+}

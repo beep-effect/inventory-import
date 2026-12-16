@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { orDie, orDieLedger, orDieSentence } from "../src/commands/Laws/OrDie.check.ts"
+import { OrDieFinding, orDie, orDieLedger } from "../src/commands/Laws/OrDie.check.ts"
 import { readOrDie } from "../src/commands/Laws/internal/orDieCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -36,7 +36,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* orDie()
-  return render(orDieSentence)(found)
+  return render(OrDieFinding.orDieSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -46,7 +46,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "apps/ and packages/ are read but tests and the kit's hashed files; the files in ledgers/or-die.json are listed"
+  "apps/ and packages/ and scratchpad/ are read but tests and the kit's hashed files; the files in ledgers/or-die.json are listed"
 
 const clean = `out: or-die:check OK  no failure is made a defect unnamed (${notRead})`
 
@@ -79,7 +79,7 @@ describe("laws or-die", () => {
     const at = (source: string) => readOrDie({ file: "packages/x/src/a.ts", source }).found
     expect(at(orDieSource)).toEqual([2, 4, 6])
     expect(at(namedSource)).toEqual([])
-    // Another module's orDie, and a computed member, are not read (internal/orDieCode.ts).
+    // Another module's orDie, and a computed member, are not read (orDieCode.ts).
     expect(at('export const L = layer.pipe(Layer.orDie)\nexport const C = Effect["orDie"](read)\n')).toEqual([])
   })
 

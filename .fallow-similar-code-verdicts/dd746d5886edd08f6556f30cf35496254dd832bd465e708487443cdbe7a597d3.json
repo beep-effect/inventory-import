@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd746d5886edd08f6556f30cf35496254dd832bd465e708487443cdbe7a597d3",
+  "review_key": "similar-code:review:v1:e5aec825c4744ff27e75a107377141bf1fdb43a1d80b743e67a876ea6f425c5a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.story.test decided makes the RowDecided event of a row; counted makes the ActCounted event on the import. Different events of one act."
+}

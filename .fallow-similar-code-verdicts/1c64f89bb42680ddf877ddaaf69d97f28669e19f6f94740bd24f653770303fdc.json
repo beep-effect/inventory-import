@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c64f89bb42680ddf877ddaaf69d97f28669e19f6f94740bd24f653770303fdc",
+  "review_key": "similar-code:review:v1:d5ca7e33a036be5cdc64f754987e4e8b88c73169da7ec68f3aa9d4e7944b8037",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectFilterValue (vendored data-table-filter-menu.tsx) edits one filter-menu row's option value via onFilterUpdate; DataTableFacetedFilterContent (vendored data-table-faceted-filter.tsx) is the toolbar's faceted chip with counts and reset writing the column filter."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69c7185ed0a6743f876702bad9cf8f6c92267fe4c9d66de22548ba5f383fb879",
+  "review_key": "similar-code:review:v1:4d26249cd511d2185b5480479c44cdc1121e76d01070960f9ac7a0e96591d150",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sequenceWidth returns a UTF-8 lead byte's width; minSecondByte returns its second-byte lower bound. Different rules."
+}

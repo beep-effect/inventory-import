@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c5fb57243aa53b721ffdab2da0943be0beb8fab856f38d7a4a4b6d3b15121af",
+  "review_key": "similar-code:review:v1:11d7e67e23f06d3fa74bc1368f22cf021b79abecc1e5c580da8781e924dc3704",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both now hand their record to the one verdictJson; what remains in each is the shape of its own journey's reading. recordJson nulls the import-sample Seen's rowsRead and confirmed; tookBackJson nulls the take-back's nested imported reading and its Activity line, and takes differences it is given."
+}

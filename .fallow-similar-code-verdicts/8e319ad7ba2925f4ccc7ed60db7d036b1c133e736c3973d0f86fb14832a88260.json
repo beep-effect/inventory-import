@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e319ad7ba2925f4ccc7ed60db7d036b1c133e736c3973d0f86fb14832a88260",
+  "review_key": "similar-code:review:v1:c3b7e765d3ddb1d25143678e23e3a25e54fb7f7ce8b2386de5d6d7ec6bd98115",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnUploadEndsOnce and TheImportIsStagedInItsUploadsOrganization are two named rules of the models' verify lock, each over its own record or pair of records, and each searched, proved and reported by its own name. They share a shape (a predicate over a before and after state, or over two records) but assert different invariants, so one implementation would drop a rule from the lock."
+}

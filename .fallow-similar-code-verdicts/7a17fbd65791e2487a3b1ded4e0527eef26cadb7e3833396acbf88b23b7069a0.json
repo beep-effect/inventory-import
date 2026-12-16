@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a17fbd65791e2487a3b1ded4e0527eef26cadb7e3833396acbf88b23b7069a0",
+  "review_key": "similar-code:review:v1:1045c2a68c586bd0d60b2eb7b4f7f37851146979d22947a42c86e52f1b5c07d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -16,13 +16,14 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
-import { PastImports as PastImportsRead } from "@inventory/catalog-contract/Import/Import.read"
+import { PastImportList as PastImportsRead } from "@inventory/catalog-contract/Import/Import.read"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
@@ -42,7 +43,7 @@ import { settle } from "@inventory/client/TestWorld"
 import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn, ListTable } from "@inventory/ui/ListTable.component"
 
-import { importNo, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { importNo, itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PastImport>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
@@ -185,21 +186,23 @@ it.effect(
     const [props] = call
     const answer = yield* Deferred.make<PastImportsRead>()
     const all = A.makeBy(52, (index) =>
-      PastImport.make({
-        ...imported,
-        id: importNo(index + 1)
-      })
+      PastImport.make(
+        Struct.assign(imported, {
+          id: importNo(index + 1)
+        })
+      )
     )
     const recent = A.take(all, 50)
     const fullRead = yield* Deferred.make<void>()
+    const model = yield* itemsModelWith({ ...itemsModelStart, past: () => Deferred.await(answer) })
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: {
         imports: {
-          past: () => Deferred.await(answer),
           confirmed: () => Deferred.succeed(fullRead, undefined).pipe(Effect.as(all))
         }
-      }
+      },
+      model: O.some(model)
     })
     expect(registry.get(props.columns)).toBe(pastImportColumns)
     expect(registry.get(pastImportShortColumnList)).toBe(pastImportColumnsShort)

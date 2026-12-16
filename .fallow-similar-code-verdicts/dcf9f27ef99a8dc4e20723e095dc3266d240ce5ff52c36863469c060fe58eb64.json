@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dcf9f27ef99a8dc4e20723e095dc3266d240ce5ff52c36863469c060fe58eb64",
+  "review_key": "similar-code:review:v1:3a21e0094c32d0cc4798185ecbe27a8ebf75bd76cc0fe1e1dfd8b9399dd3279d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StringifyOptionsInput.fromOptions copies the ten stringify options, while ParseOptionsInput.fromOptions copies the three parse options; each public class constructor owns its own field list."
+}

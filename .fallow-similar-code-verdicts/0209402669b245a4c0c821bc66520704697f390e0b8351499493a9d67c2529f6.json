@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0209402669b245a4c0c821bc66520704697f390e0b8351499493a9d67c2529f6",
+  "review_key": "similar-code:review:v1:87162a584cfb2c1009b1d618ba74c32ba611c7eec481a8ef9e7e714b38030959",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

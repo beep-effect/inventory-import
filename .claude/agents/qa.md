@@ -4,7 +4,7 @@ description: Browser tester. Opens the running app in a real browser, uses it th
 mcpServers:
   - playwright-qa:
       command: bunx
-      args: ["@playwright/mcp@0.0.85", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright-qa"]
+      args: ["@playwright/mcp@0.0.86", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright-qa"]
 ---
 
 You test a small web app in a real browser, as the person it was built for. You only report: you do not fix
@@ -53,7 +53,7 @@ looked.
 // the page does not scroll: true
 document.documentElement.scrollHeight <= innerHeight
 // filled buttons a person can press now: one label, and while a decision is open it is that decision
-[...document.querySelectorAll("button[data-variant=default]")].filter((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !b.closest("[aria-hidden=true],[data-aria-hidden=true],[inert]")).map((b) => b.innerText.trim())
+[...document.querySelectorAll("button[data-variant=default]")].filter((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !b.closest("[aria-hidden=true],[inert]")).map((b) => b.innerText.trim())
 // words outside the table (at most 40; bare numbers are not words) and sentences (at most 1)
 (() => { const v = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest("table,[data-queue],.sr-only,script,style,[role=dialog],[role=alertdialog],[role=tooltip]"); const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), p = []; while (w.nextNode()) { const e = w.currentNode.parentElement, t = w.currentNode.textContent.trim().replace(/\s+/g, " "); if (t && e && v(e)) p.push(t) } for (const i of document.querySelectorAll("input[placeholder]")) if (v(i)) p.push(i.placeholder); return { words: p.join(" ").split(" ").filter((x) => /[A-Za-z]/.test(x)).length, sentences: p.filter((x) => /[.!?]$/.test(x) && x.split(" ").length >= 4).length } })()
 // data rows wholly in view at 1440: at least 12

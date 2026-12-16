@@ -17,7 +17,7 @@ import { writeCommand } from "./commands/Write.command.ts"
 /**
  * `ontology <command>`.
  *
- * @category commands
+ * @category programs
  */
 export const rootCommand = Command.make("ontology").pipe(
   Command.withDescription(

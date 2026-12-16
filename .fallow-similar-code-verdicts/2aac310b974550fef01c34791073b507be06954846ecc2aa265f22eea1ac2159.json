@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2aac310b974550fef01c34791073b507be06954846ecc2aa265f22eea1ac2159",
+  "review_key": "similar-code:review:v1:6af6381585c7bc7b20b8ed268c1f0e20d9d09b35dad6f39342e34b7756d05254",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderIndicator and SliderTrack are two parts of slider.tsx: SliderIndicator renders <SliderIndicatorPart> with \"rounded-full bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full\"; SliderTrack renders <SliderTrackPart> with \"relative grow rounded-full bg-muted data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

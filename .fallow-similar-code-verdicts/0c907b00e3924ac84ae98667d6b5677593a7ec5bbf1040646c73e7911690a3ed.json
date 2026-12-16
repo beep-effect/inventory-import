@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c907b00e3924ac84ae98667d6b5677593a7ec5bbf1040646c73e7911690a3ed",
+  "review_key": "similar-code:review:v1:f79d6b33e16129375e364cd8d50cd4b23242152eef66e7c015c7758b990bfc3b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableFilterMenuContent is the whole popover over a TanStack table; the scratchpad's DataTableFilterItem is one row of the query filter menu. Whole menu versus one row, different models."
+}

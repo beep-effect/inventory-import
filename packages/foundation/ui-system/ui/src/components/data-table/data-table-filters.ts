@@ -1,6 +1,5 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it.
+ * Evaluates column filters against row values and builds filtered and faceted row models for the table.
  *
  * @packageDocumentation
  */
@@ -27,7 +26,6 @@ import type {
 } from "@tanstack/react-table"
 import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
 import type {
   ColumnFilterItem,
@@ -53,8 +51,38 @@ const GLOBAL_FILTER_ID = "__global__"
 
 const filterResultsByRow = new WeakMap<object, Record<string, boolean>>()
 
+/**
+ * Test whether a value satisfies a table filter.
+ *
+ * @category predicates
+ */
 export const matchesFilter: {
+  /**
+   * Data-last. Reusing a case-insensitive filter across rows.
+   *
+   * **Example** (Reusing a case-insensitive filter across rows)
+   *
+   * ```ts
+   * import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
+   *
+   * import * as A from "effect/Array"
+   *
+   * const matches = matchesFilter({ operator: "iLike", variant: "text", value: "box" })
+   * A.filter(["Blue BOX", "crate"], matches) // => ["Blue BOX"]
+   * ```
+   */
   (filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): (cellValue: unknown) => boolean
+  /**
+   * Data-first. Finding a substring in a cell.
+   *
+   * **Example** (Finding a substring in a cell)
+   *
+   * ```ts
+   * import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
+   *
+   * matchesFilter("Cardboard box", { operator: "iLike", variant: "text", value: "board" }) // => true
+   * ```
+   */
   (cellValue: unknown, filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): boolean
 } = dual(2, (cellValue: unknown, filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): boolean => {
   const { operator, variant, value } = filter
@@ -127,11 +155,21 @@ type DataTableFilterFnDual = {
 
 // Local change: the table calls it row first; a call that starts with the column id (a string, never a row) returns
 // the test for a row. Its `filter` and `autoRemove` stay on it, as `constructFilterFn` left them.
+/**
+ * Test a row against the filter for the specified table column.
+ *
+ * @category predicates
+ */
 export const dataTableFilterFn: typeof dataTableFilterDef & DataTableFilterFnDual = Object.assign(
   dual<DataTableFilterFnDual, typeof dataTableFilterDef>((args) => !P.isString(args[0]), dataTableFilterDef),
   dataTableFilterDef
 )
 
+/**
+ * Build the row model that applies the table’s active filter conditions.
+ *
+ * @category constructors
+ */
 export function createDataTableFilteredRowModel<TFeatures extends TableFeatures, TData extends RowData>() {
   return (table: Table<TFeatures, TData>) => {
     const instance = asFilteringTable(table)
@@ -174,6 +212,11 @@ export function createDataTableFilteredRowModel<TFeatures extends TableFeatures,
   }
 }
 
+/**
+ * Build a column’s faceted row model for calculating available choices.
+ *
+ * @category constructors
+ */
 export function createDataTableFacetedRowModel<TFeatures extends TableFeatures, TData extends RowData>() {
   return (table: Table<TFeatures, TData>, columnId: string) => {
     const instance = asFilteringTable(table)
@@ -211,8 +254,8 @@ const getIsSameDay: {
   if (O.isNone(cell) || O.isNone(target)) return false
   const at = cell.value
   return (
-    O.exists(dayBound(target.value, true), DateTime.isLessThanOrEqualTo(at)) &&
-    O.exists(dayBound(target.value, false), DateTime.isGreaterThanOrEqualTo(at))
+    target.value.pipe(dayBound(true), O.exists(DateTime.isLessThanOrEqualTo(at))) &&
+    target.value.pipe(dayBound(false), O.exists(DateTime.isGreaterThanOrEqualTo(at)))
   )
 })
 
@@ -282,8 +325,9 @@ const getIsBetween: {
     const at = cell.value
     return (
       (!hasStart ||
-        O.exists(O.flatMap(parseFilterInstant(rawStart), dayBound(true)), DateTime.isLessThanOrEqualTo(at))) &&
-      (!hasEnd || O.exists(O.flatMap(parseFilterInstant(rawEnd), dayBound(false)), DateTime.isGreaterThanOrEqualTo(at)))
+        parseFilterInstant(rawStart).pipe(O.flatMap(dayBound(true)), O.exists(DateTime.isLessThanOrEqualTo(at)))) &&
+      (!hasEnd ||
+        parseFilterInstant(rawEnd).pipe(O.flatMap(dayBound(false)), O.exists(DateTime.isGreaterThanOrEqualTo(at))))
     )
   }
 
@@ -374,10 +418,13 @@ const getFilteredRowModel: {
       MutableHashMap.set(
         testsByColumn,
         filter.id,
-        O.match(MutableHashMap.get(testsByColumn, filter.id), {
-          onNone: () => [test],
-          onSome: (tests) => [...tests, test]
-        })
+        testsByColumn.pipe(
+          MutableHashMap.get(filter.id),
+          O.match({
+            onNone: () => [test],
+            onSome: (tests) => [...tests, test]
+          })
+        )
       )
     }
 
@@ -389,11 +436,18 @@ const getFilteredRowModel: {
 
       if (hasFilters) {
         for (const [columnId, tests] of testsByColumn) {
-          results[columnId] =
+          R.assignProperty(
+            results,
+            columnId,
             joinOperator === "or" ? A.some(tests, (test) => test(row)) : A.every(tests, (test) => test(row))
+          )
         }
         if (A.isReadonlyArrayNonEmpty(globalTests)) {
-          results[GLOBAL_FILTER_ID] = A.some(globalTests, (test) => test(row))
+          R.assignProperty(
+            results,
+            GLOBAL_FILTER_ID,
+            A.some(globalTests, (test) => test(row))
+          )
         }
       }
 
@@ -475,7 +529,7 @@ const setFilterResults: {
   2,
   <TFeatures extends TableFeatures, TData extends RowData>(
     row: Row<TFeatures, TData>,
-    { results = {} }: SetFilterResultsOptions
+    { results = R.empty<string, boolean>() }: SetFilterResultsOptions
   ): void => {
     filterResultsByRow.set(row, results)
     Object.assign(row, {
@@ -515,7 +569,7 @@ const filterRows: {
     function addToFlat(subRows: Row<TFeatures, TData>[]) {
       for (const subRow of subRows) {
         flatRows.push(subRow)
-        rowsById[subRow.id] = subRow
+        R.assignProperty(rowsById, subRow.id, subRow)
         if (A.isReadonlyArrayNonEmpty(subRow.subRows)) addToFlat(subRow.subRows)
       }
     }
@@ -554,12 +608,12 @@ const filterRows: {
           const copy = copyRow(row)
           filtered.push(copy)
           flatRows.push(copy)
-          rowsById[copy.id] = copy
+          R.assignProperty(rowsById, copy.id, copy)
           copy.subRows = fromRoot(row.subRows, depth + 1)
         } else {
           filtered.push(row)
           flatRows.push(row)
-          rowsById[row.id] = row
+          R.assignProperty(rowsById, row.id, row)
           if (A.isReadonlyArrayNonEmpty(row.subRows)) addToFlat(row.subRows)
         }
       }
@@ -596,7 +650,7 @@ const getRowPasses: {
     joinOperator: JoinOperator,
     { excludedColumnId }: RowPassesOptions
   ): boolean => {
-    const results = filterResultsByRow.get(row) ?? {}
+    const results = filterResultsByRow.get(row) ?? R.empty<string, boolean>()
 
     if (excludedColumnId !== GLOBAL_FILTER_ID && results[GLOBAL_FILTER_ID] === false) {
       return false

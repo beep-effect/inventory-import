@@ -5,9 +5,10 @@
  * rows is one change, recorded with the group's own instance; the import holds its number as the last group act, and
  * the number of the last group still in force, the only one that may be taken back ("Only the last group act"). Rows
  * and groups are not here: each decided row is its own instance (`Row`), each group act its own (`Group`), and the four
- * decisions record an act on the import and on one of them, or on neither. The one thing not to break: a rule is one
- * comparison. The prover takes both sides of every `&&`, `||` and `?:` it cannot settle, in the code and in every rule
- * a decision reads, and past 4,096 paths it proves nothing.
+ * decisions record an act on the import and on one of them, or on neither. The import does not decide its own
+ * staging: the staging decision records `ImportStaged` on it, in one write with the finish of its upload. The one
+ * thing not to break: a rule is one comparison. The prover takes both sides of every `&&`, `||` and `?:` it cannot
+ * settle, in the code and in every rule a decision reads, and past 4,096 paths it proves nothing.
  *
  * **Details**
  *
@@ -30,6 +31,7 @@ import * as ImportState from "./Import.state.ts"
 import {
   AConfirmLeavesAClosedImportsStatusAsItWas,
   AConfirmNamesEveryChange,
+  ADeadlineEndsOnlyThePassItWasSetFor,
   AMatchHoldsTheColumnsItSays,
   AMatchIsMadeOnTheLastOne,
   AMatchIsOfThisOpening,
@@ -56,18 +58,20 @@ import {
   OnlyAnImportWithAConfirmStandingIsTakenBack,
   OnlyAnImportWithNothingInForceIsRemoved,
   OnlyItsOwnOrganizationChangesAnImport,
+  OnlyOnePassRunsAtATime,
   TheMatchingMovesOnlyOnAnOpenImport,
   TheRestNameEveryChangeToo
 } from "./Import.transition.ts"
 import * as AuthorizeConfirmPlanExpiry from "./commands/AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
+import * as EndSuggestionPass from "./commands/EndSuggestionPass.command.ts"
+import * as ExpireSuggestionPass from "./commands/ExpireSuggestionPass.command.ts"
 import * as MarkItemsTakenBack from "./commands/MarkItemsTakenBack.command.ts"
 import * as MarkItemsWritten from "./commands/MarkItemsWritten.command.ts"
 import * as MatchColumn from "./commands/MatchColumn.command.ts"
 import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
 import * as RemoveImport from "./commands/RemoveImport.command.ts"
 import * as ReopenImport from "./commands/ReopenImport.command.ts"
-import * as StageImport from "./commands/StageImport.command.ts"
 import * as TakeBackImport from "./commands/TakeBackImport.command.ts"
 import * as ActCounted from "./events/ActCounted.event.ts"
 import * as ColumnMatched from "./events/ColumnMatched.event.ts"
@@ -80,6 +84,7 @@ import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
+import * as SuggestionPassEnded from "./events/SuggestionPassEnded.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
@@ -136,12 +141,15 @@ export class Import extends Domain.Aggregate(
       OnlyItsOwnOrganizationChangesAnImport,
       AViewerChangesNothing,
       AnAgentAsksNoHigherThanItsRole,
-      ASuggestionNamesItsAgent
+      ASuggestionNamesItsAgent,
+      OnlyOnePassRunsAtATime,
+      ADeadlineEndsOnlyThePassItWasSetFor
     },
     commands: [
-      StageImport.Command,
       MatchColumn.Command,
       RecordSuggestion.Command,
+      EndSuggestionPass.Command,
+      ExpireSuggestionPass.Command,
       ConfirmImport.Command,
       MarkItemsWritten.Command,
       AuthorizeConfirmPlanExpiry.Command,
@@ -150,13 +158,14 @@ export class Import extends Domain.Aggregate(
       ReopenImport.Command,
       RemoveImport.Command
     ],
-    events: [ActCounted.Event, GroupCounted.Event],
+    events: [ImportStaged.Event, ActCounted.Event, GroupCounted.Event],
     keyOf: (cmd) => cmd.importId,
     reply: { AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.reply },
     decide: {
-      StageImport: StageImport.decide,
       MatchColumn: MatchColumn.decide,
       RecordSuggestion: RecordSuggestion.decide,
+      EndSuggestionPass: EndSuggestionPass.decide,
+      ExpireSuggestionPass: ExpireSuggestionPass.decide,
       ConfirmImport: ConfirmImport.decide,
       MarkItemsWritten: MarkItemsWritten.decide,
       AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.decide,
@@ -171,6 +180,7 @@ export class Import extends Domain.Aggregate(
       ActCounted: ActCounted.evolve,
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,
+      SuggestionPassEnded: SuggestionPassEnded.evolve,
       ImportConfirmed: ImportConfirmed.evolve,
       ItemsWritten: ItemsWritten.evolve,
       ConfirmPlanFenced: ConfirmPlanFenced.evolve,

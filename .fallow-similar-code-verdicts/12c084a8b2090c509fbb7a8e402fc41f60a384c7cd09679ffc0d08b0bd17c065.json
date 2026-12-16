@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12c084a8b2090c509fbb7a8e402fc41f60a384c7cd09679ffc0d08b0bd17c065",
+  "review_key": "similar-code:review:v1:22a5ecbfc27dbe6099ee0dbec2bda087da17451e156483c3316af63d45c44fef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Collapsible (collapsible.tsx) renders `collapsible` as <CollapsiblePrimitive.Root>; CollapsibleTrigger (collapsible.tsx) renders `collapsible-trigger` as <CollapsiblePrimitive.CollapsibleTrigger>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

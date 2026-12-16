@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -29,7 +30,25 @@ import { settle } from "@inventory/client/TestWorld"
 import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
-vi.mock("sonner", () => ({ toast: vi.fn() }))
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(
+    vi.fn(() => "1"),
+    {
+      success: vi.fn(() => "1"),
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: vi.fn(() => "1"),
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  ),
+  Toaster: () => null
+}))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => null })))
 vi.mock("../../src/Review/ReviewStep.screen.tsx", loadedReview)
 
@@ -85,7 +104,7 @@ const refused = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.
 
 const Stage = LiteralKit(["Begin", "Chunk", "Finish"])
 type Stage = typeof Stage.Type
-type Attempts = Readonly<Record<Stage, number>>
+type Attempts = R.ReadonlyRecord<Stage, number>
 
 /** Starts an upload with one chunk. The stand-in counts each execution of the request, including retries. */
 const upload = Effect.fnUntraced(function* (

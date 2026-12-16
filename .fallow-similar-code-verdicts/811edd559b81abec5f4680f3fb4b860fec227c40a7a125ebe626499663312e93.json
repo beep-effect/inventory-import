@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:811edd559b81abec5f4680f3fb4b860fec227c40a7a125ebe626499663312e93",
+  "review_key": "similar-code:review:v1:053da26de7d3aa91ff1a006644c38bed89c7f4dfc2c3f52dc79efb17d2b2af53",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "needsEditor (Models.service) fails Forbidden with the NeedsEditor reason and required editor, for an upload the catalog model refused; operatorRefused (People.handler) fails Forbidden with the OperatorMembership reason and required admin, for a people act by an operator. Different reasons and roles, in an app and a domain package."
+}

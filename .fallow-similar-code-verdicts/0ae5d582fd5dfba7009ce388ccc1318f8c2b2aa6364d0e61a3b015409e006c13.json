@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ae5d582fd5dfba7009ce388ccc1318f8c2b2aa6364d0e61a3b015409e006c13",
+  "review_key": "similar-code:review:v1:8ce7a6a6caf230b9e902c93405554daa21210f6043b661bfd5f593b942210ff4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Docs keeps the value and optional star for later rendering and accepts an empty capture. The boundary resolver requires a nonempty capture and returns the resolved target. Sharing the match would change which imports pass."
+}

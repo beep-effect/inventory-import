@@ -5,14 +5,15 @@
  * another name, which the atoms lint cannot see because no import gives it away. The function handed to
  * `useAtomSubscribe` is held to the same: a new one on each draw unsubscribes and subscribes after every draw.
  *
+ * **Details**
+ *
  * Each screen is read from its syntax tree, and a name is judged by where the file binds it. What passes: a name the
  * file binds at its top level or imports and no function sets again or writes into; what a hook holds (`useRef(null)`,
  * a member of what `useAtomValue` gave, through a namespace import too); a member of either; an element of a list that
- * is itself steady. A hook is a `use…` name imported from react, react-dom, @effect/atom-react, or a module the
+ * is itself steady. A hook is a `use…` name imported from react, react-dom, the Effect React atom package, or a module the
  * repository names as one of hooks by its exact path (an export of a package whose file is a `*.hook.ts` or sits in
- * its `src/hooks`, as the vendored kit's do; a `*.hook.ts` file imported by its path): a function merely named `use…`,
+ * its source's `hooks` folder, as the vendored kit's do; a `*.hook.ts` file imported by its path): a function merely named `use…`,
  * or one from a module that only sits in a `hooks` or `components` folder, is judged by what it returns.
- *
  * What is refused: a function written where it is handed over; a call (a function returned from a call, `.bind`, a
  * `use…` helper that is not a hook); a choice by a condition (a ref switched on and off is an effect on that
  * condition); a name bound inside a function to a function (typed, generic, `var` and declared ones too), an object,
@@ -26,17 +27,16 @@
  * a list (`rows.map((row) => <li ref={row.measure} />)`) made in the draw. A prop handed
  * to a ref, at any depth (`ref={props.measure}`, `ref={props.on.measure}`), is the caller's to keep steady: every
  * attribute of that name, in every screen, is judged the same way, and so is a list a prop hands in.
- *
  * A file whose names lead into each other past the steps its length allows, one nested too deep, one too large, or
- * one the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in
+ * one the parser reads with errors (`budget.ts`) is refused as a whole, once, at the line being read, in
  * words that say which: never read without end, never passed in silence.
+ *
+ * **Gotchas**
  *
  * What it does not see: a ref among spread props (`{...first}`); a steady callback on an element whose `key` changes
  * (React makes the element anew, and calls the callback, whenever the key does: an effect on the key); a hook that
  * hands back a new function on each draw; and a prop's name shared by two unrelated components, which is judged as
- * one. The vendored kit is read like our own screens; the scratchpad
- * (`scratchpad/`) is left out by name: an experiment's
- * screen is tried there under the type-checker only, and this law applies to it when it graduates into a package.
+ * one. The vendored kit and experiment screens are read like our own screens.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -52,35 +52,38 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine, readLines } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
+import { unlistedCase } from "./internal/listed.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
 import { ScreenRefs, Verdict, readScreen } from "./internal/refCallbacksCode.ts"
 
 /**
- * Our own screens and the vendored kit: every .tsx git would commit, the agents' skills left out, and the scratchpad:
- * an experiment's screen is held to this when it graduates into a package, not while it is tried.
+ * Every tracked or unignored TSX file outside the agent skills.
  */
-const screens = ["--", "*.tsx", ":!.agents", `:!${scratchpadFolder}`]
+const screens = ["--", "*.tsx", ":!.agents"]
 
 /**
- * What `laws ref-callbacks` finds: nothing, or a refusal and each `ref` that is not steady, with why.
+ * Every ref is steady across draws, or a refusal and each place one is not
  *
- * @category schemas
+ * **Details**
+ *
+ * What `laws ref-callbacks` finds: nothing; a refusal and each place it refuses, with why; and that git could not
+ * list the screens, so none was checked.
+ *
+ * @category models
  */
 export const RefCallbacksFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     why: S.String.pipe(S.annotateKey({ description: "What the ref is given, in words" }))
@@ -88,89 +91,161 @@ export const RefCallbacksFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("RefCallbacksFinding", {
     description: "Every ref is steady across draws, or a refusal and each place one is not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    refCallbacksSentence: schema.match({
+      Clean: () => out("refs:check OK  every ref is a DOM ref or a callback that stays the same across draws"),
+      Refused: () =>
+        err(
+          "refs:check FAIL  a ref callback made on each draw runs after every draw. Use a module-level function, a function an atom holds, or useAtomSubscribe:"
+        ),
+      Unlisted: ({ why }) => err(`git could not list the screens, so none was checked: ${why}`),
+      At: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `RefCallbacksFinding`.
- *
- * @category models
- */
 export type RefCallbacksFinding = typeof RefCallbacksFinding.Type
 
-/** The encoded value of `RefCallbacksFinding`, written out, and each of its cases. */
 export declare namespace RefCallbacksFinding {
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<RefCallbacksFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `RefCallbacksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<RefCallbacksFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `RefCallbacksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<RefCallbacksFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `RefCallbacksFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<RefCallbacksFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `RefCallbacksFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `RefCallbacksFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded
 }
 
 /**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefCallbacksFinding.match({
-  Clean: () => out("refs:check OK  every ref is a DOM ref or a callback that stays the same across draws"),
-  Refused: () =>
-    err(
-      "refs:check FAIL  a ref callback made on each draw runs after every draw. Use a module-level function, a function an atom holds, or useAtomSubscribe:"
-    ),
-  Unlisted: ({ why }) => err(`git could not list the screens, so none was checked: ${why}`),
-  At: ({ place, why }) => err(`${place}  ${why}`)
-})
-
-/**
- * A `package.json` export's target that is a hook module: a `.hook.ts(x)` file, or one under `src/hooks/`.
+ * A `package.json` export's target that is a hook module: a `.hook.ts(x)` file, or one in the source's `hooks` folder.
  *
  * @category schemas
  */
 const HookTarget = S.String.check(S.isPattern(/\.hook\.tsx?$|^\.\/src\/hooks\//)).pipe(
-  $I.annotate("HookTarget", { description: "A package export's target that is a hook module" })
+  $I.annotate("HookTarget", { description: "A package export's target that is a hook module" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** Whether an export's target, of any shape, is a hook module. */
-const isHookTarget = S.is(HookTarget)
 
 /**
  * The modules of the repository whose `use…` exports are hooks, each by the specifier a screen imports it by:
  * an export of a package whose file is a `*.hook.ts` (an exact key, or a pattern key such as `@inventory/review/*.hook`,
  * which `isHookModule` matches by its start and end) or sits in the package's
- * `src/hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
+ * source's `hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
  * taken for a hook because of where it lives or what it is named.
  *
- * @example hookModulesOf([{ manifest: Manifest.make({ name: O.some("@inventory/ui"), exports: { "./hooks/use-mobile": "./src/hooks/use-mobile.ts" } }) }]) // ["@inventory/ui/hooks/use-mobile"]
- * @category rules
+ * **Example** (Mapping a published UI hook to its import name)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+import { Manifest } from "../../Repo.schema.ts"
+ * import { hookModulesOf } from "./RefCallbacks.check.ts"
+ *
+ * const manifest = Manifest.make({ name: O.some("@inventory/ui"), exports: { "./hooks/use-mobile": "./src/hooks/use-mobile.ts" } })
+ * hookModulesOf([{ manifest }]) // => ["@inventory/ui/hooks/use-mobile"]
+ * ```
+ *
+ * @category getters
  */
 export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifest">>): ReadonlyArray<string> =>
   A.flatMap(workspaces, ({ manifest }) =>
     A.flatMap(R.toEntries(manifest.exports), ([entry, target]) =>
-      isHookTarget(target) && O.isSome(manifest.name)
+      HookTarget.is(target) && O.isSome(manifest.name)
         ? [entry === "." ? manifest.name.value : `${manifest.name.value}/${Str.slice(2)(entry)}`]
         : []
     )
@@ -179,7 +254,7 @@ export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifes
 /**
  * Reads every screen of our own from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* (): Effect.fn.Return<
   ReadonlyArray<RefCallbacksFinding>,
@@ -218,7 +293,12 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   // A screen the law did not read is refused once, where it stopped, in words that say why.
   const unread = A.flatMap(scanned, ({ file, screen }) =>
     ScreenRefs.guards.Stopped(screen)
-      ? [RefCallbacksFinding.cases.At.make({ place: `${file}:${screen.line}`, why: unreadSentence(screen.unread) })]
+      ? [
+          RefCallbacksFinding.cases.At.make({
+            place: `${file}:${screen.line}`,
+            why: Unread.unreadSentence(screen.unread)
+          })
+        ]
       : []
   )
   // The screens it read, each with its refs and its other attributes.
@@ -240,7 +320,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
           : []
       )
     )
-    return A.isArrayNonEmpty(more) ? handedDown(HashSet.union(names, HashSet.fromIterable(more))) : names
+    return A.isArrayNonEmpty(more) ? names.pipe(HashSet.union(HashSet.fromIterable(more)), handedDown) : names
   }
   const carried = handedDown(
     HashSet.fromIterable(

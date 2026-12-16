@@ -1,14 +1,12 @@
 /**
- * The files of a new package, by its family (goals/create-package, step 2): what its siblings hold and nothing else.
- * Every package has its licence, its `package.json`, its two TypeScript projects, its vitest config, its identity
- * composer (`src/internal/identity.ts`) and one test that its identity composes, in `test/<Module>/` of its first
- * module where it has module folders (`laws module-folders`) and in `test/` otherwise; a package with module folders
- * also has its first module's data file, `src/<Module>/<Module>.data.ts` (decision of 2026-11-30, "a new module's
- * first file is its data file"), so the module it lists holds a file; a package with screens also has
- * `components.json` and `.oxlintrc.json`, a package that runs in the browser with no screens (the foundation kind
- * `browser`) `.oxlintrc.json` and a TypeScript project with the DOM and no Node types, and a domain the multi-project
- * vitest config and its `turbo.json`. The `package.json` is a value (`manifestOf`), encoded through its schema by the
- * task. A test holds each family's files and manifest keys equal to a sibling's (`test/CreatePackageParity.test.ts`).
+ * Builds the files for a new workspace package from its family and runtime. All packages get a licence, manifest,
+ * TypeScript projects, Vitest configuration, an identity composer and a smoke test.
+ *
+ * **Details**
+ *
+ * Screen packages get lint configuration. Browser libraries get DOM types in production and Node
+ * types in tests. Domain packages get separate fast, proof and verification test projects and their Turbo inputs.
+ * Packages organized by module start with a data file and an identity test in the first module.
  *
  * @packageDocumentation
  */
@@ -22,20 +20,14 @@ import * as Str from "effect/String"
 import { docPackageScripts } from "../../Turbo.schema.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
-import {
-  beepOf,
-  depthOf,
-  folderOf,
-  hasScreens,
-  moduleDataPathOf,
-  moduleOf,
-  packageNameOf,
-  pathFrom,
-  runsOf
-} from "./CreatePackage.rules.ts"
-import { PackageJson, PackageRuns, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
+import { beepOf, depthOf, hasScreens, moduleDataPathOf, moduleOf, runsOf } from "./CreatePackage.rules.ts"
+import { PackageJson, PackageRuns, PackageTarget } from "./CreatePackage.schema.ts"
 
-/** A file of a new package: its path inside the package's folder, and its text. */
+/**
+ * A file of a new package: its path inside the package's folder, and its text.
+ *
+ * @category models
+ */
 export interface PackageFile {
   readonly path: string
   readonly text: string
@@ -43,7 +35,7 @@ export interface PackageFile {
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 
-/** The path from a package's folder up to the root: `../../..` for `packages/pricing/domain`. */
+/** Builds one parent traversal per package folder segment to reach the workspace root. */
 const upFrom = (folder: string): string => A.join(A.replicate("..", depthOf(folder)), "/")
 
 const license = lines([
@@ -70,56 +62,42 @@ const license = lines([
   "SOFTWARE."
 ])
 
-/**
- * What a package is, in the words a description and a header start from.
- *
- * @category rules
- */
-export const wordsOf: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ context, layer }) => `the ${context} context's ${layer}`,
-  drivers: ({ name }) => `the ${name} driver`,
-  foundation: ({ name, kind }) => `the ${name} library (${kind})`,
-  tooling: ({ name }) => `the ${name} tool`,
-  "ui-system": ({ name, layer }) => `the ${name} package of the design system (${layer})`
-})
-
-const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>> =>
-  R.fromEntries(A.map(names, (name) => [name, "catalog:"] as const))
+const catalog = (names: ReadonlyArray<string>): R.ReadonlyRecord<string, string> =>
+  R.fromIterableWith(names, (name) => [name, "catalog:"])
 
 /**
- * A new package's `package.json`: the `beep` block of its family, only `./package.json` exported, the scripts
+ * A new package’s manifest exports only itself. It includes its family’s metadata, the scripts
  * `config-sync` derives for what it holds, the identity kit by `workspace:*` and everything else by `catalog:`.
  *
- * @category rules
+ * @category constructors
  */
-export const manifestOf = (input: {
-  readonly target: PackageTarget
-  readonly description: O.Option<string>
-}): PackageJson => {
-  const folder = folderOf(input.target)
+export const manifestOf = (input: { readonly target: PackageTarget; readonly description: string }): PackageJson => {
+  const folder = PackageTarget.folderOf(input.target)
   const screens = hasScreens(input.target)
   const lint = screens
     ? `oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ${upFrom(folder)}/.oxlintrc.shadcn.jsonc src && exit $lint`
     : "oxlint --quiet src test"
   return PackageJson.make({
-    name: packageNameOf(input.target),
+    name: PackageTarget.packageNameOf(input.target),
     version: "0.0.0",
     private: true,
-    description: O.match(input.description, {
-      onNone: () => `${wordsOf(input.target)}: what it holds is said here once it holds something`,
-      onSome: (description) => description
-    }),
+    description: input.description,
     license: "MIT",
     type: "module",
     sideEffects: [],
     exports: { "./package.json": "./package.json" },
     scripts: {
-      check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+      // A package that runs on Node holds its source and its tests in one program with the same options (config-sync's
+      // `coveredBy`); a browser or screens package's source has other types than its tests, so it keeps two.
+      check:
+        runsOf(input.target) === "Node"
+          ? "tsrs -p tsconfig.test.json"
+          : "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
       ...docPackageScripts,
       [encodedWriteTask[0]]: encodedWriteTask[1],
       "examples:write": examplesWriteScript,
       lint,
-      test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"
+      test: PackageTarget.isDomain(input.target) ? "vitest run --project fast" : "vitest run"
     },
     dependencies: { "@beep/identity": "workspace:*", effect: "catalog:" },
     devDependencies: catalog(
@@ -233,8 +211,7 @@ const vitestConfig = (input: { readonly up: string; readonly domain: boolean }):
         'const prove = ["test/**/*.prove.test.ts"]',
         'const verify = ["test/**/*.verify.test.ts"]',
         "",
-        "// Each project keeps its own module cache: turbo starts the fast tests, the proofs and the search side by side, and",
-        `// each would empty another's folder (${input.up}/vitest.shared.ts says why).`,
+        "// Separate caches keep concurrent test, proof and search runs from clearing each other's modules.",
         "const cache = (name: string) => ({ fsModuleCachePath: `node_modules/.vitest-cache/${name}` })",
         "",
         "export default defineConfig({",
@@ -278,7 +255,7 @@ const turboJson = (up: string): PackageFile => ({
     "    // imports of every aggregate and decision, and fails on a file no input here reads. Turbo runs it once the",
     "    // package has a `prove` script, with its first proof.",
     '    "prove": {',
-    '      "dependsOn": ["@beep/repo-cli#patches:installed"],',
+    '      "dependsOn": ["@inventory/patches#patches:installed"],',
     '      "inputs": [',
     '        "package.json",',
     '        "turbo.json",',
@@ -300,7 +277,7 @@ const turboJson = (up: string): PackageFile => ({
     "    // the package has a `verify` script.",
     '    "verify": {',
     '      "env": ["CI", "UPDATE_VERIFY_LOCK"],',
-    '      "dependsOn": ["@beep/repo-cli#patches:installed"],',
+    '      "dependsOn": ["@inventory/patches#patches:installed"],',
     '      "inputs": [',
     '        "package.json",',
     '        "turbo.json",',
@@ -338,55 +315,24 @@ const browserLint = (up: string): PackageFile => ({
   ])
 })
 
-const screenFiles = (input: { readonly folder: string; readonly up: string }): ReadonlyArray<PackageFile> => [
-  {
-    path: "components.json",
-    text: lines([
-      "{",
-      '  "$schema": "https://ui.shadcn.com/schema.json",',
-      '  "style": "new-york",',
-      '  "rsc": false,',
-      '  "tsx": true,',
-      '  "tailwind": {',
-      '    "config": "",',
-      `    "css": "${pathFrom(input.folder)("packages/foundation/ui-system/ui/src/theme.css")}",`,
-      '    "baseColor": "neutral",',
-      '    "cssVariables": true,',
-      '    "prefix": ""',
-      "  },",
-      '  "iconLibrary": "lucide",',
-      '  "aliases": {',
-      '    "components": "@inventory/ui/components",',
-      '    "utils": "cn",',
-      '    "ui": "@inventory/ui/components",',
-      '    "lib": "@inventory/ui/lib",',
-      '    "hooks": "@inventory/ui/hooks"',
-      "  },",
-      '  "registries": {',
-      '    "@diceui": "https://diceui.com/r/{style}/{name}.json",',
-      '    "@tablecn": "https://www.tablecn.com/r/radix-vega/{name}.json"',
-      "  }",
-      "}"
-    ])
-  },
-  {
-    path: ".oxlintrc.json",
-    text: lines([
-      "{",
-      "  // The lint of a package with screens: the shared rules for code with screens, and the atoms rule (goals/atoms).",
-      `  "$schema": "${input.up}/node_modules/@effect/tsgo/oxlint-schema.json",`,
-      `  "extends": ["${input.up}/.oxlintrc.web.jsonc", "${input.up}/.oxlintrc.atoms.jsonc"],`,
-      '  "ignorePatterns": ["dist/**"]',
-      "}"
-    ])
-  }
-]
+/** The lint of a package with screens: its own `.oxlintrc.json`. */
+const screenLint = (up: string): PackageFile => ({
+  path: ".oxlintrc.json",
+  text: lines([
+    "{",
+    "  // The lint of a package with screens: the shared rules for code with screens, and the atoms rule (goals/atoms).",
+    `  "$schema": "${up}/node_modules/@effect/tsgo/oxlint-schema.json",`,
+    `  "extends": ["${up}/.oxlintrc.web.jsonc", "${up}/.oxlintrc.atoms.jsonc"],`,
+    '  "ignorePatterns": ["dist/**"]',
+    "}"
+  ])
+})
 
 const identity = (target: PackageTarget): PackageFile => ({
   path: "src/internal/identity.ts",
   text: lines([
     "/**",
-    ` * The names of declarations in \`${packageNameOf(target)}\`.`,
+    ` * The names of declarations in \`${PackageTarget.packageNameOf(target)}\`.`,
     " *",
     " * @packageDocumentation",
     " */",
@@ -394,11 +340,11 @@ const identity = (target: PackageTarget): PackageFile => ({
     'import * as Identity from "@beep/identity/Identity"',
     "",
     "/**",
-    ` * Identity composer for \`${packageNameOf(target)}\`.`,
+    ` * Identity composer for \`${PackageTarget.packageNameOf(target)}\`.`,
     " *",
     " * @category constants",
     " */",
-    `export const $I = Identity.make("${packageNameOf(target)}")`
+    `export const $I = Identity.make("${PackageTarget.packageNameOf(target)}")`
   ])
 })
 
@@ -409,10 +355,10 @@ const identity = (target: PackageTarget): PackageFile => ({
 const literal = (text: string): string => `"${Str.replace(/([\\"])/g, "\\$1")(text)}"`
 
 /**
- * The first module's data file, `src/<Module>/<Module>.data.ts`, for a package with module folders (decision of
- * 2026-11-30, "a new module's first file is its data file"): the module's folder must hold a file for `laws
- * module-folders` to pass, and a table of constants is a kind both the web and the review layer hold and invents no
- * UI. Its one constant is the module's name, under a name that is an identifier whatever the module is called.
+ * Seeds the first module with a constant holding its name. This gives web and review packages a source file
+ * without inventing a screen or component.
+ *
+ * decision: 2026-11-30-a-new-modules-first-file-is-its-data-file
  */
 const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
   O.match(moduleOf(target), {
@@ -422,15 +368,18 @@ const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
         path: moduleDataPathOf(module),
         text: lines([
           "/**",
-          ` * The ${module} module of ${wordsOf(target)}.`,
+          ` * The ${module} module of ${PackageTarget.wordsOf(target)}.`,
           " *",
-          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
-          ` * tests in \`test/${module}/\`.`,
+          " * Keep the module's screens and components together, with their tests grouped by module.",
           " *",
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           `export const moduleName = ${literal(module)}`
         ])
       }
@@ -438,10 +387,8 @@ const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
   })
 
 /**
- * The package's first test, `test/<Module>/Identity.test.ts` in its first module's folder where it has module folders
- * (every test of such a package sits in one), `test/Identity.test.ts` otherwise; its import climbs from where it sits.
- * Where there is a module, the test also reads its data file's constant, so the file is reached from a test and
- * fallow's audit does not count it as dead code.
+ * Places the identity test in the first module’s test folder when the package declares modules, or directly
+ * in the package’s test folder otherwise. For a module it also checks that the starter constant names that module.
  */
 const smokeTest = (target: PackageTarget): PackageFile => {
   const module = moduleOf(target)
@@ -463,11 +410,11 @@ const smokeTest = (target: PackageTarget): PackageFile => {
       "/**",
       ...(O.isSome(module)
         ? [
-            ` * \`${packageNameOf(target)}\` resolves, its identity composes and its first module's data file names the`,
+            ` * \`${PackageTarget.packageNameOf(target)}\` resolves, its identity composes and its first module's data file names the`,
             " * module: the package's first test."
           ]
         : [
-            ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
+            ` * \`${PackageTarget.packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
             " * code of its own."
           ]),
       " *",
@@ -478,9 +425,10 @@ const smokeTest = (target: PackageTarget): PackageFile => {
       "",
       ...imports,
       "",
-      `describe("${packageNameOf(target)}", () => {`,
+      `describe("${PackageTarget.packageNameOf(target)}", () => {`,
       '  it("composes its identifiers under its own path", () => {',
-      `    expect($I.id("Smoke")).toBe("${packageNameOf(target)}/Smoke")`,
+      `    expect($I.id("Smoke")).toBe("${PackageTarget.packageNameOf(target)}/Smoke")`,
+      `    expect($I.requestContext("Actor", "CurrentActor")).toBe("${PackageTarget.packageNameOf(target)}/Actor/CurrentActor")`,
       "  })",
       ...O.match(module, {
         onNone: A.empty<string>,
@@ -500,19 +448,65 @@ const smokeTest = (target: PackageTarget): PackageFile => {
  * The files of a new package other than its `package.json`, each by its path inside the package's folder, in the
  * order they are written.
  *
- * @category rules
+ * @category constructors
  */
-export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
-  const folder = folderOf(target)
+export const filesOf = ({
+  target,
+  description
+}: {
+  readonly target: PackageTarget
+  readonly description: string
+}): ReadonlyArray<PackageFile> => {
+  const folder = PackageTarget.folderOf(target)
   const up = upFrom(folder)
   const runs = runsOf(target)
-  const domain = isDomain(target)
+  const domain = PackageTarget.isDomain(target)
   return A.flatten<ReadonlyArray<ReadonlyArray<PackageFile>>>([
     [{ path: "LICENSE", text: license }],
+    [
+      {
+        path: "README.md",
+        text: A.join(
+          [
+            `# ${PackageTarget.packageNameOf(target)}`,
+            "",
+            description,
+            "",
+            "## Use",
+            "",
+            "There is no public API yet. Run `bun run test` here to exercise the package identity.",
+            "",
+            "## Boundaries",
+            "",
+            "Only package metadata is exported. Keep imports out of `src/internal`.",
+            "",
+            "## Verify",
+            "",
+            "Run `bun run check` here to type-check the source and tests.",
+            ...(domain
+              ? [
+                  "",
+                  "Before changing records, [declare the verification cases](" +
+                    up +
+                    "/docs/standards/new-packages.md#verifying-a-domain) and use the root CLI to enroll `" +
+                    folder +
+                    "`."
+                ]
+              : []),
+            "",
+            "## Related docs",
+            "",
+            `- [Package conventions](${up}/docs/standards/new-packages.md)`,
+            ""
+          ],
+          "\n"
+        )
+      }
+    ],
     tsconfigs({ up, runs }),
     [vitestConfig({ up, domain })],
     domain ? [turboJson(up)] : [],
-    runs === "Screens" ? screenFiles({ folder, up }) : [],
+    runs === "Screens" ? [screenLint(up)] : [],
     runs === "Browser" ? [browserLint(up)] : [],
     [identity(target)],
     moduleData(target),

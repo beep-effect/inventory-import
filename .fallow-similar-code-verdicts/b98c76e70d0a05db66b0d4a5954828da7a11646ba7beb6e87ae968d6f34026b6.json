@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b98c76e70d0a05db66b0d4a5954828da7a11646ba7beb6e87ae968d6f34026b6",
+  "review_key": "similar-code:review:v1:49ed6c98f8eb5dad4ec4fddf5b57fbb5925c8b1e5e6eff674332ad0f12c1a1f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionMatchBasis compares evidence IDs within each side and across independent sides. makeContradictionAssessment compares proposals by proposal ID within one assessment and validates confidence. Their nonempty arrays have different equivalence and cross-field rules."
+}

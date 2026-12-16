@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c52155196285b1b5dd10732c833869407b8c0e06b3af571c915eea4f947d2742",
+  "review_key": "similar-code:review:v1:48cd62aa724f28081b29e18911130dad896962894f690e8b1d327bee18d3ea3e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SocialSignIn.slow.test.ts:makeAuth configures D1, OAuth providers (google, microsoft), oneTap, and raw memoryAdapter, whereas Sso.slow.test.ts:makeAuth configures Postgres, mayCreateAccount, trustedOrigins ([origin, issuer]), and uniqueVerificationDatabase for SAML assertion replay enforcement."
+}

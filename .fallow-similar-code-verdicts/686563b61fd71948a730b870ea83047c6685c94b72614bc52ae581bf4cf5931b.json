@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:686563b61fd71948a730b870ea83047c6685c94b72614bc52ae581bf4cf5931b",
+  "review_key": "similar-code:review:v1:42d35f9b38d3f7f2f81e9be54b9848c7c405ed1e8497a7808400233632020892",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders `dialog-title` as <DialogPrimitive.Title> with \"text-lg leading-none font-semibold\"; DrawerTitle (drawer.tsx) renders `drawer-title` as <DrawerPrimitive.Title> with \"font-semibold text-foreground\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

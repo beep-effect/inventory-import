@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:362478aff1103c58e57ca4e2d83e1afc5a7271ffb69020b50939ee5fee6c33ed",
+  "review_key": "similar-code:review:v1:1cdaa0acf17d58afc02447d8552aaff2aae0da8e86dacf5d6be3840ae312dd9c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tabs renders ui-sdk's tabs root with an orientation default; StepperList renders a tabs list whose layout follows the stepper's orientation, read from its root. Root versus list."
+}

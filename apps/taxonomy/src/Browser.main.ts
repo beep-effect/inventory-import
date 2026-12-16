@@ -7,7 +7,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Router from "effect/ui/Router"
 import * as BrowserHost from "effect/ui/html/BrowserHost"
 import * as BrowserRouter from "effect/ui/html/BrowserRouter"
@@ -21,11 +20,14 @@ import { ExplorerRoute } from "./ExplorerRoute.schema.ts"
 const root = O.fromNullishOr(document.getElementById("app"))
 
 if (O.isSome(root)) {
-  S.decodeEffect(S.fromJsonString(Taxonomy))(snapshot).pipe(
+  Taxonomy.FromJson.decodeEffect(snapshot).pipe(
     Effect.flatMap((taxonomy) =>
       BrowserHost.mount(
         Components.Explorer,
-        Effect.map(Router.currentRoute(ExplorerRoute), (route) => ({ route, taxonomy })),
+        ExplorerRoute.pipe(
+          Router.currentRoute,
+          Effect.map((route) => ({ route, taxonomy }))
+        ),
         root.value
       ).pipe(Layer.provide(BrowserRouter.layerHash({ routes: ExplorerRoute })), Layer.launch)
     ),

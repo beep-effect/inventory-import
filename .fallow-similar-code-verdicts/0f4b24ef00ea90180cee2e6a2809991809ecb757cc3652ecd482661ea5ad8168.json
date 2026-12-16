@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f4b24ef00ea90180cee2e6a2809991809ecb757cc3652ecd482661ea5ad8168",
+  "review_key": "similar-code:review:v1:934d37e3886e4225cc7f08b0ec1245dde240cebed25afc1b402e884677609b76",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "euroHead builds a staged head of twenty euro-sign headings and a last one; headAt builds one of forty-six long headings and a last one. Different fixtures for different upload limits."
+}

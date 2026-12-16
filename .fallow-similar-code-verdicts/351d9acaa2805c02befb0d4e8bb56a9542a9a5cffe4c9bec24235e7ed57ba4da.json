@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:351d9acaa2805c02befb0d4e8bb56a9542a9a5cffe4c9bec24235e7ed57ba4da",
+  "review_key": "similar-code:review:v1:fd4d9a9724a0e8d1824a301b2388c81214636ea8577b1b3731e7a47f2464c96f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assignSlots maps existing on-disk sections onto their declared target slots; placeMissing determines insertion positions for declared sections absent from disk using nearest existing anchors."
+}

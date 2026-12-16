@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5ffbce732ecf9d101b757e80f6215729c780c8b76102aac0326cf2800798107",
+  "review_key": "similar-code:review:v1:1278cb0f218a205c19a954c840ecde2f313e8cc12381f4b7fec2019ade13f4d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readEventProps and readPropsTypes both use lawReadOf, but readEventProps judges event-handler prop members' types against atoms while readPropsTypes reports how each component's props type is declared; the shared frame is already lawReadOf."
+}

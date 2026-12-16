@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74d09f55413b667fee2c41a18cc4a19c7765d06613b45e270e6f55c1b750782a",
+  "review_key": "similar-code:review:v1:b263ec5850939edb89da629ddbcea1c1c33930824bbf037bde8c351fabd449ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recordOf builds the edit-hook record line: the harness, the call time, the peak and the outcome. doneOf builds an EditDone: what the fix stage did to the file. Related builders of one call, each a different record."
+}

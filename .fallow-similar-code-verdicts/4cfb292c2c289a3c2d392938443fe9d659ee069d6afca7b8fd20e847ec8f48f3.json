@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4cfb292c2c289a3c2d392938443fe9d659ee069d6afca7b8fd20e847ec8f48f3",
+  "review_key": "similar-code:review:v1:8ba38e6ba70da55ea0d940fae84b27e88f37baccbdb6e516e005e1970bd3323f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromString decodes CSV from text; fromBytes decodes from bytes with encoding detection and progress. Different inputs."
+}

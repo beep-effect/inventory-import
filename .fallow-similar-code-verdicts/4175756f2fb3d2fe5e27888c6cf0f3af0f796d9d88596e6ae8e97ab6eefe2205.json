@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4175756f2fb3d2fe5e27888c6cf0f3af0f796d9d88596e6ae8e97ab6eefe2205",
+  "review_key": "similar-code:review:v1:7c5ddf7ea6b2d5ea324aa913e17ef20b973d800e9c07dbe0e4cea60371bb4185",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReviewPressAct queuePressOnReview reads the place a Review snapshot showed and calls queueReviewPress; queueReviewPress builds the queued act from explicit fields. One feeds the other."
+}

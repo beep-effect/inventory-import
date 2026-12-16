@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c01a83df9e7d594a843f06ac34c3d8d4ccdf759c0ec608d6b2f2d5779aa31ed5",
+  "review_key": "similar-code:review:v1:2031633ed4692c22036415539a86ba021a5f4380f10efa21e0492c5c7df36b12",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\"; SheetTitle (sheet.tsx) renders `sheet-title` as <SheetPrimitive.Title> with \"font-semibold text-foreground\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

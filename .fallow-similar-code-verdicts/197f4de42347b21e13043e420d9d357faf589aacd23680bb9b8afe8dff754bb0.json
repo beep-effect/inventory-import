@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:197f4de42347b21e13043e420d9d357faf589aacd23680bb9b8afe8dff754bb0",
+  "review_key": "similar-code:review:v1:7386d343065fcbfc0c1ac4c8fd4fe211bd0c2b0bd2f1f05a176872bc505fdf01",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

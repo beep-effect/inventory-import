@@ -28,7 +28,11 @@ import { pastImportsCaption } from "./PastImports.data.ts"
 
 const importVerb = (older: number) => (older === 1 ? "import is" : "imports are")
 
-/** The Activity page's Imports list, with a link to the result of every confirmed import. */
+/**
+ * The Activity page's Imports list, with a link to the result of every confirmed import.
+ *
+ * @category constructors
+ */
 export function PastImports() {
   return (
     <ListTable
@@ -47,6 +51,8 @@ export function PastImports() {
 /**
  * The files imported before, last confirmed first, each a link to its result: what it imported, what it left out,
  * the take-back. Shown once there is one; a failure to list them says so instead of looking like none.
+ *
+ * @category constructors
  */
 export function PastImportsShort() {
   const pastRead = useAtomValue(pastImports)
@@ -73,9 +79,9 @@ export function PastImportsShort() {
       </div>
     )
   }
-  const listed = O.match(
-    O.map(past.data, (data) => data.imports),
-    { onNone: A.empty, onSome: (imports) => imports }
+  const listed = past.data.pipe(
+    O.map((data) => data.imports),
+    O.match({ onNone: A.empty, onSome: (imports) => imports })
   )
   if (A.isReadonlyArrayEmpty(listed)) return null
   const older = O.map(past.data, (data) => data.older)

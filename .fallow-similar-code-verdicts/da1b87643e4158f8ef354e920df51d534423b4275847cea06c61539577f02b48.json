@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da1b87643e4158f8ef354e920df51d534423b4275847cea06c61539577f02b48",
+  "review_key": "similar-code:review:v1:a3ba2372ccb92e940ce1735d94cd1410ac596ec0c9bfcd6b34c86d5b736e0840",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportBatches importedLine words created/replaced counts of a confirm; UploadActivity uploadedLine words a staged upload's row count. Different activity facts."
+}

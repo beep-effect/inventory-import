@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72323870e8ee1fb8e3195f51d2e451a8f5c0e45792490d0910329b35e4ace4da",
+  "review_key": "similar-code:review:v1:a98b35bb523e8529405ef096cff5b5bfb1e7cd5345f836ae6eb70ea6581b18d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourTitle and TourDescription are two parts of tour.tsx: TourTitle renders <PopoverTitlePart> with \"text-base leading-snug font-semibold tracking-tight\"; TourDescription renders <PopoverDescriptionPart> with \"text-sm text-muted-foreground\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

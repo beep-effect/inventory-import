@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5bba01697609069d2e9bfddb9a506526a339587cf9a5224695cac96dd71e13ea",
+  "review_key": "similar-code:review:v1:a00890f882fb13c3075c36dab72fccdebcf8aad0b0c6e08c7964121cb10c2cf3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pushReplayLine reports the whole push's replayed tasks or that no summary was written; stepReplayLine reports one named step's replayed tasks."
+}

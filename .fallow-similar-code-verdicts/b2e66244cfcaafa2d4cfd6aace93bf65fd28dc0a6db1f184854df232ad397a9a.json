@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2e66244cfcaafa2d4cfd6aace93bf65fd28dc0a6db1f184854df232ad397a9a",
+  "review_key": "similar-code:review:v1:74457132d2f0d37be22cce8b78319ba979e6c1dcd5029732437b241ac4b0d20b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DataTableColumnHeaderMenu (vendored data-table-column-header.tsx) is the data table's sort/hide dropdown; DataGridColumnHeaderContent (vendored data-grid-column-header.tsx) is the grid header's trigger with resize handle, scrollbar guard and variant icon. Vendored, different tables."
+}

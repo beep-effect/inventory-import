@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a04c669993d913659c0e8d4874a9cbfca8ee1394b82b7abdc81ff138fefbf3c",
+  "review_key": "similar-code:review:v1:b96c1e6d3028829decdf2f631afb968efcfd8d8a0e491cacf7abb61360bf404e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionIdentityFix onNoneOf gives the onNone handler when the handlers object has exactly two plain properties. loopLawsCode onSomeOf gives the onSome value of any object expression. Different handlers and different conditions."
+}

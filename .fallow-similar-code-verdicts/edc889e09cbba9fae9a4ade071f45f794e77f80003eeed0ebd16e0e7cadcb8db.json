@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:edc889e09cbba9fae9a4ade071f45f794e77f80003eeed0ebd16e0e7cadcb8db",
+  "review_key": "similar-code:review:v1:14b89b0a2ce52ce252c3db11da8b5e895fdf51fddf4c49361c5b015871fc0fe3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "flatTree rebuilds the old flat migrations layout (rewrites wrangler.jsonc to drop migrations_pattern, renames folders with flatName, optionally only the first N); nowTree lays out today's rehoused folders with folderName and includes the seed files."
+}

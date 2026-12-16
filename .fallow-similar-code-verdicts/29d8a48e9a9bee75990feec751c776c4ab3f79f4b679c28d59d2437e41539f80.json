@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29d8a48e9a9bee75990feec751c776c4ab3f79f4b679c28d59d2437e41539f80",
+  "review_key": "similar-code:review:v1:626a53252f4ba4ff3ea3b08cb91e510e6cf128650feed69e6bac643209db50ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GraphCollection is Microsoft Graph's OData envelope (value, @odata.nextLink, deltaLink, count, context); Page is the table schema's own page (data, nextPageToken, totalCount). Two different wire shapes."
+}

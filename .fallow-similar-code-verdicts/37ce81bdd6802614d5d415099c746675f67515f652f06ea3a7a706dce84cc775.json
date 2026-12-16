@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37ce81bdd6802614d5d415099c746675f67515f652f06ea3a7a706dce84cc775",
+  "review_key": "similar-code:review:v1:0f5fe57f1ad156bebf818feba9bd3a7cb5f9dd4458d1529ebbbb41c304c4bf7f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints schemaAliases reads the typed oxc Program and keeps only value imports of the Schema module, while tryCode namespaceImports lists namespace aliases of every import, type-only ones included."
+}

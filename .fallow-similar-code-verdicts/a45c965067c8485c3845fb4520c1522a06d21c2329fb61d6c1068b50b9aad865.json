@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a45c965067c8485c3845fb4520c1522a06d21c2329fb61d6c1068b50b9aad865",
+  "review_key": "similar-code:review:v1:72f0370904fcbf9087d345370cc6ceab938f1acb2f233cda76577ffae7aa794c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "problemSaid words HTTP API problems; worded words every kind of failure and calls problemSaid. Caller and callee."
+}

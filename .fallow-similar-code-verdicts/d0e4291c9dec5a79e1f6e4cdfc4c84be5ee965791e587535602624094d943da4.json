@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0e4291c9dec5a79e1f6e4cdfc4c84be5ee965791e587535602624094d943da4",
+  "review_key": "similar-code:review:v1:04d18a19893b4c49a35037538104bc125cd053e63709f20aa4d0cd458f50e4af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fieldEdges chooses which fields and document kinds to resolve; edgesOf builds edges for the values of one field."
+}

@@ -1,13 +1,14 @@
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -17,9 +18,11 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
@@ -54,37 +57,40 @@ const item = ItemFields.make({
 
 const catalog = [
   item,
-  ItemFields.make({
-    ...item,
-    sku: "ABC-0002",
-    name: "Steel Bracket",
-    description: O.some("Fits 50 offcuts"),
-    unitCost: BigDecimal.fromStringUnsafe("5"),
-    quantityOnHand: 4
-  }),
-  ItemFields.make({
-    ...item,
-    sku: "ABC-0003",
-    name: "anchor",
-    description: O.none(),
-    category: "Supplies",
-    unitCost: BigDecimal.fromStringUnsafe("10"),
-    quantityOnHand: 9,
-    reorderPoint: O.none(),
-    stocking: inactive
-  }),
-  ItemFields.make({
-    ...item,
-    sku: "ABC-0004",
-    name: "Steel Frame",
-    description: O.some("Oversize"),
-    category: "Supplies",
-    uom: "BX",
-    unitCost: BigDecimal.fromStringUnsafe("12"),
-    quantityOnHand: 17,
-    reorderPoint: O.some(8),
-    lotTracked: true
-  })
+  ItemFields.make(
+    Struct.assign(item, {
+      sku: "ABC-0002",
+      name: "Steel Bracket",
+      description: O.some("Fits 50 offcuts"),
+      unitCost: BigDecimal.fromStringUnsafe("5"),
+      quantityOnHand: 4
+    })
+  ),
+  ItemFields.make(
+    Struct.assign(item, {
+      sku: "ABC-0003",
+      name: "anchor",
+      description: O.none(),
+      category: "Supplies",
+      unitCost: BigDecimal.fromStringUnsafe("10"),
+      quantityOnHand: 9,
+      reorderPoint: O.none(),
+      stocking: inactive
+    } as const)
+  ),
+  ItemFields.make(
+    Struct.assign(item, {
+      sku: "ABC-0004",
+      name: "Steel Frame",
+      description: O.some("Oversize"),
+      category: "Supplies",
+      uom: "BX",
+      unitCost: BigDecimal.fromStringUnsafe("12"),
+      quantityOnHand: 17,
+      reorderPoint: O.some(8),
+      lotTracked: true
+    } as const)
+  )
 ]
 
 const fixture = Layer.effectDiscard(
@@ -112,15 +118,42 @@ type ItemsNeeds = ImportStore | ItemStore | CurrentActor
 
 const skus = (page: ItemPage) => A.map(page.data, (item) => item.sku)
 
-layer(fixture)("the D1 Items endpoints", (it) => {
+/** One page of the editor's organization's items, as D1's store answers the Items page's query for it. */
+const pageOf = Effect.fn("test.pageOf")(function* (
+  params: ItemQueryParams
+): Effect.fn.Return<ItemPage, StorageUnavailable, ItemStore> {
+  const store = yield* ItemStore
+  return yield* store.page(
+    ItemQuery.make({
+      page: params.page,
+      perPage: params.perPage,
+      sorting: params.sort,
+      filters: params.filters,
+      joinOperator: params.joinOperator,
+      search: params.search
+    }),
+    editor.organizationId
+  )
+})
+
+/** Every item of the editor's organization, as the import store holds them, each with its id and revision. */
+const storedItems = Effect.fn("test.storedItems")(function* (): Effect.fn.Return<
+  ReadonlyArray<StoredItem>,
+  StorageUnavailable,
+  ImportStore
+> {
+  const imports = yield* ImportStore
+  return yield* imports.items(editor.organizationId)
+})
+
+layer(fixture)("the D1 Items store and edit endpoint", (it) => {
   it.effect(
     "orders by search relevance until an explicit SKU sort is selected",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
       const search = "bracket"
-      const relevance = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
+      const relevance = yield* pageOf(ItemQueryParams.make({ ...query, search }))
       const sort = [ItemSort.make({ id: "sku", desc: false })]
-      const bySku = yield* items.page({ query: ItemQueryParams.make({ ...query, search, sort }) })
+      const bySku = yield* pageOf(ItemQueryParams.make({ ...query, search, sort }))
       expect(skus(relevance)).toEqual(["ABC-0002", "ABC-0001"])
       expect(skus(bySku)).toEqual(["ABC-0001", "ABC-0002"])
     })
@@ -129,8 +162,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect.each([47, 48, 199, maxSearch])(
     "answers a search of one word of %s letters the items do not hold with no items, never a failure",
     Effect.fnUntraced(function* (n): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
-      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, search: Str.repeat(n)("q") }) })
+      const page = yield* pageOf(ItemQueryParams.make({ ...query, search: Str.repeat(n)("q") }))
       expect([skus(page), page.total]).toEqual([[], 0])
     })
   )
@@ -138,9 +170,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "answers a search of the longest length, a word the items hold beside a long one they do not, with no items",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
       const search = `bracket ${Str.repeat(maxSearch - 8)("q")}`
-      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
+      const page = yield* pageOf(ItemQueryParams.make({ ...query, search }))
       expect([search.length, page.total]).toEqual([maxSearch, 0])
     })
   )
@@ -148,8 +179,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect.each(["bracket st", "st bracket"])(
     "requires both the indexed and short word in %s",
     Effect.fnUntraced(function* (search): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
-      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
+      const page = yield* pageOf(ItemQueryParams.make({ ...query, search }))
       expect([skus(page), page.total]).toEqual([["ABC-0002"], 1])
     })
   )
@@ -157,9 +187,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "requires a search hit and at least one filter in an OR group",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
-      const page = yield* items.page({
-        query: ItemQueryParams.make({
+      const page = yield* pageOf(
+        ItemQueryParams.make({
           ...query,
           perPage: 1,
           joinOperator: "or",
@@ -169,7 +198,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
             ItemFilter.make({ id: "uom", variant: "select", operator: "eq", value: "BX" })
           ]
         })
-      })
+      )
       expect([skus(page), page.total, page.pageCount]).toEqual([["ABC-0001"], 1, 1])
     })
   )
@@ -177,7 +206,6 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "uses inclusive ranges, leaves blank ends open and discards a malformed range",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
       const cases = [
         { value: ["5", "10"], expected: ["ABC-0002", "ABC-0003"] },
         { value: ["", "5"], expected: ["ABC-0001", "ABC-0002"] },
@@ -188,14 +216,12 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       yield* Effect.forEach(
         cases,
         ({ value, expected }) =>
-          items
-            .page({
-              query: ItemQueryParams.make({
-                ...query,
-                filters: [ItemFilter.make({ id: "unitCost", variant: "number", operator: "isBetween", value })]
-              })
+          pageOf(
+            ItemQueryParams.make({
+              ...query,
+              filters: [ItemFilter.make({ id: "unitCost", variant: "number", operator: "isBetween", value })]
             })
-            .pipe(Effect.map((page) => expect([skus(page), page.total]).toEqual([expected, expected.length]))),
+          ).pipe(Effect.map((page) => expect([skus(page), page.total]).toEqual([expected, expected.length]))),
         {
           concurrency: 1,
           discard: true
@@ -207,20 +233,19 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "matches a literal percent and includes missing descriptions in the negative filter",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
       const filter = { id: "description", variant: "text", value: "50%" } as const
-      const contains = yield* items.page({
-        query: ItemQueryParams.make({
+      const contains = yield* pageOf(
+        ItemQueryParams.make({
           ...query,
           filters: [ItemFilter.make({ ...filter, operator: "iLike" })]
         })
-      })
-      const excludes = yield* items.page({
-        query: ItemQueryParams.make({
+      )
+      const excludes = yield* pageOf(
+        ItemQueryParams.make({
           ...query,
           filters: [ItemFilter.make({ ...filter, operator: "notILike" })]
         })
-      })
+      )
       expect(skus(contains)).toEqual(["ABC-0001"])
       expect(skus(excludes)).toEqual(["ABC-0002", "ABC-0003", "ABC-0004"])
     })
@@ -229,20 +254,19 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "compares a filter text of 200 characters, longer than any LIKE pattern the database takes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
       const filter = { id: "description", variant: "text", value: Str.repeat(200)("q") } as const
-      const contains = yield* items.page({
-        query: ItemQueryParams.make({ ...query, filters: [ItemFilter.make({ ...filter, operator: "iLike" })] })
-      })
-      const excludes = yield* items.page({
-        query: ItemQueryParams.make({ ...query, filters: [ItemFilter.make({ ...filter, operator: "notILike" })] })
-      })
-      const upper = yield* items.page({
-        query: ItemQueryParams.make({
+      const contains = yield* pageOf(
+        ItemQueryParams.make({ ...query, filters: [ItemFilter.make({ ...filter, operator: "iLike" })] })
+      )
+      const excludes = yield* pageOf(
+        ItemQueryParams.make({ ...query, filters: [ItemFilter.make({ ...filter, operator: "notILike" })] })
+      )
+      const upper = yield* pageOf(
+        ItemQueryParams.make({
           ...query,
           filters: [ItemFilter.make({ id: "description", variant: "text", operator: "iLike", value: "BRACKET KITS" })]
         })
-      })
+      )
       expect([skus(contains), excludes.total, skus(upper)]).toEqual([[], 4, ["ABC-0001"]])
     })
   )
@@ -250,7 +274,6 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "keeps incomplete operands distinct from valid empty checks, flags and typed numbers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
       const all = ["ABC-0001", "ABC-0002", "ABC-0003", "ABC-0004"]
       const cases: ReadonlyArray<{ readonly filter: ItemFilter.Encoded; readonly expected: ReadonlyArray<string> }> = [
         {
@@ -322,16 +345,14 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       yield* Effect.forEach(
         cases,
         ({ filter, expected }) =>
-          items
-            .page({ query: ItemQueryParams.make({ ...query, filters: [ItemFilter.make(filter)] }) })
-            .pipe(
-              Effect.map((page) =>
-                expect([skus(page), page.total], `${filter.id} / ${filter.operator} / ${filter.value}`).toEqual([
-                  expected,
-                  expected.length
-                ])
-              )
-            ),
+          pageOf(ItemQueryParams.make({ ...query, filters: [ItemFilter.make(filter)] })).pipe(
+            Effect.map((page) =>
+              expect([skus(page), page.total], `${filter.id} / ${filter.operator} / ${filter.value}`).toEqual([
+                expected,
+                expected.length
+              ])
+            )
+          ),
         { concurrency: 1, discard: true }
       )
     })
@@ -340,9 +361,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "sorts names without regard to case",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
       const sort = [ItemSort.make({ id: "name", desc: false })]
-      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, sort }) })
+      const page = yield* pageOf(ItemQueryParams.make({ ...query, sort }))
       expect(skus(page)).toEqual(["ABC-0003", "ABC-0001", "ABC-0002", "ABC-0004"])
     })
   )
@@ -350,13 +370,12 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "sorts cost numerically and puts missing values last with stable ties across pages",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
-      const cost = yield* items.page({
-        query: ItemQueryParams.make({
+      const cost = yield* pageOf(
+        ItemQueryParams.make({
           ...query,
           sort: [ItemSort.make({ id: "unitCost", desc: true })]
         })
-      })
+      )
       expect(skus(cost)).toEqual(["ABC-0004", "ABC-0003", "ABC-0002", "ABC-0001"])
       const orders = [
         { desc: false, expected: ["ABC-0001", "ABC-0002", "ABC-0004", "ABC-0003"] },
@@ -370,13 +389,13 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         }: {
           readonly desc: boolean
           readonly expected: ReadonlyArray<string>
-        }): Effect.fn.Return<void, StorageUnavailable, CurrentActor> {
+        }): Effect.fn.Return<void, StorageUnavailable, ItemStore> {
           const sort = [ItemSort.make({ id: "reorderPoint", desc })]
-          const all = yield* items.page({ query: ItemQueryParams.make({ ...query, sort }) })
+          const all = yield* pageOf(ItemQueryParams.make({ ...query, sort }))
           expect(skus(all)).toEqual(expected)
           const pages = yield* Effect.forEach(
             [1, 2, 3, 4],
-            (page) => items.page({ query: ItemQueryParams.make({ ...query, sort, page, perPage: 1 }) }),
+            (page) => pageOf(ItemQueryParams.make({ ...query, sort, page, perPage: 1 })),
             { concurrency: 1 }
           )
           expect(A.flatMap(pages, skus)).toEqual(expected)
@@ -389,8 +408,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "counts each facet bucket and reads numeric ranges and empty ranges",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const items = yield* itemsEndpoints
-      const stored = yield* items.facets()
+      const store = yield* ItemStore
+      const stored = yield* store.facets(editor.organizationId)
       expect(stored).toEqual({
         total: 4,
         category: [
@@ -412,7 +431,6 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         unitCost: { min: O.some(2), max: O.some(12) },
         quantityOnHand: { min: O.some(0), max: O.some(17) }
       })
-      const store = yield* ItemStore
       const empty = yield* store.facets(OrganizationId.make("org_northline"))
       expect(empty).toEqual({
         total: 0,
@@ -435,24 +453,24 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     > {
       const items = yield* itemsEndpoints
       const sql = yield* SqlClient.SqlClient
-      const listed = yield* items.list()
+      const listed = yield* storedItems()
       const target = A.findFirst(listed, (item) => item.sku === "ABC-0002")
       assertTrue(O.isSome(target), "the edit target must exist")
       const original = target.value
       const params = { id: original.id }
-      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked" })
+      const payload = ItemEdit.make(Struct.assign(original, { name: "Steel Bracket, checked" }))
       const edited = yield* items.edit({ params, payload })
       const retry = yield* items.edit({ params, payload })
       const stale = yield* items
-        .edit({ params, payload: ItemEdit.make({ ...payload, name: "Stale edit" }) })
+        .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Stale edit" })) })
         .pipe(Effect.result)
       expect(edited.revision).toBe(original.revision + 1)
       expect(edited.name).toBe(payload.name)
       expect(retry).toEqual(edited)
       assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
-      assertTrue(S.is(ItemChanged)(stale.failure), "the conflicting revision must return ItemChanged")
+      assertTrue(ItemChanged.is(stale.failure), "the conflicting revision must return ItemChanged")
       expect(stale.failure.item).toEqual(edited)
-      const final = yield* items.list()
+      const final = yield* storedItems()
       const stored = A.findFirst(final, (item) => item.id === original.id)
       expect(stored).toEqual(O.some(edited))
       const activity =
@@ -473,7 +491,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const sql = yield* SqlClient.SqlClient
       const draft = yield* startDraft
       const id = ItemId.make("00000000-0000-4000-8000-000000000005")
-      const fields = ItemFields.make({ ...item, sku: "ABC-0005" })
+      const fields = ItemFields.make(Struct.assign(item, { sku: "ABC-0005" }))
       const batch = yield* confirm({
         draft,
         itemIds: [id],
@@ -488,13 +506,14 @@ layer(fixture)("the D1 Items endpoints", (it) => {
           })
         ]
       })
-      const listed = yield* items.list()
+      const listed = yield* storedItems()
       const target = A.findFirst(listed, (item) => item.id === id)
       assertTrue(O.isSome(target), "the edit target must exist before take-back")
-      const payload = ItemEdit.make({ ...target.value, name: "Edit from an open tab" })
+      const payload = ItemEdit.make(Struct.assign(target.value, { name: "Edit from an open tab" }))
       const line = yield* audit("Took back an import")
       const taken = yield* imports.takeBack(
         TakeBackWrite.make({
+          line: "WithTheWrite",
           draft,
           fileName: head.fileName,
           takeBack: line.id,
@@ -505,13 +524,48 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(taken).toEqual(TookBack.cases.TookBack.make({}))
       const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
       assertTrue(Result.isFailure(refused), "editing a removed item must fail")
-      assertTrue(S.is(ItemNotFound)(refused.failure), "the removed item must return ItemNotFound")
-      const after = yield* items.list()
+      assertTrue(ItemNotFound.is(refused.failure), "the removed item must return ItemNotFound")
+      const after = yield* storedItems()
       assertNone(A.findFirst(after, (item) => item.id === id))
       const edits =
         yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
         AND action = 'ItemEdited' AND json_extract(fact, '$.sku') = 'ABC-0005'`
       expect(edits).toEqual([])
+    })
+  )
+  it.effect(
+    "stores an aisle label an edit gives, reads it back, clears it to NULL, and leaves other items without one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds | SqlClient.SqlClient
+    > {
+      const items = yield* itemsEndpoints
+      const sql = yield* SqlClient.SqlClient
+      const listed = yield* storedItems()
+      const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0004"))
+      // An item the import created has no aisle label.
+      assertNone(target.aisleLabel)
+      const labelled = yield* items.edit({
+        params: { id: target.id },
+        payload: ItemEdit.make(Struct.assign(target, { aisleLabel: O.some("Aisle 12, bay 4") }))
+      })
+      assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
+      // Read again from D1, as a reload does.
+      const relisted = yield* storedItems()
+      const reread = yield* Effect.fromOption(A.findFirst(relisted, (item) => item.id === target.id))
+      assertSome(reread.aisleLabel, "Aisle 12, bay 4")
+      const cleared = yield* items.edit({
+        params: { id: target.id },
+        payload: ItemEdit.make(Struct.assign(labelled, { aisleLabel: O.none() }))
+      })
+      assertNone(cleared.aisleLabel)
+      const stored =
+        yield* sql`SELECT sku, aisleLabel FROM item WHERE organizationId = ${editor.organizationId} AND sku IN ('ABC-0003', 'ABC-0004') ORDER BY sku`
+      expect(stored).toEqual([
+        { sku: "ABC-0003", aisleLabel: null },
+        { sku: "ABC-0004", aisleLabel: null }
+      ])
     })
   )
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2ef8ec1db60cd11d986aaca1f35c67fddbe13a740d977426c61a68520fa9bd3",
+  "review_key": "similar-code:review:v1:38f400851c0a0cda7fc132fa28c62dc609441f54c325e28a15c671727c75ded9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both methods already call latestBy. With versions 1.0.0 and 1.1.0, latestByMajor returns only 1.1.0 and latestByMinor returns both."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9047044b02466da8f7626099b1897b9f7e41592139f17cbd515b6274c893f8e0",
+  "review_key": "similar-code:review:v1:b9f2a5685dada57285c74266c1d39383d5842670f0b99becef934c1f9e712758",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableFilterItem (data-table) draws one TanStack ExtendedColumnFilter row; the scratchpad's DataTableFilterItem draws one row of its query draft, with the draft's texts and its own operators. The scratchpad experiment stays apart from the kit until it graduates."
+}

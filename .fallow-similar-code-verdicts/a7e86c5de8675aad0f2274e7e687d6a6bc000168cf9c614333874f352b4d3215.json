@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7e86c5de8675aad0f2274e7e687d6a6bc000168cf9c614333874f352b4d3215",
+  "review_key": "similar-code:review:v1:d49f1f1dc3213fbb8d785f2113e2e4b2cf5d05c3eae22e7d4e5c949eb9d5eff4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "markup renders HTML and expected types; said (catalog value types test) renders text and refusal text. Different renderings."
+}

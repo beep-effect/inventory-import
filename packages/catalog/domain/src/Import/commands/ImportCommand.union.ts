@@ -13,13 +13,14 @@ import type { Columns } from "../values/Columns.value.ts"
 import type { Digest } from "../values/Digest.value.ts"
 import * as AuthorizeConfirmPlanExpiry from "./AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./ConfirmImport.command.ts"
+import * as EndSuggestionPass from "./EndSuggestionPass.command.ts"
+import * as ExpireSuggestionPass from "./ExpireSuggestionPass.command.ts"
 import * as MarkItemsTakenBack from "./MarkItemsTakenBack.command.ts"
 import * as MarkItemsWritten from "./MarkItemsWritten.command.ts"
 import * as MatchColumn from "./MatchColumn.command.ts"
 import * as RecordSuggestion from "./RecordSuggestion.command.ts"
 import * as RemoveImport from "./RemoveImport.command.ts"
 import * as ReopenImport from "./ReopenImport.command.ts"
-import * as StageImport from "./StageImport.command.ts"
 import * as TakeBackImport from "./TakeBackImport.command.ts"
 
 /**
@@ -49,9 +50,10 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  * @category models
  */
 export const ImportCommand = S.Union([
-  StageImport.Command,
   MatchColumn.Command,
   RecordSuggestion.Command,
+  EndSuggestionPass.Command,
+  ExpireSuggestionPass.Command,
   ConfirmImport.Command,
   MarkItemsWritten.Command,
   AuthorizeConfirmPlanExpiry.Command,
@@ -69,13 +71,6 @@ export declare namespace ImportCommand {
    */
   export type Encoded =
     | {
-        readonly _tag: "StageImport"
-        readonly importId: ImportKey.Encoded
-        readonly fileName: string
-        readonly rows: number
-        readonly columns: Columns.Encoded
-      }
-    | {
         readonly _tag: "MatchColumn"
         readonly importId: ImportKey.Encoded
         readonly columns: Columns.Encoded
@@ -83,6 +78,8 @@ export declare namespace ImportCommand {
         readonly opening: number
       }
     | { readonly _tag: "RecordSuggestion"; readonly importId: ImportKey.Encoded }
+    | EndSuggestionPass.Command.Encoded
+    | ExpireSuggestionPass.Command.Encoded
     | {
         readonly _tag: "ConfirmImport"
         readonly importId: ImportKey.Encoded

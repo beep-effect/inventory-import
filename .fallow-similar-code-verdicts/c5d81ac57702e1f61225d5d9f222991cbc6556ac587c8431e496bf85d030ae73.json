@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5d81ac57702e1f61225d5d9f222991cbc6556ac587c8431e496bf85d030ae73",
+  "review_key": "similar-code:review:v1:1986cde7a65ffb0804cd3915373e8b50b80e8ace52cbaf22171109fce5cb6929",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode staticFunction accepts only static members (method kind or an untyped property) for the static-dual law; memberFunction accepts any non-accessor member and also TSEmptyBodyFunctionExpression overload signatures."
+}

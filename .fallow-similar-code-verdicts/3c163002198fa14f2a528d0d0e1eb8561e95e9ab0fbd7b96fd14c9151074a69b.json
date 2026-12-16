@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3c163002198fa14f2a528d0d0e1eb8561e95e9ab0fbd7b96fd14c9151074a69b",
+  "review_key": "similar-code:review:v1:dee948dae8dcf5fd638876ecd86071f01b635b9e179dfb9af6f28f745fe3a38e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ConfirmChanged itemsChangedFailure finds which compared stored items changed and words a ChangedItem/Compared/Replacement failure; ConfirmDigest confirmPicture builds the per-row picture the digest covers. Same compared-rows selection, different outputs."
+}

@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -35,6 +36,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   RevisionAhead,
@@ -100,8 +102,11 @@ const countsOf = Effect.fn("test.countsOf")(function* (
   const models = yield* Models
   const member = yield* models.catalogMember
   return yield* member
-    .ImportResultCounts({ importId: input.importId }, { headers: { [actingAsHeader]: input.memberId }, atLeast: [] })
-    .pipe(Effect.catchIf((error) => !S.is(ImportNotFound)(error), Effect.die))
+    .ImportResultCounts(
+      { importId: input.importId },
+      { headers: R.singleton(actingAsHeader, input.memberId), atLeast: [] }
+    )
+    .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
 /** Wait until `ImportBatches` has written the confirm's counts, and answer them. */
@@ -129,9 +134,9 @@ const rowsOf = Effect.fn("test.rowsOf")(function* (
   return yield* member
     .ImportOutcomes(
       { importId: input.importId },
-      { headers: { [actingAsHeader]: input.memberId }, atLeast: [], take: 500 }
+      { headers: R.singleton(actingAsHeader, input.memberId), atLeast: [], take: 500 }
     )
-    .pipe(Effect.catchIf((error) => !S.is(ImportNotFound)(error), Effect.die))
+    .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
 layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
@@ -152,6 +157,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | BadRequestProblem
       | RequestRejected

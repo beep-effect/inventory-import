@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a220f3aeff6ab316e29952c957c968b118e98b96695ea8e218e805af9b91321f",
+  "review_key": "similar-code:review:v1:5fa4e89984fff38f44fbb30508fdf973dd7d9d0fababd5de1b7291fc77608fc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode memberOf collects the whole path of a nested member chain with its root node under a step budget, while identitySyntax memberNames reads one level: an identifier object and its property."
+}

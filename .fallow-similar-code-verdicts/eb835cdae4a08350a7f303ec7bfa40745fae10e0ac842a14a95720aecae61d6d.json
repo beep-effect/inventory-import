@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb835cdae4a08350a7f303ec7bfa40745fae10e0ac842a14a95720aecae61d6d",
+  "review_key": "similar-code:review:v1:bb407ad77daacdcdc3fca59238520a892fd5d48cc2d5b94b55d5237972867e56",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalDefect declares an optional defect key with its stack and an always-equal equivalence; mailboxUserId declares an optional Graph path segment key. The same optional-key-with-default shape over different field schemas."
+}

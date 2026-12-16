@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:761cf5c2324e4bc1446ac30cb43f9a6198f3bedf8b3d078bfc4e526c5dbcc677",
+  "review_key": "similar-code:review:v1:f2f29b158baad529bb5ce1e699870b3f871fc730067b7ccdb5bb2310374d9f1c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuSub (context-menu.tsx) renders `context-menu-sub` as <ContextMenuPrimitive.Sub>; MenubarSub (menubar.tsx) renders `menubar-sub` as <MenubarPrimitive.Sub>. The same Sub wrapper over two different primitives (ContextMenuPrimitive.Sub, MenubarPrimitive.Sub), kept as shadcn ships them."
+}

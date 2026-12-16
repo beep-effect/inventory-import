@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8841dad17d17fa4159771b1b8e93b989b8203e02bd9b0ba60d5e4da478d25ef",
+  "review_key": "similar-code:review:v1:37dfa55610dcc972a3f4a9350b23cd9318787a958ea9fb422c7eb697fd6b5d4c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isHyphenRange checks for the exact ` - ` separator at the cursor, while isOrSeparator skips any run of spaces and then checks for `||`; they recognise different range separators."
+}

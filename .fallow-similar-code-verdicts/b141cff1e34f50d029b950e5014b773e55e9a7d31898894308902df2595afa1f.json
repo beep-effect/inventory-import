@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b141cff1e34f50d029b950e5014b773e55e9a7d31898894308902df2595afa1f",
+  "review_key": "similar-code:review:v1:8d4a9bccf94ea93e32f4e7543617dd144c9e40f716c4bf17b4019e797e0365d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "helpersNotDual and htmlViewHelperOffsets are distinct passes: helpers that are not dual versus HTML view helpers."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f632411ccd60eb4fe719e0f09d67904d3e3b5e5e1cfead17c3299d2f2d6e8fb1",
+  "review_key": "similar-code:review:v1:88d35ebc4874ecd7fb45b0e3f4cef2c4ae3cc2e45a0c4d542eeca0d86fb2f718",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

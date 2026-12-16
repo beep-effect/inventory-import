@@ -3,17 +3,15 @@
  * is added in one place (a folder with a `package.json` under a `workspaces` pattern); every list and path that
  * depends on where it is and what it holds follows from that:
  *
+ * **Details**
+ *
  * - `sources`: `.syncpackrc.json` reads the root's `package.json` and one pattern for each `workspaces` pattern, so
  *   `deps:lint`, `deps:outdated` and `deps:update` see every package;
  * - `catalog`: the version group of `.syncpackrc.json` that holds dependencies to `catalog:` lists every name of the
  *   root's `catalog`, so `deps:lint` refuses one written as a version in a package.json;
- * - `pins`: an entry of the root's `catalog` that the first `semverGroups` entry naming it pins exact (`"range": ""`)
- *   is written as an exact version, never a range, and each pair of `heldTogether` (drizzle-orm and drizzle-kit;
- *   better-auth and its Drizzle adapter) is written at one exact version whatever `.syncpackrc.json` says, its
- *   follower never in the catalog without its lead, and neither declared by a package while the catalog does not name
- *   it, which `deps:lint` alone never ran in a check
- *   (explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md). Each is a problem
- *   for a person: no command knows which version was meant;
+ * - `pins`: an exact-version rule in the shared dependency configuration requires an exact catalog version.
+ *   Coupled packages must have matching versions. A follower requires its lead in the catalog, and a workspace
+ *   declaring either dependency must use a catalog entry. The command reports mismatches for a person to resolve.
  * - `coverage`: every folder with a `package.json` under `apps` and `packages` fits a `workspaces` pattern, and every
  *   pattern names at least one;
  * - `paths`: a `$schema`, an `extends` and a path in a script name a file that exists; one that does not, and would
@@ -22,30 +20,32 @@
  *   project of a package that its own `tsconfig.json` leaves out; no reference names nothing; a project that has
  *   `references` lists the packages its `package.json` declares;
  * - `scripts`: a package has the scripts turbo runs for what it holds: `check` type-checks each of its projects and
- *   counts against its ceiling file, `encoded:write` writes its Encoded drift test before that check (goals/ci-cache,
- *   step 7), `examples:write` writes its doc-block examples as tests before that check, `test` exists beside a
+ *   counts against its ceiling file, `encoded:write` writes its Encoded drift test before that check, `examples:write` writes its doc-block examples as tests before that check, `test` exists beside a
  *   `vitest.config.ts`, `lint` unless it is vendored;
  * - `tasks`: every law has its script beside it: a root task of `turbo.json` (`//#name`) in the root's
- *   `package.json`, and a law of the tooling package's `turbo.json` in that package's (goals/root-scripts); `check`,
+ *   `package.json`, and a law of the tooling package's `turbo.json` in that package's; `check`,
  *   `check:full` and `check:ci` run each by reading the two (`check run --tier`), so no script names them;
  * - `vendored`: the formatter leaves every vendored package alone.
  *
  * The scratchpad (`scratchpad/`) is no workspace and is not read: its experiments import every package from the
  * root's install, and `bun run check` reads it only for the import boundary, keys and private paths.
-
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
@@ -72,23 +72,21 @@ import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import {
-  docPackageScripts,
-  isDocLedgerTask,
-  lawPackage,
-  lawPackageDir,
-  lawsOf,
-  rootTaskOf
-} from "../../Turbo.schema.ts"
+import { docPackageScripts, isDocLedgerTask, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
+import { installedTask } from "../Patches/PatchesCheck.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 /**
+ * A package.json's name, workspace patterns and scripts
+ *
+ * **Details**
+ *
  * The parts of a `package.json` the derived configuration follows from.
  *
- * @category schemas
+ * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
   $I.id("ConfigSyncPackageManifest")
@@ -107,8 +105,12 @@ export class PackageManifest extends S.Class<PackageManifest, { readonly brand: 
   },
   { description: "A package.json's name, workspace patterns and scripts" }
 ) {}
-/** `PackageManifest` on the wire. */
 export declare namespace PackageManifest {
+  /**
+   * `PackageManifest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name?: string
     readonly workspaces?: ReadonlyArray<string>
@@ -117,9 +119,13 @@ export declare namespace PackageManifest {
 }
 
 /**
+ * A tsconfig's file list and project references
+ *
+ * **Details**
+ *
  * The parts of a `tsconfig` file the references follow from.
  *
- * @category schemas
+ * @category models
  */
 export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique symbol }>($I.id("TsconfigFile"))(
   {
@@ -140,18 +146,65 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
   static readonly isSolution = (config: TsconfigFile): boolean =>
     O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
 }
-/** `TsconfigFile` on the wire. */
 export declare namespace TsconfigFile {
+  /**
+   * `TsconfigFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly references?: ReadonlyArray<{ readonly path: string }>
     readonly files?: ReadonlyArray<string>
   }
 }
 
+/** A tsconfig read whole: the keys that say which files its program holds, and every other key, which says how. */
+const TsconfigObject = S.Record(S.String, S.Unknown)
+type TsconfigObject = typeof TsconfigObject.Type
+
+const equivalentOptions = R.makeEquivalence<string, unknown>(Eq.asEquivalence<unknown>())
+
+/** The keys of a tsconfig that say which files its program holds; every other key says how they are checked. */
+const programKeys: ReadonlyArray<string> = ["include", "files", "exclude", "references"]
+
+const optionsOf = (config: TsconfigObject): TsconfigObject =>
+  R.filter(config, (_, key) => !A.contains(programKeys, key))
+
+const includedBy = (config: TsconfigObject): ReadonlyArray<string> => {
+  const include = config["include"]
+  return A.isArray(include) ? A.filter(include, P.isString) : A.empty<string>()
+}
+
+const listsNoFiles = (config: TsconfigObject): boolean =>
+  !R.has(config, "files") && !R.has(config, "exclude") && !R.has(config, "references")
+
 /**
+ * Whether a package's test project already type-checks its main project: the same options, every folder the main one
+ * includes is included by the test one, and neither names files, exclusions or references. The main project is then
+ * not type-checked on its own: one program holds the source and its tests, and `laws boundaries` holds what the
+ * source alone proved (the src-only type check).
+ */
+const coveredBy: {
+  (test: TsconfigObject): (main: TsconfigObject) => boolean
+  (main: TsconfigObject, test: TsconfigObject): boolean
+} = dual(
+  2,
+  (main: TsconfigObject, test: TsconfigObject): boolean =>
+    listsNoFiles(main) &&
+    listsNoFiles(test) &&
+    equivalentOptions(optionsOf(main), optionsOf(test)) &&
+    A.isReadonlyArrayNonEmpty(includedBy(main)) &&
+    A.every(includedBy(main), (folder) => A.contains(includedBy(test), folder))
+)
+
+/**
+ * The task names turbo.json defines
+ *
+ * **Details**
+ *
  * The parts of `turbo.json` the root scripts follow from.
  *
- * @category schemas
+ * @category models
  */
 export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbol }>($I.id("TurboFile"))(
   {
@@ -159,19 +212,27 @@ export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbo
   },
   { description: "The task names turbo.json defines" }
 ) {}
-/** `TurboFile` on the wire. */
 export declare namespace TurboFile {
+  /**
+   * `TurboFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tasks: { readonly [key: string]: unknown }
   }
 }
 
 /**
+ * An entry of syncpack's semverGroups: what it names and the range it holds
+ *
+ * **Details**
+ *
  * One entry of the `semverGroups` of `.syncpackrc.json`: the dependencies it names (a name, or a pattern with `*` and
  * `**`) and the range it holds them to, `""` for an exact version. syncpack gives a dependency the first entry that
  * names it.
  *
- * @category schemas
+ * @category models
  */
 export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique symbol }>($I.id("SemverGroup"))(
   {
@@ -191,8 +252,12 @@ export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique s
   },
   { description: "An entry of syncpack's semverGroups: what it names and the range it holds" }
 ) {}
-/** `SemverGroup` on the wire. */
 export declare namespace SemverGroup {
+  /**
+   * `SemverGroup` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dependencies?: ReadonlyArray<string>
     readonly range?: string
@@ -201,9 +266,13 @@ export declare namespace SemverGroup {
 }
 
 /**
+ * The semverGroups of .syncpackrc.json
+ *
+ * **Details**
+ *
  * The part of `.syncpackrc.json` the pins follow from: its `semverGroups`, in order.
  *
- * @category schemas
+ * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("SyncpackFile"))(
   {
@@ -215,18 +284,26 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   },
   { description: "The semverGroups of .syncpackrc.json" }
 ) {}
-/** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
+  /**
+   * `SyncpackFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly semverGroups?: ReadonlyArray<SemverGroup.Encoded>
   }
 }
 
 /**
+ * Two catalog dependencies written at one version, and why
+ *
+ * **Details**
+ *
  * Two dependencies of the root's catalog that are written at one version: `follows` at the version of `lead`, for the
  * reason `why` gives.
  *
- * @category schemas
+ * @category models
  */
 export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique symbol }>($I.id("HeldTogether"))(
   {
@@ -236,8 +313,12 @@ export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique
   },
   { description: "Two catalog dependencies written at one version, and why" }
 ) {}
-/** `HeldTogether` on the wire. */
 export declare namespace HeldTogether {
+  /**
+   * `HeldTogether` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lead: string
     readonly follows: string
@@ -246,9 +327,11 @@ export declare namespace HeldTogether {
 }
 
 /**
- * The pairs of the root's catalog held at one version (explorations/ideal-architecture/decisions/
- * 2026-12-03-config-sync-holds-the-exact-pins.md; `docs/standards/tables.md`, TB-1). A pair is asked when the catalog
- * names both.
+ * Lists coupled dependencies and the reason each follower must match its lead’s exact catalog version.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-config-sync-holds-the-exact-pins
  *
  * @category constants
  */
@@ -273,11 +356,19 @@ export const heldTogether: ReadonlyArray<HeldTogether> = [
 /** A version written exactly: `1.0.0-rc.6`, `4.2.0`, with no operator, wildcard or second bound. */
 const ExactVersion = S.String.check(
   S.isPattern(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, { expected: "an exact version" })
-).pipe($I.annotate("ExactVersion", { description: "A version written exactly, with no range" }))
+).pipe(
+  $I.annotate("ExactVersion", { description: "A version written exactly, with no range" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** A specifier that names no registry version: `catalog:`, `workspace:*`, `file:…`, an address. */
 const ProtocolSpecifier = S.String.check(S.isPattern(/^[a-z][a-z+.-]*:/, { expected: "a protocol specifier" })).pipe(
-  $I.annotate("ProtocolSpecifier", { description: "A specifier with a protocol, which is no registry range" })
+  $I.annotate("ProtocolSpecifier", { description: "A specifier with a protocol, which is no registry range" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 type SyncSpan = { readonly start: number; readonly end: number }
@@ -330,11 +421,13 @@ const listed = (values: ReadonlyArray<string>) => (A.isReadonlyArrayEmpty(values
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
 const projectName = /^tsconfig\.[\w-]+\.json$/
 const base = "tsconfig.base.json"
+/** The project that holds a package's tests beside its source. */
+const testProject = "tsconfig.test.json"
 
 /**
  * Compares every derived list and path with what the workspaces say, and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
@@ -385,6 +478,49 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     })
   })
 
+  /** Writes the list alone, or expands the group when its single line no longer fits. */
+  const catalogGroupDrift = ({
+    config,
+    group,
+    list,
+    members,
+    span,
+    opens,
+    words,
+    items,
+    array
+  }: {
+    readonly config: SyncText
+    readonly group: { readonly start: number; readonly end: number }
+    readonly list: { readonly start: number; readonly end: number }
+    readonly members: ReadonlyArray<{ readonly start: number; readonly end: number }>
+    readonly span: FoundBlock
+    readonly opens: number
+    readonly words: { readonly what: string; readonly found: string; readonly expected: string }
+    readonly items: ReadonlyArray<string>
+    readonly array: string
+  }): Plan => {
+    const text = config.text
+    const onOneLine = !Str.includes("\n")(Str.slice(group.start, opens)(text))
+    if (!onOneLine || !Str.includes("\n")(array)) return blockDrift(config, span, { ...words, text: array })
+    // A group written on one line whose list no longer fits there: the formatter leaves such a group one key a line,
+    // so the whole group is written that way, not a list broken inside a line.
+    const key = '"dependencies": '
+    const inner = `${span.indent}  `
+    const body = A.map(members, (member) =>
+      member.start === list.start
+        ? `${key}${renderArray({ indent: inner, before: inner.length + key.length, after: 1 })(items)}`
+        : Str.slice(member.start, member.end)(text)
+    )
+    return blockDrift(config, group, {
+      ...words,
+      text: `{\n${A.join(
+        A.map(body, (member) => `${inner}${member}`),
+        ",\n"
+      )}\n${span.indent}}`
+    })
+  }
+
   // catalog: syncpack holds every dependency the root's catalog names to `catalog:`, so the group's list is the
   // catalog's names. A name missing from it could be written as a version in one package.json and nothing would say.
   const catalogPlan = Effect.fn("ConfigSync.catalog")(function* (): Effect.fn.Return<Plan, RepoError> {
@@ -433,23 +569,16 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     }
     const items = A.map(expected, quoted)
     const array = renderArray(span)(items)
-    const onOneLine = !Str.includes("\n")(Str.slice(group.value.start, opens)(text))
-    if (!onOneLine || !Str.includes("\n")(array)) return blockDrift(config.value, span, { ...words, text: array })
-    // A group written on one line whose list no longer fits there: the formatter leaves such a group one key a line,
-    // so the whole group is written that way, not a list broken inside a line.
-    const key = '"dependencies": '
-    const inner = `${span.indent}  `
-    const body = A.map(members, (member) =>
-      member.start === list.value.start
-        ? `${key}${renderArray({ indent: inner, before: inner.length + key.length, after: 1 })(items)}`
-        : Str.slice(member.start, member.end)(text)
-    )
-    return blockDrift(config.value, group.value, {
-      ...words,
-      text: `{\n${A.join(
-        A.map(body, (member) => `${inner}${member}`),
-        ",\n"
-      )}\n${span.indent}}`
+    return catalogGroupDrift({
+      config: config.value,
+      group: group.value,
+      list: list.value,
+      members,
+      span,
+      opens,
+      words,
+      items,
+      array
     })
   })
 
@@ -477,8 +606,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const pinned = A.filterMap(
       entries,
       Filter.fromPredicateOption(([name, value]) =>
-        O.orElse(
-          O.flatMap(exactGroupOf(name.value), (group) =>
+        exactGroupOf(name.value).pipe(
+          O.flatMap((group) =>
             O.map(
               A.findFirst(group.dependencies, (pattern) => fits(pattern)(name.value)),
               (pattern) => ({
@@ -488,7 +617,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
               })
             )
           ),
-          () =>
+          O.orElse(() =>
             A.contains(heldNames, name.value)
               ? O.some({
                   name,
@@ -496,16 +625,14 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
                   why: "config-sync holds it exact, as one of a pair written at one version (docs/standards/tables.md, TB-1)"
                 })
               : O.none()
+          )
         )
       )
     )
-    const ranged = A.filter(
-      pinned,
-      ({ value }) => !S.is(ExactVersion)(value.value) && !S.is(ProtocolSpecifier)(value.value)
-    )
+    const ranged = A.filter(pinned, ({ value }) => !ExactVersion.is(value.value) && !ProtocolSpecifier.is(value.value))
     const rangeProblems = A.map(ranged, ({ name, value, why }) => {
       const bare = Str.replace(/^[\^~=v]+/, "")(value.value)
-      const write = S.is(ExactVersion)(bare) ? `write "${bare}"` : "write the exact version it is held at"
+      const write = ExactVersion.is(bare) ? `write "${bare}"` : "write the exact version it is held at"
       return Problem.make({
         file: rootPackage.file,
         message: `line ${lineOf(value)}: the catalog's "${name.value}" is "${value.value}", a range, and ${why}: ${write}`
@@ -594,6 +721,22 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     )
   })
 
+  /** The remedy depends on whether the path could be rooted at another depth. */
+  const missingPathMessage = ({
+    at,
+    found,
+    what,
+    climbs
+  }: {
+    readonly at: SyncText
+    readonly found: Found
+    readonly what: string
+    readonly climbs: boolean
+  }): string =>
+    climbs
+      ? `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which does not exist here or from the repository's root (run \`bun install\` if it is an installed package's file)`
+      : `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which is not beside it: write the file's new name`
+
   // paths: a `$schema`, an `extends` and a path in a script name a file that exists.
   const repairedPath: {
     (found: Found, what: string): (at: SyncText) => Effect.Effect<Plan, RepoError>
@@ -609,8 +752,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       const dir = repo.dirname(at.absolute)
       if (yield* repo.exists(repo.resolve(dir, found.value))) return agreed
       const fromRoot = repo.join(repo.root, anchorless(found.value))
-      // Only a path that climbs (`../`) or names an installed file can have the wrong depth; `./x` names the folder
-      // the file is in, so when nothing is there, the file was moved or renamed, and the root's file of that name is
+      // Only a path that climbs to a parent folder or names an installed file can have the wrong depth; a path from
+      // the file's own folder names that folder, so when nothing is there, the file was moved or renamed, and the root's file of that name is
       // another file.
       const climbs = Str.startsWith("../")(found.value) || Str.startsWith("node_modules/")(found.value)
       if (!climbs || !(yield* repo.exists(fromRoot))) {
@@ -618,9 +761,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
           problems: [
             Problem.make({
               file: at.file,
-              message: climbs
-                ? `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which does not exist here or from the repository's root (run \`bun install\` if it is an installed package's file)`
-                : `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which is not beside it: write the file's new name`
+              message: missingPathMessage({ at, found, what, climbs })
             })
           ]
         })
@@ -705,6 +846,16 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const config = yield* decodeJsonc(TsconfigFile)(at.value.file, at.value.text)
     return O.some({ at: at.value, config })
   })
+  // Whether a package's test project holds its main project with the same options (`coveredBy`).
+  const mainCoveredIn = Effect.fn("ConfigSync.mainCoveredIn")(function* (
+    dir: string
+  ): Effect.fn.Return<boolean, RepoError> {
+    const main = yield* read(repo.join(dir, "tsconfig.json"))
+    const test = yield* read(repo.join(dir, testProject))
+    const mainConfig = yield* decodeJsonc(TsconfigObject)(main.file, main.text)
+    const testConfig = yield* decodeJsonc(TsconfigObject)(test.file, test.text)
+    return coveredBy(mainConfig, testConfig)
+  })
   const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -754,7 +905,10 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     ): Effect.fn.Return<Plan, RepoError> {
       const block = arrayOf("references")(at.text)
       if (O.isNone(block)) return nothing
-      const written = A.map(O.getOrElse(config.references, A.empty), (reference) => reference.path)
+      const written = config.references.pipe(
+        O.getOrElse(A.empty),
+        A.map((reference) => reference.path)
+      )
       const resolving = yield* Effect.filter(written, (path) => repo.exists(repo.resolve(dir, path)), {
         concurrency: 1
       })
@@ -812,36 +966,139 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     ? R.keys((yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)).tasks)
     : []
   const modelsEnabled = A.contains(taskNames, "docs:model")
+  /** Project files requiring their own compiler invocation. */
+  const independentlyChecked = ({
+    hasMain,
+    mainCovered,
+    others
+  }: {
+    readonly hasMain: boolean
+    readonly mainCovered: boolean
+    readonly others: ReadonlyArray<string>
+  }): ReadonlyArray<string> =>
+    A.map(A.appendAll(hasMain && !mainCovered ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
+
+  /** Type-check commands for the projects and ceiling held by one workspace. */
+  const projectScripts = Effect.fn("ConfigSync.projectScripts")(function* (
+    dir: string
+  ): Effect.fn.Return<{ readonly hasMain: boolean; readonly steps: ReadonlyArray<string> }, RepoError> {
+    const has = (name: string) => repo.exists(repo.join(dir, name))
+    const solution = yield* solutionOf(dir)
+    const hasMain = yield* has("tsconfig.json")
+    const others = yield* projectsOf(dir)
+    // The main project needs no program of its own when the test project holds it with the same options.
+    const mainCovered =
+      hasMain && O.isNone(solution) && A.contains(others, testProject) ? yield* mainCoveredIn(dir) : false
+    const typeChecks = O.isSome(solution) ? ["tsrs -b"] : independentlyChecked({ hasMain, mainCovered, others })
+    const hasCeiling = yield* has("strict-ceiling.json")
+    const steps = A.appendAll(typeChecks, hasCeiling ? ["beep-cli quality strict strict-ceiling.json"] : [])
+    return { hasMain, steps }
+  })
+
+  /** Generated type and example scripts are required only when there are check steps. */
+  const generatedScripts = (steps: ReadonlyArray<string>): ReadonlyArray<readonly [string, string]> =>
+    A.isReadonlyArrayEmpty(steps) ? [] : [encodedWriteTask, ["examples:write", examplesWriteScript]]
+
+  /** Whether documentation models are generated for the package. */
+  const modelScripts = (hasMain: boolean): ReadonlyArray<readonly [string, string]> =>
+    hasMain && modelsEnabled ? R.toEntries(docPackageScripts) : []
+
+  /** Scripts turbo expects for the projects and files a workspace holds. */
+  const packageScripts = Effect.fn("ConfigSync.packageScripts")(function* ({
+    dir,
+    hasMain,
+    steps
+  }: {
+    readonly dir: string
+    readonly hasMain: boolean
+    readonly steps: ReadonlyArray<string>
+  }): Effect.fn.Return<ReadonlyArray<readonly [string, string]>, RepoError> {
+    const has = (name: string) => repo.exists(repo.join(dir, name))
+    const hasLintConfig = yield* has(".oxlintrc.json")
+    const isVendored = yield* has("vendor.json")
+    const linted = hasLintConfig || !isVendored
+    const tested = yield* has("vitest.config.ts")
+    const lintFolders = yield* Effect.filter(["src", "test"], has, { concurrency: 1 })
+    return A.flatten([
+      A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
+      modelScripts(hasMain),
+      generatedScripts(steps),
+      linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
+      tested ? [["test", "vitest run"] as const] : []
+    ])
+  })
+
+  /** Corrects documentation scripts that already exist with a different command. */
+  const documentationScriptDrifts = ({
+    at,
+    block,
+    enabled
+  }: {
+    readonly at: SyncText
+    readonly block: FoundBlock
+    readonly enabled: boolean
+  }): ReadonlyArray<Drift> =>
+    enabled
+      ? A.flatMap(R.toEntries(docPackageScripts), ([name, command]) =>
+          A.map(
+            A.filter(stringValues(name)(at.text), (found) => inside(block)(found) && found.value !== command),
+            (found) =>
+              drift(at, found, {
+                what: `the ${name} documentation script`,
+                found: found.value,
+                expected: command,
+                text: command
+              })
+          )
+        )
+      : []
+
+  /** Completes the check command with steps that are not yet written. */
+  const checkScriptDrifts = ({
+    at,
+    block,
+    steps
+  }: {
+    readonly at: SyncText
+    readonly block: FoundBlock
+    readonly steps: ReadonlyArray<string>
+  }): ReadonlyArray<Drift> => {
+    const written = A.findFirst(stringValues("check")(at.text), inside(block))
+    const absent = O.match(written, {
+      onNone: () => A.empty<string>(),
+      onSome: (check) => A.filter(steps, (step) => !Str.includes(step)(check.value))
+    })
+    return O.match(written, {
+      onNone: () => A.empty<Drift>(),
+      onSome: (check) =>
+        A.isReadonlyArrayEmpty(absent)
+          ? A.empty<Drift>()
+          : A.of(
+              drift(
+                at,
+                { start: check.end, end: check.end },
+                {
+                  what: "the `check` script, from the package's projects and ceiling file",
+                  found: `without ${listed(absent)}`,
+                  expected: `with ${listed(absent)}`,
+                  text: A.join(
+                    A.map(absent, (step) => ` && ${step}`),
+                    ""
+                  )
+                }
+              )
+            )
+    })
+  }
+
   // scripts: a package has the scripts turbo runs for what it holds.
   const scripts = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<Plan, RepoError> {
       const at = yield* read(repo.join(workspace.dir, "package.json"))
       const manifest = yield* decodeJsonc(PackageManifest)(at.file, at.text)
-      const has = (name: string) => repo.exists(repo.join(workspace.dir, name))
-      const solution = yield* solutionOf(workspace.dir)
-      const hasMain = yield* has("tsconfig.json")
-      const others = yield* projectsOf(workspace.dir)
-      const typeChecks = O.isSome(solution)
-        ? ["tsrs -b"]
-        : A.map(A.appendAll(hasMain ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
-      const hasCeiling = yield* has("strict-ceiling.json")
-      const steps = A.appendAll(typeChecks, hasCeiling ? ["beep-cli quality strict strict-ceiling.json"] : [])
-      const hasLintConfig = yield* has(".oxlintrc.json")
-      const isVendored = yield* has("vendor.json")
-      const linted = hasLintConfig || !isVendored
-      const tested = yield* has("vitest.config.ts")
-      const lintFolders = yield* Effect.filter(["src", "test"], has, { concurrency: 1 })
-      const wantedScripts: ReadonlyArray<readonly [string, string]> = A.flatten([
-        A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
-        // The package's own drift test of its written-out Encoded types, which its check, tests and build wait for.
-        hasMain && modelsEnabled ? R.toEntries(docPackageScripts) : [],
-        A.isReadonlyArrayEmpty(steps) ? [] : [encodedWriteTask],
-        // The package's doc-block examples written out as its tests, which its check and tests wait for too.
-        A.isReadonlyArrayEmpty(steps) ? [] : [["examples:write", examplesWriteScript] as const],
-        linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
-        tested ? [["test", "vitest run"] as const] : []
-      ])
+      const { hasMain, steps } = yield* projectScripts(workspace.dir)
+      const wantedScripts = yield* packageScripts({ dir: workspace.dir, hasMain, steps })
       const own = manifest.scripts
       const missing = A.filter(wantedScripts, ([name]) => !R.has(own, name))
       const block = objectOf("scripts")(at.text)
@@ -858,22 +1115,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
               ]
         })
       }
-      const docEdits =
-        hasMain && modelsEnabled
-          ? A.flatMap(R.toEntries(docPackageScripts), ([name, command]) =>
-              A.map(
-                A.filter(stringValues(name)(at.text), (found) => inside(block.value)(found) && found.value !== command),
-                (found) =>
-                  drift(at, found, {
-                    what: `the ${name} documentation script`,
-                    found: found.value,
-                    expected: command,
-                    text: command
-                  })
-              )
-            )
-          : []
-      const empty = A.isReadonlyArrayEmpty(R.keys(own))
+      const docEdits = documentationScriptDrifts({ at, block: block.value, enabled: hasMain && modelsEnabled })
+      const empty = R.isEmptyReadonlyRecord(own)
       const added = A.map(missing, ([name, command]) => `${block.value.indent}  ${quoted(name)}: ${quoted(command)}`)
       const adding = A.isReadonlyArrayEmpty(missing)
         ? A.empty<Drift>()
@@ -889,32 +1132,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
               }
             )
           )
-      const written = A.findFirst(stringValues("check")(at.text), inside(block.value))
-      const absent = O.match(written, {
-        onNone: () => A.empty<string>(),
-        onSome: (check) => A.filter(steps, (step) => !Str.includes(step)(check.value))
-      })
-      const completing = O.match(written, {
-        onNone: () => A.empty<Drift>(),
-        onSome: (check) =>
-          A.isReadonlyArrayEmpty(absent)
-            ? A.empty<Drift>()
-            : A.of(
-                drift(
-                  at,
-                  { start: check.end, end: check.end },
-                  {
-                    what: "the `check` script, from the package's projects and ceiling file",
-                    found: `without ${listed(absent)}`,
-                    expected: `with ${listed(absent)}`,
-                    text: A.join(
-                      A.map(absent, (step) => ` && ${step}`),
-                      ""
-                    )
-                  }
-                )
-              )
-      })
+      const completing = checkScriptDrifts({ at, block: block.value, steps })
       return Plan.make({
         checked: wantedScripts.length + steps.length,
         drifts: [...adding, ...completing, ...docEdits]
@@ -934,15 +1152,12 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       ),
       Order.String
     )
-    const dependencies = A.filter(taskNames, (task) => task === "doc-links:check" || isDocLedgerTask(task))
+    const dependencies = A.filter(taskNames, (task) => task === "doc-findings" || isDocLedgerTask(task))
     return mergePlans(
       A.map(dependencies, (task) => {
-        const links = task === "doc-links:check"
+        const links = task === "doc-findings"
         const script = links ? "docs:model" : "doc-findings"
-        const expected = [
-          links ? "docs:model" : `${lawPackage}#patches:installed`,
-          ...A.map(names, (name) => `${name}#${script}`)
-        ]
+        const expected = [links ? "docs:model" : installedTask, ...A.map(names, (name) => `${name}#${script}`)]
         const location = O.flatMap(objectOf(task)(at.text), (outer) =>
           O.map(arrayOf("dependsOn")(Str.slice(outer.start, outer.end)(at.text)), (inner) =>
             placed({ start: outer.start + inner.start, end: outer.start + inner.end })(at.text)
@@ -969,9 +1184,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     )
   })
 
-  // tasks: every law has its script beside it, a root task of turbo.json in the root's package.json and a law of the
-  // tooling package's turbo.json in that package's (goals/root-scripts). The three checks run each without naming it:
-  // `check run --tier` reads them from the two turbo.json (goals/merge-conflicts, step 5).
+  // Each Turbo law needs a script in its owning package. The tier runner discovers laws from the task definitions.
   const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)
@@ -1086,12 +1299,45 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
 /**
  * `config-sync`: plans, then names, writes or lists what differs, as the mode asks.
  *
- * @category rules
+ * @category programs
  */
 export const configSync: {
+  /**
+   * Data-last. Checking a syncpack file without a source list.
+   *
+   * **Example** (Checking a syncpack file without a source list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { configSync } from "./ConfigSync.task.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const install = Effect.die("Changing syncpack's source list should not run an install")
+   * const findings = await Effect.runPromise(inTree({ ".syncpackrc.json": json({}) }, configSync(install)("Check")))
+   * A.some(findings, (finding) => finding._tag === "Unrepaired" && finding.file === ".syncpackrc.json") // => true
+   * ```
+   */
   (
     install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
   ): (mode: Mode) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  /**
+   * Data-first. Repairing a stale syncpack source list.
+   *
+   * **Example** (Repairing a stale syncpack source list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { configSync } from "./ConfigSync.task.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const install = Effect.die("Changing syncpack's source list should not run an install")
+   * const tree = { ".syncpackrc.json": json({ source: ["gone/package.json"] }) }
+   * const findings = await Effect.runPromise(inTree(tree, configSync("Write", install)))
+   * A.some(findings, (finding) => finding._tag === "Written" && finding.file === ".syncpackrc.json") // => true
+   * ```
+   */
   (
     mode: Mode,
     install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>

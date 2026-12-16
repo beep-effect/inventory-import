@@ -1,31 +1,40 @@
 /**
- * The merge gate, told as the merges of step 2's table: it merges at once when the pull request's run tested the
+ * The merge gate, told as the merges that once turned `main` red: it merges at once when the pull request's run tested the
  * `main` there is now, waits for a run only when asked, refuses on a red `main` unless the pull request mends it,
- * checks the head merged with a `main` that moved (#451 and #452, which met on one line), and checks again when
- * `main` moves under it. Where `main` has a merge queue, a `main` that moved is the queue's to check, not the
- * workstation's; and a merge request GitHub turns down only because a check has not reported is asked again with
- * `--wait`. GitHub and the workstation are stand-ins, so nothing is merged.
+ * checks the head merged with a `main` that moved (two pull requests that met on one line), and checks again when
+ * `main` moves under it. Where `main` has a merge queue, the gate adds the head to it with GitHub's enqueue and never
+ * merges it itself, a `main` that moved is the queue's to check, not the workstation's, a pull request already in the
+ * queue is left there, and one pushed since is refused naming both heads. The gate submits nothing while a check the
+ * base requires is running or red, and an enqueue that does not end in the queue (refused, or interrupted) takes back
+ * GitHub's auto-merge request and the queue entry. GitHub and the workstation are stand-ins, so nothing is merged.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as TestClock from "effect/testing/TestClock"
+import * as Struct from "effect/Struct"
 
+import { RepoError } from "../src/Cli.errors.ts"
 import { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import {
   TESTED_MAIN_STEP,
-  checksNotReported,
+  earlierAttempts,
   jobStateOf,
   mendsOf,
   mergeVerdict,
+  requiredHold,
+  requiredStateOf,
+  settledByStanding,
+  speakingAttempt,
   testedMainOf
 } from "../src/commands/Pr/PrMerge.rules.ts"
 import type { MainLanding } from "../src/commands/Pr/PrMerge.schema.ts"
@@ -37,7 +46,10 @@ import {
   MergeTarget,
   MergeVerdict,
   PrRun,
-  RecheckOutcome
+  QueueStanding,
+  RecheckOutcome,
+  RequiredHold,
+  RunAttempt
 } from "../src/commands/Pr/PrMerge.schema.ts"
 import { mergeThroughGate } from "../src/commands/Pr/PrMerge.task.ts"
 
@@ -47,6 +59,7 @@ const MAIN_B = sha("b")
 const MAIN_C = sha("c")
 const HEAD = sha("d")
 const MERGE_COMMIT = sha("e")
+const NODE_ID = "PR_node_of_452"
 
 const passing = (name: string) => CiJob.make({ name, state: "Passed" })
 const red = (name: string) => CiJob.make({ name, state: "Red" })
@@ -54,40 +67,68 @@ const running = (name: string) => CiJob.make({ name, state: "Running" })
 const required = [passing("Check, test and build"), passing("Proofs and search of the model")]
 
 const target = (body = "") =>
-  MergeTarget.make({ number: 452, head: HEAD, body, open: true, draft: false, base: "main" })
+  MergeTarget.make({ number: 452, id: NODE_ID, head: HEAD, body, open: true, draft: false, base: "main" })
 const passedOn = (main: string) => PrRun.cases.Found.make({ runId: 2, jobs: required, testedMain: O.some(main) })
 const greenMain = MainRun.cases.Found.make({ runId: 1, head: MAIN_A, jobs: required })
 
 /**
  * A scripted GitHub and workstation: each list is answered in order, its last answer repeated. `main` takes merges
  * directly unless `landing` says it has a merge queue, and GitHub merges at `MERGE_COMMIT` unless `submissions` says
- * otherwise.
+ * otherwise. Where it has a queue, the pull request stands at its head out of the queue unless `standings` says
+ * otherwise, and GitHub enqueues it at place 2 unless `enqueueRefusal` gives the words it refuses with. Reading where
+ * it stands fails from the read `standingFailsFrom` names (0 being the first) on, when it names one. The checks the
+ * base requires are answered from `required` in order (none reported unless it says), and the enqueue is interrupted
+ * after GitHub took it when `enqueueInterrupts` says so.
  */
 interface World {
   readonly target: MergeTarget
   readonly mains: ReadonlyArray<string>
   readonly mainRun: MainRun
+  readonly nightRun?: MainRun
+  readonly nights?: ReadonlyArray<MainRun>
   readonly runs: ReadonlyArray<PrRun>
   readonly recheck: RecheckOutcome
   readonly landing?: MainLanding
   readonly submissions?: ReadonlyArray<MergeSubmission>
+  readonly standings?: ReadonlyArray<QueueStanding>
+  readonly enqueueRefusal?: string
+  readonly standingFailsFrom?: number
+  readonly required?: ReadonlyArray<ReadonlyArray<CiJob>>
+  readonly enqueueInterrupts?: boolean
 }
 
 const merged = MergeSubmission.cases.Merged.make({ commit: MERGE_COMMIT })
 const queued = MergeSubmission.cases.Queued.make({})
-const notReported = MergeSubmission.cases.ChecksPending.make({
-  said: "GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)"
-})
+
+const outOfQueue = (head: string) => QueueStanding.make({ head, position: O.none() })
+const inQueueAt = (position: number) => QueueStanding.make({ head: HEAD, position: O.some(position) })
+/** Out of the queue, with the auto-merge request GitHub makes of an enqueue while a required check has not passed. */
+const autoMerged = QueueStanding.make({ head: HEAD, position: O.none(), autoMerge: true })
+
+const SIMILAR_CODE = "Fallow similar code review"
+const INTERRUPTED = "interrupted"
+
+const ENQUEUE_REFUSAL = "Adding #452 to the merge queue at dddddddd failed (gh exited 1): the merge queue is paused"
+const STANDING_FAILURE = "Reading where #452 stands failed (gh exited 1): the connection was reset"
+const IN_QUEUE_AT_TWO =
+  "pr merge: #452 is in the merge queue at place 2, at head dddddddd: the queue checks it merged with main before it lands. Check the merge queue for the result."
 
 const passed = RecheckOutcome.cases.Passed.make({})
 
-/** What the gate did in a world: what it answered or refused, and what it merged, checked and waited for. */
+/**
+ * What the gate did in a world: what it answered or refused (`INTERRUPTED` when it was interrupted), what it merged
+ * directly, what it asked the merge queue to take, what it took back after, and what it checked and waited for.
+ */
 interface Seen {
   readonly accepted: boolean
   readonly said: string
   readonly merges: ReadonlyArray<string>
+  readonly enqueues: ReadonlyArray<string>
   readonly rechecks: ReadonlyArray<string>
   readonly watches: number
+  readonly takenBack: ReadonlyArray<string>
+  readonly requiredWatches: number
+  readonly reads: ReadonlyArray<string>
 }
 
 const gate = Effect.fn("gate")(function* (run: {
@@ -99,26 +140,94 @@ const gate = Effect.fn("gate")(function* (run: {
   const mains = yield* Ref.make(0)
   const runs = yield* Ref.make(0)
   const submitted = yield* Ref.make(0)
+  const stood = yield* Ref.make(0)
   const merges = yield* Ref.make(A.empty<string>())
+  const enqueues = yield* Ref.make(A.empty<string>())
   const checked = yield* Ref.make(A.empty<string>())
   const watched = yield* Ref.make(0)
+  const requiredReads = yield* Ref.make(0)
+  const requiredWatched = yield* Ref.make(0)
+  const tookBack = yield* Ref.make(A.empty<string>())
+  const nights = yield* Ref.make(0)
+  const reads = yield* Ref.make(A.empty<string>())
+  const read = (what: string) => Ref.update(reads, A.append(what))
   const nth = <T>(answers: { readonly list: ReadonlyArray<T>; readonly counter: Ref.Ref<number> }) =>
-    Ref.getAndUpdate(answers.counter, (n) => n + 1).pipe(
-      Effect.map((n) => O.getOrThrow(O.orElse(A.get(answers.list, n), () => A.last(answers.list))))
+    Ref.getAndUpdate(answers.counter, Num.increment).pipe(
+      Effect.map((n) =>
+        A.get(answers.list, n).pipe(
+          O.orElse(() => A.last(answers.list)),
+          O.getOrThrow
+        )
+      )
     )
   const answer = yield* mergeThroughGate({ number: world.target.number, wait, head: run.head }).pipe(
     Effect.map((said) => ({ accepted: true, said })),
     Effect.catchTag("RepoError", (error) => Effect.succeed({ accepted: false, said: error.message })),
+    Effect.catchCause((cause) =>
+      Effect.succeed({ accepted: false, said: Cause.hasInterrupts(cause) ? INTERRUPTED : Cause.pretty(cause) })
+    ),
     Effect.provideService(
       MergeGitHub,
       MergeGitHub.of({
         target: Effect.fn("target")(() => Effect.succeed(world.target)),
         prRun: Effect.fn("prRun")(() => nth({ list: world.runs, counter: runs })),
-        mainRun: Effect.succeed(world.mainRun),
-        landing: Effect.fn("landing")(() =>
-          Effect.succeed(O.getOrElse(O.fromUndefinedOr(world.landing), (): MainLanding => "Direct"))
+        mainRun: read("main's push run").pipe(Effect.as(world.mainRun)),
+        nightRun: Effect.andThen(
+          read("main's night"),
+          nth({
+            list: O.fromUndefinedOr(world.nights).pipe(
+              O.getOrElse((): ReadonlyArray<MainRun> => [
+                O.fromUndefinedOr(world.nightRun).pipe(O.getOrElse((): MainRun => MainRun.cases.None.make({})))
+              ])
+            ),
+            counter: nights
+          })
         ),
-        watch: Effect.fn("watch")(() => Ref.update(watched, (n) => n + 1)),
+        landing: Effect.fn("landing")(() =>
+          O.fromUndefinedOr(world.landing).pipe(
+            O.getOrElse((): MainLanding => "Direct"),
+            Effect.succeed
+          )
+        ),
+        watch: Effect.fn("watch")(() => Ref.update(watched, Num.increment)),
+        standing: Effect.fn("standing")(() =>
+          Ref.get(stood).pipe(
+            Effect.flatMap((n): Effect.Effect<QueueStanding, RepoError> =>
+              O.exists(O.fromUndefinedOr(world.standingFailsFrom), (from) => n >= from)
+                ? Effect.fail(RepoError.make({ path: "gh", message: STANDING_FAILURE }))
+                : nth({
+                    list: O.getOrElse(O.fromUndefinedOr(world.standings), (): ReadonlyArray<QueueStanding> => [
+                      outOfQueue(world.target.head)
+                    ]),
+                    counter: stood
+                  })
+            )
+          )
+        ),
+        required: Effect.fn("required")(() =>
+          nth({
+            list: O.getOrElse(O.fromUndefinedOr(world.required), (): ReadonlyArray<ReadonlyArray<CiJob>> => [[]]),
+            counter: requiredReads
+          })
+        ),
+        watchRequired: Effect.fn("watchRequired")(() => Ref.update(requiredWatched, Num.increment)),
+        disableAutoMerge: Effect.fn("disableAutoMerge")((id: string) =>
+          Ref.update(tookBack, A.append(`the auto-merge request of ${id}`))
+        ),
+        dequeue: Effect.fn("dequeue")((id: string) => Ref.update(tookBack, A.append(`the queue entry of ${id}`))),
+        enqueue: Effect.fn("enqueue")(({ number, id, head }) =>
+          Ref.update(enqueues, A.append(`#${number} at ${head} as ${id}`)).pipe(
+            Effect.andThen(
+              O.contains(O.fromUndefinedOr(world.enqueueInterrupts), true)
+                ? Effect.interrupt
+                : O.match(O.fromUndefinedOr(world.enqueueRefusal), {
+                    onNone: (): Effect.Effect<number, RepoError> => Effect.succeed(2),
+                    onSome: (message): Effect.Effect<number, RepoError> =>
+                      Effect.fail(RepoError.make({ path: "gh", message }))
+                  })
+            )
+          )
+        ),
         merge: Effect.fn("merge")(({ number, head }) =>
           Ref.update(merges, A.append(`#${number} at ${head}`)).pipe(
             Effect.andThen(
@@ -134,7 +243,7 @@ const gate = Effect.fn("gate")(function* (run: {
     Effect.provideService(
       MergeCheck,
       MergeCheck.of({
-        mainNow: nth({ list: world.mains, counter: mains }),
+        mainNow: Effect.andThen(read("main"), nth({ list: world.mains, counter: mains })),
         recheck: Effect.fn("recheck")(({ from, to }) =>
           Ref.update(checked, A.append(`${O.getOrElse(from, () => "none")} to ${to}`)).pipe(Effect.as(world.recheck))
         )
@@ -144,8 +253,12 @@ const gate = Effect.fn("gate")(function* (run: {
   return {
     ...answer,
     merges: yield* Ref.get(merges),
+    enqueues: yield* Ref.get(enqueues),
     rechecks: yield* Ref.get(checked),
-    watches: yield* Ref.get(watched)
+    watches: yield* Ref.get(watched),
+    takenBack: yield* Ref.get(tookBack),
+    requiredWatches: yield* Ref.get(requiredWatched),
+    reads: yield* Ref.get(reads)
   }
 })
 
@@ -166,6 +279,7 @@ describe("the merge gate", () => {
       })
       expect(seen.accepted).toBe(true)
       expect(seen.merges).toEqual([`#452 at ${HEAD}`])
+      expect(seen.enqueues).toEqual([])
       expect(seen.rechecks).toEqual([])
       expect(seen.said).toBe("pr merge: #452 merged at eeeeeeee.")
     })
@@ -197,7 +311,7 @@ describe("the merge gate", () => {
   it.effect(
     "#451 and #452: main moved since #452's run, the check here goes red, and nothing is merged",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      // #452's run started before #451 merged, so it tested main without #451. Both added `byName` to one
+      // The second's run started before the first merged, so it tested main without it. Both added `byName` to one
       // GroupDecided.Event.make; merged, the catalog's type check stops on TS1117, an affected task here.
       const seen = yield* gate({
         world: {
@@ -233,6 +347,42 @@ describe("the merge gate", () => {
       })
       expect(seen.merges).toEqual([`#452 at ${HEAD}`])
       expect(seen.rechecks).toEqual([`${MAIN_A} to ${MAIN_B}`])
+    })
+  )
+
+  it.effect(
+    "after the check here, reads main's push run and its night again before main itself, then merges",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: { target: target(), mains: [MAIN_B], mainRun: greenMain, runs: [passedOn(MAIN_A)], recheck: passed },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.merges).toEqual([`#452 at ${HEAD}`])
+      expect(A.takeRight(seen.reads, 3)).toEqual(["main's push run", "main's night", "main"])
+    })
+  )
+
+  it.effect(
+    "refuses after the check here passes when main's night went red during it, and merges nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const redNight = MainRun.cases.Found.make({ runId: 3, head: MAIN_B, jobs: [...required, red("The root laws")] })
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_B],
+          mainRun: greenMain,
+          nights: [greenMain, redNight],
+          runs: [passedOn(MAIN_A)],
+          recheck: passed
+        },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.rechecks).toEqual([`${MAIN_A} to ${MAIN_B}`])
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toContain("main's nightly run of everything is red")
+      expect(seen.merges).toEqual([])
     })
   )
 
@@ -358,6 +508,58 @@ describe("the merge gate", () => {
         head: O.none()
       })
       expect(mends.merges).toEqual([`#452 at ${HEAD}`])
+      const fleetMain = MainRun.cases.Found.make({
+        runId: 2,
+        head: MAIN_A,
+        jobs: [...required, red("Fleet / The root laws")]
+      })
+      const fleetWorld = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: fleetMain,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed
+      }
+      const mendsBare = yield* gate({
+        world: { ...fleetWorld, target: target("Fixes the laws.\nMends main: The root laws\n") },
+        wait: false,
+        head: O.none()
+      })
+      expect(mendsBare.merges).toEqual([`#452 at ${HEAD}`])
+      const mendsPrefixed = yield* gate({
+        world: { ...fleetWorld, target: target("Fixes the laws.\nMends main: Fleet / The root laws\n") },
+        wait: false,
+        head: O.none()
+      })
+      expect(mendsPrefixed.merges).toEqual([`#452 at ${HEAD}`])
+    })
+  )
+
+  it.effect(
+    "refuses on a red night (a red nightly run of everything is main red), unless the pull request mends that job",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const laws = "The root laws"
+      const redNight = MainRun.cases.Found.make({ runId: 3, head: MAIN_A, jobs: [...required, red(laws)] })
+      const world = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: greenMain,
+        nightRun: redNight,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed
+      }
+      const refused = yield* gate({ world, wait: false, head: O.none() })
+      expect(refused.accepted).toBe(false)
+      expect(refused.said).toContain("main's nightly run of everything is red")
+      expect(refused.merges).toEqual([])
+      const mends = yield* gate({
+        world: { ...world, target: target(`Fixes the laws.\nMends main: ${laws}\n`) },
+        wait: false,
+        head: O.none()
+      })
+      expect(mends.merges).toEqual([`#452 at ${HEAD}`])
+      const green = yield* gate({ world: { ...world, nightRun: greenMain }, wait: false, head: O.none() })
+      expect(green.merges).toEqual([`#452 at ${HEAD}`])
     })
   )
 
@@ -378,17 +580,17 @@ describe("the merge gate", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const world = { mains: [MAIN_A], mainRun: greenMain, runs: [passedOn(MAIN_A)], recheck: passed }
       const draft = yield* gate({
-        world: { ...world, target: MergeTarget.make({ ...target(), draft: true }) },
+        world: { ...world, target: MergeTarget.make(Struct.assign(target(), { draft: true })) },
         wait: false,
         head: O.none()
       })
       const closed = yield* gate({
-        world: { ...world, target: MergeTarget.make({ ...target(), open: false }) },
+        world: { ...world, target: MergeTarget.make(Struct.assign(target(), { open: false })) },
         wait: false,
         head: O.none()
       })
       const release = yield* gate({
-        world: { ...world, target: MergeTarget.make({ ...target(), base: "release/0.7" }) },
+        world: { ...world, target: MergeTarget.make(Struct.assign(target(), { base: "release/0.7" })) },
         wait: false,
         head: O.none()
       })
@@ -403,7 +605,7 @@ describe("the merge gate", () => {
 
 describe("the merge gate, where main has a merge queue", () => {
   it.effect(
-    "submits to the queue at once, with no check here, when main moved since the run",
+    "adds the head to the queue at once, with no check here, when main moved since the run, and never merges it itself",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const seen = yield* gate({
         world: {
@@ -412,23 +614,44 @@ describe("the merge gate, where main has a merge queue", () => {
           mainRun: greenMain,
           runs: [passedOn(MAIN_A)],
           recheck: RecheckOutcome.cases.Red.make({ code: 1 }),
-          landing: "Queue",
-          submissions: [queued]
+          landing: "Queue"
         },
         wait: false,
         head: O.some(HEAD)
       })
       expect(seen.accepted).toBe(true)
       expect(seen.rechecks).toEqual([])
-      expect(seen.merges).toEqual([`#452 at ${HEAD}`])
-      expect(seen.said).toBe(
-        "pr merge: Submitted #452 at head dddddddd. GitHub still shows it open. Check the merge queue for the result."
-      )
+      expect(seen.merges).toEqual([])
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.said).toBe(IN_QUEUE_AT_TWO)
+      expect(seen.takenBack).toEqual([])
     })
   )
 
   it.effect(
-    "submits to the queue, with no check here, a run that names no main",
+    "adds the head to the queue, not a direct merge, when the run tested the main there is now",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue"
+        },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.accepted).toBe(true)
+      expect(seen.merges).toEqual([])
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.said).toBe(IN_QUEUE_AT_TWO)
+    })
+  )
+
+  it.effect(
+    "adds to the queue, with no check here, a run that names no main",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const seen = yield* gate({
         world: {
@@ -437,38 +660,258 @@ describe("the merge gate, where main has a merge queue", () => {
           mainRun: greenMain,
           runs: [PrRun.cases.Found.make({ runId: 2, jobs: required, testedMain: O.none() })],
           recheck: passed,
-          landing: "Queue",
-          submissions: [queued]
+          landing: "Queue"
         },
         wait: false,
         head: O.none()
       })
       expect(seen.rechecks).toEqual([])
-      expect(seen.merges).toEqual([`#452 at ${HEAD}`])
+      expect(seen.merges).toEqual([])
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
     })
   )
 
   it.effect(
-    "says a merge GitHub landed directly, not through the queue, was not checked against the current main",
+    "leaves a pull request already in the queue where it is, says its place, and asks nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const seen = yield* gate({
         world: {
           target: target(),
-          mains: [MAIN_B],
+          mains: [MAIN_A],
           mainRun: greenMain,
           runs: [passedOn(MAIN_A)],
           recheck: passed,
           landing: "Queue",
-          submissions: [merged]
+          standings: [inQueueAt(1)]
+        },
+        wait: false,
+        head: O.some(HEAD)
+      })
+      expect(seen.accepted).toBe(true)
+      expect(seen.enqueues).toEqual([])
+      expect(seen.merges).toEqual([])
+      expect(seen.said).toBe(
+        "pr merge: #452 is in the merge queue at place 1, at head dddddddd: the queue checks it merged with main before it lands. Check the merge queue for the result."
+      )
+    })
+  )
+
+  it.effect(
+    "says the queue's place when GitHub refuses the enqueue because the pull request was queued meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          standings: [outOfQueue(HEAD), inQueueAt(3)],
+          enqueueRefusal: ENQUEUE_REFUSAL
         },
         wait: false,
         head: O.none()
       })
       expect(seen.accepted).toBe(true)
-      expect(seen.rechecks).toEqual([])
-      expect(seen.said).toBe(
-        "pr merge: #452 merged at eeeeeeee, but directly, not through the merge queue: nothing checked dddddddd merged with main (bbbbbbbb) before it landed. Watch main's next run."
-      )
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.said).toContain("in the merge queue at place 3")
+    })
+  )
+
+  it.effect(
+    "refuses, naming both heads, a pull request pushed since, before asking and when GitHub refuses the head",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const world = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: greenMain,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed,
+        landing: "Queue" as const
+      }
+      const before = yield* gate({ world: { ...world, standings: [outOfQueue(MAIN_C)] }, wait: false, head: O.none() })
+      const refusedHead = yield* gate({
+        world: { ...world, standings: [outOfQueue(HEAD), outOfQueue(MAIN_C)], enqueueRefusal: ENQUEUE_REFUSAL },
+        wait: false,
+        head: O.some(HEAD)
+      })
+      const pushed =
+        "#452's head is cccccccc, not dddddddd: it was pushed since. Read it again, then run this with its new head."
+      expect([before.accepted, refusedHead.accepted]).toEqual([false, false])
+      expect([before.said, refusedHead.said]).toEqual([pushed, pushed])
+      expect(before.enqueues).toEqual([])
+      expect(refusedHead.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect([...before.merges, ...refusedHead.merges]).toEqual([])
+    })
+  )
+
+  it.effect(
+    "refuses with GitHub's words any other refusal of the enqueue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          enqueueRefusal: ENQUEUE_REFUSAL
+        },
+        wait: true,
+        head: O.none()
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toBe(ENQUEUE_REFUSAL)
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.merges).toEqual([])
+    })
+  )
+
+  it.effect(
+    "says GitHub's words for a refused enqueue when reading where the pull request stands then fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          enqueueRefusal: ENQUEUE_REFUSAL,
+          standingFailsFrom: 1
+        },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toBe(ENQUEUE_REFUSAL)
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.merges).toEqual([])
+    })
+  )
+
+  it.effect(
+    "takes back the auto-merge request GitHub made of a refused enqueue, and says GitHub's words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          standings: [outOfQueue(HEAD), autoMerged],
+          enqueueRefusal: ENQUEUE_REFUSAL
+        },
+        wait: true,
+        head: O.some(HEAD)
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toBe(ENQUEUE_REFUSAL)
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.takenBack).toEqual([`the auto-merge request of ${NODE_ID}`])
+    })
+  )
+
+  it.effect(
+    "takes the pull request out of the queue and back its auto-merge request when the gate is interrupted during the enqueue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          standings: [outOfQueue(HEAD), QueueStanding.make({ head: HEAD, position: O.some(1), autoMerge: true })],
+          enqueueInterrupts: true
+        },
+        wait: true,
+        head: O.some(HEAD)
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toBe(INTERRUPTED)
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.takenBack).toEqual([`the auto-merge request of ${NODE_ID}`, `the queue entry of ${NODE_ID}`])
+    })
+  )
+
+  it.effect(
+    "takes nothing back after a refused enqueue that left nothing, and nothing from a pull request queued before it asked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const world = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: greenMain,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed,
+        landing: "Queue" as const
+      }
+      const refusedClean = yield* gate({
+        world: { ...world, enqueueRefusal: ENQUEUE_REFUSAL },
+        wait: false,
+        head: O.none()
+      })
+      const queuedBefore = yield* gate({ world: { ...world, standings: [inQueueAt(1)] }, wait: false, head: O.none() })
+      expect(refusedClean.accepted).toBe(false)
+      expect(refusedClean.takenBack).toEqual([])
+      expect(queuedBefore.accepted).toBe(true)
+      expect(queuedBefore.enqueues).toEqual([])
+      expect(queuedBefore.takenBack).toEqual([])
+    })
+  )
+
+  it.effect(
+    "submits nothing while a check the base requires is still running, and with --wait waits for it, then enqueues",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const world = {
+        target: target(),
+        mains: [MAIN_A],
+        mainRun: greenMain,
+        runs: [passedOn(MAIN_A)],
+        recheck: passed,
+        landing: "Queue" as const,
+        required: [[running(SIMILAR_CODE)], [passing(SIMILAR_CODE)]]
+      }
+      const refusedNow = yield* gate({ world, wait: false, head: O.none() })
+      const waited = yield* gate({ world, wait: true, head: O.none() })
+      expect(refusedNow.accepted).toBe(false)
+      expect(refusedNow.said).toContain(`required check "${SIMILAR_CODE}" on dddddddd is still running`)
+      expect(refusedNow.enqueues).toEqual([])
+      expect(refusedNow.requiredWatches).toBe(0)
+      expect(waited.accepted).toBe(true)
+      expect(waited.requiredWatches).toBe(1)
+      expect(waited.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(waited.said).toBe(IN_QUEUE_AT_TWO)
+    })
+  )
+
+  it.effect(
+    "refuses, with or without --wait, a check the base requires that is red, and submits nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          required: [[passing("Check, test and build"), red(SIMILAR_CODE)]]
+        },
+        wait: true,
+        head: O.none()
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toContain(`required check "${SIMILAR_CODE}" on dddddddd is red`)
+      expect(seen.enqueues).toEqual([])
+      expect(seen.requiredWatches).toBe(0)
+      expect(seen.takenBack).toEqual([])
     })
   )
 
@@ -509,125 +952,15 @@ describe("the merge gate, where main has a merge queue", () => {
       })
       const noRun = yield* gate({ world: { ...world, runs: [PrRun.cases.None.make({})] }, wait: false, head: O.none() })
       const otherHead = yield* gate({ world, wait: false, head: O.some(MAIN_C) })
-      expect(A.map([redMain, redRun, stillRunning, noRun, otherHead], (seen) => seen.accepted)).toEqual([
-        false,
-        false,
-        false,
-        false,
-        false
-      ])
-      expect(A.flatMap([redMain, redRun, stillRunning, noRun, otherHead], (seen) => seen.merges)).toEqual([])
+      const all = [redMain, redRun, stillRunning, noRun, otherHead]
+      expect(A.map(all, (seen) => seen.accepted)).toEqual([false, false, false, false, false])
+      expect(A.flatMap(all, (seen) => seen.merges)).toEqual([])
+      expect(A.flatMap(all, (seen) => seen.enqueues)).toEqual([])
       expect(redMain.said).toContain("main is red")
       expect(redRun.said).toContain('is red on "Docs"')
       expect(stillRunning.said).toContain("still running")
       expect(noRun.said).toContain("has no CI run on its head")
       expect(otherHead.said).toContain("it was pushed since")
-    })
-  )
-})
-
-describe("the merge gate, when a check of the pull request has not reported", () => {
-  it.effect(
-    "without --wait, says so plainly and stops after one request",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const seen = yield* gate({
-        world: {
-          target: target(),
-          mains: [MAIN_A],
-          mainRun: greenMain,
-          runs: [passedOn(MAIN_A)],
-          recheck: passed,
-          landing: "Queue",
-          submissions: [notReported, queued]
-        },
-        wait: false,
-        head: O.none()
-      })
-      expect(seen.accepted).toBe(false)
-      expect(seen.merges).toEqual([`#452 at ${HEAD}`])
-      expect(seen.said).toContain("it is not ready for the merge queue")
-      expect(seen.said).toContain("pass --wait")
-    })
-  )
-
-  it.effect(
-    "with --wait, asks again a minute later and reports the submission",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const fiber = yield* Effect.forkChild(
-        gate({
-          world: {
-            target: target(),
-            mains: [MAIN_A],
-            mainRun: greenMain,
-            runs: [passedOn(MAIN_A)],
-            recheck: passed,
-            landing: "Queue",
-            submissions: [notReported, queued]
-          },
-          wait: true,
-          head: O.none()
-        })
-      )
-      yield* TestClock.adjust("1 minute")
-      const seen = yield* Fiber.join(fiber)
-      expect(seen.accepted).toBe(true)
-      expect(seen.merges).toEqual([`#452 at ${HEAD}`, `#452 at ${HEAD}`])
-      expect(seen.said).toBe(
-        "pr merge: Submitted #452 at head dddddddd. GitHub still shows it open. Check the merge queue for the result."
-      )
-    })
-  )
-
-  it.effect(
-    "with --wait, stops after five requests and says how many it made",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const fiber = yield* Effect.forkChild(
-        gate({
-          world: {
-            target: target(),
-            mains: [MAIN_A],
-            mainRun: greenMain,
-            runs: [passedOn(MAIN_A)],
-            recheck: passed,
-            landing: "Queue",
-            submissions: [notReported]
-          },
-          wait: true,
-          head: O.none()
-        })
-      )
-      yield* TestClock.adjust("10 minutes")
-      const seen = yield* Fiber.join(fiber)
-      expect(seen.accepted).toBe(false)
-      expect(seen.merges).toHaveLength(5)
-      expect(seen.said).toContain("It asked 5 times, a minute apart")
-    })
-  )
-
-  // gh merges directly where the base has no queue and never falls back to auto-merge there, so this guards a path
-  // GitHub is not known to take: if it ever does, the check here is not run twice on the same main.
-  it.effect(
-    "where main has no queue, does not check here again when it asks again on the same main",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const fiber = yield* Effect.forkChild(
-        gate({
-          world: {
-            target: target(),
-            mains: [MAIN_B],
-            mainRun: greenMain,
-            runs: [passedOn(MAIN_A)],
-            recheck: passed,
-            submissions: [notReported, merged]
-          },
-          wait: true,
-          head: O.none()
-        })
-      )
-      yield* TestClock.adjust("1 minute")
-      const seen = yield* Fiber.join(fiber)
-      expect(seen.rechecks).toEqual([`${MAIN_A} to ${MAIN_B}`])
-      expect(seen.merges).toEqual([`#452 at ${HEAD}`, `#452 at ${HEAD}`])
-      expect(seen.said).toBe("pr merge: #452 merged at eeeeeeee.")
     })
   )
 })
@@ -689,29 +1022,107 @@ describe("what the gate reads", () => {
     ).toEqual(["Passed", "Passed", "Passed", "Red", "Red", "Running", "Running"])
   })
 
+  it("reads a required check's bucket: pending is running, a pass or a skip passed, and any other end red", () => {
+    expect(A.map(["pending", "pass", "skipping", "fail", "cancel"], requiredStateOf)).toEqual([
+      "Running",
+      "Passed",
+      "Passed",
+      "Red",
+      "Red"
+    ])
+  })
+
+  it.effect(
+    "holds back on a red required check before a running one, and on nothing once every one has passed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const kindOf = Effect.fnUntraced(function* (
+        checks: ReadonlyArray<CiJob>
+      ): Effect.fn.Return<O.Option<RequiredHold.Encoded["kind"]>, S.SchemaError> {
+        const hold = requiredHold({ number: 452, head: HEAD, checks })
+        if (O.isNone(hold)) return O.none()
+        const wire: RequiredHold.Encoded = yield* S.encodeEffect(RequiredHold)(hold.value)
+        return O.some(wire.kind)
+      })
+      const redFirst = yield* kindOf([running("Check, test and build"), red(SIMILAR_CODE)])
+      const stillRunning = yield* kindOf([passing("Check, test and build"), running(SIMILAR_CODE)])
+      const allPassed = yield* kindOf([passing("Check, test and build"), passing(SIMILAR_CODE)])
+      const noneReported = yield* kindOf([])
+      expect(redFirst).toEqual(O.some("Red"))
+      expect(stillRunning).toEqual(O.some("Running"))
+      expect(allPassed).toEqual(O.none())
+      expect(noneReported).toEqual(O.none())
+    })
+  )
+
   it("reads the main a run tested from its step's name, and only a full commit", () => {
     expect(testedMainOf(["Run actions/checkout@v4", `${TESTED_MAIN_STEP}${MAIN_A}`])).toEqual(O.some(MAIN_A))
     expect(testedMainOf([`${TESTED_MAIN_STEP}`])).toEqual(O.none())
     expect(testedMainOf(["Which main this run tested"])).toEqual(O.none())
   })
 
-  it("tells a merge request turned down only because a check has not reported from any other refusal", () => {
-    expect(
-      checksNotReported("GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)")
-    ).toBe(true)
-    expect(checksNotReported("Pull request is not mergeable: the merge commit cannot be cleanly created.")).toBe(false)
-    expect(checksNotReported("Head branch was modified. Review and try the merge again.")).toBe(false)
-    expect(checksNotReported("GraphQL: Head sha didn't match expected head sha (enablePullRequestAutoMerge)")).toBe(
-      false
+  it("settles from where the pull request stands: pushed since, in the queue already, or nothing yet", () => {
+    expect(settledByStanding({ standing: outOfQueue(MAIN_C), head: HEAD })).toEqual(
+      O.some(MergeSubmission.cases.HeadMoved.make({ head: MAIN_C }))
     )
     expect(
-      checksNotReported("GraphQL: Pull request Pull request is in dirty status (enablePullRequestAutoMerge)")
-    ).toBe(false)
+      settledByStanding({ standing: QueueStanding.make({ head: MAIN_C, position: O.some(1) }), head: HEAD })
+    ).toEqual(O.some(MergeSubmission.cases.HeadMoved.make({ head: MAIN_C })))
+    expect(settledByStanding({ standing: inQueueAt(4), head: HEAD })).toEqual(
+      O.some(MergeSubmission.cases.Queued.make({ position: O.some(4) }))
+    )
+    expect(settledByStanding({ standing: outOfQueue(HEAD), head: HEAD })).toEqual(O.none())
   })
 
   it("reads each line Mends main: <job> of a body", () => {
     expect(
       mendsOf("Fixes it.\r\nMends main: The root laws\n  Mends main:  The model's proofs  \nmends main: no")
     ).toEqual(["The root laws", "The model's proofs"])
+  })
+})
+
+/** An attempt of a night of `main`: still running, or ended as named. */
+const night = (fields: {
+  readonly runId: number
+  readonly attempt: number
+  readonly state: "running" | "success" | "failure" | "cancelled"
+}): RunAttempt =>
+  RunAttempt.make({
+    runId: fields.runId,
+    head: MAIN_A,
+    attempt: fields.attempt,
+    finished: fields.state !== "running",
+    conclusion: fields.state === "running" ? O.none() : O.some(fields.state)
+  })
+
+describe("the attempt that speaks for main, of its runs newest first and their attempts latest first", () => {
+  it("keeps a red night red while it runs again: the red attempt before the rerun speaks", () => {
+    const rerun = night({ runId: 10, attempt: 2, state: "running" })
+    expect(earlierAttempts(rerun)).toEqual([1])
+    const red = night({ runId: 10, attempt: 1, state: "failure" })
+    expect(speakingAttempt([rerun, red, night({ runId: 9, attempt: 1, state: "success" })])).toEqual(O.some(red))
+  })
+
+  it("keeps a red night red after its rerun was cancelled, through every cancelled attempt", () => {
+    const third = night({ runId: 10, attempt: 3, state: "cancelled" })
+    expect(earlierAttempts(third)).toEqual([2, 1])
+    const red = night({ runId: 10, attempt: 1, state: "failure" })
+    const attempts = [third, night({ runId: 10, attempt: 2, state: "cancelled" }), red]
+    expect(speakingAttempt([...attempts, night({ runId: 9, attempt: 1, state: "success" })])).toEqual(O.some(red))
+  })
+
+  it("clears a red night with a green night that settled after it", () => {
+    const green = night({ runId: 11, attempt: 1, state: "success" })
+    expect(speakingAttempt([green, night({ runId: 10, attempt: 1, state: "failure" })])).toEqual(O.some(green))
+  })
+
+  it("lets the green night before a first night still running speak, so the gate does not refuse on it", () => {
+    const first = night({ runId: 11, attempt: 1, state: "running" })
+    expect(earlierAttempts(first)).toEqual([])
+    const green = night({ runId: 10, attempt: 1, state: "success" })
+    expect(speakingAttempt([first, green])).toEqual(O.some(green))
+  })
+
+  it("speaks for nothing when no attempt settled", () => {
+    expect(speakingAttempt([night({ runId: 11, attempt: 1, state: "cancelled" })])).toEqual(O.none())
   })
 })

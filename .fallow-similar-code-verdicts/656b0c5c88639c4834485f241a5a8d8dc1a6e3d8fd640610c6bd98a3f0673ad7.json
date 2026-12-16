@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:656b0c5c88639c4834485f241a5a8d8dc1a6e3d8fd640610c6bd98a3f0673ad7",
+  "review_key": "similar-code:review:v1:ef6efd9d21e9d9fb55760b49c17fda23c28ba02f96545e1ee98d8273b06afa26",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionCandidate builds the candidate content schemas; makeContradictionAssessment builds the assessment with unique proposal ids. Different records of the model."
+}

@@ -7,7 +7,7 @@ import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { boundaries, boundariesSentence, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
+import { BoundariesFinding, boundaries, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type PkgOptions = { readonly dependencies?: Record<string, string> }
@@ -15,8 +15,10 @@ type PkgOptions = { readonly dependencies?: Record<string, string> }
 const pkg: {
   (beep: Record<string, string>, options: PkgOptions): (name: string) => string
   (name: string, beep: Record<string, string>, options: PkgOptions): string
-} = dual(3, (name: string, beep: Record<string, string>, { dependencies = {} }: PkgOptions): string =>
-  json({ name, beep, dependencies })
+} = dual(
+  3,
+  (name: string, beep: Record<string, string>, { dependencies = R.empty<string, string>() }: PkgOptions): string =>
+    json({ name, beep, dependencies })
 )
 
 const base = {
@@ -42,7 +44,7 @@ describe("laws boundaries", () => {
           ),
           "apps/shop/src/main.ts": 'import { a } from "@x/ui/button"\nimport { b } from "@x/kernel"\nexport { a, b }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual(["out: check-boundaries OK  4 workspaces"])
     })
@@ -62,7 +64,7 @@ describe("laws boundaries", () => {
           ),
           "packages/kernel/src/a.ts": 'import "@x/schema"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -77,12 +79,12 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          // No beep block at all, as apps/model's package.json; and one with no family, as apps/inventory's.
+          // No beep block at all, as the model app's package.json; and one with no family, as the inventory app's.
           "apps/model/package.json": json({ name: "@x/model", dependencies: { "@x/kernel": "workspace:*" } }),
           "apps/shop/package.json": json({ name: "@x/shop", beep: { modules: ["Items"] } }),
           "packages/loose/package.json": json({ name: "@x/loose" })
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -107,7 +109,7 @@ describe("laws boundaries", () => {
           "packages/schema/package.json": pkg("@x/schema", { family: "foundation", layer: "domain" }, {}),
           "packages/loose/package.json": pkg("@x/loose", {}, {})
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -134,7 +136,7 @@ describe("laws boundaries", () => {
           "packages/kernel/src/a.ts": `import "@x/ui/button"\n${intoApps}\n`,
           "packages/ui/src/b.ts": 'export const k = import("@x/kernel")\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
@@ -163,7 +165,7 @@ describe("laws boundaries", () => {
             'import { b } from "./b.ts"\nexport { words, shared, b }\n',
           "packages/ui/src/b.ts": "export const b = 1\n"
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -192,18 +194,18 @@ describe("laws boundaries", () => {
           // The same hooks under the names another package's dependencies were hoisted as.
           "packages/ui/src/hoisted.tsx":
             'import { useCallbackRef } from "use-callback-ref"\nexport * from "@tanstack/react-store"\n' +
-            'export const late = () => import("@base-ui/utils/useForcedRerendering")\n',
+            'export const late = () => import("@hoisted/utils/useForcedRerendering")\n',
           "apps/shop/package.json": pkg("@x/shop", {}, {}),
-          "apps/shop/src/main.ts": 'import { a } from "@/lib/a"\nimport "@dnd-kit/utilities"\nexport { a }\n'
+          "apps/shop/src/main.ts": 'import { a } from "@/lib/a"\nimport "@hoisted/utilities"\nexport { a }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
-        "err:   apps/shop/src/main.ts imports @dnd-kit/utilities, which @x/shop does not declare (add it where it is used)",
+        "err:   apps/shop/src/main.ts imports @hoisted/utilities, which @x/shop does not declare (add it where it is used)",
         "err:   packages/ui/src/hoisted.tsx imports use-callback-ref, which @x/ui does not declare (add it where it is used)",
         "err:   packages/ui/src/hoisted.tsx imports @tanstack/react-store, which @x/ui does not declare (add it where it is used)",
-        "err:   packages/ui/src/hoisted.tsx imports @base-ui/utils, which @x/ui does not declare (add it where it is used)"
+        "err:   packages/ui/src/hoisted.tsx imports @hoisted/utils, which @x/ui does not declare (add it where it is used)"
       ])
     })
   )
@@ -234,7 +236,7 @@ describe("laws boundaries", () => {
           // The test may import what is declared for it.
           "packages/review/test/Region.test.ts": 'import { createAtom } from "@tanstack/store"\nexport { createAtom }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -268,7 +270,7 @@ describe("laws boundaries", () => {
           "packages/ui/test/tool.test.ts":
             'import { it } from "vitest"\nimport ts = require("typescript")\nexport { it, ts }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -284,7 +286,7 @@ describe("laws boundaries", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { ...base, "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/cli": "workspace:*" } }) },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -309,7 +311,7 @@ describe("laws boundaries", () => {
           "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/infra": "workspace:*" } }),
           "apps/shop/src/main.ts": 'import "@x/infra/Stage"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -345,7 +347,7 @@ describe("laws boundaries", () => {
           }),
           "packages/kernel/test/stack.test.ts": 'import "@x/infra/InventoryDev"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -359,8 +361,8 @@ describe("laws boundaries", () => {
     })
   )
 
-  // Benjamin, 2026-11-26: "A second app, apps/model, with one new row in the boundaries law so packages/infra may
-  // declare it". The stack yields the model's Worker, so its code imports the app's Worker entry, and nothing else.
+  // A second app, the model app, with one new row in the boundaries law so the infrastructure package may declare it.
+  // The stack yields the model's Worker, so its code imports the app's Worker entry, and nothing else.
   it.effect(
     "lets the infra package's code import the model app's Worker entry, declared, and nothing else of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -383,7 +385,7 @@ describe("laws boundaries", () => {
           ),
           "packages/drivers/d1/src/main.ts": 'import "@inventory/model-app/Worker"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -418,7 +420,7 @@ describe("laws boundaries", () => {
           }),
           "apps/site/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -450,7 +452,7 @@ describe("laws boundaries", () => {
           "packages/infra-peer/src/stack.ts": 'import "@inventory/model-app/Worker"\n',
           "apps/model/package.json": pkg("@inventory/model-app", {}, {})
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -459,7 +461,7 @@ describe("laws boundaries", () => {
     })
   )
 
-  // goals/module-kinds, step 4: the row lets a screen import its context's domain; the registry of kinds says which
+  // The row lets a screen import its context's domain; the registry of kinds says which
   // files of it. Each import is resolved through the package's exports to a file, and the file's ending is its kind.
   it.effect(
     "refuses a screen that loads a port of its model, by the kind of the file the entry names",
@@ -481,8 +483,8 @@ describe("laws boundaries", () => {
         (
           layer: string,
           {
-            dependencies = {},
-            exports = {}
+            dependencies = R.empty<string, string>(),
+            exports = R.empty<string, string>()
           }: {
             readonly dependencies?: Record<string, string>
             readonly exports?: Record<string, string>
@@ -521,7 +523,7 @@ describe("laws boundaries", () => {
           "apps/till/package.json": pkg("@x/till", {}, { dependencies: model }),
           "apps/till/src/main.ts": 'import "@x/shop-domain/ItemStore"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const may = "(domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
       expect(printed(report)).toEqual([
@@ -539,7 +541,7 @@ describe("laws boundaries", () => {
     })
   )
 
-  // goals/ui-grammar, step 3: a web package's first pattern key has a .tsx target. The law reads an import through it
+  // A web package's first pattern key has a .tsx target. The law reads an import through it
   // to the component's file, as it reads a domain's `.ts` key, and a kind with no key is still found by none.
   it("resolves an import through a web package's pattern key with a .tsx target", () => {
     const exports = {
@@ -554,8 +556,8 @@ describe("laws boundaries", () => {
     expect(resolveExport({ exports, subpath: "./Notices/Notices.atoms" })).toEqual(O.none())
   })
 
-  // goals/module-kinds-everywhere, step 18 (decision 25b after its experiment): under a pattern key the kind is the
-  // specifier's own ending. Read by the key as written, `./Item/ItemStore.port` finds no entry and would pass.
+  // Under a pattern key the kind is the specifier's own ending. Read by the key as written, the item store's port
+  // specifier finds no entry and would pass.
   it.effect(
     "refuses a screen that loads a port through a pattern key, by the kind the pattern resolves to",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -576,8 +578,8 @@ describe("laws boundaries", () => {
         (
           layer: string,
           {
-            dependencies = {},
-            exports = {}
+            dependencies = R.empty<string, string>(),
+            exports = R.empty<string, string>()
           }: {
             readonly dependencies?: Record<string, string>
             readonly exports?: Record<string, string>
@@ -615,7 +617,7 @@ describe("laws boundaries", () => {
           "packages/shop/host/package.json": context("host", { dependencies: model }),
           "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-domain/Item/ItemStore.port"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const may = "(domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
       expect(printed(report)).toEqual([
@@ -628,8 +630,8 @@ describe("laws boundaries", () => {
     })
   )
 
-  // A regression pin, not a test of the batch: the UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29)
-  // widened heldBy, which this law never reads, and left importedBy and exportedBy as they were. This passes on the
+  // A regression pin, not a test of the batch: the UI layers' batch of kinds widened heldBy,
+  // which this law never reads, and left importedBy and exportedBy as they were. This passes on the
   // registry before the batch too; it fails only if a later change to those two fields stops the app loading these
   // kinds from a web package or lets a domain open one. Kinds.test.ts and BlockFiles.test.ts prove the new holders.
   it.effect(
@@ -652,8 +654,8 @@ describe("laws boundaries", () => {
         (
           layer: string,
           {
-            dependencies = {},
-            exports = {}
+            dependencies = R.empty<string, string>(),
+            exports = R.empty<string, string>()
           }: {
             readonly dependencies?: Record<string, string>
             readonly exports?: Record<string, string>
@@ -672,7 +674,7 @@ describe("laws boundaries", () => {
           }),
           "packages/shop/web/package.json": context("web", {
             dependencies: {},
-            exports: R.fromEntries(A.map(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const))
+            exports: R.fromIterableWith(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const)
           }),
           "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/shop-web": "workspace:*" } }),
           "apps/till/src/main.ts":
@@ -680,7 +682,7 @@ describe("laws boundaries", () => {
             'import "@x/shop-web/Items/Clipboard.browser"\nimport "@x/shop-web/Items/Items.hook"\n' +
             'import "@x/shop-web/Shop.runtime"\nimport "@x/shop-web/Reader.main"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -689,7 +691,7 @@ describe("laws boundaries", () => {
     })
   )
 
-  // goals/module-kinds-everywhere, step 18 (decision 25b): a domain and a contract export by one pattern key for each
+  // A domain and a contract export by one pattern key for each
   // kind they open, so a key that names one file is refused there. Any other package keeps its own keys, and a
   // design-system package's are `laws exports`' (exact, no wildcard).
   it.effect(
@@ -733,7 +735,7 @@ describe("laws boundaries", () => {
           // A host is not asked, nor a package outside a context.
           "packages/shop/host/package.json": context("host", { "./Shop": "./src/Shop.host.ts" })
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const one: {
         (key: string, layer: string): (where: string) => string
@@ -792,7 +794,7 @@ describe("laws boundaries", () => {
           "packages/ontology/test/a.test.ts":
             'import "@x/schema"\nimport "@x/kernel/Terms"\nimport "@x/access-contract/People"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(passing)).toEqual(["out: check-boundaries OK  7 workspaces"])
       const refused = yield* inTree(
@@ -801,7 +803,7 @@ describe("laws boundaries", () => {
           "packages/ontology/package.json": ontology({ "@x/access-domain": "workspace:*", "@x/ui": "workspace:*" }),
           "packages/ontology/test/a.test.ts": 'import "@x/access-domain/People"\nimport "@x/ui/button"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(refused)).toEqual([
         "err: check-boundaries FAIL",
@@ -839,7 +841,7 @@ describe("laws boundaries", () => {
           name: string,
           context: string,
           layer: string,
-          { dependencies = {} }: { readonly dependencies?: Record<string, string> }
+          { dependencies = R.empty<string, string>() }: { readonly dependencies?: Record<string, string> }
         ): string => pkg(name, { family: "context", context, layer }, { dependencies })
       )
       const tree = {
@@ -884,7 +886,7 @@ describe("laws boundaries", () => {
           "apps/model/src/CallAllowance.ts":
             'import "@x/usage-domain/ServerApi"\nimport "@x/catalog-domain/CallAllowance"\nimport "@x/catalog-host/Host"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(passing)).toEqual(["out: check-boundaries OK  9 workspaces"])
       const refused = yield* inTree(
@@ -903,7 +905,7 @@ describe("laws boundaries", () => {
           }),
           "packages/catalog/host/src/a.ts": 'import "@x/usage-domain/ServerApi"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(refused)).toEqual([
         "err: check-boundaries FAIL",
@@ -933,7 +935,7 @@ describe("laws boundaries", () => {
           "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: onOntology }),
           "apps/shop/src/main.ts": 'import "@x/ontology/Lift"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -970,7 +972,7 @@ describe("laws boundaries", () => {
           "apps/shop/scripts/seed.mjs": `${byPath("../../../")}\n`,
           "packages/kernel/test/a.test.ts": `${byPath("../../../")}\n`
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const refused: {
         (specifier: string): (where: string) => string
@@ -1005,7 +1007,7 @@ describe("laws boundaries", () => {
           ),
           "scratchpad/experiments/idea/Idea.ts": 'import "@x/ui/button"\nimport "left-pad"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual(["out: check-boundaries OK  3 workspaces"])
     })
@@ -1035,7 +1037,7 @@ describe("laws boundaries", () => {
           "apps/shop/src/web/Page.tsx": `import ${quote("@/../../../../scratchpad/experiments/idea/Idea.ts")}\nconst all = import.meta.glob(${quote("../../../../scratchpad/experiments/**/*.ts")})\nexport { all }\n`,
           "apps/shop/src/web/index.css": `@source ${quote("../../../../scratchpad/experiments")};\n@import ${quote("../../../../scratchpad/experiments/idea/screen.css")};\n`
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const refused: {
         (specifier: string): (where: string) => string
@@ -1067,11 +1069,11 @@ describe("laws boundaries", () => {
         "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*"] }),
         "scratchpad/package.json": json({ private: true })
       }
-      const checked = Effect.map(boundaries(), render(boundariesSentence))
+      const checked = Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       const allowed = yield* inTree(files, checked)
       expect(printed(allowed)).toEqual(["out: check-boundaries OK  3 workspaces"])
       const specifier = "./scratchpad/experiments/idea/Idea.ts"
-      const refused = yield* inTree({ ...files, "consumer.ts": `import "${specifier}"\n` }, checked)
+      const refused = yield* inTree(R.set(files, "consumer.ts", `import "${specifier}"\n`), checked)
       expect(printed(refused)).toEqual([
         "err: check-boundaries FAIL",
         `err:   consumer.ts imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
@@ -1089,14 +1091,103 @@ describe("laws boundaries", () => {
           "packages/ui/src/scratchpad/Note.ts": "export const note = 1\n",
           "packages/ui/src/Use.ts": 'import { note } from "./scratchpad/Note.ts"\nexport { note }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual(["out: check-boundaries OK  3 workspaces"])
     })
   )
 
-  // explorations/ideal-architecture, decisions of 2026-12-03: tables live in each context's host, and one host may read
-  // another context's tables, and nothing else of it.
+  // One program type-checks a package's source with its tests, so the source alone is held by these rules.
+  describe("a package's source and its tests", () => {
+    const decision = "explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md"
+
+    it.effect(
+      "refuses a source file that imports or references its package's tests, and lets a test import the source",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/src/a.ts": 'import { b } from "../test/support/b.ts"\nexport { b }\n',
+            "packages/kernel/src/c.ts": '/// <reference path="../test/globals.d.ts" />\nexport const c = 1\n',
+            "packages/kernel/test/support/b.ts": "export const b = 1\n",
+            "packages/kernel/test/globals.d.ts": "export {}\n",
+            "packages/kernel/test/a.test.ts": 'import { b } from "../src/a.ts"\nexport { b }\n'
+          },
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/src/c.ts reaches "../test/globals.d.ts", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (${decision})`,
+          `err:   packages/kernel/src/a.ts reaches "../test/support/b.ts", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (${decision})`
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses a global and a module by name declared under test, and reads none in a fixture's text",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/test/declares.d.ts":
+              'declare global {\n  interface Window { readonly mark: string }\n}\ndeclare module "effect/Schema" {\n  interface Annotations { readonly mark?: string }\n}\nexport {}\n',
+            "packages/kernel/test/fixture.test.ts":
+              "export const text = `declare global { interface Window { x: 1 } }`\n"
+          },
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/test/declares.d.ts declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (${decision}). Declare it in src if the source may use it, or give the tests a module that exports it`,
+          `err:   packages/kernel/test/declares.d.ts declares the module "effect/Schema": the source is type-checked in one program with its tests and would see the declaration too (${decision}). Declare it in src if the source may use it`
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses a test file with no import or export, whose declarations are global",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/test/shared.ts": "const shared = 1\n",
+            "packages/kernel/test/raw.d.ts":
+              'declare module "*?raw" {\n  const text: string\n  export default text\n}\n'
+          },
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/test/shared.ts declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (${decision}). Declare it in src if the source may use it, or give the tests a module that exports it`
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses an import of the source that only a test's module pattern types, and passes one the source declares too",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const raw = 'declare module "*?raw" {\n  const text: string\n  export default text\n}\n'
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/test/raw.d.ts": raw,
+            "packages/kernel/src/a.ts": 'import text from "./a.txt?raw"\nexport { text }\n',
+            "packages/ui/test/raw.d.ts": raw,
+            "packages/ui/src/raw.d.ts": raw,
+            "packages/ui/src/b.ts": 'import text from "./b.txt?raw"\nexport { text }\n'
+          },
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/src/a.ts imports "./a.txt?raw", which only packages/kernel/test/raw.d.ts's declare module "*?raw" types: the source is type-checked in one program with its tests (${decision}). Declare "*?raw" in src as well`
+        ])
+      })
+    )
+  })
+
+  // Tables live in each context's host, and one host may read another context's tables, and nothing else of it.
+  // decision: 2026-12-03-tables-live-in-each-contexts-host
   describe("the tables' exception", () => {
     const host: {
       (options: {
@@ -1112,8 +1203,8 @@ describe("laws boundaries", () => {
       (
         context: string,
         {
-          dependencies = {},
-          exports = {}
+          dependencies = R.empty<string, string>(),
+          exports = R.empty<string, string>()
         }: { readonly dependencies?: Record<string, string>; readonly exports?: Record<string, string> }
       ): string =>
         json({ name: `@x/${context}-host`, beep: { family: "context", context, layer: "host" }, dependencies, exports })
@@ -1135,7 +1226,7 @@ describe("laws boundaries", () => {
       "packages/catalog/host/package.json": host("catalog", { dependencies: { "@x/access-host": "workspace:*" } }),
       ...files
     })
-    const checked = Effect.map(boundaries(), render(boundariesSentence))
+    const checked = Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
 
     it.effect(
       "lets a host import another context's .table.ts files, by a key of one file or by a pattern",
@@ -1228,7 +1319,7 @@ describe("laws boundaries", () => {
     )
   })
 
-  // explorations/ideal-architecture, decisions of 2026-12-03: a law keeps Drizzle out of contract, domain, kernel and web.
+  // decision: 2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web
   describe("Drizzle's rule", () => {
     const drizzle = { "drizzle-orm": "catalog:", "drizzle-kit": "catalog:", "@better-auth/drizzle-adapter": "catalog:" }
     const context = ([context, layer, dependencies]: readonly [
@@ -1236,7 +1327,7 @@ describe("laws boundaries", () => {
       layer: string,
       dependencies: Record<string, string>
     ]) => json({ name: `@x/${context}-${layer}`, beep: { family: "context", context, layer }, dependencies })
-    const checked = Effect.map(boundaries(), render(boundariesSentence))
+    const checked = Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
     const root = json({ name: "root", workspaces: ["apps/*", "packages/*", "packages/*/*"] })
 
     it.effect(
@@ -1499,7 +1590,8 @@ describe("laws boundaries", () => {
       })
     )
 
-    // Benjamin, by dialog, 2026-12-03: the app imports a host only on its server side, and its browser code takes a
+    // decision: 2026-12-03-the-app-imports-a-host-only-on-its-server-side
+    // The app imports a host only on its server side, and its browser code takes a
     // Drizzle driver's browser half alone. Before both, this test pinned a host's adapter and a driver's server half as
     // passing in the app's browser code.
     it.effect(
@@ -1546,8 +1638,8 @@ describe("laws boundaries", () => {
       })
     )
 
-    // Benjamin, by dialog, 2026-12-03: the app's server side is its src/server/, cli/ and drizzle.config.ts,
-    // apps/inventory/test/server/ and all of apps/model/. A host and a driver's server half pass there and nowhere else.
+    // The app's server side is its server source folder, its CLI and drizzle.config.ts, the inventory app's server
+    // tests and all of the model app. A host and a driver's server half pass there and nowhere else.
     it.effect(
       "lets the app import a host and a driver's server half on its server side, and refuses its neighbours",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -1600,9 +1692,9 @@ describe("laws boundaries", () => {
       })
     )
 
-    // Benjamin, by dialog, 2026-12-03: the app's server tests (step 8's parity test) and the model Worker's source (step
-    // 9's Alchemy Better Auth layer) may import Drizzle and a host's tables, and no wider. apps/model/test/ may import a
-    // host, but not its tables.
+    // decision: 2026-12-03-drizzle-is-allowed-in-the-apps-server-tests-and-the-model-worker
+    // The app's server tests (its parity test) and the model Worker's source (its Alchemy Better Auth layer) may import
+    // Drizzle and a host's tables, and no wider. The model app's tests may import a host, but not its tables.
     it.effect(
       "lets apps/inventory/test/server/ and apps/model/src/ import Drizzle and a host's tables, and refuses their neighbours",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

@@ -1,6 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it.
+ * Reads and writes the sort and filter values in a table address. Stable filter keys let callers compare two
+ * filter selections without depending on object identity.
  *
  * @packageDocumentation
  */
@@ -15,7 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { stringify } from "@inventory/ui/Json.rules"
 import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import type {
@@ -34,6 +35,8 @@ import {
   normalizeColumnFilter
 } from "@inventory/ui/components/data-table/data-table-utils"
 
+import { $I } from "../../internal/identity.ts"
+
 const OPERATORS_BY_NAME = HashMap.fromIterable(
   A.flatMap(getKeys(FILTER_OPERATORS), (operator): [string, FilterOperator][] => [
     [FILTER_OPERATORS[operator], operator],
@@ -45,6 +48,11 @@ const MAX_OPERATOR_PART_COUNT = 3
 
 const LIST_OPERATORS = HashSet.make<ReadonlyArray<FilterOperator>>("inArray", "notInArray", "isBetween")
 
+/**
+ * Build a query parser for sorting by the permitted column identifiers.
+ *
+ * @category constructors
+ */
 export function getSortingStateParser<TColumnId extends string = string>(
   columnIds?: readonly TColumnId[] | HashSet.HashSet<TColumnId>
 ) {
@@ -69,10 +77,39 @@ export function getSortingStateParser<TColumnId extends string = string>(
   })
 }
 
+/**
+ * Build the parser for a column’s filter representation.
+ *
+ * @category constructors
+ */
 export const getColumnFilterParser: {
+  /**
+   * Data-last. Dropping an empty search value.
+   *
+   * **Example** (Dropping an empty search value)
+   *
+   * ```ts
+   * import { getColumnFilterParser } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const parser = getColumnFilterParser("text")("sku")
+   * parser.parse([""]) // => []
+   * ```
+   */
   (
     variant: FilterVariant
   ): <TColumnId extends string>(id: TColumnId) => ReturnType<typeof parseAsNativeArrayOf<ColumnFilterItem<TColumnId>>>
+  /**
+   * Data-first. Reading a search term for a specific column.
+   *
+   * **Example** (Reading a search term for a specific column)
+   *
+   * ```ts
+   * import { getColumnFilterParser } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const parser = getColumnFilterParser("sku", "text")
+   * parser.parse(["bolt"])?.[0]?.id // => "sku"
+   * ```
+   */
   <TColumnId extends string>(
     id: TColumnId,
     variant: FilterVariant
@@ -100,8 +137,35 @@ export const getColumnFilterParser: {
     )
 )
 
+/**
+ * Read an individual column filter from its serialized representation.
+ *
+ * @category converting
+ */
 export const parseColumnFilter: {
+  /**
+   * Data-last. Keeping the target column when reusing a text filter.
+   *
+   * **Example** (Keeping the target column when reusing a text filter)
+   *
+   * ```ts
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * parseColumnFilter("text", "blue")("color").id // => "color"
+   * ```
+   */
   (variant: FilterVariant, param: string): <TColumnId extends string>(id: TColumnId) => ColumnFilterItem<TColumnId>
+  /**
+   * Data-first. Reading a plain text search term.
+   *
+   * **Example** (Reading a plain text search term)
+   *
+   * ```ts
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * parseColumnFilter("sku", "text", "box").value // => "box"
+   * ```
+   */
   <TColumnId extends string>(id: TColumnId, variant: FilterVariant, param: string): ColumnFilterItem<TColumnId>
 } = dual(
   3,
@@ -126,6 +190,11 @@ export const parseColumnFilter: {
   }
 )
 
+/**
+ * Encode an individual column filter for query state.
+ *
+ * @category converting
+ */
 export function serializeColumnFilter(filter: ColumnFilterItem) {
   const name = FILTER_OPERATORS[filter.operator]
   if (getIsValuelessOperator(filter.operator)) return name
@@ -140,10 +209,44 @@ export function serializeColumnFilter(filter: ColumnFilterItem) {
   return `${name}.${rawValue}`
 }
 
+/**
+ * Read the column filters represented by the supplied state.
+ *
+ * @category getters
+ */
 export const getColumnFilters: {
+  /**
+   * Data-last. Ignoring filters on columns outside the table.
+   *
+   * **Example** (Ignoring filters on columns outside the table)
+   *
+   * ```ts
+   * import { getColumnFilters } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   *
+   * getColumnFilters({ sku: [sku] })(["price"]) // => []
+   * ```
+   */
   (
     values: Partial<Record<string, unknown>>
   ): <TColumnId extends string>(columnIds: readonly TColumnId[]) => ColumnFilterItem<TColumnId>[]
+  /**
+   * Data-first. Numbering multiple filters for one column.
+   *
+   * **Example** (Numbering multiple filters for one column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { getColumnFilters } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   *
+   * A.map(getColumnFilters(["sku"], { sku: [sku, sku] }), (f) => f.filterId) // => ["sku-0", "sku-1"]
+   * ```
+   */
   <TColumnId extends string>(
     columnIds: readonly TColumnId[],
     values: Partial<Record<string, unknown>>
@@ -170,13 +273,50 @@ function getIsFilterList<TColumnId extends string>(value: unknown): value is Col
   return A.isArray(value)
 }
 
+/**
+ * Order the column filters according to the supplied identifiers.
+ *
+ * @category combinators
+ */
 export const sortColumnFiltersByIds: {
+  /**
+   * Data-last. Placing unlisted columns after the named column.
+   *
+   * **Example** (Placing unlisted columns after the named column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { sortColumnFiltersByIds } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   * const color = parseColumnFilter("color", "text", "blue")
+   *
+   * A.map(sortColumnFiltersByIds(["color"])([sku, color]), (f) => f.id) // => ["color", "sku"]
+   * ```
+   */
   (columnIds: readonly string[]): <TFilter extends ColumnFilterItem>(filters: TFilter[]) => TFilter[]
+  /**
+   * Data-first. Following the table column order.
+   *
+   * **Example** (Following the table column order)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { sortColumnFiltersByIds } from "@inventory/ui/components/data-table/data-table-parsers"
+   * import { parseColumnFilter } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const sku = parseColumnFilter("sku", "text", "box")
+   * const color = parseColumnFilter("color", "text", "blue")
+   *
+   * A.map(sortColumnFiltersByIds([color, sku], ["sku", "color"]), (f) => f.id) // => ["sku", "color"]
+   * ```
+   */
   <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[]
 } = dual(2, <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[] => {
   const positions = HashMap.fromIterable(A.map(columnIds, (id, index): [string, number] => [id, index]))
   const positionOf = (id: string) =>
-    O.match(HashMap.get(positions, id), { onNone: () => Number.POSITIVE_INFINITY, onSome: (index) => index })
+    positions.pipe(HashMap.get(id), O.match({ onNone: () => Number.POSITIVE_INFINITY, onSome: (index) => index }))
 
   return A.sort(
     filters,
@@ -188,6 +328,8 @@ export const sortColumnFiltersByIds: {
  * Local change: the filters as a comparison key, the sorted pairs of column and serialized value written as JSON, so
  * one filter whose value holds the delimiter (`brass&name=steel`) never has the key of two filters (`brass`, `steel`).
  * The order of the filters still does not count; the address keeps its own format.
+ *
+ * @category converting
  */
 export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
   return stringify(
@@ -198,12 +340,23 @@ export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
   )
 }
 
-// Effect Schema instead of upstream's zod: one schema library in the app. Bad JSON and wrong shapes both read as no sort.
-const decodeSortingJson = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Struct({ id: S.String, desc: S.Boolean }))))
+/** A column and its direction in a saved JSON sort. */
+class LegacyColumnSort extends S.Opaque<LegacyColumnSort, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The sorted column" })),
+    desc: S.Boolean.pipe(S.annotateKey({ description: "Whether rows sort in descending order" }))
+  }).pipe($I.annotate("LegacyColumnSort", { description: "A column and its direction in a saved JSON sort." }))
+) {
+  static readonly Collection = S.Array(LegacyColumnSort).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
+    }))
+  )
+}
 
 function parseSorting(value: string): ColumnSortItem[] | null {
   if (pipe(value, Str.startsWith("["))) {
-    return O.match(decodeSortingJson(value), {
+    return O.match(LegacyColumnSort.Collection.FromJson.decodeOption(value), {
       onNone: () => null,
       onSome: (items) => A.map(items, ({ id, desc }) => ({ id, desc }))
     })

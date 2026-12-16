@@ -22,6 +22,8 @@ import { AllowanceAnswer as GatewayAnswer } from "@inventory/usage-contract/Allo
  * `ModelAllowance` through the usage context's gateway. A used-up allowance is handed on in the short words an
  * answer begins with (`usedUpWords`), which the catalog's handlers finish ("..., so the rules answered."); calls
  * that could not be counted are handed on with the gateway's whole sentence.
+ *
+ * @category layers
  */
 export const ModelAllowanceViaUsage = Layer.effect(
   ModelAllowance,

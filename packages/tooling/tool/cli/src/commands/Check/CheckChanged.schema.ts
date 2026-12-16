@@ -1,5 +1,5 @@
 /**
- * A commit checks dependents' types and lint, but only changed packages' own tests (Benjamin, 2026-11-26).
+ * Selects type and lint checks for changed packages and their dependents. Tests run for the changed packages.
  *
  * @packageDocumentation
  */
@@ -11,18 +11,33 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
 
-/** The workspace facts the planner needs: a workspace as the profile reads it, without its folder. */
+/**
+ * A workspace's check tasks and dependency edges
+ *
+ * **Details**
+ *
+ * The workspace facts the planner needs: a workspace as the profile reads it, without its folder.
+ *
+ * @category models
+ */
 export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: unique symbol }>()(
   ProfilePackage.mapFields(Struct.pick(["name", "scripts", "dependencies"])).pipe(
     $I.annotate("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
   )
-) {}
-/** `CheckPackage` on the wire. */
+) {
+  static readonly is = S.is(CheckPackage)
+}
 export declare namespace CheckPackage {
+  /**
+   * `CheckPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly scripts: ReadonlyArray<string>
@@ -30,7 +45,15 @@ export declare namespace CheckPackage {
   }
 }
 
-/** Selection and manifest facts, independent of git and turbo. */
+/**
+ * Everything needed to plan a changed check
+ *
+ * **Details**
+ *
+ * Selection and manifest facts, independent of git and turbo.
+ *
+ * @category models
+ */
 export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly brand: unique symbol }>()(
   S.Struct({
     base: S.NonEmptyString.pipe(S.annotateKey({ description: "The merge base with origin/main" })),
@@ -39,9 +62,15 @@ export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly br
     rootTasks: S.Array(S.String).pipe(S.annotateKey({ description: "The //# words from the root check script" })),
     globalChange: S.Boolean.pipe(S.annotateKey({ description: "A shared root configuration or lockfile changed" }))
   }).pipe($I.annotate("ChangedCheckInput", { description: "Everything needed to plan a changed check" }))
-) {}
-/** `ChangedCheckInput` on the wire. */
+) {
+  static readonly is = S.is(ChangedCheckInput)
+}
 export declare namespace ChangedCheckInput {
+  /**
+   * `ChangedCheckInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: string
     readonly changedPackages: ReadonlyArray<string>
@@ -51,26 +80,71 @@ export declare namespace ChangedCheckInput {
   }
 }
 
-/** One turbo invocation, with a sentence saying which tests it runs. */
+/**
+ * The turbo command and its stated scope
+ *
+ * **Details**
+ *
+ * One turbo invocation, with a sentence saying which tests it runs.
+ *
+ * @category models
+ */
 export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     words: S.Array(S.String).pipe(S.annotateKey({ description: "Executable and arguments for the shared runner" })),
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before turbo starts" }))
   }).pipe($I.annotate("ChangedCheckPlan", { description: "The turbo command and its stated scope" }))
-) {}
-/** `ChangedCheckPlan` on the wire. */
+) {
+  static readonly is = S.is(ChangedCheckPlan)
+}
 export declare namespace ChangedCheckPlan {
+  /**
+   * `ChangedCheckPlan` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly words: ReadonlyArray<string>
     readonly sentence: string
   }
 }
 
+/**
+ * How much of a change a local run checks
+ *
+ * **Details**
+ *
+ * `first` runs the plan's first stage, the laws the change touches, as `check:changed` and the pre-push hook do;
+ * `reached` also runs what the change reaches that CI's heavy jobs own: the type-check, lint, tests and proofs of
+ * `check changed`, or every step CI selects for `ci preflight`.
+ *
+ * @category models
+ */
+// literal-case: typed on the command line (`beep check changed --stage first|reached`)
+export const LocalStage = LiteralKit(["first", "reached"]).pipe(
+  $I.annotate("LocalStage", { description: "How much of a change a local run checks" })
+)
+
+export type LocalStage = typeof LocalStage.Type
+
+export declare namespace LocalStage {
+  /**
+   * `LocalStage` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "first" | "reached"
+}
+
 /** What changed: shared root configuration (every package), no package, or some packages. */
 const ChangedScope = LiteralKit(["Global", "None", "Some"])
 type ChangedScope = typeof ChangedScope.Type
 
-/** Plans one invocation; root laws always run whole because most read the whole tree and take seconds. */
+/**
+ * Plans one invocation; root laws always run whole because most read the whole tree and take seconds.
+ *
+ * @category constructors
+ */
 export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => {
   const changed = A.filter(input.packages, (pkg) => input.globalChange || A.contains(input.changedPackages, pkg.name))
   let affected = A.map(changed, (pkg) => pkg.name)
@@ -88,7 +162,7 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
   }
   const tests = A.flatMap(changed, (pkg) =>
     A.map(
-      A.filter(["test", "prove"], (script) => A.contains(pkg.scripts, script)),
+      A.filter(["test", "test:second", "prove"], (script) => A.contains(pkg.scripts, script)),
       (script) => `${pkg.name}#${script}`
     )
   )
@@ -117,7 +191,15 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
   })
 }
 
-/** The package list turbo prints with `ls --output=json`; unrelated metadata is ignored. */
+/**
+ * The selected package names from turbo ls
+ *
+ * **Details**
+ *
+ * The package list turbo prints with `ls --output=json`; unrelated metadata is ignored.
+ *
+ * @category models
+ */
 export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: unique symbol }>()(
   S.Struct({
     packages: S.Struct({
@@ -126,31 +208,54 @@ export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: uni
       )
     }).pipe(S.annotateKey({ description: "Turbo's selected package list" }))
   }).pipe($I.annotate("TurboPackages", { description: "The selected package names from turbo ls" }))
-) {}
-/** `TurboPackages` on the wire. */
+) {
+  static readonly is = S.is(TurboPackages)
+  static readonly FromJson = S.fromJsonString(TurboPackages).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 export declare namespace TurboPackages {
+  /**
+   * `TurboPackages` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly packages: { readonly items: ReadonlyArray<{ readonly name: string }> }
   }
 }
 
+/** The command's own flags, each with its value, which stay before the separator. */
+const ownFlags: ReadonlyArray<string> = ["--base", "--stage"]
+
+/** How many leading words are the command's own flags with their values. */
+const ownWords = (rest: ReadonlyArray<string>): number =>
+  O.exists(A.head(rest), (word) => A.contains(ownFlags, word)) && rest.length >= 2 ? 2 + ownWords(A.drop(rest, 2)) : 0
+
+/** The words that, first after the command, leave its words as they are: the separator and the help flags. */
+const keptFirst: ReadonlyArray<string> = ["--", "--help", "-h", "--version", "--completions", "--wizard", "--log-level"]
+
+/** Whether the words after the command are left as they are: no flag of its own, then a separator or a help flag. */
+const leftAsIs = (rest: ReadonlyArray<string>): boolean =>
+  ownWords(rest) === 0 && O.exists(A.head(rest), (word) => A.contains(keptFirst, word))
+
+/** The words for turbo, without a separator a caller already put before them. */
+const withoutSeparator = (words: ReadonlyArray<string>): ReadonlyArray<string> =>
+  O.contains(A.head(words), "--") ? A.drop(words, 1) : words
+
 /**
- * Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. A leading
- * `--base <commit>` is the command's own flag and stays before the separator.
+ * Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. Leading
+ * `--base <commit>` and `--stage <stage>` are the command's own flags and stay before the separator.
+ *
+ * @category combinators
  */
 export const changedCheckArguments = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
-  if (A.join(A.take(args, 2), " ") !== "check changed" || args.length < 3) return args
-  if (O.contains(A.get(args, 2), "--base") && args.length >= 4) {
-    const after = A.drop(args, 4)
-    const forwarded = O.contains(A.head(after), "--") ? A.drop(after, 1) : after
-    return [...A.take(args, 4), ...(A.isReadonlyArrayNonEmpty(forwarded) ? ["--", ...forwarded] : [])]
-  }
   const rest = A.drop(args, 2)
-  if (
-    A.some(A.take(rest, 1), (arg) =>
-      A.contains(["--", "--help", "-h", "--version", "--completions", "--wizard", "--log-level"], arg)
-    )
-  )
+  if (A.join(A.take(args, 2), " ") !== "check changed" || !A.isReadonlyArrayNonEmpty(rest) || leftAsIs(rest))
     return args
-  return ["check", "changed", "--", ...rest]
+  const own = ownWords(rest)
+  const forwarded = withoutSeparator(A.drop(rest, own))
+  return [...A.take(args, 2 + own), ...(A.isReadonlyArrayNonEmpty(forwarded) ? ["--", ...forwarded] : [])]
 }

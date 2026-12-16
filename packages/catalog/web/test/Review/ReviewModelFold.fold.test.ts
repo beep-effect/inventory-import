@@ -7,9 +7,7 @@
  * row through its groups equals today's `act` only when a group's rows are split by exactly what each got. The
  * screen's presses are sent as the model's commands (a group act is one DecideGroup.Command, an undo of it one
  * UndoGroup.Command, a redo a new act naming the undone unit's own rows and patches) to the real model in memory,
- * under `Story`, whose instances are read back and folded. The three long seeded properties are in files of their own
- * beside this one in test/Review/, so that Vitest runs them side by side: ReviewModelFoldOnePerson (part 3), ReviewModelFoldTwoPeople
- * and ReviewModelFoldChanged (part 4). All four share support/reviewModelFold.ts (goals/ci-speed, step 16).
+ * under `Story`, whose instances are read back and folded.
  *
  * @packageDocumentation
  */
@@ -21,8 +19,10 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 
@@ -43,7 +43,7 @@ import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Why } from "@inventory/review/Region/values/Why.value"
 
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
 import type { How, Instances } from "../support/reviewModelFold.ts"
 import {
   GroupUnit,
@@ -66,6 +66,7 @@ import {
   walk,
   walkStart
 } from "../support/reviewModelFold.ts"
+import { stage } from "../support/stage.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // 1. The fold, one example per rule
@@ -183,7 +184,9 @@ it.effect(
     )
     const split = partsOf(unit)
     expect(split.length).toBe(2)
-    const one: ReadonlyArray<Part> = A.map(A.take(split, 1), (part) => ({ ...part, rows: A.map(unit, (w) => w.row) }))
+    const one: ReadonlyArray<Part> = A.map(A.take(split, 1), (part) =>
+      Struct.assign(part, { rows: A.map(unit, (w) => w.row) })
+    )
     const splitByPatch = yield* regionTexts(fold({ own: {}, groups: [groupOf(1, split, 0)] }))
     const onePatch = yield* regionTexts(fold({ own: {}, groups: [groupOf(1, one, 0)] }))
     expect(splitByPatch).toEqual(acted)
@@ -217,7 +220,7 @@ interface TwoScreenResult {
   readonly translation: ReadonlyArray<string>
   readonly answered: boolean
   readonly last: ReadonlyArray<string>
-  readonly folded: Readonly<Record<string, DecisionFlags.Encoded>>
+  readonly folded: R.ReadonlyRecord<string, DecisionFlags.Encoded>
   readonly groups: ReadonlyArray<GroupUnit>
 }
 
@@ -330,14 +333,14 @@ it.effect(
     expect(A.map(run.groups, (group) => ({ change: group.change, undoneAt: group.undoneAt }))).toEqual([
       { change: 1, undoneAt: 3 }
     ])
-    expect(run.folded).toEqual({ "row-14": { accepted: [fieldProposed], edits: { [fieldTyped]: "KG" } } })
+    expect(run.folded).toEqual({ "row-14": { accepted: [fieldProposed], edits: R.singleton(fieldTyped, "KG") } })
     // One shared history has no answer: its undo would write Ana's step over Dana's later decision.
     expect(run.answered).toBe(false)
     expect(run.translation).toEqual([])
   })
 )
 
-// By the rule on a press from a screen that is behind (2026-11-22). Dana types in row-1, Ana types over it and takes
+// Dana types in row-1, Ana types over it and takes
 // that back: row-1 holds Dana's value again, as Dana's screen shows it, though her screen has neither of Ana's acts.
 // Her undo is sent first from that screen and refused `UndoneSince`, naming Ana's undo, with nothing recorded; then
 // from a screen that has it, and taken.
@@ -410,7 +413,7 @@ it.effect(
     const refusedIn = yield* readAt(2)
     // After the refusal row-1 still reads through Ana's group, Dana's typed value under it, as before the press.
     expect(flagsOf(fold(refusedIn))).toEqual({
-      "row-1": { accepted: [fieldProposed], edits: { [fieldTyped]: "KG" } },
+      "row-1": { accepted: [fieldProposed], edits: R.singleton(fieldTyped, "KG") },
       "row-2": { accepted: [fieldProposed] }
     })
     expect(flagsOf(fold(refusedIn))).toEqual(flagsOf(fold(groupedIn)))
@@ -418,7 +421,10 @@ it.effect(
     const takenIn = yield* readAt(4)
     expect(flagsOf(fold(takenIn))).toEqual({})
     assertSome(
-      O.map(O.flatten(A.get(live.expected, 4)), () => true),
+      A.get(live.expected, 4).pipe(
+        O.flatten,
+        O.map(() => true)
+      ),
       true
     )
     expect(apart).toEqual([])

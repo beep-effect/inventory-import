@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4fd290eec1b9e253f6b6d090b86f5a0c4c06dc50a100eba4a019b31d34cad410",
+  "review_key": "similar-code:review:v1:15a552872be0a24ed9468600e0fd199de68e663d4da63dba0c92b5d713458d62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardArrow (hover-card.tsx) renders <HoverCardArrowPart> with \"size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l ...\"; TourArrow (tour.tsx) renders <PopoverArrowPart> with \"size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

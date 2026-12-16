@@ -26,7 +26,7 @@ it("omits further issues when multibyte paths reach the byte budget before the c
   const result = S.decodeUnknownResult(S.Record(S.String, S.Finite))(payload, { errors: "all" })
   const { issue } = result.pipe(Result.flip, Result.getOrThrow)
   const rejected = locatedIssues({ root: issue, slot: "payload" })
-  const json = Result.getOrThrow(S.encodeResult(LocatedIssue.pipe(S.Array, S.fromJsonString))(rejected.errors))
+  const json = Result.getOrThrow(LocatedIssue.Collection.FromJson.encodeResult(rejected.errors))
   expect(rejected.more).toBe(true)
   expect(rejected.errors.length).toBeGreaterThan(0)
   expect(rejected.errors.length).toBeLessThan(maxRequestIssues)
@@ -36,7 +36,7 @@ it("omits further issues when multibyte paths reach the byte budget before the c
 
 it("returns a safe summary when the first path itself is oversized", () => {
   const key = Str.repeat(129)("x")
-  const result = S.decodeUnknownResult(S.Record(S.String, S.Finite))({ [key]: "private rejected value" })
+  const result = S.decodeUnknownResult(S.Record(S.String, S.Finite))(R.singleton(key, "private rejected value"))
   const { issue } = result.pipe(Result.flip, Result.getOrThrow)
   expect(locatedIssues({ root: issue, slot: "payload" })).toEqual({
     errors: [LocatedIssue.make({ path: ["payload"], issue: Issue.cases.InvalidValue.make({}) })],

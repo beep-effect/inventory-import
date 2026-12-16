@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:540b7d77a766eac44d453f694d2eeec6ee15e0aae77062a62c3bd5267f11b9ea",
+  "review_key": "similar-code:review:v1:653b0dd555ecc1f518b4bedad43e4dff70f6bc37e51aefc1c7e79a564d8569ba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectAllDataCells (vendored data-grid-features.ts) sets a selection range over every data cell; getSelectedCells reads the cell positions inside the current selection bounds. Writer versus reader."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4fa601f5f06ad36f2cad463b69606d0b82be3bdb26b1e80fa3dbfcb971c28f3",
+  "review_key": "similar-code:review:v1:03b71610c502edf8f9271f4c5ebde21d069cb5f8a8e55d678f0dd4f9c1a49d04",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFacetedFilter in @inventory/data-table takes the selected values and onChange for the schema-driven table. DataTableFacetedFilterContent in the kit reads and writes a TanStack column filter, and names its trigger with the column's filter phrase. Same chip shape, two state models."
+}

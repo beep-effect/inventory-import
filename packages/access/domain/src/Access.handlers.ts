@@ -7,19 +7,44 @@
 
 import { handlersOf } from "./Access.ports.ts"
 import { activityCount, recentActivity } from "./Activity/Activity.handler.ts"
-import { addPerson, changeRole, listPeople, removePerson } from "./People/People.handler.ts"
+import {
+  addTeamMember,
+  createTeam,
+  defineRole,
+  deleteTeam,
+  grantRole,
+  listGrants,
+  listRoles,
+  listTeams,
+  removeTeamMember,
+  renameTeam,
+  revokeRole
+} from "./People/Groups.handler.ts"
+import { addPerson, changeRole, listPeople, removePerson, removeStoredPerson } from "./People/People.handler.ts"
 import { actorOf, membersOfActor, sessionState } from "./Session/Session.handler.ts"
 
 /**
  * The access context's handlers, by name.
  *
- * @category handlers
+ * @category constants
  */
 export const accessHandlers = handlersOf({
   listPeople,
   addPerson,
   changeRole,
   removePerson,
+  removeStoredPerson,
+  listTeams,
+  createTeam,
+  renameTeam,
+  deleteTeam,
+  addTeamMember,
+  removeTeamMember,
+  listRoles,
+  defineRole,
+  listGrants,
+  grantRole,
+  revokeRole,
   actorOf,
   sessionState,
   membersOfActor,

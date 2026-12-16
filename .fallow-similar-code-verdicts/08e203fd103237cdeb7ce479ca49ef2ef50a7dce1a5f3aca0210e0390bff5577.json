@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08e203fd103237cdeb7ce479ca49ef2ef50a7dce1a5f3aca0210e0390bff5577",
+  "review_key": "similar-code:review:v1:1b497c4784b63b703cb59c7546ac703e85d3ae6be3fa58194bf6c9192adb3bc5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "takeBackOffered checks the reader's permission and whether confirmed items can be removed or restored. A reader without permission may still have a pending import. needsNoRecovery checks only whether the import was already reversed or the draft never produced a result or confirmation."
+}

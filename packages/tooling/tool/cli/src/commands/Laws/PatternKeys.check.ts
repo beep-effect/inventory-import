@@ -1,20 +1,16 @@
 /**
- * A UI package exports one pattern key for each kind it opens. It reads the `exports` of every UI package
- * (`uiPackages`: a slice's web package, the client, the review region, the kit and the form package) but the app,
- * which exports nothing: each key is `./package.json`, the key the registry's maker writes for a kind whose
- * `exportedBy` names the package's layer (`"./*.component": "./src/*.component.tsx"`), a named exception
- * (`patternKeysExceptions`), a key into the kit's vendored folders, which `laws exports` holds, or a `null` that
- * closes an `internal/` folder (`"./internal/*": null`). A key that names
- * one file is refused unless the ledger lists it; a pattern of a kind the layer does not open, an opened kind's key
- * with another target and a target that is not one path are refused always. No source file is read.
+ * Checks that a UI package's export patterns open the file kinds its consumers can import.
  *
- * `ledgers/pattern-keys.json` in each package lists the file each of today's exact keys names, with how many keys name
- * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
- * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the
- * kinds other packages read of it, as counted when they were opened: their layer, `library`, opens the union, and
- * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client opens atoms,
- * runtime, rules, browser and schema, the one package of its layer; the review region opens value, rules, component,
- * data, atoms, hook and browser, the one package of its layer.
+ * **Details**
+ *
+ * The manifest key and its single target must match the registry entry for the package's layer. The kit and
+ * form package each open a subset of the library kinds. The client opens atoms, runtime, rules, browser and
+ * schema. The review region opens value, rules, component, data, atoms, hook and browser.
+ *
+ * The package manifest itself, named exceptions and null entries that close internal folders are allowed.
+ * The exports law handles vendored kit entries. The app has no exports to check. For legacy exact keys, the
+ * ledger counts keys by target file. Renaming a file and updating its key carries its allowance without
+ * increasing the count. The check reads manifests without opening source files.
  *
  * @packageDocumentation
  */
@@ -28,10 +24,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Layer } from "./Kinds.schema.ts"
@@ -44,10 +41,15 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import { ledgerFindingLines, ledgerSaidCase, standingFindingFields } from "./internal/listed.ts"
 import { KeyReading, exactAdvice, keyLine, openedIn, openerOf, readKey } from "./internal/patternKeysCode.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, in each package that has one. */
+/**
+ * The ledger's file, in each package that has one.
+ *
+ * @category constants
+ */
 export const patternKeysLedger = ledgerShard("pattern-keys")
 
 const place = S.String.pipe(S.annotateKey({ description: "The package.json and the key's line, as file:line" }))
@@ -55,9 +57,13 @@ const key = S.String.pipe(S.annotateKey({ description: "The export key, as packa
 const target = S.String.pipe(S.annotateKey({ description: "Its target, as package.json writes it" }))
 
 /**
+ * Every UI package exports a pattern key for each kind it opens, or a refusal and each key that does not
+ *
+ * **Details**
+ *
  * What `laws pattern-keys` finds.
  *
- * @category schemas
+ * @category models
  */
 export const PatternKeysFinding = S.TaggedUnion({
   Clean: {
@@ -91,55 +97,141 @@ export const PatternKeysFinding = S.TaggedUnion({
     source: S.String.pipe(S.annotateKey({ description: "Where the kinds it opens are written" }))
   },
   NotAPath: { place, key },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of exact keys moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Standing: standingFindingFields("A listed file whose number of exact keys moved"),
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("PatternKeysFinding", {
     description:
       "Every UI package exports a pattern key for each kind it opens, or a refusal and each key that does not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patternKeysSentence: schema.match({
+      Clean: ({ listed, packages }) =>
+        out(
+          `pattern-keys:check OK  every export key of the ${packages} UI packages is a pattern key of a kind its layer opens or a named exception, but the files the ${listed} lines of ${patternKeysLedger} list`
+        ),
+      Broken: () =>
+        err(
+          "pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
+        ),
+      Unheld: () => err(`pattern-keys:check FAIL  its ledger (${patternKeysLedger} in each package) does not hold:`),
+      OneFileKey: ({ advice, key, place, target }) =>
+        err(
+          `${place}  "${key}": "${target}" names one file: a UI package exports one pattern key for each kind it opens. Instead, ${advice}`
+        ),
+      WrongTarget: ({ key, place, target, wanted }) =>
+        err(
+          `${place}  "${key}": "${target}" is not the target the registry writes for that kind: write "${key}": "${wanted}" (patternKey, Kinds.schema.ts)`
+        ),
+      NotOpened: ({ key, layer, opened, place, source, who }) =>
+        err(
+          A.isReadonlyArrayEmpty(opened)
+            ? `${place}  "${key}" opens no kind: the ${layer} layer opens none (Kinds.schema.ts, exportedBy). Take the key out`
+            : `${place}  "${key}" is not the pattern key of a kind ${who} opens (${A.join(opened, ", ")}; ${source}): write "./*.<kind>" for one of them, or take the key out`
+        ),
+      NotAPath: ({ key, place }) =>
+        err(
+          `${place}  "${key}" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
+        ),
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
+    })
+  }))
 )
 
-/**
- * The decoded value of `PatternKeysFinding`.
- *
- * @category models
- */
 export type PatternKeysFinding = typeof PatternKeysFinding.Type
 
 /** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
 type LedgerStandingEncoded = Standing.Encoded
 
-/** The encoded value of `PatternKeysFinding`, written out, and each of its cases. */
 export declare namespace PatternKeysFinding {
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<PatternKeysFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `PatternKeysFinding` in its serialized form, with `packages`, `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly packages: number
       readonly listed: number
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Broken"`.
+   *
+   * @category models
+   */
   export type Broken = Extract<PatternKeysFinding, { readonly _tag: "Broken" }>
+  /**
+   * The wire representation of the `Broken` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Broken {
+    /**
+     * The `Broken` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Broken"
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Unheld"`.
+   *
+   * @category models
+   */
   export type Unheld = Extract<PatternKeysFinding, { readonly _tag: "Unheld" }>
+  /**
+   * The wire representation of the `Unheld` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unheld {
+    /**
+     * The `Unheld` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unheld"
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"OneFileKey"`.
+   *
+   * @category models
+   */
   export type OneFileKey = Extract<PatternKeysFinding, { readonly _tag: "OneFileKey" }>
+  /**
+   * The wire representation of the `OneFileKey` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OneFileKey {
+    /**
+     * The `OneFileKey` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OneFileKey"
       readonly place: string
@@ -148,8 +240,23 @@ export declare namespace PatternKeysFinding {
       readonly advice: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"WrongTarget"`.
+   *
+   * @category models
+   */
   export type WrongTarget = Extract<PatternKeysFinding, { readonly _tag: "WrongTarget" }>
+  /**
+   * The wire representation of the `WrongTarget` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongTarget {
+    /**
+     * The `WrongTarget` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongTarget"
       readonly place: string
@@ -158,8 +265,23 @@ export declare namespace PatternKeysFinding {
       readonly wanted: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"NotOpened"`.
+   *
+   * @category models
+   */
   export type NotOpened = Extract<PatternKeysFinding, { readonly _tag: "NotOpened" }>
+  /**
+   * The wire representation of the `NotOpened` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOpened {
+    /**
+     * The `NotOpened` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOpened"
       readonly place: string
@@ -170,16 +292,46 @@ export declare namespace PatternKeysFinding {
       readonly source: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"NotAPath"`.
+   *
+   * @category models
+   */
   export type NotAPath = Extract<PatternKeysFinding, { readonly _tag: "NotAPath" }>
+  /**
+   * The wire representation of the `NotAPath` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAPath {
+    /**
+     * The `NotAPath` case of `PatternKeysFinding` in its serialized form, with `place`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAPath"
       readonly place: string
       readonly key: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<PatternKeysFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `PatternKeysFinding` in its serialized form, with `file`, `standing`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -187,13 +339,33 @@ export declare namespace PatternKeysFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<PatternKeysFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `PatternKeysFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `PatternKeysFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Broken.Encoded
@@ -205,43 +377,6 @@ export declare namespace PatternKeysFinding {
     | Standing.Encoded
     | Ledger.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const patternKeysSentence: (finding: PatternKeysFinding) => Line = PatternKeysFinding.match({
-  Clean: ({ listed, packages }) =>
-    out(
-      `pattern-keys:check OK  every export key of the ${packages} UI packages is a pattern key of a kind its layer opens or a named exception, but the files the ${listed} lines of ${patternKeysLedger} list`
-    ),
-  Broken: () =>
-    err(
-      "pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
-    ),
-  Unheld: () => err(`pattern-keys:check FAIL  its ledger (${patternKeysLedger} in each package) does not hold:`),
-  OneFileKey: ({ advice, key, place, target }) =>
-    err(
-      `${place}  "${key}": "${target}" names one file: a UI package exports one pattern key for each kind it opens. Instead, ${advice}`
-    ),
-  WrongTarget: ({ key, place, target, wanted }) =>
-    err(
-      `${place}  "${key}": "${target}" is not the target the registry writes for that kind: write "${key}": "${wanted}" (patternKey, Kinds.schema.ts)`
-    ),
-  NotOpened: ({ key, layer, opened, place, source, who }) =>
-    err(
-      A.isReadonlyArrayEmpty(opened)
-        ? `${place}  "${key}" opens no kind: the ${layer} layer opens none (Kinds.schema.ts, exportedBy). Take the key out`
-        : `${place}  "${key}" is not the pattern key of a kind ${who} opens (${A.join(opened, ", ")}; ${source}): write "./*.<kind>" for one of them, or take the key out`
-    ),
-  NotAPath: ({ key, place }) =>
-    err(
-      `${place}  "${key}" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
-    ),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said)
-})
 
 /** One exact key of a package, with where it is written. */
 interface ExactKey {
@@ -255,7 +390,7 @@ interface ExactKey {
 /**
  * Reads every UI package's `exports` from the repository's root, and holds its exact keys to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Effect.fn.Return<
   ReadonlyArray<PatternKeysFinding>,
@@ -290,7 +425,7 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
       const text = yield* repo.text(repo.join(repo.root, where))
       const manifest = yield* repo.json(Manifest)(repo.join(repo.root, where))
       const placeOf = (key: string) => `${where}:${keyLine(text, key)}`
-      const readings = A.map(R.toEntries(manifest.exports), ([key, target]) => ({
+      const readings = R.collect(manifest.exports, (key, target) => ({
         key,
         reading: readKey({ dir: ui.dir, layer: ui.layer, key, target })
       }))
@@ -364,11 +499,13 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
     { concurrency: 1 }
   )
   const cleared = A.flatMap(listedStill, (file): ReadonlyArray<PatternKeysFinding> =>
-    A.filterMap(
-      O.toArray(standingOf(ledger.success, { file, now: 0 })),
-      Filter.fromPredicateOption((standing) =>
-        O.map(standingWords(standing, partOf(file)), (words) =>
-          PatternKeysFinding.cases.Standing.make({ file, words, standing })
+    standingOf(ledger.success, { file, now: 0 }).pipe(
+      O.toArray,
+      A.filterMap(
+        Filter.fromPredicateOption((standing) =>
+          O.map(standingWords(standing, partOf(file)), (words) =>
+            PatternKeysFinding.cases.Standing.make({ file, words, standing })
+          )
         )
       )
     )

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51176ce3b2af23ba56d0e95e570b6d462867e464df074a126ee368eab9a4e2dd",
+  "review_key": "similar-code:review:v1:a500316f4c43a639cc371968e2a996492d1f0f6f52b8e6389b55faa4725f8c37",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderMenu is the data table's header menu (sort, unit, hide); DataGridColumnMenuItems are the data grid's column menu items over its own table (pin, sort, hide). Two components' menus over different features."
+}

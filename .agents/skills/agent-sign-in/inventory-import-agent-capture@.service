@@ -1,0 +1,41 @@
+[Unit]
+Description=Inventory Import masked capture on a private display
+CollectMode=inactive-or-failed
+
+[Service]
+Type=notify
+NotifyAccess=all
+TimeoutStartSec=8
+TimeoutStopSec=8
+RuntimeMaxSec=90
+KillMode=mixed
+UMask=0077
+UnsetEnvironment=WAYLAND_DISPLAY WAYLAND_SOCKET XDG_ACTIVATION_TOKEN DESKTOP_STARTUP_ID
+Environment=HOME=%h/.local/share/inventory-import-agent-chrome
+Environment=XDG_CONFIG_HOME=%h/.local/share/inventory-import-agent-chrome/config
+Environment=XDG_CACHE_HOME=%h/.local/share/inventory-import-agent-chrome/cache
+Environment=XDG_DATA_HOME=%h/.local/share/inventory-import-agent-chrome/data
+Environment=XDG_STATE_HOME=%h/.local/share/inventory-import-agent-chrome/state
+Environment=REQUEST=%t/%i
+Environment=XAUTHORITY=%t/%i/Xauthority
+# Start under the sign-in service's lease and keep the user manager's native keyring environment.
+ExecStart=:/usr/bin/flock --nonblock --no-fork %h/.local/share/inventory-import-agent-chrome /usr/bin/bash -ec '\
+    lock="$HOME/chrome/SingletonLock"; \
+    if [[ -L "$lock" ]]; then owner=$(readlink -- "$lock"); pid=${owner##*-}; [[ ${owner%%-*} == "$(hostname)" && $pid =~ ^[0-9]+$ && ! -e /proc/$pid ]]; else [[ ! -e "$lock" ]]; fi; \
+    [[ -r "$XAUTHORITY" ]]; \
+    export DISPLAY; IFS= read -r DISPLAY < "$REQUEST/display"; [[ $DISPLAY =~ ^:[0-9]+$ ]]; \
+    IFS= read -r source < "$REQUEST/source"; \
+    xdpyinfo >/dev/null 2>&1; \
+    [[ -p "$REQUEST/close" ]]; exec 3<>"$REQUEST/close" 4>/dev/null; \
+    systemd-notify --ready; \
+    exec /opt/google/chrome/google-chrome --ozone-platform=x11 --user-data-dir="$HOME/chrome" \
+    --profile-directory=Default --no-first-run --no-default-browser-check --disable-background-networking \
+    --disable-sync --disable-extensions --remote-debugging-pipe -- "$source"'
+# Request a normal shutdown. The browser's reply descriptor goes to /dev/null.
+ExecStop=:/usr/bin/bash -ec '\
+    cat "$REQUEST/close-request" > "$REQUEST/close"; \
+    while kill -0 "$MAINPID" 2>/dev/null; do sleep 0.05; done'
+# Only the capture instance can attest to a clean browser exit for its request.
+ExecStopPost=:/usr/bin/bash -ec 'if [[ "$SERVICE_RESULT" == success && "$EXIT_CODE" == exited && "$EXIT_STATUS" == 0 ]]; then touch "$REQUEST/closed"; fi'
+StandardOutput=null
+StandardError=null

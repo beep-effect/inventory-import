@@ -18,7 +18,6 @@ import {
   blockFiles,
   blockFilesLedger,
   blockFilesRules,
-  blockFilesSentence,
   heldToLedger,
   holdsIn,
   readWhole
@@ -26,7 +25,7 @@ import {
 import type { Layer as KindLayer } from "../src/commands/Laws/Kinds.schema.ts"
 import { Standing, ledgerReadsFile } from "../src/commands/Laws/internal/ledger.ts"
 import { readModuleImports, stateFileOf } from "../src/commands/Laws/internal/stateFilesCode.ts"
-import { draftWholeReaders, noticesFolder, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
+import { noticesFolder, pageHeaderSource, stateWholeReaders, viewsSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -34,7 +33,7 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
  * The law's report, in a repository whose main holds the tree: its ledger is compared with main's, so the tree is a
  * git repository first.
  */
-const judged = Effect.andThen(onMain(), Effect.map(blockFiles(), render(blockFilesSentence)))
+const judged = Effect.andThen(onMain(), Effect.map(blockFiles(), render(BlockFilesFinding.blockFilesSentence)))
 
 /** The repository this test runs in, for the pilot's real files. */
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -112,8 +111,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the law held every kind of block to its file (Benjamin, 2026-11-26, "Hold all
-  // kinds").
+  // Each case below passed before the law held every kind of block to its file.
   it.effect(
     "refuses an aggregate, a decision, a model or a request context outside its own ending",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -356,11 +354,14 @@ describe("laws block-files", () => {
     "reads a maker through parentheses, !, as, satisfies, <T>x, x<T> and a sequence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const policy: {
-        (callee: string): (stem: string) => Readonly<Record<string, string>>
-        (stem: string, callee: string): Readonly<Record<string, string>>
-      } = dual(2, (stem: string, callee: string) => ({
-        [`packages/shop/domain/src/${stem}.rules.ts`]: `${domain}export class ${stem} extends ${callee}("${stem}", {}) {}\n`
-      }))
+        (callee: string): (stem: string) => R.ReadonlyRecord<string, string>
+        (stem: string, callee: string): R.ReadonlyRecord<string, string>
+      } = dual(2, (stem: string, callee: string) =>
+        R.singleton(
+          `packages/shop/domain/src/${stem}.rules.ts`,
+          `${domain}export class ${stem} extends ${callee}("${stem}", {}) {}\n`
+        )
+      )
       const report = yield* inTree(
         {
           ...placed,
@@ -455,7 +456,7 @@ describe("laws block-files", () => {
   )
 
   // Both passed until every model's events and commands had files of their own: usage's `Allowance` was the last
-  // aggregate that declared its event and its command inline (goals/module-kinds-everywhere, step 2).
+  // aggregate that declared its event and its command inline.
   it.effect(
     "refuses an event or a command in the file of the aggregate or decision that decides it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -587,7 +588,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the law read the registry of kinds (goals/module-kinds, steps 1 and 2).
+  // Each case below passed before the law read the registry of kinds.
   it.effect(
     "refuses an ending that is no kind, a file with none, and one that says what another kind says",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -646,8 +647,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the law held decisions 2 and 8 and the kinds of decisions 7 and 9 to 11
-  // (goals/module-kinds, steps 5 and 6).
+  // Each case below passed before the law held the deciders' files and their kinds.
   const event = (tag: string): string =>
     `${domain}export class Event extends Domain.Event("${tag}", {}) {}\nexport const evolve = (state: unknown) => state\n`
   const command = (tag: string): string =>
@@ -760,7 +760,7 @@ describe("laws block-files", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tags = ["Add", "Drop", "Empty", "Open", "Pay", "Ship"]
       const under = (folder: string) =>
-        R.fromEntries(A.map(tags, (tag) => [`${folder}/${tag}.command.ts`, command(tag)] as const))
+        R.fromIterableWith(tags, (tag) => [`${folder}/${tag}.command.ts`, command(tag)] as const)
       const flat = under("packages/shop/domain/src/Cart")
       const folded = under("packages/shop/domain/src/Cart/commands")
       const held = yield* inTree(
@@ -832,7 +832,7 @@ describe("laws block-files", () => {
     })
   )
 
-  // Each case below passed before the registry had a layer for every package (goals/module-kinds-everywhere, step 5).
+  // Each case below passed before the registry had a layer for every package.
   const everywhere = {
     "packages/drivers/sql/package.json": json({ name: "@x/sql", beep: { family: "drivers" } }),
     "packages/drivers/sql/src/Sql.service.ts": `${context}export class Sql extends Context.Service<Sql, {}>()("Sql") {}\n`,
@@ -892,7 +892,8 @@ describe("laws block-files", () => {
     })
   )
 
-  // The UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29; the app's value and hook, 2026-11-30).
+  // The UI layers' batch of kinds, and the app's value and hook after it.
+  // decision: 2026-11-29-the-ui-layers-batch-of-kinds
   // Each case below was refused before the registry learned it. No file was renamed with it.
   const batch = {
     "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { layer: "web" } }),
@@ -911,7 +912,7 @@ describe("laws block-files", () => {
     "packages/widgets/package.json": json({ name: "@x/widgets", beep: { family: "ui-system", layer: "library" } }),
     "packages/widgets/src/values/Theme.value.ts": "export const Theme = 1\n",
     "packages/widgets/src/SaveFile.browser.ts": "export const save = () => 1\n",
-    "packages/widgets/src/Theme.hook.ts": "export const useTheme = () => 1\n",
+    "packages/widgets/src/Media.hook.ts": "export const useMedia = () => 1\n",
     "packages/widgets/src/Page.runtime.ts": "export const runtime = () => 1\n",
     "packages/widgets/src/Fonts.data.ts": "export const fonts = 1\n"
   }
@@ -994,8 +995,10 @@ describe("laws block-files", () => {
   )
 })
 
-// In a UI package internal/ is no exemption, and src/internal/ holds identity.ts and nothing else (explorations/
-// ideal-architecture, decisions of 2026-11-29). Each refusal below passed before the law read it.
+// In a UI package internal/ is no exemption, and the source's internal folder holds identity.ts and nothing else.
+// Each refusal below passed before the law read it.
+// decision: 2026-11-29-internal-is-no-exemption-in-a-ui-package
+// decision: 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package
 describe("laws block-files: internal/ in a UI package", () => {
   /** The law's report once main holds the tree and the branch has run each of `commands` and written `after`. */
   const onBranch = Effect.fn("onBranch")(function* ({
@@ -1013,7 +1016,7 @@ describe("laws block-files: internal/ in a UI package", () => {
       discard: true
     })
     const found = yield* blockFiles()
-    return render(blockFilesSentence)(found)
+    return render(BlockFilesFinding.blockFilesSentence)(found)
   })
 
   const identity = 'export const $I = "identity"\n'
@@ -1043,11 +1046,11 @@ describe("laws block-files: internal/ in a UI package", () => {
       name: "@x/ui",
       beep: { family: "ui-system", layer: "library" }
     }),
-    // The kit's vendored folders are not UI files (internal/uiPackages.ts): what the registry put there stays.
+    // The kit's vendored folders are not UI files (uiPackages.ts): what the registry put there stays.
     "packages/foundation/ui-system/ui/src/components/internal/slot.tsx": "export const Slot = () => null\n",
     "apps/shop/package.json": json({ name: "@x/shop-app" }),
     "apps/shop/src/web/Shell.component.tsx": "export const Shell = () => null\n",
-    // An app's UI is src/web/ alone: its server and its own identity keep the exemption.
+    // An app's UI is its web source folder alone: its server and its own identity keep the exemption.
     "apps/shop/src/server/internal/rows.ts": "export const rows = 1\n",
     "apps/shop/src/internal/identity.ts": identity,
     "packages/shop/domain/package.json": json({ name: "@x/shop-model", beep: { layer: "domain" } }),
@@ -1096,7 +1099,7 @@ describe("laws block-files: internal/ in a UI package", () => {
           "packages/foundation/ui-system/form/src/internal/errorMessage.ts": "export const message = 1\n",
           "packages/foundation/ui-system/ui/src/internal/browser.ts": "export const browser = 1\n",
           "apps/shop/src/web/internal/Shell.rules.ts": "export const rule = 1\n",
-          // Only src/internal/identity.ts is held: a module's own internal/ holds nothing, its identity.ts included.
+          // Only the source's own identity.ts is held: a module's own internal/ holds nothing, its identity.ts included.
           "packages/shop/web/src/Items/internal/identity.ts": identity
         },
         judged
@@ -1118,7 +1121,7 @@ describe("laws block-files: internal/ in a UI package", () => {
 
   const listed = "packages/review/src/internal/parts.tsx"
   const reviewLedger = `packages/review/${blockFilesLedger}`
-  const held = { ...ui, [listed]: "export const Part = () => null\n", [reviewLedger]: json({ [listed]: 1 }) }
+  const held = { ...ui, [listed]: "export const Part = () => null\n", [reviewLedger]: json(R.singleton(listed, 1)) }
 
   it.effect(
     "holds a listed file at its number and refuses an unlisted one",
@@ -1167,10 +1170,12 @@ describe("laws block-files: internal/ in a UI package", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/shop/web/src/internal/draft.ts"
       const webLedger = `packages/shop/web/${blockFilesLedger}`
-      const one = { ...ui, [file]: "export const draft = 1\n", [webLedger]: json({ [file]: 1 }) }
+      const one = { ...ui, [file]: "export const draft = 1\n", [webLedger]: json(R.singleton(file, 1)) }
       const grew = yield* inTree(
         one,
-        onBranch({ after: { [file]: 'import { Event } from "./Opened.event.ts"\nexport const draft = Event\n' } })
+        onBranch({
+          after: R.singleton(file, 'import { Event } from "./Opened.event.ts"\nexport const draft = Event\n')
+        })
       )
       expect(A.drop(printed(grew), 1)).toEqual([
         refusal(file, "draft", "ts", "a web"),
@@ -1183,14 +1188,14 @@ describe("laws block-files: internal/ in a UI package", () => {
   it("says a listed file that breaks the law no more is to come off, and one that lost a line is to be lowered", () => {
     const file = "packages/review/src/internal/parts.tsx"
     const line = BlockFilesFinding.cases.Unkind.make({ file, says: "sits in an internal/ folder", write: "move it" })
-    expect(heldToLedger([], { ledger: { [file]: 1 }, read: [file] })).toEqual([
+    expect(heldToLedger([], { ledger: R.singleton(file, 1), read: [file] })).toEqual([
       BlockFilesFinding.cases.Standing.make({
         file,
         standing: Standing.cases.Clean.make({}),
         words: `is listed in ${blockFilesLedger} but breaks the rule no more: take its line off`
       })
     ])
-    expect(heldToLedger([line], { ledger: { [file]: 2 }, read: [file] })).toEqual([
+    expect(heldToLedger([line], { ledger: R.singleton(file, 2), read: [file] })).toEqual([
       BlockFilesFinding.cases.Standing.make({
         file,
         standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
@@ -1204,7 +1209,7 @@ describe("laws block-files: internal/ in a UI package", () => {
   it.effect(
     "refuses a ledger that rose above main's, or lists a file main does not",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const raised = yield* inTree(held, onBranch({ after: { [reviewLedger]: json({ [listed]: 2 }) } }))
+      const raised = yield* inTree(held, onBranch({ after: R.singleton(reviewLedger, json(R.singleton(listed, 2))) }))
       expect(A.drop(printed(raised), 1)).toEqual([
         `err:   ${listed}  breaks the rule in 1 places, fewer than the 2 ${blockFilesLedger} holds it to: lower its number to 1`,
         `err:   ${listed}  is held at 2 in ${reviewLedger}, above the 1 main holds it to: a number only falls`
@@ -1233,7 +1238,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
       discard: true
     })
     const found = yield* blockFiles()
-    return render(blockFilesSentence)(found)
+    return render(BlockFilesFinding.blockFilesSentence)(found)
   })
 
   const machine =
@@ -1354,7 +1359,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
       ])
       const grew = yield* inTree(
         listed,
-        onBranch({ [bagAtoms]: `${'import { initial as again } from "./Bag.state.ts"\n'}${listed[bagAtoms]}` })
+        onBranch(R.singleton(bagAtoms, `${'import { initial as again } from "./Bag.state.ts"\n'}${listed[bagAtoms]}`))
       )
       expect(A.drop(printed(grew), 1)).toContainEqual(
         `err:   ${bagAtoms}  breaks the rule in 6 places, more than the 5 ${blockFilesLedger} holds it to: a listed file may only lose places. Fix the new ones`
@@ -1365,7 +1370,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         {
           ...listed,
           [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
-          [webLedger]: json({ ...lines, [draft]: 2 })
+          [webLedger]: json(R.set(lines, draft, 2))
         },
         onBranch({})
       )
@@ -1382,10 +1387,10 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         ...whole,
         [marker]: "",
         [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
-        [webLedger]: json({ [draft]: 1 })
+        [webLedger]: json(R.singleton(draft, 1))
       }
       const onMainOnly = R.filter(before, Str.isNonEmpty)
-      const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json({ [draft]: 2 }) }
+      const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json(R.singleton(draft, 2)) }
       const rose = yield* inTree(onMainOnly, onBranch(risen))
       expect(printed(rose)).toEqual([expect.stringContaining("block-files:check OK")])
       // While it rises, only rule state's places join: a new internal/ file, rule internal's alone, is refused.
@@ -1402,7 +1407,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         `err:   ${other}  is in ${webLedger} but not on main, at 1, and the rule state and holds of block-files, which its ledger rises once for, finds 0 of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       ])
       // The same ledger against a main that has the marker already: the rise is refused.
-      const again = yield* inTree({ ...onMainOnly, [marker]: json({ reads: blockFilesRules }) }, onBranch(risen))
+      const again = yield* inTree(R.set(onMainOnly, marker, json({ reads: blockFilesRules })), onBranch(risen))
       expect(A.drop(printed(again), 1)).toEqual([
         `err:   ${draft}  is held at 2 in ${webLedger}, above the 1 main holds it to: a number only falls`
       ])
@@ -1414,9 +1419,9 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const draft = "packages/shop/web/src/internal/draft.ts"
       const onMainOnly = {
-        ...R.filter(whole, (_, file) => file !== marker),
+        ...R.remove(whole, marker),
         [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
-        [webLedger]: json({ [draft]: 1 })
+        [webLedger]: json(R.singleton(draft, 1))
       }
       const webTest = "packages/shop/web/test/Till.test.ts"
       const besideTest = "packages/shop/web/src/Till.test.ts"
@@ -1430,7 +1435,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
           [besideTest]: 'import { update } from "./Cart.state.ts"\nexport const t = update\n',
           [modelTest]: 'import { evolve } from "../src/Basket/events/Opened.event.ts"\nexport const t = evolve\n',
           [webLedger]: json({ [draft]: 2, [webTest]: 1, [besideTest]: 1 }),
-          [modelLedger]: json({ [modelTest]: 1 })
+          [modelLedger]: json(R.singleton(modelTest, 1))
         })
       )
       // The two web tests' picks are rule state's and come in; the model test's pick is rule internal's and may not.
@@ -1443,7 +1448,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
 
 layer(here)("the pilot's real files against rule state", (it) => {
   it.effect(
-    "the draft's files read Draft.state.ts whole and nothing by name; Notices, the kit's PageHeader and Views read no state file by name",
+    "the upload's and the item editor's files read their state file whole and nothing by name; Notices, the kit's PageHeader and Views read no state file by name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const inWeb = yield* repo.files(repo.join(repo.root, "packages/catalog/web/src"))
@@ -1457,7 +1462,7 @@ layer(here)("the pilot's real files against rule state", (it) => {
           A.map(inNotices, (path) => repo.relative(path, repo.root)),
           (file) => /\.tsx?$/.test(file)
         ),
-        [pageHeaderSource, viewsSource, ...draftWholeReaders]
+        [pageHeaderSource, viewsSource, ...stateWholeReaders]
       )
       const read = yield* Effect.forEach(
         files,
@@ -1469,19 +1474,22 @@ layer(here)("the pilot's real files against rule state", (it) => {
           const stateOf = (specifier: string) => stateFileOf({ importer: file, specifier, packages: [], states })
           return {
             states: A.filter(found, (one) => O.isSome(stateOf(one.from))).length,
-            said: A.map(readWhole(file, found, stateOf), (finding) => blockFilesSentence(finding).text)
+            said: A.map(
+              readWhole(file, found, stateOf),
+              (finding) => BlockFilesFinding.blockFilesSentence(finding).text
+            )
           }
         }),
         { concurrency: 1 }
       )
-      // Not empty: the draft's files read a state file, whole.
+      // Not empty: those files read a state file, whole.
       expect(A.reduce(read, 0, (sum, one) => sum + one.states)).toBeGreaterThan(0)
       expect(A.flatMap(read, (one) => one.said)).toEqual([])
     })
   )
 })
 
-// goals/ui-grammar, step 6, rule holds: each UI file exports what its kind's row says it holds (`Kind.uiHolds`).
+// Rule holds: each UI file exports what its kind's row says it holds (`Kind.uiHolds`).
 describe("laws block-files: a UI file exports what its kind holds", () => {
   const errorClass = `${schema}export class Failed extends S.TaggedError<Failed, { readonly brand: unique symbol }>()("Failed", {}) {}\n`
   const atom = 'import * as Atom from "effect/reactivity/Atom"\n'
@@ -1493,7 +1501,10 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
   } = dual(
     3,
     (file: string, source: string, { layer = "web" }: { readonly layer?: KindLayer }): ReadonlyArray<string> =>
-      A.map(holdsIn({ file, source, layer, root: O.none() }), (finding) => blockFilesSentence(finding).text)
+      A.map(
+        holdsIn({ file, source, layer, root: O.none() }),
+        (finding) => BlockFilesFinding.blockFilesSentence(finding).text
+      )
   )
 
   /** The names rule holds refuses in one file. */
@@ -1586,7 +1597,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     ])
   })
 
-  // Benjamin, 2026-11-30: "a runtime file refuses a literal constant and a schema".
+  // decision: 2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema
   it("refuses a literal constant and a schema in a runtime file, each sent to its own kind's file", () => {
     expect(
       said(
@@ -1600,7 +1611,8 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     ])
   })
 
-  // Benjamin, 2026-11-30: "an export its layer holds no kind for is refused". The client holds no data and no hook
+  // decision: 2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused
+  // The client holds no data and no hook
   // kind, so neither has a file beside the atoms file to move to.
   it("refuses an export its layer holds no kind for, and sends it to the package that uses it", () => {
     expect(
@@ -1661,7 +1673,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
           layer: "web",
           root: O.some({ file: root, context: "shop" })
         }),
-        (finding) => blockFilesSentence(finding).text
+        (finding) => BlockFilesFinding.blockFilesSentence(finding).text
       )
     ).toEqual([
       "  packages/shop/web/src/Shop.runtime.ts exports no shopApi: a slice's root runtime file exports ShopClient, the service its Api is called through, and shopApi, its atoms of the Api: export shopApi here"
@@ -1732,7 +1744,8 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     ).toEqual([])
   })
 
-  // Benjamin, 2026-11-30: "a hook file also holds the React contexts its hooks read". The syntax tells a context by a
+  // decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
+  // The syntax tells a context by a
   // call of createContext, or by a name destructured from a call beside a use<X> name; beside no hook it is a value.
   it("passes the React contexts a hook file's hooks read, and refuses them in a hook file with no hook", () => {
     const hook = "packages/shop/web/src/Form.hook.ts"
@@ -1798,7 +1811,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
       discard: true
     })
     const found = yield* blockFiles()
-    return render(blockFilesSentence)(found)
+    return render(BlockFilesFinding.blockFilesSentence)(found)
   })
 
   const marker = ledgerReadsFile(blockFilesLedger)
@@ -1838,7 +1851,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     })
   )
 
-  // Benjamin, 2026-11-30: "rule holds reads the browser package's browser and runtime files".
+  // decision: 2026-11-30-rule-holds-reads-the-browser-packages-browser-and-runtime-files
   it.effect(
     "reads the .browser.ts and .runtime.ts files of a foundation package of the kind browser, and no other library's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -1875,13 +1888,13 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
         ...web,
         [draft]: "export const draft = 1\n",
         [marker]: json({ reads: ["internal", "state"] }),
-        [webLedger]: json({ [draft]: 1 })
+        [webLedger]: json(R.singleton(draft, 1))
       }
       const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json({ [draft]: 1, [atoms]: 2 }) }
       const rose = yield* inTree(before, onBranch(risen))
       expect(printed(rose)).toEqual([expect.stringContaining("block-files:check OK")])
       // Without the rise, the two places are refused.
-      const unlisted = yield* inTree(before, onBranch({ [marker]: json({ reads: blockFilesRules }) }))
+      const unlisted = yield* inTree(before, onBranch(R.singleton(marker, json({ reads: blockFilesRules }))))
       expect(unlisted.failed).toBe(true)
       // A new place of rule internal in the same change: refused.
       const other = "packages/shop/web/src/internal/other.ts"
@@ -1936,7 +1949,10 @@ layer(here)("the pilot's real files against rule holds", (it) => {
         files,
         Effect.fnUntraced(function* ([file, layer]): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
           const source = yield* repo.text(repo.join(repo.root, file))
-          return A.map(holdsIn({ file, source, layer, root: O.none() }), (finding) => blockFilesSentence(finding).text)
+          return A.map(
+            holdsIn({ file, source, layer, root: O.none() }),
+            (finding) => BlockFilesFinding.blockFilesSentence(finding).text
+          )
         }),
         { concurrency: 1 }
       )

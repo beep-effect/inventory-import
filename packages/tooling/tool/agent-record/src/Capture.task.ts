@@ -19,6 +19,7 @@ import * as Path from "effect/Path"
 import * as Random from "effect/Random"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -41,21 +42,17 @@ import type { SourceFiles } from "@beep/agent-record-model/SourceReader"
 import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
 
 import { CaptureInvariant, LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
-import {
-  CaptureLedger,
-  CaptureLedgerFromJson,
-  LedgerEntry,
-  byFile,
-  lastCapture,
-  record
-} from "./CaptureLedger.schema.ts"
-import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
-import { toEnrollment } from "./LocalEnrollment.schema.ts"
+import { CaptureLedger, LedgerEntry, lastCapture, record } from "./CaptureLedger.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 const $Natural = S.Natural
 
 /**
+ * What a capture run did
+ *
+ * **Details**
+ *
  * What a capture run did, counted by receipt, with what it could not judge beside it.
  *
  * @category models
@@ -71,10 +68,20 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Bytes written in segments" })),
     unjudged: $Natural.pipe(S.annotateKey({ description: "Sessions left out: their repository could not be told" }))
   }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
-) {}
+) {
+  /** Counts what the run captured and reports the sources it could not judge. */
+  static readonly sentence = (self: CaptureSummary): string =>
+    `Captured ${self.segments} segment${self.segments === 1 ? "" : "s"} (${ByteSize.format(self.size)}) into ${self.run}. ` +
+    `Sources: ${self.covered} covered, ${self.idle} idle, ${self.unparsed} could not be read, ${self.absent} absent. ` +
+    `Sessions left out because their repository could not be told: ${self.unjudged}. Nothing left the machine.`
+}
 
-/** `CaptureSummary` on the wire. */
 export declare namespace CaptureSummary {
+  /**
+   * The run identifier and counts for coverage, absence, parsing, bytes and stored segments.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly run: string
     readonly covered: number
@@ -86,19 +93,6 @@ export declare namespace CaptureSummary {
     readonly unjudged: number
   }
 }
-
-/**
- * A capture run's summary in one sentence, its counts and what it could not judge.
- *
- * @category combinators
- */
-export const captureSentence = (self: CaptureSummary): string =>
-  `Captured ${self.segments} segment${self.segments === 1 ? "" : "s"} (${ByteSize.format(self.size)}) into ${self.run}. ` +
-  `Sources: ${self.covered} covered, ${self.idle} idle, ${self.unparsed} could not be read, ${self.absent} absent. ` +
-  `Sessions left out because their repository could not be told: ${self.unjudged}. Nothing left the machine.`
-
-const ReceiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
-const ManifestJson = S.fromJsonString(Manifest)
 
 /** What capturing one source gave: its receipt, segments, redaction counts, ledger entries and unjudged sessions. */
 interface SourceCapture {
@@ -119,7 +113,7 @@ interface FileCapture {
 /**
  * One capture run of the enrolled repositories' sources into the outbox under `data`.
  *
- * @category tasks
+ * @category programs
  */
 export const capture = Effect.fn("capture")(function* (input: {
   /** The machine's enrollment. */
@@ -138,16 +132,9 @@ export const capture = Effect.fn("capture")(function* (input: {
   const redactor = yield* Redactor
   const now = yield* DateTime.now
 
-  const unwritable =
-    (file: string) =>
-    (error: { readonly message: string }): OutboxUnwritable =>
-      OutboxUnwritable.make({
-        file,
-        reason: Str.isNonEmpty(error.message) ? error.message : "the platform said nothing"
-      })
   const sha256 = (bytes: Uint8Array) =>
     Effect.flatMap(digest.digestHex(Digest.sha256, bytes), (hex) =>
-      S.decodeEffect(Sha256)(hex).pipe(
+      Sha256.decodeEffect(hex).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.die(CaptureInvariant.make({ message: `the digest ${hex} is not 64 hex digits` }))
         )
@@ -155,13 +142,15 @@ export const capture = Effect.fn("capture")(function* (input: {
     )
 
   const ledgerFile = path.join(input.data, "ledger.json")
-  const ledger = (yield* fs.exists(ledgerFile).pipe(Effect.mapError(unwritable(ledgerFile))))
-    ? yield* fs.readFileString(ledgerFile).pipe(
-        Effect.flatMap(S.decodeEffect(CaptureLedgerFromJson)),
-        Effect.mapError((error) => LedgerUnreadable.make({ file: ledgerFile, reason: error.message }))
-      )
+  const ledger = (yield* fs.exists(ledgerFile).pipe(Effect.mapError(OutboxUnwritable.fromError(ledgerFile))))
+    ? yield* fs
+        .readFileString(ledgerFile)
+        .pipe(
+          Effect.flatMap(CaptureLedger.FromJson.decodeEffect),
+          Effect.mapError(LedgerUnreadable.fromError(ledgerFile))
+        )
     : CaptureLedger.make({ entries: [] })
-  const index = byFile(ledger)
+  const index = CaptureLedger.byFile(ledger)
   const lastOf = lastCapture(index)
 
   const draw = yield* Random.nextIntBetween(0, 0xffffff)
@@ -170,7 +159,9 @@ export const capture = Effect.fn("capture")(function* (input: {
   const run = path.join(input.data, "outbox", `${stamp}-${suffix}`)
   const staging = path.join(input.data, "capturing", path.basename(run))
   const segmentsFolder = path.join(staging, "segments")
-  yield* fs.makeDirectory(segmentsFolder, { recursive: true }).pipe(Effect.mapError(unwritable(segmentsFolder)))
+  yield* fs
+    .makeDirectory(segmentsFolder, { recursive: true })
+    .pipe(Effect.mapError(OutboxUnwritable.fromError(segmentsFolder)))
 
   const writer = Writer.make({
     person: input.enrollment.person,
@@ -192,7 +183,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     const redacted = yield* redactor.redact(bytes)
     const hash = yield* sha256(redacted.bytes)
     const target = path.join(segmentsFolder, `${hash}.seg`)
-    yield* fs.writeFile(target, redacted.bytes).pipe(Effect.mapError(unwritable(target)))
+    yield* fs.writeFile(target, redacted.bytes).pipe(Effect.mapError(OutboxUnwritable.fromError(target)))
     return {
       segment: Segment.make({
         source,
@@ -214,25 +205,37 @@ export const capture = Effect.fn("capture")(function* (input: {
   }): Effect.fn.Return<FileCapture, SourceUnreadable | OutboxUnwritable> {
     const { source, file } = part
     const last = lastOf({ root: source.root, file })
-    let after = O.map(last, (entry) => entry.cursor)
-    let entry = O.none<LedgerEntry>()
-    const segments: Array<Segment> = []
-    const redactions: Array<RedactionCount> = []
-    while (true) {
-      const chunk = yield* reader.read(ReadRequest.make({ source, file, after }))
-      if (O.isNone(chunk)) break
-      const read = yield* sha256(chunk.value.bytes)
-      // A file rewritten whole is kept again only when its bytes changed.
-      if (Cursor.guards.Whole(chunk.value.cursor) && O.exists(last, (previous) => previous.read === read)) break
-      const kept = yield* keep({ source, file, cursor: chunk.value.cursor, bytes: chunk.value.bytes })
-      segments.push(kept.segment)
-      redactions.push(...kept.redactions)
-      entry = O.some(LedgerEntry.make({ root: source.root, file, cursor: chunk.value.cursor, read }))
-      if (Cursor.guards.Whole(chunk.value.cursor)) break
-      after = O.some(chunk.value.cursor)
+    const chunks = yield* Stream.paginate(
+      O.map(last, (entry) => entry.cursor),
+      Effect.fnUntraced(function* (after): Effect.fn.Return<
+        readonly [
+          ReadonlyArray<{
+            readonly segment: Segment
+            readonly redactions: ReadonlyArray<RedactionCount>
+            readonly entry: LedgerEntry
+          }>,
+          O.Option<O.Option<Cursor>>
+        ],
+        SourceUnreadable | OutboxUnwritable
+      > {
+        const chunk = yield* reader.read(ReadRequest.make({ source, file, after }))
+        if (O.isNone(chunk)) return [[], O.none<O.Option<Cursor>>()] as const
+        const read = yield* sha256(chunk.value.bytes)
+        // A file rewritten whole is kept again only when its bytes changed.
+        const cursor = chunk.value.cursor
+        const whole = Cursor.guards.Whole(cursor)
+        if (whole && O.exists(last, (previous) => previous.read === read))
+          return [[], O.none<O.Option<Cursor>>()] as const
+        const kept = yield* keep({ source, file, cursor, bytes: chunk.value.bytes })
+        const entry = LedgerEntry.make({ root: source.root, file, cursor, read })
+        return [[{ ...kept, entry }], whole ? O.none<O.Option<Cursor>>() : O.some(O.some(cursor))] as const
+      })
+    ).pipe(Stream.runCollect)
+    return {
+      segments: A.map(chunks, (one) => one.segment),
+      redactions: A.flatMap(chunks, (one) => one.redactions),
+      entry: O.map(A.last(chunks), (one) => one.entry)
     }
-    const captured: FileCapture = { segments, redactions, entry }
-    return captured
   })
 
   /** One source: its receipt, and what it captured. */
@@ -286,7 +289,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     return { segments, redactions, entries, receipt: receipt(coverage), unjudged: listed.success.unjudged }
   })
 
-  const sources = yield* reader.sources(toEnrollment(input.enrollment))
+  const sources = yield* reader.sources(LocalEnrollment.toEnrollment(input.enrollment))
   const bySource = yield* Effect.forEach(sources, captureSource, { concurrency: 1 })
 
   const receipts = A.map(bySource, (one) => one.receipt)
@@ -294,45 +297,58 @@ export const capture = Effect.fn("capture")(function* (input: {
   const totals = A.reduce(
     A.flatMap(bySource, (one) => one.redactions),
     HashMap.empty<RedactionCount["kind"], number>(),
-    (acc, count) => HashMap.set(acc, count.kind, O.getOrElse(HashMap.get(acc, count.kind), () => 0) + count.count)
+    (acc, count) =>
+      HashMap.set(
+        acc,
+        count.kind,
+        acc.pipe(
+          HashMap.get(count.kind),
+          O.getOrElse(() => 0)
+        ) + count.count
+      )
   )
 
   const receiptsFile = path.join(staging, "receipts.json")
-  const receiptsText = yield* S.encodeEffect(ReceiptsJson)(receipts).pipe(
+  const receiptsText = yield* Receipt.Collection.FromJson.encodeEffect(receipts).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ReceiptsJson" }))
     )
   )
-  yield* fs.writeFileString(receiptsFile, receiptsText).pipe(Effect.mapError(unwritable(receiptsFile)))
+  yield* fs.writeFileString(receiptsFile, receiptsText).pipe(Effect.mapError(OutboxUnwritable.fromError(receiptsFile)))
   if (A.isReadonlyArrayNonEmpty(segments)) {
     const manifest = Manifest.make({
       writer,
       createdAt: now,
       segments,
-      redactions: A.map(A.fromIterable(totals), ([kind, count]) => RedactionCount.make({ kind, count }))
+      redactions: totals.pipe(
+        A.fromIterable,
+        A.map(([kind, count]) => RedactionCount.make({ kind, count }))
+      )
     })
     const manifestFile = path.join(staging, "manifest.json")
-    const manifestText = yield* S.encodeEffect(ManifestJson)(manifest).pipe(
+    const manifestText = yield* Manifest.FromJson.encodeEffect(manifest).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ManifestJson" }))
       )
     )
-    yield* fs.writeFileString(manifestFile, manifestText).pipe(Effect.mapError(unwritable(manifestFile)))
+    yield* fs
+      .writeFileString(manifestFile, manifestText)
+      .pipe(Effect.mapError(OutboxUnwritable.fromError(manifestFile)))
   }
 
-  yield* fs.makeDirectory(path.dirname(run), { recursive: true }).pipe(Effect.mapError(unwritable(run)))
-  yield* fs.rename(staging, run).pipe(Effect.mapError(unwritable(run)))
+  yield* fs.makeDirectory(path.dirname(run), { recursive: true }).pipe(Effect.mapError(OutboxUnwritable.fromError(run)))
+  yield* fs.rename(staging, run).pipe(Effect.mapError(OutboxUnwritable.fromError(run)))
 
   // The ledger moves on last, written whole beside itself and then renamed over the old one.
   const nextLedger = record(index)(A.flatMap(bySource, (one) => one.entries))
-  const ledgerText = yield* S.encodeEffect(CaptureLedgerFromJson)(nextLedger).pipe(
+  const ledgerText = yield* CaptureLedger.FromJson.encodeEffect(nextLedger).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(CaptureInvariant.make({ message: "the capture ledger did not encode" }))
     )
   )
   const pending = `${ledgerFile}.pending`
-  yield* fs.writeFileString(pending, ledgerText).pipe(Effect.mapError(unwritable(pending)))
-  yield* fs.rename(pending, ledgerFile).pipe(Effect.mapError(unwritable(ledgerFile)))
+  yield* fs.writeFileString(pending, ledgerText).pipe(Effect.mapError(OutboxUnwritable.fromError(pending)))
+  yield* fs.rename(pending, ledgerFile).pipe(Effect.mapError(OutboxUnwritable.fromError(ledgerFile)))
 
   const count = (is: (coverage: Coverage) => boolean) => A.filter(receipts, (one) => is(one.coverage)).length
   return CaptureSummary.make({

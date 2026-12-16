@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9d188821e8c17468260f4eb28ae803e024789ff8089d2f2c1171d867a2375e3",
+  "review_key": "similar-code:review:v1:c6c762df4f768cf2d1100b077706f3c9b80a3b8d6c0b93d24337a647af65e5c5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterItem and DataTableFilterMenu are distinct sibling components with different props and responsibilities."
+}

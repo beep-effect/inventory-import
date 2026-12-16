@@ -18,6 +18,8 @@ const answered = "inventory:server-answered"
 /**
  * The server answered a request with this status: said to whatever waits for the connection to be back. The server's
  * own failure, and its "too many requests", are no answer.
+ *
+ * @category programs
  */
 export const serverAnswered = (status: number): void => {
   if (statusMayPass(status)) return
@@ -27,6 +29,8 @@ export const serverAnswered = (status: number): void => {
 /**
  * Calls `back` each time the browser says it is online or the server answers a request, from now until the answered
  * function is called, which takes both listeners off. None where the page has no window: nothing is listened for.
+ *
+ * @category programs
  */
 export const heardWhenBack = (back: () => void): O.Option<() => void> =>
   O.map(browserWindow(), (window) => {

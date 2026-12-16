@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:440c1769810b9b6fc981fb3fb863a72172b56641c98ad1ff032526e4f6dcbdf1",
+  "review_key": "similar-code:review:v1:d394c06e63a8ad4892cfcffb462e20bff4d69f17469c32dd8b5a79d1535c19f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sectionAt reads a When to use/Details style section body with heading and spacing problems; exampleAt reads an **Example** (Title) section with its fenced code and example-specific problems."
+}

@@ -13,8 +13,8 @@
 import { expect, layer } from "@effect/vitest"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import type { SchemaError } from "effect/Schema"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -27,6 +27,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   RevisionAhead,
@@ -58,8 +59,11 @@ const previewOf = Effect.fn("test.previewOf")(function* (input: {
   const models = yield* Models
   const member = yield* models.catalogMember
   return yield* member
-    .TakeBackPreview({ importId: input.importId }, { headers: { [actingAsHeader]: input.memberId }, atLeast: [] })
-    .pipe(Effect.catchIf((error) => !S.is(ImportNotFound)(error), Effect.die))
+    .TakeBackPreview(
+      { importId: input.importId },
+      { headers: R.singleton(actingAsHeader, input.memberId), atLeast: [] }
+    )
+    .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
 layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it) => {
@@ -80,6 +84,7 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | BadRequestProblem
       | RequestRejected

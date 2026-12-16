@@ -37,15 +37,15 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { ts } from "ts-morph"
 
-import { KindEnding, endingOf } from "../Laws/Kinds.schema.ts"
-import { readScopedBlock } from "./DocBlock.rules.ts"
 import type {
   DocAbout,
   DocAnnotations,
@@ -54,7 +54,11 @@ import type {
   DocModuleKind,
   DocOverload,
   DocOverloadForm
-} from "./DocModel.schema.ts"
+} from "@beep/doc-model/DocModel.schema"
+import { KindEnding } from "@beep/doc-model/KindEnding.schema"
+
+import { endingOf } from "../Laws/Kinds.schema.ts"
+import { readScopedBlock } from "./DocBlock.rules.ts"
 
 /**
  * The kind of a file from its name: its ending when the registry of kinds knows it, `module` when it has no ending,
@@ -65,7 +69,7 @@ import type {
 export const kindOfFile = (file: string): O.Option<DocModuleKind.Encoded> =>
   O.match(endingOf(file), {
     onNone: () => O.some("module" as const),
-    onSome: (ending) => O.liftPredicate(ending, S.is(KindEnding))
+    onSome: (ending) => O.liftPredicate(ending, KindEnding.is)
   })
 
 // What a local name of a file is bound to by an import: the module, and the name it imports (none for a namespace).
@@ -82,34 +86,33 @@ interface Imported {
 export type Imports = MutableHashMap.MutableHashMap<string, Imported>
 
 /**
- * The names a file binds by its imports: a namespace import to its module, a named import to its module and the name
+ * The names a file binds by its imports: a default import to its module and the name `default`, a namespace import to its module, a named import to its module and the name
  * it imports.
  *
  * @category getters
  */
-export const importsOf = (sourceFile: ts.SourceFile): Imports => {
-  const imports: Imports = MutableHashMap.empty()
-  A.forEach(sourceFile.statements, (statement) => {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) return
-    const module = statement.moduleSpecifier.text
-    const clause = statement.importClause
-    if (clause === undefined) return
-    if (clause.name !== undefined) MutableHashMap.set(imports, clause.name.text, { module, name: O.some("default") })
-    const bindings = clause.namedBindings
-    if (bindings === undefined) return
-    if (ts.isNamespaceImport(bindings)) {
-      MutableHashMap.set(imports, bindings.name.text, { module, name: O.none() })
-      return
-    }
-    A.forEach(bindings.elements, (element) =>
-      MutableHashMap.set(imports, element.name.text, {
-        module,
-        name: O.some((element.propertyName ?? element.name).text)
-      })
-    )
-  })
-  return imports
-}
+export const importsOf = (sourceFile: ts.SourceFile): Imports =>
+  MutableHashMap.fromIterable(
+    Iterable.flatMap(sourceFile.statements, (statement): ReadonlyArray<readonly [string, Imported]> => {
+      if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) return []
+      const module = statement.moduleSpecifier.text
+      const clause = statement.importClause
+      if (clause === undefined) return []
+      const defaultImport: ReadonlyArray<readonly [string, Imported]> =
+        clause.name === undefined ? [] : [Tuple.make(clause.name.text, { module, name: O.some("default") })]
+      const bindings = clause.namedBindings
+      if (bindings === undefined) return defaultImport
+      if (ts.isNamespaceImport(bindings)) {
+        return A.append(defaultImport, Tuple.make(bindings.name.text, { module, name: O.none() }))
+      }
+      return A.appendAll(
+        defaultImport,
+        A.map(bindings.elements, (element) =>
+          Tuple.make(element.name.text, { module, name: O.some((element.propertyName ?? element.name).text) })
+        )
+      )
+    })
+  )
 
 // A name read through the file's imports: the module and the name it exports.
 interface Head {
@@ -132,14 +135,18 @@ const importedName =
   (expression: ts.Expression): O.Option<Head> => {
     const node = unwrapped(expression)
     if (ts.isIdentifier(node)) {
-      return O.flatMap(MutableHashMap.get(imports, node.text), (imported) =>
-        O.map(imported.name, (name) => ({ module: imported.module, name }))
+      return imports.pipe(
+        MutableHashMap.get(node.text),
+        O.flatMap((imported) => O.map(imported.name, (name) => ({ module: imported.module, name })))
       )
     }
     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
       const member = node.name.text
-      return O.flatMap(MutableHashMap.get(imports, node.expression.text), (imported) =>
-        O.isNone(imported.name) ? O.some({ module: imported.module, name: member }) : O.none()
+      return imports.pipe(
+        MutableHashMap.get(node.expression.text),
+        O.flatMap((imported) =>
+          O.isNone(imported.name) ? O.some({ module: imported.module, name: member }) : O.none()
+        )
       )
     }
     return O.none()
@@ -184,26 +191,41 @@ const fromCliCommand = (head: Head): boolean => Str.endsWith("cli/Command")(head
 
 const errorClasses: ReadonlyArray<string> = ["TaggedErrorClass", "ErrorClass", "TaggedError", "Error"]
 
+// What a class's base says it is, the first rule that matches its head deciding.
+const domainKitRoles: R.ReadonlyRecord<string, DocCategory.Encoded> = {
+  Rejection: "errors",
+  RequestContext: "services"
+}
+const headRoles: ReadonlyArray<{
+  readonly matches: (head: Head) => boolean
+  readonly role: (head: Head) => DocCategory.Encoded
+}> = [
+  {
+    matches: fromDomainKit,
+    role: (head) => O.getOrElse(R.get(domainKitRoles, head.name), (): DocCategory.Encoded => "models")
+  },
+  {
+    matches: (head) => isModule("effect/Context")(head) && (head.name === "Service" || head.name === "Reference"),
+    role: () => "services"
+  },
+  { matches: (head) => Str.endsWith("RpcMiddleware")(head.module) && head.name === "Service", role: () => "services" },
+  {
+    matches: isModule("effect/Schema"),
+    role: (head) => (A.contains(errorClasses, head.name) ? "errors" : "models")
+  },
+  { matches: (head) => isModule("effect/Data")(head) && A.contains(errorClasses, head.name), role: () => "errors" }
+]
+
 const propertyTypes: ReadonlyArray<string> = ["Rule", "Asked", "Sometimes", "Invariant"]
 
 // The role a class's heritage decides.
 const classRole =
   (imports: Imports) =>
   (heritage: O.Option<ts.Expression>): O.Option<DocCategory.Encoded> =>
-    O.flatMap(O.flatMap(heritage, chainHead(imports)), (head): O.Option<DocCategory.Encoded> => {
-      if (fromDomainKit(head)) {
-        if (head.name === "Rejection") return O.some("errors")
-        if (head.name === "RequestContext") return O.some("services")
-        return O.some("models")
-      }
-      if (isModule("effect/Context")(head) && (head.name === "Service" || head.name === "Reference")) {
-        return O.some("services")
-      }
-      if (Str.endsWith("RpcMiddleware")(head.module) && head.name === "Service") return O.some("services")
-      if (isModule("effect/Schema")(head)) return O.some(A.contains(errorClasses, head.name) ? "errors" : "models")
-      if (isModule("effect/Data")(head) && A.contains(errorClasses, head.name)) return O.some("errors")
-      return O.none()
-    })
+    heritage.pipe(
+      O.flatMap(chainHead(imports)),
+      O.flatMap((head) => A.findFirst(headRoles, (rule) => rule.matches(head)).pipe(O.map((rule) => rule.role(head))))
+    )
 
 // The last name of a type reference: `Layer` of `Layer.Layer<A>`, `Rule` of `Rule`.
 const typeReferenceName = (
@@ -224,15 +246,17 @@ const isLayerType =
     O.exists(typeReferenceName(type), (reference) =>
       O.match(reference.qualifier, {
         onNone: () =>
-          O.exists(
-            MutableHashMap.get(imports, reference.name),
-            (imported) => imported.module === "effect/Layer" && O.exists(imported.name, (name) => name === "Layer")
+          imports.pipe(
+            MutableHashMap.get(reference.name),
+            O.exists(
+              (imported) => imported.module === "effect/Layer" && O.exists(imported.name, (name) => name === "Layer")
+            )
           ),
         onSome: (qualifier) =>
           reference.name === "Layer" &&
-          O.exists(
-            MutableHashMap.get(imports, qualifier),
-            (imported) => imported.module === "effect/Layer" && O.isNone(imported.name)
+          imports.pipe(
+            MutableHashMap.get(qualifier),
+            O.exists((imported) => imported.module === "effect/Layer" && O.isNone(imported.name))
           )
       })
     )
@@ -278,7 +302,62 @@ const constRole =
 export const isSchemaType = (type: ts.Type): boolean =>
   A.every(["ast", "Rebuild", "DecodingServices", "EncodingServices"], (name) => type.getProperty(name) !== undefined)
 
-/** Finds the Effect dual call that supplies a value, directly or through immutable bindings. */
+const isAlias = (symbol: ts.Symbol | undefined): symbol is ts.Symbol =>
+  symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0
+
+// The declaration of the value an identifier names, through an import's alias and a shorthand property.
+const valueDeclared = ({
+  checker,
+  node
+}: {
+  readonly checker: ts.TypeChecker
+  readonly node: ts.Identifier
+}): ts.Declaration | undefined => {
+  const symbol = ts.isShorthandPropertyAssignment(node.parent)
+    ? checker.getShorthandAssignmentValueSymbol(node.parent)
+    : checker.getSymbolAtLocation(node)
+  return (isAlias(symbol) ? checker.getAliasedSymbol(symbol) : symbol)?.valueDeclaration
+}
+
+// The `const` an identifier names, through an import's alias, when it has an initializer not yet followed.
+const constNamed = (input: {
+  readonly checker: ts.TypeChecker
+  readonly node: ts.Identifier
+  readonly seen: ReadonlyArray<ts.VariableDeclaration>
+}): O.Option<{ readonly declaration: ts.VariableDeclaration; readonly initializer: ts.Expression }> => {
+  const declaration = valueDeclared(input)
+  if (declaration === undefined || !ts.isVariableDeclaration(declaration)) return O.none()
+  const isConst =
+    ts.isVariableDeclarationList(declaration.parent) && (declaration.parent.flags & ts.NodeFlags.Const) !== 0
+  const initializer = declaration.initializer
+  return isConst && initializer !== undefined && !A.contains(input.seen, declaration)
+    ? O.some({ declaration, initializer })
+    : O.none()
+}
+
+// The expression as a call of `dual` from `effect/Function` whose callee is an imported binding.
+const dualCallOf = (input: {
+  readonly checker: ts.TypeChecker
+  readonly imports: Imports
+  readonly node: ts.Expression
+}): O.Option<ts.CallExpression> => {
+  const { node } = input
+  if (!ts.isCallExpression(node)) return O.none()
+  const named = O.exists(
+    importedName(input.imports)(node.expression),
+    (head) => head.name === "dual" && head.module === "effect/Function"
+  )
+  if (!named) return O.none()
+  const callee = unwrapped(node.expression)
+  const name = ts.isPropertyAccessExpression(callee) ? unwrapped(callee.expression) : callee
+  return isAlias(input.checker.getSymbolAtLocation(name)) ? O.some(node) : O.none()
+}
+
+/**
+ * Finds the Effect dual call that supplies a value, directly or through immutable bindings.
+ *
+ * @category getters
+ */
 export const dualCall = ({ imports, checker }: FacetContext) => {
   const read = (input: {
     readonly expression: ts.Expression
@@ -286,39 +365,15 @@ export const dualCall = ({ imports, checker }: FacetContext) => {
     readonly seen: ReadonlyArray<ts.VariableDeclaration>
   }): O.Option<ts.CallExpression> => {
     const node = unwrapped(input.expression)
-    if (ts.isIdentifier(node)) {
-      const symbol = ts.isShorthandPropertyAssignment(node.parent)
-        ? checker.getShorthandAssignmentValueSymbol(node.parent)
-        : checker.getSymbolAtLocation(node)
-      const binding =
-        symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol
-      const declaration = binding?.valueDeclaration
-      return declaration !== undefined &&
-        ts.isVariableDeclaration(declaration) &&
-        ts.isVariableDeclarationList(declaration.parent) &&
-        (declaration.parent.flags & ts.NodeFlags.Const) !== 0 &&
-        declaration.initializer !== undefined &&
-        !A.contains(input.seen, declaration)
-        ? read({
-            expression: declaration.initializer,
-            imports: importsOf(declaration.getSourceFile()),
-            seen: A.append(input.seen, declaration)
-          })
-        : O.none()
-    }
-    if (
-      !ts.isCallExpression(node) ||
-      !O.exists(
-        importedName(input.imports)(node.expression),
-        (head) => head.name === "dual" && head.module === "effect/Function"
+    if (ts.isIdentifier(node))
+      return O.flatMap(constNamed({ checker, node, seen: input.seen }), ({ declaration, initializer }) =>
+        read({
+          expression: initializer,
+          imports: importsOf(declaration.getSourceFile()),
+          seen: A.append(input.seen, declaration)
+        })
       )
-    ) {
-      return O.none()
-    }
-    const callee = unwrapped(node.expression)
-    const name = ts.isPropertyAccessExpression(callee) ? unwrapped(callee.expression) : callee
-    const symbol = checker.getSymbolAtLocation(name)
-    return symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? O.some(node) : O.none()
+    return dualCallOf({ checker, imports: input.imports, node })
   }
   return (expression: ts.Expression | undefined): O.Option<ts.CallExpression> =>
     O.flatMap(O.fromNullishOr(expression), (expression) => read({ expression, imports, seen: [] }))
@@ -352,6 +407,55 @@ const valueType =
       checker.getTypeOfSymbolAtLocation(symbol, name)
     )
 
+type FacetReader = (context: FacetContext) => (declaration: ts.Node) => O.Option<DeclarationFacets>
+
+// A class decides its role by what it extends, or models when its value is a schema.
+const classFacets: FacetReader = (context) => (declaration) => {
+  if (!ts.isClassDeclaration(declaration)) return O.none()
+  const heritage = A.findFirst(
+    declaration.heritageClauses ?? [],
+    (clause) => clause.token === ts.SyntaxKind.ExtendsKeyword
+  )
+  const base = O.flatMap(heritage, (clause) => O.map(A.head(clause.types), (type) => type.expression))
+  const decided = classRole(context.imports)(base)
+  const schema = O.fromNullishOr(declaration.name).pipe(O.flatMap(valueType(context.checker)), O.exists(isSchemaType))
+  return O.some({ form: "Class", role: O.isSome(decided) ? decided : schema ? O.some("models") : O.none() })
+}
+
+// A `const` is a dual by the call that makes it, a schema or a function by its type, and otherwise a constant.
+const constFacets: FacetReader = (context) => (declaration) => {
+  if (!ts.isVariableDeclaration(declaration)) return O.none()
+  const { imports, checker } = context
+  const role = constRole(context)(declaration)
+  if (O.isSome(dualCall({ imports, checker })(declaration.initializer))) return O.some({ form: "Dual", role })
+  const type = valueType(checker)(declaration.name)
+  if (O.exists(type, isSchemaType)) return O.some({ form: "Schema", role: O.orElse(role, () => O.some("models")) })
+  const callable = O.exists(type, (found) => A.isReadonlyArrayNonEmpty(found.getCallSignatures()))
+  return O.some({ form: callable ? "Function" : "Constant", role })
+}
+
+// A function, an interface and a namespace, whose syntax alone says their form and role.
+const syntaxFacets: FacetReader = () => (declaration) => {
+  if (ts.isFunctionDeclaration(declaration)) return O.some({ form: "Function", role: O.none() })
+  if (ts.isInterfaceDeclaration(declaration))
+    return O.some({
+      form: "Interface",
+      role: O.some(Str.endsWith("Shape")(declaration.name.text) ? "services" : "models")
+    })
+  if (ts.isModuleDeclaration(declaration)) return O.some({ form: "Namespace", role: O.none() })
+  return O.none()
+}
+
+// A type alias, whose role is layers when it names a `Layer.Layer`, and an export assignment of a dual.
+const aliasFacets: FacetReader = (context) => (declaration) => {
+  if (ts.isTypeAliasDeclaration(declaration))
+    return O.some({ form: "Type", role: isLayerType(context.imports)(declaration.type) ? O.some("layers") : O.none() })
+  if (!ts.isExportAssignment(declaration)) return O.none()
+  return O.map(dualCall(context)(declaration.expression), (): DeclarationFacets => ({ form: "Dual", role: O.none() }))
+}
+
+const facetReaders: ReadonlyArray<FacetReader> = [classFacets, syntaxFacets, aliasFacets, constFacets]
+
 /**
  * The form of a declaration and the role it decides: a class by its heritage, an interface and a namespace by their
  * syntax, a `const` by its type or the call that makes it; a type alias, a function and a dual decide no role, but a
@@ -361,45 +465,8 @@ const valueType =
  */
 export const facetsOf =
   (context: FacetContext) =>
-  (declaration: ts.Node): O.Option<DeclarationFacets> => {
-    const { imports, checker } = context
-    if (ts.isClassDeclaration(declaration)) {
-      const heritage = A.findFirst(
-        declaration.heritageClauses ?? [],
-        (clause) => clause.token === ts.SyntaxKind.ExtendsKeyword
-      )
-      const base = O.flatMap(heritage, (clause) => O.map(A.head(clause.types), (type) => type.expression))
-      const decided = classRole(imports)(base)
-      const schema = O.exists(O.flatMap(O.fromNullishOr(declaration.name), valueType(checker)), isSchemaType)
-      return O.some({ form: "Class", role: O.isSome(decided) ? decided : schema ? O.some("models") : O.none() })
-    }
-    if (ts.isFunctionDeclaration(declaration)) return O.some({ form: "Function", role: O.none() })
-    if (ts.isInterfaceDeclaration(declaration)) {
-      return O.some({
-        form: "Interface",
-        role: O.some(Str.endsWith("Shape")(declaration.name.text) ? "services" : "models")
-      })
-    }
-    if (ts.isTypeAliasDeclaration(declaration)) {
-      return O.some({ form: "Type", role: isLayerType(imports)(declaration.type) ? O.some("layers") : O.none() })
-    }
-    if (ts.isModuleDeclaration(declaration)) return O.some({ form: "Namespace", role: O.none() })
-    if (ts.isExportAssignment(declaration)) {
-      return O.map(dualCall(context)(declaration.expression), (): DeclarationFacets => ({
-        form: "Dual",
-        role: O.none()
-      }))
-    }
-    if (ts.isVariableDeclaration(declaration)) {
-      const role = constRole(context)(declaration)
-      if (O.isSome(dualCall({ imports, checker })(declaration.initializer))) return O.some({ form: "Dual", role })
-      const type = valueType(checker)(declaration.name)
-      if (O.exists(type, isSchemaType)) return O.some({ form: "Schema", role: O.orElse(role, () => O.some("models")) })
-      const callable = O.exists(type, (found) => A.isReadonlyArrayNonEmpty(found.getCallSignatures()))
-      return O.some({ form: callable ? "Function" : "Constant", role })
-    }
-    return O.none()
-  }
+  (declaration: ts.Node): O.Option<DeclarationFacets> =>
+    A.findFirst(facetReaders, (read): O.Option<DeclarationFacets> => read(context)(declaration))
 
 const signatureFlags = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType
 
@@ -418,7 +485,11 @@ export const printSignature =
     return `declare function ${named.name}${shown}`
   }
 
-/** Classifies a confirmed dual's signatures using the arity of its call and implementation. */
+/**
+ * Classifies a confirmed dual's signatures using the arity of its call and implementation.
+ *
+ * @category getters
+ */
 export const dualForms = ({
   checker,
   call
@@ -480,15 +551,21 @@ export const overloadsOf =
     return A.map(classified, ({ signature, form }, index): DocOverload.Encoded => {
       const declaration = O.fromNullishOr(signature.getDeclaration())
       if (O.isSome(declaration)) input.readSignature?.(declaration.value)
-      const block = O.map(O.flatMap(declaration, ownBlock), (doc) =>
-        readScopedBlock({ raw: Str.slice(doc.pos, doc.end)(doc.getSourceFile().text), doc, moduleHeader: false })
+      const block = declaration.pipe(
+        O.flatMap(ownBlock),
+        O.map((doc) =>
+          readScopedBlock({ raw: Str.slice(doc.pos, doc.end)(doc.getSourceFile().text), doc, moduleHeader: false })
+        )
       )
       const here = O.filter(declaration, (node) => node.getSourceFile() === dual.file)
       return {
         index,
         form,
         signature: print(signature),
-        lead: O.getOrNull(O.flatMap(block, (read) => O.fromNullishOr(read.description.lead))),
+        lead: block.pipe(
+          O.flatMap((read) => O.fromNullishOr(read.description.lead)),
+          O.getOrNull
+        ),
         examples: O.match(block, { onNone: () => [], onSome: (read) => read.examples }),
         range: O.match(here, {
           onNone: () => dual.range,
@@ -545,12 +622,10 @@ const aboutOf = (expression: ts.Expression): O.Option<DocAbout.Encoded> => {
     A.findFirst(aboutHelpers, ([name]) => name === helper),
     ([, via]) =>
       O.flatMap(A.head(node.arguments), (argument) =>
-        O.map(
-          O.liftPredicate(
-            O.getOrElse(literalText(argument), () => collapsed(argument.getText())),
-            Str.isNonEmpty
-          ),
-          (term) => ({ via, term })
+        literalText(argument).pipe(
+          O.getOrElse(() => collapsed(argument.getText())),
+          O.liftPredicate(Str.isNonEmpty),
+          O.map((term) => ({ via, term }))
         )
       )
   )
@@ -558,6 +633,43 @@ const aboutOf = (expression: ts.Expression): O.Option<DocAbout.Encoded> => {
 
 const propertyName = (name: ts.PropertyName): O.Option<string> =>
   ts.isIdentifier(name) || ts.isStringLiteral(name) ? O.some(name.text) : O.none()
+
+// The examples an array literal lists, each collapsed to one line; none when the value is not an array literal.
+const examplesIn = (value: ts.Expression): O.Option<ReadonlyArray<string>> => {
+  const node = unwrapped(value)
+  return ts.isArrayLiteralExpression(node)
+    ? O.some(
+        A.filter(
+          A.map(node.elements, (element) => collapsed(element.getText())),
+          Str.isNonEmpty
+        )
+      )
+    : O.none()
+}
+
+// One field of an annotation's object literal, by its name, and the record written so far.
+interface FieldWrite<Name extends string> {
+  readonly written: Written
+  readonly name: Name
+  readonly value: ts.Expression
+}
+
+// A text field written over the record so far when its literal is not empty.
+const withText = ({ written, name, value }: FieldWrite<"identifier" | "title" | "description">): Written => {
+  const text = O.filter(literalText(value), Str.isNonEmpty)
+  return O.isSome(text) ? { ...written, [name]: text } : written
+}
+
+// One annotation field, found by its name, written over the record so far; a field the reader does not know is ignored.
+const withField = ({ written, name, value }: FieldWrite<string>): Written => {
+  if (name === "identifier" || name === "title" || name === "description") return withText({ written, name, value })
+  if (name === "examples") {
+    const examples = examplesIn(value)
+    return O.isSome(examples) ? { ...written, examples } : written
+  }
+  if (name === "default") return { ...written, default: O.some(collapsed(value.getText())) }
+  return written
+}
 
 // The fields an object literal of an annotation writes.
 const writtenIn = (record: ts.ObjectLiteralExpression): Written =>
@@ -570,28 +682,7 @@ const writtenIn = (record: ts.ObjectLiteralExpression): Written =>
     const value = property.initializer
     return O.match(propertyName(property.name), {
       onNone: () => written,
-      onSome: (name): Written => {
-        if (name === "identifier" || name === "title" || name === "description") {
-          const text = O.filter(literalText(value), Str.isNonEmpty)
-          return O.isSome(text) ? { ...written, [name]: text } : written
-        }
-        if (name === "examples") {
-          const node = unwrapped(value)
-          return ts.isArrayLiteralExpression(node)
-            ? {
-                ...written,
-                examples: O.some(
-                  A.filter(
-                    A.map(node.elements, (element) => collapsed(element.getText())),
-                    Str.isNonEmpty
-                  )
-                )
-              }
-            : written
-        }
-        if (name === "default") return { ...written, default: O.some(collapsed(value.getText())) }
-        return written
-      }
+      onSome: (name): Written => withField({ written, name, value })
     })
   })
 
@@ -673,6 +764,80 @@ const classAnnotationPlaces: ReadonlyArray<readonly [string, string, number]> = 
 // A block of the domain kit takes its annotation third: after its name and its definition or fields.
 const domainKitAnnotationPlace = 2
 
+interface AnnotatedCall<Callee extends ts.Expression> {
+  readonly node: ts.CallExpression
+  readonly callee: Callee
+}
+
+// `.annotate(record)`: the record after what the receiver already carries.
+const annotateMethodAnnotations =
+  (imports: Imports) =>
+  ({ node, callee }: AnnotatedCall<ts.PropertyAccessExpression>): ReadonlyArray<Written> => {
+    // `.annotate(key, value)` writes one keyed annotation, not a record of them.
+    const record = node.arguments.length === 1 ? O.map(lastRecord(node), writtenIn) : O.none()
+    return [...annotationsIn(imports)(callee.expression), ...O.toArray(record)]
+  }
+
+// Any other method: a domain kit's argument, a local receiver read through, and nothing from another import.
+const otherMethodAnnotations =
+  (imports: Imports) =>
+  ({ node, callee }: AnnotatedCall<ts.PropertyAccessExpression>): ReadonlyArray<Written> => {
+    const head = importedName(imports)(callee)
+    if (O.exists(head, fromDomainKit)) return O.toArray(argumentAnnotation(domainKitAnnotationPlace)(node))
+    return O.isNone(head) ? annotationsIn(imports)(callee.expression) : A.empty<Written>()
+  }
+
+// A method call's annotations: a pipe's steps, a composer's annotate, `.annotate(record)`, a domain kit's argument.
+const methodAnnotations =
+  (imports: Imports) =>
+  (call: AnnotatedCall<ts.PropertyAccessExpression>): ReadonlyArray<Written> => {
+    const { node, callee } = call
+    const method = callee.name.text
+    if (method === "pipe")
+      return [
+        ...annotationsIn(imports)(callee.expression),
+        ...A.filterMap(node.arguments, Filter.fromPredicateOption(stepAnnotation))
+      ]
+    if (composerMember("annotate")(callee) && node.arguments.length === 3)
+      return [
+        ...A.flatMap(O.toArray(A.head(node.arguments)), annotationsIn(imports)),
+        ...O.toArray(stepAnnotation(node))
+      ]
+    if (method === "annotate") return annotateMethodAnnotations(imports)(call)
+    return otherMethodAnnotations(imports)(call)
+  }
+
+// The identifier a curried class maker is given first: a literal, or a composer's `id(...)` of one.
+const makerIdentifier = (callee: ts.CallExpression): O.Option<string> =>
+  O.flatMap(A.head(callee.arguments), (first) => {
+    const name = unwrapped(first)
+    return ts.isCallExpression(name) && composerMember("id")(name.expression)
+      ? O.flatMap(A.head(name.arguments), literalText)
+      : literalText(first)
+  })
+
+// A curried maker: `S.Opaque<X>()(schema)` wraps a schema, `S.Class<X>("X")(fields, record)` takes its record after the
+// fields; the curried makers of other modules take no annotation.
+const curriedAnnotations =
+  (imports: Imports) =>
+  ({ node, callee }: AnnotatedCall<ts.CallExpression>): ReadonlyArray<Written> => {
+    const maker = chainHead(imports)(callee)
+    if (O.exists(maker, (head) => isModule("effect/Schema")(head) && head.name === "Opaque"))
+      return O.match(A.head(node.arguments), { onNone: () => A.empty<Written>(), onSome: annotationsIn(imports) })
+    const place = O.flatMap(maker, (head) =>
+      O.map(
+        A.findFirst(classAnnotationPlaces, ([module, name]) => module === head.module && name === head.name),
+        ([, , position]) => position
+      )
+    )
+    const named = makerIdentifier(callee)
+    return place.pipe(
+      O.flatMap((position) => argumentAnnotation(position)(node)),
+      O.map((written) => (O.isSome(written.identifier) ? written : { ...written, identifier: named })),
+      O.toArray
+    )
+  }
+
 // The annotation records of the expression that makes a schema or a block, innermost first.
 const annotationsIn =
   (imports: Imports) =>
@@ -680,56 +845,8 @@ const annotationsIn =
     const node = unwrapped(expression)
     if (!ts.isCallExpression(node)) return A.empty<Written>()
     const callee = unwrapped(node.expression)
-    if (ts.isPropertyAccessExpression(callee)) {
-      const method = callee.name.text
-      if (method === "pipe") {
-        return [
-          ...annotationsIn(imports)(callee.expression),
-          ...A.filterMap(node.arguments, Filter.fromPredicateOption(stepAnnotation))
-        ]
-      }
-      if (composerMember("annotate")(callee) && node.arguments.length === 3) {
-        return [
-          ...A.flatMap(O.toArray(A.head(node.arguments)), annotationsIn(imports)),
-          ...O.toArray(stepAnnotation(node))
-        ]
-      }
-      if (method === "annotate") {
-        // `.annotate(key, value)` writes one keyed annotation, not a record of them.
-        const record = node.arguments.length === 1 ? O.map(lastRecord(node), writtenIn) : O.none()
-        return [...annotationsIn(imports)(callee.expression), ...O.toArray(record)]
-      }
-      const head = importedName(imports)(callee)
-      if (O.exists(head, fromDomainKit)) return O.toArray(argumentAnnotation(domainKitAnnotationPlace)(node))
-      if (O.isNone(head)) return annotationsIn(imports)(callee.expression)
-      return A.empty<Written>()
-    }
-    if (ts.isCallExpression(callee)) {
-      // A curried maker: `S.Opaque<X>()(schema)` wraps a schema, `S.Class<X>("X")(fields, record)` takes its record
-      // after the fields; the curried makers of other modules take no annotation.
-      const maker = chainHead(imports)(callee)
-      if (O.exists(maker, (head) => isModule("effect/Schema")(head) && head.name === "Opaque")) {
-        return O.match(A.head(node.arguments), { onNone: () => A.empty<Written>(), onSome: annotationsIn(imports) })
-      }
-      const place = O.flatMap(maker, (head) =>
-        O.map(
-          A.findFirst(classAnnotationPlaces, ([module, name]) => module === head.module && name === head.name),
-          ([, , position]) => position
-        )
-      )
-      const named = O.flatMap(A.head(callee.arguments), (first) => {
-        const name = unwrapped(first)
-        return ts.isCallExpression(name) && composerMember("id")(name.expression)
-          ? O.flatMap(A.head(name.arguments), literalText)
-          : literalText(first)
-      })
-      return O.toArray(
-        O.map(
-          O.flatMap(place, (position) => argumentAnnotation(position)(node)),
-          (written) => (O.isSome(written.identifier) ? written : { ...written, identifier: named })
-        )
-      )
-    }
+    if (ts.isPropertyAccessExpression(callee)) return methodAnnotations(imports)({ node, callee })
+    if (ts.isCallExpression(callee)) return curriedAnnotations(imports)({ node, callee })
     return A.empty<Written>()
   }
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64b710c0f426297039425addb06af36d5c34bdfd8f531c3a3d0d46b08dcc3213",
+  "review_key": "similar-code:review:v1:318135d67c17f67e7455bc5fdf1c50cdbb28a94c21e11c1fd5f8f20a7d70494c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderEntries draws a heading menu's entries; DataTableColumnHeaderTrigger draws the heading's trigger button. Two parts of one heading."
+}

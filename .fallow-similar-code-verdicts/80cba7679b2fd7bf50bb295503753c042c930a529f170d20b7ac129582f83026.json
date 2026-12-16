@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80cba7679b2fd7bf50bb295503753c042c930a529f170d20b7ac129582f83026",
+  "review_key": "similar-code:review:v1:18f67a5b0825ec6254199529d6a8b88740eb9db2b7aff855d4cd05b5d389dc82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkWidths picks each width's source (caller flag, environment, host file, derived); ceilingWidths caps already chosen widths at the host's ceilings."
+}

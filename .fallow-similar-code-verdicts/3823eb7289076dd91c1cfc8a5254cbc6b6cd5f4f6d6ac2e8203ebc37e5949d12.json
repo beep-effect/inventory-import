@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3823eb7289076dd91c1cfc8a5254cbc6b6cd5f4f6d6ac2e8203ebc37e5949d12",
+  "review_key": "similar-code:review:v1:2f3a3738b72bfe2b92077dddf0c5cd7b6ca2661ddeb813e13b800e47b0bb1611",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVerBump.major increments the major and zeroes minor and patch; SemVerBump.minor keeps the major, increments the minor and zeroes the patch; each reports its own overflow component."
+}

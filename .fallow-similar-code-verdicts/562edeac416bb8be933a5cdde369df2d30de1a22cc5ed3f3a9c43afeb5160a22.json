@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:562edeac416bb8be933a5cdde369df2d30de1a22cc5ed3f3a9c43afeb5160a22",
+  "review_key": "similar-code:review:v1:e9f291f4241ed98532ce72f52d327d3fd113d450c137a0d2ad22c255839ee548",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both match a delivery union to one line, but over different unions: the tell's TellDelivery (Sent, Drafted, SendFailed, Unreachable per pull request, a refused send a skip on standard output) and the sweep's SweepDelivery (Sent, NoHolder, Released, Lapsed, NoThread, RecordUnread, SendFailed for the holder, refusals on standard error). Only the match shape is shared."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85881780fae54c62f01a3e9cbb8b7a5d218a1bb5289ca7aa409d3a2a3432584d",
+  "review_key": "similar-code:review:v1:763683a8466b9b3656448673be8f309a0a32f3a9ac05b5910e7d88c3196d886e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode memberProperty reads a member expression's `property` and needs an identifier after a dot, while identitySyntax propertyName reads an object property's `key` and also accepts a string-literal key when it is not computed (as in { \"make\": ... })."
+}

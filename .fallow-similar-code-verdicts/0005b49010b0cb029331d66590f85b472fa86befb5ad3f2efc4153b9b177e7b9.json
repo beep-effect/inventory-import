@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0005b49010b0cb029331d66590f85b472fa86befb5ad3f2efc4153b9b177e7b9",
+  "review_key": "similar-code:review:v1:a558e3b8a09edff798abc321e10935f53ceb9a3f5d7056fb1b83ca81c71ee221",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "present (test) asserts with vitest's assertSome; some (Session atoms) asserts with the Some schema at runtime. A test helper and a production guard."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12c673eefa694536c865224b7a39a8ba917a2a11f62d8d7c5d82e82cf6d0d0c5",
+  "review_key": "similar-code:review:v1:aab835abfb2c06338d26cecc3db31a52d92dd56d2c34953f45e0d1d7089c0440",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogDescription (alert-dialog.tsx) renders <AlertDialogDescriptionPart> with \"text-sm text-muted-foreground\"; DialogDescription (dialog.tsx) renders <DialogDescriptionPart> with \"text-sm text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -28,6 +28,8 @@ import { MemberRef } from "./values/MemberRef.value.ts"
  * so they ask nothing; nor do rows of an import removed meanwhile. A page the app leaves on purpose (a sign-out, a
  * sign-in as somebody else) asks nothing again. The shell handles confirmation and cleanup before leaving on purpose. This tab's rows are counted once its id is its own (a copied tab counts none of the
  * original's), and again when somebody else is signed in: what the last one's entries still have to send stays counted.
+ *
+ * @category constants
  */
 export const askBeforeLeaving = Atom.readable((get) => {
   const browser = browserWindow()

@@ -1,7 +1,11 @@
 /**
  * `create-package` derives a package's name, folder, identity and first module from its flags, and refuses a request
- * it cannot make with a sentence that says what to write instead (goals/create-package, step 1; a package with module
- * folders names its first module, explorations/ideal-architecture decision of 2026-11-30).
+ * it cannot make with a sentence that says what to write instead (a package with module
+ * folders names its first module).
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-create-package-names-a-new-module-packages-first-module
  *
  * @packageDocumentation
  */
@@ -11,55 +15,53 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { parseSync } from "oxc-parser"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
+import { manifestOf, filesOf as packageFiles } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import {
   beepOf,
   createPackageSentence,
-  folderOf,
   moduleOf,
-  packageNameOf,
   pathFrom,
   takesModules,
   targetOf
 } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { inspectReadme } from "../src/commands/Docs/Readme.check.ts"
+import { commentPathsSpec } from "../src/commands/Laws/Comments.check.ts"
+import { LawRead } from "../src/commands/Laws/internal/budget.ts"
+import { readListed } from "../src/commands/Laws/internal/listed.ts"
 import { ModuleName } from "../src/commands/Laws/internal/moduleFoldersCode.ts"
+import type { FixtureRequest } from "./support/createPackage.ts"
+import { requestOf, requests } from "./support/createPackage.ts"
 import { lines } from "./support/sync.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
-
-const request = (encoded: PackageRequest.Encoded): PackageRequest =>
-  PackageRequest.make({
-    name: encoded.name,
-    family: encoded.family,
-    layer: O.fromUndefinedOr(encoded.layer),
-    kind: O.fromUndefinedOr(encoded.kind),
-    module: O.fromUndefinedOr(encoded.module),
-    description: O.fromUndefinedOr(encoded.description)
-  })
+import { evidence, pricing, registry, scenario, verify } from "./support/verification.ts"
 
 // What a request derives: the package's name and folder.
-const derived = (encoded: PackageRequest.Encoded) =>
-  Result.map(targetOf(request(encoded)), (target) => ({
-    name: packageNameOf(target),
-    folder: folderOf(target)
+const filesOf = (target: PackageTarget) => packageFiles({ target, description: "Read clipboard text." })
+
+const derived = (encoded: FixtureRequest) =>
+  Result.map(targetOf(requestOf(encoded)), (target) => ({
+    name: PackageTarget.packageNameOf(target),
+    folder: PackageTarget.folderOf(target)
   }))
 
 // The sentence a refused request prints.
-const refusal = (encoded: PackageRequest.Encoded): string =>
-  Result.match(targetOf(request(encoded)), { onSuccess: () => "made", onFailure: (sentence) => sentence })
+const refusal = (encoded: FixtureRequest): string =>
+  Result.match(targetOf(requestOf(encoded)), { onSuccess: () => "made", onFailure: (sentence) => sentence })
 
 describe("create-package derives", () => {
   it("a context's layer as @inventory/<context>-<layer> at packages/<context>/<layer>", () => {
@@ -94,6 +96,12 @@ describe("create-package derives", () => {
       Result.succeed({
         name: "@beep/clipboard",
         folder: "packages/foundation/browser/clipboard"
+      })
+    )
+    expect(derived({ name: "walker", family: "foundation", kind: "capability" })).toStrictEqual(
+      Result.succeed({
+        name: "@beep/walker",
+        folder: "packages/foundation/capability/walker"
       })
     )
     expect(derived({ name: "release-notes", family: "tooling" })).toStrictEqual(
@@ -132,7 +140,7 @@ describe("create-package derives", () => {
 
 describe("create-package's first module", () => {
   // Every family and layer or kind, with the module a package with module folders is given.
-  const every: ReadonlyArray<PackageRequest.Encoded> = [
+  const every: ReadonlyArray<FixtureRequest> = [
     { name: "pricing", family: "context", layer: "contract" },
     { name: "pricing", family: "context", layer: "domain" },
     { name: "pricing", family: "context", layer: "host" },
@@ -140,11 +148,26 @@ describe("create-package's first module", () => {
     { name: "stripe", family: "drivers" },
     { name: "money", family: "foundation", kind: "primitive" },
     { name: "clipboard", family: "foundation", kind: "browser" },
+    { name: "walker", family: "foundation", kind: "capability" },
     { name: "release-notes", family: "tooling" },
     { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
     { name: "gauges", family: "ui-system", layer: "library" }
   ]
-  const made = (encoded: PackageRequest.Encoded) => Result.getOrThrow(targetOf(request(encoded)))
+  const made = (encoded: FixtureRequest) => Result.getOrThrow(targetOf(requestOf(encoded)))
+
+  it("keeps repository paths out of comments in generated TypeScript", () => {
+    for (const encoded of every) {
+      const target = made(encoded)
+      for (const file of filesOf(target)) {
+        if (Str.endsWith(".ts")(file.path)) {
+          const path = `${PackageTarget.folderOf(target)}/${file.path}`
+          expect(readListed({ file: path, source: file.text }, commentPathsSpec.offsets), path).toEqual(
+            LawRead.Read({ found: [] })
+          )
+        }
+      }
+    }
+  })
 
   it("is asked of a context's web layer and a ui-system review package, as laws module-folders reads them", () => {
     expect(A.map(every, (encoded) => [encoded.family, encoded.layer, takesModules(made(encoded))])).toStrictEqual([
@@ -155,6 +178,7 @@ describe("create-package's first module", () => {
       ["drivers", undefined, false],
       ["foundation", undefined, false],
       ["foundation", undefined, false],
+      ["foundation", undefined, false],
       ["tooling", undefined, false],
       ["ui-system", "review", true],
       ["ui-system", "library", false]
@@ -162,7 +186,7 @@ describe("create-package's first module", () => {
   })
 
   it("is not asked of a package whose folder holds an apps/, which the law reads as an app with no src/web/", () => {
-    const apps: ReadonlyArray<PackageRequest.Encoded> = [
+    const apps: ReadonlyArray<FixtureRequest> = [
       { name: "apps", family: "drivers" },
       { name: "apps", family: "context", layer: "domain" },
       { name: "apps", family: "tooling" },
@@ -179,13 +203,13 @@ describe("create-package's first module", () => {
         )
       ).toStrictEqual(["test/Identity.test.ts"])
     }
-    expect(Result.isFailure(targetOf(request({ name: "apps", family: "drivers", module: "X" })))).toBe(true)
+    expect(Result.isFailure(targetOf(requestOf({ name: "apps", family: "drivers", module: "X" })))).toBe(true)
   })
 
   it("names a module by a name that generates only names the law accepts", () => {
     new TestSchema.Asserts(ModuleName).arbitrary().verifyGeneration()
-    expect(S.is(ModuleName)("Notices")).toBe(true)
-    expect(S.is(ModuleName)("values")).toBe(false)
+    expect(ModuleName.is("Notices")).toBe(true)
+    expect(ModuleName.is("values")).toBe(false)
   })
 
   it("is listed in beep.modules, and the identity test sits in its test folder", () => {
@@ -225,7 +249,7 @@ describe("create-package's first module", () => {
   })
 
   it("writes the module's name in its data file, under a header, as one constant", () => {
-    const data = (encoded: PackageRequest.Encoded) =>
+    const data = (encoded: FixtureRequest) =>
       A.findFirst(filesOf(made(encoded)), (file) => Str.endsWith(".data.ts")(file.path))
     expect(data({ name: "pricing", family: "context", layer: "web", module: "Prices" })).toStrictEqual(
       O.some({
@@ -234,13 +258,16 @@ describe("create-package's first module", () => {
           "/**",
           " * The Prices module of the pricing context's web.",
           " *",
-          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
-          " * tests in `test/Prices/`.",
+          " * Keep the module's screens and components together, with their tests grouped by module.",
           " *",
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           'export const moduleName = "Prices"'
         ])
       })
@@ -253,13 +280,16 @@ describe("create-package's first module", () => {
           "/**",
           " * The Charts module of the charts package of the design system (review).",
           " *",
-          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
-          " * tests in `test/Charts/`.",
+          " * Keep the module's screens and components together, with their tests grouped by module.",
           " *",
           " * @packageDocumentation",
           " */",
           "",
-          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          "/**",
+          " * The module name shared by its folder and the package's `beep.modules` list.",
+          " *",
+          " * @category constants",
+          " */",
           'export const moduleName = "Charts"'
         ])
       )
@@ -344,6 +374,7 @@ describe("create-package's first module", () => {
           'describe("@inventory/pricing-web", () => {',
           '  it("composes its identifiers under its own path", () => {',
           '    expect($I.id("Smoke")).toBe("@inventory/pricing-web/Smoke")',
+          '    expect($I.requestContext("Actor", "CurrentActor")).toBe("@inventory/pricing-web/Actor/CurrentActor")',
           "  })",
           "",
           '  it("names its first module as its folder is named", () => {',
@@ -368,7 +399,7 @@ describe("create-package's first module", () => {
 })
 
 describe("create-package's browser shell", () => {
-  const made = (encoded: PackageRequest.Encoded) => Result.getOrThrow(targetOf(request(encoded)))
+  const made = (encoded: FixtureRequest) => Result.getOrThrow(targetOf(requestOf(encoded)))
   const browser = made({ name: "clipboard", family: "foundation", kind: "browser" })
   const file = (path: string) =>
     O.map(
@@ -405,9 +436,9 @@ describe("create-package's browser shell", () => {
         Str.includes('"../../../../.oxlintrc.web.jsonc", "../../../../.oxlintrc.atoms.jsonc"')
       )
     ).toBe(true)
-    expect(file("components.json")).toStrictEqual(O.none())
     expect(A.map(filesOf(browser), (each) => each.path)).toStrictEqual([
       "LICENSE",
+      "README.md",
       "tsconfig.json",
       "tsconfig.test.json",
       "vitest.config.ts",
@@ -418,7 +449,7 @@ describe("create-package's browser shell", () => {
   })
 
   it("has a manifest with the plain lint, a node package's test tools, no React, and the kind browser", () => {
-    const manifest = manifestOf({ target: browser, description: O.none() })
+    const manifest = manifestOf({ target: browser, description: "Read clipboard text." })
     expect(manifest.scripts["encoded:write"]).toBe("beep-cli laws encoded --write --package .")
     expect(manifest.scripts.lint).toBe("oxlint --quiet src test")
     expect(manifest.devDependencies).toStrictEqual({
@@ -428,9 +459,20 @@ describe("create-package's browser shell", () => {
     })
     expect(manifest.peerDependencies).toStrictEqual(O.none())
     expect(manifest.beep.kind).toStrictEqual(O.some("browser"))
-    expect(manifest.description).toBe(
-      "the clipboard library (browser): what it holds is said here once it holds something"
-    )
+    expect(manifest.description).toBe("Read clipboard text.")
+  })
+
+  it("a package with screens gets the screen lint and no components.json", () => {
+    const web = made({ name: "pricing", family: "context", layer: "web", module: "Prices" })
+    const paths = A.map(filesOf(web), (each) => each.path)
+    expect(paths).toContain(".oxlintrc.json")
+    expect(paths).not.toContain("components.json")
+    expect(
+      O.exists(
+        A.findFirst(filesOf(web), (each) => each.path === ".oxlintrc.json"),
+        (each) => Str.includes('"../../../.oxlintrc.web.jsonc", "../../../.oxlintrc.atoms.jsonc"')(each.text)
+      )
+    ).toBe(true)
   })
 
   it("a node foundation package keeps its Node project and gets no lint file", () => {
@@ -484,7 +526,7 @@ describe("create-package refuses", () => {
       "--family ui-system needs --layer: one of review or library"
     )
     expect(refusal({ name: "money", family: "foundation" })).toBe(
-      "--family foundation needs --kind: one of browser, modeling, primitive, testing or typing"
+      "--family foundation needs --kind: one of browser, capability, modeling, primitive, testing or typing"
     )
   })
 
@@ -580,6 +622,7 @@ const scripts = { check: "tsrs -p tsconfig.json", lint: "oxlint --quiet src", te
 
 // A miniature repository with its own layout. The command preserves its existing package registrations.
 const root: Tree = {
+  "docs/standards/new-packages.md": "Make packages.",
   "package.json": json({
     name: "root",
     workspaces: ["apps/*", "packages/*", "packages/catalog/*", "packages/drivers/*"]
@@ -639,22 +682,10 @@ const snapshot = Effect.gen(function* () {
   })
 })
 
-const made = (encoded: PackageRequest.Encoded) =>
-  createPackage(
-    PackageRequest.make({
-      name: encoded.name,
-      family: encoded.family,
-      layer: O.fromUndefinedOr(encoded.layer),
-      kind: O.fromUndefinedOr(encoded.kind),
-      module: O.fromUndefinedOr(encoded.module),
-      description: O.fromUndefinedOr(encoded.description),
-      dryRun: encoded.dryRun === true
-    }),
-    tools
-  )
+const made = (encoded: FixtureRequest) => createPackage(requestOf(encoded), tools)
 
 // The sentence a run refused with, and whether the tree is as it was.
-const refusedIn = (run: { readonly tree: Tree; readonly request: PackageRequest.Encoded }) =>
+const refusedIn = (run: { readonly tree: Tree; readonly request: FixtureRequest }) =>
   inTree(
     run.tree,
     Effect.gen(function* () {
@@ -751,6 +782,18 @@ describe("create-package refuses, writing nothing,", () => {
 })
 
 describe("create-package writes", () => {
+  it.effect("keeps module available as a package name", () =>
+    inTree(
+      root,
+      Effect.gen(function* () {
+        const before = yield* snapshot
+        const findings = yield* made({ name: "module", family: "drivers", dryRun: true })
+        expect(printed(render(createPackageSentence)(findings))[0]).toContain("@beep/module")
+        const after = yield* snapshot
+        expect(after).toStrictEqual(before)
+      })
+    )
+  )
   it.effect("nothing on a dry run, and says the files, the root edits and the steps after", () =>
     inTree(
       root,
@@ -760,10 +803,11 @@ describe("create-package writes", () => {
         const report = render(createPackageSentence)(findings)
         const after = yield* snapshot
         expect(A.join(after, "\0")).toBe(A.join(before, "\0"))
-        expect(A.take(printed(report), 12)).toStrictEqual([
+        expect(A.take(printed(report), 13)).toStrictEqual([
           "out: create-package  @inventory/pricing-domain at packages/pricing/domain (dry run: nothing is written)",
           "out:   would write  packages/pricing/domain/package.json",
           "out:   would write  packages/pricing/domain/LICENSE",
+          "out:   would write  packages/pricing/domain/README.md",
           "out:   would write  packages/pricing/domain/tsconfig.json",
           "out:   would write  packages/pricing/domain/tsconfig.test.json",
           "out:   would write  packages/pricing/domain/vitest.config.ts",
@@ -893,7 +937,6 @@ describe("create-package writes", () => {
           "packages/pricing/web/tsconfig.json",
           "packages/pricing/web/tsconfig.test.json",
           "packages/pricing/web/vitest.config.ts",
-          "packages/pricing/web/components.json",
           "packages/pricing/web/.oxlintrc.json",
           "packages/pricing/web/src/internal/identity.ts",
           "packages/pricing/web/src/Prices/Prices.data.ts",
@@ -926,3 +969,62 @@ describe("create-package writes", () => {
     )
   )
 })
+
+for (const request of requests) {
+  it.effect(`previews and writes the same shell for ${request.name} ${request.layer ?? request.family}`, () =>
+    inTree(
+      root,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const target = Result.getOrThrow(targetOf(requestOf(request)))
+        const dir = PackageTarget.folderOf(target)
+        const dry = yield* made({ ...request, dryRun: true })
+        const preview = printed(render(createPackageSentence)(dry))
+        yield* made(request)
+        const files = yield* repo.files(repo.join(repo.root, dir))
+        const planned = A.map(
+          A.filter(preview, Str.startsWith("out:   would write  ")),
+          Str.replace("out:   would write  ", "")
+        )
+        expect(A.sort(planned, Order.String)).toStrictEqual(
+          A.sort(
+            A.map(files, (file) => repo.relative(file, repo.root)),
+            Order.String
+          )
+        )
+        const manifest = yield* repo.json(Manifest)(repo.join(repo.root, dir, "package.json"))
+        const guide = { dir, manifest }
+        const errors = yield* inspectReadme({ guide, guides: [guide] })
+        expect(errors).toStrictEqual([])
+        const readme = yield* repo.text(repo.join(repo.root, dir, "README.md"))
+        expect(readme).toContain("Calculate prices before tax.")
+        expect(readme).toContain("src/internal")
+        expect(readme).toContain("bun run test")
+        expect(readme).toContain("bun run check")
+      })
+    )
+  )
+}
+
+it.effect("enrolls a generated domain only after its counterexample is detected", () =>
+  inTree(
+    R.set(root, registry, json(["packages/existing/domain"])),
+    Effect.gen(function* () {
+      yield* made({ name: "pricing", family: "context", layer: "domain" })
+      const repo = yield* Repo
+      const readme = yield* repo.text(repo.join(repo.root, pricing, "README.md"))
+      expect(readme).toContain("#verifying-a-domain")
+      expect(readme).toContain(pricing)
+      for (const [path, text] of R.toEntries(evidence)) yield* repo.write(repo.join(repo.root, path), text)
+      const file = repo.join(repo.root, registry)
+      const enroll = O.some(pricing)
+      const missed = yield* Effect.flip(verify({ ...scenario, enroll, detects: false }))
+      expect(missed.message).toContain("mutant drop-price")
+      const before = yield* repo.text(file)
+      expect(before).toBe(json(["packages/existing/domain"]))
+      yield* verify({ ...scenario, enroll })
+      const after = yield* repo.text(file)
+      expect(after).toContain(pricing)
+    })
+  )
+)

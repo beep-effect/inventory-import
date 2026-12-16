@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae95f380a8b6fc5d04c193326f3bf5994d16b3f6e56bba1328269dd5b39e8126",
+  "review_key": "similar-code:review:v1:3fb54104e972fa0b2b22731bf48df468610a3154e606e1f164a51c159596dfec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Catalog.rules NoGroupActIsLaterThanTheImportsLast bounds a group's change and undo by the import's lastGroup; AGroupsChangeIsOneItsImportGave bounds them between 1 and the import's changes. Two invariants, each locked as its own text."
+}

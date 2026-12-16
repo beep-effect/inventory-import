@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3399e314765328177124e2255fdbc9d4dd8484cde3ee676852bedbbc5b67bcdc",
+  "review_key": "similar-code:review:v1:6cb5cc0814fa97d892032e07e1bfd8c50bc73f9eccbed2365e9e3f3286e2405a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withoutComments drops comment characters from a read; readOf produces the read. Caller and callee."
+}

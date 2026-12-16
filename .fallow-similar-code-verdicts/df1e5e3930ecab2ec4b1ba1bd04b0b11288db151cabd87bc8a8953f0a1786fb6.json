@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df1e5e3930ecab2ec4b1ba1bd04b0b11288db151cabd87bc8a8953f0a1786fb6",
+  "review_key": "similar-code:review:v1:183d2cd5f30cdfd7a2567a5ddc28ef5f115af8cdb3834c54ce7c34cd623e441a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode writtenKey names the property of a member expression, reading only a string or number literal when computed. processExitsCode keyName names the key of an object property, reading a literal or plain template. Member property against object key."
+}

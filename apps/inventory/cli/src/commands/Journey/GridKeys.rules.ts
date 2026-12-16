@@ -10,11 +10,13 @@ import * as Duration from "effect/Duration"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../../../../src/internal/identity.ts"
 
@@ -37,13 +39,13 @@ export interface KeyCase {
   readonly keys: ReadonlyArray<string>
   /** Whether the edit is then kept: Enter, or Control+Enter in the long-text editor. */
   readonly commit: boolean
-  readonly holds: Readonly<Record<Editor, string>>
+  readonly holds: R.ReadonlyRecord<Editor, string>
 }
 
 const nbsp = String.fromCharCode(160)
 
 /** What each row holds before it is typed on. */
-const untouched: Readonly<Record<Editor, string>> = {
+const untouched: R.ReadonlyRecord<Editor, string> = {
   text: 'string "ab"',
   number: 'number "12"',
   url: 'string "https://a.example"',
@@ -58,9 +60,7 @@ const untouched: Readonly<Record<Editor, string>> = {
  * and saves, in the published grid too (measured on the grid as it was before any of these changes). And the space
  * row: it is what the published grid stores, measured with its own mechanism
  * (`document.execCommand("insertText", false, " ")` on a selected value in Chromium). A text cell gets a no-break
- * space (the browser's way with a lone space in an editable element), and a number or url cell is emptied. Whether a
- * space on a focused cell should do that is not decided (explorations/ideal-architecture/DECISIONS.md); when it is,
- * this row changes with it.
+ * space (the browser's way with a lone space in an editable element), and a number or url cell is emptied. The space case records current browser behavior pending a product decision.
  *
  * @category constants
  */
@@ -132,7 +132,8 @@ export const caseCount = A.length(cases) * A.length(editors) * 2 * A.length(dela
 export const NamedKey = LiteralKit(["F2", "Escape", "Control+z"]).pipe(
   $I.annotate("NamedKey", {
     description: "A key the journey presses rather than types"
-  })
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
 /** One key of {@link NamedKey}. */
@@ -142,13 +143,6 @@ export type NamedKey = typeof NamedKey.Type
 export declare namespace NamedKey {
   export type Encoded = NamedKey
 }
-
-/**
- * The key `key` names when it is pressed (F2, Escape, Control+z); none when it is text to type.
- *
- * @category rules
- */
-export const namedKey = (key: string): O.Option<NamedKey> => S.decodeUnknownOption(NamedKey)(key)
 
 /**
  * The key that keeps an edit: Enter keeps a text, number or url editor's value; the long-text editor keeps its value
@@ -195,7 +189,7 @@ export const typedAt = (delay: Duration.Duration): ReadonlyArray<Typed> =>
   )
 
 /** What the list showed for a cell, as `null` reads when it showed nothing. */
-const shown = (after: O.Option<string>): string => O.match(after, { onNone: () => "null", onSome: (text) => text })
+const shown = (after: O.Option<string>): string => O.getOrElse(after, () => "null")
 
 /**
  * The line printed for a cell typed on: whether it holds exactly what it must, the pause, the case, the column and what

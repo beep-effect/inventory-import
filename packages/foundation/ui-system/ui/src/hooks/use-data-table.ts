@@ -1,9 +1,7 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
- * The table's page, order, search and filters live in the address (`urlState`) or in atoms of this table's own, and a
- * typed filter waits for a pause in an atom's timer. The rule this file protects: a change reads the state as it is
- * now (the registry), never as the last draw saw it, so two changes in one tick both land and the address after a
- * sort, a filter or a page is what it was when this was React state.
+ * Connects the table’s pagination, sorting, search and filters to its local atoms or shareable address. Typed
+ * filters wait for a pause before writing. Each update reads the current registry state so consecutive changes
+ * in the same tick are preserved.
  *
  * @packageDocumentation
  */
@@ -34,12 +32,9 @@ import type {
 import { functionalUpdate, useTable } from "@tanstack/react-table"
 import * as React from "react"
 
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
-// Local change: the kit's address is read by kind, its atoms apart from its browser calls (goals/ui-grammar, step 8).
 import { location } from "@inventory/ui/Route.atoms"
 import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
 import {
@@ -185,7 +180,11 @@ interface DataTableNow {
 /** The typed filters of one table on screen not yet in the address, made for each instance (its `useId`). */
 const filtersDraft = Atom.family((_instance: string) => Atom.make<O.Option<FiltersDraft>>(O.none()))
 
-/** The atoms one table on screen keeps: its state when not in the address, its draft and its typing pause. */
+/**
+ * The atoms one table on screen keeps: its state when not in the address, its draft and its typing pause.
+ *
+ * @category constructors
+ */
 export const dataTableAtoms = (instance: string) => ({
   query: localTableState(`${instance}/query`),
   filters: localTableState(`${instance}/filters`),
@@ -197,7 +196,7 @@ export const dataTableAtoms = (instance: string) => ({
 const configs = MutableHashMap.empty<string, ReturnType<typeof createConfigFromInputKey>>()
 
 function configFor(key: string) {
-  const kept = O.getOrUndefined(MutableHashMap.get(configs, key))
+  const kept = configs.pipe(MutableHashMap.get(key), O.getOrUndefined)
   if (kept !== undefined) return kept
   const made = createConfigFromInputKey(key)
   MutableHashMap.set(configs, key, made)
@@ -239,6 +238,42 @@ const noConfig = {}
 
 type BuiltConfig = { readonly columns: DataTableConfig["columns"] }
 
+/** Whether these columns meet this config for the first time, remembering that they have now. */
+const firstCheckOf = (input: { readonly columns: object; readonly against: object }): boolean => {
+  const seen = checked.get(input.columns) ?? new WeakSet<object>()
+  checked.set(input.columns, seen)
+  if (seen.has(input.against)) return false
+  seen.add(input.against)
+  return true
+}
+
+/** Warns that an inline config's `columns` are ignored, which only a config built by createDataTableConfig applies. */
+const warnOfInlineColumns = (configProp: DataTableConfigInput | undefined): void => {
+  if (configProp === undefined || !("columns" in configProp)) return
+  pageRuntime().runSync(
+    Effect.logWarning(
+      "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs."
+    )
+  )
+}
+
+/** Warns of the built config's column ids that no column of the table has. */
+const warnOfUnmatched = <TData extends RowData>(input: {
+  readonly columns: readonly ColumnDef<DataTableFeatures, TData>[]
+  readonly builtConfig: BuiltConfig
+}): void => {
+  const unmatchedIds = getUnmatchedConfigIds(input.builtConfig.columns, input.columns)
+  if (A.isReadonlyArrayEmpty(unmatchedIds)) return
+  pageRuntime().runSync(
+    Effect.logWarning(
+      `useDataTable: the config has no matching column for ${A.join(
+        A.map(unmatchedIds, (columnId) => `"${columnId}"`),
+        ", "
+      )}. Rename the config key or add the column.`
+    )
+  )
+}
+
 const warnOfConfig: {
   (
     configProp: DataTableConfigInput | undefined,
@@ -257,29 +292,12 @@ const warnOfConfig: {
     builtConfig: BuiltConfig | undefined
   ): void => {
     if (!import.meta.env.DEV) return
-    const against = builtConfig ?? configProp ?? noConfig
-    const seen = checked.get(columns) ?? new WeakSet<object>()
-    checked.set(columns, seen)
-    if (seen.has(against)) return
-    seen.add(against)
-    if (configProp !== undefined && builtConfig === undefined && "columns" in configProp) {
-      pageRuntime().runSync(
-        Effect.logWarning(
-          "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs."
-        )
-      )
+    if (!firstCheckOf({ columns, against: builtConfig ?? configProp ?? noConfig })) return
+    if (builtConfig === undefined) {
+      warnOfInlineColumns(configProp)
+      return
     }
-    if (builtConfig === undefined) return
-    const unmatchedIds = getUnmatchedConfigIds(builtConfig.columns, columns)
-    if (A.isReadonlyArrayEmpty(unmatchedIds)) return
-    pageRuntime().runSync(
-      Effect.logWarning(
-        `useDataTable: the config has no matching column for ${A.join(
-          A.map(unmatchedIds, (columnId) => `"${columnId}"`),
-          ", "
-        )}. Rename the config key or add the column.`
-      )
-    )
+    warnOfUnmatched({ columns, builtConfig })
   }
 )
 
@@ -373,6 +391,8 @@ function dataTableNow(input: {
 /**
  * What a change to one table on screen does, read and written through the registry: each handler starts from the
  * state as it is now. `useDataTable` hands these to the table; a test drives them the same way.
+ *
+ * @category constructors
  */
 export function dataTableStore(input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -419,7 +439,10 @@ export function dataTableStore(input: {
     const params: Record<string, ColumnFilterItem[] | null> = R.fromEntries([
       ...A.map(A.dedupe(A.map(activeFilters, (filter) => filter.id)), (id): [string, ColumnFilterItem[] | null] => [
         id,
-        O.getOrNull(O.map(R.get(groups, id), (group): ColumnFilterItem[] => A.copy(group)))
+        R.get(groups, id).pipe(
+          O.map((group): ColumnFilterItem[] => A.copy(group)),
+          O.getOrNull
+        )
       ]),
       ...A.map(
         A.filter(filterableIds, (id) => !R.has(groups, id)),
@@ -552,6 +575,21 @@ export function dataTableStore(input: {
   }
 }
 
+/**
+ * The config the table reads (the one the caller built, or one made from an inline config and the columns), the built
+ * one when there is one, and the columns with a built config applied.
+ */
+function tableConfigOf<TData extends RowData>(input: {
+  readonly configProp: DataTableConfigInput | undefined
+  readonly columns: UseDataTableProps<TData>["columns"]
+}) {
+  const { configProp, columns } = input
+  const builtConfig = getIsDataTableConfig(configProp) ? configProp : undefined
+  const config = builtConfig ?? configFor(getConfigInputKey(columns, configProp ?? {}))
+  const tableColumns = builtConfig === undefined ? columns : configuredColumns(columns, builtConfig)
+  return { builtConfig, config, tableColumns }
+}
+
 function useDataTable<TData extends RowData>({
   config: configProp,
   columns,
@@ -562,10 +600,8 @@ function useDataTable<TData extends RowData>({
   ...props
 }: UseDataTableProps<TData>) {
   const isServer = mode === "server"
-  const builtConfig = getIsDataTableConfig(configProp) ? configProp : undefined
-  const config = builtConfig ?? configFor(getConfigInputKey(columns, configProp ?? {}))
+  const { builtConfig, config, tableColumns } = tableConfigOf({ configProp, columns })
   const { enableGlobalFilter, pageSizeOptions } = config
-  const tableColumns = builtConfig === undefined ? columns : configuredColumns(columns, builtConfig)
   warnOfConfig(columns, configProp, builtConfig)
 
   // Upstream keeps this state in the URL with nuqs. Here it is the table's own atoms unless `urlState` asks for the
@@ -641,4 +677,17 @@ function selectTableState(state: TableState<DataTableFeatures>) {
   }
 }
 
-export { useDataTable, type UseDataTableProps }
+export {
+  /**
+   * Create the records table with the configured columns and query state.
+   *
+   * @category constructors
+   */
+  useDataTable,
+  /**
+   * The inputs for building a table with sorting, filtering and pagination.
+   *
+   * @category models
+   */
+  type UseDataTableProps
+}

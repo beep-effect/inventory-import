@@ -1,9 +1,10 @@
 /**
- * The reader's held findings of the package quality loop, as Benjamin settled them on 2026-12-01 ("a cell the file
- * readers cannot read faithfully is unreadable, with its reason"): a value the reader cannot read faithfully is an
- * unreadable cell with its warning, never a wrong value or a failed import; `maxCellChars` measures decoded text; a
- * selected alias sheet is refused as malformed; and the rest turn defects into typed errors. Each test failed on the
- * reader before them.
+ * A cell that cannot be read faithfully yields a warning and an unreadable value. These cases also check the
+ * decoded cell length limit, refusal of alias sheets, and typed errors for malformed workbooks.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason
  *
  * @packageDocumentation
  */
@@ -12,6 +13,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -23,7 +25,7 @@ import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import { XlsxFirstSheet, XlsxLimits, XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
-import { XlsxCalendar, maxSerialOf } from "@beep/xlsx/XlsxSerial"
+import { XlsxCalendar, XlsxDateSystem } from "@beep/xlsx/XlsxSerial"
 import { XlsxRow, XlsxSheetInfo, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
 
 import type { Part, RecipeInput } from "./support/workbooks.ts"
@@ -44,8 +46,6 @@ const readOf = Effect.fnUntraced(function* (
 
 /** What an effect failed with; its success is a defect, so a test that expected a failure cannot pass on one. */
 const failureOf = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<E> => Effect.flip(effect).pipe(Effect.orDie)
-
-const isWorkbook = S.is(S.toType(XlsxWorkbook))
 
 /** The first sheet's cells in order, each as its value's kind and what it holds. */
 const cellsOf = (found: XlsxRead): ReadonlyArray<string> =>
@@ -185,13 +185,13 @@ describe("a cell the reader cannot read faithfully is unreadable, with its reaso
         workbookPr: '<workbookPr date1904="1"/>'
       })
       deepStrictEqual(cellsOf(found), ["number 2958000"])
-      strictEqual(maxSerialOf("Date1904"), maxSerialOf("Date1900") - 1462)
+      strictEqual(XlsxDateSystem.maxSerial("Date1904"), XlsxDateSystem.maxSerial("Date1900") - 1462)
       assertNone(XlsxCalendar.fromSerialOption(2_958_000, "Date1904"))
-      expect(XlsxCalendar.fromSerialOption(maxSerialOf("Date1904"), "Date1904")).toMatchObject({
+      expect(XlsxCalendar.fromSerialOption(XlsxDateSystem.maxSerial("Date1904"), "Date1904")).toMatchObject({
         value: { year: 9999, month: 12, day: 31 }
       })
-      assertTrue(!isWorkbook({ dateSystem: "Date1904", sheets: [datedSheet], dropped: [] }))
-      assertTrue(isWorkbook({ dateSystem: "Date1900", sheets: [datedSheet], dropped: [] }))
+      assertTrue(!XlsxWorkbook.Decoded.is({ dateSystem: "Date1904", sheets: [datedSheet], dropped: [] }))
+      assertTrue(XlsxWorkbook.Decoded.is({ dateSystem: "Date1900", sheets: [datedSheet], dropped: [] }))
     })
   )
 
@@ -425,7 +425,7 @@ describe("the records codec refuses what a read could not give back", () => {
       const bolt = XlsxText.make({ text: "Bolt" })
       const emptyHeading = yield* failureOf(codec.encode([{ "": bolt }]))
       const noHeading = yield* failureOf(codec.encode([{}]))
-      const longHeading = yield* failureOf(codec.encode([{ [Str.repeat(32_768)("h")]: bolt }]))
+      const longHeading = yield* failureOf(codec.encode([R.singleton(Str.repeat(32_768)("h"), bolt)]))
       expect(emptyHeading).toBeInstanceOf(S.SchemaError)
       expect(noHeading).toBeInstanceOf(S.SchemaError)
       expect(longHeading).toBeInstanceOf(S.SchemaError)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9c38f2e18cb87393b8fd75edae9eaf4ee66a52a5500e5fa39c7b3dc063288e8",
+  "review_key": "similar-code:review:v1:06810d435ba95788c9ba0c8c00132d3174405ded497226283613872469c682f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DateFilterValue is the day box inside a filter menu row, writing a row draft; DataTableDateFilter is a column's quick filter on the calendar, with quick ranges and Clear. Different places and different writes."
+}

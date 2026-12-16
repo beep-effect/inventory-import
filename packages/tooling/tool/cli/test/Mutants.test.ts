@@ -18,10 +18,12 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -39,7 +41,12 @@ import {
   VitestReport
 } from "../src/commands/Mutants/Mutants.schema.ts"
 import type { MutantsFinding, MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
-import { applyMutant, copiesFolder, mutants, mutantsSentence } from "../src/commands/Mutants/Mutants.task.ts"
+import {
+  MutantsFinding as MutantsFindingSchema,
+  applyMutant,
+  copiesFolder,
+  mutants
+} from "../src/commands/Mutants/Mutants.task.ts"
 import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import type { TreeResult } from "./support/tree.ts"
@@ -106,13 +113,13 @@ const listed = [
 const sellStale = mutant({ key: "sell-stale", old: "      if (cmd.count <= 0) return\n", new: "", expect: "Rule" })
 
 const mutantsJson = (config: MutantsFile) => {
-  const encoded = S.encodeResult(S.fromJsonString(MutantsFile))(config)
+  const encoded = MutantsFile.FromJson.encodeResult(config)
   assertTrue(Result.isSuccess(encoded))
   return encoded.success
 }
 
 const wireMutant = (fixture: Mutant) => {
-  const encoded = S.encodeResult(Mutant)(fixture)
+  const encoded = Mutant.encodeResult(fixture)
   assertTrue(Result.isSuccess(encoded))
   return encoded.success
 }
@@ -154,6 +161,18 @@ const withStale = {
   )
 }
 
+/** The tree, its one mutant held by two rules in its first run. */
+const withTwoRules = {
+  ...tree,
+  "packages/shop/domain/mutants/mutants.json": mutantsJson(
+    MutantsFile.make({
+      stories: ["test/Shop.story.test.ts"],
+      sample: [SampleEntry.make({ key: "sell-negative", why: "check, rule" })],
+      mutants: [Struct.assign(sellNegative, { trialRules: ["NeverNegative", "AlwaysCounted"] })]
+    })
+  )
+}
+
 const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
   folder: "packages/shop/domain",
   all: false,
@@ -161,6 +180,7 @@ const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
   list: false,
   only: O.none(),
   except: "",
+  shard: O.none(),
   jobs: 2,
   keep: false,
   baseline: true,
@@ -268,7 +288,7 @@ const standIn: {
         files: [...s.files, request.files],
         proofs: [...s.proofs, proofText]
       }))
-      // The copy is as deep as the package: what the package reaches as ../../../ is the root from the copy too.
+      // The copy is as deep as the package: what the package reaches three folders up is the root from the copy too.
       const reachesRoot = yield* repo.exists(repo.join(request.copy, "../../../vitest.shared.ts"))
       const source = yield* repo.text(repo.join(request.copy, "src/Shop.aggregate.ts"))
       return yield* answer({
@@ -295,12 +315,14 @@ const mutantTests = layer(
   Layer.effectContext(
     Effect.gen(function* () {
       const active = yield* Ref.make(O.none<Vitest["Service"]>())
-      const current = Effect.flatMap(
-        Ref.get(active),
-        O.match({
-          onNone: () => Effect.die(NotSetUp.make({ message: "The test did not set up its Vitest stand-in" })),
-          onSome: Effect.succeed
-        })
+      const current = active.pipe(
+        Ref.get,
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.die(NotSetUp.make({ message: "The test did not set up its Vitest stand-in" })),
+            onSome: Effect.succeed
+          })
+        )
       )
       return Context.make(VitestFixture, { active }).pipe(
         Context.add(
@@ -365,9 +387,9 @@ const run: {
         const repo = yield* Repo
         const seen = MutableRef.make<Seen>({ copies: [], files: [], proofs: [] })
         const said = MutableRef.make<ReadonlyArray<string>>([])
-        const say = (finding: Parameters<typeof mutantsSentence>[0]) =>
+        const say = (finding: Parameters<typeof MutantsFindingSchema.mutantsSentence>[0]) =>
           Effect.sync(() => {
-            const line = mutantsSentence(finding)
+            const line = MutantsFindingSchema.mutantsSentence(finding)
             MutableRef.update(said, (lines) => [...lines, `${streamWord(line.to)}: ${line.text}`])
           })
         const findings = yield* mutants(flags(given), say).pipe(withVitestStandIn(standIn(repo, seen, { answer })))
@@ -377,10 +399,10 @@ const run: {
         const tsv = (yield* repo.exists(results)) ? yield* Effect.map(repo.text(results), timeless) : ""
         const source = yield* repo.text(repo.join(repo.root, "packages/shop/domain/src/Shop.aggregate.ts"))
         return {
-          said: A.map(MutableRef.get(said), timeless),
+          said: said.pipe(MutableRef.get, A.map(timeless)),
           tsv,
-          report: render(mutantsSentence)(findings),
-          lines: A.map(printed(render(mutantsSentence)(findings)), timeless),
+          report: render(MutantsFindingSchema.mutantsSentence)(findings),
+          lines: A.map(printed(render(MutantsFindingSchema.mutantsSentence)(findings)), timeless),
           copies: MutableRef.get(seen).copies,
           files: MutableRef.get(seen).files,
           proofs: MutableRef.get(seen).proofs,
@@ -421,14 +443,14 @@ describe("beep mutants: applying a mutant", () => {
   it("refuses an old text found twice in its region, an anchor or an end not found, and a change that changes nothing", () => {
     const say = (m: Mutant) =>
       Result.match(applyMutant(aggregate, m), { onSuccess: () => "applied", onFailure: (why) => why })
-    expect(say(Mutant.make({ ...first, until: O.none() }))).toBe(
+    expect(say(Mutant.make(Struct.assign(first, { until: O.none() })))).toBe(
       'old text found 2 times after the anchors, where it must be once: "      if (cmd.count < 0) return yield* Negative.make({})\\n"'
     )
-    expect(say(Mutant.make({ ...first, anchors: ['Effect.fn("Shop.Buy")'] }))).toBe(
+    expect(say(Mutant.make(Struct.assign(first, { anchors: ['Effect.fn("Shop.Buy")'] } as const)))).toBe(
       'anchor not found: "Effect.fn(\\"Shop.Buy\\")"'
     )
-    expect(say(Mutant.make({ ...first, until: O.some("never") }))).toBe('end not found: "never"')
-    expect(say(Mutant.make({ ...first, new: theCheck }))).toBe("the change changes nothing")
+    expect(say(Mutant.make(Struct.assign(first, { until: O.some("never") })))).toBe('end not found: "never"')
+    expect(say(Mutant.make(Struct.assign(first, { new: theCheck })))).toBe("the change changes nothing")
   })
 })
 
@@ -491,7 +513,7 @@ mutantTests("beep mutants <package>", (it) => {
   it.effect(
     "a mutant with no proof runs the stories alone: held by a story it is the same, unseen it is neither, and kept as held by a rule it is not run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
-      const noProof = (one: Mutant) => Mutant.make({ ...one, proof: O.none() })
+      const noProof = (one: Mutant) => Mutant.make(Struct.assign(one, { proof: O.none() }))
       const storiesOnly = {
         ...tree,
         "packages/shop/domain/mutants/mutants.json": mutantsJson(
@@ -794,6 +816,169 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     })
   )
 
+  it.effect.each([
+    {
+      name: "a command's standing",
+      said: "✗ NeverNegative\n    ✗ Sell: not decided",
+      why: "NeverNegative (Sell not decided)"
+    },
+    {
+      name: "every command's standing",
+      said: "✗ NeverNegative\n    ✗ Sell: not decided\n    ✗ Count: not decided",
+      why: "NeverNegative (Sell not decided, Count not decided)"
+    },
+    {
+      name: "a command's standing, beside the commands the rule is proved for",
+      said: "✗ NeverNegative\n    ✓ holds on the initial state\n    ✓ proved for Sell, Return\n    ✗ Count: not decided",
+      why: "NeverNegative (proved for Sell and Return, Count not decided)"
+    },
+    { name: "a decision's standing", said: "✗ NeverNegative: not decided", why: "NeverNegative: not decided" },
+    {
+      name: "a compared line",
+      said: "expected [ 'not decided  NeverNegative' ] to deeply equal []",
+      why: "not decided NeverNegative"
+    },
+    {
+      name: "a report and a compared line that say the same, said once",
+      said: "✗ NeverNegative\n    ✗ Sell: not decided\nexpected [ 'not decided  NeverNegative' ] to deeply equal []",
+      why: "NeverNegative (Sell not decided)"
+    }
+  ])(
+    "a rule the prover gave no answer for is undecided, not weaker, and fails the run: $name",
+    Effect.fnUntraced(function* ({ said, why }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        { files: tree, answer: proofFails(`AssertionError: the proof failed\n${said}`) }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-negative")).toEqual([
+        `out: sell-negative                        proof        #s  undecided   ${why}`
+      ])
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-negative: not decided, so whether the rule still notices it is unknown: no full answer for NeverNegative"
+      ])
+    })
+  )
+
+  it.effect(
+    "a command whose schema is violated, in the compared lines beside a report, is no rule: a story's mutant is weaker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        {
+          files: tree,
+          answer: (one) =>
+            Effect.succeed(
+              reported(one, {
+                proof: [
+                  one.labelChanged
+                    ? failed(
+                        "Shop is proved",
+                        "AssertionError: the proof failed\n✗ NeverNegative: not proved\nexpected [ 'violated  Sell' ] to deeply equal []"
+                      )
+                    : passed("Shop is proved")
+                ],
+                story: [passed("a sale is labelled sold")]
+              })
+            )
+        }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-label")).toEqual([
+        "out: sell-label                           proof        #s  weaker      NeverNegative: not proved; violated Sell"
+      ])
+    })
+  )
+
+  it.effect.each([
+    { name: "not proved", said: "    ✗ Count: not proved" },
+    { name: "read wrongly", said: "    ✗ Count: read wrongly" },
+    { name: "not supported", said: "    ✗ Count: not supported" },
+    { name: "proved for short lists only", said: "    ✗ Count: proved for short lists only" },
+    { name: "broken at the start", said: "    ✗ does not hold on the initial state" },
+    { name: "not proved in another report", said: "✗ NeverNegative: not proved" },
+    {
+      name: "not proved in a compared line",
+      said: "expected [ 'not proved  NeverNegative' ] to deeply equal []"
+    }
+  ])(
+    "a rule not decided for one command and $name elsewhere is weaker",
+    Effect.fnUntraced(function* ({ said }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        {
+          files: tree,
+          answer: proofFails(`AssertionError: the proof failed\n✗ NeverNegative\n    ✗ Sell: not decided\n${said}`)
+        }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-negative: a rule got weaker: no rule is named now, where the trial saw NeverNegative"
+      ])
+    })
+  )
+
+  it.effect.each([
+    {
+      name: "undecided when the other is violated",
+      said: "✗ NeverNegative: violated\n✗ AlwaysCounted: not decided",
+      what: "not decided, so whether the rule still notices it is unknown: no full answer for AlwaysCounted"
+    },
+    {
+      name: "undecided when neither is decided",
+      said: "✗ NeverNegative: not decided\n✗ AlwaysCounted: not decided",
+      what: "not decided, so whether the rule still notices it is unknown: no full answer for AlwaysCounted, NeverNegative"
+    },
+    {
+      name: "weaker when the other is not proved",
+      said: "✗ NeverNegative: not proved\n✗ AlwaysCounted: not decided",
+      what: "a rule got weaker: no rule is named now, where the trial saw NeverNegative; AlwaysCounted"
+    },
+    {
+      name: "weaker when the other is proved",
+      said: "✗ AlwaysCounted: not decided",
+      what: "a rule got weaker: no rule is named now, where the trial saw NeverNegative; AlwaysCounted"
+    }
+  ])(
+    "a mutant two rules held, one of them not decided now, is $name",
+    Effect.fnUntraced(function* ({ said, what }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        { files: withTwoRules, answer: proofFails(`AssertionError: the proof failed\n${said}`) }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        `err: FAIL sell-negative: ${what}`
+      ])
+    })
+  )
+
+  it.effect(
+    "a mutant kept as held by a story is weaker when no story fails, also where a rule is not decided",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        {
+          files: tree,
+          answer: (one) =>
+            Effect.succeed(
+              reported(one, {
+                proof: [
+                  one.labelChanged
+                    ? failed("Shop is proved", "AssertionError: the proof failed\n✗ NeverNegative: not decided")
+                    : passed("Shop is proved")
+                ],
+                story: [passed("a sale is labelled sold")]
+              })
+            )
+        }
+      )
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-label: the trial saw a story fail, and none does now"
+      ])
+    })
+  )
+
   it.effect(
     "a mutant kept as held by a rule is weaker when only a story notices it, and fails the run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
@@ -915,7 +1100,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       const result = yield* run(
         { all: true },
-        { files: holding([Mutant.make({ ...sellNegative, trialRules: ["Unconfirmed NeverNegative"] })]) }
+        { files: holding([Mutant.make(Struct.assign(sellNegative, { trialRules: ["Unconfirmed NeverNegative"] }))]) }
       )
       expect(A.filter(result.said, Str.startsWith("out: NOT RUN"))).toEqual([
         "out: NOT RUN sell-negative: kept as held by a rule on a standing that is not a rule violated: Unconfirmed NeverNegative"
@@ -946,7 +1131,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
           const findings = yield* mutants(flags({ only: O.some("sell-negative") }), () => Effect.void).pipe(
             withVitestStandIn(standIn(repo, seen, { answer: editing }))
           )
-          return render(mutantsSentence)(findings)
+          return render(MutantsFindingSchema.mutantsSentence)(findings)
         })
       )
       expect(result.failed).toBe(true)
@@ -988,7 +1173,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       // Another run of the same mutant, started in the same millisecond, still at work in its copy.
       const other = ".scratch/mutants-packages-shop-domain/sell-negative.0"
-      const result = yield* run({ sample: true, jobs: 1 }, { files: { ...tree, [`${other}/kept.txt`]: "its copy" } })
+      const result = yield* run({ sample: true, jobs: 1 }, { files: R.set(tree, `${other}/kept.txt`, "its copy") })
       expect(result.report.failed).toBe(false)
       expect(result.copies.length).toBe(3)
       // A copy's own folder is mktemp's `sell-negative.XXXXXX`, whose random part may start with 0: it is the other
@@ -1013,7 +1198,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       const twice = yield* run(
         { all: true },
-        { files: holding([sellNegative, sellLabel, Mutant.make({ ...sellLabel, new: 'label: "sail"' })]) }
+        { files: holding([sellNegative, sellLabel, Mutant.make(Struct.assign(sellLabel, { new: 'label: "sail"' }))]) }
       )
       const unknown = yield* run({ all: true, except: "sell-gone" }, {})
       const noVitest = yield* inTree(
@@ -1027,7 +1212,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
               missing: Effect.succeedSome("node_modules/vitest/vitest.mjs")
             })
           )
-          return render(mutantsSentence)(findings)
+          return render(MutantsFindingSchema.mutantsSentence)(findings)
         })
       )
       expect([...printed(twice.report), ...printed(unknown.report), ...printed(noVitest)]).toEqual([
@@ -1036,6 +1221,21 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
         "err: vitest not found at node_modules/vitest/vitest.mjs: run bun install first"
       ])
     })
+  )
+
+  it.effect("keeps a four-deep workflow copy and a deeper copy level with their shared Vitest imports", () =>
+    inTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        for (const folder of ["packages/foundation/modeling/workflow", "packages/foundation/modeling/more/workflow"]) {
+          const home = yield* copiesFolder(repo.join(repo.root, folder))
+          const copy = repo.join(home, "baseline")
+          const parents = A.map(Str.split("/")(folder), () => "..")
+          expect(repo.join(copy, ...parents, "vitest.shared.ts")).toBe(repo.join(repo.root, "vitest.shared.ts"))
+        }
+      })
+    )
   )
 
   it.effect(
@@ -1051,6 +1251,51 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
           expect(Str.includes("sits two folders or more below the repository's root")(refused.message)).toBe(true)
         })
       )
+  )
+
+  it.effect(
+    "--shard splits the chosen mutants round-robin across shards, after --except",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const listedOne = yield* run({ list: true, shard: O.some("1/2") }, {})
+      const listedTwo = yield* run({ list: true, shard: O.some("2/2") }, {})
+      expect(listedOne.report.failed).toBe(false)
+      expect(listedTwo.report.failed).toBe(false)
+      expect(printed(listedOne.report)).toEqual([
+        "out: sell-negative                        Shop         check    rule   src/Shop.aggregate.ts",
+        "out: sell-unread                          Shop         check    story  src/Shop.aggregate.ts"
+      ])
+      expect(printed(listedTwo.report)).toEqual([
+        "out: sell-label                           Shop         check    story  src/Shop.aggregate.ts"
+      ])
+
+      const withoutUnread = { all: true, except: "sell-unread", baseline: false, jobs: 1 }
+      const ranOne = yield* run({ ...withoutUnread, shard: O.some("1/2") }, {})
+      const ranTwo = yield* run({ ...withoutUnread, shard: O.some("2/2") }, {})
+      expect(ranOne.report.failed).toBe(false)
+      expect(ranTwo.report.failed).toBe(false)
+      expect(A.head(ranOne.said)).toEqual(O.some("out: left out, to be run apart: sell-unread"))
+      expect(A.head(ranTwo.said)).toEqual(O.some("out: left out, to be run apart: sell-unread"))
+      expect(A.filter(ranOne.said, Str.startsWith("out: sell-"))).toEqual([
+        "out: sell-negative                        rule         #s  same        NeverNegative (Sell violated)"
+      ])
+      expect(A.filter(ranTwo.said, Str.startsWith("out: sell-"))).toEqual([
+        "out: sell-label                           story        #s  same        Shop: a sale is labelled sold"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a malformed or out-of-range --shard before running anything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      for (const bad of ["0/2", "3/2", "1/0", "abc"]) {
+        const result = yield* run({ all: true, shard: O.some(bad) }, {})
+        expect(result.report.failed).toBe(true)
+        expect(result.copies).toEqual([])
+        expect(printed(result.report)).toEqual([
+          `err: --shard must be <index>/<total> with 1 <= index <= total (got "${bad}")`
+        ])
+      }
+    })
   )
 })
 
@@ -1071,7 +1316,7 @@ const renamed: {
         report: O.map(given.report, (report) =>
           VitestReport.make({
             testResults: A.flatMap(report.testResults, (file) =>
-              A.map(rename(file.name, one.copy), (name) => TestFile.make({ ...file, name }))
+              A.map(rename(file.name, one.copy), (name) => TestFile.make(Struct.assign(file, { name })))
             )
           })
         )
@@ -1118,7 +1363,7 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
   it.effect(
     "a report's file is matched by its whole path: another file whose path ends the same is no proof",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
-      // vitest runs every file whose path holds the filter, so test/alternate/test/Shop.prove.test.ts runs too.
+      // vitest runs every file whose path holds the filter, so a deeper file of the same name runs too.
       const alternate: {
         (copy: string): (name: string) => string
         (name: string, copy: string): string
@@ -1147,7 +1392,12 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
                   VitestReport.make({
                     testResults: A.map(report.testResults, (file, i) =>
                       i === 0 && Str.endsWith(proofFile)(file.name)
-                        ? TestFile.make({ ...file, status: "passed", assertionResults: [passed("Shop is proved")] })
+                        ? TestFile.make(
+                            Struct.assign(file, {
+                              status: "passed",
+                              assertionResults: [passed("Shop is proved")]
+                            } as const)
+                          )
                         : file
                     )
                   })
@@ -1164,13 +1414,13 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
   )
 
   it("a mutant's key holds no path, and every key of the form the packages use is one", () => {
-    expect(A.map(["sell-negative", "row-rowdecided-importId", "a_b", "7up"], S.is(MutantKey))).toEqual([
+    expect(A.map(["sell-negative", "row-rowdecided-importId", "a_b", "7up"], MutantKey.is)).toEqual([
       true,
       true,
       true,
       true
     ])
-    expect(A.map(["../../x", "a/b", "..", ".hidden", "", "a b"], S.is(MutantKey))).toEqual([
+    expect(A.map(["../../x", "a/b", "..", ".hidden", "", "a b"], MutantKey.is)).toEqual([
       false,
       false,
       false,
@@ -1178,9 +1428,9 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
       false,
       false
     ])
-    expect(A.map(["src/Shop.aggregate.ts", "test/Shop.prove.test.ts"], S.is(PackageFile))).toEqual([true, true])
+    expect(A.map(["src/Shop.aggregate.ts", "test/Shop.prove.test.ts"], PackageFile.is)).toEqual([true, true])
     expect(
-      A.map(["../../../vitest.shared.ts", "/etc/passwd", "src/../../x.ts", "./src/a.ts", ""], S.is(PackageFile))
+      A.map(["../../../vitest.shared.ts", "/etc/passwd", "src/../../x.ts", "./src/a.ts", ""], PackageFile.is)
     ).toEqual([false, false, false, false, false])
   })
 
@@ -1268,7 +1518,7 @@ describe("beep mutants: vitest's report", () => {
   it.effect(
     "reads a test that failed with a value that has no message, which vitest writes as null",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const report = yield* S.decodeEffect(VitestReport)({
+      const report = yield* VitestReport.decodeEffect({
         testResults: [
           {
             name: "/copy/test/a.test.ts",

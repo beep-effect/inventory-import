@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8bb1e5516bc002e5b06a065153d5a9bb87f68b55455f990a2b61f51fe085aea6",
+  "review_key": "similar-code:review:v1:6fdf06983aa1ad6b74eb0199bc5a66c0979ec49d6440a3dfacf69e6499fa358c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "answers in the telemetry command says whether a given request was answered with a 2xx; reached in the app-map driver test says whether a GET of a URL answered 200. Different requests and rules, in two packages."
+}

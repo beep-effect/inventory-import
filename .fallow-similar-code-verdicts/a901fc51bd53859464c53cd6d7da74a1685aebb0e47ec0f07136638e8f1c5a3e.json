@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a901fc51bd53859464c53cd6d7da74a1685aebb0e47ec0f07136638e8f1c5a3e",
+  "review_key": "similar-code:review:v1:f8beafd89586e7773b9498c291a14ee3f35da703e4bd7c497206c261fb0dc6e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode specifierName reads a string-literal or identifier name, while failuresCode literalOf returns any literal value (not names) after unwrapping wrappers."
+}

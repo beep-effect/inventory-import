@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:15acc13ea095ae904cf5857e426284d8815f99634231981874c51140c143c528",
+  "review_key": "similar-code:review:v1:a358418577a298dfeb851934a34d3ae0b3c0f953f5223378ffb1952d188fd83f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runSafeFixes runs the real lint-fixing workflow with a scope and reported error recovery; withFixes provides a test layer to a supplied effect with caller-owned scope."
+}

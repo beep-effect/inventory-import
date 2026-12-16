@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5348b04177c3fbeb20c4f35ef8a9df07c256dfa7e5f71d1ece9161b1b1cef0fc",
+  "review_key": "similar-code:review:v1:2a877cf996978f84e769aa3617f6633cf9523cb50a4ab0048026f87227887314",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are one React.useContext read, but of each file's own ItemContext: a stepper step's ItemScope versus one uploaded file's ItemScope."
+}

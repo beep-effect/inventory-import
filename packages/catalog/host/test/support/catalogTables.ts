@@ -113,7 +113,9 @@ export const catalogFixtures = {
     takenBackAt: null,
     removed: 0,
     restored: 0,
-    kept: 0
+    kept: 0,
+    takenBackLate: 0,
+    confirmedOperator: null
   },
   importOutcome: {
     reasonFormat: null,
@@ -174,6 +176,7 @@ export const catalogFixtures = {
     discontinuedOn: null,
     dimensions: null,
     vendors: "[]",
+    aisleLabel: null,
     importId: id,
     batchId: id,
     sourceRow: 1,
@@ -254,7 +257,10 @@ export const catalogFixtures = {
     sourceRow: 1,
     sourcePart: 1,
     fields: "{}",
-    version: "v1"
+    version: "v1",
+    aisle: "",
+    createdAt: at,
+    revision: 1
   },
   itemRowCopy: {
     organizationId: "org_prairie",
@@ -299,6 +305,7 @@ export const catalogFixtures = {
     importId: id,
     confirmedById: "mem_marcus",
     confirmedByName: "Editor",
+    confirmedOperator: null,
     confirmedAt: at,
     created: null,
     updated: null,
@@ -308,6 +315,7 @@ export const catalogFixtures = {
     takeBackChange: null,
     takenBackById: null,
     takenBackByName: null,
+    takenBackOperator: null,
     takenBackAt: null,
     removed: null,
     restored: null,
@@ -343,9 +351,11 @@ export const catalogFixtures = {
     id,
     actorId: "mem_marcus",
     actorName: "Editor",
+    operator: null,
     fact: null,
     action: "ImportedItems",
     detail: "detail",
-    createdAt: at
+    createdAt: at,
+    pressId: "00000000-0000-4000-8000-000000000001"
   }
 } satisfies { readonly [K in keyof typeof catalogTables]: (typeof catalogTables)[K]["$inferSelect"] }

@@ -24,6 +24,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { QueryError } from "@alchemy.run/domain/Api"
@@ -33,7 +34,7 @@ import { vi } from "vitest"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -78,11 +79,12 @@ import type {
   NoLongerThere,
   PutBackSince
 } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportReview } from "../src/Draft/ImportReview.query.ts"
@@ -156,13 +158,12 @@ const compared = {
 }
 
 /** The columns a text says, as the model reads them. */
-const columnsOf = S.decodeUnknownEffect(ColumnsText)
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
-  S.is(ImportNotFound)(refusal)
-    ? { refused: refusal._tag, reason: refusal.pipe(S.encodeResult(ImportNotFound), Result.getOrThrow).reason }
-    : S.is(NotSignedIn)(refusal)
+  ImportNotFound.is(refusal)
+    ? { refused: refusal._tag, reason: refusal.pipe(ImportNotFound.encodeResult, Result.getOrThrow).reason }
+    : NotSignedIn.is(refusal)
       ? { refused: refusal._tag }
       : S.is(ConsistencyTimeout)(refusal)
         ? { refused: refusal._tag }
@@ -177,13 +178,13 @@ const notThere = { refused: "ImportNotFound", reason: NoImportThere }
 
 const decisionRow = (stored: {
   readonly row: string
-  readonly flags: Parameters<typeof decisionFromFlags>[0]
+  readonly flags: Parameters<typeof RowDecision.fromFlags>[0]
   readonly holds: number
   readonly by: string
 }) =>
   DecisionRow.make({
     row: RowId.make(stored.row),
-    decision: decisionFromFlags(stored.flags),
+    decision: RowDecision.fromFlags(stored.flags),
     holds: stored.holds,
     by: stored.by
   })
@@ -211,7 +212,8 @@ const recordOf = (removed: Ref.Ref<HashSet.HashSet<string>>): Layer.Layer<Sessio
           )
     }
   )
-  return Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow }))
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf }))
 }
 
 /** A client of each Api, every call acting as one session. */
@@ -237,14 +239,16 @@ const hostedOn = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const store = yield* Layer.build(drafts)
-  yield* Ref.update(Context.get(store, DraftRowsMemory).ref, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, importId, compared)
-  }))
+  yield* Ref.update(Context.get(store, DraftRowsMemory).ref, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, importId, compared)
+    })
+  )
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(recordOf(removed)),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
@@ -278,12 +282,15 @@ const drafts = DraftStoreMemory.pipe(Layer.provideMerge(DraftRowsMemory.layer))
 const staged = Effect.gen(function* () {
   const host = yield* hostedOn(drafts)
   const asAna = yield* host.clientsAs(sessionAs(ana))
-  const receipt = yield* asAna.server.StageImport({
-    importId,
-    fileName: "items.csv",
-    rows: 20,
-    columns: columnsByHeading
-  })
+  yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
+  const receipt = yield* asAna.server
+    .StageImport({
+      importId,
+      fileName: "items.csv",
+      rows: 20,
+      columns: columnsByHeading
+    })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   return { ...host, asAna, receipt }
 })
 
@@ -325,82 +332,103 @@ describe("StageImport through CatalogServerApi", () => {
   const upload = { importId, fileName: "November stock.csv", rows: 3, columns: columnsByHeading }
   const finish = { commandId: importId }
 
-  it.effect("the same command id returns the original receipt and records one staging event", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { member, server } = yield* host.clientsAs(sessionAs(ana))
-        const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
-        const first = yield* server.StageImport(withPadding, { ...finish, consistency: "strong" })
-        const again = yield* server.StageImport(withPadding, finish)
-        expect(again).toEqual(first)
-        const history = yield* member.ImportStatus.list(importId, { atLeast: again.commits })
-        expect(A.map(history.entries, (entry) => entry.event)).toEqual([
-          ImportStaged.Event.make({
-            organizationId: ana.organizationId,
-            fileName: upload.fileName,
-            rows: upload.rows,
-            columns: upload.columns,
-            by: ana.memberId
+  it.effect(
+    "the same command id returns the original receipt and records one staging",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
+      | Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["list"]>>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { member, server } = yield* host.clientsAs(sessionAs(ana))
+      const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
+      const first = yield* server
+        .StageImport(withPadding, { ...finish, consistency: "strong" })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      const again = yield* server.StageImport(withPadding, finish).pipe(Effect.catchTag("NotUploading", Effect.die))
+      expect(again).toEqual(first)
+      const history = yield* member.ImportStatus.list(importId, { atLeast: again.commits })
+      expect(A.map(history.entries, (entry) => entry.event)).toEqual([
+        ImportStaged.Event.make({
+          organizationId: ana.organizationId,
+          fileName: upload.fileName,
+          rows: upload.rows,
+          columns: upload.columns,
+          by: ana.memberId
+        })
+      ])
+      // The upload's beginning, then its finish and the staging, recorded together.
+      expect(host.commits()).toBe(3)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a viewer cannot stage a file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Success<ReturnType<Clients["server"]["StageImport"]>>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { server } = yield* host.clientsAs(sessionAs(priya))
+      const refused = yield* Effect.flip(server.StageImport(upload, finish))
+      expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
+      expect(host.commits()).toBe(0)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a second command id for the same import is refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
+      | Effect.Success<ReturnType<Clients["server"]["StageImport"]>>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
+      yield* server.StageImport(upload, finish)
+      const refused = yield* Effect.flip(server.StageImport(upload, { commandId: "second-finish" }))
+      expect(refused).toEqual(AlreadyStaged.make({}))
+      // The upload's beginning, then its finish and the staging, recorded together.
+      expect(host.commits()).toBe(3)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "staging opens the named draft at change 0 with the initial count and one upload Activity line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Clients["server"]["StageImport"]>> | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(drafts)
+      const { member, server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.BeginUpload({ uploadId: importId, rows: upload.rows, pieces: 1 }).pipe(Effect.orDie)
+      const receipt = yield* server.StageImport(upload, finish).pipe(Effect.catchTag("NotUploading", Effect.die))
+      const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
+      expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
+      expect(read.fileName).toBe("November stock.csv")
+      expect(read.progress.needsAtStart).toBe(3)
+      const written = yield* Ref.get(host.written)
+      expect(HashMap.get(written.starts, importId)).toMatchObject({
+        value: { fileName: "November stock.csv", needsAtStart: 3 }
+      })
+      expect(HashMap.get(written.places, importId)).toEqual(O.some(read.place))
+      expect(HashMap.get(written.activity, importId)).toEqual(
+        O.some([
+          DraftUploadActivity.make({
+            by: ana.memberId,
+            action: "UploadedAFile",
+            fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "November stock.csv", rows: 3 })),
+            detail: "November stock.csv: 3 rows staged, nothing imported yet"
           })
         ])
-        expect(host.commits()).toBe(1)
-      })
-    )
-  )
-
-  it.effect("a viewer cannot stage a file", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { server } = yield* host.clientsAs(sessionAs(priya))
-        const refused = yield* Effect.flip(server.StageImport(upload, finish))
-        expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
-        expect(host.commits()).toBe(0)
-      })
-    )
-  )
-
-  it.effect("a second command id for the same import is refused", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { server } = yield* host.clientsAs(sessionAs(ana))
-        yield* server.StageImport(upload, finish)
-        const refused = yield* Effect.flip(server.StageImport(upload, { commandId: "second-finish" }))
-        expect(refused).toEqual(AlreadyStaged.make({}))
-        expect(host.commits()).toBe(1)
-      })
-    )
-  )
-
-  it.effect("staging opens the named draft at change 0 with the initial count and one upload Activity line", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const host = yield* hostedOn(drafts)
-        const { member, server } = yield* host.clientsAs(sessionAs(ana))
-        const receipt = yield* server.StageImport(upload, finish)
-        const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
-        expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
-        expect(read.fileName).toBe("November stock.csv")
-        expect(read.progress.needsAtStart).toBe(3)
-        const written = yield* Ref.get(host.written)
-        expect(HashMap.get(written.starts, importId)).toMatchObject({
-          value: { fileName: "November stock.csv", needsAtStart: 3 }
-        })
-        expect(HashMap.get(written.places, importId)).toEqual(O.some(read.place))
-        expect(HashMap.get(written.activity, importId)).toEqual(
-          O.some([
-            DraftUploadActivity.make({
-              by: ana.memberId,
-              action: "UploadedAFile",
-              fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "November stock.csv", rows: 3 })),
-              detail: "November stock.csv: 3 rows staged, nothing imported yet"
-            })
-          ])
-        )
-      })
-    )
+      )
+    }, Effect.scoped)
   )
 })
 
@@ -417,7 +445,7 @@ describe("ImportReview, read right after the act it follows", () => {
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.decisions).toEqual([])
       expect(read.takenBack).toEqual([])
-      const byHeading = yield* columnsOf(columnsByHeading)
+      const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
       expect(read.createdIds).toEqual(["row-7"])
       expect(read.progress).toEqual(
@@ -498,7 +526,12 @@ describe("ImportReview, read right after the act it follows", () => {
       expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "Open" }))
       expect(read).toMatchObject({
         own: {
-          "row-3": { change: 1, madeOn: 0, by: "ana", decision: decisionFromFlags({ edits: { name: "Hex bolt M8" } }) }
+          "row-3": {
+            change: 1,
+            madeOn: 0,
+            by: "ana",
+            decision: RowDecision.fromFlags({ edits: { name: "Hex bolt M8" } })
+          }
         },
         groups: [
           {
@@ -542,8 +575,8 @@ describe("ImportReview, read right after the act it follows", () => {
       const match = yield* asAna.member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: match.commits })
       expect(read).toMatchObject({ namesByChange: { "1": "Ana at save" } })
-      const byHeading = yield* columnsOf(columnsByHeading)
-      const byHand = yield* columnsOf(skuInA)
+      const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
+      const byHand = yield* ColumnsText.decodeUnknownEffect(skuInA)
       expect(read.columnsAt).toEqual([
         MatchingColumns.make({ matching: 0, change: 0, columns: byHeading }),
         MatchingColumns.make({ matching: 1, change: 1, columns: byHand })
@@ -609,12 +642,13 @@ describe("ImportReview, when a fact is past the place", () => {
         patch: leaveOutPatch,
         rows: rowsThreeAndFour
       })
-      yield* Ref.update(written, (state) => ({
-        ...state,
-        facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
-      }))
+      yield* Ref.update(written, (state) =>
+        Struct.assign(state, {
+          facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
+        })
+      )
       const read = yield* asAna.member.ImportReview({ importId })
-      const byHeading = yield* columnsOf(columnsByHeading)
+      const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
       expect(read).toMatchObject({ own: {}, groups: [] })
@@ -631,12 +665,15 @@ describe("ImportReview, on an import the twin holds no file for", () => {
       Scope.Scope
     > {
       const { asAna } = yield* staged
-      const receipt = yield* asAna.server.StageImport({
-        importId: noFileStaged,
-        fileName: "items.csv",
-        rows: 2,
-        columns: columnsByHeading
-      })
+      yield* asAna.server.BeginUpload({ uploadId: noFileStaged, rows: 2, pieces: 1 }).pipe(Effect.orDie)
+      const receipt = yield* asAna.server
+        .StageImport({
+          importId: noFileStaged,
+          fileName: "items.csv",
+          rows: 2,
+          columns: columnsByHeading
+        })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       const read = yield* asAna.member.ImportReview({ importId: noFileStaged }, { atLeast: receipt.commits })
       expect(read.fileName).toBe("items.csv")
       expect(read.choices).toEqual([])
@@ -720,10 +757,22 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
     const organizationOf: DraftStoreShape["organizationOf"] = store.organizationOf
     const facts: DraftStoreShape["facts"] = store.facts
     const compared: DraftStoreShape["compared"] = store.compared
+    const stored: DraftStoreShape["stored"] = store.stored
     const read: DraftStoreShape["read"] = store.read
     const mySteps: DraftStoreShape["mySteps"] = store.mySteps
     const undoLevel: DraftStoreShape["undoLevel"] = store.undoLevel
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = store.dropExpiredUpload
+    return DraftStore.of({
+      organizationOf,
+      mySteps,
+      undoLevel,
+      facts,
+      compared,
+      stored,
+      read,
+      write,
+      dropExpiredUpload
+    })
   })
 ).pipe(Layer.provide(DraftStoreMemory), Layer.provideMerge(DraftRowsMemory.layer))
 
@@ -737,12 +786,15 @@ describe("ImportReview, when the rows do not come", () => {
     > {
       const host = yield* hostedOn(stalled)
       const asAna = yield* host.clientsAs(sessionAs(ana))
-      const receipt = yield* asAna.server.StageImport({
-        importId,
-        fileName: "items.csv",
-        rows: 20,
-        columns: columnsByHeading
-      })
+      yield* asAna.server.BeginUpload({ uploadId: importId, rows: 20, pieces: 1 }).pipe(Effect.orDie)
+      const receipt = yield* asAna.server
+        .StageImport({
+          importId,
+          fileName: "items.csv",
+          rows: 20,
+          columns: columnsByHeading
+        })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
       // Alchemy polls using Effect's default clock, outside the test's TestClock.
       const late = yield* Effect.acquireUseRelease(
         Effect.sync(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })),

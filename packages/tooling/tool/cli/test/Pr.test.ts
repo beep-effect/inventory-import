@@ -9,6 +9,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
@@ -158,13 +159,15 @@ prFixtures("pr open", (it) => {
           const { result, github } = yield* withStandIns(openPr(request), [], {})
           const created = yield* Ref.get(github.created)
           const writes = yield* Ref.get(github.writes)
+          const expectedBody = `${Str.trimEnd(BODY)}\n\nChange-Class: packet\n`
           expect(A.map(created, (made) => [made.title, made.body, made.base, made.head, made.draft])).toEqual([
-            ["feat: the demo", BODY, "main", "feat/demo", false]
+            ["feat: the demo", expectedBody, "main", "feat/demo", false]
           ])
           expect(prOutcomeIs.Opened(result)).toBe(true)
           expect(A.length(writes)).toBe(1)
           const written = O.getOrThrow(A.head(writes)).body
-          expect(Str.startsWith(`${Str.trimEnd(BODY)}\n\n---\n\n${START_MARKER}\n## Provenance\n`)(written)).toBe(true)
+          const expectedHeader = `${Str.trimEnd(expectedBody)}\n\n---\n\n${START_MARKER}\n## Provenance\n`
+          expect(Str.startsWith(expectedHeader)(written)).toBe(true)
           expect(Str.includes("- Packets: `goals/demo`")(written)).toBe(true)
           expect(Str.includes("- Branch: `feat/demo`")(written)).toBe(true)
           expect(
@@ -197,7 +200,7 @@ prFixtures("pr open", (it) => {
             Repo | GitHub | SessionSources
           > {
             yield* openPr(request)
-            return yield* openPr(openRequest({ ...request, title: O.none(), bodyFile: O.none() }))
+            return yield* openPr(openRequest(Struct.assign(request, { title: O.none(), bodyFile: O.none() })))
           })
         })
         const writes = yield* Ref.get(github.writes)
@@ -250,12 +253,36 @@ prFixtures("pr open", (it) => {
         const repo = yield* Repo
         yield* onBranch({ branch: "chore/sweep", pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-        const { result, github } = yield* withStandIns(openPr(openRequest({ ...request, sweep: true })), [], {})
+        const { result, github } = yield* withStandIns(
+          openPr(openRequest(Struct.assign(request, { sweep: true }))),
+          [],
+          {}
+        )
         const created = yield* Ref.get(github.created)
         const sweeps = yield* Ref.get(github.sweeps)
         expect(prOutcomeIs.Opened(result)).toBe(true)
         expect(A.map(created, (made) => made.labels)).toEqual([["sweep"]])
         expect(A.map(sweeps, (pr) => pr.headRefName)).toEqual(["chore/sweep"])
+      })
+    )
+  )
+
+  it.effect("labels a pull request from the prepared loop branch when it opens", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const branch = `agent-loop/proposal-${Str.repeat("a", 40)}`
+        yield* onBranch({ branch, pushed: true })
+        yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+        const { result, github } = yield* withStandIns(
+          openPr(openRequest(Struct.assign(request, { agentLoop: true }))),
+          [],
+          {}
+        )
+        const created = yield* Ref.get(github.created)
+        expect(prOutcomeIs.Opened(result)).toBe(true)
+        expect(A.map(created, (made) => made.labels)).toEqual([["agent-loop"]])
       })
     )
   )
@@ -275,7 +302,7 @@ prFixtures("pr open", (it) => {
             table: SESSION.table,
             scenario: (github) =>
               Ref.set(github.sweeps, [other]).pipe(
-                Effect.andThen(openPr(openRequest({ ...request, sweep: true })).pipe(Effect.flip))
+                Effect.andThen(openPr(openRequest(Struct.assign(request, { sweep: true }))).pipe(Effect.flip))
               )
           })
           expect(refused.message).toBe(
@@ -299,7 +326,7 @@ prFixtures("pr open", (it) => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onBranch({ branch: "feat/old-copy", pushed: false })
-          // main moves on, the branch takes it in, then puts the spec back as it was: pull request 263's shape.
+          // main moves on, the branch takes it in, then puts the spec back as it was: the shape of a revert the guard exists for.
           yield* git("switch", "-q", "main")
           yield* commit({ file: "goals/x/SPEC.md", subject: "docs: the spec moves on" })
           yield* git("push", "-q", "origin", "main")
@@ -318,7 +345,7 @@ prFixtures("pr open", (it) => {
           ])
           const none = yield* Ref.get(github.created)
           expect(none).toEqual([])
-          const opened = yield* openPr(openRequest({ ...request, revert: true })).pipe(withEnv(SESSION.env))
+          const opened = yield* openPr(openRequest(Struct.assign(request, { revert: true }))).pipe(withEnv(SESSION.env))
           expect(prOutcomeIs.Opened(opened)).toBe(true)
         })
       )
@@ -425,7 +452,7 @@ prFixtures("pr open", (it) => {
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: true })
         const { result } = yield* withStandIns(
-          openPr(openRequest({ ...request, title: O.none() })).pipe(Effect.flip),
+          openPr(openRequest(Struct.assign(request, { title: O.none() }))).pipe(Effect.flip),
           [],
           {}
         )
@@ -522,7 +549,8 @@ prFixtures("pr body", (it) => {
             const after = yield* Ref.get(github.writes)
             const written = O.getOrThrow(A.last(after)).body
             expect(A.length(Str.split(START_MARKER)(written))).toBe(2)
-            expect(Str.startsWith(`New text.\n\n${Str.trimEnd(BODY)}\n\n---\n\n${START_MARKER}`)(written)).toBe(true)
+            const expectedStart = `New text.\n\n${Str.trimEnd(BODY)}\n\nChange-Class: packet\n\n---\n\n${START_MARKER}`
+            expect(Str.startsWith(expectedStart)(written)).toBe(true)
           })
         })
       })

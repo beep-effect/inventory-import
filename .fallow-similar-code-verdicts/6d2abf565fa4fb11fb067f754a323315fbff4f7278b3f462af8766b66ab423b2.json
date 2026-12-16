@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d2abf565fa4fb11fb067f754a323315fbff4f7278b3f462af8766b66ab423b2",
+  "review_key": "similar-code:review:v1:2fe06e5e111f638433d7210744fa2b5429a0116a4c16f0f2c09949d43c982df5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "getIsEditableTarget in vendored data-grid-utils.ts and getIsEditableTarget in vendored data-table-utils.ts are the same editable-target test shipped by two registry items (data grid, data table); vendored, never edited."
+}

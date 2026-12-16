@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3256ffa5a6b8d85a1b11abaf089b41b694d19f15962a45f669a50ffdec4111c3",
+  "review_key": "similar-code:review:v1:cbeeaf95bdeb5c1fbd0b292e84e6d1ff6090948b4aa9005d0b84b9ccffd39920",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

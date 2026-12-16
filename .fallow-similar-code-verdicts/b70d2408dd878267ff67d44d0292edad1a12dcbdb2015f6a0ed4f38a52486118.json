@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b70d2408dd878267ff67d44d0292edad1a12dcbdb2015f6a0ed4f38a52486118",
+  "review_key": "similar-code:review:v1:ee3705a8b4b186a2ce6356e34874b41ae51b2d4f77498511a1514e25078601d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "gitBoolean reads git's boolean words, integers and the bare-key shorthand; fetchRecursion also accepts `on-demand` and falls back to gitBoolean otherwise."
+}

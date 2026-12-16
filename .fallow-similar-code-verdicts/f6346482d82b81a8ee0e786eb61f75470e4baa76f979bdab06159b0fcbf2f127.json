@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6346482d82b81a8ee0e786eb61f75470e4baa76f979bdab06159b0fcbf2f127",
+  "review_key": "similar-code:review:v1:ae2f959666383b4825cf01754f1a558b1c160ccb4240cb620efd17fb7bb8b93e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resendDelivery sends sign-in and invitation mail through Resend to one allowed recipient; emailSignInDelivery sends them through Cloudflare's email binding. Two providers behind one delivery shape."
+}

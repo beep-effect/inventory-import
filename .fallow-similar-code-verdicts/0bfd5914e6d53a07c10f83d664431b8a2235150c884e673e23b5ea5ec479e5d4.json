@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0bfd5914e6d53a07c10f83d664431b8a2235150c884e673e23b5ea5ec479e5d4",
+  "review_key": "similar-code:review:v1:49f881b9ccd91b2562498d8fc5d9dcdeccd8c1343efcdd9f87fa9b4cb9e71745",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableRangeFilter reads bounds from a TanStack column's meta and writes by filterId; the scratchpad's DataTableRangeFilter takes the query row's draft and bounds as props and reports through onChange."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:13ddf4693cb5e4b59c02a3e4bddcfa404d430244d246a68e6c7fbce2fc97daaf",
+  "review_key": "similar-code:review:v1:d58e059761345a016bede5fe194f9a4df1e678918fe2637aad11a9695eb12f5c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "matchGroup (rdf N-Quads test parser) reads one optional capture group of an Option-wrapped regex match; edgeOf (import-graph test reader) drops a type-only import and keeps the first of three specifier groups. A group accessor versus an import-edge rule."
+}

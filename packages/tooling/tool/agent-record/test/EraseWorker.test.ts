@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -26,10 +27,10 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { Tombstone } from "@beep/agent-record-model/Evidence"
 import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { workerScript } from "./support/Worker.fixture.ts"
 
-const encode = S.encodeEffect(S.fromJsonString(S.Unknown))
 const bytesOf = (text: string) => new TextEncoder().encode(text)
 const digest = (bytes: Uint8Array<ArrayBuffer>) =>
   Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)).pipe(
@@ -97,7 +98,7 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
         )
       for (const token of [admin, rebuild, fake()]) {
         const reply = yield* Effect.promise(() =>
-          worker.dispatchFetch(`${url}/erase`, { headers: { Authorization: `Bearer ${token}` } })
+          worker.dispatchFetch(`${url}/erase`, { headers: R.singleton("Authorization", `Bearer ${token}`) })
         )
         strictEqual(reply.status, 401)
       }
@@ -120,22 +121,33 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           readonly from: number
         }>
       }): Effect.fn.Return<void, S.SchemaError> {
-        const entries = []
         const where = `evidence/example/${input.machine}/${run}`
-        for (const file of input.files) {
-          const sha256 = yield* digest(file.bytes)
-          yield* Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, file.bytes))
-          entries.push({
-            source,
-            writer,
-            capturedAt,
-            file: file.file,
-            size: file.bytes.length,
-            sha256,
-            cursor: { kind: "Bytes", from: file.from, to: file.from + file.bytes.length }
-          })
-        }
-        const text = yield* encode({ writer, createdAt: capturedAt, redactions: [], segments: entries })
+        const entries = yield* Effect.forEach(
+          input.files,
+          (file) =>
+            digest(file.bytes).pipe(
+              Effect.flatMap((sha256) =>
+                Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, file.bytes)).pipe(
+                  Effect.as({
+                    source,
+                    writer,
+                    capturedAt,
+                    file: file.file,
+                    size: file.bytes.length,
+                    sha256,
+                    cursor: { kind: "Bytes", from: file.from, to: file.from + file.bytes.length } as const
+                  })
+                )
+              )
+            ),
+          { concurrency: 1 }
+        )
+        const text = yield* UnknownValue.FromJson.encodeEffect({
+          writer,
+          createdAt: capturedAt,
+          redactions: [],
+          segments: entries
+        })
         yield* Effect.promise(() => bucket.put(`${where}/manifest.json`, text))
       })
       const fs = yield* FileSystem.FileSystem
@@ -269,16 +281,16 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const plantCase = Effect.fnUntraced(function* (
         row: ReplayCandidate.Encoded
       ): Effect.fn.Return<string, S.SchemaError> {
-        const candidate = yield* S.decodeEffect(ReplayCandidate)(row)
+        const candidate = yield* ReplayCandidate.decodeEffect(row)
         const key = candidateKey(candidate)
-        const text = yield* encode(row)
+        const text = yield* UnknownValue.FromJson.encodeEffect(row)
         yield* Effect.promise(() => bucket.put(key, text))
         return key
       })
       const putThroughLoop = Effect.fnUntraced(function* (
         row: ReplayCandidate.Encoded
       ): Effect.fn.Return<unknown, S.SchemaError> {
-        const body = yield* encode(row)
+        const body = yield* UnknownValue.FromJson.encodeEffect(row)
         const reply = yield* Effect.promise(() =>
           worker.dispatchFetch(`${url}/loop/candidate`, {
             method: "PUT",
@@ -329,10 +341,8 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       strictEqual(proof.length, 1)
       const stored = yield* Effect.promise(() => bucket.get(proof[0] ?? "missing"))
       assertTrue(stored !== null)
-      const tombstone = yield* Effect.promise(() => stored.text()).pipe(
-        Effect.flatMap(S.decodeEffect(S.fromJsonString(Tombstone)))
-      )
-      const onWire = yield* S.encodeEffect(Tombstone)(tombstone)
+      const tombstone = yield* Effect.promise(() => stored.text()).pipe(Effect.flatMap(Tombstone.FromJson.decodeEffect))
+      const onWire = yield* Tombstone.encodeEffect(tombstone)
       deepStrictEqual(onWire.erased, {
         kind: "Session",
         harness: "ClaudeCode",
@@ -404,7 +414,7 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const secretStored = yield* Effect.promise(() => bucket.get(secretProof[0] ?? "missing"))
       assertTrue(secretStored !== null)
       const secretTombstone = yield* Effect.promise(() => secretStored.text()).pipe(
-        Effect.flatMap(S.decodeEffect(S.fromJsonString(Tombstone)))
+        Effect.flatMap(Tombstone.FromJson.decodeEffect)
       )
       strictEqual(secretTombstone.candidates, 1)
       const afterSecretErase = yield* keys("loop/")

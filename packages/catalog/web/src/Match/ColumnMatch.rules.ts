@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -32,17 +33,25 @@ const choicesFor = (input: { readonly head: StagedHead; readonly state: Open; re
     ]
   })
 
-/** Draw the model's columns with the file headings and examples available on the Match step. */
+/**
+ * Draw the model's columns with the file headings and examples available on the Match step.
+ *
+ * @category converting
+ */
 export const modelColumnMapping = (input: {
   readonly state: Open
   readonly head: StagedHead
   readonly table: StagedTable
 }): O.Option<ReadonlyArray<ColumnMatch>> =>
-  O.map(S.decodeOption(ColumnsText)(input.state.columns), (columns) =>
+  O.map(ColumnsText.decodeOption(input.state.columns), (columns) =>
     matchColumns({ table: input.table, choices: choicesFor({ ...input, columns }) })
   )
 
-/** Use the same matching for both the replacement columns and the command's stale-match check. */
+/**
+ * Use the same matching for both the replacement columns and the command's stale-match check.
+ *
+ * @category constructors
+ */
 export const modelColumnPick = Effect.fnUntraced(function* (input: {
   readonly importId: ImportId
   readonly state: Open
@@ -51,7 +60,7 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
   readonly column: O.Option<number>
 }): Effect.fn.Return<MatchColumn.Command, S.SchemaError> {
   const { importId, state, head, field } = input
-  const before = yield* S.decodeEffect(ColumnsText)(state.columns)
+  const before = yield* ColumnsText.decodeEffect(state.columns)
   const column = O.filter(input.column, (index) => A.some(head.columns, (column) => column.index === index))
   const current = columnRead(before, { field, columnCount: head.columns.length })
   if (sameColumn(current, column)) {
@@ -65,10 +74,10 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
   ]
   // Heading matches can move when someone picks one of their columns. Examples are only needed when drawing the
   // result, so there is no reason to scan the file's rows while preparing the command.
-  const mapping = matchColumns({ table: StagedTable.make({ ...head, rows: [] }), choices })
+  const mapping = matchColumns({ table: StagedTable.make(Struct.assign(head, { rows: [] })), choices })
   const cleared = A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
     O.isNone(choice.column) ? [ColumnMatch.cases.Person.make({ field: choice.field, column: O.none() })] : []
   )
-  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf([...mapping, ...cleared]))
+  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([...mapping, ...cleared]))
   return MatchColumn.Command.make({ importId, columns, saw: state.matching, opening: state.confirms })
 })

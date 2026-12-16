@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf454792b4037d6e4960e47d92f15cd1b8a1eea5ea9c58cdf38430331558f378",
+  "review_key": "similar-code:review:v1:ff04d1897f894b83b971d1cb5f4b05fdbf53e6e5422c3742ecd84288c60a5400",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FacetedBadge is a chosen option's badge in a faceted trigger, rendered through render; AvatarBadge is the status dot placed on an avatar's corner. Different parts, classes and places."
+}

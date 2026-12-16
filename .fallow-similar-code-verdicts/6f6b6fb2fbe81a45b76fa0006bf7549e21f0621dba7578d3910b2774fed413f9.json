@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f6b6fb2fbe81a45b76fa0006bf7549e21f0621dba7578d3910b2774fed413f9",
+  "review_key": "similar-code:review:v1:5bf8eb679f531a24695920de25d5de224df76c820cc7ceebe5d80cf517335d49",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityWriteOp sends a body to create or update an entity. entitySendOp emails an entity by id, with an optional sendTo address in the query string, and sends no body. A write and a send."
+}

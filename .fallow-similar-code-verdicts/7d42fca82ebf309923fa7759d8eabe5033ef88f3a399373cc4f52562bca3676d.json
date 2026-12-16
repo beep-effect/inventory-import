@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d42fca82ebf309923fa7759d8eabe5033ef88f3a399373cc4f52562bca3676d",
+  "review_key": "similar-code:review:v1:c3d040a9e1c76fbb4975aaad9364a15ef07f89260facacf14658fd01aac07be6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnsweredCell shows a refusal or conflict in a popover; ChoiceEditor edits a choice. Different editor states."
+}

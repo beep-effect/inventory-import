@@ -47,9 +47,8 @@ export const makeWebLocks = () => {
       (options: LockOptions, callback: (lock: Lock | null) => Promise<unknown>) => (name: string) => Promise<unknown>,
       (name: string, options: LockOptions, callback: (lock: Lock | null) => Promise<unknown>) => Promise<unknown>
     >(3, (name: string, options: LockOptions, callback: (lock: Lock | null) => Promise<unknown>): Promise<unknown> =>
-      Effect.runPromise(
+      nextMicrotask.pipe(
         Effect.andThen(
-          nextMicrotask,
           Effect.gen(function* () {
             const lock: Lock = { name, mode: options.mode ?? "exclusive" }
             if (free(lock) && !A.some(queued, (entry) => entry.lock.name === name)) {
@@ -62,13 +61,14 @@ export const makeWebLocks = () => {
             }
             return yield* Effect.promise(() => callback(lock)).pipe(Effect.ensuring(release(lock)))
           })
-        )
+        ),
+        Effect.runPromise
       )
     ),
     query(): Promise<LockManagerSnapshot> {
       const snapshot = { held: A.map(held, ({ name }) => ({ name })) }
-      return Effect.runPromise(
-        O.match(queryGate.current, {
+      const readSnapshot = queryGate.current.pipe(
+        O.match({
           onNone: () => Effect.succeed(snapshot),
           onSome: (until) =>
             Deferred.await(until).pipe(
@@ -78,6 +78,7 @@ export const makeWebLocks = () => {
             )
         })
       )
+      return Effect.runPromise(readSnapshot)
     }
   }
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:15e8b2298dccbaaca00c4246fd757d5df983aadbfbc70cf2450f19512a3a6e44",
+  "review_key": "similar-code:review:v1:e91e6af4e2afd9f2c36cb9b020bac650eadfb20308407b70f27bf202c78cd52c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuPortal (context-menu.tsx) renders `context-menu-portal` as <ContextMenuPrimitive.Portal>; DrawerPortal (drawer.tsx) renders `drawer-portal` as <DrawerPrimitive.Portal>. The same Portal wrapper over two different primitives (ContextMenuPrimitive.Portal, DrawerPrimitive.Portal), kept as shadcn ships them."
+}

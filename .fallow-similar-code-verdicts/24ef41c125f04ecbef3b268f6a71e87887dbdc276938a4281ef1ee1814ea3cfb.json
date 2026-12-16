@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:24ef41c125f04ecbef3b268f6a71e87887dbdc276938a4281ef1ee1814ea3cfb",
+  "review_key": "similar-code:review:v1:5abe39260d01a30cc6a17ab67422b260ede340cae62d8a155ab4d5555cd1f2fc",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getAnchorName reads the name after an ampersand anchor indicator, while getAliasName reads the name after an asterisk alias indicator; each falls back to the node source when its own indicator is absent."
+}

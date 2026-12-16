@@ -43,6 +43,7 @@ export const instrumentedImports = Layer.effect(
     const readRow: ItemsOfRowShape = (input) => MutableRef.get(itemsOfRow)(input)
     const doubles = Layer.mergeAll(
       Layer.sync(ImportStore, () => {
+        const startedUpload: ImportStoreShape["startedUpload"] = imports.startedUpload
         const beginUpload: ImportStoreShape["beginUpload"] = imports.beginUpload
         const findUpload: ImportStoreShape["findUpload"] = imports.findUpload
         const putChunk: ImportStoreShape["putChunk"] = imports.putChunk
@@ -56,14 +57,7 @@ export const instrumentedImports = Layer.effect(
         const decisions: ImportStoreShape["decisions"] = dual(2, (...args: Parameters<ImportStoreShape["decisions"]>) =>
           MutableRef.get(importStore).decisions(...args)
         )
-        const decide: ImportStoreShape["decide"] = dual(5, (...args: Parameters<ImportStoreShape["decide"]>) =>
-          MutableRef.get(importStore).decide(...args)
-        )
         const choices: ImportStoreShape["choices"] = imports.choices
-        const matchColumn: ImportStoreShape["matchColumn"] = dual(
-          5,
-          (...args: Parameters<ImportStoreShape["matchColumn"]>) => MutableRef.get(importStore).matchColumn(...args)
-        )
         const createdRows: ImportStoreShape["createdRows"] = imports.createdRows
         const reopen: ImportStoreShape["reopen"] = imports.reopen
         const changes: ImportStoreShape["changes"] = imports.changes
@@ -84,6 +78,7 @@ export const instrumentedImports = Layer.effect(
         const recordDownload: ImportStoreShape["recordDownload"] = imports.recordDownload
         return ImportStore.of({
           recordDownload,
+          startedUpload,
           beginUpload,
           findUpload,
           putChunk,
@@ -95,9 +90,7 @@ export const instrumentedImports = Layer.effect(
           listPast,
           remove,
           decisions,
-          decide,
           choices,
-          matchColumn,
           createdRows,
           reopen,
           changes,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2452a21d423eb323268bf7ee57e60820afff9e4eab73538f61f9a77022e79b5a",
+  "review_key": "similar-code:review:v1:941dd7044ae0d65fce2341933c1c882e389356886d8eb728695a5dff403b5a01",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "kindLabel names a TermKind; relationLabel names a RelationKind. Two different enumerations with their own words."
+}

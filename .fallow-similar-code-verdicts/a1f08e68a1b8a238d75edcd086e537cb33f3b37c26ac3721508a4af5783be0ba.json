@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a1f08e68a1b8a238d75edcd086e537cb33f3b37c26ac3721508a4af5783be0ba",
+  "review_key": "similar-code:review:v1:de1257e2a2dff564e5f4490d0808939d2bc43004501b287fc42542ea228eec12",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

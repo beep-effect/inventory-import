@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:818834bf8261d9209984fdb999a0c673f7f82fd787e1975faeb9927f5ad8011a",
+  "review_key": "similar-code:review:v1:41ad3a0ef3c9898980612d7619149797144e63317e8929392d6931b9bb4200fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode writtenText reads any node's string `value` field (a JSX text or attribute value as well as a string literal) and a plain template, while textOf reads only a Literal's string value or a plain template; textOf is the narrower reader that memberProperty and the identity readers rely on."
+}

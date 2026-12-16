@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65800d91848f7d28487e4214652718a662ae86f7bbb81b0243338636391ee99d",
+  "review_key": "similar-code:review:v1:6c03c56311abe498b7014553d9583b0fa064d452845a0583f13dc455883f3ae0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixImports changedEdit rewrites an existing import declaration with its new names, keeping its source text. newDeclaration writes a new import line that copies an anchor's quote and semicolon. Rewrite of a declaration against a new line."
+}

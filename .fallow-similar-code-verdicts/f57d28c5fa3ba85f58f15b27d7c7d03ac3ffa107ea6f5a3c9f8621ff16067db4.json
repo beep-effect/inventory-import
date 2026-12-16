@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f57d28c5fa3ba85f58f15b27d7c7d03ac3ffa107ea6f5a3c9f8621ff16067db4",
+  "review_key": "similar-code:review:v1:3fd3cdb89b05e0415e30850879539116a977cc61665f2a5e53c9394fd353d165",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apps/model binding memberOf names the member `Member <id>` and the organization `Organization <id>` from typed ids; reviewModelFold memberFrom (the test oracle) uses the raw ids as names and brands them with MemberId/OrganizationId.make."
+}

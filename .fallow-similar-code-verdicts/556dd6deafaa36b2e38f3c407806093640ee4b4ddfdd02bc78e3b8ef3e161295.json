@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:556dd6deafaa36b2e38f3c407806093640ee4b4ddfdd02bc78e3b8ef3e161295",
+  "review_key": "similar-code:review:v1:2d858d438c6609a769299029ca96063b9a1319d005562849f6985dd29b94c864",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIndexExtract statementExportNames reads exported variable, function and class names through ts-morph, while commentsCode declaredBy reads the names any oxc statement declares, exported or not, plus 'default'."
+}

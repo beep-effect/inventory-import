@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01f7c13965035c7752c042cd25006a6de6c611f8f22445cbd4829efd6e7d1f94",
+  "review_key": "similar-code:review:v1:73b8f92c2c63286e847c60aed8e663a09ae31e9aaf7260a820915b33aa463c9e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shown reads a drawn cell as the package's Checks fixture writes it, without the tags. The experiment's said writes Blank as \"Not set\", a Mismatch without what it expected and a refusal with its text, for its own assertions. Different words for different tests."
+}

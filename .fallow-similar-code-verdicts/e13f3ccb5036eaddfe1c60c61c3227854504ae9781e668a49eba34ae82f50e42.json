@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e13f3ccb5036eaddfe1c60c61c3227854504ae9781e668a49eba34ae82f50e42",
+  "review_key": "similar-code:review:v1:47bdb94b1389f4c8bea51bb040b85bcb9237e415a45d98812a608208d9b4b0ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getFilesCellValue (vendored data-grid-utils.ts) filters an array down to file entries; filesOf (vendored data-grid-cell-variants.tsx) memoizes that result per object in a WeakMap so a cell keeps a stable array. Cache over the parser."
+}

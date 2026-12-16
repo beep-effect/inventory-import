@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d9476a1a2bf1be25a86aa5844f20f1054f78703124498fb1d026abf902c7c4b",
+  "review_key": "similar-code:review:v1:9d236a9bc0929e3def9552a841c4a6b5bb6587ca303516e9fb8198cf7c8837b6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws sets law runner width and stops on failure; slowTests sets a longer timeout and two test workers and continues on failure."
+}

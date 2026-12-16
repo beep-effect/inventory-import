@@ -7,27 +7,41 @@
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as HttpEffect from "effect/http/HttpEffect"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RequestRejected } from "@beep/locale/RequestValidation"
+import { UnknownValue } from "@beep/schema/Wire"
 
+import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
@@ -35,34 +49,53 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { PurchasingSample } from "@inventory/catalog-host/PurchasingSample"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import foodSuppliers from "../../public/samples/food_suppliers.csv?raw"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { Models } from "../../src/server/Models.service.ts"
+import { Models } from "../../src/server/Models.service.ts"
+import { purchasingRoutes } from "../../src/server/Purchasing.route.ts"
 import { cost, digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
-import { TypedApp, as } from "./support/app.ts"
+import { TestFetch, TypedApp, as, send, testOrigin } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
-import { recorded } from "./support/model.ts"
+import * as Members from "./support/members.ts"
+import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
+import { pageIdOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
+import { BrowserPage, previews, requests } from "./supported/page.ts"
 
-layer(TypedApp)("an import of items", (it) => {
+const pageValues = (data: ItemPage["data"]) =>
+  A.map(data, (item) => [item.sku, digits(item.unitCost), item.description, item.aisleLabel])
+
+layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
   it.effect(
     "is confirmed, counted from what is stored, loaded again without creating anything twice, and taken back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
+      | Cause.NoSuchElementError
       | S.SchemaError
       | FileProblem
       | Forbidden
@@ -73,6 +106,7 @@ layer(TypedApp)("an import of items", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | ItemNotFound
@@ -81,9 +115,15 @@ layer(TypedApp)("an import of items", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      | TestApiNeeds<"activity" | "imports" | "items">
+      | Models
+      | ImportStore
+      | ItemStore
+      | ChildProcessSpawner.ChildProcessSpawner
+      | Path.Path
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -105,61 +145,91 @@ layer(TypedApp)("an import of items", (it) => {
       ])
       expect(staged.unusedColumns).toEqual([{ index: 15, letter: "P", label: "Internal Notes", filled: 20 }])
 
-      // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18.
-      const decisions = {
-        params: { id: staged.id },
-        payload: SaveRequest.make({
-          over: {},
-          madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-          set: {
-            "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-            "row-18": decisionFromFlags({ reverted: ["uom"] })
-          },
-          clear: []
-        })
-      }
-      const saved = yield* client.imports.decide(decisions).pipe(marcus)
-      // The answer says this save moved the draft by one; the same save sent again changes nothing and says so.
-      expect(saved).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
-      const savedAgain = yield* client.imports.decide(decisions).pipe(marcus)
-      expect(savedAgain).toEqual({ revision: saved.revision, changed: false, notApplied: [], decidedSince: [] })
+      // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18, each saved as the screen
+      // saves it, an act before the press: a confirm carrying decisions of its own is refused.
+      yield* savedBy({
+        who: Members.marcus,
+        id: staged.id,
+        set: {
+          "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
+          "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
+        }
+      })
+      const decided = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make({ ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make({
+            ...pressed(decided),
+            revision: decided.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
-      const resultOption = confirmed.result
-      assertTrue(O.isSome(resultOption), "expected result to be present")
-      const result = resultOption.value
+      const result = yield* Effect.fromOption(confirmed.result)
       expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
       expect(result.fixed).toEqual({ rows: 16, cells: 19 })
       const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
       expect(
-        O.map(outcomeOf(18), (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))
+        O.map(outcomeOf(18), (row) => (RowOutcome.guards.NotImported(row) ? [row.decidedBy, row.reason] : row))
       ).toEqual(
         O.some([
           { kind: "Nobody" },
           OutcomeReason.cases.RowReasons.make({
-            reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })]
+            reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })],
+            unsettled: O.some("Decision")
           })
         ])
       )
 
       // What landed, as any member reads it: nested values decoded, the cost as the digits said.
-      const stored = yield* client.items.list().pipe(as("mem_priya"))
+      const stored = yield* storedItems("org_prairie")
       expect(stored.length).toBe(155)
-      const bySku = (sku: string) => {
-        const valueOption = A.findFirst(stored, (item) => item.sku === sku)
-        assertTrue(O.isSome(valueOption), "expected value to be present")
-        const value = valueOption.value
-        return value
-      }
-      const commaOption = outcomeOf(55)
-      assertTrue(O.isSome(commaOption), "expected comma to be present")
-      const comma = commaOption.value
-      expect([comma.outcome, digits(bySku(comma.sku).unitCost)]).toEqual(["Created", "35.82"])
-      const crate = bySku("XRR-0266")
+      // Gate 11 consumes the read before another import or edit, without loading ontology code in the app.
+      const confirmations = A.filter(confirmed.history, ImportEvent.guards.Confirmed)
+      expect(confirmations).toHaveLength(1)
+      const { batchId, at } = yield* Effect.fromOption(A.head(confirmations))
+      const expected = A.sort(
+        A.map(stored, (item) => "org_prairie/" + item.id),
+        Order.String
+      )
+      const encodedItems = yield* StoredItem.Collection.encodeEffect(stored)
+      const input = yield* UnknownValue.FromJson.encodeEffect({
+        organizationId: "org_prairie",
+        importId: staged.id,
+        batchId,
+        at: DateTime.formatIso(at),
+        items: encodedItems
+      })
+      const receipt = yield* Effect.gen(function* () {
+        const path = yield* Path.Path
+        const cwd = yield* path.fromFileUrl(new URL("../../../../", import.meta.url))
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const child = yield* spawner.spawn(
+          ChildProcess.make("bun", ["packages/ontology/src/catalog.main.ts"], {
+            cwd,
+            stdin: Stream.make(input).pipe(Stream.encodeText)
+          })
+        )
+        const [code, out, err] = yield* Effect.all(
+          [
+            child.exitCode,
+            child.stdout.pipe(Stream.decodeText(), Stream.mkString),
+            child.stderr.pipe(Stream.decodeText(), Stream.mkString)
+          ],
+          { concurrency: "unbounded" }
+        )
+        expect(code, err).toBe(0)
+        return yield* UnknownValue.FromJson.decodeEffect(out)
+      }).pipe(Effect.timeout("60 seconds"), Effect.scoped, Effect.orDie)
+      expect(receipt).toEqual({ targets: expected, controls: ["name", "unknown"], violations: 0 })
+      const bySku = (sku: string) => Effect.fromOption(A.findFirst(stored, (item) => item.sku === sku))
+      const comma = yield* Effect.fromOption(outcomeOf(55))
+      const bolt = yield* bySku(comma.sku)
+      expect([comma.outcome, digits(bolt.unitCost)]).toEqual(["Created", "35.82"])
+      const crate = yield* bySku("XRR-0266")
       expect(crate).toMatchObject({
         name: "Fiberglass Crate",
         lotTracked: false,
@@ -168,10 +238,8 @@ layer(TypedApp)("an import of items", (it) => {
         dimensions: O.some({ length: 97.4, width: 6.9, height: 4.4, unit: "cm" })
       })
       // A cost is compared by its digits: a decimal caches its shortest form once it has been written.
-      const vendorOption = A.get(crate.vendors, 1)
-      assertTrue(O.isSome(vendorOption), "expected vendor to be present")
-      const vendor = vendorOption.value
-      expect({ ...vendor, unitCost: digits(vendor.unitCost) }).toEqual({
+      const vendor = yield* Effect.fromOption(A.get(crate.vendors, 1))
+      expect(Struct.assign(vendor, { unitCost: digits(vendor.unitCost) })).toEqual({
         vendorName: "Tidewater Fasteners",
         vendorSku: O.none(),
         unitCost: "3.87",
@@ -181,27 +249,60 @@ layer(TypedApp)("an import of items", (it) => {
       // "Internal Notes" was never stored: no item carries the text.
       expect(A.some(stored, (item) => O.exists(item.description, Str.includes("purchasing")))).toBe(false)
 
-      // The Items table's questions run in SQL: a cost filter, a select, a search and the facets.
-      const page = yield* client.items
-        .page({
-          query: ItemQueryParams.make({
-            page: 1,
-            perPage: 10,
-            sort: [ItemSort.make({ id: "unitCost", desc: true })],
-            filters: [
-              ItemFilter.make({ id: "unitCost", value: "500", variant: "number", operator: "gt" }),
-              ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
-            ],
-            joinOperator: "and",
-            search: "oak"
-          })
-        })
-        .pipe(marcus)
+      // The Items table's questions run in SQL on D1's store: a cost filter, a select, a search and the facets.
+      const items = yield* ItemStore
+      const prairie = OrganizationId.make("org_prairie")
+      const page = yield* items.page(
+        ItemQuery.make({
+          page: 1,
+          perPage: 10,
+          sorting: [ItemSort.make({ id: "unitCost", desc: true })],
+          filters: [
+            ItemFilter.make({ id: "unitCost", value: "500", variant: "number", operator: "gt" }),
+            ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
+          ],
+          joinOperator: "and",
+          search: "oak"
+        }),
+        prairie
+      )
       expect(page.total).toBeGreaterThan(0)
       expect(
         A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "FinishedGoods")
       ).toBe(true)
-      const facets = yield* client.items.facets().pipe(marcus)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const member = yield* (yield* Models).catalogMember
+          const initial = { data: A.take(stored, 10), total: 155, pageCount: 16 }
+          const empty = { data: [], total: 0, pageCount: 0 }
+          for (const [name, request, who, expected] of [
+            ["initial", requests.initial, "mem_marcus", initial],
+            ["sorted", requests.sorted, "mem_marcus", page],
+            ["empty", requests.empty, "mem_marcus", empty],
+            ["foreign", requests.initial, "mem_tom", empty]
+          ] as const) {
+            const input = yield* ItemQuery.decodeUnknownEffect(request.input)
+            const result = yield* member
+              .ItemsPage(input, {
+                headers: R.singleton(actingAsHeader, who),
+                ...("atLeast" in request ? { atLeast: request.atLeast } : {})
+              })
+              .pipe(as(who), Effect.orDie)
+            const wire = yield* S.encodeEffect(ItemPage)(result)
+            for (const preview of previews) {
+              const label = `CatalogMemberApi ItemsPage old caller -> candidate server ${preview.revision} ${name}`
+              expect(BrowserPage.accepts(wire), label).toBe(true)
+              const read = yield* Effect.fromOption(BrowserPage.decode(wire), () =>
+                Invariant.make({ message: label })
+              ).pipe(Effect.orDie)
+              expect([read.total, read.pageCount], label).toEqual([expected.total, expected.pageCount])
+              expect(pageValues(read.data), label).toEqual(pageValues(expected.data))
+            }
+          }
+        })
+      )
+      const facets = yield* items.facets(prairie)
       expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
 
       // The same file again: nothing is created twice. All 155 items it created are already there: row 55 too,
@@ -216,11 +317,9 @@ layer(TypedApp)("an import of items", (it) => {
           payload: ConfirmRequest.make({ ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] })
         })
         .pipe(marcus)
-      const secondResultOption = second.result
-      assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")
-      const secondResult = secondResultOption.value
+      const secondResult = yield* Effect.fromOption(second.result)
       expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(156)
+      expect((yield* storedItems("org_prairie")).length).toBe(156)
 
       // A file whose row says something else than a stored item: it waits, and only "replace" changes the item.
       const changed = yield* stage(
@@ -235,34 +334,39 @@ layer(TypedApp)("an import of items", (it) => {
         .pipe(marcus)
       const third = yield* upload({ client, table: changed }).pipe(marcus)
       expect([third.progress.decision, third.storedItems.length]).toEqual([1, 25])
+      // Replace is chosen as the screen sends it, an act before the press, once the first import's items are written.
+      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+      yield* savedBy({
+        who: Members.marcus,
+        id: third.id,
+        set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
+      })
+      const chosen = yield* client.imports.get({ query: { row: [] }, params: { id: third.id } }).pipe(marcus)
       const replaced = yield* client.imports
         .commit({
           params: { id: third.id },
           payload: ConfirmRequest.make({
-            ...pressed(third),
-            revision: third.revision,
-            madeOn: { "row-2": third.revision },
-            set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
+            ...pressed(chosen),
+            revision: chosen.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
         .pipe(marcus)
-      const replacedResultOption = replaced.result
-      assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
-      const replacedResult = replacedResultOption.value
+      const replacedResult = yield* Effect.fromOption(replaced.result)
       expect([replacedResult.updated, replacedResult.already, replacedResult.created]).toEqual([1, 24, 0])
-      const after = yield* client.items.list().pipe(marcus)
-      const insertOption = A.findFirst(after, (item) => item.sku === "SHH-9574")
-      assertTrue(O.isSome(insertOption), "expected insert to be present")
-      const insert = insertOption.value
+      const after = yield* storedItems("org_prairie")
+      const insert = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
       expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
 
       // An edit by hand, then the take-back of the clean import: 24 removed, the replaced item kept and named.
       const edited = yield* client.items
         .edit({
-          params: { id: crate.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: crate.sku }) },
           payload: ItemEdit.make({
             revision: crate.revision,
+            sku: crate.sku,
             name: "Fiberglass Crate, large",
             description: crate.description,
             category: crate.category,
@@ -272,7 +376,8 @@ layer(TypedApp)("an import of items", (it) => {
             reorderPoint: crate.reorderPoint,
             stocking: crate.stocking,
             lotTracked: crate.lotTracked,
-            firstReceivedOn: crate.firstReceivedOn
+            firstReceivedOn: crate.firstReceivedOn,
+            aisleLabel: crate.aisleLabel
           })
         })
         .pipe(marcus)
@@ -287,11 +392,207 @@ layer(TypedApp)("an import of items", (it) => {
       const taken = yield* client.imports
         .takeBack({ params: { id: first.id }, payload: takeBackOf(before) })
         .pipe(marcus)
-      const takenResultOption = taken.result
-      assertTrue(O.isSome(takenResultOption), "expected takenResult to be present")
-      const takenResult = takenResultOption.value
+      const takenResult = yield* Effect.fromOption(taken.result)
       expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["TakenBack", 24, 1])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(157)
+      expect((yield* storedItems("org_prairie")).length).toBe(157)
+    })
+  )
+})
+
+// The test service reports only which fields crossed the binding.
+const inspectHandoff = HttpEffect.toWebHandler(
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const source = yield* HttpServerRequest.toWeb(request)
+    const body = yield* request.text
+    return yield* HttpServerResponse.json({
+      path: new URL(source.url).pathname,
+      hasSession: source.headers.has("cookie"),
+      hasExercise: source.headers.has("X-Purchasing-Session"),
+      hasPrincipal: source.headers.has("X-Purchasing-Principal"),
+      hasOffer: Str.includes(body, "FR-114"),
+      hasAccount: Str.includes(body, "mem_marcus"),
+      hasFile: Str.includes(body, "food_suppliers.csv")
+    })
+  })
+)
+
+// The HTTP reader and the typed import client see the same D1 database.
+const PurchasingSampleApp = Layer.unwrap(
+  Effect.gen(function* () {
+    const services = yield* Effect.context<Layer.Success<typeof TypedApp>>()
+    const routes = purchasingRoutes({
+      fetch: (input, init) => inspectHandoff(new Request(input, init))
+    })
+    return TestFetch.layer(routes.pipe(Layer.provide(Layer.succeedContext(services))))
+  })
+).pipe(Layer.merge(PurchasingSample.layer), Layer.provideMerge(TypedApp))
+
+layer(PurchasingSampleApp)("the food supplier sample", (it) => {
+  it.effect(
+    "redirects the bare path once and serves the shell and its assets without signing in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const get = (path: string) => send({ method: "GET", path, actingAs: O.none(), headers: {}, body: O.none() })
+      const bare = yield* get("/purchasing")
+      expect(bare.status).toBe(308)
+      expect(bare.headers.get("location")).toBe("/purchasing/")
+      const page = yield* get("/purchasing/")
+      expect(page.status).toBe(200)
+      expect(page.headers.has("location")).toBe(false)
+      expect(page.json).toMatchObject({ path: "/", hasPrincipal: false })
+      const asset = yield* get("/purchasing/main.js")
+      expect(asset.json).toMatchObject({ path: "/main.js", hasPrincipal: false })
+    })
+  )
+
+  it.effect(
+    "leaves a saved sample protected until the signed-out visitor chooses a fresh guest desk",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const cookie = "__Secure-purchase=m.cd52e65e-0a6b-4b3a-96bd-e50a4b8691cb.ef498b43-7342-457b-842b-4b00b48b9e5b"
+      const headers = { cookie, origin: testOrigin, "sec-fetch-site": "same-origin", "X-Purchasing-Client": "desk" }
+      const saved = yield* send({
+        method: "GET",
+        path: "/purchasing/api/desk",
+        actingAs: O.none(),
+        headers,
+        body: O.none()
+      }).pipe(as("mem_unknown"))
+      expect(saved.status).toBe(401)
+      expect(saved.json).toMatchObject({ message: "Sign in again to open this saved sample." })
+      expect(saved.headers.has("set-cookie")).toBe(false)
+      for (const [actor, actingAs] of [
+        ["mem_unknown", O.none()],
+        ["mem_marcus", O.some("mem_marcus")]
+      ] as const) {
+        const guest = yield* send({
+          method: "POST",
+          path: "/purchasing/api/guest",
+          actingAs,
+          headers,
+          body: O.some({ item: "FR-114" })
+        }).pipe(as(actor))
+        expect(guest.status).toBe(200)
+        expect(guest.json).toMatchObject({
+          path: "/api/desk",
+          hasSession: false,
+          hasExercise: false,
+          hasPrincipal: false,
+          hasOffer: false
+        })
+      }
+    })
+  )
+
+  it.effect(
+    "projects only a completed batch from the member's workspace and stops after take-back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof confirmTwice>>
+      | Cause.NoSuchElementError
+      | S.SchemaError
+      | FileProblem
+      | StorageUnavailable
+      | AcceptsTakenBack,
+      // literal-case: HttpApi group name.
+      TestApiNeeds<"imports"> | PurchasingSample | TestFetch
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const { read: readSample } = yield* PurchasingSample
+      const marcus = as("mem_marcus")
+      const table = yield* stage(new File([foodSuppliers], "food_suppliers.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
+      const params = { id: staged.id }
+      const saved = yield* client.imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
+        })
+        .pipe(marcus)
+      const batchId = yield* Effect.fromOption(A.last(saved.takeBack.confirms))
+      const scope = { organizationId: OrganizationId.make("org_prairie"), importId: saved.id, batchId }
+      const found = yield* readSample(scope)
+      const confirmed = yield* Effect.fromOption(found)
+      expect(confirmed.batchId).toBe(batchId)
+      expect(A.map(confirmed.items, (item) => item.sku)).toEqual(["ALM-0114", "HAZ-0116", "SUG-0223"])
+      expect(A.flatMap(confirmed.items, (item) => A.map(item.vendors, (vendor) => vendor.vendorSku))).toEqual([
+        "FR-114",
+        "PM-114",
+        "AV-116",
+        "FR-223"
+      ])
+      const ingredient = yield* Effect.fromOption(A.head(confirmed.items))
+      expect(ingredient).toMatchObject({ revision: 1, unitCost: "4.65", stocking: { kind: "Active" } })
+      expect(ingredient).not.toHaveProperty("createdBy")
+      expect(ingredient).not.toHaveProperty("description")
+      const foreign = yield* readSample({ ...scope, organizationId: OrganizationId.make("org_elsewhere") })
+      expect(foreign).toEqual(O.none())
+      const launch = (actingAs: O.Option<string>) =>
+        send({
+          method: "POST",
+          path: `/api/purchasing/confirmed/${saved.id}/${batchId}`,
+          actingAs,
+          body: O.some({ item: "forged", organizationId: "org_elsewhere" }),
+          headers: { origin: testOrigin, "sec-fetch-site": "same-origin", cookie: "site_session=discard" }
+        })
+      expect((yield* launch(O.none()).pipe(as("mem_unknown"))).status).toBe(401)
+      expect((yield* launch(O.some("mem_priya")).pipe(as("mem_priya"))).status).toBe(403)
+      expect((yield* launch(O.some("mem_tom")).pipe(as("mem_tom"))).status).toBe(409)
+      const opened = yield* launch(O.some("mem_marcus")).pipe(marcus)
+      expect(opened.status).toBe(200)
+      expect(opened.json).toEqual({
+        path: "/internal/confirmed",
+        hasSession: false,
+        hasExercise: false,
+        hasPrincipal: true,
+        hasOffer: true,
+        hasAccount: false,
+        hasFile: false
+      })
+      yield* client.imports.takeBack({ params, payload: takeBackOf(saved) }).pipe(marcus)
+      const removed = yield* readSample(scope)
+      expect(removed).toEqual(O.none())
+      expect((yield* launch(O.some("mem_marcus")).pipe(marcus)).status).toBe(409)
+    })
+  )
+
+  it.effect(
+    "confirms three ingredients and preserves all four offers across take-back and confirmation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof confirmTwice>> | S.SchemaError | FileProblem | StorageUnavailable,
+      TestApiNeeds<"imports"> | ImportStore
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const table = yield* stage(new File([foodSuppliers], "food_suppliers.csv"))
+      const { first, again } = yield* confirmTwice({ client, table, acting: as("mem_marcus") })
+      expect([first.created, first.notImported, again.created, again.notImported]).toEqual([3, 0, 3, 0])
+      const items = yield* storedItems("org_prairie")
+      expect(A.map(items, (item) => [item.sku, item.uom, digits(item.unitCost)])).toEqual([
+        ["ALM-0114", "KG", "4.65"],
+        ["HAZ-0116", "KG", "7.1"],
+        ["SUG-0223", "KG", "1.12"]
+      ])
+      const offers = A.flatMap(items, (item) =>
+        A.map(item.vendors, (vendor) => [
+          item.sku,
+          vendor.vendorName,
+          vendor.vendorSku,
+          digits(vendor.unitCost),
+          vendor.isPreferred
+        ])
+      )
+      expect(offers).toEqual([
+        ["ALM-0114", "Flint Ridge Mills", O.some("FR-114"), "4.2", true],
+        ["ALM-0114", "Prairie Mill Co.", O.some("PM-114"), "4.2", false],
+        ["HAZ-0116", "Aspen Valley Foods", O.some("AV-116"), "6.8", true],
+        ["SUG-0223", "Flint Ridge Mills", O.some("FR-223"), "1.04", true]
+      ])
     })
   )
 })
@@ -350,7 +651,7 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
       const gone = yield* client.imports
         .get({ query: { row: [] }, params: { id: staged.id } })
         .pipe(marcus, Effect.flip)
-      expect(S.is(ImportNotFound)(gone)).toBe(true)
+      expect(ImportNotFound.is(gone)).toBe(true)
     })
   )
 })

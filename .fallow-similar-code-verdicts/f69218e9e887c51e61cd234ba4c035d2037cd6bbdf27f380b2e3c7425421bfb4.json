@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f69218e9e887c51e61cd234ba4c035d2037cd6bbdf27f380b2e3c7425421bfb4",
+  "review_key": "similar-code:review:v1:b6ca09556db1530a9308d100fc9ea1ae810b22d0eaabb4b9f84ebe5b8411c44f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authSentence says a sign-in refusal in words, from sentenceOfAnswer when the answer has one and else from the status. Caller and callee."
+}

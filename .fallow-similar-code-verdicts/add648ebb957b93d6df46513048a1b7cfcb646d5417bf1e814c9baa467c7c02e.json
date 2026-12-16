@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:add648ebb957b93d6df46513048a1b7cfcb646d5417bf1e814c9baa467c7c02e",
+  "review_key": "similar-code:review:v1:b7ad57c68e9caf4fa23e38bf19ae4e1fddc81b14093da587003668ac398a9732",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

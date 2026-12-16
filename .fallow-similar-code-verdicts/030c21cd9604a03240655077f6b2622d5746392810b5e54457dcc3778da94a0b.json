@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:030c21cd9604a03240655077f6b2622d5746392810b5e54457dcc3778da94a0b",
+  "review_key": "similar-code:review:v1:ce12b9f4fc2c5eabc92ad4c434ed81d91c106e3ba82e2524a17ee86cc5948f0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTitle and PopoverDescription are two parts of popover.tsx: PopoverTitle renders <PopoverTitlePart> with \"font-medium\"; PopoverDescription renders <PopoverDescriptionPart> with \"text-muted-foreground\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29d5ad15269ca8f200e015f33948c4fb6df03981093b4020b3b577946c8b6ce1",
+  "review_key": "similar-code:review:v1:bde3b99bd014e276b819171841bd4ee7b0d6088debd7d668f3ba93cd39675f52",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseTranscript is the whole Claude transcript parser (unread parts, orphan progress, calls, gaps, rows); describeSession is one helper it calls to build the WitnessSession fields. Caller and callee."
+}

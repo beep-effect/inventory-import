@@ -1,6 +1,8 @@
 /**
- * The shape rules R1 to R6, each held by a law (`internal/listed.ts`). Their ledgers were emptied and deleted once
+ * The shape rules R1 to R6, each held by a law (`listed.ts`). Their ledgers were emptied and deleted once
  * every place was fixed, so each refuses every place outside a named exception:
+ *
+ * **Details**
  *
  * - `service-shape:check` (R1): a service's shape is a named `XShape` interface, and its layer names each member,
  *   `const member: XShape["member"] = …`, ending `return X.of({ member, … })`.
@@ -32,6 +34,7 @@ import {
   generatorsNotDual,
   generatorsUntyped,
   generatorsWrapped,
+  htmlViewHelperOffsets,
   innerNotDual,
   namedStructs,
   plainHelpersNotDual,
@@ -44,7 +47,9 @@ import type { Node } from "./internal/tryCode.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
- * Adding one is Benjamin's decision ("shape rules", rounds four to seven).
+ * Adding one is the repository owner's decision.
+ *
+ * @category constants
  */
 export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
   {
@@ -133,7 +138,9 @@ const patchTest: {
 
 /**
  * R6's exceptions: a struct that cannot be an Opaque class without changing what the code does. Adding one is
- * Benjamin's decision ("shape rules, round four").
+ * the repository owner's decision.
+ *
+ * @category constants
  */
 export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
   patchTest("03-a-schemas-own-guards/Exact.aggregate.ts", 1),
@@ -142,7 +149,7 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
   patchTest("05-a-structs-defaults/Listed.aggregate.ts", 1),
   patchTest("05-a-structs-defaults/Meter.aggregate.ts", 3),
   // The per-press structs of the review region, carried from ReviewRegion.schema.ts (11 places) when it split into a
-  // file for each shape (goals/ui-grammar, step 10).
+  // file for each shape.
   ...A.map(
     [
       ["Draft/values/CellMark.value.ts", 2],
@@ -164,7 +171,9 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
 
 /**
  * R2's exceptions: a generator whose source text a lock stores, so stating its return type would change a proved
- * rule. Adding one is Benjamin's decision ("shape rules", rounds five and six).
+ * rule. Adding one is the repository owner's decision.
+ *
+ * @category constants
  */
 export const fnReturnExceptions: ReadonlyArray<ListedException> = [
   {
@@ -179,27 +188,31 @@ export const fnReturnExceptions: ReadonlyArray<ListedException> = [
   },
   {
     file: "packages/catalog/domain/src/Review/Deciding.transition.ts",
-    places: 4,
-    reason: "test/Catalog.lock.json stores the four rules' source text, so a stated return type changes a proved rule"
+    places: 1,
+    reason: "test/Catalog.lock.json stores the one rule's source text, so a stated return type changes a proved rule"
   },
   {
     file: "packages/catalog/domain/src/Review/DecidingGroup.transition.ts",
+    places: 1,
+    reason: "test/Catalog.lock.json stores the one rule's source text, so a stated return type changes a proved rule"
+  },
+  {
+    file: "packages/catalog/domain/src/Review/Undoing.transition.ts",
     places: 3,
     reason: "test/Catalog.lock.json stores the three rules' source text, so a stated return type changes a proved rule"
   },
   {
-    file: "packages/catalog/domain/src/Review/Undoing.transition.ts",
-    places: 6,
-    reason: "test/Catalog.lock.json stores the six rules' source text, so a stated return type changes a proved rule"
-  },
-  {
     file: "packages/catalog/domain/src/Review/UndoingGroup.transition.ts",
-    places: 4,
-    reason: "test/Catalog.lock.json stores the four rules' source text, so a stated return type changes a proved rule"
+    places: 2,
+    reason: "test/Catalog.lock.json stores the two rules' source text, so a stated return type changes a proved rule"
   }
 ]
 
-/** What the service-shape law is (R1). */
+/**
+ * What the service-shape law is (R1).
+ *
+ * @category constants
+ */
 export const serviceShapeSpec: ListedSpec = {
   check: "service-shape:check",
   rule: "every service's shape is a named XShape interface, and its layers, its member-building helpers and every endpoint group name each member",
@@ -212,7 +225,11 @@ export const serviceShapeSpec: ListedSpec = {
   exceptions: serviceShapeExceptions
 }
 
-/** What the generator return-type law is (R2). */
+/**
+ * What the generator return-type law is (R2).
+ *
+ * @category constants
+ */
 export const fnReturnSpec: ListedSpec = {
   check: "fn-return:check",
   rule: "every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>",
@@ -226,9 +243,11 @@ export const fnReturnSpec: ListedSpec = {
 }
 
 /**
- * R2's other half (Benjamin's standing rule, "functions returning effect generators always use Effect.fn or
- * Effect.fnUntraced"): a plain function that returns `Effect.gen(…)` is a generator written the long way round, and
+ * R2's other half (a standing rule: functions returning effect generators always use Effect.fn or
+ * Effect.fnUntraced): a plain function that returns `Effect.gen(…)` is a generator written the long way round, and
  * the half above never reads it, so a wrapped generator without a stated return type could pass.
+ *
+ * @category constants
  */
 export const fnGenSpec: ListedSpec = {
   check: "fn-return:check",
@@ -242,7 +261,11 @@ export const fnGenSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What R3 adds to the dual law: a named generator of two values or more, whatever its values are called. */
+/**
+ * What R3 adds to the dual law: a named generator of two values or more, whatever its values are called.
+ *
+ * @category constants
+ */
 export const dualGeneratorsSpec: ListedSpec = {
   check: "dual:check",
   rule: "every named Effect.fn and Effect.fnUntraced of two values or more is dual, its subject first",
@@ -256,12 +279,20 @@ export const dualGeneratorsSpec: ListedSpec = {
 }
 
 /**
- * What "dual, widened" adds to the dual law (Benjamin, 2026-11-29): a plain function given a name at module scope, of
- * two values or more, whatever its values are called, but a React hook. goals/dual-everywhere emptied and deleted its
- * ledger. "Dual covers class statics" (2026-11-30) adds a class's static method, or static field holding a function,
- * of two values or more, on a class at module scope. "Dual covers every function but a hook" (2026-11-30) adds a
- * function type we declare with one signature (a member, an alias, a typed `const`), a function declared inside
- * another, an own object's member and a class's instance member; a callback handed to a call stays free.
+ * What "dual, widened" adds to the dual law: a plain function given a name at module scope, of two values or more,
+ * whatever its values are called, but a React hook; its ledger was emptied and deleted. "Dual covers class statics"
+ * adds a class's static method, or static field holding a function, of two values or more, on a class at module
+ * scope. "Dual covers every function but a hook" adds a function type we declare with one signature (a member, an
+ * alias, a typed `const`), a function declared inside another, an own object's member and a class's instance member;
+ * a callback handed to a call stays free.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-dual-every-named-helper
+ * decision: 2026-11-30-dual-covers-class-statics
+ * decision: 2026-11-30-dual-covers-every-function-but-a-hook
+ *
+ * @category constants
  */
 export const dualPlainSpec: ListedSpec = {
   check: "dual:check",
@@ -271,18 +302,26 @@ export const dualPlainSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> =>
-    A.dedupe([
-      ...plainHelpersNotDual(program),
-      ...staticsNotDual(program),
-      ...typesNotDual(program),
-      ...innerNotDual(program)
-    ])
-  ),
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => {
+    const views = htmlViewHelperOffsets(program)
+    return A.filter(
+      A.dedupe([
+        ...plainHelpersNotDual(program),
+        ...staticsNotDual(program),
+        ...typesNotDual(program),
+        ...innerNotDual(program)
+      ]),
+      (offset) => !A.contains(views, offset)
+    )
+  }),
   exceptions: []
 }
 
-/** What the schema-types law is (R4, R5). */
+/**
+ * What the schema-types law is (R4, R5).
+ *
+ * @category constants
+ */
 export const schemaTypesSpec: ListedSpec = {
   check: "schema-types:check",
   rule: "every exported schema exports its types under its own name, and no code writes typeof X.Type or typeof X.Encoded",
@@ -295,7 +334,11 @@ export const schemaTypesSpec: ListedSpec = {
   exceptions: []
 }
 
-/** SF-2's sensitive fields use a redacted schema, including in a tagged error. */
+/**
+ * SF-2's sensitive fields use a redacted schema, including in a tagged error.
+ *
+ * @category constants
+ */
 export const secretFieldsSpec: ListedSpec = {
   ...schemaTypesSpec,
   rule: "passwords, tokens, signing secrets, API keys, private keys and email fields are redacted",
@@ -309,16 +352,48 @@ export const secretFieldsSpec: ListedSpec = {
       file: "packages/access/contract/src/Session/values/TestAccountsOffer.value.ts",
       places: 1,
       reason: "the public local-only test password is offered on the sign-in page"
+    },
+    {
+      file: "packages/drivers/github/src/GitHubApp.service.ts",
+      places: 1,
+      reason: "GitHub's public bot no-reply address is published commit metadata, not a credential"
+    },
+    {
+      file: "packages/drivers/git/src/GitModels.schema.ts",
+      places: 2,
+      reason: "git's commit author and committer emails are published commit metadata, not a credential"
+    },
+    {
+      file: "packages/foundation/modeling/package-json/src/Person.schema.ts",
+      places: 2,
+      reason: "public package.json author and contributor email metadata is published text, not a credential"
+    },
+    {
+      file: "packages/foundation/modeling/sbom/src/SbomDocument.ts",
+      places: 1,
+      reason: "public SPDX and CycloneDX SBOM contact email metadata is published text, not a credential"
     }
   ]
 }
 
-/** The SF-2 check and its printed findings. */
+/**
+ * The SF-2 check and its printed findings.
+ *
+ * @category programs
+ */
 export const secretFields = listedLaw(secretFieldsSpec)
-/** Render a clear sensitive field found by SF-2. */
+/**
+ * Render a clear sensitive field found by SF-2.
+ *
+ * @category formatting
+ */
 export const secretFieldsSentence = listedSentence(secretFieldsSpec)
 
-/** What the opaque-structs law is (R6). */
+/**
+ * What the opaque-structs law is (R6).
+ *
+ * @category constants
+ */
 export const opaqueStructsSpec: ListedSpec = {
   check: "opaque-structs:check",
   rule: "every named struct schema is an S.Opaque class",
@@ -331,32 +406,88 @@ export const opaqueStructsSpec: ListedSpec = {
   exceptions: opaqueStructsExceptions
 }
 
-/** `laws service-shape`. */
+/**
+ * `laws service-shape`.
+ *
+ * @category programs
+ */
 export const serviceShapes = listedLaw(serviceShapeSpec)
-/** `laws fn-return`. */
+/**
+ * `laws fn-return`.
+ *
+ * @category programs
+ */
 export const fnReturns = listedLaw(fnReturnSpec)
-/** The wrapped-generator half of `laws fn-return`. */
+/**
+ * The wrapped-generator half of `laws fn-return`.
+ *
+ * @category programs
+ */
 export const fnGens = listedLaw(fnGenSpec)
-/** R3's half of `laws dual`. */
+/**
+ * R3's half of `laws dual`.
+ *
+ * @category programs
+ */
 export const dualGenerators = listedLaw(dualGeneratorsSpec)
-/** The widened half of `laws dual`. */
+/**
+ * The widened half of `laws dual`.
+ *
+ * @category programs
+ */
 export const dualPlain = listedLaw(dualPlainSpec)
-/** `laws schema-types`. */
+/**
+ * `laws schema-types`.
+ *
+ * @category programs
+ */
 export const schemaTypes = listedLaw(schemaTypesSpec)
-/** `laws opaque-structs`. */
+/**
+ * `laws opaque-structs`.
+ *
+ * @category programs
+ */
 export const opaqueStructs = listedLaw(opaqueStructsSpec)
 
-/** The lines `laws service-shape` prints. */
+/**
+ * The lines `laws service-shape` prints.
+ *
+ * @category formatting
+ */
 export const serviceShapeSentence = listedSentence(serviceShapeSpec)
-/** The lines `laws fn-return` prints. */
+/**
+ * The lines `laws fn-return` prints.
+ *
+ * @category formatting
+ */
 export const fnReturnSentence = listedSentence(fnReturnSpec)
-/** The lines the wrapped-generator half of `laws fn-return` prints. */
+/**
+ * The lines the wrapped-generator half of `laws fn-return` prints.
+ *
+ * @category formatting
+ */
 export const fnGenSentence = listedSentence(fnGenSpec)
-/** The lines R3's half of `laws dual` prints. */
+/**
+ * The lines R3's half of `laws dual` prints.
+ *
+ * @category formatting
+ */
 export const dualGeneratorsSentence = listedSentence(dualGeneratorsSpec)
-/** The lines the widened half of `laws dual` prints. */
+/**
+ * The lines the widened half of `laws dual` prints.
+ *
+ * @category formatting
+ */
 export const dualPlainSentence = listedSentence(dualPlainSpec)
-/** The lines `laws schema-types` prints. */
+/**
+ * The lines `laws schema-types` prints.
+ *
+ * @category formatting
+ */
 export const schemaTypesSentence = listedSentence(schemaTypesSpec)
-/** The lines `laws opaque-structs` prints. */
+/**
+ * The lines `laws opaque-structs` prints.
+ *
+ * @category formatting
+ */
 export const opaqueStructsSentence = listedSentence(opaqueStructsSpec)

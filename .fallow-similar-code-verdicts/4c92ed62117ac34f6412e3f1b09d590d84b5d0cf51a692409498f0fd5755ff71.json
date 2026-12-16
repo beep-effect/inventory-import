@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c92ed62117ac34f6412e3f1b09d590d84b5d0cf51a692409498f0fd5755ff71",
+  "review_key": "similar-code:review:v1:90078405bdfe0fc5f04ed7d1263fce4ad229f4d9457f2bbd191814a696353299",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldIn clamps a number into the bounds; outsideOf asks whether a number lies outside them. Two different answers over the same optional bounds."
+}

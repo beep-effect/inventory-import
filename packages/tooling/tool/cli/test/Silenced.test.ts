@@ -18,7 +18,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import type { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { placesOf, silenced, silencedLeftOut, silencedSentence } from "../src/commands/Laws/Silenced.check.ts"
+import { SilencedFinding, placesOf, silenced, silencedLeftOut } from "../src/commands/Laws/Silenced.check.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 /** A line comment: built, so the law does not read this file's own text as one. */
@@ -50,10 +50,10 @@ const silencedSource = A.join(
 const inRepository = Effect.fnUntraced(function* (): Effect.fn.Return<Report, RepoError, Repo> {
   yield* onMain()
   const found = yield* silenced()
-  return render(silencedSentence)(found)
+  return render(SilencedFinding.silencedSentence)(found)
 })
 
-const notRead = `apps/ and packages/ are read, tests included, but ${silencedLeftOut}`
+const notRead = `apps/ and packages/ and scratchpad/ are read, tests included, but ${silencedLeftOut}`
 
 const instead =
   "turns a check off: make the line pass the check, or, for a rule with an exception, write the exception where the rule is set (an overrides entry of the package's .oxlintrc.json, as @inventory/form does); a test of the types writes @ts-expect-error"
@@ -92,7 +92,11 @@ describe("laws silenced", () => {
         "err: packages/x/src/a.ts:1",
         "err: packages/x/src/a.ts:2",
         "err: packages/x/src/a.ts:4",
-        "err: packages/x/src/a.ts:6"
+        "err: packages/x/src/a.ts:6",
+        "err: scratchpad/c.ts:1",
+        "err: scratchpad/c.ts:2",
+        "err: scratchpad/c.ts:4",
+        "err: scratchpad/c.ts:6"
       ])
       expect(A.get(printed(report), 1)).toEqual(O.some(`err: apps/y/test/b.test.ts:1  ${nextLine} ${instead}`))
     })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8b8a9d751807ca6cba4c66f58226e49e7e0752d2c85e2f152a1c2d647536c8d",
+  "review_key": "similar-code:review:v1:54849b741e6e9a55f745f571cf7abef0b25552cae0473a1e38b44c425fe767b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Badge (badge.tsx) renders `badge` as <Comp>; FacetedBadge (faceted.tsx) renders `faceted-badge` as <Comp> with \"flex h-[calc(--spacing(5.25))] w-fit max-w-full\". FacetedBadge is a faceted filter's sized badge; Badge is the base badge with variants. Related badges of two vendored components with different sizing."
+}

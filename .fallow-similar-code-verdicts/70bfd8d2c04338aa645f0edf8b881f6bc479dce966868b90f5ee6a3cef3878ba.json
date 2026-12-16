@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70bfd8d2c04338aa645f0edf8b881f6bc479dce966868b90f5ee6a3cef3878ba",
+  "review_key": "similar-code:review:v1:58f8968e30012cee5a808cc335922aa3ff3ecc999dd822f5eb418293e2a5204d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "extractExportedConstNames finds exported constant names; importSpecifiers strips comments and finds module specifiers for a test."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:54bfb6e3f07955ebf3806a43d0cf823c70de98aecca0530fc2f9d8fb62d3eb1b",
+  "review_key": "similar-code:review:v1:6c0ad6dc97668ce1fec6d8c233b4a78c9cd4d3f0ee9c3917866753e07260396a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourDescription (tour.tsx) renders <PopoverDescriptionPart> with \"text-sm text-muted-foreground\"; PopoverDescription (popover.tsx) renders <PopoverDescriptionPart> with \"text-muted-foreground\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

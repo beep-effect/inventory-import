@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73043b0ce79d8ad3a7697210737291bd34bb9d444244e573091497f88196ba30",
+  "review_key": "similar-code:review:v1:807fd534c7584351fc99fe48bd2b7542651bcc49b55cd2281925d09b69590369",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode asComment narrows any comment with type and end; tryCode docComment admits only a block comment starting with '*' (a doc block) and returns value and start. Different admitted comments."
+}

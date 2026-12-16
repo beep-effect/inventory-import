@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2df17ce4bf92f0816a971a5bf0ffdd481881da28c680c40e5d7c02c431d9dec",
+  "review_key": "similar-code:review:v1:8a4c493442f9c96cb3caf664cbe11f89b7cc0fb358e72f3617a6c19e2186fe33",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode generatorsNotDual flags Effect.fn generator helpers of two values; generatorsWrapped flags plain functions that return Effect.gen instead of being Effect.fn."
+}

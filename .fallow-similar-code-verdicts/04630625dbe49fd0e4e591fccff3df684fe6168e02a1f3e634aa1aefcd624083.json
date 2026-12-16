@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04630625dbe49fd0e4e591fccff3df684fe6168e02a1f3e634aa1aefcd624083",
+  "review_key": "similar-code:review:v1:da7c972170d1ac40f895e27dbf78c0e84c35ee38964f4f9cdcef68ca48899769",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LoggingPrivacy.check propertyName gives a property's key as a string, empty for none, reading a string value first. processExitsCode keyName gives it as an Option and reads plain templates. Different results for different laws."
+}

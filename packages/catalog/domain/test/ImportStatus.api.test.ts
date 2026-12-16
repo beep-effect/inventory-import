@@ -21,7 +21,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
@@ -63,10 +62,11 @@ import type { DecidedBeforeTheConfirm } from "@inventory/catalog-domain/Review/R
 import type { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
@@ -102,9 +102,9 @@ const elena: Actor = Actor.make({
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
-  S.is(ImportNotFound)(refusal)
+  ImportNotFound.is(refusal)
     ? { refused: refusal._tag, reason: refusal.reason }
-    : S.is(NotSignedIn)(refusal)
+    : NotSignedIn.is(refusal)
       ? { refused: refusal._tag }
       : refusal
 
@@ -150,12 +150,14 @@ const hosted = Effect.gen(function* () {
             })
           )
     })
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(record),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
@@ -188,10 +190,10 @@ const hosted = Effect.gen(function* () {
 const stagedAndMatched = Effect.gen(function* () {
   const host = yield* hosted
   const asAna = yield* host.clientsAs(sessionAs(ana))
-  const staged = yield* asAna.server.StageImport(
-    { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
-    { consistency: "strong" }
-  )
+  yield* asAna.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+  const staged = yield* asAna.server
+    .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   const matched = yield* asAna.member.MatchColumn(
     { importId, columns: skuInA, saw: 0, opening: 0 },
     { consistency: "strong" }
@@ -250,9 +252,10 @@ describe("ImportActs, read in process through Session", () => {
         expect(replies).toEqual(A.makeBy(4, () => refusal))
       })
 
+      yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* server
         .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-        .pipe(Effect.flatMap(draftsApplied))
+        .pipe(Effect.catchTag("NotUploading", Effect.die), Effect.flatMap(draftsApplied))
       const emptyPeek = yield* viewer.ImportActs.peek(importId)
       const emptyList = yield* viewer.ImportActs.list(importId)
       const emptyWatch = yield* viewer.ImportActs.watch(importId).pipe(Stream.runHead)
@@ -296,7 +299,7 @@ describe("ImportActs, read in process through Session", () => {
       yield* draftsApplied(receipts[1])
       const peeked = yield* acts.peek(importId)
       const first = yield* Effect.fromOption(O.fromNullOr(peeked))
-      expect(S.is(ColumnMatched.Event)(first.event)).toBe(true)
+      expect(ColumnMatched.Event.is(first.event)).toBe(true)
       expect(first).toMatchObject({ envelope: { seq: 1 }, event: { change: 1 } })
       yield* asAna.member
         .MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })

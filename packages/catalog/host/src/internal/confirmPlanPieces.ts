@@ -16,6 +16,11 @@ import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/Plan
 import { $I } from "./identity.ts"
 import { piece } from "./pieces.ts"
 
+/**
+ * Which ordered list a stored plan piece belongs to
+ *
+ * @category models
+ */
 export const PieceKind = LiteralKit(["Rows", "Replacements"]).pipe(
   $I.annotate("PieceKind", {
     description: "Which ordered list a stored plan piece belongs to"
@@ -23,10 +28,15 @@ export const PieceKind = LiteralKit(["Rows", "Replacements"]).pipe(
 )
 export type PieceKind = typeof PieceKind.Type
 export declare namespace PieceKind {
+  /**
+   * The stored list discriminator, Rows or Replacements.
+   *
+   * @category models
+   */
   export type Encoded = "Rows" | "Replacements"
 }
 
-// The plan pieces store each row's optional author in its JSON representation.
+// The plan pieces store each planned change’s payload in JSON form.
 const changes = S.Array(S.Struct({ ...PlannedChange.fields, change: StoredJsonChange }))
 const rowCodec = S.Union([
   S.Struct({ ...PlannedRow.cases.Ready.fields, changes }),
@@ -40,10 +50,20 @@ const rowCodec = S.Union([
   $I.annotate("RowCodec", { description: "One planned row as it is stored in a confirm plan piece." })
 )
 const replacementCodec = S.revealCodec(StagedReplacement)
+/**
+ * The codec associated with each kind of confirmation plan piece.
+ *
+ * @category models
+ */
 export type PieceSchemas = {
   readonly [PieceKind.Enum.Rows]: typeof rowCodec
   readonly [PieceKind.Enum.Replacements]: typeof replacementCodec
 }
+/**
+ * Codecs for a single planned row or replacement, indexed by piece kind.
+ *
+ * @category constants
+ */
 export const pieceSchemas: {
   readonly [K in PieceKind]: S.Codec<PieceSchemas[K]["Type"], PieceSchemas[K]["Encoded"]>
 } = {
@@ -51,6 +71,11 @@ export const pieceSchemas: {
   [PieceKind.Enum.Replacements]: replacementCodec
 }
 
+/**
+ * JSON codecs for nonempty lists of planned rows or replacements.
+ *
+ * @category constants
+ */
 export const piecePayloads: {
   readonly [K in PieceKind]: S.Codec<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>, string>
 } = {

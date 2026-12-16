@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27d60198765ef7a5728783a1095a0651c2c4d2ed78e804af38c2158d4980efe2",
+  "review_key": "similar-code:review:v1:b174a5c0c297f5f2a8a9ad051742b6c901c098cea5b0136e05d1e29defc93ea0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "transitionProblems reports an unknown end or a repeated state and event. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
+}

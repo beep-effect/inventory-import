@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f169213baa85526614cf1f9e39c86ee9a950ceb5d855a2aff4b98ab9646a60b",
+  "review_key": "similar-code:review:v1:03cc4995e709571666cd86e5ff10020a0f0ac54bcf14a0fa2e37a1f5183d9232",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Okf.test refusedAt extracts the refused file path from each docs:check FAIL line; CorpusCheck.test said rewrites the parser's reason in each line and keeps it."
+}

@@ -16,7 +16,7 @@ import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { FieldError, FieldLegend, FieldSet } from "@inventory/ui/components/field"
 import { Label } from "@inventory/ui/components/label"
-import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
+import { Radio, RadioGroup } from "@inventory/ui/components/radio"
 
 import { vendorsDraft } from "./CellDrafts.rules.ts"
 import { CellFormActions } from "./CellFormActions.component.tsx"
@@ -24,19 +24,27 @@ import { readerVendorsForm } from "./CellForms.atoms.ts"
 import { firstSentence } from "./CellForms.rules.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { maxVendors } from "./Vendors.form.ts"
-import type { VendorDraft } from "./values/VendorDraft.value.ts"
-import { emptyVendor } from "./values/VendorDraft.value.ts"
+import { VendorDraft } from "./values/VendorDraft.value.ts"
 
+/**
+ * The vendor cell to edit and the callback that receives the saved text.
+ *
+ * @category models
+ */
 export type VendorsFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
-/** The line marked preferred, as the radio group names it: its place, or "" when none is. */
-const preferredOf = (lines: ReadonlyArray<VendorDraft.Encoded>): string =>
+/** The line marked preferred, as the radio group names it: its place, or null when none is. */
+const preferredOf = (lines: ReadonlyArray<VendorDraft.Encoded>): string | null =>
   O.match(
     A.findFirstIndex(lines, (line) => line.preferred),
-    { onNone: () => "", onSome: (at) => `${at}` }
+    { onNone: () => null, onSome: (at) => `${at}` }
   )
 
-/** Up to three vendors, each with a name, its SKU, a unit cost and a lead time, one of them preferred; or none. */
+/**
+ * Up to three vendors, each with a name, its SKU, a unit cost and a lead time, one of them preferred; or none.
+ *
+ * @category constructors
+ */
 export function VendorsForm(props: VendorsFormProps) {
   const vendorsForm = useAtomValue(readerVendorsForm)
   const say = useAtomValue(readerWording).say(reviewScreen)
@@ -49,7 +57,7 @@ export function VendorsForm(props: VendorsFormProps) {
   })
   const save = vendorsForm.useSave(form)
   const preferred = useAtomValue(formStateOf(form), (state) => preferredOf(state.values.vendors))
-  const choose = (next: string) =>
+  const choose = (next: string | null) =>
     A.forEach(form.state.values.vendors, (_, at) => form.setFieldValue(`vendors[${at}].preferred`, `${at}` === next))
   return (
     <form className="flex flex-col gap-3" onSubmit={save}>
@@ -91,7 +99,7 @@ export function VendorsForm(props: VendorsFormProps) {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <Label className="min-h-8 max-md:min-h-11">
-                        <RadioGroupItem value={`${at}`} />
+                        <Radio value={`${at}`} />
                         {say(c.Preferred.make({}))}
                       </Label>
                       <Button
@@ -119,7 +127,7 @@ export function VendorsForm(props: VendorsFormProps) {
                 variant="outline"
                 size="sm"
                 className="max-md:h-11"
-                onClick={() => lines.handleChange(A.append(form.state.values.vendors, emptyVendor))}
+                onClick={() => lines.handleChange(A.append(form.state.values.vendors, VendorDraft.empty))}
               >
                 <PlusIcon aria-hidden />
                 {say(c.AddVendor.make({}))}

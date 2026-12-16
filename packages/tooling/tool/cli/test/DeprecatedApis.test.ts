@@ -12,87 +12,23 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Order from "effect/Order"
-import * as R from "effect/Record"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
+import { DeprecatedApisFinding, deprecatedApis } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
+import { committedRepository, off, project } from "./support/typedLaw.ts"
 
-const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
+const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ is not read)"
 const refused = "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
 const profile = ".oxlintrc.deprecated-apis.jsonc"
-
-type OffOptions = { readonly rules?: string }
-
-/** A comment that turns rules off, put together here so this file holds none itself: the law reads it too. */
-const off: {
-  (
-    scope: "" | "-next-line" | "-line",
-    options: OffOptions
-  ): (
-    tool: "oxlint" | "eslint"
-  ) =>
-    | `oxlint-disable ${string}`
-    | `oxlint-disable-next-line ${string}`
-    | `oxlint-disable-line ${string}`
-    | `eslint-disable ${string}`
-    | `eslint-disable-next-line ${string}`
-    | `eslint-disable-line ${string}`
-  (
-    tool: "oxlint" | "eslint",
-    scope: "" | "-next-line" | "-line",
-    options: OffOptions
-  ):
-    | `oxlint-disable ${string}`
-    | `oxlint-disable-next-line ${string}`
-    | `oxlint-disable-line ${string}`
-    | `eslint-disable ${string}`
-    | `eslint-disable-next-line ${string}`
-    | `eslint-disable-line ${string}`
-} = dual(
-  3,
-  (
-    tool: "oxlint" | "eslint",
-    scope: "" | "-next-line" | "-line",
-    { rules = "" }: OffOptions
-  ):
-    | `oxlint-disable ${string}`
-    | `oxlint-disable-next-line ${string}`
-    | `oxlint-disable-line ${string}`
-    | `eslint-disable ${string}`
-    | `eslint-disable-next-line ${string}`
-    | `eslint-disable-line ${string}` => Str.trim(`${tool}-disable${scope} ${rules}`)
-)
-
-type ProjectOptions = { readonly types?: ReadonlyArray<string> }
-
-const project: {
-  (options: ProjectOptions): (include: ReadonlyArray<string>) => string
-  (include: ReadonlyArray<string>, options: ProjectOptions): string
-} = dual(2, (include: ReadonlyArray<string>, { types = [] }: ProjectOptions): string =>
-  json({
-    compilerOptions: {
-      noEmit: true,
-      strict: true,
-      module: "esnext",
-      moduleResolution: "bundler",
-      target: "ES2025",
-      lib: ["ESNext", "DOM"],
-      jsx: "react-jsx",
-      allowImportingTsExtensions: true,
-      types
-    },
-    include
-  })
-)
 
 /** A package that exports one deprecated thing of each kind, each beside what replaces it. */
 const library = `
@@ -128,45 +64,10 @@ const packages: Tree = {
   "packages/use/tsconfig.json": project(["src"], {})
 }
 
-/** This repository's root, from this file's folder: its profile and what it has installed are what the law is run with. */
-const real: {
-  (path: string): (repo: RepoShape) => string
-  (repo: RepoShape, path: string): string
-} = dual(2, (repo: RepoShape, path: string): string => repo.resolve(import.meta.dirname, "../../../../..", path))
-
 const inRepository = Effect.fn("inRepository")(function* (untracked: Tree): Effect.fn.Return<Report, RepoError, Repo> {
-  const repo = yield* Repo
-  const here = (path: string) => repo.join(repo.root, path)
-  const own = here(profile)
-  const given = yield* repo.exists(own)
-  if (!given) {
-    const text = yield* repo.text(real(repo, profile))
-    yield* repo.write(own, text)
-  }
-  yield* repo.run("ln", ["-s", real(repo, "node_modules"), here("node_modules")])
-  yield* repo.run("mkdir", ["-p", here("packages/use/node_modules/@x")])
-  yield* repo.run("ln", ["-s", here("packages/lib"), here("packages/use/node_modules/@x/lib")])
-  yield* repo.run("git", ["init", "-q"])
-  yield* repo.run("git", ["add", "--all"])
-  const committed = yield* repo.run("git", [
-    "-c",
-    "user.name=Test",
-    "-c",
-    "user.email=test@example.test",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "-q",
-    "-m",
-    "files"
-  ])
-  expect(committed.code, committed.stderr).toBe(0)
-  yield* Effect.forEach(R.toEntries(untracked), ([file, content]) => repo.write(here(file), content), {
-    concurrency: 1,
-    discard: true
-  })
+  yield* committedRepository({ profile, links: { "packages/use/node_modules/@x/lib": "packages/lib" }, untracked })
   const found = yield* deprecatedApis()
-  return render(deprecatedApisSentence)(found)
+  return render(DeprecatedApisFinding.deprecatedApisSentence)(found)
 })
 
 type SaidOptions = { readonly untracked?: Tree }
@@ -365,8 +266,8 @@ export const framed = <iframe title="Frame" frameBorder={0} />
           "tools/seed.ts": node,
           "packages/use/dist/built.js": use,
           ".agents/skills/one/skill.ts": use,
-          // An experiment, in no project and using what is deprecated: left out, so neither is said.
-          "scratchpad/experiments/idea/Idea.ts": use,
+          "scratchpad/tsconfig.json": project(["."], { types: ["node"] }),
+          "scratchpad/experiments/idea/Idea.ts": node,
           "scratchpad/vite.config.ts": node
         },
         { untracked: { "packages/use/src/New.ts": use } }
@@ -380,6 +281,8 @@ export const framed = <iframe title="Frame" frameBorder={0} />
         "err: packages/use/src/Usé.ts:2:22  `old` is deprecated. use next",
         "err: packages/use/test/Use.test.ts:2:22  `old` is deprecated. use next",
         "err: packages/use/test/Use.test.ts:4:26  `parse` is deprecated. Use the WHATWG URL API instead.",
+        "err: scratchpad/experiments/idea/Idea.ts:2:26  `parse` is deprecated. Use the WHATWG URL API instead.",
+        "err: scratchpad/vite.config.ts:2:26  `parse` is deprecated. Use the WHATWG URL API instead.",
         "err: tools/seed.ts:2:26  `parse` is deprecated. Use the WHATWG URL API instead."
       ])
     }),
@@ -413,12 +316,12 @@ export const framed = <iframe title="Frame" frameBorder={0} />
   const loosened: {
     (options: {
       readonly rule?: string
-    }): (extra: Readonly<Record<string, unknown>>) => Effect.Effect<ReadonlyArray<string>, RepoError>
+    }): (extra: R.ReadonlyRecord<string, unknown>) => Effect.Effect<ReadonlyArray<string>, RepoError>
     (
-      extra: Readonly<Record<string, unknown>>,
+      extra: R.ReadonlyRecord<string, unknown>,
       options: { readonly rule?: string }
     ): Effect.Effect<ReadonlyArray<string>, RepoError>
-  } = dual(2, (extra: Readonly<Record<string, unknown>>, { rule = "error" }: { readonly rule?: string }) =>
+  } = dual(2, (extra: R.ReadonlyRecord<string, unknown>, { rule = "error" }: { readonly rule?: string }) =>
     said(
       {
         "packages/use/src/Use.ts": `import { old } from "@x/lib/Lib"\nexport const value = old\n`,
@@ -502,7 +405,7 @@ export const another = next
   )
 
   // The comments are matched as text, so the words in a string or in a sentence are refused though oxlint ignores them
-  // there: the law errs on the side of the rule, and docs/standards/deprecated-apis.md says so.
+  // there: the law errs on the side of the rule, and the standard "Deprecated APIs" says so.
   it.effect(
     "refuses the same words in a string or in a sentence of a comment, where they turn nothing off",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -529,10 +432,10 @@ export const value = next
     patience
   )
 
-  // Pinned so a new engine that sees one of these fails here, and the list in docs/standards/deprecated-apis.md is put
+  // Pinned so a new engine that sees one of these fails here, and the list in the standard "Deprecated APIs" is put
   // right with it. Each is a use a person would call one.
   it.effect(
-    "does not see a use that no type carries or a parameter's default",
+    "finds the deprecated parameter default and leaves untyped uses alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* said(
         {
@@ -566,7 +469,11 @@ export const seen = old
         },
         {}
       )
-      expect(lines).toEqual([refused, "err: packages/use/src/Use.tsx:17:21  `old` is deprecated. use next"])
+      expect(lines).toEqual([
+        refused,
+        "err: packages/use/src/Use.tsx:7:35  `old` is deprecated. use next",
+        "err: packages/use/src/Use.tsx:17:21  `old` is deprecated. use next"
+      ])
     }),
     patience
   )

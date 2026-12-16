@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00831f7ab55f24c8ff68779607c31a28a4c3ded33673ec604a1a237ee32dddb9",
+  "review_key": "similar-code:review:v1:2bc5cd825e5e0cf092806813bd948ebb3f8ea93ad1c10bf8fde9f15b0f28abae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nonTrailingSeparatorEnd advances past separator characters and refuses end-of-run; nameEnd validates an ASCII name start character and advances past valid attribute name characters."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6612f2e0b080208ada3884ea445475cff288f40c08e84ec3b31c1eacf479474",
+  "review_key": "similar-code:review:v1:8d709e1b4252fbd3b88e3766438525fb1d67f6873671605542eceab37fe8d23c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "compileReportEntries chooses report names and paths including two TrialBalance locales; makeReportOperation constructs each report record."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa5c03fdd392d49fee4cb2aa2539bbd2752ecee65042fe7b3e2d3c39a819fca2",
+  "review_key": "similar-code:review:v1:d932ef9e5454097e0956906b64845c37f5621a0d915171c071ddf6a16aa06c4a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each checks a different invariant of a verified-span attempt record (predecessor link, source authority, outcome against candidates, failure stage against reason, allowed transition); they share only the match over a tagged field."
+}

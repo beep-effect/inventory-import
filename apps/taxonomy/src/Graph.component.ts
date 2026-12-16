@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -67,7 +68,7 @@ const nodeName = (term: Endpoint): string => (RelationKind.is.Datatype(term.kind
 const positionFromKey = ({ key, alt, ctrl, meta, shift }: Html.KeyPayload): Message | undefined => {
   if (alt || ctrl || meta || shift) return undefined
 
-  const directions: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
+  const directions: R.ReadonlyRecord<string, { readonly x: number; readonly y: number }> = {
     ArrowLeft: { x: -40, y: 0 },
     ArrowRight: { x: 40, y: 0 },
     ArrowUp: { x: 0, y: -40 },
@@ -91,7 +92,7 @@ const Graph = Html.component({
     Zoom: ($, { factor }) =>
       GraphViewport.make({
         ...$.model,
-        zoom: Math.max(0.5, Math.min(4, $.model.zoom * factor))
+        zoom: Num.clamp($.model.zoom * factor, { minimum: 0.5, maximum: 4 })
       }),
     Fit: ($) => GraphViewport.make({ properties: $.model.properties }),
     Pan: ($, { x, y }) => GraphViewport.make({ ...$.model, x: $.model.x + x, y: $.model.y + y }),
@@ -139,6 +140,10 @@ const Graph = Html.component({
         !isHierarchy(edge) && h.span.class("sr-only").children("to "),
         link(edge.to)
       )
+
+    // One kind of relation as a list under its heading, or a line that says there is none.
+    const relations = (list: { readonly title: string; readonly none: string; readonly edges: ReadonlyArray<Edge> }) =>
+      A.isReadonlyArrayEmpty(list.edges) ? h.p(list.none) : h.div(h.h4(list.title), h.ul(A.map(list.edges, row)))
 
     const drawNode = ({
       target,
@@ -281,16 +286,10 @@ const Graph = Html.component({
           .class("taxonomy-graph-links")
           .children(
             h.h3("Relationships"),
-            A.isReadonlyArrayEmpty(parents)
-              ? h.p("No direct parents.")
-              : h.div(h.h4("Parents"), h.ul(A.map(parents, row))),
-            A.isReadonlyArrayEmpty(children)
-              ? h.p("No direct subclasses.")
-              : h.div(h.h4("Subclasses"), h.ul(A.map(children, row))),
+            relations({ title: "Parents", none: "No direct parents.", edges: parents }),
+            relations({ title: "Subclasses", none: "No direct subclasses.", edges: children }),
             model.properties &&
-              (A.isReadonlyArrayEmpty(properties)
-                ? h.p("No property connections.")
-                : h.div(h.h4("Property connections"), h.ul(A.map(properties, row))))
+              relations({ title: "Property connections", none: "No property connections.", edges: properties })
           )
       )
   }
@@ -302,7 +301,10 @@ interface GraphViewProps {
   readonly href: (id: string) => string
 }
 
-/** Mount the class graph at the selected term. */
+/** Mount the class graph at the selected term.
+ *
+ * @category converting
+ */
 export const graphView: {
   /**
    * Data-first, render the selected class with the current HTML builder.
@@ -366,6 +368,6 @@ export const graphView: {
 } = dual(2, <Msg>(h: Html.H<Msg>, { term, terms, href }: GraphViewProps) =>
   Graph(h, {
     key: term.id,
-    props: GraphInput.make({ term, terms, links: R.fromEntries(A.map(terms, ({ id }) => [id, href(id)] as const)) })
+    props: GraphInput.make({ term, terms, links: R.fromIterableWith(terms, ({ id }) => [id, href(id)]) })
   })
 )

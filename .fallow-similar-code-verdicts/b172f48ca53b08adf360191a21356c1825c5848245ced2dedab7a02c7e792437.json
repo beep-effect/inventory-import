@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b172f48ca53b08adf360191a21356c1825c5848245ced2dedab7a02c7e792437",
+  "review_key": "similar-code:review:v1:e3395a4f4182e7d9cb4ec7583d9268436fc422047dfcc285b0d0a08105fc9782",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sha1 in the email-code-flows test hashes text with SHA-1 to hex for the breach service; sha256 in catalog-web's test support digests bytes with SHA-256 and keeps the buffer, failing as DigestFailed. Different algorithms, outputs and failures."
+}

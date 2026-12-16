@@ -18,7 +18,15 @@ import { ImportId } from "../../values/ImportId.id.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { Change, ChangeHowWords } from "./Change.value.ts"
 
-/** One changed value of an imported row as the activity view shows it: the file it came from, when, and who. */
+/**
+ * One value an import wrote that differs from its file
+ *
+ * **Details**
+ *
+ * One changed value of an imported row as the activity view shows it: the file it came from, when, and who.
+ *
+ * @category models
+ */
 export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportId.annotateKey({ description: "The import that wrote the value" }),
@@ -47,9 +55,15 @@ export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: uniqu
         "True when the import was taken back and the item this value went into was removed with it, or, for a stored item it replaced, put back as it was"
     })
   }).pipe($I.annotate("ChangeRecord", { description: "One value an import wrote that differs from its file" }))
-) {}
-/** `ChangeRecord` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace ChangeRecord {
+  /**
+   * `ChangeRecord` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importId: string
     readonly fileName: string

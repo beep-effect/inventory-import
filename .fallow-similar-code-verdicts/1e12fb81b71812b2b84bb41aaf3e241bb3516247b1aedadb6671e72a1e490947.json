@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e12fb81b71812b2b84bb41aaf3e241bb3516247b1aedadb6671e72a1e490947",
+  "review_key": "similar-code:review:v1:8218f8120764a858a13a5274d3a05fbb2bdb357b0f673f0775488d739f4b8498",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseBracketValues also refuses empty content and splits it on \"|\" without trimming, while the exported extractBracketContent only strips the brackets; parseBracketValues could call extractBracketContent, but their results differ."
+}

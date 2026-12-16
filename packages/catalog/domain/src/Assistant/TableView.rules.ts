@@ -15,8 +15,8 @@ import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
@@ -45,8 +45,6 @@ const findColumn: {
 
 const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.trim(text)))
 
-const isSearchText = S.is(SearchChange.fields.text)
-
 /** What a search past its length bound is refused with, whether the rules or a model asked for it. */
 const searchTooLong = `A search can be at most ${maxSearchText} characters, ${nothing}`
 
@@ -56,6 +54,83 @@ const noSearchBox = `This table has no search box; ask for a filter on a column 
 // A search by its `kind` alone: `ViewChange.guards.Search` checks the whole value, so a search past the length bound
 // failed it and was refused as a column named “undefined” instead of with the length sentence.
 const isSearch = ViewChange.isAnyOf(["Search"])
+
+const checkedSearch: {
+  (searchable: boolean): (value: string) => Result.Result<ViewChange, string>
+  (value: string, searchable: boolean): Result.Result<ViewChange, string>
+} = dual(2, (value: string, searchable: boolean): Result.Result<ViewChange, string> => {
+  if (!searchable) return Result.fail(noSearchBox)
+  const text = Str.trim(value)
+  if (!SearchChange.isText(text)) {
+    return Result.fail(searchTooLong)
+  }
+  return Result.succeed(SearchChange.make({ text }))
+})
+
+const checkedFilter: {
+  (column: CatalogColumn): (change: FilterChange) => Result.Result<ViewChange, string>
+  (change: FilterChange, column: CatalogColumn): Result.Result<ViewChange, string>
+} = dual(2, (change: FilterChange, column: CatalogColumn): Result.Result<ViewChange, string> => {
+  const allowed =
+    A.contains(column.operators, change.operator) && A.contains(operatorsFor[column.type], change.operator)
+  if (!allowed) {
+    return Result.fail(`${column.label} cannot be compared that way (${quoted(change.operator)}), ${nothing}`)
+  }
+  const needsNone = ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)
+  if (needsNone) {
+    return Result.succeed(Struct.assign(change, { values: [] }))
+  }
+  const head = A.head(change.values)
+  if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
+  if (ColumnType.is.Select(column.type)) {
+    const spelled = Result.all(
+      Iterable.map(change.values, (value) =>
+        Result.fromOption(
+          A.findFirst(column.values, (known) => Str.toLowerCase(known) === Str.toLowerCase(Str.trim(value))),
+          () => `${quoted(value)} is not one of the values of ${column.label}, ${nothing}`
+        )
+      )
+    )
+    return Result.map(spelled, (values) => Struct.assign(change, { values: A.dedupe(values) }))
+  }
+  return checkedScalar({ column, change, value: head.value })
+})
+
+const checkedScalar = ({
+  column,
+  change,
+  value
+}: {
+  readonly column: CatalogColumn
+  readonly change: FilterChange
+  readonly value: string
+}): Result.Result<ViewChange, string> => {
+  const first = Str.trim(value)
+  if (ColumnType.is.Boolean(column.type) && first !== "true" && first !== "false") {
+    return Result.fail(`${column.label} is yes or no, and the answer said ${quoted(first)}, ${nothing}`)
+  }
+  if (ColumnType.is.Number(column.type) && !isNumber(first)) {
+    return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
+  }
+  return Result.succeed(Struct.assign(change, { values: [first] }))
+}
+
+const checkedColumn: {
+  (column: CatalogColumn): (change: ViewChange) => Result.Result<ViewChange, string>
+  (change: ViewChange, column: CatalogColumn): Result.Result<ViewChange, string>
+} = dual(2, (change: ViewChange, column: CatalogColumn): Result.Result<ViewChange, string> => {
+  if (ViewChange.guards.Sort(change)) {
+    if (!column.sortable) return Result.fail(`The table cannot be ordered by ${column.label}, ${nothing}`)
+    return Result.succeed(change)
+  }
+  if (!ViewChange.guards.Filter(change)) {
+    if (ViewChange.guards.Hide(change) && !column.hideable) {
+      return Result.fail(`${column.label} is always shown, ${nothing}`)
+    }
+    return Result.succeed(change)
+  }
+  return checkedFilter(change, column)
+})
 
 /**
  * Checks a command against the catalog the request carried and returns the changes to apply, with each list value
@@ -76,7 +151,7 @@ const isSearch = ViewChange.isAnyOf(["Search"])
  * // => "The answer named a column this table does not have (“vendor”), so nothing was changed."
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const checkCommand = (input: {
   readonly changes: ReadonlyArray<ViewChange>
@@ -87,59 +162,12 @@ export const checkCommand = (input: {
     if (ViewChange.guards.Clear(change)) {
       return Result.succeed(change)
     }
-    if (isSearch(change)) {
-      if (!input.searchable) return Result.fail(noSearchBox)
-      const text = Str.trim(change.text)
-      if (!isSearchText(text)) {
-        return Result.fail(searchTooLong)
-      }
-      return Result.succeed(SearchChange.make({ text }))
-    }
+    if (isSearch(change)) return checkedSearch(change.text, input.searchable)
     const found = findColumn(input.columns, change.column)
     if (O.isNone(found)) {
       return Result.fail(`The answer named a column this table does not have (${quoted(change.column)}), ${nothing}`)
     }
-    const column = found.value
-    if (ViewChange.guards.Sort(change)) {
-      if (!column.sortable) return Result.fail(`The table cannot be ordered by ${column.label}, ${nothing}`)
-      return Result.succeed(change)
-    }
-    if (!ViewChange.guards.Filter(change)) {
-      if (ViewChange.guards.Hide(change) && !column.hideable) {
-        return Result.fail(`${column.label} is always shown, ${nothing}`)
-      }
-      return Result.succeed(change)
-    }
-    const allowed =
-      A.contains(column.operators, change.operator) && A.contains(operatorsFor[column.type], change.operator)
-    if (!allowed) {
-      return Result.fail(`${column.label} cannot be compared that way (${quoted(change.operator)}), ${nothing}`)
-    }
-    const needsNone = ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)
-    if (needsNone) {
-      return Result.succeed({ ...change, values: [] })
-    }
-    const head = A.head(change.values)
-    if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
-    if (ColumnType.is.Select(column.type)) {
-      const spelled = Result.all(
-        Iterable.map(change.values, (value) =>
-          Result.fromOption(
-            A.findFirst(column.values, (known) => Str.toLowerCase(known) === Str.toLowerCase(Str.trim(value))),
-            () => `${quoted(value)} is not one of the values of ${column.label}, ${nothing}`
-          )
-        )
-      )
-      return Result.map(spelled, (values) => ({ ...change, values: A.dedupe(values) }))
-    }
-    const first = Str.trim(head.value)
-    if (ColumnType.is.Boolean(column.type) && first !== "true" && first !== "false") {
-      return Result.fail(`${column.label} is yes or no, and the answer said ${quoted(first)}, ${nothing}`)
-    }
-    if (ColumnType.is.Number(column.type) && !isNumber(first)) {
-      return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
-    }
-    return Result.succeed({ ...change, values: [first] })
+    return checkedColumn(change, found.value)
   }
   return Result.all(Iterable.map(input.changes, check))
 }
@@ -308,16 +336,16 @@ const readClause: {
       (rest) => {
         const desc = descending.test(rest)
         const named = Str.replace(ascending, "")(Str.replace(descending, "")(rest))
-        return O.map(
-          O.filter(columnNamed(columns, named), (column) => column.sortable),
-          (column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "Desc" : "Asc" })
+        return columnNamed(columns, named).pipe(
+          O.filter((column) => column.sortable),
+          O.map((column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "Desc" : "Asc" }))
         )
       }
     ),
     Match.whenFilter(Filter.fromPredicateOption(groupOf(/^hide (.+)$/)), (name) =>
-      O.map(
-        O.filter(columnNamed(columns, name), (column) => column.hideable),
-        (column): ViewChange => HideChange.make({ column: column.id })
+      columnNamed(columns, name).pipe(
+        O.filter((column) => column.hideable),
+        O.map((column): ViewChange => HideChange.make({ column: column.id }))
       )
     ),
     Match.whenFilter(
@@ -332,7 +360,7 @@ const readClause: {
 )
 
 /**
- * Reads a request with the fixed rules: each part joined by "and", a comma or "then" must be one they read, or the
+ * Reads a request with the fixed rules: each part joined by "and", a comma, a semicolon or "then" must be one they read, or the
  * whole request is refused with the part they could not read. The answer goes through `checkCommand` like a model's.
  *
  * **Example** (Filter the preferred vendors)
@@ -391,11 +419,11 @@ export const readByRules = (input: {
     Iterable.map(clauses, (clause) =>
       O.match(searchWords(clause), {
         onSome: (text): Result.Result<Result.Result<ViewChange, string>, string> =>
-          Result.succeed(isSearchText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
+          Result.succeed(SearchChange.isText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
         onNone: () =>
-          Result.map(
-            Result.fromOption(readClause(clause, input.columns), () => `The rules could not read ${quoted(clause)}.`),
-            Result.succeed
+          readClause(clause, input.columns).pipe(
+            Result.fromOption(() => `The rules could not read ${quoted(clause)}.`),
+            Result.map(Result.succeed)
           )
       })
     )

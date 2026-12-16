@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e6cededd5d48a4bed5d02f07002e69d3abcdcf62bb59fd8b7bae38db03c05d3",
+  "review_key": "similar-code:review:v1:7f092d07015171ed6e091a6ae3931101714b1e537e3060978571387a350845cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cellsOf (unreadable test) renders each cell as kind and value; grid (read test) renders row numbers, columns, quoted text and formulas. Different renderings for different assertions."
+}

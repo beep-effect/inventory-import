@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f9fd252dc9c5a362c126bb41fe5e17a13c684a3ddafdc8c789c14ddae597dab",
+  "review_key": "similar-code:review:v1:3d55bbf7364825cc4fca44abdf642620a1063f9965361390f174ca2b440f06f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openSectionEntry starts rows, merges and hidden columns inside a section; openSection records the current section and the dimension. Different events."
+}

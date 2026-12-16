@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0623f0bcd7e8e6b281c1bc5a4d723390be531eb0cd9a2f8b78a2306dfeb6b896",
+  "review_key": "similar-code:review:v1:728fce8a63a88b809c1546cd0f636ac91d2ecc8aae5042e0da06bb45309ad72f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classParents lists a class's parents for traversal; c3 reports missing parents. Different results."
+}

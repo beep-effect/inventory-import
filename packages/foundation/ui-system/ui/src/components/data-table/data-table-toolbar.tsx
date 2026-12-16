@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Renders the table toolbar with controls for the available columns and the active filters.
  *
  * @packageDocumentation
  */
@@ -7,6 +7,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as Formatter from "effect/Formatter"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -16,6 +17,8 @@ import { cn } from "cn"
 import { CalendarIcon, PlusCircle, X } from "lucide-react"
 import * as React from "react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableDateFilter as DateFilter } from "@inventory/ui/components/data-table/data-table-date-filter"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
@@ -46,7 +49,7 @@ const DataTableSliderFilter = React.lazy(
 /** The filter's button as it looks with nothing chosen, until its code arrives. */
 function FilterStandIn(props: { title: string; icon: React.ReactNode }) {
   return (
-    <Button variant="outline" className="max-w-full shrink" disabled>
+    <Button variant="outline" className={tableParts.FilterStandIn.className} disabled>
       {props.icon}
       <bdi className="truncate">{props.title}</bdi>
     </Button>
@@ -75,6 +78,11 @@ interface DataTableToolbarProps<TData extends RowData> extends React.ComponentPr
   search?: React.ReactNode
 }
 
+/**
+ * Search and filter records using the controls above the table.
+ *
+ * @category constructors
+ */
 export function DataTableToolbar<TData extends RowData>({
   table,
   globalFilterPlaceholder,
@@ -97,11 +105,7 @@ export function DataTableToolbar<TData extends RowData>({
   }
 
   return (
-    <div
-      data-slot="data-table-toolbar"
-      className={cn("flex w-full flex-wrap items-start justify-between gap-2 p-1", className)}
-      {...props}
-    >
+    <div data-slot="data-table-toolbar" className={cn(tableParts.DataTableToolbar.className, className)} {...props}>
       <div className="flex min-w-[min(100%,24rem)] flex-1 flex-wrap items-center gap-2">
         {search}
         {globalFilterPlaceholder !== undefined &&
@@ -127,7 +131,7 @@ export function DataTableToolbar<TData extends RowData>({
         >
           {(isFiltered) =>
             isFiltered && (
-              <Button aria-label="Reset filters" variant="outline" onClick={onReset}>
+              <Button aria-label={kitActions.ResetFilters.label} variant="outline" onClick={onReset}>
                 <X />
                 Reset
               </Button>
@@ -165,7 +169,7 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
       <DataTableFilterInput
         column={column}
         placeholder={placeholder}
-        className="w-40 grow text-ellipsis sm:grow-0 lg:w-56"
+        className={tableParts.DataTableToolbarFilter.className}
       />
     ),
 
@@ -209,7 +213,7 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
   })
 }
 
-interface DataTableFilterInputProps<TData extends RowData> extends React.ComponentProps<"input"> {
+interface DataTableFilterInputProps<TData extends RowData> extends React.ComponentProps<typeof Input> {
   column: Column<DataTableFeatures, TData>
   unit?: string | undefined
 }
@@ -253,9 +257,9 @@ function readFilterInputValue(value: unknown) {
   }
 
   if (A.isArray(value)) {
-    // As the native join: a missing item is empty, any other is its string.
+    // As the native join: a missing item is empty, a text is itself, any other is written out.
     return A.join(
-      A.map(value, (item) => (P.isNullish(item) ? "" : String(item))),
+      A.map(value, (item) => (P.isNullish(item) ? "" : P.isString(item) ? item : Formatter.format(item))),
       ","
     )
   }

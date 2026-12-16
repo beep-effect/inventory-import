@@ -24,7 +24,7 @@
     // (`Review/ItemsOfRow.reference.ts`), never a `.context.ts` (Benjamin, 2026-11-26, and again on 2026-11-27).
     "prove": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit"
       ],
@@ -45,8 +45,11 @@
         "src/Actor/**",
         "src/CommandText.rules.ts",
         "src/internal/pascalReviewText.ts",
+        "src/internal/evolveBy.ts",
+        "src/internal/rejectionUnion.ts",
         "src/Review/ReviewFold.rules.ts",
         "src/Review/ReviewReply.rules.ts",
+        "src/Item/ItemReply.rules.ts",
         "test/**/*.prove.test.ts",
         "test/proving.ts",
         "$TURBO_ROOT$/packages/kernel/package.json",
@@ -61,22 +64,25 @@
     // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
     // middleware, request contexts, rewrites, compactions and the schemas they share), the ports the projections'
     // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the port the take-back's
-    // saga reads the items through (`Item/HeldItems`), the port the query `TakeBackPreview` reads through
-    // (`Import/TakeBackPreviewStore`), the port the Result step's queries read through and its rules
+    // saga reads the items through (`Item/HeldItems`), the port the Items page's queries read through and the rules its
+    // twin answers them by (`Item/ItemPages.port.ts`, `Item/ItemPage.rules.ts`, `Item/ItemSearch.rules.ts`), the port
+    // the query `TakeBackPreview` reads through
+    // (`Import/TakeBackPreviewStore`), the port the past imports and changed values are read through (`Import/ImportListStore`), the port the Result step's queries read through and its rules
     // (`Draft/ImportResultStore.port.ts`, `Draft/ImportResult.rules.ts`), the rules `DraftRows`
     // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), the choices `ImportReview` reads
-    // back from the columns for the review it runs (`Draft/ReviewChoices.rules.ts`), the rule of who may read an import (`Import/ImportReader.rules.ts`), its own test, and the lock file
+    // back from the columns for the review it runs (`Draft/ReviewChoices.rules.ts`), the digest it names a confirm's
+    // press with (`Confirm/ConfirmDigest.rules.ts`), the rule of who may read an import (`Import/ImportReader.rules.ts`), its own test, and the lock file
     // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
     // its Api, and of every code file of the package these inputs read (its own test), and fails on a file no input
     // here reads, so this list cannot fall behind the model.
     "verify": {
       // Verify reads the first two: under CI it writes no lock and refuses a rule the lock does not list, and with
-      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. The test reads the third: `short` (a pull
-      // request) searches less (goals/ci-speed, step 17). All three are in the hash, so a run under one is never
+      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. The test reads the third: `short` searches
+      // less, and no step of CI sets it for the search. All three are in the hash, so a run under one is never
       // replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK", "PROPERTY_RUNS"],
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit"
       ],
@@ -92,29 +98,42 @@
         "src/**/*.model.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/ItemPages.port.ts",
+        "src/Item/{ItemPage,ItemSearch}.rules.ts",
         "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Import/TakeBackPreviewStore.port.ts",
+        "src/Import/ImportListStore.port.ts",
+        "src/Answer/Answerer.port.ts",
+        "src/Suggestion/Suggest.rules.ts",
+        "src/Suggestion/SuggestQuestion.rules.ts",
+        "src/Suggestion/SuggestionStore.port.ts",
+        "src/Suggestion/Suggestions.handler.ts",
         "src/Draft/ImportBatches.rules.ts",
         "src/Draft/ImportResultStore.port.ts",
         "src/Draft/ImportResult.rules.ts",
         "src/Confirm/ConfirmPlanStore.port.ts",
+        "src/Confirm/ConfirmDigest.rules.ts",
         "src/Draft/{DecisionHistory,DraftAccess}.rules.ts",
         "src/CommandText.rules.ts",
         "src/internal/pascalReviewText.ts",
+        "src/internal/evolveBy.ts",
+        "src/internal/rejectionUnion.ts",
+        "src/Item/ItemRowWrite.rules.ts",
         "src/Catalog.rules.ts",
         "src/Import/Rematch.rules.ts",
         "src/Draft/{DraftReview,ReviewChoices}.rules.ts",
         "src/Staging/UploadActivity.rules.ts",
+        "src/Staging/Upload.rules.ts",
         "src/Draft/ImportActivity.rules.ts",
         "src/Import/ImportReader.rules.ts",
         "src/Review/{Review,ReviewFold,ReviewReply,Mapping,CellReading,CellRules,ValueText}.rules.ts",
+        "src/Item/ItemReply.rules.ts",
         "src/Review/internal/{context,proposals,faults}.ts",
         "src/internal/memberNow.ts",
-        "src/internal/storageInBackground.ts",
-        "src/internal/ownValue.ts",
         "src/internal/stepDefect.ts",
+        "src/internal/stepRetry.ts",
         "src/Words.rules.ts",
         "src/Actor/**",
         "test/**/*.verify.test.ts",
@@ -139,7 +158,7 @@
     // has it. The contract's `transit` brings what the contract is built on, as the kernel's does for the kit.
     "mutants:sample": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit",
         "@beep/repo-cli#transit"
@@ -155,10 +174,18 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/ItemPages.port.ts",
+        "src/Item/{ItemPage,ItemSearch}.rules.ts",
         "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Import/TakeBackPreviewStore.port.ts",
+        "src/Import/ImportListStore.port.ts",
+        "src/Answer/Answerer.port.ts",
+        "src/Suggestion/Suggest.rules.ts",
+        "src/Suggestion/SuggestQuestion.rules.ts",
+        "src/Suggestion/SuggestionStore.port.ts",
+        "src/Suggestion/Suggestions.handler.ts",
         "src/Draft/ImportBatches.rules.ts",
         "src/Draft/ImportResultStore.port.ts",
         "src/Draft/ImportResult.rules.ts",
@@ -166,18 +193,22 @@
         "src/Draft/{DecisionHistory,DraftAccess}.rules.ts",
         "src/CommandText.rules.ts",
         "src/internal/pascalReviewText.ts",
+        "src/internal/evolveBy.ts",
+        "src/internal/rejectionUnion.ts",
+        "src/Item/ItemRowWrite.rules.ts",
         "src/Catalog.rules.ts",
         "src/Import/Rematch.rules.ts",
         "src/Draft/{DraftReview,ReviewChoices}.rules.ts",
         "src/Staging/UploadActivity.rules.ts",
+        "src/Staging/Upload.rules.ts",
         "src/Draft/ImportActivity.rules.ts",
         "src/Import/ImportReader.rules.ts",
         "src/Review/{Review,ReviewFold,ReviewReply,Mapping,CellReading,CellRules,ValueText}.rules.ts",
+        "src/Item/ItemReply.rules.ts",
         "src/Review/internal/{context,proposals,faults}.ts",
         "src/internal/memberNow.ts",
-        "src/internal/storageInBackground.ts",
-        "src/internal/ownValue.ts",
         "src/internal/stepDefect.ts",
+        "src/internal/stepRetry.ts",
         "src/Words.rules.ts",
         "src/Actor/**",
         "test/proving.ts",
@@ -196,6 +227,7 @@
         "test/columnTexts.ts",
         "test/confirmFixture.ts",
         "test/support.ts",
+        "test/refusals.ts",
         "mutants/**",
         "src/**/*.model.ts",
         "$TURBO_ROOT$/packages/catalog/contract/package.json",
@@ -206,7 +238,7 @@
     },
     "mutants": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit",
         "@beep/repo-cli#transit"
@@ -222,10 +254,18 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/ItemPages.port.ts",
+        "src/Item/{ItemPage,ItemSearch}.rules.ts",
         "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Import/TakeBackPreviewStore.port.ts",
+        "src/Import/ImportListStore.port.ts",
+        "src/Answer/Answerer.port.ts",
+        "src/Suggestion/Suggest.rules.ts",
+        "src/Suggestion/SuggestQuestion.rules.ts",
+        "src/Suggestion/SuggestionStore.port.ts",
+        "src/Suggestion/Suggestions.handler.ts",
         "src/Draft/ImportBatches.rules.ts",
         "src/Draft/ImportResultStore.port.ts",
         "src/Draft/ImportResult.rules.ts",
@@ -233,18 +273,22 @@
         "src/Draft/{DecisionHistory,DraftAccess}.rules.ts",
         "src/CommandText.rules.ts",
         "src/internal/pascalReviewText.ts",
+        "src/internal/evolveBy.ts",
+        "src/internal/rejectionUnion.ts",
+        "src/Item/ItemRowWrite.rules.ts",
         "src/Catalog.rules.ts",
         "src/Import/Rematch.rules.ts",
         "src/Draft/{DraftReview,ReviewChoices}.rules.ts",
         "src/Staging/UploadActivity.rules.ts",
+        "src/Staging/Upload.rules.ts",
         "src/Draft/ImportActivity.rules.ts",
         "src/Import/ImportReader.rules.ts",
         "src/Review/{Review,ReviewFold,ReviewReply,Mapping,CellReading,CellRules,ValueText}.rules.ts",
+        "src/Item/ItemReply.rules.ts",
         "src/Review/internal/{context,proposals,faults}.ts",
         "src/internal/memberNow.ts",
-        "src/internal/storageInBackground.ts",
-        "src/internal/ownValue.ts",
         "src/internal/stepDefect.ts",
+        "src/internal/stepRetry.ts",
         "src/Words.rules.ts",
         "src/Actor/**",
         "test/proving.ts",
@@ -263,6 +307,7 @@
         "test/columnTexts.ts",
         "test/confirmFixture.ts",
         "test/support.ts",
+        "test/refusals.ts",
         "mutants/**",
         "src/**/*.model.ts",
         "$TURBO_ROOT$/packages/catalog/contract/package.json",

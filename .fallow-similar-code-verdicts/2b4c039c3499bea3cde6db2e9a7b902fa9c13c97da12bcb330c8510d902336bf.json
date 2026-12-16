@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b4c039c3499bea3cde6db2e9a7b902fa9c13c97da12bcb330c8510d902336bf",
+  "review_key": "similar-code:review:v1:7a7300995ea74cdb2e718c1fd820188a215bb518696f272eb1be69431a0b50a2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DatabaseDump.test world holds the wrangler answers, export output and confirmation of a dump; InfraSetup.test world holds Cloudflare accounts, 1Password vaults, zones and tokens. Each stand-in world belongs to its own command."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:54fdf5c313f90ee69c1979e9a32a7bb6e7cc587e44eff8a18f209c330302d787",
+  "review_key": "similar-code:review:v1:672e4c4b0fba8b4b453bf799b141975a17335cd55156bd2ec56eab1daa4fcc91",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "walker's quoteJson takes a string and, when the encode fails, falls back to the raw value; the github-actions test helper takes any value and falls back to the encode error's message so a failing comparison shows why. Different inputs and different fallbacks, in a source module of another package versus a test helper."
+}

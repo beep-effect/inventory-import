@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9494cac24e90a67cebda6e28cc117a92d946db350b2e9702518ea63e706f7a8",
+  "review_key": "similar-code:review:v1:18a3814f2f806fbcfd8f1cfcca943eceba97f94a2ab4ef00813d1131f785e0f3",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PropertyHead renders a single column header cell and its menu/resize handle; DerivedTable composes the whole table."
+}

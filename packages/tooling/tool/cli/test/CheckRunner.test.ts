@@ -1,6 +1,7 @@
 /**
  * The check runner says why a child ended without an exit code: a child stopped by a signal is a `RepoError` naming the
- * child, which the CLI prints, never a platform error it does not render.
+ * child, which the CLI prints, never a platform error it does not render. Where a guard is given, it asks for one over
+ * its child, with turbo's stop signal and grace.
  *
  * @packageDocumentation
  */
@@ -9,12 +10,15 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
+import * as Ref from "effect/Ref"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
+import { RunGuard } from "../src/commands/Guard/RunGuard.service.ts"
+import { guardRecorded } from "./support/proc.ts"
 import { inTree } from "./support/tree.ts"
 
 describe("the check runner", () => {
@@ -25,7 +29,7 @@ describe("the check runner", () => {
       Effect.gen(function* () {
         const repo = yield* Repo
         const refused = yield* Effect.flip(checkRun(["sh", "-c", "touch ran; exit 3"]))
-        assertTrue(S.is(CheckRunFailed)(refused), "expected the check's own failure, with its code")
+        assertTrue(CheckRunFailed.is(refused), "expected the check's own failure, with its code")
         expect(refused).toMatchObject({ code: 3 })
         const ran = yield* repo.exists(repo.join(repo.root, "ran"))
         expect(ran).toBe(true)
@@ -39,7 +43,7 @@ describe("the check runner", () => {
       Effect.gen(function* () {
         // A child that exits is CheckRunFailed with its code; one a signal stopped has no code to keep.
         const refused = yield* Effect.flip(checkRun(["sh", "-c", "kill -TERM $$"]))
-        assertTrue(S.is(RepoError)(refused), "expected a RepoError, which the CLI prints")
+        assertTrue(RepoError.is(refused), "expected a RepoError, which the CLI prints")
         expect(refused).toMatchObject({
           path: "sh",
           message: expect.stringMatching(/^sh ended without an exit code, stopped by a signal: /)
@@ -70,6 +74,22 @@ describe("the check runner", () => {
         expect(own).toBe("own log")
         const other = yield* repo.exists(repo.join(repo.root, ".turbo/runs/b.log"))
         expect(other).toBe(false)
+      })
+    )
+  )
+
+  it.effect("asks for a guard over its child with SIGINT and turbo's grace of twenty seconds", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const watched = yield* Ref.make<ReadonlyArray<string>>([])
+        const events = yield* Ref.make<ReadonlyArray<string>>([])
+        const { spawn: spawnChild } = yield* ChildProcessSpawner.ChildProcessSpawner
+        yield* checkRun(["sh", "-c", "exit 0"]).pipe(
+          Effect.provideService(RunGuard, guardRecorded({ watched, events, spawnChild }))
+        )
+        const asked = yield* Ref.get(watched)
+        expect(asked).toMatchObject([expect.stringMatching(/^SIGINT 20000ms sh for \d+$/)])
       })
     )
   )

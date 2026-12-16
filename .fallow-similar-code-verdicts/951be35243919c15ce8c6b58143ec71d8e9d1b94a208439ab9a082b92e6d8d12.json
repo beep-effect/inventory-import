@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:951be35243919c15ce8c6b58143ec71d8e9d1b94a208439ab9a082b92e6d8d12",
+  "review_key": "similar-code:review:v1:58ea137501e9d8fd20b2d25b3bcf000dc7655295dbf04e20ea8d6e082a686e72",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test decided makes a RowDecided event; Group.story.test groupDecided makes a GroupDecided event from groupDecidedStart. Different events."
+}

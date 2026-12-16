@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:584c39cdccf4402a2cbaa92ff69963ff058035632258e8bd8684eb6be35ced32",
+  "review_key": "similar-code:review:v1:1a30dda1d7db4dabe3a231a5c9c42fe09751add777dfbcebdbfd72a5bb54d1f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode declaredAtTop pairs each top-level declaration node with an exported flag, while commentsCode declaredBy returns the names one statement declares plus `default`; different outputs."
+}

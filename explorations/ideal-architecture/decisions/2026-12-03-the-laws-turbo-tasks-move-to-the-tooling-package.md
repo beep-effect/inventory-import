@@ -3,6 +3,8 @@ type: Decision
 title: "The laws' turbo tasks move to the tooling package, so the root's scripts can be few"
 date: 2026-12-03
 state: answered
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-05-patches-installed-moves-to-the-patches-package#patches:installed among the tasks in the tooling package"
 ---
 
 I asked for the root `package.json` scripts to be cut to a few names, the rest reached through `bun run beep` and its

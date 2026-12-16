@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be2bc4ae183e34ad6ff266d2a98b807b2713b0be80d300208fd188066e2fcdbb",
+  "review_key": "similar-code:review:v1:a01841b0e33e64b742a831d6d504f7326ef132318fbd12e100d86a50a00b4f94",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectTriviaComments scans one trivia block for comment events, and collectEvents is its caller that also gathers table, array-table and key-value events from the analyzer and orders everything by offset."
+}

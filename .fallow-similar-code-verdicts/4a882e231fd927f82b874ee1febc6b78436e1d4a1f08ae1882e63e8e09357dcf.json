@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a882e231fd927f82b874ee1febc6b78436e1d4a1f08ae1882e63e8e09357dcf",
+  "review_key": "similar-code:review:v1:1af87587a1ea20b3307df007ff58edc8bf4641900af65329d3ddd3feeeab7393",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ADayChangesOnlyForward checks days never go back; ANewDayStartsAtOne checks a new day starts at one. Different invariants."
+}

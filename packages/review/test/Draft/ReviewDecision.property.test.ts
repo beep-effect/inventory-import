@@ -5,9 +5,9 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -25,7 +25,6 @@ import { ColumnKey } from "@inventory/review/Draft/values/ColumnKey.value"
 import { Counts } from "@inventory/review/Draft/values/Counts.value"
 import { Decided } from "@inventory/review/Draft/values/Decided.value"
 import { DecisionFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
-import { DraftStep } from "@inventory/review/Draft/values/DraftStep.value"
 import { Entry, EntryType } from "@inventory/review/Draft/values/Entry.value"
 import { FixGroup } from "@inventory/review/Draft/values/FixGroup.value"
 import { GroupHeading, GroupHeadingKind } from "@inventory/review/Draft/values/GroupHeading.value"
@@ -36,7 +35,6 @@ import { Patch, PatchKind } from "@inventory/review/Draft/values/Patch.value"
 import { QueueEntry } from "@inventory/review/Draft/values/QueueEntry.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
-import { ReviewDraft } from "@inventory/review/Draft/values/ReviewDraft.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowKey } from "@inventory/review/Draft/values/RowKey.value"
 import { RowPlace, RowPlaceKind } from "@inventory/review/Draft/values/RowPlace.value"
@@ -75,9 +73,9 @@ import { RowStanding, RowStandingKind } from "@inventory/review/Region/values/Ro
 import { Why } from "@inventory/review/Region/values/Why.value"
 import { ProgressStep } from "@inventory/review/SavedProgress/values/ProgressStep.value"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
+import { SavedProgressFromV1 } from "@inventory/review/SavedProgress/values/SavedProgressFromV1.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
-import { StoredReview } from "@inventory/review/SavedProgress/values/StoredReview.value"
-import { StoredStep } from "@inventory/review/SavedProgress/values/StoredStep.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {
@@ -90,10 +88,10 @@ const schemas: Record<string, S.Top> = {
   ReviewDecisionFromFlags,
   DecisionFlags,
   ProgressStep,
-  StoredStep,
-  StoredReview,
   StoredFile,
   SavedProgress,
+  SavedProgressFromV1,
+  StoredProgress,
   ProblemKind,
   ColumnCandidate,
   ColumnMatch,
@@ -155,8 +153,6 @@ const schemas: Record<string, S.Top> = {
   ImportResult,
   SavedDecisions,
   Step,
-  DraftStep,
-  ReviewDraft,
   ReviewWords
 }
 
@@ -167,7 +163,7 @@ describe("public review schemas generate valid values (Counts and group acts che
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )
@@ -203,15 +199,15 @@ it.effect("decodes a group act whose count agrees with its rows", () =>
 )
 
 it.effect("refuses a group act with the wrong row count", () =>
-  S.decodeEffect(Act)({ ...groupActInput, count: 1 }).pipe(Effect.flip)
+  Act.decodeEffect({ ...groupActInput, count: 1 }).pipe(Effect.flip)
 )
 
 it.effect("refuses a group act with no parts", () =>
-  S.decodeEffect(Act)({ ...groupActInput, parts: [], count: 0 }).pipe(Effect.flip)
+  Act.decodeEffect({ ...groupActInput, parts: [], count: 0 }).pipe(Effect.flip)
 )
 
 it.effect("refuses a group act with a part naming no rows", () =>
-  S.decodeEffect(Act)({
+  Act.decodeEffect({
     ...groupActInput,
     parts: [{ patch: { kind: "LeaveOut" }, rows: [] }],
     count: 0
@@ -253,7 +249,7 @@ it("documents optional review fields on the encoded keys", () => {
   for (const { schema, name, key, description } of fields) {
     const document = S.toJsonSchemaDocument(schema)
     expect(document.definitions[`@inventory/review/${name}`]).toMatchObject({
-      properties: { [key]: { allOf: expect.arrayContaining([{ description }]) } }
+      properties: R.singleton(key, { allOf: expect.arrayContaining([{ description }]) })
     })
   }
 })
@@ -268,7 +264,7 @@ describe("review counts", () => {
           Arbitrary.schema(Counts),
           (counts) => {
             nonzero ||= counts.total > 0
-            return S.is(Counts)(counts)
+            return Counts.is(counts)
           },
           { runs: 50, seed }
         )
@@ -297,10 +293,10 @@ describe("review counts", () => {
         applied,
         total: needs + cannot + ready + out + stored
       }
-      expect(S.is(Counts)(counts)).toBe(true)
-      expect(S.is(Counts)({ ...counts, total: counts.total + 1 })).toBe(false)
-      expect(S.is(Counts)({ ...counts, blocked: cannot + 1 })).toBe(false)
-      expect(S.is(Counts)({ ...counts, kinds: HashMap.set(kinds, "first", first + 1) })).toBe(false)
+      expect(Counts.is(counts)).toBe(true)
+      expect(Counts.is({ ...counts, total: counts.total + 1 })).toBe(false)
+      expect(Counts.is({ ...counts, blocked: cannot + 1 })).toBe(false)
+      expect(Counts.is({ ...counts, kinds: HashMap.set(kinds, "first", first + 1) })).toBe(false)
     }
   )
 })
@@ -314,11 +310,11 @@ describe("stored forms round-trip", () => {
     "a decision is written as flags the stored form accepts, and written again as the same flags",
     [Arbitrary.schema(ReviewDecision)],
     Effect.fnUntraced(function* ([decision]): Effect.fn.Return<void, S.SchemaError> {
-      const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
-      expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
+      const flags = yield* ReviewDecisionFromFlags.encodeEffect(decision)
+      assertTrue(S.is(S.toEncoded(DecisionFlags))(flags))
       expect(toFlags(decision)).toEqual(flags)
-      const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
-      const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
+      const back = yield* ReviewDecisionFromFlags.decodeEffect(flags)
+      const again = yield* ReviewDecisionFromFlags.encodeEffect(back)
       expect(again).toEqual(flags)
     }),
     runs
@@ -334,39 +330,18 @@ describe("stored forms round-trip", () => {
     new TestSchema.Asserts(GroupRows).verifyRoundTripEffect(runs.arbitrary)
   )
 
-  it.effect(
-    "preserves a reverted column in saved review JSON",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const progress = SavedProgress.make({
-        savedAt: DateTime.makeUnsafe("2026-11-29T00:00:00Z"),
-        review: StoredReview.makeOption({
-          decisions: { row: ReviewDecision.make({ reverted: ["unit"] }) },
-          undo: []
-        })
-      })
-      const codec = S.fromJsonString(SavedProgress)
-      const text = yield* S.encodeEffect(codec)(progress)
-      const back = yield* S.decodeEffect(codec)(text)
-      expect(back).toEqual(progress)
-      expect(O.flatMap(back.review, (review) => O.fromUndefinedOr(review.decisions.row?.reverted))).toEqual(
-        O.some(["unit"])
-      )
-    })
-  )
-
   // Every saved progress generated has a size a File can have: the stored size is drawn as a safe integer.
   it.effect("saved progress through its JSON text", () =>
-    new TestSchema.Asserts(S.fromJsonString(SavedProgress)).verifyRoundTripEffect(runs.arbitrary)
+    new TestSchema.Asserts(SavedProgress.FromJson).verifyRoundTripEffect(runs.arbitrary)
   )
 
   it.effect.prop(
     "saved progress written again as the same JSON text",
     [Arbitrary.schema(SavedProgress)],
     Effect.fnUntraced(function* ([progress]): Effect.fn.Return<void, S.SchemaError> {
-      const codec = S.fromJsonString(SavedProgress)
-      const text = yield* S.encodeEffect(codec)(progress)
-      const back = yield* S.decodeEffect(codec)(text)
-      const again = yield* S.encodeEffect(codec)(back)
+      const text = yield* SavedProgress.FromJson.encodeEffect(progress)
+      const back = yield* SavedProgress.FromJson.decodeEffect(text)
+      const again = yield* SavedProgress.FromJson.encodeEffect(back)
       expect(again).toBe(text)
     }),
     runs

@@ -17,11 +17,15 @@
 
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
 
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
+import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
+import { ContinueAsAccount } from "@inventory/access-web/Session/ContinueAsAccount.component"
 import { refreshSession, session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { sessionEnded, signedOutHere } from "@inventory/access-web/Session/Session.browser"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
@@ -56,6 +60,56 @@ const Ended = () => (
   </Alert>
 )
 
+/** Where the development sign-in is: on its way while it runs; "Idle" or "Failed" once it has ended or was not wanted. */
+const developmentState = (signingIn: AsyncResult.AsyncResult<DevelopmentSignIn, unknown>): DevelopmentSignIn =>
+  AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum.SigningIn
+
+/** Why the app could not open, and how to ask again. */
+type SignedInFailedProps = { readonly error: unknown; readonly retry: () => void }
+
+/** Why the app could not open, in the person's words, with the one way back that can work. */
+function SignedInFailed({ error, retry }: SignedInFailedProps) {
+  return (
+    <Alert variant="destructive" className="mx-auto max-w-sm">
+      {/* A piece of the page's code that did not load says so ("A newer version is out"), not that it failed. */}
+      <AlertTitle>
+        {ChunkNotLoaded.is(error) ? sayError(error, { fields: {} }).title : "Could not open the app"}
+      </AlertTitle>
+      <AlertDescription>
+        <p>
+          {sayError(error, { fields: {} }).sentence}
+          <ReferenceLine reference={sayError(error, { fields: {} }).reference} />
+        </p>
+        <div className="flex gap-2">
+          {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
+          {ChunkNotLoaded.is(error) ? (
+            <Button variant="outline" size="sm" onClick={reloadAction.onAction}>
+              {reloadAction.label}
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={retry}>
+              Try again
+            </Button>
+          )}
+        </div>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/** Authenticator settings and operator recovery for a signed-in account with no organization. */
+function NoOrganizationAuthenticator({ features }: { readonly features: O.Option<SignInFeatures> }) {
+  const openAuthenticator = useAtomSet(authenticatorOpen)
+  return (
+    <div className="mx-auto mt-4 flex w-full max-w-sm justify-center">
+      <Button type="button" variant="outline" onClick={() => openAuthenticator(true)}>
+        Authenticator app
+      </Button>
+      <AuthenticatorDialog features={features} />
+    </div>
+  )
+}
+
 /**
  * The page title and content to show after sign-in.
  *
@@ -79,9 +133,7 @@ export function SignedIn(props: SignedInProps) {
   const leave = useAtomSet(signOutHere)
   const signingIn = useAtomValue(developmentSignIn)
   const drawnFor = useAtomValue(memberKey)
-  // On its way while the sign-in runs; "Idle" or "Failed" once it has ended or was not wanted.
-  const development =
-    AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum.SigningIn
+  const development = developmentState(signingIn)
   // Drawn anew for each member: keyed by the member's key, and by an empty key while the page has none yet.
   if (SessionView.guards.Ready(view))
     return O.match(drawnFor, {
@@ -103,6 +155,7 @@ export function SignedIn(props: SignedInProps) {
   const signInPage = () => (
     <>
       {sessionEnded() ? <Ended /> : null}
+      <ContinueAsAccount />
       <SignIn features={features} />
     </>
   )
@@ -110,30 +163,7 @@ export function SignedIn(props: SignedInProps) {
     <AppShell title={props.title}>
       <SignOutConfirmation />
       {O.isSome(error) ? (
-        <Alert variant="destructive" className="mx-auto max-w-sm">
-          {/* A piece of the page's code that did not load says so ("A newer version is out"), not that it failed. */}
-          <AlertTitle>
-            {S.is(ChunkNotLoaded)(error.value) ? sayError(error.value, { fields: {} }).title : "Could not open the app"}
-          </AlertTitle>
-          <AlertDescription>
-            <p>
-              {sayError(error.value, { fields: {} }).sentence}
-              <ReferenceLine reference={sayError(error.value, { fields: {} }).reference} />
-            </p>
-            <div className="flex gap-2">
-              {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
-              {S.is(ChunkNotLoaded)(error.value) ? (
-                <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
-                  {reloadAction.label}
-                </Button>
-              ) : (
-                <Button variant="outline" size="sm" onClick={retry}>
-                  Try again
-                </Button>
-              )}
-            </div>
-          </AlertDescription>
-        </Alert>
+        <SignedInFailed error={error.value} retry={retry} />
       ) : DevelopmentSignIn.is.SigningIn(development) ? (
         <Waiting />
       ) : (
@@ -141,7 +171,19 @@ export function SignedIn(props: SignedInProps) {
           SignedOut: signInPage,
           // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
           Loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
-          NoOrganization: () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
+          NoOrganization: ({ email }) => (
+            <>
+              <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
+              {O.exists(features, (site) => O.contains(site.authenticator, true))
+                ? O.match(email, {
+                    onNone: () => <NoOrganizationAuthenticator key="" features={features} />,
+                    onSome: (account) => (
+                      <NoOrganizationAuthenticator key={Redacted.value(account)} features={features} />
+                    )
+                  })
+                : null}
+            </>
+          ),
           Ready: () => <Waiting />
         })
       )}

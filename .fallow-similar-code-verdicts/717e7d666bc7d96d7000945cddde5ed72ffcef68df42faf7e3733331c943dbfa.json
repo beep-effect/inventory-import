@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:717e7d666bc7d96d7000945cddde5ed72ffcef68df42faf7e3733331c943dbfa",
+  "review_key": "similar-code:review:v1:a833d6061542de254db39b5bde20a68ef67c60a38fc9c26aaabeeec158c3b374",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

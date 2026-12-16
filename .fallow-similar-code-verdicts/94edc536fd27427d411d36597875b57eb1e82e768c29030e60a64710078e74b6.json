@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94edc536fd27427d411d36597875b57eb1e82e768c29030e60a64710078e74b6",
+  "review_key": "similar-code:review:v1:d3d3872e30d2d6f58b1106e6b400f7ee08d1a09c54ff6bcaef05434f32a28ff8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionProposals builds the proposal schema and content encoder; makeDetectionProposalId mints a detection proposal id from a losing belief and a fact. A schema versus an id minting function."
+}

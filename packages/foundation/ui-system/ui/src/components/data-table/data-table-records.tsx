@@ -1,6 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map to Effect's
- * collections (collections:check, 2026-11-29); no longer as its registry has it.
+ * Presents records using the supplied column definitions and adapts the layout to the available content width.
  *
  * @packageDocumentation
  */
@@ -20,8 +19,8 @@ import type { ColumnDef, RowData } from "@tanstack/react-table"
 import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
-// Local change: the kit's content width is an atoms file and is read by its kind (goals/ui-grammar, step 8).
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
@@ -39,7 +38,11 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
  * server mode instead; its cards are `DataTableCards`.
  */
 
-/** One column of a record table. The first column is the record's name: the card's heading on a phone. */
+/**
+ * One column of a record table. The first column is the record's name: the card's heading on a phone.
+ *
+ * @category models
+ */
 export type RecordColumn<Row> = {
   id: string
   label: string
@@ -67,12 +70,10 @@ const configs = MutableHashMap.empty<string, ReturnType<typeof configOf>>()
 
 function configOf(shape: string) {
   return createDataTableConfig({
-    columns: R.fromEntries(
-      A.map(Str.split(shape, "|"), (entry): [string, DataTableColumnConfig] => {
-        const [id = "", sorts] = Str.split(entry, ":")
-        return [id, sorts === undefined ? { enableSorting: false } : {}]
-      })
-    ),
+    columns: R.fromIterableWith(Str.split(shape, "|"), (entry): [string, DataTableColumnConfig] => {
+      const [id, sorts] = Str.split(entry, ":")
+      return [id, sorts === undefined ? { enableSorting: false } : {}]
+    }),
     defaultPageSize: pageSizes[1],
     pageSizeOptions: pageSizes,
     enableGlobalFilter: false
@@ -80,7 +81,7 @@ function configOf(shape: string) {
 }
 
 function configFor(shape: string) {
-  const kept = O.getOrUndefined(MutableHashMap.get(configs, shape))
+  const kept = configs.pipe(MutableHashMap.get(shape), O.getOrUndefined)
   if (kept !== undefined) return kept
   const made = configOf(shape)
   MutableHashMap.set(configs, shape, made)
@@ -152,6 +153,11 @@ const tableColumnsOf: {
   }
 )
 
+/**
+ * Read records using the supplied columns and row presentation.
+ *
+ * @category constructors
+ */
 export function RecordsTable<Row extends RowData>(props: {
   /** What the table holds, for the scroll region and the screen reader ("Items in the system"). */
   caption: string
@@ -190,13 +196,16 @@ export function RecordsTable<Row extends RowData>(props: {
   if (narrow) {
     const blanks = MutableHashMap.fromIterable(A.map(columns, (column) => Tuple.make(column.id, column.blank)))
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className={tableParts.RecordsTable.className}>
         <DataTableCards
           table={table}
           label={props.caption}
           empty={props.empty}
           blank={dual(2, (columnId: string, row: Row): boolean =>
-            O.exists(MutableHashMap.get(blanks, columnId), (blank) => blank?.(row) === true)
+            blanks.pipe(
+              MutableHashMap.get(columnId),
+              O.exists((blank) => blank?.(row) === true)
+            )
           )}
         />
         {props.rows.length > pageSizes[0] ? (

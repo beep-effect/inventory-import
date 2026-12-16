@@ -9,6 +9,7 @@ import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -145,11 +146,9 @@ layer(production, { buildPerTest: true })("one cause with two reasons", (it) => 
   it.effect(
     "is written once, on one line that holds both reasons",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      yield* ErrorReporter.report(
-        Cause.combine(
-          Cause.die(new Error("The row just written could not be read back")),
-          Cause.die(new Error("The draft was closed twice"))
-        )
+      yield* Cause.die(new Error("The row just written could not be read back")).pipe(
+        Cause.combine(Cause.die(new Error("The draft was closed twice"))),
+        ErrorReporter.report
       )
       const lines = yield* written
       expect(lines).toHaveLength(1)
@@ -227,7 +226,7 @@ layer(DyingApp)("a request that dies", (it) => {
         path: "/api/v1/assistant/view",
         actingAs: O.some("mem_dana"),
         body: O.some({ prompt: "show the name", table: "Items", columns: [], searchable: false }),
-        headers: { "cf-connecting-ip": "10.0.0.9" }
+        headers: R.singleton("cf-connecting-ip", "10.0.0.9")
       })
       const logged = yield* loggedSince(mark)
       expect(answer.status).toBe(500)

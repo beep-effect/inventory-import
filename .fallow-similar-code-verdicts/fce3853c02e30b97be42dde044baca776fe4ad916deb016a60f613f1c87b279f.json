@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fce3853c02e30b97be42dde044baca776fe4ad916deb016a60f613f1c87b279f",
+  "review_key": "similar-code:review:v1:37cf26c56bb191dd0cd79dba5d7a29ca098bbac0ee881ab3d6fb3dec2f8a32ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemTitle (item.tsx) renders <div> (slot `item-title`) with \"flex w-fit items-center gap-2 text-sm leading-snug ...\"; FieldTitle (field.tsx) renders <div> (slot `field-label`) with \"flex w-fit items-center gap-2 text-sm leading-snug ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

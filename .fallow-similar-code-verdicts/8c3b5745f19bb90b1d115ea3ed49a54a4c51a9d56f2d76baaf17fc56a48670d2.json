@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c3b5745f19bb90b1d115ea3ed49a54a4c51a9d56f2d76baaf17fc56a48670d2",
+  "review_key": "similar-code:review:v1:bd305eb159414137a5be69fc7366cb65cca10624bb31e5289382a644a69b0c20",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PlanCheck.test readField and the catalog web Reader propertyOf both read a key from an unknown value into an Option. One is a tooling CLI test, the other a slice's browser source, and the tooling package's tests must not depend on a slice's web package."
+}

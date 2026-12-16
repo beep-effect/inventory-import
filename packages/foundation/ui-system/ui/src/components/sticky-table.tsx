@@ -1,5 +1,6 @@
 /**
- * Held to the atoms rule (goals/atoms, "The kit on atoms", batch 3): React hooks refused where used, the context kept.
+ * Builds a scrollable table with sticky headers and row labels. The frame supplies the page or card inset to
+ * its rows, bands and cells.
  *
  * @packageDocumentation
  */
@@ -9,6 +10,7 @@ import * as A from "effect/Array"
 import { cn } from "cn"
 import * as React from "react"
 
+import { layoutParts } from "@inventory/ui/components/LayoutParts.data"
 import {
   Table,
   TableBody,
@@ -55,11 +57,7 @@ function StickyTableFrame({
         role="region"
         aria-label={label}
         tabIndex={0}
-        className={cn(
-          "@container relative min-h-0 flex-1 overflow-auto overscroll-contain outline-none [scrollbar-width:thin] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset [&>[data-slot=table-container]]:overflow-visible",
-          framed !== true && "border-y",
-          className
-        )}
+        className={cn(layoutParts.StickyTableFrame.className, framed !== true && "border-y", className)}
         {...props}
       />
     </Inset>
@@ -86,7 +84,7 @@ function StickyTable({
     <Table
       data-slot="sticky-table"
       aria-rowcount={rowCount}
-      className="table-fixed border-separate border-spacing-0 text-table"
+      className={layoutParts.StickyTable.className}
       style={{ minWidth, "--row": `${rowHeight}px` } as React.CSSProperties}
     >
       <TableCaption className="sr-only">{caption}</TableCaption>
@@ -101,9 +99,7 @@ function StickyTable({
 }
 
 function StickyTableRow({ className, ...props }: React.ComponentProps<typeof TableRow>) {
-  return (
-    <TableRow className={cn("group/row hover:bg-transparent has-aria-expanded:bg-transparent", className)} {...props} />
-  )
+  return <TableRow className={cn(layoutParts.StickyTableRow.className, className)} {...props} />
 }
 
 /** `flush` drops the cell's own padding, for a header that is one control filling the cell (a sort menu). */
@@ -126,7 +122,7 @@ function StickyTableColumn({
     <TableHead
       scope="col"
       className={cn(
-        "sticky top-0 z-20 bg-background",
+        layoutParts.StickyTableColumn.className,
         lines,
         // Before the pinned classes: a pinned first column keeps its gutter on the left and is flush on the right.
         flush === true && "p-0",
@@ -156,7 +152,7 @@ function StickyTableRowHeader({
         body,
         start,
         inset.start,
-        "font-semibold text-foreground",
+        layoutParts.StickyTableRowHeader.className,
         grouped === true && "shadow-[inset_-1px_0_var(--color-border),inset_3px_0_var(--color-input)]",
         tone === "danger" && "bg-danger/25",
         className
@@ -172,7 +168,11 @@ function StickyTableCell({
   align,
   tone,
   ...props
-}: React.ComponentProps<typeof TableCell> & { pin?: "end"; align?: "right" | undefined; tone?: "danger" | undefined }) {
+}: Omit<React.ComponentProps<typeof TableCell>, "tone"> & {
+  pin?: "end"
+  align?: "right" | undefined
+  tone?: "danger" | undefined
+}) {
   // oxlint-disable-next-line no-restricted-properties -- the same context, as above
   const inset = gutter[React.useContext(Inset)]
   return (
@@ -207,7 +207,7 @@ function StickyTableBand({
   const inset = gutter[React.useContext(Inset)]
   if (answers !== undefined) {
     return (
-      <TableRow className="hover:bg-transparent" {...props}>
+      <TableRow className={layoutParts.StickyTableBand.className} {...props}>
         <TableCell colSpan={span - 1} className={cn("border-b bg-muted py-2 whitespace-normal", inset.band)}>
           {children}
         </TableCell>
@@ -234,7 +234,7 @@ function StickyTableBand({
  */
 function StickyTableFill({ span, height, children }: { span: number; height?: number; children?: React.ReactNode }) {
   return (
-    <TableRow aria-hidden={height === undefined ? undefined : true} className="hover:bg-transparent">
+    <TableRow aria-hidden={height === undefined ? undefined : true} className={layoutParts.StickyTableFill.className}>
       <TableCell
         colSpan={span}
         className={height === undefined ? "h-24 p-0 whitespace-normal text-muted-foreground" : "border-0 p-0"}
@@ -253,14 +253,64 @@ function StickyTableFill({ span, height, children }: { span: number; height?: nu
 }
 
 export {
+  /**
+   * Read a wide table while keeping its pinned headings in view.
+   *
+   * @category constructors
+   */
   StickyTable,
+  /**
+   * Read a section heading spanning a group of table columns.
+   *
+   * @category constructors
+   */
   StickyTableBand,
+  /**
+   * Read a data value in its row and column, with optional edge pinning.
+   *
+   * @category constructors
+   */
   StickyTableCell,
+  /**
+   * Identify a column from a heading that stays visible during vertical scrolling.
+   *
+   * @category constructors
+   */
   StickyTableColumn,
+  /**
+   * Preserve the space of omitted rows or show content across the table width.
+   *
+   * @category constructors
+   */
   StickyTableFill,
+  /**
+   * Focus the table’s scrollable region and reach its rows and columns with the keyboard.
+   *
+   * @category constructors
+   */
   StickyTableFrame,
+  /**
+   * Read the cells belonging to one table record.
+   *
+   * @category constructors
+   */
   StickyTableRow,
+  /**
+   * Keep the record’s name in view while scrolling across columns.
+   *
+   * @category constructors
+   */
   StickyTableRowHeader,
+  /**
+   * Browse data rows beneath the sticky headings.
+   *
+   * @category constructors
+   */
   TableBody as StickyTableBody,
+  /**
+   * Find column labels in the header section of the sticky table.
+   *
+   * @category constructors
+   */
   TableHeader as StickyTableHeader
 }

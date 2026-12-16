@@ -24,6 +24,11 @@ export const FileReading = LiteralKit(["AsToday"]).pipe(
 )
 export type FileReading = typeof FileReading.Type
 export declare namespace FileReading {
+  /**
+   * The setting that keeps the current interpretation of file cells independent of the reader's language.
+   *
+   * @category models
+   */
   export type Encoded = "AsToday"
 }
 

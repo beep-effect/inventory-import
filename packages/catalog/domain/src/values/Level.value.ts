@@ -94,7 +94,9 @@ export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
     flagsSize: S.Int.pipe(S.annotateKey({ description: "How long `flags` is" })),
     labelSize: S.Int.pipe(S.annotateKey({ description: "How long `label` is" }))
   }).pipe($I.annotate("Level", { description: "One decision as a row keeps it under the current one" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace Level {
   /**
    * The `Level` shape as it is encoded.
@@ -118,7 +120,7 @@ export declare namespace Level {
 /**
  * No decision: what lies under a row's first one.
  *
- * @category constructors
+ * @category constants
  */
 export const noLevel: Level = Level.make({
   change: 0,
@@ -136,7 +138,7 @@ export const noLevel: Level = Level.make({
 /**
  * A level that was let go: an undo stops here and says so.
  *
- * @category constructors
+ * @category constants
  */
 export const letGo: Level = Level.make({
   change: -1,
@@ -215,10 +217,12 @@ export const sizesAreTrue = (level: Level): boolean =>
  * })
  *
  * Level.seal({ level: Level.noLevel, below: "" }) // => "0:-1:0:0:0:0:"
- * Level.seal({ level: kept, below: "" }) // => "3:1:3:3:4:2:anas-1Keep{}"
+ * Level.seal({ level: kept, below: "0:-1:0:0:0:0:" }) // => "3:1:3:3:4:2:anas-1Keep{}0:-1:0:0:0:0:"
  * ```
  *
  * @category converting
  */
 export const seal = (sealed: { readonly level: Level; readonly below: string }): string =>
-  `${sealed.level.change}:${sealed.level.madeOn}:${sealed.level.bySize}:${sealed.level.stepSize}:${sealed.level.labelSize}:${sealed.level.flagsSize}:${sealed.level.by}${sealed.level.step}${sealed.level.label}${sealed.level.flags}${sealed.below}`
+  // BigInt writes the same decimal text while keeping the prover's uninterpreted integer-to-string term
+  // instead of six str.from_int terms in one concatenation.
+  `${BigInt(sealed.level.change)}:${BigInt(sealed.level.madeOn)}:${BigInt(sealed.level.bySize)}:${BigInt(sealed.level.stepSize)}:${BigInt(sealed.level.labelSize)}:${BigInt(sealed.level.flagsSize)}:${sealed.level.by}${sealed.level.step}${sealed.level.label}${sealed.level.flags}${sealed.below}`

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bfc577d9acc1eb8e6eafd46849775c8a1d3ef90aa53b29b298176b21d8779045",
+  "review_key": "similar-code:review:v1:4c8e7d692ce87da827de044b8246d093652f37491780c0b930ad44b7efcde216",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "logging (model Logging test) builds ModelLogging; logging (observability Logging test) builds Logging.layer({ production: true }). Different layers under test."
+}

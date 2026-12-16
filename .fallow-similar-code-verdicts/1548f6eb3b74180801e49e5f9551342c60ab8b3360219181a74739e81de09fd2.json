@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1548f6eb3b74180801e49e5f9551342c60ab8b3360219181a74739e81de09fd2",
+  "review_key": "similar-code:review:v1:53165726f722291419266d4dcb2b8825405eb04bee38b37cc2441281d81c3a0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedRequest makes the ViewRequest with disableChecks to send a payload the schema would refuse; request makes a checked ViewRequest. The difference is the point of the refused-request tests."
+}

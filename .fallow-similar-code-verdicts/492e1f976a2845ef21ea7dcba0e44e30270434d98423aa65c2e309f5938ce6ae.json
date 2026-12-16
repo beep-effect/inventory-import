@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:492e1f976a2845ef21ea7dcba0e44e30270434d98423aa65c2e309f5938ce6ae",
+  "review_key": "similar-code:review:v1:f7f752fb2e1cbcc8c75e8ed9f63dcef0c2a6acfc5d33b886250c6bb256954e1d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf reads a member expression as its owner and name; literalCaseCode keyOf reads a property key, named or quoted, with where it starts. Different nodes read."
+}

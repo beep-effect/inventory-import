@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e5142d044cf0f8fb608d625a9fc49fbfdb4f8d33a6fce2a06c6a5fce3c64a3b",
+  "review_key": "similar-code:review:v1:20f02a346967738fc21785c67f5c7f722db6191c838adf2fdf7f9031de53a924",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "digest in EraseWorker.test hashes given bytes and hex-encodes with Hex.encode; hash in apps/model rehearsalCapsules encodes a text as UTF-8 first. Different inputs in an app's source and a tool package's test, with no common owner either may import."
+}

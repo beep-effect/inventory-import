@@ -1,6 +1,7 @@
 /**
  * The rules of every step `Undoing` takes. Each is written as it was in the decision's file, with its type on its
- * name: the lock keeps a rule's text, and this is that text.
+ * name: the lock keeps a rule's text, and this is that text. A rule every act of the review keeps, and a family of
+ * rules that ask one thing of the same steps, is written once and named here.
  *
  * @packageDocumentation
  */
@@ -18,6 +19,14 @@ import * as RowState from "../Row/Row.state.ts"
 import * as StepUndone from "../Row/events/StepUndone.event.ts"
 import { CUT } from "../values/Below.value.ts"
 import { seal } from "../values/Level.value.ts"
+import {
+  aViewerChangesNothing,
+  isOneChangeMore,
+  onlyItsOwnOrganization,
+  theImportsEventSaysItsText,
+  theImportsEventSaysWhoActed,
+  theImportsEventSaysWhose
+} from "./Acting.transition.ts"
 import * as UndoRowStep from "./commands/UndoRowStep.command.ts"
 
 /** What `Undoing` reads, before a step or after it: the import, and the row. */
@@ -161,59 +170,51 @@ export const AndNoneWhenNoneWas: Rule = ({ before, after }) =>
   !RowState.guards.Decided(before.row) || before.row.under.change !== 0 || RowState.guards.Undecided(after.row)
 
 /**
+ * A rule of the decision an undo puts back, asked only of a step that undid a decision with another kept under it:
+ * `holds` reads the decision the row held before, with the one kept under it, and the one it holds after.
+ */
+const putBack =
+  (holds: (undone: RowState.Decided, now: RowState.Decided) => boolean): Rule =>
+  ({ before, after }) =>
+    !RowState.guards.Decided(before.row)
+    || before.row.under.change === 0
+    || !RowState.guards.Decided(after.row)
+    || holds(before.row, after.row)
+
+/**
  * The decision the row holds afterwards is the one that was under, by the change that recorded it.
  *
  * @category properties
  */
-export const AnUndoPutsBackTheDecisionThatWasThere: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row)
-  || before.row.under.change === 0
-  || !RowState.guards.Decided(after.row)
-  || after.row.change === before.row.under.change
+export const AnUndoPutsBackTheDecisionThatWasThere: Rule = putBack((undone, now) => now.change === undone.under.change)
 
 /**
  * It is put back as theirs who made it.
  *
  * @category properties
  */
-export const AsTheirsWhoMadeIt: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row)
-  || before.row.under.change === 0
-  || !RowState.guards.Decided(after.row)
-  || after.row.by === before.row.under.by
+export const AsTheirsWhoMadeIt: Rule = putBack((undone, now) => now.by === undone.under.by)
 
 /**
  * It is put back with its text as it was.
  *
  * @category properties
  */
-export const WithItsTextAsItWas: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row)
-  || before.row.under.change === 0
-  || !RowState.guards.Decided(after.row)
-  || after.row.flags === before.row.under.flags
+export const WithItsTextAsItWas: Rule = putBack((undone, now) => now.flags === undone.under.flags)
 
 /**
  * It is put back on the matching it was made on.
  *
  * @category properties
  */
-export const OnItsMatchingAsItWas: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row)
-  || before.row.under.change === 0
-  || !RowState.guards.Decided(after.row)
-  || after.row.madeOn === before.row.under.madeOn
+export const OnItsMatchingAsItWas: Rule = putBack((undone, now) => now.madeOn === undone.under.madeOn)
 
 /**
  * It is put back under the step it was made in.
  *
  * @category properties
  */
-export const UnderItsStepAsItWas: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row)
-  || before.row.under.change === 0
-  || !RowState.guards.Decided(after.row)
-  || after.row.step === before.row.under.step
+export const UnderItsStepAsItWas: Rule = putBack((undone, now) => now.step === undone.under.step)
 
 /**
  * Nothing lies below a decision that had nothing more kept under it.
@@ -231,15 +232,13 @@ export const NothingIsBelowWhatWasTheLastKept: Rule = ({ before, after }) =>
  *
  * @category properties
  */
-export const WhatLiesUnderIsWhatWasRecorded: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row)
-  || before.row.under.change === 0
-  || !RowState.guards.Decided(after.row)
-  || (Str.isEmpty(before.row.below)
-    ? after.row.under.change === 0
-    : before.row.below === CUT
-      ? after.row.under.change === -1
-      : seal({ level: after.row.under, below: after.row.below }) === before.row.below)
+export const WhatLiesUnderIsWhatWasRecorded: Rule = putBack((undone, now) =>
+  Str.isEmpty(undone.below)
+    ? now.under.change === 0
+    : undone.below === CUT
+      ? now.under.change === -1
+      : seal({ level: now.under, below: now.below }) === undone.below
+)
 
 /**
  * The import's event says what the row now holds (or that it holds none), and whose it is.
@@ -259,44 +258,28 @@ export const TheImportsEventSaysWhichDecisionTheRowHolds: Rule = ({ after, event
  *
  * @category properties
  */
-export const TheImportsEventSaysWhose: Rule = ({ after, events }) =>
-  A.every(
-    events,
-    (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.by === after.row.by
-  )
+export const TheImportsEventSaysWhose: Rule = theImportsEventSaysWhose
 
 /**
  * The import's event says the text of the decision the row now holds.
  *
  * @category properties
  */
-export const TheImportsEventSaysItsText: Rule = ({ after, events }) =>
-  A.every(
-    events,
-    (e) => !ImportEvent.guards.ActCounted(e) || !RowState.guards.Decided(after.row) || e.flags === after.row.flags
-  )
+export const TheImportsEventSaysItsText: Rule = theImportsEventSaysItsText
 
 /**
  * And who acted: the member who pressed the undo, whoever's decision it puts back.
  *
  * @category properties
  */
-export const TheImportsEventSaysWhoActed: Asked = Effect.fn("Undoing.TheImportsEventSaysWhoActed")(function* ({
-  events
-}) {
-  const actor = yield* CurrentActor
-  return A.every(events, (e) => !ImportEvent.guards.ActCounted(e) || e.actor === actor.memberId)
-})
+export const TheImportsEventSaysWhoActed: Asked = theImportsEventSaysWhoActed("Undoing.TheImportsEventSaysWhoActed")
 
 /**
  * An undo is one change of the import: the import counts one change more.
  *
  * @category properties
  */
-export const AnUndoIsNumbered: Rule = ({ before, after }) =>
-  ImportState.guards.Open(before.life)
-  && ImportState.guards.Open(after.life)
-  && after.life.changes === before.life.changes + 1
+export const AnUndoIsNumbered: Rule = isOneChangeMore
 
 /**
  * Who may change a row. The row has no command of its own, so these are rules of the decisions that record on it.
@@ -318,20 +301,14 @@ export const NobodyClearsAnotherPersonsDecision: Asked = Effect.fn("Undoing.Nobo
  *
  * @category properties
  */
-export const OnlyItsOwnOrganizationChangesTheRow: Asked = Effect.fn("Undoing.OnlyItsOwnOrganizationChangesTheRow")(
-  function* ({ before }) {
-    if (RowState.guards.Untouched(before.row)) return true
-    const actor = yield* CurrentActor
-    return actor.organizationId === before.row.organizationId
-  }
-)
+export const OnlyItsOwnOrganizationChangesTheRow: Asked = onlyItsOwnOrganization({
+  span: "Undoing.OnlyItsOwnOrganizationChangesTheRow",
+  changed: ({ before }: Transition) => before.row
+})
 
 /**
  * A viewer changes no row: the member who acts is not a viewer.
  *
  * @category properties
  */
-export const AViewerChangesNoRow: Asked = Effect.fn("Undoing.AViewerChangesNoRow")(function* () {
-  const actor = yield* CurrentActor
-  return actor.role !== "viewer"
-})
+export const AViewerChangesNoRow: Asked = aViewerChangesNothing("Undoing.AViewerChangesNoRow")

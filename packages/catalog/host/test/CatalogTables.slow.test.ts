@@ -9,10 +9,10 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -59,7 +59,10 @@ const roundTripWith = (project: (row: Record<string, unknown>) => unknown) =>
     yield* d1.run(insert(trip.row))
     const back = yield* Drizzle.query((db) => db.select().from(trip.table))
     const name = getTableConfig(trip.table).name
-    expect(back, name).toEqual([trip.row])
+    expect(
+      back,
+      `${name}: for an intended new column, add its key and expected stored value to catalogFixtures.${name} in packages/catalog/host/test/support/catalogTables.ts.`
+    ).toEqual([trip.row])
     const decode = S.decodeUnknownEffect(S.Array(trip.schema))
     const actual = yield* decode(A.map(back, project))
     const expected = yield* decode([project(trip.row)])
@@ -95,13 +98,34 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         "organization",
         "member",
         "activity",
-        "modelCall",
+        "operatorActivity",
+        "accessProjectionMarker",
+        "team",
+        "teamMember",
+        "organizationRole",
+        "jwks",
+        "oauthClient",
+        "oauthResource",
+        "oauthClientResource",
+        "oauthRefreshToken",
+        "oauthAccessToken",
+        "oauthConsent",
+        "oauthClientAssertion",
+        "apikey",
+        "deviceCode",
+        "subscription",
         "itemSearch",
         "itemSearch_config",
         "itemSearch_content",
         "itemSearch_data",
         "itemSearch_docsize",
-        "itemSearch_idx"
+        "itemSearch_idx",
+        "itemRowSearch",
+        "itemRowSearch_config",
+        "itemRowSearch_content",
+        "itemRowSearch_data",
+        "itemRowSearch_docsize",
+        "itemRowSearch_idx"
       ]
       expect(A.map(all, (row) => row.name)).toEqual(A.sort([...R.keys(tables), ...other], Str.Order))
       const ddl = yield* SqlSchema.findAll({
@@ -117,22 +141,22 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
     })
   )
   it.effect(
-    "matches every stored table and its unnamed check conditions",
+    "matches every stored table and its named check conditions",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
       for (const table of R.values(tables)) {
         const declared = yield* declaredShape(table)
         const stored = yield* D1Test.storedShape(declared.table)
         expect(
-          { ...declared, checks: A.map(declared.checks, (c) => c.sql) },
+          Struct.assign(declared, { checks: A.map(declared.checks, (c) => c.sql) }),
           `${declared.table}: match the declaration to the migrated table. For ALTER TABLE ADD, put the new column last in the declaration.`
-        ).toEqual({
-          ...stored,
-          checks: A.map(stored.checks, (c) => c.sql)
-        })
-        expect(
-          A.filter(stored.checks, (c) => O.isSome(c.name)),
-          declared.table
-        ).toEqual([])
+        ).toEqual(
+          Struct.assign(stored, {
+            checks: A.map(stored.checks, (c) => c.sql)
+          })
+        )
+        expect(A.sort(A.getSomes(A.map(stored.checks, (c) => c.name)), Str.Order), declared.table).toEqual(
+          A.sort(A.getSomes(A.map(declared.checks, (c) => c.name)), Str.Order)
+        )
       }
     })
   )

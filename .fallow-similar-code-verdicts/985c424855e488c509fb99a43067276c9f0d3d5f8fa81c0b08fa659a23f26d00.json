@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:985c424855e488c509fb99a43067276c9f0d3d5f8fa81c0b08fa659a23f26d00",
+  "review_key": "similar-code:review:v1:81e488a94870626b881735035fad95c013f1e8fe7a1497584948f82b15817057",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

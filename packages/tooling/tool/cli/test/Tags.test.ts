@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
+import { TagsFinding, tags } from "../src/commands/Laws/Tags.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -15,7 +16,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* tags()
-  return render(tagsSentence)(found)
+  return render(TagsFinding.tagsSentence)(found)
 })
 
 const clean = "out: tags:check OK  no _tag is told apart or built by hand"
@@ -46,7 +47,7 @@ export const said = (state: Upload) => {
 `
 
 // Every form a tag is compared by hand in. The keyword of the last one is put in when the text is made, so the
-// repository's own search for that statement ("no \`switch\`", 2026-11-20) finds none in this file's lines.
+// repository's own search for that statement ("no \`switch\`") finds none in this file's lines.
 const keyword = `sw${"itch"}`
 const byHand = `import type { Upload } from "./machine"
 export const line = (state: Upload, held: { _tag: "None" } | { _tag: "Some"; value: string }) => {
@@ -337,7 +338,10 @@ describe("laws tags", () => {
     "excepts no file: a ledger of counts at the root changes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/domain/src/Rules.ts"
-      const report = yield* inTree({ [file]: byHand, "tags-ledger.json": json({ files: { [file]: 8 } }) }, inRepository)
+      const report = yield* inTree(
+        { [file]: byHand, "tags-ledger.json": json({ files: R.singleton(file, 8) }) },
+        inRepository
+      )
       expect(report.failed).toBe(true)
       expect(printed(report).length).toBe(8)
       expect(printed(report)[1]).toBe(`err: ${file}:3  _tag ===`)
@@ -388,7 +392,7 @@ describe("laws tags", () => {
     "refuses a value that holds a tag in every check: a record, a list, a spread, a loop, a reassignment",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/web/src/Step.ts"
-      const report = yield* inTree({ [file]: held }, inRepository)
+      const report = yield* inTree(R.singleton(file, held), inRepository)
       expect(report.failed).toBe(true)
       expect(A.drop(printed(report), 1)).toEqual([
         `err: ${file}:4  a _tag handed to a call`,
@@ -407,7 +411,7 @@ describe("laws tags", () => {
     "refuses P.isTagged with a tag as a string, curried, by its key and by another name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/foundation/modeling/xlsx/src/internal/sheet.ts"
-      const report = yield* inTree({ [file]: isTagged }, inRepository)
+      const report = yield* inTree(R.singleton(file, isTagged), inRepository)
       expect(report.failed).toBe(true)
       const said =
         "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
@@ -424,7 +428,7 @@ describe("laws tags", () => {
     "refuses a tag through an assignment, a list, a record, a hoisted function, a method, a sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/web/test/Step.test.ts"
-      const report = yield* inTree({ [file]: carried }, inRepository)
+      const report = yield* inTree(R.singleton(file, carried), inRepository)
       expect(report.failed).toBe(true)
       expect(A.drop(printed(report), 1)).toEqual([
         `err: ${file}:7  _tag ===`,
@@ -510,7 +514,7 @@ describe("laws tags", () => {
         const repo = yield* Repo
         const found = yield* tags()
         void repo
-        return render(tagsSentence)(found)
+        return render(TagsFinding.tagsSentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.tsx": byHand }, rule),
       Effect.map((report) => {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8ba188c3bd3b8321135a04842f415ff7a9b74394ef45a688a29bbbf0dc176eb5",
+  "review_key": "similar-code:review:v1:0bef49c78ac09857453470e582cd4c0f83a2d5190cf8fbe8a7beb8835d41bd86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "afterHeld retries an undo held for an undo or a moved review; afterGrouped retries an undo held until a group made after it has gone from the read. Two refusals with different conditions to wait on."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ea69eda333de982a65e974787eceb18b1ca7a1d30898e8710792ada14422836",
+  "review_key": "similar-code:review:v1:95b8862441d952f5f05222c595cb4920dff60526c215da172dbd17ad5054a3ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StoredValuesSaid.test reviewOf reviews a table made from given headings and lines with no decisions; confirmFixture reviewForConfirm reviews the fixture table with a Replace and an optional leave-out decision."
+}

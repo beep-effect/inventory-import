@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -23,6 +24,7 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import type { ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
@@ -30,10 +32,9 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
-import type { AiCheck } from "../../src/api/v1/Api.contract.ts"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp as TestApp, as, testAppWith } from "./support/app.ts"
@@ -139,12 +140,10 @@ layer(testAppWith(OpenRouterTest.off("Disabled", ModelId.make("test/model"))))(
   }
 )
 
-const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 const answering = (reply: unknown) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const text = yield* toJson(reply)
+      const text = yield* UnknownValue.FromJson.encodeEffect(reply)
       return OpenRouterTest.scripted([{ text, modelId: O.none() }], {
         model: ModelId.make("scripted/model"),
         fallbackModels: [],
@@ -239,7 +238,7 @@ layer(
 // The Items table has a search box: the request says so, and a search change is then allowed, from the rules or a
 // model. A table that says it has none still refuses one.
 const searchable = (prompt: string) => ({
-  payload: ViewRequest.make({ ...request(prompt).payload, searchable: true })
+  payload: ViewRequest.make(Struct.assign(request(prompt).payload, { searchable: true }))
 })
 
 layer(TestApp)("the table assistant filling a table's search box, with no AI key", (it) => {
@@ -308,8 +307,8 @@ layer(testAppWith(answering({ changes: [{ kind: "Search", text: "  steel bracket
   }
 )
 
-// The assistant draws on the organization's one daily allowance of model calls (`dailyModelCalls`), the same one the
-// check that the key works takes from, counted by the Usage model (in memory here, as under `bun run dev`). Once it is
+// The assistant draws on the organization's one daily allowance of model calls (`dailyModelCalls`), the same one a
+// request for suggestions takes from, counted by the Usage model (in memory here, as under `bun run dev`). Once it is
 // used up the rules answer and say so, and the check is refused, until midnight UTC. The clock is the test clock: it
 // starts at midnight UTC, and the next day comes without waiting for one.
 layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", direction: "Asc" }], cannot: "" })))(
@@ -320,7 +319,6 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
-        | AiCheck
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
@@ -329,9 +327,9 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         | CrossSiteRequest
         | HttpClientError,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"system" | "assistant">
+        TestApiNeeds<"assistant">
       > {
-        const client = yield* HttpApiTest.groups(Api, ["assistant", "system"])
+        const client = yield* HttpApiTest.groups(Api, ["assistant"])
         const ask = client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
         const answers = yield* Effect.forEach(A.range(1, dailyModelCalls + 1), () => ask, { concurrency: 1 })
         const by = A.map(answers, (answer) => Result.match(answer, { onSuccess: who, onFailure: who }))
@@ -344,11 +342,6 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         expect(lastValue.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: usedUpSentence(usedUpWords) }))
         // The rules still do the work: the same sort, read from the words.
         expect(lastValue.changes).toEqual([{ kind: "Sort", column: "name", direction: "Asc" }])
-        // The allowance is the organization's, shared: the check that the key works is refused too, in words.
-        const check = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.flip)
-        expect(S.is(ModelCallsUsedUp)(check) ? check.reason : check).toBe(
-          `The day's ${dailyModelCalls} AI calls are used. They come back at midnight UTC.`
-        )
         // Another organization has its own allowance.
         const elsewhere = yield* client.assistant.view(request("sort by name")).pipe(as("mem_tom"))
         assertTrue(Result.isSuccess(elsewhere), "expected elsewhereValue to be present")

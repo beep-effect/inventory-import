@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35bf6c2a302f2d809bf33ef2beed2083a0cd1cfa0ebe0a383bfd51b95acf6b67",
+  "review_key": "similar-code:review:v1:bb52964af6c92178df9b2ed9a4075e5030ba5767c13f5f3a9c58a3f8236c7058",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toFileInfo converts real Node stats into a File.Info, while the jsonl test infoOf fakes one from an in-memory node with fixed values; one is production code in utils and the other a test double."
+}

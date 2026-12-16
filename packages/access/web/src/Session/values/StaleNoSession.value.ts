@@ -12,7 +12,11 @@ import { Member } from "@inventory/kernel/Member"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The page's session ended or lost its organization. */
+/**
+ * The page's session ended or lost its organization.
+ *
+ * @category models
+ */
 export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: unique symbol }>()(
   S.Struct({
     cause: S.tag(NotSignedInCause.Enum.NoSession),
@@ -21,8 +25,12 @@ export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: u
   }).pipe($I.annotate("StaleNoSession", { description: "The page's session ended or lost its organization." }))
 ) {}
 
-/** A stale page with no session, as encoded. */
 export declare namespace StaleNoSession {
+  /**
+   * A stale page with no session, as encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly cause: "NoSession"
     readonly ended: boolean

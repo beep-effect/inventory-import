@@ -25,7 +25,11 @@ const padding: {
   bottom: total - (items[items.length - 1]?.end ?? 0)
 }))
 
-/** TanStack can name an index while the corresponding owned list is changing and requires a nullable scroller. */
+/**
+ * TanStack can name an index while the corresponding owned list is changing and requires a nullable scroller.
+ *
+ * @category constants
+ */
 export const TanStackVirtual = {
   entry,
   scroller: <T>(element: O.Option<T>): T | null => O.getOrNull(element),

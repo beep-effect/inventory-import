@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88060e55acd6f91222530bfdb1e8b210b11625f7f2ee1845aacf2678acf1e857",
+  "review_key": "similar-code:review:v1:9fc6927b19d9e64eafc525b37b3daca0b19daafea15599a722b9a8b402f892bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importConfirm draftRevision reads a draft's revision from importDraft; importTakeBack inForce selects an import's batch ids from importBatch."
+}

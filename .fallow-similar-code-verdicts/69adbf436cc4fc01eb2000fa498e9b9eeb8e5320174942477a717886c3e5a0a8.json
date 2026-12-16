@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69adbf436cc4fc01eb2000fa498e9b9eeb8e5320174942477a717886c3e5a0a8",
+  "review_key": "similar-code:review:v1:09c735d13ea815ac4d65c8d3265d698ebc005444033d518ff13162ce44e0d072",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review fixture fabrication recheck checks name, unit, cost and on-hand of the fabrication rows; jobs recheckLine checks SKU, quantity and unit of the jobs rows. Different fixtures' rules."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f94fc2aa5f6793343e9860902526eafd6444bedc7166bf71c430fc4ad78ddfce",
+  "review_key": "similar-code:review:v1:7f076e8b27c5b8a248b0718c60561b523fb673484aa00873e0a46c58796bc295",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "helpersNotDual and typesNotDual are distinct passes of the dual law over helpers and typed declarations."
+}

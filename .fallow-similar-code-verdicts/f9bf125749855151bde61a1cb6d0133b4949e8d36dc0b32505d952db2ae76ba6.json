@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9bf125749855151bde61a1cb6d0133b4949e8d36dc0b32505d952db2ae76ba6",
+  "review_key": "similar-code:review:v1:2265fd7a7e99141f84f660db3c8f6c760707ba0ffbdb957a6c838319988a6454",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onlyInline parses under a caller-specified dialect and asserts the paragraph has exactly one child, while splicedFromFullParse parses with the default dialect and returns all children."
+}

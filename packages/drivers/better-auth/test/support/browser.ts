@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Cookies from "effect/http/Cookies"
 
 import { betterAuth } from "better-auth"
@@ -30,6 +31,9 @@ export const authServerOptions = () => ({
   plugins: [organization()]
 })
 
+/** Fresh options without database or secret, for `BetterAuth.layer` over an injected Database Layer. */
+export const authLayerOptions = () => Struct.omit(authServerOptions(), ["database", "secret"])
+
 export const authServer = () => betterAuth(authServerOptions())
 
 export const browser = (server: ReturnType<typeof authServer>) => {
@@ -52,7 +56,7 @@ export const browser = (server: ReturnType<typeof authServer>) => {
   const getSession = Effect.fn("TestBrowser.getSession")(() =>
     Effect.tryPromise({
       try: () => sdk.getSession(),
-      catch: (cause) => BetterAuthError.make({ operation: "Session", cause })
+      catch: BetterAuthError.fromOperationError("Session")
     })
   )
   return { client: makeBetterAuthClient(Effect.succeed(sdk)), headers, getSession }

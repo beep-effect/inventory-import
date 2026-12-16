@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee303a7aa960732b73483ed85eab41171d9b64d6d9e36be028e9d5258ccb872b",
+  "review_key": "similar-code:review:v1:4e80f10b2916c278e9f1e4e7296f3477e177a1adcdc22e4ca3b62cfb9f7b7d58",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review calls makeContext to match the columns, read the rows and count the evidence, and then decides every row. Caller and callee."
+}

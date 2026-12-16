@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de06f222587679dc75cd7197c9efe0bfb4e372d93dd07247bf7db2e0aebb6b90",
+  "review_key": "similar-code:review:v1:a671aa90ce3da48ec243a17be6063c416a7be147bb0e0cae957cc47e7a35dba0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "YamlDocument.schema is a string codec to a YamlDocument that keeps directives and comments, while Yaml.fromString is a string codec to a plain value that parses and stringifies values; both are public members with different targets."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d6c0f0f03ee6a85e099f691567b3b427102b9f5fccfcb9bed220106b6f5e768",
+  "review_key": "similar-code:review:v1:058da1c35defbff56fadf558209bb28b246dcbe314e14c91f59a3686fb8ef62d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

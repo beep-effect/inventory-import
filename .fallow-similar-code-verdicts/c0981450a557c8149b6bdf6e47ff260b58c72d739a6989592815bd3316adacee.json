@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c0981450a557c8149b6bdf6e47ff260b58c72d739a6989592815bd3316adacee",
+  "review_key": "similar-code:review:v1:f94be7cb8ac88de65e29476c4ae399be7a9b88165ad03b275d6cca373b717c7c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isEncodedMake asks for make on a toEncoded call; makesFunction asks whether a call builds a function through dual, flow or Effect.fn. Unrelated checks."
+}

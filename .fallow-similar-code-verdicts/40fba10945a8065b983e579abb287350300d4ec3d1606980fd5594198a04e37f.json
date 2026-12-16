@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40fba10945a8065b983e579abb287350300d4ec3d1606980fd5594198a04e37f",
+  "review_key": "similar-code:review:v1:a3263eee2cc8fd1cd5ebddc997d71259fca2bbc78c35451e71cc42a73fe47fb2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuPortal (dropdown-menu.tsx) renders `dropdown-menu-portal` as <DropdownMenuPrimitive.Portal>; ContextMenuPortal (context-menu.tsx) renders `context-menu-portal` as <ContextMenuPrimitive.Portal>. The same Portal wrapper over two different primitives (DropdownMenuPrimitive.Portal, ContextMenuPrimitive.Portal), kept as shadcn ships them."
+}

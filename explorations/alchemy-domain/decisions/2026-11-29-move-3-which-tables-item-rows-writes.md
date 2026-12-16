@@ -3,6 +3,9 @@ type: Decision
 title: "Move 3: which D1 tables the ItemRows projection writes"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/catalog/host/src/HeldItems.adapter.ts
+  - packages/catalog/host/src/ItemRowStore.adapter.ts
 ---
 
 | Asked | Options (recommended first) | Answer |

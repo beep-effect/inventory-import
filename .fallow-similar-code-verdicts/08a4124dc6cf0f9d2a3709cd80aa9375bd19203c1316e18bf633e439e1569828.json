@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08a4124dc6cf0f9d2a3709cd80aa9375bd19203c1316e18bf633e439e1569828",
+  "review_key": "similar-code:review:v1:5cdf378b2681215a096a0c0ab242fceac24d813857570d2bacc34b2041da4d18",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SectionDialect.literalMatchers returns empty on the base class for literal markers; SectionDialect.matchers returns memoized ruled-marker matchers compiled via compileMatchers."
+}

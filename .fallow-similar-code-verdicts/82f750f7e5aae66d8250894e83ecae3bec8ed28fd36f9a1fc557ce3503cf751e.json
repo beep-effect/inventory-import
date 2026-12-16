@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82f750f7e5aae66d8250894e83ecae3bec8ed28fd36f9a1fc557ce3503cf751e",
+  "review_key": "similar-code:review:v1:66314356a51d315c3d04d0deb8fb12f94a8bf1f9c8793f5c9860ee6e904cc175",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeReportOperation constructs a query-report entry with fixed report semantics; fromExtraOperation copies a curated operation with its own encodings and stream export."
+}

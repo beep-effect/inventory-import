@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -24,14 +23,18 @@ import { toastCause } from "@inventory/client/Toast.browser"
 
 import { catalogRuntime } from "../Catalog.runtime.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
-import { importMatching, sendColumnMatchOf } from "../Import/Imports.atoms.ts"
+import { importMatching, matchPendingOf, sendColumnMatchOf } from "../Import/Imports.atoms.ts"
 import { modelColumnPick } from "./ColumnMatch.rules.ts"
 
-/** The visible matching and the same command press on Match and Review. */
+/**
+ * The visible matching and the same command press on Match and Review.
+ *
+ * @category constructors
+ */
 export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly table: StagedTable }) {
   const write = sendColumnMatchOf(id)
   const sending = useAtomValue(write).waiting
-  const pending = useAtomValue(importMatching.pending(id))
+  const pending = useAtomValue(matchPendingOf(id))
   const live = useAtomValue(importMatching.shown(id))
   const registry = useAtomValue(registryOf)
   const showFailure = (cause: Parameters<typeof toastCause>[0]) => {
@@ -39,7 +42,10 @@ export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly 
     toastCause(cause, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
   }
   const head = StagedHead.make(table)
-  const open = O.flatMap(AsyncResult.value(live), ({ state }) => O.liftPredicate(state, S.is(Open)))
+  const open = live.pipe(
+    AsyncResult.value,
+    O.flatMap(({ state }) => O.liftPredicate(state, Open.is))
+  )
   const matching = sending || A.isReadonlyArrayNonEmpty(pending)
 
   const match = ({

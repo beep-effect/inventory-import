@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00a97822160ff37c5df21e39d3048c4972f98256ae3e9218bdbd618b10db1196",
+  "review_key": "similar-code:review:v1:5040d860ec9968926657190b65c2cfd99ecfa4c1a5cc1f15d5f9b16b64f6c117",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "corpusFindings turns graph findings into the corpus check's findings (missing, unread, held); graphFindings computes those graph findings from the document graph. Caller and callee."
+}

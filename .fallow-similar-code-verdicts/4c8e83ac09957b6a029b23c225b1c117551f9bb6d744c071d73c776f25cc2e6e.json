@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c8e83ac09957b6a029b23c225b1c117551f9bb6d744c071d73c776f25cc2e6e",
+  "review_key": "similar-code:review:v1:85408b6ace98373aa1dda7c810ade27ac3112285c34959af6e879f14b15a67df",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "searchable builds on request: it spreads request(prompt).payload and sets searchable true; request is the base non-searchable payload."
+}

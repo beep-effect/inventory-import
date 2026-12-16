@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e65d6dacd830d17be55081f31b2d44e6e5815b19b4bdc829da58031c16a3133",
+  "review_key": "similar-code:review:v1:099865d2a79d745280af0a53d767c5f7831193276558d05bde069085c30b08f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode asComment narrows any comment with its type and end; literalCaseCode lineComment narrows only a line comment to its value and start. Different admitted comments and different shapes returned."
+}

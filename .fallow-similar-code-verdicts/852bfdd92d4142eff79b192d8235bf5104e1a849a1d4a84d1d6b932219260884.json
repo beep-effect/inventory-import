@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:852bfdd92d4142eff79b192d8235bf5104e1a849a1d4a84d1d6b932219260884",
+  "review_key": "similar-code:review:v1:c29e230231b83ec8627ae28a3b0d78a778a66406646578004b384d089bcfcef8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogDescription (alert-dialog.tsx) renders <AlertDialogDescriptionPart> with \"text-sm text-muted-foreground\"; PopoverDescription (popover.tsx) renders <PopoverDescriptionPart> with \"text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

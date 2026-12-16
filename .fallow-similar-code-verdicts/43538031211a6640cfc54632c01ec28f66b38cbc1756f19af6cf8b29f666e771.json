@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:43538031211a6640cfc54632c01ec28f66b38cbc1756f19af6cf8b29f666e771",
+  "review_key": "similar-code:review:v1:dc7b4c4720f2e9bfe2c4eb0aab777a40814d7a86adc41fa74e44927342e2580d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PaginationEllipsis uses the pagination primitive's hidden state. BreadcrumbEllipsis renders a decorative span within the navigation trail."
+}

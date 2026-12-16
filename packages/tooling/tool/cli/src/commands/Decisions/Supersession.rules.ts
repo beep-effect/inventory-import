@@ -6,6 +6,8 @@
  * answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a mark names the
  * whole decision. A value written before the freeze that would be refused now stays only where `legacyValues` names it.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing here reads the disk. The frontmatter is the corpus reader's YAML
  * (`frontmatterOf`), so a list under a key is a list, and the mark is written by editing only the lines of `state:` and
  * `superseded_by:`, every other byte of the file kept.
@@ -48,15 +50,22 @@ import {
 /**
  * A decision file's identifier: its path without `.md`.
  *
- * @example idOf("decisions/2026-11-29-a.md") // "decisions/2026-11-29-a"
- * @category rules
+ * **Example** (A decision file's identifier: its path without .md)
+ *
+ * ```ts
+ * import { idOf } from "./Supersession.rules.ts"
+ *
+ * idOf("decisions/2026-11-29-a.md") // => "decisions/2026-11-29-a"
+ * ```
+ *
+ * @category converting
  */
 export const idOf = (file: string): string => Str.replace(/\.md$/, "")(file)
 
 /**
  * A reference as a link field writes it: `<id>`, or `<id>#<part>`.
  *
- * @category rules
+ * @category converting
  */
 export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">): string =>
   O.match(reference.part, {
@@ -67,7 +76,7 @@ export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">)
 /**
  * Whether a value of a key of a file is one written before the freeze and kept (`Decisions.data.ts`).
  *
- * @category rules
+ * @category predicates
  */
 export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey; readonly value: unknown }): boolean =>
   A.some(legacyValues, (kept) => kept.file === input.file && kept.key === input.key && kept.value === input.value)
@@ -75,7 +84,7 @@ export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey
 /**
  * A schema's words for a value it refused, on one line.
  *
- * @category rules
+ * @category formatting
  */
 export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g, "; ")(error.message)
 
@@ -83,24 +92,24 @@ export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g,
  * The decisions a link field names: none when the key is absent, and the schema's words when its value is no list of
  * decisions named.
  *
- * @category rules
+ * @category getters
  */
 export const referencesOf = (input: {
-  readonly fields: { readonly [key: string]: unknown }
+  readonly fields: R.ReadonlyRecord<string, unknown>
   readonly key: LinkKey
 }): Result.Result<ReadonlyArray<DecisionReference>, string> =>
   O.match(R.get(input.fields, input.key), {
     onNone: () => Result.succeed(A.empty<DecisionReference>()),
-    onSome: (value) => Result.mapError(S.decodeUnknownResult(DecisionReferences)(value), saidOf)
+    onSome: (value) => Result.mapError(DecisionReferences.decodeUnknownResult(value), saidOf)
   })
 
 /**
  * A decision's `state:` decoded, none when it has none or it is not a state.
  *
- * @category rules
+ * @category getters
  */
-export const stateOf = (fields: { readonly [key: string]: unknown }): O.Option<DecisionState> =>
-  O.flatMap(R.get(fields, "state"), S.decodeUnknownOption(DecisionState))
+export const stateOf = (fields: R.ReadonlyRecord<string, unknown>): O.Option<DecisionState> =>
+  O.flatMap(R.get(fields, "state"), DecisionState.decodeUnknownOption)
 
 /** The line of a key, the frontmatter's first when the key is not there. */
 const lineOf = (input: { readonly linked: Linked; readonly key: string }): number =>
@@ -109,7 +118,11 @@ const lineOf = (input: { readonly linked: Linked; readonly key: string }): numbe
     O.getOrElse(() => 2)
   )
 
-/** The decision files that read as a YAML mapping, each with its fields. */
+/**
+ * The decision files that read as a YAML mapping, each with its fields.
+ *
+ * @category getters
+ */
 export const linkedOf = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
 ): ReadonlyArray<Linked> =>
@@ -235,16 +248,11 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
     })
   ])
   const wholly = A.filter(claims, (claim) => claim.whole)
-  const next = A.reduce(wholly, HashMap.empty<string, ReadonlyArray<string>>(), (map, claim) =>
-    HashMap.set(
-      map,
-      claim.by,
-      A.append(
-        pipe(
-          HashMap.get(map, claim.by),
-          O.getOrElse(() => A.empty<string>())
-        ),
-        claim.old
+  const next = HashMap.fromIterable(
+    R.toEntries(
+      R.map(
+        A.groupBy(wholly, (claim) => claim.by),
+        (claims) => A.map(claims, (claim) => claim.old)
       )
     )
   )
@@ -281,7 +289,7 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
  * each one the old decision's `superseded_by:` does not answer, each mark no `supersedes:` answers, and each `state:`
  * that disagrees with the marks; with the count of entries answered at both ends.
  *
- * @category rules
+ * @category getters
  */
 export const supersession = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
@@ -324,7 +332,7 @@ export const supersession = (
  * decision's `supersedes:` is no list or names no decision, or the named decision is still open, each such entry, and
  * nothing to write.
  *
- * @category rules
+ * @category getters
  */
 export const wantedMarks = (input: {
   readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>
@@ -383,13 +391,83 @@ const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-([ \t\r]|
 /** A text written as a YAML string in double quotes. */
 const quoted = (text: string): string => `"${pipe(text, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))}"`
 
+/** What marking reads from a decision: its frontmatter, its lines, where they end, and the entries it holds. */
+interface Markable {
+  readonly frontmatter: Frontmatter.Mapping
+  readonly lines: ReadonlyArray<string>
+  readonly ending: string
+  readonly closing: number
+  readonly held: ReadonlyArray<string>
+}
+
+/** A decision's frontmatter read for marking, or why it cannot be marked. */
+const markable = (text: string): Result.Result<Markable, string> => {
+  const frontmatter = frontmatterOf(text)
+  if (!Frontmatter.guards.Mapping(frontmatter)) return Result.fail("its frontmatter is no YAML mapping")
+  const lines = Str.split("\n")(text)
+  // A line written ends as the file's own lines do: CRLF in a file whose first line does.
+  const ending = O.exists(A.head(lines), Str.endsWith("\r")) ? "\r" : ""
+  const closing = A.findFirstIndex(lines, (line, index) => index > 0 && isFence(line))
+  if (O.isNone(closing)) return Result.fail("its frontmatter has no closing ---")
+  const existing = referencesOf({ fields: frontmatter.fields, key: "superseded_by" })
+  if (Result.isFailure(existing)) {
+    return Result.fail(`its superseded_by: is no list of decisions named: ${existing.failure}`)
+  }
+  return Result.succeed({ frontmatter, lines, ending, closing: closing.value, held: A.map(existing.success, entryOf) })
+}
+
+/** Whether marking sets `state:` to `superseded`: an entry names the whole decision and its state does not say so. */
+const restates = (marking: { readonly whole: boolean; readonly fields: R.ReadonlyRecord<string, unknown> }): boolean =>
+  marking.whole && !O.exists(stateOf(marking.fields), DecisionState.is.superseded)
+
+/** The lines with the one of `state:` set to `superseded`, or unchanged when there is no such line. */
+const supersededState = (input: {
+  readonly lines: ReadonlyArray<string>
+  readonly stateLine: O.Option<number>
+  readonly ending: string
+}): ReadonlyArray<string> =>
+  pipe(
+    input.stateLine,
+    O.flatMap((line) => A.replace(input.lines, line - 1, `state: superseded${input.ending}`)),
+    O.getOrElse(() => input.lines)
+  )
+
+/**
+ * The lines with `superseded_by:` written as the list of entries: in place of the key and its items where it is, or
+ * before the closing fence where it is not.
+ */
+const withSupersededBy = (input: {
+  readonly lines: ReadonlyArray<string>
+  readonly keyLine: O.Option<number>
+  readonly closing: number
+  readonly entries: ReadonlyArray<string>
+  readonly ending: string
+}): ReadonlyArray<string> => {
+  const { lines, closing, ending } = input
+  const written = A.prepend(
+    A.map(input.entries, (entry) => `  - ${quoted(entry)}${ending}`),
+    `superseded_by:${ending}`
+  )
+  return O.match(input.keyLine, {
+    onNone: () => A.appendAll(A.appendAll(A.take(lines, closing), written), A.drop(lines, closing)),
+    onSome: (line) => {
+      const start = line - 1
+      const after = A.takeWhile(
+        A.drop(lines, start + 1),
+        (each, index) => start + 1 + index < closing && continues(each)
+      )
+      return A.appendAll(A.appendAll(A.take(lines, start), written), A.drop(lines, start + 1 + A.length(after)))
+    }
+  })
+}
+
 /**
  * An old decision's text with entries added to its `superseded_by:` (the key added before the closing fence when the
  * file has none) and, when one names the whole decision, its `state:` set to `superseded`. Every other line is kept
  * byte for byte, and a line written ends as the file's lines end (LF or CRLF), so the freeze sees only the mark. None when nothing changes; the reason when the frontmatter cannot be
  * edited.
  *
- * @category rules
+ * @category combinators
  */
 export const markedText = (input: {
   readonly file: string
@@ -399,45 +477,28 @@ export const markedText = (input: {
 }): Result.Result<O.Option<string>, SupersedeFinding> => {
   const { file, text } = input
   const refuse = (said: string) => Result.fail(SupersedeFinding.cases.Unmarkable.make({ file, said }))
-  const frontmatter = frontmatterOf(text)
-  if (!Frontmatter.guards.Mapping(frontmatter)) return refuse("its frontmatter is no YAML mapping")
-  const lines = Str.split("\n")(text)
-  // A line written ends as the file's own lines do: CRLF in a file whose first line does.
-  const ending = O.exists(A.head(lines), Str.endsWith("\r")) ? "\r" : ""
-  const closing = A.findFirstIndex(lines, (line, index) => index > 0 && isFence(line))
-  if (O.isNone(closing)) return refuse("its frontmatter has no closing ---")
-  const existing = referencesOf({ fields: frontmatter.fields, key: "superseded_by" })
-  if (Result.isFailure(existing)) return refuse(`its superseded_by: is no list of decisions named: ${existing.failure}`)
-  const held = A.map(existing.success, entryOf)
+  const place = markable(text)
+  if (Result.isFailure(place)) return refuse(place.failure)
+  const { frontmatter, lines, ending, closing, held } = place.success
   const all = A.dedupe(A.appendAll(held, input.entries))
   const stateLine = R.get(frontmatter.keys, "state")
-  const restate = input.whole && !O.exists(stateOf(frontmatter.fields), DecisionState.is.superseded)
+  const restate = restates({ whole: input.whole, fields: frontmatter.fields })
   if (restate && O.isNone(stateLine)) return refuse("it has no state:")
   if (A.length(all) === A.length(held) && !restate) return Result.succeed(O.none())
-  const stated = restate
-    ? pipe(
-        stateLine,
-        O.flatMap((line) => A.replace(lines, line - 1, `state: superseded${ending}`)),
-        O.getOrElse(() => lines)
-      )
-    : lines
-  const written = A.prepend(
-    A.map(all, (entry) => `  - ${quoted(entry)}${ending}`),
-    `superseded_by:${ending}`
-  )
-  const marked = O.match(R.get(frontmatter.keys, "superseded_by"), {
-    onNone: () => A.appendAll(A.appendAll(A.take(stated, closing.value), written), A.drop(stated, closing.value)),
-    onSome: (line) => {
-      const start = line - 1
-      const after = A.takeWhile(
-        A.drop(stated, start + 1),
-        (each, index) => start + 1 + index < closing.value && continues(each)
-      )
-      return A.appendAll(A.appendAll(A.take(stated, start), written), A.drop(stated, start + 1 + A.length(after)))
-    }
+  const stated = restate ? supersededState({ lines, stateLine, ending }) : lines
+  const marked = withSupersededBy({
+    lines: stated,
+    keyLine: R.get(frontmatter.keys, "superseded_by"),
+    closing,
+    entries: all,
+    ending
   })
   return Result.succeed(O.some(A.join(marked, "\n")))
 }
 
-/** The decision a path or an identifier names, as a file from the root: `.md` added when it has none. */
+/**
+ * The decision a path or an identifier names, as a file from the root: `.md` added when it has none.
+ *
+ * @category converting
+ */
 export const decisionFileOf = (named: string): string => (Str.endsWith(".md")(named) ? named : `${named}.md`)

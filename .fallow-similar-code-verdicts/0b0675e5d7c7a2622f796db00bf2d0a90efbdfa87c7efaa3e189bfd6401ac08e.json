@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b0675e5d7c7a2622f796db00bf2d0a90efbdfa87c7efaa3e189bfd6401ac08e",
+  "review_key": "similar-code:review:v1:9421c02ce2af7f7fa5a930ed3103bbbd6cad4757ab67a05ca9806fe360d0dfec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnsweredCell and ChoiceEditor are distinct cell editors/presentations in EditableCell with different input controls, commit semantics, and keyboard handling."
+}

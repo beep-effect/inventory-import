@@ -2,7 +2,7 @@
 type: Goal
 title: "doc-loop"
 description: A model-free queue of doc blocks whose code changed since the block did, and a command that runs one documentation lens over a package and opens one pull request.
-status: active
+status: done
 from: explorations/documentation
 ---
 
@@ -23,20 +23,20 @@ A model call in CI; a blocking verdict on prose; the migration sweeps (`doc-migr
 
 ## Constraints
 
-- Commands only. The lens is verified on Opus and fixed on Codex or Junie.
+- Commands only. The lens is verified on Opus and fixed on Opus ([decision](../../explorations/documentation/decisions/2026-12-05-the-loop-fixer-runs-on-opus-on-the-anthropic-subscription.md)).
 - The loop never proposes deleting a `// hazard:` comment or a **Gotchas** section.
 - A block the loop rewrote is not proposed again while its code hash is unchanged.
 - Waits on `doc-standard`: the queue reads its model.
 
 ## Acceptance
 
-- [ ] `bun run beep docs stale` on a branch that changes one function's body and not its block lists that export
+- [x] `bun run beep docs stale` on a branch that changes one function's body and not its block lists that export
       and no other; a test holds it.
-- [ ] The hash file is generated, and two branches that touch different packages do not conflict in it.
-- [ ] `bun run beep docs loop <package>` run on one package opens one pull request whose findings each carry a
+- [x] The hash file is generated, and two branches that touch different packages do not conflict in it.
+- [x] `bun run beep docs loop <package>` run on one package opens one pull request whose findings each carry a
       verifier's verdict; the pull request passes `bun run check`.
-- [ ] A second run on the same package with no code change proposes nothing.
-- [ ] `docs/agents.md` says how the loop is run and on which pools.
+- [x] A second run on the same package with no code change proposes nothing.
+- [x] `docs/agents.md` says how the loop is run and on which pools.
 
 ## Decisions
 

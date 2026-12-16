@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e1f17514c02a623eafd7d3af9d2709920982e3c2f48d0e591c24d83623f5fb4",
+  "review_key": "similar-code:review:v1:2073aa3540ef4abec54a9d16518e367d688fa93ef08446ee23610576146a39af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortItem edits a sort key's field and direction; GroupItem is a sortable group row that picks the field to group by. Sorting versus grouping."
+}

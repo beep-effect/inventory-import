@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7e1ff9b5fb9ecda9e3f4b4643356d10b22d0eb173160307153723c65a8b9029",
+  "review_key": "similar-code:review:v1:defbdae20e7a49c3284e77f1b161aeb079a26f68ffa0d3ecd4bada552bfa1334",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TableBody (table.tsx) renders `table-body` as <tbody>; TableFooter (table.tsx) renders `table-footer` as <tfoot> with \"border-t bg-muted/50 font-medium [&>tr]:last:border-b-0\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

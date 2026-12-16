@@ -8,28 +8,27 @@ import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
-import type { Relation } from "@beep/vocabulary/Taxonomy"
-import { RelationKind, Term, TermKind } from "@beep/vocabulary/Taxonomy"
+import { Relation, RelationKind, Term, TermKind } from "@beep/vocabulary/Taxonomy"
 
 type Endpoint = Pick<Term, "id" | "label"> & { readonly kind: Term["kind"] | "Datatype" }
 
 const PropertyTarget = RelationKind.pick(["Range", "ValueScheme", "Datatype"])
 type PropertyTarget = typeof PropertyTarget.Type
-const isTargetKind = S.is(PropertyTarget)
 
 type Edge = {
   readonly from: Endpoint
   readonly to: Endpoint
 } & ({ readonly kind: "Parent" } | { readonly kind: PropertyTarget; readonly property: Term })
 
-const isPropertyTarget = (relation: Relation): relation is Relation & { readonly kind: PropertyTarget } =>
-  isTargetKind(relation.kind)
+const isPropertyTarget = Relation.isAnyOf(PropertyTarget.literals)
 
-/** Immediate relationships of the selected class, in their asserted direction. */
+/** Immediate relationships of the selected class, in their asserted direction.
+ *
+ * @category getters
+ */
 export const classEdges = ({ term, terms }: { readonly term: Term; readonly terms: ReadonlyArray<Term> }) => {
-  const byId = R.fromEntries(A.map(terms, (entry) => [entry.id, entry] as const))
+  const byId = R.fromIterableBy(terms, (entry) => entry.id)
   const parents = A.filterMap(
     Term.outgoing(term),
     Filter.fromPredicateOption((relation): O.Option<Edge> =>
@@ -70,11 +69,18 @@ export const classEdges = ({ term, terms }: { readonly term: Term; readonly term
   return { parents, children, properties }
 }
 
-/** Subclass statements go from the child to its direct parent. */
+/** Subclass statements go from the child to its direct parent.
+ *
+ * @category predicates
+ */
 export const isHierarchy = (edge: Edge): edge is Extract<Edge, { readonly kind: "Parent" }> =>
   RelationKind.is.Parent(edge.kind)
 
-/** Pixel dimensions of a node before the diagram is fitted to the viewport. */
+/**
+ * Pixel dimensions of a node before the diagram is fitted to the viewport.
+ *
+ * @category constants
+ */
 export const classNode = { width: 156, height: 54 }
 
 interface Position {
@@ -89,7 +95,10 @@ interface Connection {
   readonly label: Position
 }
 
-/** An SVG coordinate space with hierarchy above and below the selected class. */
+/** An SVG coordinate space with hierarchy above and below the selected class.
+ *
+ * @category converting
+ */
 export const layoutClassGraph = ({
   term,
   parents,

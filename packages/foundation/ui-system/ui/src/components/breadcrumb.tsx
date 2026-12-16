@@ -1,39 +1,38 @@
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import { cn } from "cn"
 import { ChevronRight, MoreHorizontal } from "lucide-react"
-import { Slot } from "radix-ui"
+
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { styledPart } from "@inventory/ui/StyledPart.rules"
+import { navigationParts } from "@inventory/ui/components/NavigationParts.data"
 
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {
-  return <nav aria-label="breadcrumb" data-slot="breadcrumb" {...props} />
+  return <nav aria-label={kitActions.Breadcrumb.label} data-slot="breadcrumb" {...props} />
 }
 
-function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
-  return (
-    <ol
-      data-slot="breadcrumb-list"
-      className={cn(
-        "flex flex-wrap items-center gap-1.5 text-sm break-words text-muted-foreground sm:gap-2.5",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+const BreadcrumbList = styledPart("ol")({
+  ...navigationParts.BreadcrumbList,
+  attributes: { "data-slot": "breadcrumb-list" }
+})
 
-function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
-  return <li data-slot="breadcrumb-item" className={cn("inline-flex items-center gap-1.5", className)} {...props} />
-}
+const BreadcrumbItem = styledPart("li")({
+  ...navigationParts.BreadcrumbItem,
+  attributes: { "data-slot": "breadcrumb-item" }
+})
 
+// An `a`, or the router link `render` gives (`render={<Link to="…" />}`).
 function BreadcrumbLink({
-  asChild,
+  render,
   className,
   ...props
 }: React.ComponentProps<"a"> & {
-  asChild?: boolean
+  readonly render?: RenderProp
 }) {
-  const Comp = asChild === true ? Slot.Root : "a"
-
-  return (
-    <Comp data-slot="breadcrumb-link" className={cn("transition-colors hover:text-foreground", className)} {...props} />
+  return renderElement(
+    "a",
+    { "data-slot": "breadcrumb-link", className: cn("transition-colors hover:text-foreground", className), ...props },
+    render
   )
 }
 
@@ -44,7 +43,7 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
       role="link"
       aria-disabled="true"
       aria-current="page"
-      className={cn("font-normal text-foreground", className)}
+      className={cn(navigationParts.BreadcrumbPage.className, className)}
       {...props}
     />
   )
@@ -55,8 +54,8 @@ function BreadcrumbSeparator({ children, className, ...props }: React.ComponentP
     <li
       data-slot="breadcrumb-separator"
       role="presentation"
-      aria-hidden="true"
-      className={cn("[&>svg]:size-3.5", className)}
+      aria-hidden={navigationParts.BreadcrumbSeparator.hidden}
+      className={cn(navigationParts.BreadcrumbSeparator.className, className)}
       {...props}
     >
       {children ?? <ChevronRight />}
@@ -69,8 +68,8 @@ function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<"span"
     <span
       data-slot="breadcrumb-ellipsis"
       role="presentation"
-      aria-hidden="true"
-      className={cn("flex size-9 items-center justify-center", className)}
+      aria-hidden={navigationParts.BreadcrumbEllipsis.hidden}
+      className={cn(navigationParts.BreadcrumbEllipsis.className, className)}
       {...props}
     >
       <MoreHorizontal className="size-4" />
@@ -80,11 +79,46 @@ function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<"span"
 }
 
 export {
+  /**
+   * Find the current location within the navigation landmark for the breadcrumb trail.
+   *
+   * @category constructors
+   */
   Breadcrumb,
+  /**
+   * Follow the ordered steps from a parent location to the current page.
+   *
+   * @category constructors
+   */
   BreadcrumbList,
+  /**
+   * Present a single step within the ordered breadcrumb trail.
+   *
+   * @category constructors
+   */
   BreadcrumbItem,
+  /**
+   * Follow a parent location using an anchor or the router link given as `render`.
+   *
+   * @category constructors
+   */
   BreadcrumbLink,
+  /**
+   * Identify the current page at the end of the trail with its accessible current-page marker.
+   *
+   * @category constructors
+   */
   BreadcrumbPage,
+  /**
+   * See a divider between locations without hearing it announced as another step.
+   *
+   * @category constructors
+   */
   BreadcrumbSeparator,
+  /**
+   * Recognize that intermediate locations in a long breadcrumb trail have been omitted.
+   *
+   * @category constructors
+   */
   BreadcrumbEllipsis
 }

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74224527520cad7c5dcf2227a583b1b66dd5f0b9d53fffc9e94426563e175c43",
+  "review_key": "similar-code:review:v1:0e3596d9dce1954393d48a51beda26f0d93f970f186d3ebdd6321649a250549a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "functionalClass writes a class expression in OWL functional syntax and always succeeds. turtleClass writes it in Turtle as blank nodes and returns None when a part cannot be stated there. One expression, two syntaxes."
+}

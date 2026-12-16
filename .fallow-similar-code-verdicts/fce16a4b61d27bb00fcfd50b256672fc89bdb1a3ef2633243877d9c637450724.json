@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fce16a4b61d27bb00fcfd50b256672fc89bdb1a3ef2633243877d9c637450724",
+  "review_key": "similar-code:review:v1:4d464e60bed68f005ce25d018e4d614ad32fae471a9a7c22e6dc66d64eba3faf",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local schema-static builders in separate modeling packages (sbom codecEffectStatics exposing decodeEffect/encodeEffect/equivalence versus package-json wireCodecStatics exposing decodeUnknownEffect/encodeUnknownEffect)."
+}

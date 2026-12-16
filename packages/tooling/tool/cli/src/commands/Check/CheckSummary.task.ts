@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as Util from "node:util"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
@@ -13,6 +15,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
@@ -20,7 +23,11 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CheckFinding, FixLine, TurboLogLine, TurboRun } from "./CheckSummary.schema.ts"
 
-/** The newest turbo run names sort in creation order; only JSON run records count. */
+/**
+ * The newest turbo run names sort in creation order; only JSON run records count.
+ *
+ * @category programs
+ */
 export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<ReadonlyArray<Entry>, RepoError, Repo> {
   const repo = yield* Repo
   const entries = yield* repo.entries(repo.join(repo.root, ".turbo/runs"))
@@ -32,10 +39,13 @@ export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<
 
 // Logs may include both ANSI colour and turbo's package prefix. Retain the whole diagnostic sentence.
 /** A line number as a log writes it, when an integer holds it: `Number` alone would pass 9007199254740993 on. */
-const lineNumber = S.decodeUnknownOption(S.FiniteFromString.pipe(S.decodeTo(S.Int)))
+const LogLineNumber = S.FiniteFromString.pipe(
+  S.decodeTo(S.Int),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 const clean = (text: string) =>
-  Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Str.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")(text)))
+  Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Util.stripVTControlCharacters(text)))
 // The runner's echo of the command (`$ bun ...`) and its closing `error: script "x" exited` say nothing to fix.
 const noise = (text: string) => /^\$ |^error: script "/.test(text)
 // A runner's own verdict on what failed: Vitest's `FAIL` and `×`, an assertion, a TypeScript error, a falsified
@@ -83,7 +93,11 @@ const rank = Order.mapInput(Num.Order, (text: string): number =>
   })
 )
 
-/** Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs. */
+/**
+ * Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs.
+ *
+ * @category programs
+ */
 export const checkSummary = Effect.fn("Check.summary")(function* (
   run?: string
 ): Effect.fn.Return<ReadonlyArray<CheckFinding>, RepoError, Repo> {
@@ -108,10 +122,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
         (line) => line.text
       )
       const fromFile = A.isReadonlyArrayEmpty(printed) ? task.logFile : O.none()
-      const log = O.match(fromFile, {
-        onNone: () => repo.relative(companion, repo.root),
-        onSome: (file) => file
-      })
+      const log = O.getOrElse(fromFile, () => repo.relative(companion, repo.root))
       const text = yield* O.match(fromFile, {
         onNone: () => Effect.succeed(A.join(printed, "\n")),
         onSome: () => repo.text(repo.join(repo.root, log)).pipe(Effect.orElseSucceed(() => "Log could not be read"))
@@ -144,7 +155,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
             )
           ),
           // A run of digits past a safe integer is no line any editor opens: the diagnostic keeps its file and text.
-          line: O.flatMap(line, lineNumber),
+          line: O.flatMap(line, LogLineNumber.decodeUnknownOption),
           text
         })
       })
@@ -167,7 +178,25 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
   )
 })
 
-/** Prints the final block with each task's diagnostic lines and the log holding the rest. */
+// Keep the original compiler diagnostic alongside the edit for a recognized failure.
+const compilerMessage = ({ file, text }: FixLine): string => {
+  if (Str.endsWith("error TS2304: Cannot find name 'O'.")(text)) {
+    return text + ' If O is Effect Option, add import * as O from "effect/Option".'
+  }
+  if (O.contains(file, "packages/catalog/host/test/support/catalogTables.ts")) {
+    return Str.replace(
+      /(error TS2741: Property '([^']+)' is missing in type .*)$/,
+      "$1 Add $2 to this table's entry in catalogFixtures. Write $2: null for an absent nullable field, or use its expected stored value."
+    )(text)
+  }
+  return text
+}
+
+/**
+ * Prints the final block with each task's diagnostic lines and the log holding the rest.
+ *
+ * @category formatting
+ */
 export const checkSentence = CheckFinding.match({
   NoRun: ({ runs }) => err(`No turbo run summary in ${runs}; run turbo with --summarize`),
   TaskFailed: ({ task, exitCode, error, log, lines, shown }) =>
@@ -188,7 +217,7 @@ export const checkSentence = CheckFinding.match({
                   Str.startsWith(file)(line.text)
                     ? ""
                     : `${file}${O.match(line.line, { onNone: () => "", onSome: (n) => `:${n}` })}  `
-              })}${line.text}`
+              })}${compilerMessage(line)}`
           ),
           ...(shown > lines.length ? [`  and ${shown - lines.length} more in ${log}`] : []),
           `  log: ${log}`

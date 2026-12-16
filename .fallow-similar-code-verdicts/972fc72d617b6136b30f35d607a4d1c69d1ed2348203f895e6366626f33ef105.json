@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:972fc72d617b6136b30f35d607a4d1c69d1ed2348203f895e6366626f33ef105",
+  "review_key": "similar-code:review:v1:7843f83547e8ed36b7e4bc7fce09a10deac9a8458541644ca00f47091497a306",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importLists anyListed is an EXISTS over a written list with an extra condition; listValues selects the list's values. Existence test vs value read."
+}

@@ -1,11 +1,11 @@
 /**
- * Each family's file plan and manifest keys equal a real sibling's (goals/create-package, step 2): the files outside
+ * Each family's file plan and manifest keys equal a real sibling's: the files outside
  * `src/`, `test/` and `ledgers/` that git holds in the sibling's folder, and the top-level keys, script names and
  * `beep` keys of its `package.json` (a package with module folders lists `beep.modules`, and so does its shell). A
  * sibling's entry the empty shell does not have is named with its reason, and so is one only the shell has; nothing
  * else may differ. Sources are not compared: a sibling's code is its own, and what its modules hold changes as its
- * screens are built. So the first module's data file a web or review shell writes (`src/<Module>/<Module>.data.ts`,
- * decision of 2026-11-30) is held here by no sibling: `test/CreatePackage.test.ts` holds that it is written, and the
+ * screens are built. So the first module's data file a web or review shell writes (`<Module>.data.ts` in the
+ * module's folder) is held here by no sibling: `CreatePackage.test.ts` holds that it is written, and the
  * slow test that a made package passes the laws, `module-folders` and `block-files` among them.
  *
  * @packageDocumentation
@@ -31,20 +31,21 @@ import { TurboFile } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageJson, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import type { FixtureRequest } from "./support/createPackage.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 
 /** One family and layer or kind, the sibling it is held to, and what may differ, each with its reason. */
 interface Case {
   readonly label: string
-  readonly request: PackageRequest.Encoded
+  readonly request: FixtureRequest
   readonly sibling: string
   /** Files of the sibling the shell has not, by path or folder prefix, with the reason. */
-  readonly siblingFiles: Readonly<Record<string, string>>
+  readonly siblingFiles: R.ReadonlyRecord<string, string>
   /** Files of the shell the sibling has not, with the reason. */
-  readonly shellFiles: Readonly<Record<string, string>>
+  readonly shellFiles: R.ReadonlyRecord<string, string>
   /** Top-level `package.json` keys, script names and `beep` keys of the sibling the shell has not, with the reason. */
-  readonly siblingKeys: Readonly<Record<string, string>>
+  readonly siblingKeys: R.ReadonlyRecord<string, string>
 }
 
 const cases: ReadonlyArray<Case> = [
@@ -66,7 +67,10 @@ const cases: ReadonlyArray<Case> = [
     label: "context domain",
     request: { name: "pricing", family: "context", layer: "domain" },
     sibling: "packages/catalog/domain",
-    siblingFiles: { "mutants/": "the mutation run's settings and notes come with its first rules worth mutating" },
+    siblingFiles: {
+      ".oxlintrc.json": "generated catalog-domain boundary override piloted by goals/catalog-boundary-diagnostics",
+      "mutants/": "the mutation run's settings and notes come with its first rules worth mutating"
+    },
     shellFiles: {},
     siblingKeys: {
       "scripts.prove":
@@ -83,7 +87,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/catalog/host",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: {}
+    siblingKeys: { "scripts.test:slow": "comes with the first slow test" }
   },
   {
     label: "context web",
@@ -115,10 +119,20 @@ const cases: ReadonlyArray<Case> = [
   },
   {
     label: "foundation browser",
-    // The sibling was made by this command (step 7 of goals/ui-grammar), not by hand, so this case pins the shell
+    // The sibling was made by this command, not by hand, so this case pins the shell
     // against a later change to the command; it does not hold the command to an older practice.
     request: { name: "clipboard", family: "foundation", kind: "browser" },
     sibling: "packages/foundation/browser/browser",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
+    label: "foundation capability",
+    // No capability package exists yet, so the shell is held to a foundation package that runs on Node: a capability
+    // shell is that same shell in a folder of its own kind.
+    request: { name: "walker", family: "foundation", kind: "capability" },
+    sibling: "packages/foundation/primitive/redaction",
     siblingFiles: {},
     shellFiles: {},
     siblingKeys: {}
@@ -145,6 +159,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/tooling/tool/cli",
     siblingFiles: {
       ".oxlintrc.json": "the CLI's own lint settings",
+      "by-file-comparisons.json": "the both-ways comparisons the laws run by file are held to",
       "turbo.json": "the files across the repository the CLI's own tests read, and the laws' tasks, named as inputs",
       "vitest.slow.config.ts": "comes with the first slow test"
     },
@@ -152,6 +167,7 @@ const cases: ReadonlyArray<Case> = [
     siblingKeys: {
       bin: "the `beep` command",
       "scripts.doc-workspace-inputs": "the CLI computes the shared documentation fingerprint once for all packages",
+      "scripts.test:second": "the CLI's fast tests are cut into two sets for their time: a new package's fit in one",
       "scripts.test:slow": "comes with the first slow test"
     }
   },
@@ -197,13 +213,13 @@ const lawsHere = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<
 
 /** Whether a path is one of `listed`: the path itself, or under a folder named with a trailing slash. */
 const listedIn =
-  (listed: Readonly<Record<string, string>>) =>
+  (listed: R.ReadonlyRecord<string, string>) =>
   (path: string): boolean =>
-    A.some(R.keys(listed), (entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
+    R.some(listed, (_, entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
 
 /**
- * A file of the package's shell: not its source or tests, nor its laws' ledgers (`ledgers/<law>.json`), which a law
- * writes for the files it counts, and which a new package, counted at nothing, never has (goals/merge-conflicts, step 4).
+ * A file of the package's shell: not its source or tests, nor its laws' ledgers (a `<law>.json` of its ledgers folder),
+ * which a law writes for the files it counts, and which a new package, counted at nothing, never has.
  */
 const isShell = (path: string): boolean =>
   !Str.startsWith("src/")(path) && !Str.startsWith("test/")(path) && !Str.startsWith("ledgers/")(path)
@@ -211,7 +227,7 @@ const isShell = (path: string): boolean =>
 /** The keys of one block of a manifest, each as `<block>.<key>`: none when the block is not there. */
 const blockKeys =
   (block: string) =>
-  (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+  (manifest: R.ReadonlyRecord<string, unknown>): ReadonlyArray<string> =>
     R.get(manifest, block).pipe(
       O.flatMap(O.liftPredicate(S.is(S.Record(S.String, S.Unknown)))),
       O.map(R.keys),
@@ -219,7 +235,7 @@ const blockKeys =
     )
 
 /** A manifest's top-level keys, script names and `beep` keys, as `scripts.<name>` and `beep.<key>`. */
-const keysOf = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+const keysOf = (manifest: R.ReadonlyRecord<string, unknown>): ReadonlyArray<string> =>
   sorted(A.flatten([R.keys(manifest), blockKeys("scripts")(manifest), blockKeys("beep")(manifest)]))
 
 const Manifest = S.Record(S.String, S.Unknown)
@@ -238,6 +254,7 @@ layer(real)("create-package parity", (it) => {
         const target = yield* Effect.fromResult(
           targetOf(
             PackageRequest.make({
+              description: "Read clipboard text.",
               name: each.request.name,
               family: each.request.family,
               layer: O.fromUndefinedOr(each.request.layer),
@@ -255,7 +272,7 @@ layer(real)("create-package parity", (it) => {
         )
         const shellFiles = A.filter(
           A.append(
-            A.map(filesOf(target), (file) => file.path),
+            A.map(filesOf({ target, description: "Read clipboard text." }), (file) => file.path),
             "package.json"
           ),
           isShell
@@ -263,7 +280,7 @@ layer(real)("create-package parity", (it) => {
         // Each named difference is one: it names a file of the one and none of the other.
         expect(
           A.filter(R.keys(each.siblingFiles), (entry) => {
-            const names = listedIn({ [entry]: "" })
+            const names = listedIn(R.singleton(entry, ""))
             return !A.some(siblingFiles, names) || A.some(shellFiles, names)
           })
         ).toStrictEqual([])
@@ -278,14 +295,14 @@ layer(real)("create-package parity", (it) => {
         )
 
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
-        const shell = yield* S.encodeEffect(PackageJson)(manifestOf({ target, description: O.none() }))
+        const shell = yield* PackageJson.encodeEffect(manifestOf({ target, description: "Read clipboard text." }))
         expect(shell.dependencies["@beep/identity"]).toBe("workspace:*")
-        // A law's script line is the repository CLI's alone (goals/root-scripts): each law its turbo.json declares,
+        // A law's script line is the repository CLI's alone: each law its turbo.json declares,
         // named by that rule and not one by one.
         const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()
-        const siblingKeys = {
+        const siblingKeys: R.ReadonlyRecord<string, string> = {
           ...each.siblingKeys,
-          ...R.fromEntries(A.map(laws, (law) => [`scripts.${law}`, "a law of the check, a task of the CLI alone"]))
+          ...R.fromIterableWith(laws, (law) => [`scripts.${law}`, "a law of the check, a task of the CLI alone"])
         }
         expect(
           A.filter(

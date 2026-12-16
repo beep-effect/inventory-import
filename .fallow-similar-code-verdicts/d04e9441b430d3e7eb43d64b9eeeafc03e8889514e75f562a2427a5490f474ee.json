@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d04e9441b430d3e7eb43d64b9eeeafc03e8889514e75f562a2427a5490f474ee",
+  "review_key": "similar-code:review:v1:22a58924c8446210f3eda2e7a8435b9754477ec1ee29674d54d6876adefe1f4a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commitOf parses a tab-separated log header and newline paths; recordedOf parses query records with trailers and NUL-terminated paths."
+}

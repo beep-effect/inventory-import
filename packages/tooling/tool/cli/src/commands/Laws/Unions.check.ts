@@ -1,15 +1,17 @@
 /**
- * A union is told apart by its own `.match`, never by hand (`docs/standards/schema-first.md`, SF-6). The law refuses,
+ * A union is told apart by its own `.match`, never by hand (the standard "Schema first", SF-6). The law refuses,
  * in every code file git would commit under `apps/` and `packages/` that is not a test, two forms: a discriminator (`kind`, `type`, `status`, `state`,
  * `mode`, `variant`, `step`, `outcome`) compared by hand with a word, and an `S.Union` of structs that no
  * `S.toTaggedUnion` closes. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test compares what it is handed on purpose. How a file is read, and what that reading cannot
- * see, is in `internal/unionsCode.ts`. Not read: the vendored ui components and hooks (`uiPackages.ts`), and the
+ * see, is in `unionsCode.ts`. Not read: the vendored ui components and hooks (`uiPackages.ts`), and the
  * files of beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`).
  *
- * `ledgers/unions.json`, in each package: the files that held places when the law came, each with how many, which only
- * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
+ * `unions.json`, in each package: the files that held places when the law came, each with how many, which only
+ * falls (`ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
  * its first place. A file's line comes off in the commit that moves its package to the rule.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
@@ -24,12 +26,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -42,71 +45,94 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
+import {
+  answeredFindings,
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawFindingCases,
+  listedPlaces,
+  placeAtCase
+} from "./internal/listed.ts"
 import { isVendoredUi } from "./internal/uiPackages.ts"
 import type { UnionsRead } from "./internal/unionsCode.ts"
 import { UnionsForm, readUnions } from "./internal/unionsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const unionsLedger = ledgerShard("unions")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
-export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
+export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
+ * No union told apart by hand or left open, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unions` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const UnionsFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
-  ...ledgerLawCases,
+  Clean: listedPlaces,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase(),
     form: UnionsForm.pipe(S.annotateKey({ description: "Which form the place has" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("UnionsFinding", {
     description: "No union told apart by hand or left open, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    unionsSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `unions:check OK  no union is told apart by hand or left open (${notRead})`
+            : `unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
+        ),
+      Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      At: ({ place, form }) => err(`${place}  ${instead(form)}`),
+      ...ledgerFindingLines
+    })
+  }))
 )
 
-/**
- * The decoded value of `UnionsFinding`.
- *
- * @category models
- */
 export type UnionsFinding = typeof UnionsFinding.Type
 
-/**
- * The encoded value of `UnionsFinding`, written out.
- *
- * @category models
- */
 export declare namespace UnionsFinding {
+  /**
+   * The encoded form accepted by the `UnionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly form: UnionsForm.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each form of place is, and what to write instead. */
@@ -119,50 +145,6 @@ const instead: (form: UnionsForm) => string = UnionsForm.match({
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(unionsRead, " and ")} are read but tests, the vendored ui components and hooks and the kit's hashed files; the files in ${unionsLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const unionsSentence: (finding: UnionsFinding) => Line = UnionsFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `unions:check OK  no union is told apart by hand or left open (${notRead})`
-        : `unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
-    ),
-  Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, form }) => err(`${place}  ${instead(form)}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
-
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<UnionsFinding>
-  readonly listed: number
-}): ReadonlyArray<UnionsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            UnionsFinding.guards.At(problem) ||
-            (UnionsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? UnionsFinding.cases.Broken.make({})
-          : UnionsFinding.cases.Unheld.make({})
-      )
-    : A.of(UnionsFinding.cases.Clean.make({ listed: input.listed }))
 
 /** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
 const againstLedger =
@@ -207,7 +189,7 @@ const placesIn = (input: {
       ),
     onSome: ({ line, unread }) =>
       A.of<UnionsFinding>(
-        UnionsFinding.cases.Unread.make({ place: `${input.file}:${line}`, why: unreadSentence(unread) })
+        UnionsFinding.cases.Unread.make({ place: `${input.file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 
@@ -224,7 +206,7 @@ const readByLaw =
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
   ReadonlyArray<UnionsFinding>,
@@ -254,13 +236,16 @@ export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
     A.some(places, UnionsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
   )
   const against = yield* ledgerAgainst({ path: unionsLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => UnionsFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => UnionsFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: UnionsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    UnionsFinding
+  )
 })
 
 /**
@@ -288,7 +273,7 @@ const isNewBreak = (finding: UnionsFinding): boolean =>
  * not hold, which `laws unions` says. The words every schema declares are read only when a named file compares a word
  * by hand, so an edit without a comparison reads only the edited file.
  *
- * @category rules
+ * @category programs
  */
 export const unionsFiles = Effect.fn("Unions.files")(function* (
   files: ReadonlyArray<string>
@@ -310,5 +295,11 @@ export const unionsFiles = Effect.fn("Unions.files")(function* (
     const places = placesIn({ file, read: one, declared })
     return A.some(places, UnionsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
   })
-  return answered({ problems: A.filter(held, isNewBreak), listed: A.length(ledgerFiles(ledger.success)) })
+  return answeredFindings(
+    {
+      problems: A.filter(held, isNewBreak),
+      clean: UnionsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    UnionsFinding
+  )
 })

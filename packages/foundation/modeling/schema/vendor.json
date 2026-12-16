@@ -2,15 +2,32 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "ea60abd2cf687e82d7d72d6bdbed889a7e9458f5",
+    "commit": "aeeca4c8146837c5145ba403505a5d5f7b066cbd",
     "path": "packages/foundation/modeling/schema",
     "license": "MIT"
   },
   "exports": {
     "./package.json": "./package.json",
+    "./CanonicalHashSet": "./src/CanonicalHashSet.ts",
+    "./Cap": "./src/Cap.schema.ts",
+    "./Conformance": "./src/Conformance/index.ts",
+    "./ContentHash": "./src/ContentHash.ts",
+    "./CredentialPatternBank": "./src/CredentialPatternBank/index.ts",
     "./Email": "./src/Email.ts",
+    "./FileExtension": "./src/FileExtension.ts",
+    "./FileName": "./src/FileName.ts",
+    "./FilePath": "./src/FilePath/index.ts",
+    "./FileType": "./src/FileType.schema.ts",
+    "./Fn": "./src/Fn/index.ts",
+    "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./MimeType": "./src/MimeType.ts",
+    "./OpenApiDocument": "./test/support/openApiDocument.ts",
+    "./PatternOntology": "./src/PatternOntology/index.ts",
+    "./PosInt": "./src/PosInt.schema.ts",
+    "./PosixPath": "./src/PosixPath.ts",
+    "./SafeRemoteHost": "./src/SafeRemoteHost.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
@@ -21,14 +38,981 @@
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
     "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
+    "./Sha256": "./src/Sha256.ts",
+    "./Signal": "./src/Signal.ts",
+    "./URL": "./src/URL.ts",
+    "./UnitInterval": "./src/UnitInterval.ts",
+    "./WellFormedText": "./src/WellFormedText.ts",
     "./Wire": "./src/Wire.schema.ts"
   },
   "files": [
+    {
+      "path": "src/CanonicalHashSet.ts",
+      "sourceSha256": "67627871e64ca2232c2f493a3afaabfd05573d5e0beb331c77788fe38d2fc09a",
+      "sha256": "d0279e8ceeb778795c483d4a5afb0448c88d72819ca24fcbbaf35e85fd9c8f86",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"CanonicalHashSet\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"CanonicalHashSet\", {\n ->     $I.annotate(\"CanonicalHashSet\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "A.sort(A.fromIterable(members), Order.String) -> members.pipe(A.fromIterable, A.sort(Order.String))",
+          "reason": "This repository's Effect diagnostics hold the vendored kit to every rule, and missedPipeableOpportunity refuses the nested call. The pipe is the same two steps. Unnecessary once beep-effect's CanonicalHashSet.ts writes the pipe itself."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.annotations.ts",
+      "sourceSha256": "082fc19f450ceec5f7215106c3acc4f6e66ce57d00acfd2178835c686f0d1546",
+      "sha256": "280d50180b1228ae3f19b35a8da08d32cd1b8db8cacb3ce13bfba9a911cf4638",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/annotations\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AnnotationFields\", {\n ->   $I.annotate(\"AnnotationFields\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"AnnotationConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  })\n ->       \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Annotation\", {\n ->   $I.annotate(\"Annotation\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.collector.ts",
+      "sourceSha256": "fa299e460a5b52b4d2dc3471ce0ec56b030e3e1552dc1991953cc506d856a4de",
+      "sha256": "fa299e460a5b52b4d2dc3471ce0ec56b030e3e1552dc1991953cc506d856a4de",
+      "rewrites": []
+    },
+    {
+      "path": "src/Conformance/Conformance.invariant.schema.ts",
+      "sourceSha256": "110a11e604a648e0279419d3c45ef2367356eb7336aa834205e064965cfd2275",
+      "sha256": "3c80964cf299069fed6229cf9a7dcdad1f10cfbe65a545c93840ddc1d670a1c7",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/invariant\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"RequirementStrength\", {\n ->   $I.annotate(\"RequirementStrength\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantScope\", {\n ->   $I.annotate(\"InvariantScope\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantDecidability\", {\n ->   $I.annotate(\"InvariantDecidability\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"TypeLevelEnforcement\", {\n ->     $I.annotate(\"TypeLevelEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"RuntimeValidatorIdentifierPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    })\n ->       message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"RuntimeValidatorIdentifier\", {\n ->   $I.annotate(\"RuntimeValidatorIdentifier\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"RuntimeEnforcement\", {\n ->     $I.annotate(\"RuntimeEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"StaticAnalysisEnforcement\", {\n ->     $I.annotate(\"StaticAnalysisEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"TestEnforcement\", {\n ->     $I.annotate(\"TestEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"DocumentedEnforcement\", {\n ->     $I.annotate(\"DocumentedEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"NotEnforced\", {\n ->     $I.annotate(\"NotEnforced\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantEnforcement\", {\n ->   $I.annotate(\"InvariantEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantDescriptorFields\", {\n ->   $I.annotate(\"InvariantDescriptorFields\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"InvariantDescriptorConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  })\n ->     message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"InvariantDescriptor\", {\n ->     $I.annotate(\"InvariantDescriptor\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.policy.schema.ts",
+      "sourceSha256": "31063d8d3ec9e627f418236b00e5417bf0066e2ec1442fda807a87091b3a3eef",
+      "sha256": "c09a5893cab22682aa1e186361b8629fcea08e2188b75cd92d9c0757918d524a",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/policy\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"StrictPolicy\", {\n ->     $I.annotate(\"StrictPolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"DiagnosticPolicy\", {\n ->     $I.annotate(\"DiagnosticPolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"LosslessPolicy\", {\n ->     $I.annotate(\"LosslessPolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformancePolicy\", {\n ->   $I.annotate(\"ConformancePolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.profile.schema.ts",
+      "sourceSha256": "b7d29f2519d9ee75bdb26d649724af59fcf820c2e3b90c3686f5437dae05ea5d",
+      "sha256": "033739ee29e709af7e2f1310661f8e568e921525ca3d6f4d00acd5b7d7237f31",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/profile\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformanceProfileFields\", {\n ->   $I.annotate(\"ConformanceProfileFields\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"ConformanceProfileConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  })\n ->     message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ConformanceProfile\", {\n ->     $I.annotate(\"ConformanceProfile\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.report.schema.ts",
+      "sourceSha256": "e35fcb41a56dbd170a3cf2004ada62b133d423a4f34b3999c80e7f0c6bfe7bd1",
+      "sha256": "25dd55832800d6e47b9395160881544c34f2e8ed51109b510c0b36d8085b4857",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/report\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformancePathSegment\", {\n ->   $I.annotate(\"ConformancePathSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ViolationIssue\", {\n ->     $I.annotate(\"ViolationIssue\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"IndeterminateIssue\", {\n ->     $I.annotate(\"IndeterminateIssue\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformanceIssue\", {\n ->   $I.annotate(\"ConformanceIssue\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"ConformingReportConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique profileIds and checkedInvariantIds\",\n  })\n ->     message: \"Expected unique profileIds and checkedInvariantIds\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ConformingReport\", {\n ->     $I.annotate(\"ConformingReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"NonConformingReportConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n ->     title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"NonConformingReport\", {\n ->     $I.annotate(\"NonConformingReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"IndeterminateReportConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n ->     message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"IndeterminateReport\", {\n ->     $I.annotate(\"IndeterminateReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformanceReport\", {\n ->   $I.annotate(\"ConformanceReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.source.schema.ts",
+      "sourceSha256": "cb365571757db42e7ed9194dbcf67a23e0b281903103870b0b0605fa2ec9469c",
+      "sha256": "2d42dd298d8050a274f3800d7c536e29c55010a8ae298df325e3860f9dd02fcf",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/source\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"GitObjectIdPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    })\n ->       description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"GitObjectId\", {\n ->   $I.annotate(\"GitObjectId\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"ValidCalendarDate\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  })\n ->     message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SpecificationDate\", {\n ->   $I.annotate(\"SpecificationDate\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SpecificationSourceRole\", {\n ->   $I.annotate(\"SpecificationSourceRole\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"GitCommitRevision\", {\n ->     $I.annotate(\"GitCommitRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ReleaseRevision\", {\n ->     $I.annotate(\"ReleaseRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"DatedSnapshotRevision\", {\n ->     $I.annotate(\"DatedSnapshotRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"RegistryVersionRevision\", {\n ->     $I.annotate(\"RegistryVersionRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"RetrievedSnapshotRevision\", {\n ->     $I.annotate(\"RetrievedSnapshotRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"PackageRevision\", {\n ->     $I.annotate(\"PackageRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SpecificationRevision\", {\n ->   $I.annotate(\"SpecificationRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"SpecificationSource\", {\n ->     $I.annotate(\"SpecificationSource\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"SpecificationReference\", {\n ->     $I.annotate(\"SpecificationReference\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/index.ts",
+      "sourceSha256": "36aa1ce562b895f17acec5d6c9e7f7dba2e768be3285ead73ecb18a63a8baa57",
+      "sha256": "36aa1ce562b895f17acec5d6c9e7f7dba2e768be3285ead73ecb18a63a8baa57",
+      "rewrites": []
+    },
+    {
+      "path": "src/ContentHash.ts",
+      "sourceSha256": "ef680ceb19bb38f7ce3067888c1a2da01af281a7c7e53b44d374acfde2f2b8fc",
+      "sha256": "9e375f260a2091eeef795998906a88a09a65c7d75536169fdc012bf12c9bcf71",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"ContentHash\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ContentHash\", {\n ->   $I.annotate(\"ContentHash\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"DomainTagPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    })\n ->     }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"DomainTag\", {\n ->   $I.annotate(\"DomainTag\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ActivityId\", {\n ->   $I.annotate(\"ActivityId\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/CredentialPatternBank/CredentialPatternBank.policy.ts",
+      "sourceSha256": "336e653d65c0076c8c865990abd746a559c3c988d0c866bdd05828316674124c",
+      "sha256": "a546ca83b761c2a5f2d4189d2993cea6556fdca757d6ecaf0616ca9f57259e07",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "  let output = \"\";\n  for (const match of rawMatches(text, grammar)) { ->   let output = \"\";\n  const masked = (match: RegExpMatchArray): string =>\n    Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(match, 0));\n  for (const match of rawMatches(text, grammar)) {",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        },
+        {
+          "change": "      output += Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(selected.value, 0));\n ->       output += masked(selected.value);\n",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        },
+        {
+          "change": "    output += Str.replace(new RegExp(grammar.pattern, \"iu\"), replacement)(capture(selected.value, 0));\n ->     output += masked(selected.value);\n",
+          "reason": "renderAssignmentUnion masked a selected match in two places with the same call; one local function masks it, so the clones law finds no copy. Unnecessary once beep-effect names the call itself."
+        }
+      ]
+    },
+    {
+      "path": "src/CredentialPatternBank/CredentialPatternBank.schema.ts",
+      "sourceSha256": "bcff3d05d7048c1ee0abf0a6e323efa1957a3f13433dc91720f9aef3991368ca",
+      "sha256": "3f71e196c8b976d645b6fa1aff3945b9d361a05f1a41cab2150e881e9a9822b3",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"CredentialPatternBank\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"CredentialCategory\", {\n ->   $I.annotate(\"CredentialCategory\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"CredentialRule\", {\n ->     $I.annotate(\"CredentialRule\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"CredentialMatch\", {\n ->     $I.annotate(\"CredentialMatch\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/CredentialPatternBank/index.ts",
+      "sourceSha256": "b8d75b376b9f04947346dea950064d63079ed2987574c55f07048c36f45f8938",
+      "sha256": "b8d75b376b9f04947346dea950064d63079ed2987574c55f07048c36f45f8938",
+      "rewrites": []
+    },
     {
       "path": "src/Email.ts",
       "sourceSha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
       "sha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
       "rewrites": []
+    },
+    {
+      "path": "src/FileExtension.ts",
+      "sourceSha256": "80cc8df875f4869b357b6dc97ba855e7f88938809fd4990e865afee399b8d00b",
+      "sha256": "7cd03036c92eedabc0b41ed9f6e33c283a2df32a82c767f2148cf9854a743978",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"FileExtension\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ApplicationExtension\", {\n ->   $I.annotate(\"ApplicationExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"VideoExtension\", {\n ->   $I.annotate(\"VideoExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"TextExtension\", {\n ->   $I.annotate(\"TextExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ImageExtension\", {\n ->   $I.annotate(\"ImageExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AudioExtension\", {\n ->   $I.annotate(\"AudioExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"MiscExtension\", {\n ->   $I.annotate(\"MiscExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"FileExtension\", {\n ->   $I.annotate(\"FileExtension\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { application, audio, image, misc, text, video } from \"@beep/data/MimeTypes\"; -> import { application, audio, image, misc, text, video } from \"./internal/mimeTypes.ts\";",
+          "reason": "beep-effect's MIME tables live in @beep/data, which is not vendored: here they are read from the npm mime-db package the root catalog pins, by @beep/schema's own src/internal/mimeTypes.ts, grouped as upstream groups them and merged with a local supplement (src/internal/mimeTypes.supplement.ts) of what upstream accepted that mime-db lacks, so nothing upstream accepted is refused (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db). Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "import { A, Struct } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as Struct from \"@beep/utils/Struct\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FileExtension.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FileName.ts",
+      "sourceSha256": "24ae4fbf6fbcaaac06377db9d027f1507a5b6242d803ae17ccb065d93acceafa",
+      "sha256": "87406052e54e0cf01cffb1120a5ec0fb56e2c3f131f9433da43ba0726b06be1d",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"FileName\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNonEmptyCheck\", {\n        title: \"File Name Stem Non Empty\",\n        description: \"A file name with a non-empty stem before the final extension separator.\",\n        message: \"File name stems must not be empty\",\n      }) -> {\n        title: \"File Name Stem Non Empty\",\n        description: \"A file name with a non-empty stem before the final extension separator.\",\n        message: \"File name stems must not be empty\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNoNullByteCheck\", {\n        title: \"File Name Stem No Null Byte\",\n        description: \"A file-name stem without embedded NUL bytes.\",\n        message: \"File name stems must not contain embedded NUL bytes\",\n      }) -> {\n        title: \"File Name Stem No Null Byte\",\n        description: \"A file-name stem without embedded NUL bytes.\",\n        message: \"File name stems must not contain embedded NUL bytes\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNoPosixSeparatorCheck\", {\n        title: \"File Name Stem No Posix Separator\",\n        description: \"A file-name stem that does not contain the POSIX path separator /.\",\n        message: \"File name stems must not contain /\",\n      }) -> {\n        title: \"File Name Stem No Posix Separator\",\n        description: \"A file-name stem that does not contain the POSIX path separator /.\",\n        message: \"File name stems must not contain /\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameStemNoWindowsSeparatorCheck\", {\n        title: \"File Name Stem No Windows Separator\",\n        description: \"A file-name stem that does not contain the Windows path separator \\\\.\",\n        message: \"File name stems must not contain \\\\\",\n      }) -> {\n        title: \"File Name Stem No Windows Separator\",\n        description: \"A file-name stem that does not contain the Windows path separator \\\\.\",\n        message: \"File name stems must not contain \\\\\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameKnownExtensionCheck\", {\n        arbitraryConstraint: {\n          patterns: [{ source: `^[a-zA-Z0-9_-]{1,16}\\\\.(?:${A.join(FileExtension.literals, \"|\")})$`, flags: \"\" }],\n        },\n        title: \"File Name Known Extension\",\n        description: \"A file name whose final extension segment is a known file extension.\",\n        message: \"File names must end with a known file extension\",\n      }) -> {\n        arbitraryConstraint: {\n          patterns: [{ source: `^[a-zA-Z0-9_-]{1,16}\\\\.(?:${A.join(FileExtension.literals, \"|\")})$`, flags: \"\" }],\n        },\n        title: \"File Name Known Extension\",\n        description: \"A file name whose final extension segment is a known file extension.\",\n        message: \"File names must end with a known file extension\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FileNameChecks\", {\n    title: \"File Name\",\n    description: \"Checks for a portable file name with a non-empty stem and known final extension.\",\n  }) -> {\n    title: \"File Name\",\n    description: \"Checks for a portable file name with a non-empty stem and known final extension.\",\n  }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"FileName\", {\n ->   $I.annotate(\"FileName\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const FileNameSchema = S.String.check(FileNameChecks).pipe(\n -> const FileNameSchema = S.String.pipe(\n  S.refine((value: string): value is `${string}.${string}` => Str.includes(\".\")(value))\n).check(FileNameChecks).pipe(\n",
+          "reason": "FileName was its String schema cast through unknown to a codec of file-name template strings, which the assertions law refuses. A guard that the name holds a dot types the schema, and toType gives its encoded side the same type, so no cast is needed. Every name the checks accept holds a dot, so the names accepted are unchanged. Unnecessary once beep-effect types FileName without the cast."
+        },
+        {
+          "change": "export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = FileNameSchema as unknown as S.Codec<\n  `${string}.${string}`,\n  `${string}.${string}`\n>;\n -> export const FileName: S.Codec<`${string}.${string}`, `${string}.${string}`> = S.toType(FileNameSchema);\n",
+          "reason": "FileName was its String schema cast through unknown to a codec of file-name template strings, which the assertions law refuses. A guard that the name holds a dot types the schema, and toType gives its encoded side the same type, so no cast is needed. Every name the checks accept holds a dot, so the names accepted are unchanged. Unnecessary once beep-effect types FileName without the cast."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.guards.ts",
+      "sourceSha256": "8a15860727f518119de2973e24cb2ad9b49dc7938c85da15ba601f050dd1015b",
+      "sha256": "e5a11bf27d1f21bd35d5b09d651ce80328f61ee8f4e615a87d2c7f1f7cc75e61",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "$I.annote(\"HasNullByteCheck\", {\n      title: \"Has Null Byte\",\n      description: \"A string that contains an embedded NUL byte.\",\n      message: \"Path text must contain an embedded NUL byte\",\n    }) -> {\n      title: \"Has Null Byte\",\n      description: \"A string that contains an embedded NUL byte.\",\n      message: \"Path text must contain an embedded NUL byte\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"HasNullByte\", {\n ->   $I.annotate(\"HasNullByte\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"SupportedWindowsNamespaceCheck\", {\n      title: \"Supported Windows Namespace\",\n      description: \"A path string that does not start with \\\\\\\\?\\\\ or \\\\\\\\.\\\\.\",\n      message: \"Windows namespace paths starting with \\\\\\\\?\\\\ or \\\\\\\\.\\\\ are not supported\",\n    }) -> {\n      title: \"Supported Windows Namespace\",\n      description: \"A path string that does not start with \\\\\\\\?\\\\ or \\\\\\\\.\\\\.\",\n      message: \"Windows namespace paths starting with \\\\\\\\?\\\\ or \\\\\\\\.\\\\ are not supported\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SupportedWindowsNamespace\", {\n ->   $I.annotate(\"SupportedWindowsNamespace\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"UsesPosixSeparatorCheck\", {\n      title: \"Uses Posix Separator\",\n      description: \"A string that contains the POSIX path separator /.\",\n      message: \"Path text must contain the POSIX separator /\",\n    }) -> {\n      title: \"Uses Posix Separator\",\n      description: \"A string that contains the POSIX path separator /.\",\n      message: \"Path text must contain the POSIX separator /\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"UsesPosixSeparator\", {\n ->   $I.annotate(\"UsesPosixSeparator\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"UsesWindowsSeparatorCheck\", {\n      title: \"Uses Windows Separator\",\n      description: \"A string that contains the Windows path separator \\\\.\",\n      message: \"Path text must contain the Windows separator \\\\\",\n    }) -> {\n      title: \"Uses Windows Separator\",\n      description: \"A string that contains the Windows path separator \\\\.\",\n      message: \"Path text must contain the Windows separator \\\\\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"UsesWindowsSeparator\", {\n ->   $I.annotate(\"UsesWindowsSeparator\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"EndsWithSeparatorCheck\", {\n      title: \"Ends With Separator\",\n      description: \"A string that ends with either / or \\\\.\",\n      message: \"Path text must end with a path separator\",\n    }) -> {\n      title: \"Ends With Separator\",\n      description: \"A string that ends with either / or \\\\.\",\n      message: \"Path text must end with a path separator\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"EndsWithSeparator\", {\n ->   $I.annotate(\"EndsWithSeparator\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.guards.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.roots.ts",
+      "sourceSha256": "e7b0e090c1f72e34b895a7a72e07f252fc1246b951632f684fce640afd5881b2",
+      "sha256": "02758a380c7a972d1e4acdd6093a80deff34b578cc1eefbd2f67e6dc7190a08c",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "$I.annote(\"WindowsDriveRootCheck\", {\n      title: \"Windows Drive Root\",\n      description: \"A Windows drive root in the form `<letter>:` with an optional trailing separator.\",\n      message: \"Windows drive roots must look like C: or C:\\\\\",\n    }) -> {\n      title: \"Windows Drive Root\",\n      description: \"A Windows drive root in the form `<letter>:` with an optional trailing separator.\",\n      message: \"Windows drive roots must look like C: or C:\\\\\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsDriveRoot\", {\n ->   $I.annotate(\"WindowsDriveRoot\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncRootCheck\", {\n      title: \"Windows UNC Root\",\n      description: \"A UNC root in the form \\\\\\\\server\\\\share without a trailing separator.\",\n      message: \"Windows UNC roots must look like \\\\\\\\server\\\\share\",\n    }) -> {\n      title: \"Windows UNC Root\",\n      description: \"A UNC root in the form \\\\\\\\server\\\\share without a trailing separator.\",\n      message: \"Windows UNC roots must look like \\\\\\\\server\\\\share\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsUncRoot\", {\n ->   $I.annotate(\"WindowsUncRoot\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNotPosixRootCheck\", {\n          title: \"Has Leaf Segment Not Posix Root\",\n          description: \"A path that is not exactly the POSIX root /.\",\n          message: \"File paths must not be the POSIX root /\",\n        }) -> {\n          title: \"Has Leaf Segment Not Posix Root\",\n          description: \"A path that is not exactly the POSIX root /.\",\n          message: \"File paths must not be the POSIX root /\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNoTrailingSeparatorCheck\", {\n          title: \"Has Leaf Segment No Trailing Separator\",\n          description: \"A path that does not end with a trailing path separator.\",\n          message: \"File paths must not end with a path separator\",\n        }) -> {\n          title: \"Has Leaf Segment No Trailing Separator\",\n          description: \"A path that does not end with a trailing path separator.\",\n          message: \"File paths must not end with a path separator\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNotWindowsDriveRootCheck\", {\n          title: \"Has Leaf Segment Not Windows Drive Root\",\n          description: \"A path that is not only a Windows drive root.\",\n          message: \"File paths must not be only a Windows drive root\",\n        }) -> {\n          title: \"Has Leaf Segment Not Windows Drive Root\",\n          description: \"A path that is not only a Windows drive root.\",\n          message: \"File paths must not be only a Windows drive root\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentNotWindowsUncRootCheck\", {\n          title: \"Has Leaf Segment Not Windows UNC Root\",\n          description: \"A path that is not only a Windows UNC root.\",\n          message: \"File paths must not be only a Windows UNC root\",\n        }) -> {\n          title: \"Has Leaf Segment Not Windows UNC Root\",\n          description: \"A path that is not only a Windows UNC root.\",\n          message: \"File paths must not be only a Windows UNC root\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"HasLeafSegmentChecks\", {\n      title: \"Has Leaf Segment\",\n      description: \"Checks for a path string that includes a concrete leaf segment.\",\n    }) -> {\n      title: \"Has Leaf Segment\",\n      description: \"Checks for a path string that includes a concrete leaf segment.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"HasLeafSegment\", {\n ->   $I.annotate(\"HasLeafSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.schema.ts",
+      "sourceSha256": "8d3bb11f6b854c8c35c63c5eb22ef39dc546177cc8195906f3624d2e122331f2",
+      "sha256": "6e0293ee1f2ffb9d1c3709723327db27c73a8bc304865cac4e34fd602f192237",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "  $I.annoteSchema(\"SupportedPathFamily\", {\n ->   $I.annotate(\"SupportedPathFamily\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathNonEmptyCheck\", {\n        title: \"File Path Non-empty\",\n        description: \"A file path string that is not empty.\",\n        message: \"File path must not be empty\",\n      }) -> {\n        title: \"File Path Non-empty\",\n        description: \"A file path string that is not empty.\",\n        message: \"File path must not be empty\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathNoNullByteCheck\", {\n        title: \"File Path No Null Byte\",\n        description: \"A file path string without embedded NUL bytes.\",\n        message: \"File path must not contain embedded NUL bytes\",\n      }) -> {\n        title: \"File Path No Null Byte\",\n        description: \"A file path string without embedded NUL bytes.\",\n        message: \"File path must not contain embedded NUL bytes\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathHasLeafSegmentCheck\", {\n        title: \"File Path Has Leaf Segment\",\n        description: \"A file path string that includes a leaf segment and is not just a root.\",\n        message: \"File path must include a leaf segment\",\n      }) -> {\n        title: \"File Path Has Leaf Segment\",\n        description: \"A file path string that includes a leaf segment and is not just a root.\",\n        message: \"File path must include a leaf segment\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathSupportedFamilyCheck\", {\n        title: \"File Path Supported Family\",\n        description: \"A file path string that matches a supported POSIX or Windows path family.\",\n        message: \"File path must use supported POSIX or Windows file path syntax\",\n      }) -> {\n        title: \"File Path Supported Family\",\n        description: \"A file path string that matches a supported POSIX or Windows path family.\",\n        message: \"File path must use supported POSIX or Windows file path syntax\",\n      }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"FilePathChecks\", {\n    title: \"File Path\",\n    description: \"Checks for a file path string accepted by at least one supported filesystem path family.\",\n  }) -> {\n    title: \"File Path\",\n    description: \"Checks for a file path string accepted by at least one supported filesystem path family.\",\n  }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"FilePath\", {\n ->   $I.annotate(\"FilePath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str, thunkTrue } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";\nimport { thunkTrue } from \"@beep/utils/thunk\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.schema.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.segments.ts",
+      "sourceSha256": "96f9d84b7eab99b37963818cdce6b65a69319e5addf03c4a96df346901d39b6f",
+      "sha256": "43cf48ea24a7dd73a4f985b34e6c47d181b8964d4dc7ebff5d39b5d19fbe8bcc",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "  $I.annoteSchema(\"WindowsDotSegment\", {\n ->   $I.annotate(\"WindowsDotSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsPlainPathSegmentNoSeparatorsCheck\", {\n          title: \"Windows Plain Path Segment Without Separators\",\n          description: \"A Windows path segment that does not contain / or \\\\.\",\n          message: \"Windows path segments must not contain / or \\\\\",\n        }) -> {\n          title: \"Windows Plain Path Segment Without Separators\",\n          description: \"A Windows path segment that does not contain / or \\\\.\",\n          message: \"Windows path segments must not contain / or \\\\\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsPlainPathSegmentCharacterCheck\", {\n          title: \"Windows Plain Path Segment Characters\",\n          description: 'A Windows path segment without reserved characters <>:\"|?*.',\n          message: 'Windows path segments must not contain <>:\"|?*',\n        }) -> {\n          title: \"Windows Plain Path Segment Characters\",\n          description: 'A Windows path segment without reserved characters <>:\"|?*.',\n          message: 'Windows path segments must not contain <>:\"|?*',\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsPlainPathSegmentTrailingCheck\", {\n          title: \"Windows Plain Path Segment Trailing Character\",\n          description: \"A Windows path segment that does not end with a trailing dot or space.\",\n          message: \"Windows path segments must not end with a dot or space\",\n        }) -> {\n          title: \"Windows Plain Path Segment Trailing Character\",\n          description: \"A Windows path segment that does not end with a trailing dot or space.\",\n          message: \"Windows path segments must not end with a dot or space\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"ValidWindowsPlainPathSegmentChecks\", {\n      title: \"Valid Windows Plain Path Segment\",\n      description: \"Checks for a Windows path segment that is neither empty nor structurally invalid.\",\n    }) -> {\n      title: \"Valid Windows Plain Path Segment\",\n      description: \"Checks for a Windows path segment that is neither empty nor structurally invalid.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsPlainPathSegment\", {\n ->   $I.annotate(\"ValidWindowsPlainPathSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"ValidWindowsRootSegmentCheck\", {\n      title: \"Valid Windows Root Segment\",\n      description: \"A Windows root segment that is not . or ..\",\n      message: \"Windows root segments must not be . or ..\",\n    }) -> {\n      title: \"Valid Windows Root Segment\",\n      description: \"A Windows root segment that is not . or ..\",\n      message: \"Windows root segments must not be . or ..\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsRootSegment\", {\n ->   $I.annotate(\"ValidWindowsRootSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsPathSegment\", {\n ->   $I.annotate(\"ValidWindowsPathSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsSegments\", {\n ->   $I.annotate(\"WindowsSegments\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsUncRest\", {\n ->   $I.annotate(\"ValidWindowsUncRest\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ValidWindowsUncSegments\", {\n ->   $I.annotate(\"ValidWindowsUncSegments\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.shared.ts",
+      "sourceSha256": "859e1d71d48651cdc1f1c1c4884efd657c05aba3df2af2c8f5070ce8aa5ac5e7",
+      "sha256": "f5c641234aceccd56c00d1f8fdeb6ea57a6230daf1a3b8c4b56ce4a4fb07bffa",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I as $SchemaIdentity } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": " * const identifier = $I`ExampleCheck`\n ->  * const identifier = $I.id(\"ExampleCheck\")\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "export const $I = $SchemaId.create(\"FilePath\");\n -> export const $I = $SchemaIdentity;\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { A, Str, thunkFalse, thunkTrue } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as Str from \"@beep/utils/Str\";\nimport { thunkFalse, thunkTrue } from \"@beep/utils/thunk\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.shared.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/FilePath.windows.ts",
+      "sourceSha256": "d8c1393104f487f5e6bc0ecab139658aabf1a786d0295976d6c4ef0cdec48468",
+      "sha256": "ff6eeb0dbf098396bc3e01ec1e9bae681e95f82d7664adec013b9dde3bb8aeac",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "$I.annote(\"WindowsDrivePathSupportedNamespaceCheck\", {\n          title: \"Windows Drive Path Supported Namespace\",\n          description: \"A drive path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows drive paths must not use unsupported namespace prefixes\",\n        }) -> {\n          title: \"Windows Drive Path Supported Namespace\",\n          description: \"A drive path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows drive paths must not use unsupported namespace prefixes\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathPrefixCheck\", {\n          title: \"Windows Drive Path Prefix\",\n          description: \"A drive path that starts with `<letter>:`.\",\n          message: \"Windows drive paths must start with a drive prefix like C:\",\n        }) -> {\n          title: \"Windows Drive Path Prefix\",\n          description: \"A drive path that starts with `<letter>:`.\",\n          message: \"Windows drive paths must start with a drive prefix like C:\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathLeafSegmentCheck\", {\n          title: \"Windows Drive Path Leaf Segment\",\n          description: \"A drive path that includes a leaf segment and is not only a drive root.\",\n          message: \"Windows drive paths must include a leaf segment\",\n        }) -> {\n          title: \"Windows Drive Path Leaf Segment\",\n          description: \"A drive path that includes a leaf segment and is not only a drive root.\",\n          message: \"Windows drive paths must include a leaf segment\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathSegmentsCheck\", {\n          title: \"Windows Drive Path Segments\",\n          description: \"A drive path whose segments after the drive prefix are valid Windows path segments.\",\n          message: \"Windows drive paths must contain valid Windows path segments after the drive prefix\",\n        }) -> {\n          title: \"Windows Drive Path Segments\",\n          description: \"A drive path whose segments after the drive prefix are valid Windows path segments.\",\n          message: \"Windows drive paths must contain valid Windows path segments after the drive prefix\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsDrivePathChecks\", {\n      title: \"Windows Drive Path\",\n      description: \"Checks for a Windows drive path with a leaf segment.\",\n    }) -> {\n      title: \"Windows Drive Path\",\n      description: \"Checks for a Windows drive path with a leaf segment.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsDrivePath\", {\n ->   $I.annotate(\"WindowsDrivePath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathSupportedNamespaceCheck\", {\n          title: \"Windows UNC Path Supported Namespace\",\n          description: \"A UNC path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows UNC paths must not use unsupported namespace prefixes\",\n        }) -> {\n          title: \"Windows UNC Path Supported Namespace\",\n          description: \"A UNC path that does not use an unsupported Windows namespace prefix.\",\n          message: \"Windows UNC paths must not use unsupported namespace prefixes\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathPrefixCheck\", {\n          title: \"Windows UNC Path Prefix\",\n          description: \"A UNC path that starts with two leading backslashes.\",\n          message: \"Windows UNC paths must start with \\\\\\\\\",\n        }) -> {\n          title: \"Windows UNC Path Prefix\",\n          description: \"A UNC path that starts with two leading backslashes.\",\n          message: \"Windows UNC paths must start with \\\\\\\\\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathNoPosixSeparatorCheck\", {\n          title: \"Windows UNC Path No Posix Separator\",\n          description: \"A UNC path that does not contain the POSIX separator /.\",\n          message: \"Windows UNC paths must not contain /\",\n        }) -> {\n          title: \"Windows UNC Path No Posix Separator\",\n          description: \"A UNC path that does not contain the POSIX separator /.\",\n          message: \"Windows UNC paths must not contain /\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathLeafSegmentCheck\", {\n          title: \"Windows UNC Path Leaf Segment\",\n          description: \"A UNC path that includes a leaf segment and is not only a UNC root.\",\n          message: \"Windows UNC paths must include a leaf segment\",\n        }) -> {\n          title: \"Windows UNC Path Leaf Segment\",\n          description: \"A UNC path that includes a leaf segment and is not only a UNC root.\",\n          message: \"Windows UNC paths must include a leaf segment\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathSegmentsCheck\", {\n          title: \"Windows UNC Path Segments\",\n          description: \"A UNC path whose segments form `[server, share, ...rest]` with valid Windows path segments.\",\n          message: \"Windows UNC paths must include valid server, share, and leaf segments\",\n        }) -> {\n          title: \"Windows UNC Path Segments\",\n          description: \"A UNC path whose segments form `[server, share, ...rest]` with valid Windows path segments.\",\n          message: \"Windows UNC paths must include valid server, share, and leaf segments\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsUncPathChecks\", {\n      title: \"Windows UNC Path\",\n      description: \"Checks for a Windows UNC file path.\",\n    }) -> {\n      title: \"Windows UNC Path\",\n      description: \"Checks for a Windows UNC file path.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsUncPath\", {\n ->   $I.annotate(\"WindowsUncPath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathSupportedNamespaceCheck\", {\n          title: \"Windows Relative Path Supported Namespace\",\n          description: \"A Windows relative path that does not use an unsupported namespace prefix.\",\n          message: \"Windows relative paths must not use unsupported namespace prefixes\",\n        }) -> {\n          title: \"Windows Relative Path Supported Namespace\",\n          description: \"A Windows relative path that does not use an unsupported namespace prefix.\",\n          message: \"Windows relative paths must not use unsupported namespace prefixes\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathWindowsSeparatorCheck\", {\n          title: \"Windows Relative Path Uses Windows Separator\",\n          description: \"A Windows relative path that contains at least one backslash separator.\",\n          message: \"Windows relative paths must contain a Windows separator\",\n        }) -> {\n          title: \"Windows Relative Path Uses Windows Separator\",\n          description: \"A Windows relative path that contains at least one backslash separator.\",\n          message: \"Windows relative paths must contain a Windows separator\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathNoPosixSeparatorCheck\", {\n          title: \"Windows Relative Path No Posix Separator\",\n          description: \"A Windows relative path that does not contain the POSIX separator /.\",\n          message: \"Windows relative paths must not contain /\",\n        }) -> {\n          title: \"Windows Relative Path No Posix Separator\",\n          description: \"A Windows relative path that does not contain the POSIX separator /.\",\n          message: \"Windows relative paths must not contain /\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathNotUncCheck\", {\n          title: \"Windows Relative Path Not UNC\",\n          description: \"A Windows relative path that does not start with a UNC prefix.\",\n          message: \"Windows relative paths must not start with \\\\\\\\\",\n        }) -> {\n          title: \"Windows Relative Path Not UNC\",\n          description: \"A Windows relative path that does not start with a UNC prefix.\",\n          message: \"Windows relative paths must not start with \\\\\\\\\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathNotDrivePrefixedCheck\", {\n          title: \"Windows Relative Path Not Drive Prefixed\",\n          description: \"A Windows relative path that does not begin with a drive prefix.\",\n          message: \"Windows relative paths must not start with a drive prefix like C:\",\n        }) -> {\n          title: \"Windows Relative Path Not Drive Prefixed\",\n          description: \"A Windows relative path that does not begin with a drive prefix.\",\n          message: \"Windows relative paths must not start with a drive prefix like C:\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathLeafSegmentCheck\", {\n          title: \"Windows Relative Path Leaf Segment\",\n          description: \"A Windows relative path that includes a leaf segment and does not end with a separator.\",\n          message: \"Windows relative paths must include a leaf segment\",\n        }) -> {\n          title: \"Windows Relative Path Leaf Segment\",\n          description: \"A Windows relative path that includes a leaf segment and does not end with a separator.\",\n          message: \"Windows relative paths must include a leaf segment\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathSegmentsCheck\", {\n          title: \"Windows Relative Path Segments\",\n          description: \"A Windows relative path whose segments are valid Windows path segments.\",\n          message: \"Windows relative paths must contain valid Windows path segments\",\n        }) -> {\n          title: \"Windows Relative Path Segments\",\n          description: \"A Windows relative path whose segments are valid Windows path segments.\",\n          message: \"Windows relative paths must contain valid Windows path segments\",\n        }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "$I.annote(\"WindowsRelativePathChecks\", {\n      title: \"Windows Relative Path\",\n      description: \"Checks for a Windows relative path that uses backslashes and contains a leaf segment.\",\n    }) -> {\n      title: \"Windows Relative Path\",\n      description: \"Checks for a Windows relative path that uses backslashes and contains a leaf segment.\",\n    }",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WindowsRelativePath\", {\n ->   $I.annotate(\"WindowsRelativePath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's FilePath.windows.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/FilePath/index.ts",
+      "sourceSha256": "35c0d457e5b81864021124ac21146bca215e0805db90ca81a32548ef7c0991ff",
+      "sha256": "35c0d457e5b81864021124ac21146bca215e0805db90ca81a32548ef7c0991ff",
+      "rewrites": []
+    },
+    {
+      "path": "src/Fn/Fn.schema.ts",
+      "sourceSha256": "903a31f02996b8a35114f495d55771671b5f865b5c2449a61e07d52d97e2b0e2",
+      "sha256": "fc556223d739363c71af0c88fc5fdbe9a42d202ec2537b7322fdb40965a15c2a",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import * as SchemaParser from \"effect/SchemaParser\";\n -> import * as SchemaParser from \"effect/SchemaParser\";\nimport { unsafeAssert } from \"@beep/unsafe-assert\";\n",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "(schema.pipe(S.overrideToEquivalence(alwaysEquivalent)) as Schema) -> unsafeAssert<Schema>(\n        schema.pipe(S.overrideToEquivalence(alwaysEquivalent)),\n        \"S.overrideToEquivalence gives back a schema of a wider type; it is the same schema, whose values of Never are all equal.\"\n      )",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "implementEffect: implementEffect as FnSchemaNoArg<Input, Output, Error>[\"implementEffect\"], -> implementEffect: unsafeAssert<FnSchemaNoArg<Input, Output, Error>[\"implementEffect\"]>(\n      implementEffect,\n      \"implementEffect is one of two no-argument handler signatures, picked by whether the error schema is Never; FnSchemaNoArg names the two as one member.\"\n    ),",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "implementEffect: implementEffect as FnSchemaUnary<Input, Output, Error>[\"implementEffect\"], -> implementEffect: unsafeAssert<FnSchemaUnary<Input, Output, Error>[\"implementEffect\"]>(\n      implementEffect,\n      \"implementEffect is one of two unary handler signatures, picked by whether the error schema is Never; FnSchemaUnary names the two as one member.\"\n    ),",
+          "reason": "Fn.schema.ts writes three casts, which the assertions law refuses; each is spelled as an unsafeAssert call with its reason (Benjamin, 2026-12-15: explorations/ideal-architecture/decisions/2026-12-15-fn-keeps-three-unsafe-asserts). Unnecessary once beep-effect's Fn.schema.ts types these without a cast."
+        },
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Fn\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Fn\", {\n ->     $I.annotate(\"Fn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Fn\", {\n ->     $I.annotate(\"Fn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AnyFn\", {\n ->   $I.annotate(\"AnyFn\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Fn/index.ts",
+      "sourceSha256": "d549cf0f5c188f609dad0bc927613d2cb52b68a1bbe02b69103af30f711f0148",
+      "sha256": "d549cf0f5c188f609dad0bc927613d2cb52b68a1bbe02b69103af30f711f0148",
+      "rewrites": []
+    },
+    {
+      "path": "src/IeeeNumber.ts",
+      "sourceSha256": "af80c1d4975d5c5d83ed4d4b04183703b3abe519ec3c43374ebf28531348be6f",
+      "sha256": "9adb2bdf56da2bfda35d8cdeda3224dd94fe3ec46d0c4452b5e3dd5ae88f8006",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"IeeeNumber\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"NonFiniteSpelling\", {\n ->   $I.annotate(\"NonFiniteSpelling\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"IeeeNumber\", {\n ->   $I.annotate(\"IeeeNumber\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/LiteralKit/LiteralKit.errors.ts",
@@ -96,8 +1080,8 @@
     },
     {
       "path": "src/LiteralKit/LiteralKit.schema.ts",
-      "sourceSha256": "506d1b769dc877679a8de8114e46d42529e29733e344b4f35d8c264f7ec80ab8",
-      "sha256": "7525b46f9ad6059cc8b81d395c415bf79bc093b259232229cfced915fa008005",
+      "sourceSha256": "ca4d52686839b86d8f2c83eb3125b41c1d08084d25ebb8fc88200db6b65f95d6",
+      "sha256": "07d45143f507b36405513756b9889f561d9091a5c7640ca8858a36412052af2d",
       "rewrites": [],
       "patches": [
         {
@@ -107,6 +1091,26 @@
         {
           "change": "import { A } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";",
           "reason": "The @beep/utils root re-exports modules that name Node types (FileSystem, Path, NodeUrl), and Node's URL type clashes with the Workers one, so a Worker that imports LiteralKit failed to type-check. The subpath holds the same module. Unnecessary once beep-effect's LiteralKit imports @beep/utils/Array itself."
+        },
+        {
+          "change": "import * as P from \"effect/Predicate\";\nimport * as S from \"effect/Schema\";\nimport { deriveKeys, literalKey, literalKitBuilders, makeMatch, makeMatchOrElse } from \"./internal/builders.ts\";\nimport { LiteralKitEmptySubsetError, LiteralKitTaggedUnionLiteralError } from \"./LiteralKit.errors.ts\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n -> import * as P from \"effect/Predicate\";\nimport * as S from \"effect/Schema\";\nimport { deriveKeys, literalKey, literalKitBuilders, makeMatch, makeMatchOrElse, withKeyedGuards } from \"./internal/builders.ts\";\nimport { LiteralKitEmptySubsetError, LiteralKitTaggedUnionLiteralError } from \"./LiteralKit.errors.ts\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  readonly anyOf: AnyOfFn<L[number]>;\n  readonly Enum: EnumType<L>;\n  readonly is: IsGuards<L>;\n  readonly match: MatchFn<L>;\n  readonly matchOrElse: MatchOrElseFn<L>;\n ->   readonly anyOf: AnyOfFn<L[number]>;\n  readonly Enum: EnumType<L>;\n  readonly is: (<I>(input: I) => input is I & L[number]) & IsGuards<L>;\n  readonly match: MatchFn<L>;\n  readonly matchOrElse: MatchOrElseFn<L>;\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": " * The kit is `Schema.Literals(literals)` with keyed helpers attached:\n *\n * - `Kit.Enum.key` is the member itself; `Kit.is.key` is its type guard.\n * - `Kit.anyOf([a, b])` snapshots the selection. A readonly tuple of individual\n *   literals narrows a kit value in either branch. Dynamic selections return\n ->  * The kit is `Schema.Literals(literals)` with keyed helpers attached:\n *\n * - `Kit.Enum.key` is the member itself and `Kit.is.key` is its type guard.\n *   Call `Kit.is(input)` to check against the whole schema.\n * - `Kit.anyOf([a, b])` snapshots the selection. A readonly tuple of individual\n *   literals narrows a kit value in either branch. Dynamic selections return\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  };\n\n  const helpers: LiteralKitHelpers<L> = {\n    Enum: literalKitBuilders.enum(literals, keys) as EnumType<L>,\n    is: literalKitBuilders.guards(literals, keys) as IsGuards<L>,\n    anyOf: <const Members extends ReadonlyArray<L[number]>>(members: Members) => {\n      const selected = A.copy(members);\n ->   };\n\n  const guards = literalKitBuilders.guards(literals, keys) as IsGuards<L>;\n  const helpers: Omit<LiteralKitHelpers<L>, \"is\"> = {\n    Enum: literalKitBuilders.enum(literals, keys) as EnumType<L>,\n    anyOf: <const Members extends ReadonlyArray<L[number]>>(members: Members) => {\n      const selected = A.copy(members);\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  };\n\n  return literalKitBuilders.attachStatics(base, () => helpers) as LiteralKit<L>;\n}\n ->   };\n\n  return literalKitBuilders.attachStatics(base, (schema) => ({\n    ...helpers,\n    is: withKeyedGuards({ schema, guards }),\n  })) as LiteralKit<L>;\n}\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
         }
       ]
     },
@@ -119,7 +1123,7 @@
     {
       "path": "src/LiteralKit/internal/builders.ts",
       "sourceSha256": "83a370c850af449503e08e023d2f6a6619b9667338b49e9d2e967a8e0542fec8",
-      "sha256": "1b240d44a019902d1b09f448e19a0f855c543638c03c29e7a158e30fd9ed81cd",
+      "sha256": "6b2d496f843cf1d02ceb908ab40f8ffd89130db78aac4b72f8a0cfa8ab8d5ed3",
       "rewrites": [],
       "patches": [
         {
@@ -129,13 +1133,21 @@
         {
           "change": "import { A, R } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as R from \"@beep/utils/Record\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check. Unnecessary once beep-effect's builders.ts imports @beep/utils/Array and @beep/utils/Record itself."
+        },
+        {
+          "change": "import * as HashMap from \"effect/HashMap\";\nimport * as O from \"effect/Option\";\nimport { LiteralKitKeyCollisionError, LiteralKitUnhandledCaseError } from \"../LiteralKit.errors.ts\";\nimport type * as S from \"effect/Schema\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n\n -> import * as HashMap from \"effect/HashMap\";\nimport * as O from \"effect/Option\";\nimport * as S from \"effect/Schema\";\nimport { LiteralKitKeyCollisionError, LiteralKitUnhandledCaseError } from \"../LiteralKit.errors.ts\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\n\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "  };\n\n/**\n * Multi-argument builders, grouped as methods so each has one call shape.\n ->   };\n\n/**\n * Attach the per-literal guards to a fresh function which tests the schema.\n *\n * Function names such as `name` and `length` are legal literals. Removing\n * the arrow's own properties leaves only the keyed guards visible to\n * enumeration and spreading.\n *\n * @internal\n * @category constructors\n * @since 0.0.0\n */\nexport const withKeyedGuards = <Schema extends S.Constraint, Guards extends object>({\n  schema,\n  guards,\n}: {\n  readonly schema: Schema;\n  readonly guards: Guards;\n}): (<I>(input: I) => input is I & Schema[\"Type\"]) & Guards => {\n  const accepts = S.is(schema);\n  const guard = <I>(input: I): input is I & Schema[\"Type\"] => accepts(input);\n  Reflect.deleteProperty(guard, \"length\");\n  Reflect.deleteProperty(guard, \"name\");\n  // The kit's own keys may be named like inherited function accessors.\n  Object.setPrototypeOf(guard, null);\n  const keyed = Object.assign(guard, guards);\n  Object.setPrototypeOf(keyed, Function.prototype);\n  return keyed;\n};\n\n/**\n * Multi-argument builders, grouped as methods so each has one call shape.\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
         }
       ]
     },
     {
       "path": "src/LocalDate/LocalDate.calendarDay.ts",
       "sourceSha256": "0a3480ff5056346da4b5c70d40cc439c52c94a6c10cc4ba206476108061fccc6",
-      "sha256": "01733453c11137ebc2b7853f68d4c57c672b5258cbf8c5d3b53ac08ec0e074a6",
+      "sha256": "a1d7ea6c0a8f0baa2758b1700ead766729fc5e752fa1c8b8e8286bc3021b125e",
       "rewrites": [],
       "patches": [
         {
@@ -157,13 +1169,29 @@
         {
           "change": "  $I.annoteSchema(\"CalendarDay\", {\n ->   $I.annotate(\"CalendarDay\", {\n",
           "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": " * A day on the calendar, written year-month-day, as one pattern and as a plain\n * string schema drawn from it. ->  * A day on the calendar, written year-month-day, as one pattern and as a\n * branded string schema drawn from it.",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+        },
+        {
+          "change": " * The value stays a plain string, the form a database column or a wire\n * payload holds. Its arbitrary is drawn from {@link calendarDayPattern}, so\n * every drawn value is a real day. ->  * The decoded value is a string branded `CalendarDay`, so a plain string is\n * refused where a day is asked: decode it, or build it from its parts with\n * {@link calendarDayFromParts}. The encoded value stays a plain string, the\n * form a database column or a wire payload holds. Its arbitrary is drawn from\n * {@link calendarDayPattern}, so every drawn value is a real day.",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+        },
+        {
+          "change": " * isCalendarDay(\"2024-2-3\") // => false\n * ```\n ->  * isCalendarDay(\"2024-2-3\") // => false\n * ```\n *\n * **Example** (Decode a written day to the branded day)\n *\n * ```ts import.meta.vitest name=\"Decode a written day to the branded day\"\n * import * as O from \"effect/Option\"\n * import * as S from \"effect/Schema\"\n * import { CalendarDay } from \"@beep/schema/LocalDate\"\n *\n * const day: O.Option<CalendarDay> = S.decodeOption(CalendarDay)(\"2024-02-29\")\n *\n * day // => O.some(\"2024-02-29\")\n * O.isNone(S.decodeOption(CalendarDay)(\"2024-02-30\")) // => true\n * ```\n",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
+        },
+        {
+          "change": "  )\n).pipe(\n ->   )\n).pipe(\n  S.brand(\"CalendarDay\"),\n",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself."
         }
       ]
     },
     {
       "path": "src/LocalDate/LocalDate.schema.ts",
       "sourceSha256": "85bfb9ff8187aa405170a9f0e8637c9c1c4bcae7b79e63a65877838935a3b446",
-      "sha256": "d7f31db17f1c78af33550cc18fda5a0e8538a5a0be0434ec6a6e959d65bd0de9",
+      "sha256": "339f4a2bc7f72600873501eadf59deabcca27ee1575f49cbf4a5a422cee95dbc",
       "rewrites": [],
       "patches": [
         {
@@ -201,6 +1229,10 @@
         {
           "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into the type-check of the screens and the Worker, which reach LocalDate through catalog-contract's IsoDate. Unnecessary once beep-effect's LocalDate.schema.ts imports @beep/utils/Str itself."
+        },
+        {
+          "change": "    encode: SchemaGetter.transform(encodeLocalDateFromString), ->     encode: SchemaGetter.transformEffect((localDate) => CalendarDay.makeEffect(encodeLocalDateFromString(localDate))),",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself. LocalDateFromString's encoded side is CalendarDay, so the written day is made through it; a LocalDate is always on the calendar, so the string written is the same."
         }
       ]
     },
@@ -209,6 +1241,148 @@
       "sourceSha256": "5b778f6d873d9b96232d6eb8269b92f6a8abaf92c3ace4ab8f9e60f8fbdf2983",
       "sha256": "5b778f6d873d9b96232d6eb8269b92f6a8abaf92c3ace4ab8f9e60f8fbdf2983",
       "rewrites": []
+    },
+    {
+      "path": "src/MimeType.ts",
+      "sourceSha256": "3a0755458c6fe558fe29b5564471b4c5813b26905b5ba71fcaf4fa2e9155ea1f",
+      "sha256": "9e13bf3a41a9da84ee817d91f3d7888cbee4a166864bfead2d7fba8125703723",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"MimeType\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"MimeType\", {\n ->     $I.annotate(\"MimeType\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "} from \"@beep/data/MimeTypes\"; -> } from \"./internal/mimeTypes.ts\";",
+          "reason": "beep-effect's MIME tables live in @beep/data, which is not vendored: here they are read from the npm mime-db package the root catalog pins, by @beep/schema's own src/internal/mimeTypes.ts, grouped as upstream groups them and merged with a local supplement (src/internal/mimeTypes.supplement.ts) of what upstream accepted that mime-db lacks, so nothing upstream accepted is refused (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db). Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "import { A, Struct } from \"@beep/utils\"; -> import * as A from \"@beep/utils/Array\";\nimport * as Struct from \"@beep/utils/Struct\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's MimeType.ts imports the subpath itself."
+        }
+      ]
+    },
+    {
+      "path": "src/PatternOntology/PatternOntology.schema.ts",
+      "sourceSha256": "4e61f30a60742c77118a6588166c07a9f2b28dd3ed8a13bdb166eb35b31b9168",
+      "sha256": "2fca79fa7c08d79b91dd45b77045294221abe33585645eee95ecc81b46d73ca2",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"PatternOntology\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PoPattern\", {\n ->   $I.annotate(\"PoPattern\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PoContainment\", {\n ->   $I.annotate(\"PoContainment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"PoPatternAxes\", {\n ->     $I.annotate(\"PoPatternAxes\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"PoTaggedConstructor\", {\n ->     $I.annotate(\"PoTaggedConstructor\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PoConservation\", {\n ->   $I.annotate(\"PoConservation\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/PatternOntology/index.ts",
+      "sourceSha256": "25cc6bd20462e982bd1ed200ca63e840ab8cfb773ee9373276cc1327b196b1f1",
+      "sha256": "25cc6bd20462e982bd1ed200ca63e840ab8cfb773ee9373276cc1327b196b1f1",
+      "rewrites": []
+    },
+    {
+      "path": "src/PosixPath.ts",
+      "sourceSha256": "357c2afb08bb90f5e2e70518be0863f0a20b7c2b539a7fee2b84240d626f2569",
+      "sha256": "9cd1e63ba3c883a92fdc0aa24cee2b4cfaf259cf330bcc775bab6ae67a018ec6",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"PosixPath\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PosixPath\", {\n ->   $I.annotate(\"PosixPath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"NativePathToPosixPath\", {\n ->   $I.annotate(\"NativePathToPosixPath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's PosixPath.ts imports @beep/utils/Str itself."
+        },
+        {
+          "change": "home/user\" -> srv/inventory\"",
+          "reason": "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+        },
+        {
+          "change": "home/user\" -> srv/inventory\"",
+          "reason": "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+        },
+        {
+          "change": "Users\\\\docs\") -> Data\\\\docs\")",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
+        },
+        {
+          "change": "Users/docs\" -> Data/docs\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
+        }
+      ]
+    },
+    {
+      "path": "src/SafeRemoteHost.ts",
+      "sourceSha256": "72482b630a5d7992cde06ea41b321db5307622eb1287429ffce5f55fad7ef61e",
+      "sha256": "e73676261313f1fa31e41dcb44dcb90ec7418915d98d8d3f97cb0f6e884ad5ff",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"SafeRemoteHost\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I`BlockedHostError`\n ->   $I.id(\"BlockedHostError\")\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteError<BlockedHostError>(\"BlockedHostError\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  })\n ->     description: \"Raised when an outbound request targets internal network space or an unparseable URL.\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/SchemaUtils/collectAnnotationsAt.ts",
@@ -322,13 +1496,29 @@
     },
     {
       "path": "src/SchemaUtils/withLiteralKitStatics.ts",
-      "sourceSha256": "149dfbaf6fb59664c26e0c27a0867fa0154938ca92c6e28ca7731cfa9d47007a",
-      "sha256": "a8b0b03f719f65720c6d87325ed31177167423fd5184ba9ea617ec4e6eef3f8b",
+      "sourceSha256": "64e1f861122d335341ccc53edb9e4168e1ee00a702f6f4b12b8a5c41e98cfebd",
+      "sha256": "844983ea33fb94ff00f3a35777f87f03fd4c8583e0eea3c4b677281cea24d5d9",
       "rewrites": [],
       "patches": [
         {
           "change": "import type { A } from \"@beep/utils\"; -> import type * as A from \"@beep/utils/Array\";",
           "reason": "As LocalDate.schema.ts, which reaches this file through SchemaUtils/index.ts: a type import of the @beep/utils root still brings its Node types into the screens' type-check. Unnecessary once beep-effect's withLiteralKitStatics.ts imports @beep/utils/Array itself."
+        },
+        {
+          "change": " */\n\nimport { withStatics } from \"./withStatics.ts\";\nimport type * as A from \"@beep/utils/Array\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\nimport type { LiteralKit as LiteralKitSchema } from \"../LiteralKit/index.ts\";\n ->  */\n\nimport { withKeyedGuards } from \"../LiteralKit/internal/builders.ts\";\nimport { withStatics } from \"./withStatics.ts\";\nimport type * as A from \"@beep/utils/Array\";\nimport type * as S from \"effect/Schema\";\nimport type * as SchemaAST from \"effect/SchemaAST\";\nimport type { LiteralKit as LiteralKitSchema } from \"../LiteralKit/index.ts\";\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": " * @since 0.0.0\n */\nexport interface LiteralKitStatics<L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>\n  extends LiteralKitStaticsRecord<L> {}\n\n// `withStatics` takes a record type, and an interface has no implicit index\n// signature, so the implementation builds the alias and the signature names\n// the interface.\ntype LiteralKitStaticsRecord<L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>> = Pick<\n  LiteralKitSchema<L>,\n  \"is\" | \"anyOf\" | \"Enum\" | \"match\" | \"matchOrElse\" | \"toTaggedUnion\"\n>;\n\n/**\n ->  * @since 0.0.0\n */\nexport interface LiteralKitStatics<\n  L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>,\n  Schema extends S.Constraint = LiteralKitSchema<L>,\n> extends LiteralKitStaticsRecord<L, Schema> {}\n\n// `withStatics` takes a record type, and an interface has no implicit index\n// signature, so the implementation builds the alias and the signature names\n// the interface.\ntype LiteralKitStaticsRecord<\n  L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>,\n  Schema extends S.Constraint,\n> = Pick<LiteralKitSchema<L>, \"anyOf\" | \"Enum\" | \"match\" | \"matchOrElse\" | \"toTaggedUnion\"> & {\n  readonly is: (<I>(input: I) => input is I & Schema[\"Type\"]) &\n    Pick<LiteralKitSchema<L>[\"is\"], keyof LiteralKitSchema<L>[\"is\"]>;\n};\n\n/**\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "export const withLiteralKitStatics = <const L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>(\n  literalKit: LiteralKitSchema<L>\n): (<S extends object>(schema: S) => S & LiteralKitStatics<L>) =>\n  withStatics(\n    (): LiteralKitStaticsRecord<L> => ({\n      is: literalKit.is,\n      anyOf: literalKit.anyOf,\n      Enum: literalKit.Enum,\n -> export const withLiteralKitStatics = <const L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>>(\n  literalKit: LiteralKitSchema<L>\n): (<Schema extends S.Constraint>(schema: Schema) => Schema & LiteralKitStatics<L, Schema>) =>\n  <Schema extends S.Constraint>(schema: Schema) =>\n    withStatics(schema, (target): LiteralKitStaticsRecord<L, Schema> => ({\n      is: withKeyedGuards<Schema, Pick<LiteralKitSchema<L>[\"is\"], keyof LiteralKitSchema<L>[\"is\"]>>({\n        schema: target,\n        guards: literalKit.is,\n      }),\n      anyOf: literalKit.anyOf,\n      Enum: literalKit.Enum,\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "      matchOrElse: literalKit.matchOrElse,\n      toTaggedUnion: literalKit.toTaggedUnion,\n    })\n  );\n ->       matchOrElse: literalKit.matchOrElse,\n      toTaggedUnion: literalKit.toTaggedUnion,\n    }));\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
         }
       ]
     },
@@ -349,6 +1539,166 @@
         {
           "change": " *   $I.annoteSchema(\"MySchema\", {\n ->  *   $I.annotate(\"MySchema\", {\n",
           "reason": "Show a package-local composer in the companion-statics example."
+        }
+      ]
+    },
+    {
+      "path": "src/Sha256.ts",
+      "sourceSha256": "c90a20a3b2a4a1b69aff99b9c05bb0d18db3a7a98898268274c1b41eaf42da11",
+      "sha256": "316181cbaff916a44f6d49dd4552745cd3d8fafeb89b690953ad491e6bd1ef4a",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Sha256\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256Hex\", {\n ->   $I.annotate(\"Sha256Hex\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256PrefixedDigest\", {\n ->   $I.annotate(\"Sha256PrefixedDigest\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256PrefixedDigestFromHex\", {\n ->   $I.annotate(\"Sha256PrefixedDigestFromHex\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256HexFromBytes\", {\n ->   $I.annotate(\"Sha256HexFromBytes\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256HexFromHexBytes\", {\n ->   $I.annotate(\"Sha256HexFromHexBytes\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Signal.ts",
+      "sourceSha256": "0130aeb226777ebd2216b596088a2cc298e763430ef2f702aab42155993770bc",
+      "sha256": "4a450ffce11620500b0dc34bf60b64480b7ac559e866c8e562618960a5b3583f",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Signal\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n ->   $I.annotate(\"AbsenceReason\", { description: \"The stated reason an observation has no value.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n ->     $I.annotate(\"Signal\", { description: \"An observed value or an explicit reason it is absent.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n ->   $I.annotate(\"OrdinalLevel\", { description: \"The ordered labels reported by an ordinal judgment.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n ->     $I.annotate(\"Similarity\", { description: \"A model's similarity reading under a named metric.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ClassifierProbability\", {\n ->     $I.annotate(\"ClassifierProbability\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n ->     $I.annotate(\"OrdinalJudgment\", { description: \"A reported ordinal level without a numeric coercion.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n ->   $I.annotate(\"MeasurementKind\", { description: \"The distinct contracts for a typed measurement.\" })\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n ->   $I.annotate(\"Measurement\", { description: \"A typed measurement whose cases never imply a blended score.\" }),\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/URL.ts",
+      "sourceSha256": "a2b1eae5df76ecfa91ee50058969e9ea6aaa7eaf3b04185436f6c1458578e57c",
+      "sha256": "e9203819dee1d577311f6035cf61456b9f71f48821569349881290722e5592a3",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"URL\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"URLStr\", {\n ->   $I.annotate(\"URLStr\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"HttpsUrl\", {\n ->   $I.annotate(\"HttpsUrl\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { O } from \"@beep/utils\"; -> import * as O from \"@beep/utils/Option\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's URL.ts imports @beep/utils/Option itself."
+        }
+      ]
+    },
+    {
+      "path": "src/UnitInterval.ts",
+      "sourceSha256": "e14862e84372de17924f353fd98a7e129cdce66ca2d7fcaeb6bf30df5f8a8756",
+      "sha256": "e6b2a24955b960184721b06a0a30ab083b5689eb59def1b153917d8044633f8f",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"UnitInterval\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"UnitInterval\", {\n ->   $I.annotate(\"UnitInterval\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/WellFormedText.ts",
+      "sourceSha256": "23400f7960a705f7ba6cb8e44f88b95468f20ce667adc4a8db8a10c8e1e9e38a",
+      "sha256": "2b3801afcfd90bedf6ca495cf55d0f508dcce6d3cad51c65f86761e8b0ef2079",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"WellFormedText\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"WellFormedTextPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    })\n ->     }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WellFormedText\", {\n ->   $I.annotate(\"WellFormedText\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
         }
       ]
     },
@@ -381,6 +1731,18 @@
       ]
     },
     {
+      "path": "test/CredentialPatternBank.test.ts",
+      "sourceSha256": "f695d8f6aaddcaca372597762c5095073dddf4fa5484b2a5717a4b18d5d6c865",
+      "sha256": "4a7cbb810da0711d5bd2e0d00ca61dfb9f5c98ffda7816f38e771bbf6d41571b",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { CredentialPatternBank as Bank } from \"@beep/schema\"; -> import * as Bank from \"@beep/schema/CredentialPatternBank\";",
+          "reason": "The test imports the bank from @beep/schema's root, which is not vendored here; the CredentialPatternBank subpath holds the same module, the namespace the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
+        }
+      ]
+    },
+    {
       "path": "test/Email.test.ts",
       "sourceSha256": "f3dc419e7e8be16149dba3db23cd7c7310c0ec73f32734678d52753bb379479f",
       "sha256": "83a5d2b7b37bb012d9bf5edcb207e785c8b44b4e0d713f97e938e975308c1352",
@@ -389,21 +1751,135 @@
       ]
     },
     {
-      "path": "test/LiteralKit.test.ts",
-      "sourceSha256": "31f0e80dbb3f66b465a70e04abe4d3ecc89c1b6cb571d554769d0446b30f8e5d",
-      "sha256": "e159f6ea6aa15b5a0221cbb9574bb09e55aa141cc667aa57cf0087c6c19d9dbb",
+      "path": "test/FileName.test.ts",
+      "sourceSha256": "c691f4ccc9cc2be3a79404fba7b09028861f1e31ad08c0986433a6ac6cf1f8b3",
+      "sha256": "0d8749ec8d9ea26cb93c3b11622b9f963f8da23e40caaf5ec3b4d50bf1b95e78",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"
       ]
     },
     {
-      "path": "test/LocalDate.calendarDay.test.ts",
-      "sourceSha256": "195a561fd89f22be6d2af4d0c8f54157534996e396757bc7360f81f09ec5d53b",
-      "sha256": "e638b00b63f7ff5480a1ddcf4a0143fb3170d0eb63457d8b3f9b363c123844dd",
+      "path": "test/FilePath.test.ts",
+      "sourceSha256": "d667d9e5787903a71dc60a2fb01aca7d6b70f059200ad49ea3e3db1dc63e40c8",
+      "sha256": "faadb08b9031f8c2ee30b12fea605e87c06ab5f7b26e8f4faf8ed966c90bc1a0",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"
+      ],
+      "patches": [
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/test/file.txt\" -> Data/test/file.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        },
+        {
+          "change": "Users/Test/Mixed-Case.txt\" -> Data/Test/Mixed-Case.txt\"",
+          "reason": "The private-paths law refuses a Windows profile folder in any file, a test's too. A folder of no one's profile shows the same decode. Unnecessary once beep-effect's test names no profile folder."
+        }
+      ]
+    },
+    {
+      "path": "test/Fn.test.ts",
+      "sourceSha256": "768e5177122c67971416898dde76e9162f6220e6487179b007090cf2d787295f",
+      "sha256": "c1aff74d72c40f2c64aaa23f1761c989cc22d9ad13a81adb6cebb6047c2b98da",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "toContain(\"Expected @beep/schema/Fn/Fn\") -> toContain(\"Expected @beep/schema/Fn\")",
+          "reason": "Here every vendored module annotates with @beep/schema's one identity composer, so Fn's schema is named @beep/schema/Fn where beep-effect's per-module composer names it @beep/schema/Fn/Fn. The test reads the name this package gives. Unnecessary once beep-effect names its schemas without the module folder."
+        },
+        {
+          "change": "import * as Exit from \"effect/Exit\";\n -> import * as Exit from \"effect/Exit\";\nimport * as N from \"effect/Number\";\n",
+          "reason": "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+        },
+        {
+          "change": "schema.implementSync((count) => count + 1) -> schema.implementSync(N.increment)",
+          "reason": "The Effect language service refuses a callback that adds 1 where effect/Number's increment says the same (preferEffectNumber), in tests too. Unnecessary once beep-effect's Fn.test.ts calls increment itself."
+        }
+      ]
+    },
+    {
+      "path": "test/LiteralKit.test.ts",
+      "sourceSha256": "b0b27a1c75e4387390bcdaf5d3f21a6db15c9e93f74b75f7828066f81176a18e",
+      "sha256": "bd178e1205441bbf6c00abf692b312b5388f2cb9315edd344906841a524338b1",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest",
+        "@beep/fc-runs -> ./support/fcRuns.ts"
+      ],
+      "patches": [
+        {
+          "change": "import * as A from \"effect/Array\";\nimport * as Effect from \"effect/Effect\";\nimport * as Result from \"effect/Result\";\nimport * as S from \"effect/Schema\";\n -> import * as A from \"effect/Array\";\nimport * as Effect from \"effect/Effect\";\nimport * as R from \"effect/Record\";\nimport * as Result from \"effect/Result\";\nimport * as S from \"effect/Schema\";\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        },
+        {
+          "change": "    expect(derived).not.toBe(Direction);\n    expect(derived.Enum).toBe(Direction.Enum);\n    expect(derived.is).toBe(Direction.is);\n    expect(derived.anyOf).toBe(Direction.anyOf);\n    expect(derived.match).toBe(Direction.match);\n ->     expect(derived).not.toBe(Direction);\n    expect(derived.Enum).toBe(Direction.Enum);\n    expect(R.toEntries(derived.is)).toEqual(R.toEntries(Direction.is));\n    expect(derived.anyOf).toBe(Direction.anyOf);\n    expect(derived.match).toBe(Direction.match);\n",
+          "reason": "Schema-owned operations use a callable whole-schema guard while preserving LiteralKit’s existing per-literal guard keys. Retire this patch when the pinned upstream kit supports both."
+        }
+      ]
+    },
+    {
+      "path": "test/LocalDate.calendarDay.test.ts",
+      "sourceSha256": "ce12665b9991b1ce7331cc45fa1857d5ae3d95ddf92c73c3f8b72c5614efe349",
+      "sha256": "2870c00dca2e6936e507852fc6759d1980955498c48d70e82980413c13b413b2",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest",
+        "@beep/fc-runs -> ./support/fcRuns.ts"
+      ],
+      "patches": [
+        {
+          "change": "    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), \"0004-02-29\");\n    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), \"2024-03-04\"); ->     assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), CalendarDay.make(\"0004-02-29\"));\n    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), CalendarDay.make(\"2024-03-04\"));",
+          "reason": "CalendarDay carries a brand, so a plain string is refused where a day is asked and the repository has one branded day (Benjamin, 2026-12-05: explorations/data-table/decisions/2026-12-05-the-day-brand-moves-into-beep-schema). Unnecessary once beep-effect's CalendarDay is branded itself. The expected days are made through the schema, since a plain string is no longer a CalendarDay."
+        }
+      ]
+    },
+    {
+      "path": "test/MimeType.test.ts",
+      "sourceSha256": "fbc3fba721119be0e4d98783cf4e246e2ee547ce35afb10071c3aa01c6865e38",
+      "sha256": "044b762e88dbbc827e61eba6cdc7d31a7049d740a2de8b4c06195c9366f7603f",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "import { MimeTypesData } from \"@beep/data\";\nimport {\n  AudioMimeType,\n  extractMimeExtensions,\n  extractMimeTypes,\n  ImageMimeType,\n  MimeType,\n  TextMimeType,\n} from \"@beep/schema\"; -> import { extractMimeExtensions } from \"@beep/schema/FileExtension\";\nimport {\n  AudioMimeType,\n  extractMimeTypes,\n  ImageMimeType,\n  MimeType,\n  TextMimeType,\n} from \"@beep/schema/MimeType\";",
+          "reason": "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "import { Struct } from \"@beep/utils\"; -> import catalog from \"mime-db/db.json\" with { type: \"json\" };\nimport * as A from \"effect/Array\";\nimport * as HashSet from \"effect/HashSet\";\nimport * as R from \"effect/Record\";\nimport * as Str from \"effect/String\";\nimport { registeredSupplement } from \"../src/internal/mimeTypes.supplement.ts\";",
+          "reason": "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
+        },
+        {
+          "change": "  it(\"keeps the category kits aligned with the generated IANA media type data\", () => {\n    expect(MimeType.literals).toEqual(MimeTypesData.OfficialMimeTypeDataTypeValues);\n    expect(MimeType.kinds.Application.literals).toEqual(\n      Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.application)\n    );\n    expect(MimeType.kinds.Video.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.video));\n    expect(MimeType.kinds.Text.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.text));\n    expect(MimeType.kinds.Image.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.image));\n    expect(MimeType.kinds.Audio.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.audio));\n    expect(MimeType.kinds.Misc.literals).toEqual(Struct.keys(MimeTypesData.OfficialMimeTypeDataByTopLevel.misc));\n  }); ->   it(\"accepts every media type upstream registered, each in its kind: mime-db's IANA entries and the supplement\", () => {\n    const entries: Readonly<\n      Record<\n        string,\n        {\n          readonly source?: string;\n          readonly charset?: string;\n          readonly compressible?: boolean;\n          readonly extensions?: ReadonlyArray<string>;\n        }\n      >\n    > = catalog;\n    const registered = R.filter(entries, ({ source }) => source === \"iana\");\n    const fromCatalog = R.keys(registered);\n    const supplemented = R.values(registeredSupplement);\n    const fromSupplement = A.flatten(supplemented);\n    const upstream = A.appendAll(fromCatalog, fromSupplement);\n    const accepted = HashSet.fromIterable<string>(MimeType.literals);\n    const refused = A.filter(upstream, (type) => !HashSet.has(accepted, type));\n    expect(refused).toEqual([]);\n    expect(MimeType.literals).toContain(\"application/ecmascript (obsoleted in favor of text/javascript)\");\n    const kinds = [\n      [\"application/\", MimeType.kinds.Application.literals],\n      [\"audio/\", MimeType.kinds.Audio.literals],\n      [\"image/\", MimeType.kinds.Image.literals],\n      [\"text/\", MimeType.kinds.Text.literals],\n      [\"video/\", MimeType.kinds.Video.literals],\n    ] as const;\n    const misplaced = A.flatMap(kinds, ([prefix, literals]) => {\n      const held = HashSet.fromIterable<string>(literals);\n      return A.filter(upstream, (type) => Str.startsWith(prefix)(type) && !HashSet.has(held, type));\n    });\n    expect(misplaced).toEqual([]);\n  });",
+          "reason": "The test compares the kinds with @beep/data's generated IANA tables, which are not vendored. Here the kinds are mime-db's IANA entries merged with the local supplement of what upstream accepted (Benjamin, 2026-12-14: explorations/ideal-architecture/decisions/2026-12-14-file-processing-mime-sets-come-from-mime-db), so the test checks that each of those is accepted, and in its kind, instead of an equality with tables that are not here. Its other imports move off the package roots, which are not vendored. Unnecessary once beep-effect builds these schemas from mime-db itself."
+        }
+      ]
+    },
+    {
+      "path": "test/SafeRemoteHost.test.ts",
+      "sourceSha256": "0c194f3f625201d7287529ec6e15a24a2ab58c4d6a1a29ed34d6e0b93ae3ac36",
+      "sha256": "5ec8208020e651ef0f53fd6a7029a6074031ac714e82a844981efe472d05275b",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ],
+      "patches": [
+        {
+          "change": "import { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from \"@beep/schema\"; -> import { assertAllowedRemoteHost, assertAllowedRemoteUrl, isBlockedRemoteHost } from \"@beep/schema/SafeRemoteHost\";",
+          "reason": "The test imports the host guards from @beep/schema's root, which is not vendored here; the SafeRemoteHost subpath holds the same module, the one the root re-exports. Unnecessary once beep-effect's test imports the subpath itself."
+        }
       ]
     },
     {
@@ -423,21 +1899,50 @@
     {
       "path": "test/SchemaUtils/defectDiagnostics.test.ts",
       "sourceSha256": "c46eb313a569278764cb20bce054fe78433da4cacbcf4202d78345d8370db1d0",
-      "sha256": "c46eb313a569278764cb20bce054fe78433da4cacbcf4202d78345d8370db1d0",
-      "rewrites": []
+      "sha256": "170bda0954e1d6642a4c48d56ac55a64508d7ed60b5340c7c1d2abb9eb559ba8",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import * as S from \"effect/Schema\"; -> import * as S from \"effect/Schema\";\nimport * as Struct from \"effect/Struct\";",
+          "reason": "This repository's misused-spread law reads every committed code file, the vendored kit included: a value is copied with Struct.assign from effect/Struct, never a spread. Unnecessary once beep-effect's test does."
+        },
+        {
+          "change": "Failure.make({ operation: \"write\", ...defectDiagnostics(new Error(\"boom\")) }) -> Failure.make(Struct.assign({ operation: \"write\" }, defectDiagnostics(new Error(\"boom\"))))",
+          "reason": "As the patch above."
+        }
+      ]
     },
     {
       "path": "test/SchemaUtils/optionalDefect.test.ts",
       "sourceSha256": "891750904da1b331eebe0b0f7ffca960a1a988f8f840c7c7cfe4cc7ae82d5777",
       "sha256": "891750904da1b331eebe0b0f7ffca960a1a988f8f840c7c7cfe4cc7ae82d5777",
       "rewrites": []
+    },
+    {
+      "path": "test/Signal.test.ts",
+      "sourceSha256": "329abbd38b49ee161f6a6872f68ebc23c916acbdd95c17a6537ffad0f2ab4dac",
+      "sha256": "fb4b91e737a7c85dae89dfe4a3ad18324551104564274dd1d4735a04d879ec93",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest"
+      ]
     }
   ],
   "local": [
+    "src/Cap.schema.ts",
+    "src/FileType.schema.ts",
+    "src/PosInt.schema.ts",
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
+    "src/internal/mimeTypes.supplement.json",
+    "src/internal/mimeTypes.supplement.ts",
+    "src/internal/mimeTypes.ts",
+    "test/Cap.test.ts",
+    "test/FileType.types.ts",
+    "test/LiteralKitGuard.test.ts",
+    "test/LocalDate.calendarDay.types.ts",
     "test/Wire.openapi.test.ts",
     "test/Wire.test.ts",
-    "test/support/fcRuns.ts"
+    "test/support/fcRuns.ts",
+    "test/support/openApiDocument.ts"
   ]
 }

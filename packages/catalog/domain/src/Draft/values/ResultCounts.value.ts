@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -22,7 +23,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The three answers: no confirm is recorded, its items are being written, or they are written and counted.
+ *
  *
  * @category models
  */
@@ -109,7 +110,10 @@ export const ResultCounts = ResultCountsKind.mapMembers(() => Tuple.make(NotConf
   $I.annotate("ResultCounts", {
     description: "The Result step's numbers: none before a confirm, none while its items are written, then the counts"
   }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    decodeExit: S.decodeExit(schema)
+  }))
 )
 export type ResultCounts = typeof ResultCounts.Type
 export declare namespace ResultCounts {

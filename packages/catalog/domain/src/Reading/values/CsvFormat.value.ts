@@ -18,7 +18,7 @@ const CatalogCsvEncoding = CsvEncodingName.pick(["utf-8", "windows-1252"])
  *
  * **Details**
  *
- * How a CSV was read.
+ * `encoding` is windows-1252 only when the bytes are not valid UTF-8; a Note then asks the person to check accents.
  *
  * @category models
  */

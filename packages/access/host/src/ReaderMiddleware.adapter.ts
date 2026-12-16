@@ -26,7 +26,11 @@ import { ReaderPreferences } from "./ReaderPreferences.adapter.ts"
 import { RequestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
-/** Supplies ReaderLocale for the handler and reports its language on the response. */
+/**
+ * Supplies ReaderLocale for the handler and reports its language on the response.
+ *
+ * @category layers
+ */
 export const readerMiddleware = (build: { readonly development: boolean }) =>
   Layer.effectContext(
     Effect.gen(function* () {
@@ -41,7 +45,7 @@ export const readerMiddleware = (build: { readonly development: boolean }) =>
           const { headers } = yield* HttpServerRequest.HttpServerRequest
           const session = yield* auth.session(webHeadersOf(headers)).pipe(sessionRefused)
           const user = yield* signedIn(session)
-          const stored = yield* Effect.transposeOption(O.map(user, preferences.read)).pipe(Effect.map(O.flatten))
+          const stored = yield* user.pipe(O.map(preferences.read), Effect.transposeOption, Effect.map(O.flatten))
           const resolved = ReaderSettings.resolve({
             stored,
             acceptLanguage: headers["accept-language"],
@@ -56,12 +60,12 @@ export const readerMiddleware = (build: { readonly development: boolean }) =>
             Effect.provideService(ReaderLocale, ReaderLocale.of({ reader, formatters: Formatters.make(reader) })),
             Effect.map(HttpServerResponse.setHeader("content-language", reader.tag)),
             Effect.map((response) =>
-              O.match(
-                O.flatMap(stored, (settings) => settings.timeZone),
-                {
+              stored.pipe(
+                O.flatMap((settings) => settings.timeZone),
+                O.match({
                   onNone: () => response,
                   onSome: (zone) => HttpServerResponse.setHeader(response, timeZoneHeader, zone.id)
-                }
+                })
               )
             )
           )

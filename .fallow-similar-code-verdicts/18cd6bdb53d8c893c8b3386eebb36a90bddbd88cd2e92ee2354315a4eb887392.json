@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18cd6bdb53d8c893c8b3386eebb36a90bddbd88cd2e92ee2354315a4eb887392",
+  "review_key": "similar-code:review:v1:e9ff5ff84e5584b120bd78864c80640bed9dd0b128ae998304eb0cd1154ab081",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle and DialogDescription are two parts of dialog.tsx: DialogTitle renders <DialogTitlePart> with \"text-lg leading-none font-semibold\"; DialogDescription renders <DialogDescriptionPart> with \"text-sm text-muted-foreground\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

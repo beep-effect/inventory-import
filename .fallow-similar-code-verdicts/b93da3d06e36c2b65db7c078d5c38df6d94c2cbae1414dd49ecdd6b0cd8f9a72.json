@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b93da3d06e36c2b65db7c078d5c38df6d94c2cbae1414dd49ecdd6b0cd8f9a72",
+  "review_key": "similar-code:review:v1:cb8421ff98b9139cacf5984a89f6b6bfcf2a6ee49f1d5fdf5a4d645d2745b50c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSliderFilterContent (vendored) is the toolbar's numeric range chip with a slider and faceted bounds; DataTableRangeFilter (vendored data-table-range-filter.tsx) is the filter menu's two number boxes with draft and invalid ring."
+}

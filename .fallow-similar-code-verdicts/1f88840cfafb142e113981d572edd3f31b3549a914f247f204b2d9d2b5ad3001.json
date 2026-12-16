@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f88840cfafb142e113981d572edd3f31b3549a914f247f204b2d9d2b5ad3001",
+  "review_key": "similar-code:review:v1:e1ee38250855dc7992e2c1ee5a06c27c9f2ebe9d9dd92ee91db80d305c03340e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scriptedSpawner hands a pure answer to effectfulSpawner, which builds the spawner; one is the other's convenience form for answers that need no effect, not a copy of it."
+}

@@ -11,7 +11,15 @@ import * as S from "effect/Schema"
 import { CellText } from "../../Draft/values/CellText.value.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** One value the person may pick on a row with no default (`problem.choices`). */
+/**
+ * One value the person may pick on a row with no default
+ *
+ * **Details**
+ *
+ * One value the person may pick on a row with no default (`problem.choices`).
+ *
+ * @category models
+ */
 export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
   S.Struct({
     value: CellText.pipe(
@@ -43,9 +51,15 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
     const label = O.match(choice.note, { onNone: () => choice.label, onSome: (note) => `${choice.label}, ${note}` })
     return choice.suggested ? `${label} (suggested)` : label
   }
+
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
-/** `Choice` as it is encoded. */
 export declare namespace Choice {
+  /**
+   * `Choice` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly value: string
     readonly label: string

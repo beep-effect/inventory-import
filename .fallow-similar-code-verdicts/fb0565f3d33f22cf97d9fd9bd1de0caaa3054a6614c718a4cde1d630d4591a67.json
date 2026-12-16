@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb0565f3d33f22cf97d9fd9bd1de0caaa3054a6614c718a4cde1d630d4591a67",
+  "review_key": "similar-code:review:v1:79b05451373fbba6840038f6ff1d5af634e72afa6d9ef41fea99ee07bdb2d8a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "settledFile classifies a settled fix as changed or unchanged; safeFixFileOf calls it only if no reason to leave the file exists."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a2e56bcd1f12e07413c1c84c589b727eb448f27af7830c240f184a0eab6211e",
+  "review_key": "similar-code:review:v1:fef2f6b1ef332bf5b3a70fd98c75f447d111deef6799279f82250f173509f5be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both decoders already share extractJsonFault. Batch outcomes carry bId and preserve the whole successful entry. Upload success requires an Attachable object and returns that object. An upload entry missing both Fault and Attachable yields no outcome."
+}

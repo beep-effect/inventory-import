@@ -3,6 +3,8 @@ type: Decision
 title: "a component declared inside a screen's component is a second component"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/componentNamesCode.ts
 ---
 
 [A screen file holds one component](2026-11-29-a-screen-file-holds-one-component.md), and

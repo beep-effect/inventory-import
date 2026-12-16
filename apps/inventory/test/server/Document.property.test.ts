@@ -72,7 +72,7 @@ const valueOf = (drawn: Drawn): unknown =>
     Leaf: (leaf) => leaf.value,
     Odd: (odd) => (odd.odd === "undefined" ? undefined : odd.odd === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY),
     List: (list) => A.map(list.items, valueOf),
-    Object: (object) => R.fromEntries(A.map(lastOfEach(object.entries), ([key, value]) => [key, valueOf(value)]))
+    Object: (object) => R.fromIterableWith(lastOfEach(object.entries), ([key, value]) => [key, valueOf(value)])
   })
 
 const reordered = (drawn: Drawn): Drawn =>
@@ -118,6 +118,18 @@ const written = (drawn: Drawn): O.Option<string> =>
   })
 
 describe("the document's components", () => {
+  it("keeps reserved component names as own keys and retains the first schema on an alias collision", () => {
+    const first = { type: "string" }
+    const components = {
+      schemas: { __proto__Encoded: first, ["__proto__"]: { type: "string" }, constructor: { type: "number" } }
+    }
+    const document = describeDocument({ components, paths: {}, $ref: "#/components/schemas/__proto__Encoded" })
+    expect(R.keys(components.schemas)).toEqual(["__proto__", "constructor"])
+    expect(Object.getPrototypeOf(components.schemas)).toBe(Object.prototype)
+    expect(components.schemas["__proto__"]).toBe(first)
+    expect(document["$ref"]).toBe("#/components/schemas/__proto__")
+  })
+
   it.each([
     ["_inventory_kernel_ForbiddenEncoded", "Forbidden"],
     ["_inventory_kernel_NotSignedInEncoded", "NotSignedIn"],
@@ -127,13 +139,13 @@ describe("the document's components", () => {
   ])("publishes %s under %s", (key, plain) => {
     const schema = { type: "string" }
     const spec = describeDocument({
-      components: { schemas: { [key]: schema } },
+      components: { schemas: R.singleton(key, schema) },
       paths: {},
       $ref: `#/components/schemas/${key}`
     })
     expect(spec).toEqual({
       paths: {},
-      components: { schemas: { [plain]: schema }, securitySchemes: expect.anything() },
+      components: { schemas: R.singleton(plain, schema), securitySchemes: expect.anything() },
       $ref: `#/components/schemas/${plain}`
     })
   })

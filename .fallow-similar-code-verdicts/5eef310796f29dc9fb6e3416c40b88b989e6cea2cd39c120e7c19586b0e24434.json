@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5eef310796f29dc9fb6e3416c40b88b989e6cea2cd39c120e7c19586b0e24434",
+  "review_key": "similar-code:review:v1:2ca213381f3562ec379f7f56ead12997d568ee297c830e3c97561364851ce0b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectFilterValue is the filter menu's option picker for one filter row; DataTableFacetedFilterContent is the toolbar's faceted filter of a whole column with counts and Clear."
+}

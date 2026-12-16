@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8d52e7472714c18b9b96cec91396a3c63789ddd8310c402fe1d3083cfbb96fd",
+  "review_key": "similar-code:review:v1:8f18f84dae4fdc9200c5f9411c5b5bb9532ff68f659365b99696200d64ad6bf3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Different measures of a job: measured gives its wait and work as durations and leaves out cancelled and skipped jobs, billedMinutes rounds its run up to whole minutes and counts a cancelled job that started."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d290224f71f6e765836af74152e31e0f15ca8b4bb709403ea4cbfb558e2f4898",
+  "review_key": "similar-code:review:v1:e8069649828583235c85c779ea9da61a867bc62fdfb2358fd50e6c565459f4f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "answers in the Lighthouse command takes any answer below 400 as the preview being up, as curl -sf does; reached in the app-map driver test takes only a 200. Different rules, in two packages."
+}

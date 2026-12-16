@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6220582ea087ddbd54f90e9d81e6a7ba6ca9eed86d896022eed5ee069530aee4",
+  "review_key": "similar-code:review:v1:e82b4ece0f329677ffce5c8fd4df99a8afc1609464ad664e471d8f41f81696f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authCall turns a rejected Better Auth promise into a defect; siteOperation turns it into a typed SiteAuthError. Defect vs typed failure."
+}

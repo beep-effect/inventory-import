@@ -6,28 +6,34 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { Project } from "ts-morph"
 
+import type { DocLink, DocModel } from "@beep/doc-model/DocModel.schema"
+
 import { linkResolver } from "../src/commands/Docs/DocLinks.rules.ts"
-import type { DocLink, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
 import { readSource } from "../src/commands/Docs/DocSource.rules.ts"
 import { docBlocks } from "../src/commands/Laws/DocBlocks.check.ts"
+import { companionLinks } from "../src/commands/Laws/DocCompanionLinks.rules.ts"
 import { docLayout } from "../src/commands/Laws/DocLayout.check.ts"
 import { docLinks } from "../src/commands/Laws/DocLinks.check.ts"
 import { docOverloads } from "../src/commands/Laws/DocOverloads.check.ts"
 import { docTags } from "../src/commands/Laws/DocTags.check.ts"
 
 const file = "src/Rows.ts"
-const modelOf = (fixture: string | { readonly source: string; readonly implementation: string }): DocModel.Encoded => {
+const modelOf = (
+  fixture: string | { readonly source: string; readonly implementation: string }
+): DocModel.Encoded & { readonly directions: ReadonlyArray<readonly [string, string]> } => {
   const project = new Project({ useInMemoryFileSystem: true, compilerOptions: { noLib: true, types: [] } })
   const tree = project.createSourceFile(file, typeof fixture === "string" ? fixture : fixture.source)
   if (typeof fixture !== "string") project.createSourceFile("src/Implementation.ts", fixture.implementation)
   const program = project.getProgram().compilerObject
   const read = readSource({
     context: { root: "/", file, moduleName: "Rows", exported: true, checker: program.getTypeChecker(), program },
-    sourceFile: tree.compilerNode
+    sourceFile: tree.compilerNode,
+    captureCompanions: true
   })
   const resolve = linkResolver(read.apis)
   const apis = A.map(read.apis, (api) => {
@@ -41,6 +47,7 @@ const modelOf = (fixture: string | { readonly source: string; readonly implement
   })
   return {
     version: 1,
+    directions: read.companionDirections,
     generatedBy: "@beep/repo-cli",
     generatedAt: "2000-01-01T00:00:00Z",
     inputHash: null,
@@ -150,6 +157,19 @@ describe("documentation laws", () => {
       }`
     expect(docOverloads(modelOf(member("(1, 2)")))).toEqual([])
     expect(docOverloads(modelOf(member("(1)(2)")))).toHaveLength(2)
+  })
+  it("reads the shared lead immediately above the first method signature's example", () => {
+    const method = (shared: string) => `import { dual } from "effect/Function"
+      export interface Rows {
+        ${shared}
+        ${block("Data-first. Count both rows.", "", "**Example** (Both rows)", "", "\x60\x60\x60ts", "declare const rows: Rows; rows.count(1, 2)", "\x60\x60\x60")}
+        count(a: number, b: number): number
+        ${block("Data-last. Count one more row.", "", "**Example** (One more)", "", "\x60\x60\x60ts", "declare const rows: Rows; rows.count(1)(2)", "\x60\x60\x60")}
+        count(b: number): (a: number) => number
+      }
+      export const rows: Rows = { count: dual(2, (a: number, b: number) => a + b) }`
+    expect(docOverloads(modelOf(method(block("Count rows."))))).toEqual([])
+    expect(docOverloads(modelOf(method("// An ordinary comment.")))).toHaveLength(1)
   })
   it("checks confirmed duals, including callable returns and narrowed bindings", () => {
     const ordinary = `/** A store. */
@@ -261,5 +281,124 @@ describe("documentation laws", () => {
     expect(read('import { plus as add } from "Rows"; add(1, 2)')).toEqual([])
     expect(read('import { plus } from "Other"; plus(1, 2)')).toHaveLength(1)
     expect(read("const plus = (a: number, b: number) => 42; plus(1, 2)")).toHaveLength(1)
+  })
+})
+
+const account = "RootDeclaration:Value:Rows.Account"
+const encoded = "NamespaceDeclaration:Type:Rows.Account.Encoded"
+const forward = "@see {@link Account.Encoded} for the supplied fields."
+const reverse = "@see {@link Account} for the schema that derives the key."
+
+const fixture = (tags: ReadonlyArray<string>) => (back: ReadonlyArray<string>) =>
+  `
+declare class Base {
+  static readonly ast: unknown
+  static readonly Rebuild: unknown
+  static readonly DecodingServices: never
+  static readonly EncodingServices: never
+}
+export declare namespace Other { export type Encoded = string }
+${block("An account.", "", ...tags)}
+export class Account extends Base {}
+export declare namespace Account {
+  ${block("Supplied fields.", "", ...back)}
+  export interface Encoded { readonly email: string }
+}
+`
+
+const checkForward = (...tags: ReadonlyArray<string>) => companionLinks(modelOf(fixture(tags)([reverse])))
+
+describe("companion links", () => {
+  it("locates both absent directions at their own declarations with qualified destinations", () => {
+    const source = fixture([])([])
+    const model = modelOf(source)
+    const result = companionLinks(model)
+    expect(result.missing).toMatchObject([
+      {
+        code: "missing-companion-link",
+        from: encoded,
+        to: account,
+        direction: "encoded-to-schema",
+        file,
+        offset: O.getOrThrow(Str.indexOf("export interface Encoded")(source)),
+        expected: "Rows.Account",
+        actual: []
+      },
+      {
+        from: account,
+        to: encoded,
+        direction: "schema-to-encoded",
+        file,
+        offset: O.getOrThrow(Str.indexOf("export class Account")(source)),
+        expected: "Rows.Account.Encoded",
+        actual: []
+      }
+    ])
+    expect(result.missing[1]?.message).toContain("@see {@link Account.Encoded} for <purpose>")
+    expect(companionLinks({ ...model, directions: A.reverse(model.directions) })).toEqual(result)
+  })
+
+  it("uses the resolved destination even when a label names the right input", () => {
+    const wrong = checkForward("@see {@link Other.Encoded | Account.Encoded} for the input.")
+    expect(wrong.missing).toMatchObject([
+      {
+        from: account,
+        to: encoded,
+        actual: [{ resolution: { apiId: "NamespaceDeclaration:Type:Rows.Other.Encoded" } }]
+      }
+    ])
+    expect(checkForward("@see {@link Account} for the decoded account.").missing).toHaveLength(1)
+    expect(
+      checkForward("@see {@link Other.Encoded} for comparison with {@link Account.Encoded}.").missing
+    ).toHaveLength(1)
+  })
+
+  it("ignores inline links, examples and tags without a purpose while retaining existing link diagnostics", () => {
+    expect(checkForward("Read {@link Account.Encoded} first.").missing).toHaveLength(1)
+    expect(checkForward("**Example** (Read an account)", "", "```ts", forward, "```").missing).toHaveLength(1)
+    const model = modelOf(fixture(["@see {@link Account.Encoded} for"])([reverse]))
+    expect(companionLinks(model).missing).toMatchObject([{ from: account, actual: [{ purpose: false }] }])
+    expect(docLinks(model)).toHaveLength(1)
+    expect(checkForward("@see {@link Missing} for input fields.").missing).toHaveLength(1)
+  })
+
+  it("keeps repeats separate from gaps and accepts reciprocal tags", () => {
+    expect(checkForward(forward)).toEqual({ missing: [], duplicates: [], deferred: [] })
+    const again = "@see {@link Account.Encoded | fields} for the input."
+    const result = checkForward(forward, again)
+    expect(result.missing).toEqual([])
+    expect(result.duplicates).toMatchObject([
+      {
+        code: "duplicate-companion-link",
+        from: account,
+        to: encoded,
+        offset: O.getOrThrow(Str.indexOf("{@link Account.Encoded | fields}")(fixture([forward, again])([reverse])))
+      }
+    ])
+    expect(checkForward(again)).toEqual({ missing: [], duplicates: [], deferred: [] })
+  })
+
+  it("counts one gap even when two tags omit the purpose", () => {
+    const bare = "@see {@link Account.Encoded}"
+    const result = checkForward(bare, bare)
+    expect(result.missing).toHaveLength(1)
+    expect(result.duplicates).toHaveLength(1)
+    expect(checkForward(bare, forward).missing).toEqual([])
+    expect(checkForward(forward, "@see {@link Other.Encoded} for a comparison.").duplicates).toEqual([])
+  })
+
+  it("defers either direction with absent or ambiguous endpoints", () => {
+    const model = modelOf(fixture([forward])([reverse]))
+    const inputs = A.filter(model.apis, (api) => api.id === encoded)
+    for (const apis of [inputs, [...model.apis, ...inputs]]) {
+      expect(companionLinks({ apis, directions: model.directions })).toEqual({
+        missing: [],
+        duplicates: [],
+        deferred: [
+          { from: encoded, to: account },
+          { from: account, to: encoded }
+        ]
+      })
+    }
   })
 })

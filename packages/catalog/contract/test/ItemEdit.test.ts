@@ -17,6 +17,7 @@ import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value
 
 const withoutDescription: Omit<ItemEdit.Encoded, "description"> = {
   revision: 1,
+  sku: "STL-0001",
   name: "Steel Coil",
   category: "RawMaterials",
   uom: "KG",
@@ -25,7 +26,8 @@ const withoutDescription: Omit<ItemEdit.Encoded, "description"> = {
   reorderPoint: null,
   stocking: Stocking.cases.Active.make({}),
   lotTracked: false,
-  firstReceivedOn: null
+  firstReceivedOn: null,
+  aisleLabel: null
 }
 
 const wire: ItemEdit.Encoded = { ...withoutDescription, description: null }
@@ -45,10 +47,24 @@ describe("the item edit request", () => {
     })
   )
 
+  it.effect(
+    "reads a null aisle label as none, and a given one trimmed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
+      assertNone((yield* decoding.decodeUnknownEffect(wire)).aisleLabel)
+      const labelled = yield* decoding.decodeUnknownEffect({ ...wire, aisleLabel: "  Aisle 12, bay 4 " })
+      assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
+      const atAisleLimit = Str.repeat(64)("a")
+      assertSome((yield* decoding.decodeUnknownEffect({ ...wire, aisleLabel: atAisleLimit })).aisleLabel, atAisleLimit)
+    })
+  )
+
   for (const [name, input, field] of [
     ["revision 0", { ...wire, revision: 0 }, "revision"],
+    ["a SKU not in the item's form", { ...wire, sku: "steel coil" }, "sku"],
     ["a 32,768-character description", { ...wire, description: `${atLimit}x` }, "description"],
-    ["an omitted description", withoutDescription, "description"]
+    ["an omitted description", withoutDescription, "description"],
+    ["a 65-character aisle label", { ...wire, aisleLabel: Str.repeat(65)("a") }, "aisleLabel"],
+    ["an aisle label of only spaces", { ...wire, aisleLabel: "   " }, "aisleLabel"]
   ] as const) {
     it.effect(
       `refuses ${name} at ${field}`,

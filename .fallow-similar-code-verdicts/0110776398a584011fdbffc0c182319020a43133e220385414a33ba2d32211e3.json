@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0110776398a584011fdbffc0c182319020a43133e220385414a33ba2d32211e3",
+  "review_key": "similar-code:review:v1:231d753170c559706ca6795f4aee66a3080bd6750f3009a334575c90b5253f4c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertSufficient fails only when the token falls short of the requirement; assertExact also fails as Excess when the token is broader. Two policies over one comparison."
+}

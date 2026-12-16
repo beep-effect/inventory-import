@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6cf95f5d482ea490312d77634a696859096b37cb021ffdc5a5260ce02b50c144",
+  "review_key": "similar-code:review:v1:d3dd6663af378c9276b19915dc85f04ed8cad75b7c0b6c68d575802ec909f716",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftHolds noneLive marks the unsent sides not live; noneLiveSince calls it and also marks the sides in flight. A caller that widens the other."
+}

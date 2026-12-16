@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1796d5635113cedcdf168a50039c773f15b9ba0e66a5257ea76d04668533487d",
+  "review_key": "similar-code:review:v1:8b79f5be995309657dbfb4fca92ba25a5614ac89248a3c1a5ef7f1f6142d7f94",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportActivity removedLine words the removal of an import (open or after take-back); ImportBatches takenBackLine words a take-back with removed, restored and kept counts."
+}

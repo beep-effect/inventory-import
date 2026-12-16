@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbef5a5fcb89c0ff164aa6d374d758fa03951992194f4e3aea1a438b592f4f93",
+  "review_key": "similar-code:review:v1:64d21c1093ca4258f3846e8864507bfffcac8459c3633255511bab3323554620",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandShortcut (command.tsx) renders `command-shortcut` as <span> with \"ml-auto text-xs tracking-widest text-muted-foreground\"; ContextMenuShortcut (context-menu.tsx) renders `context-menu-shortcut` as <span> with \"ml-auto text-xs tracking-widest text-muted-foreground\". The same Shortcut part with the same markup in two vendored components, kept as shadcn ships them."
+}

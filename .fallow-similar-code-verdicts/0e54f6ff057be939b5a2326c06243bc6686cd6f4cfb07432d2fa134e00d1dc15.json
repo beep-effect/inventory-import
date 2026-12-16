@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e54f6ff057be939b5a2326c06243bc6686cd6f4cfb07432d2fa134e00d1dc15",
+  "review_key": "similar-code:review:v1:87fc8a55958b3328c3c2f299bfbaa6b11a4eebac1dbc8f18a27004dbe165bb4c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "splitNewlineOnly is the LF-only fast path splitting on '\\n' without regex execution, while splitAnyTerminator scans arbitrary CR/CRLF/LF terminators via reLineTerminator."
+}

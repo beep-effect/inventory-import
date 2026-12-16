@@ -59,7 +59,7 @@ class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique s
  * **Details**
  *
  * A confirm or take-back that died on our side, as its audit line is written: on its own, after the failed write,
- * so the write's rollback cannot take the line with it. Built with `FailedWrite.cases.confirm.make` and
+ * so the write's rollback cannot take the line with it. Built with `FailedWrite.cases.Confirm.make` and
  * `.cases.takeBack.make`, told apart with `FailedWrite.match`.
  *
  * @category models
@@ -80,34 +80,12 @@ export declare namespace FailedWrite {
         readonly kind: "Confirm"
         readonly draft: string
         readonly confirms: ReadonlyArray<string>
-        readonly line: {
-          readonly id: string
-          readonly organizationId: string
-          readonly actorId: string
-          readonly actorName: string
-          readonly action: string
-          readonly actionLabel?: string
-          readonly detail: string
-          readonly agent: string | null
-          readonly reference: string | null
-          readonly createdAt: string
-        }
+        readonly line: Activity.Encoded
       }
     | {
         readonly kind: "TakeBack"
         readonly draft: string
         readonly takeBack: string
-        readonly line: {
-          readonly id: string
-          readonly organizationId: string
-          readonly actorId: string
-          readonly actorName: string
-          readonly action: string
-          readonly actionLabel?: string
-          readonly detail: string
-          readonly agent: string | null
-          readonly reference: string | null
-          readonly createdAt: string
-        }
+        readonly line: Activity.Encoded
       }
 }

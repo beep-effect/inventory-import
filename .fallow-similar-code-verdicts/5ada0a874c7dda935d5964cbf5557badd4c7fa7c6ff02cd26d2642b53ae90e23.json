@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ada0a874c7dda935d5964cbf5557badd4c7fa7c6ff02cd26d2642b53ae90e23",
+  "review_key": "similar-code:review:v1:20a5b6b35425a847c81a2e6200482d407ce1c15f3bdf89b456a6703292d6574e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's column header menu (data-table) (DataTableColumnHeaderMenu) reads sort and visibility from a TanStack column; the scratchpad's column header menu (DataTableColumnHeaderEntries) draws entries worked out from the heading's facts and words. The scratchpad experiment stays apart from the kit until it graduates."
+}

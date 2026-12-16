@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:964e371aa5fc6221e24f196b5d905edf5620b6b903beb86235baee2b23ff99ef",
+  "review_key": "similar-code:review:v1:ba5cf3f7e363ab1b39db03c96c43230dbfa4f3fb5605d72a8cc081b09cbdae30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "prepareHook maps HookRefused for async Promise hooks without running them; hookSync runs infallible synchronous callbacks on the active boundary or fallback runtime via runSync."
+}

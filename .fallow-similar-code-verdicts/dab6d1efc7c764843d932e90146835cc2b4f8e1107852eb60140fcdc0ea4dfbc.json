@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dab6d1efc7c764843d932e90146835cc2b4f8e1107852eb60140fcdc0ea4dfbc",
+  "review_key": "similar-code:review:v1:45abb1dd08896b8c32ddf793c19d462d6b5a9b5e7d7d10af20a6f075f77bbfbf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "review Act.rules partsOf groups a press's written rows by patch in first-written order; reviewModelFold partsOf (the test oracle) computes the same grouping with its own fold. The oracle must not share the rule it checks."
+}

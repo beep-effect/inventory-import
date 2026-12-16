@@ -1,0 +1,528 @@
+import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import {
+  SimilarCodeDiscovery,
+  SimilarCodeFinding,
+  SimilarCodeVerdict,
+  SimilarCodeVerdicts,
+  answerFindings,
+  comparisonCapped,
+  formerVerdictsFile,
+  gatheredVerdicts,
+  halves,
+  joinedFindings,
+  partialFindings,
+  similarCodeScanStep,
+  similarCodeSentence,
+  similarCodeSplitStep,
+  similarCodeStep,
+  sliceCandidates,
+  sliceDiscovery,
+  unembedded,
+  verdictFileName,
+  verdictsFolder,
+  verdictsOf
+} from "../src/commands/Ci/SimilarCode.task.ts"
+import { inTree, json, printed } from "./support/tree.ts"
+
+const decodeDiscovery = (text: string) =>
+  S.decodeResult(S.fromJsonString(SimilarCodeDiscovery))(text).pipe(Result.getOrThrow)
+
+interface Discovered {
+  readonly status: string
+  readonly phases: unknown
+  readonly skips: unknown
+  readonly candidates?: ReadonlyArray<unknown>
+  readonly paths?: ReadonlyArray<string>
+}
+
+// What `fallow similar-code --format json` writes, cut to its scope, its completion and a field the gate does not read.
+const discoveryText = ({ candidates = [], paths = [], ...completion }: Discovered) =>
+  json({
+    schema_version: "1",
+    generation: { threshold: 0.8, scope: { active: true, paths } },
+    candidates,
+    completion: { ...completion, cache: { status: "hit", hits: 3, misses: 0, writes: 0, invalid_entries: 0 } }
+  })
+
+const discovery = (discovered: Discovered) => decodeDiscovery(discoveryText(discovered))
+
+// A fallow whose discovery reaches its comparison limit when it is asked about the files `isCapped` names, with every
+// argv it was run with. A run by `--changed-since` covers `changed`.
+const fallowOver = (input: {
+  readonly changed: ReadonlyArray<string>
+  readonly isCapped: (files: ReadonlyArray<string>) => boolean
+}) => {
+  const asked: Array<ReadonlyArray<string>> = []
+  const fallow = Effect.fnUntraced(function* (): Effect.fn.Return<Repo["Service"], never, Repo> {
+    const repo = yield* Repo
+    const answered = Effect.fnUntraced(function* (
+      args: ReadonlyArray<string>
+    ): Effect.fn.Return<Effect.Success<ReturnType<Repo["Service"]["run"]>>, RepoError> {
+      asked.push(args)
+      const named = A.map(
+        A.filter(A.zip(args, A.drop(args, 1)), ([flag]) => flag === "--file"),
+        ([, file]) => file
+      )
+      const paths = A.contains("--changed-since")(args) ? input.changed : named
+      const limit = { phase: "comparison", reason: "comparison-limit", count: 940800 }
+      const skips = input.isCapped(paths) ? [limit] : []
+      yield* repo.write(
+        repo.resolve(repo.root, A.lastNonEmpty(A.prepend(args, ""))),
+        discoveryText({ status: "partial", phases: [], skips, paths })
+      )
+      return toolAnswer({ code: 0, stdout: "", stderr: "", bytes: new Uint8Array() })
+    })
+    return Repo.of({
+      ...repo,
+      run: dual(
+        (args) => P.isString(args[0]),
+        (_: string, args: ReadonlyArray<string>) => answered(args)
+      )
+    })
+  })
+  return { asked, fallow }
+}
+
+/** Runs `ci similar-code-scan` over `fallow`: the discoveries it answers, and those left in its folder. */
+const scanned = ({
+  fallow,
+  before = {}
+}: {
+  readonly fallow: () => Effect.Effect<Repo["Service"], never, Repo>
+  readonly before?: Readonly<Record<string, string>>
+}) =>
+  inTree(
+    before,
+    Effect.gen(function* () {
+      const repo = yield* fallow()
+      const kept = yield* similarCodeScanStep({ base: "HEAD^1", dir: "out" }).pipe(Effect.provideService(Repo, repo))
+      const entries = yield* repo.entries(repo.join(repo.root, "out"))
+      return {
+        kept,
+        left: A.sort(
+          A.map(entries, (entry) => `out/${entry.name}`),
+          Order.String
+        )
+      }
+    })
+  )
+
+/** Runs `ci similar-code` on `paths` in a tree of `files`, its every candidate reviewed: the discoveries it read. */
+const reviewedFrom = (input: {
+  readonly files: Readonly<Record<string, string>>
+  readonly paths: ReadonlyArray<string>
+}) =>
+  inTree(
+    input.files,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const read: Array<string> = []
+      const answered = (args: ReadonlyArray<string>) =>
+        Effect.sync(() => {
+          const named = A.filter(A.zip(args, A.drop(args, 1)), ([flag]) => flag === "--candidates")
+          read.push(...A.map(named, ([, file]) => file))
+          return toolAnswer({ code: 0, stdout: reviewed("candidate-id"), stderr: "", bytes: new Uint8Array() })
+        })
+      const fallow = Repo.of({
+        ...repo,
+        run: dual(
+          (args) => P.isString(args[0]),
+          (_: string, args: ReadonlyArray<string>) => answered(args)
+        )
+      })
+      yield* similarCodeStep(input.paths).pipe(Effect.provideService(Repo, fallow))
+      return A.dedupe(read)
+    })
+  )
+
+const place = (at: { readonly path: string; readonly name: string; readonly line: number }) => ({
+  path: at.path,
+  name: at.name,
+  start_line: at.line,
+  start_column: 1,
+  end_line: at.line + 9,
+  end_column: 2,
+  source_sha256: "c0ffee"
+})
+
+const pair = {
+  candidate_id: "sc_0001",
+  review_key: "scr_0001",
+  left: place({ path: "src/a.ts", name: "readRows", line: 12 }),
+  right: place({ path: "src/b.ts", name: "loadRows", line: 40 }),
+  similarity: 0.91234,
+  similarity_band: "very-high"
+}
+
+// What `fallow similar-code review --format json` writes for the one candidate, matched as given.
+const reviewed = (match: string) =>
+  json({ schema_version: "1", candidates: [{ candidate: pair, verdict_match: match, outcome: "needs-human-review" }] })
+
+const findings = (answer: { readonly code: number; readonly stdout: string; readonly stderr: string }) =>
+  printed(render(similarCodeSentence)(answerFindings({ answer, file: "similar.json" })))
+
+describe("ci similar-code", () => {
+  it("finds nothing undone in a complete discovery", () => {
+    const complete = discovery({
+      status: "complete",
+      phases: [{ phase: "comparison", status: "complete", processed: 10, total: 10 }],
+      skips: [{ phase: "extraction", reason: "below-minimum-lines", count: 4 }]
+    })
+    expect(partialFindings({ discovery: complete, file: "shard-1.json" })).toEqual([])
+  })
+
+  it("counts the functions a stopped run left without a vector, and no other skip", () => {
+    const stopped = discovery({
+      status: "partial",
+      phases: [{ phase: "embedding", status: "partial", processed: 5937, total: 6674 }],
+      skips: [
+        { phase: "extraction", reason: "unsupported-function", count: 66551 },
+        { phase: "embedding", reason: "provider-failure", count: 737 },
+        { phase: "embedding", reason: "timeout", count: 3 },
+        { phase: "embedding", reason: "token-truncation", count: 108 }
+      ]
+    })
+    expect(unembedded(stopped)).toBe(740)
+    const said = joinedFindings([partialFindings({ discovery: stopped, file: "similar.json" })])
+    assertTrue(render(similarCodeSentence)(said).failed)
+    expect(A.filter(said, SimilarCodeFinding.guards.Unembedded)).toEqual([
+      SimilarCodeFinding.cases.Unembedded.make({ file: "similar.json", count: 740 })
+    ])
+  })
+
+  it("warns, without failing, of each phase a partial discovery did not finish and the work it skipped", () => {
+    const partial = discovery({
+      status: "partial",
+      phases: [
+        { phase: "extraction", status: "complete", processed: 10, total: 10 },
+        { phase: "comparison", status: "partial", processed: 500, total: 900, reason: "max_comparisons reached" },
+        { phase: "enrichment", status: "skipped", processed: 0, total: null }
+      ],
+      skips: [{ phase: "comparison", reason: "comparison-limit", count: 400 }]
+    })
+    expect(printed(render(similarCodeSentence)(partialFindings({ discovery: partial, file: "shard-1.json" })))).toEqual(
+      [
+        "out: similar-code WARN  shard-1.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
+        "out:   phase comparison partial (500 of 900): max_comparisons reached",
+        "out:   phase enrichment skipped (0)",
+        "out:   400 skipped in comparison: comparison-limit"
+      ]
+    )
+  })
+
+  it("passes a partial discovery whose every candidate has a verdict, its warning before the count", () => {
+    const partial = discovery({
+      status: "partial",
+      phases: [{ phase: "comparison", status: "partial", processed: 500, total: null, reason: "limit" }],
+      skips: []
+    })
+    const report = render(similarCodeSentence)(
+      joinedFindings([
+        [
+          ...partialFindings({ discovery: partial, file: "a.json" }),
+          ...answerFindings({ answer: { code: 0, stdout: reviewed("candidate-id"), stderr: "" }, file: "a.json" })
+        ]
+      ])
+    )
+    expect(report.failed).toBe(false)
+    expect(printed(report)).toEqual([
+      "out: similar-code WARN  a.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
+      "out:   phase comparison partial (500): limit",
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts"
+    ])
+  })
+
+  it("passes when a verdict matched every candidate", () => {
+    expect(findings({ code: 0, stdout: reviewed("review-key"), stderr: "" })).toEqual([
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts"
+    ])
+  })
+
+  it("lists each candidate with no verdict, its functions and its score, whatever fallow exits with", () => {
+    const lines = findings({ code: 1, stdout: reviewed("unverified"), stderr: "1 candidate has no verdict" })
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatch(
+      /^err: similar-code FAIL {2}1 candidates have no verdict in \.fallow-similar-code-verdicts\. /
+    )
+    expect(lines[0]).toContain("--candidates similar.json")
+    expect(lines[1]).toBe("err:   sc_0001  review_key scr_0001  0.912  src/a.ts:12 readRows  src/b.ts:40 loadRows")
+  })
+
+  it("fails with what fallow said when its review is not JSON", () => {
+    expect(findings({ code: 2, stdout: "", stderr: "verdicts file is invalid\n" })).toEqual([
+      "err: similar-code FAIL  fallow similar-code review of similar.json ended with exit code 2: verdicts file is invalid"
+    ])
+  })
+
+  it("counts the candidates of every discovery in one line, or lists what fails in any of them", () => {
+    const shard = (at: { readonly match: string; readonly file: string }) =>
+      answerFindings({ answer: { code: 0, stdout: reviewed(at.match), stderr: "" }, file: at.file })
+    const together = printed(
+      render(similarCodeSentence)(
+        joinedFindings([
+          shard({ match: "candidate-id", file: "a.json" }),
+          shard({ match: "review-key", file: "b.json" })
+        ])
+      )
+    )
+    expect(together).toEqual([
+      "out: similar-code OK  each of the 2 candidates of 2 discoveries has a verdict in .fallow-similar-code-verdicts"
+    ])
+    const open = joinedFindings([
+      shard({ match: "candidate-id", file: "a.json" }),
+      shard({ match: "unverified", file: "b.json" })
+    ])
+    expect(open).toHaveLength(2)
+    assertTrue(SimilarCodeFinding.guards.Unreviewed(open[0]))
+    assertTrue(SimilarCodeFinding.guards.Open(open[1]))
+  })
+
+  it("keeps, for each candidate of the discovery, the verdict on its id, else the first on its review key", () => {
+    const listed = discovery({
+      status: "complete",
+      phases: [],
+      skips: [],
+      candidates: [
+        { candidate_id: "sc_1", review_key: "scr_1" },
+        { candidate_id: "sc_2", review_key: "scr_2" }
+      ]
+    })
+    const verdict = (ids: { readonly id: string; readonly key: string }) => ({
+      candidate_id: ids.id,
+      review_key: ids.key,
+      candidate_worthy: true,
+      behaviorally_equivalent: false,
+      refactor_safe: false,
+      outcome: "related-but-distinct",
+      rationale: "Both read rows; only one keeps empty cells."
+    })
+    const verdicts = S.decodeResult(SimilarCodeVerdicts)({
+      schema_version: "1",
+      verdicts: [
+        verdict({ id: "sc_stale", key: "scr_1" }),
+        verdict({ id: "sc_1", key: "scr_1" }),
+        verdict({ id: "sc_moved", key: "scr_2" }),
+        verdict({ id: "sc_gone", key: "scr_gone" })
+      ]
+    }).pipe(Result.getOrThrow)
+    const kept = verdictsOf({ verdicts, discovery: listed })
+    expect(A.map(kept.verdicts, (one) => one.candidate_id)).toEqual(["sc_1", "sc_moved"])
+    expect(kept.schema_version).toBe("1")
+  })
+
+  it("halves a slice only when its discovery left pairs at fallow's comparison limit", () => {
+    const capped = discovery({
+      status: "partial",
+      phases: [{ phase: "comparison", status: "partial", processed: 998991, total: null }],
+      skips: [
+        { phase: "extraction", reason: "unsupported-function", count: 66923 },
+        { phase: "comparison", reason: "comparison-limit", count: 21718179 }
+      ]
+    })
+    const truncated = discovery({
+      status: "partial",
+      phases: [{ phase: "embedding", status: "partial", processed: 6741, total: 6741 }],
+      skips: [{ phase: "embedding", reason: "token-truncation", count: 23 }]
+    })
+    assertTrue(comparisonCapped(capped))
+    expect(comparisonCapped(truncated)).toBe(false)
+    expect(halves(["a.ts", "b.ts", "c.ts"])).toEqual([["a.ts", "b.ts"], ["c.ts"]])
+  })
+
+  it.effect(
+    "scans a change once when fallow compared every pair",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({ changed: ["a.ts", "b.ts"], isCapped: () => false })
+      const { kept, left } = yield* scanned({ fallow })
+      expect(kept).toEqual(["out/slice-000.json"])
+      expect(left).toEqual(kept)
+      expect(asked).toHaveLength(1)
+      expect(asked[0]).toContain("--changed-since")
+    })
+  )
+
+  it.effect(
+    "scans a change again in halves until no discovery reaches fallow's comparison limit, and keeps no capped one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({
+        changed: ["a.ts", "b.ts", "c.ts"],
+        isCapped: (files) => files.length > 1 && A.contains("a.ts")(files)
+      })
+      const { kept, left } = yield* scanned({ fallow })
+      expect(kept).toEqual(["out/slice-000aa.json", "out/slice-000ab.json", "out/slice-000b.json"])
+      expect(left).toEqual(kept)
+      expect(A.drop(asked, 1)).toEqual([
+        sliceDiscovery({ files: ["a.ts", "b.ts"], file: "out/slice-000a.json" }),
+        sliceDiscovery({ files: ["a.ts"], file: "out/slice-000aa.json" }),
+        sliceDiscovery({ files: ["b.ts"], file: "out/slice-000ab.json" }),
+        sliceDiscovery({ files: ["c.ts"], file: "out/slice-000b.json" })
+      ])
+    })
+  )
+
+  it.effect(
+    "removes what an earlier scan of the folder left, and nothing else in it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { fallow } = fallowOver({ changed: ["a.ts"], isCapped: () => false })
+      const { kept, left } = yield* scanned({
+        fallow,
+        before: {
+          "out/slice-000ab.json": "{}",
+          "out/slice-000ab.json.verdicts.json": "{}",
+          "out/slice-000b.json": "{}",
+          "out/notes.json": "{}"
+        }
+      })
+      expect(kept).toEqual(["out/slice-000.json"])
+      expect(left).toEqual(["out/notes.json", "out/slice-000.json"])
+    })
+  )
+
+  it.effect(
+    "keeps the partial discovery of a change to one file, which cannot be halved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({ changed: ["a.ts"], isCapped: () => true })
+      const { kept } = yield* scanned({ fallow })
+      expect(kept).toEqual(["out/slice-000.json"])
+      expect(asked).toHaveLength(1)
+    })
+  )
+
+  const whole = discoveryText({ status: "complete", phases: [], skips: [] })
+
+  it.effect.each([
+    {
+      name: "every discovery of a folder, and neither the verdicts beside one nor the list of sources",
+      files: {
+        "out/sources.txt": "a.ts",
+        "out/slice-000b.json": whole,
+        "out/slice-000a.json": whole,
+        "out/slice-000a.json.verdicts.json": json({ schema_version: "1", verdicts: [] })
+      },
+      paths: ["out"],
+      read: ["out/slice-000a.json", "out/slice-000b.json"]
+    },
+    {
+      name: "the discoveries of a folder named as a file is",
+      files: { "similar-code.json/slice-000.json": whole },
+      paths: ["similar-code.json"],
+      read: ["similar-code.json/slice-000.json"]
+    },
+    {
+      name: "only the files named",
+      files: { "out/slice-000.json": whole, "out/slice-001.json": whole },
+      paths: ["out/slice-001.json"],
+      read: ["out/slice-001.json"]
+    }
+  ])(
+    "reviews $name",
+    Effect.fnUntraced(function* ({ files, paths, read }): Effect.fn.Return<void, RepoError | CheckFailed> {
+      const found = yield* reviewedFrom({ files, paths })
+      expect(found).toEqual(read)
+    })
+  )
+
+  it.effect(
+    "fails on a folder that holds no discovery",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<string>> {
+      const failed = yield* Effect.flip(reviewedFrom({ files: { "out/sources.txt": "a.ts" }, paths: ["out"] }))
+      expect(failed.message).toContain("the folder holds no discovery")
+    })
+  )
+
+  it("asks fallow for every pair touching a slice's files, all its candidates, into the slice's file", () => {
+    expect(sliceDiscovery({ files: ["a.ts", "b.tsx"], file: "out/slice-000.json" })).toEqual([
+      "fallow",
+      "similar-code",
+      "--file",
+      "a.ts",
+      "--file",
+      "b.tsx",
+      "--top",
+      `${sliceCandidates}`,
+      "--format",
+      "json",
+      "--quiet",
+      "--output-file",
+      "out/slice-000.json"
+    ])
+  })
+
+  it("names a verdict's file by its candidate id, keeps two candidates of one review key apart, and refuses a misnamed file", () => {
+    const verdict = (ids: { readonly id: string; readonly key: string }) =>
+      S.decodeResult(SimilarCodeVerdict)({
+        candidate_id: ids.id,
+        review_key: ids.key,
+        candidate_worthy: true,
+        behaviorally_equivalent: false,
+        refactor_safe: false,
+        outcome: "related-but-distinct",
+        rationale: "Both read rows; only one keeps empty cells."
+      }).pipe(Result.getOrThrow)
+    const first = verdict({ id: "similar-code:candidate:v1:c1", key: "similar-code:review:v1:aa11" })
+    const second = verdict({ id: "similar-code:candidate:v1:c2", key: "similar-code:review:v1:aa11" })
+    expect(verdictFileName(first.candidate_id)).toBe("c1.json")
+    const gathered = gatheredVerdicts([
+      { file: "c1.json", verdict: first },
+      { file: "c2.json", verdict: second }
+    ]).pipe(Result.getOrThrow)
+    expect(A.map(gathered.verdicts, (one) => one.candidate_id)).toEqual([first.candidate_id, second.candidate_id])
+    expect(gathered.schema_version).toBe("1")
+    expect(gatheredVerdicts([{ file: "aa11.json", verdict: first }])).toEqual(
+      Result.fail("aa11.json holds the verdict on similar-code:candidate:v1:c1, whose file is c1.json")
+    )
+  })
+
+  it.effect(
+    "moves the verdicts left in the former file into the folder, keeps a file already there, and deletes the former file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const verdict = (ids: { readonly key: string; readonly rationale: string }) => ({
+        candidate_id: `similar-code:candidate:v1:${ids.key}`,
+        review_key: `similar-code:review:v1:${ids.key}`,
+        candidate_worthy: true,
+        behaviorally_equivalent: false,
+        refactor_safe: false,
+        outcome: "related-but-distinct",
+        rationale: ids.rationale
+      })
+      const files = yield* inTree(
+        {
+          [formerVerdictsFile]: json({
+            schema_version: "1",
+            verdicts: [
+              verdict({ key: "aa11", rationale: "From the branch." }),
+              verdict({ key: "bb22", rationale: "New." })
+            ]
+          }),
+          [`${verdictsFolder}/aa11.json`]: json(verdict({ key: "aa11", rationale: "From main." }))
+        },
+        Effect.gen(function* () {
+          yield* similarCodeSplitStep()
+          const repo = yield* Repo
+          const read = (file: string) =>
+            Effect.map(
+              repo.json(SimilarCodeVerdict)(repo.join(repo.root, verdictsFolder, file)),
+              (one) => one.rationale
+            )
+          const former = yield* repo.exists(repo.join(repo.root, formerVerdictsFile))
+          const kept = yield* read("aa11.json")
+          const moved = yield* read("bb22.json")
+          return { former, kept, moved }
+        })
+      )
+      expect(files).toEqual({ former: false, kept: "From main.", moved: "New." })
+    })
+  )
+})

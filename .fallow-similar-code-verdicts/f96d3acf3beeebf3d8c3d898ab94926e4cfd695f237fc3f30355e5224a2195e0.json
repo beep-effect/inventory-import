@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f96d3acf3beeebf3d8c3d898ab94926e4cfd695f237fc3f30355e5224a2195e0",
+  "review_key": "similar-code:review:v1:5de9915aad30c6ff4c4736339a5aee43a8a699302ab683db2b19b8a90d8559e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerPortal (drawer.tsx) renders `drawer-portal` as <DrawerPrimitive.Portal>; AlertDialogPortal (alert-dialog.tsx) renders `alert-dialog-portal` as <AlertDialogPrimitive.Portal>. The same Portal wrapper over two different primitives (DrawerPrimitive.Portal, AlertDialogPrimitive.Portal), kept as shadcn ships them."
+}

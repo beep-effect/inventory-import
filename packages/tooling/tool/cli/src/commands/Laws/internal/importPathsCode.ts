@@ -1,10 +1,12 @@
 /**
- * Which path reaches which file, and how React is imported (`docs/standards/imports.md`, IM-4, IM-5, IM-7 and IM-8),
+ * Which path reaches which file, and how React is imported (the standard "Imports", IM-4, IM-5, IM-7 and IM-8),
  * read from one file's syntax tree: what is wrong, and the file written the house way.
  *
- * - IM-4: a test reaches a file its package exports by the package's name, not by `../src/`;
- * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the shadcn components of
- *   `@inventory/ui` keep their aliases);
+ * **Details**
+ *
+ * - IM-4: a test reaches a file its package exports by the package's name, not by a relative path up into its `src`;
+ * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the vendored components of
+ *   `@inventory/ui` keep their `@inventory/ui/...` imports of each other);
  * - IM-7: `react` and `react-dom` are imported whole, under one name each;
  * - IM-8: in the app's web code, an import that leaves its folder is written from `@/` without its extension, and a
  *   file beside it from `./` with its extension.
@@ -15,13 +17,16 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
 import {
@@ -32,46 +37,63 @@ import {
   parseFile as parse,
   sourceOf,
   specifiersOf,
-  walkTree as walk
+  walkEntries
 } from "./effectImportsCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
 import { BoundName } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
 import { nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
-/** One workspace package: its name, its folder from the root, and its `exports`. */
+/**
+ * One workspace package: its name, its folder from the root, and its `exports`.
+ *
+ * @category models
+ */
 export interface Owner {
   readonly name: string
   readonly dir: string
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
 }
 
 /**
  * A workspace as an `Owner`, when its `package.json` names it: its folder from the root (`dir`, as given) and its
  * exports. One with no name owns its files but no name to be imported by.
+ *
+ * @category converting
  */
 export const asOwner = (workspace: {
   readonly dir: string
-  readonly manifest: { readonly name: O.Option<string>; readonly exports: Readonly<Record<string, unknown>> }
+  readonly manifest: { readonly name: O.Option<string>; readonly exports: R.ReadonlyRecord<string, unknown> }
 }): ReadonlyArray<Owner> =>
-  A.map(O.toArray(workspace.manifest.name), (name) => ({
-    name,
-    dir: workspace.dir,
-    exports: workspace.manifest.exports
-  }))
+  workspace.manifest.name.pipe(
+    O.toArray,
+    A.map((name) => ({
+      name,
+      dir: workspace.dir,
+      exports: workspace.manifest.exports
+    }))
+  )
 
-/** What the rules read besides the file: the packages, the files there are, and the app's web code. */
+/**
+ * What the rules read besides the file: the packages, the files there are, and the app's web code.
+ *
+ * @category models
+ */
 export interface Layout {
   readonly packages: ReadonlyArray<Owner>
   readonly files: HashSet.HashSet<string>
-  /** The folder `@/` names, from the root (`apps/inventory/src/web`). */
+  /** The folder `@/` names, from the root (the inventory app's web folder). */
   readonly web: string
-  /** Folders whose files keep the aliases their generator writes (the shadcn components), each ending in `/`. */
+  /** Folders whose files keep their package-name imports (the kit's vendored components), each ending in `/`. */
   readonly aliased: ReadonlyArray<string>
 }
 
-/** The name each React module is imported under. */
-export const reactNames: Readonly<Record<string, string>> = {
+/**
+ * The name each React module is imported under.
+ *
+ * @category constants
+ */
+export const reactNames: R.ReadonlyRecord<string, string> = {
   react: "React",
   "react-dom": "ReactDOM",
   "react-dom/client": "ReactDOMClient",
@@ -81,15 +103,6 @@ export const reactNames: Readonly<Record<string, string>> = {
 
 // literal-case: file extensions
 const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
-
-/** `a/b/../c/./d` as `a/c/d`. */
-export const normalize = (path: string): string =>
-  A.join(
-    A.reduce(Str.split("/")(path), A.empty<string>(), (so, part) =>
-      part === "." || Str.isEmpty(part) ? so : part === ".." ? A.dropRight(so, 1) : A.append(so, part)
-    ),
-    "/"
-  )
 
 const dirOf = (file: string): string => {
   const at = Str.lastIndexOf("/")(file)
@@ -117,7 +130,7 @@ const fileOf: {
   (layout: Layout, from: string): (specifier: string) => O.Option<string>
   (specifier: string, layout: Layout, from: string): O.Option<string>
 } = dual(3, (specifier: string, layout: Layout, from: string): O.Option<string> => {
-  const joined = normalize(`${dirOf(from)}/${Str.replace(/\?.*$/, "")(specifier)}`)
+  const joined = normalizedPath(`${dirOf(from)}/${Str.replace(/\?.*$/, "")(specifier)}`)
   const stem = Str.replace(/\.(m?js|jsx)$/, "")(joined)
   const candidates = A.flatten([
     [joined],
@@ -144,6 +157,23 @@ const ownerOf: {
 const targetPath = (target: unknown): O.Option<string> =>
   P.isString(target) ? O.some(target) : P.isObject(target) ? A.findFirst(R.values(target), P.isString) : O.none()
 
+/** The name a pattern key gives a file its one `*` matches, ranked after an exact key's. */
+const patternNamed = ({
+  parts,
+  file,
+  key
+}: {
+  readonly parts: ReadonlyArray<string>
+  readonly file: string
+  readonly key: string
+}): ReadonlyArray<readonly [number, string]> => {
+  const [prefix = "", suffix = ""] = parts
+  if (parts.length !== 2 || !Str.startsWith(prefix)(file) || !Str.endsWith(suffix)(file)) return []
+  if (file.length <= prefix.length + suffix.length) return []
+  const middle = Str.slice(prefix.length, file.length - suffix.length)(file)
+  return Str.includes("*")(key) ? [[1, Str.replace("*", middle)(key)] as const] : []
+}
+
 /**
  * The name a consumer imports one file of a package by, when the package exports it: an exact key first, then a
  * pattern, the shortest name first, and only a name that resolves back to the same file.
@@ -157,21 +187,17 @@ const exportedAs: {
     return O.match(targetPath(target), {
       onNone: () => [],
       onSome: (written) => {
-        const full = normalize(`${owner.dir}/${written}`)
+        const full = normalizedPath(`${owner.dir}/${written}`)
         const parts = Str.split("*")(full)
         if (parts.length === 1) return full === file ? [[0, key] as const] : []
-        const [prefix = "", suffix = ""] = parts
-        if (parts.length !== 2 || !Str.startsWith(prefix)(file) || !Str.endsWith(suffix)(file)) return []
-        if (file.length <= prefix.length + suffix.length) return []
-        const middle = Str.slice(prefix.length, file.length - suffix.length)(file)
-        return Str.includes("*")(key) ? [[1, Str.replace("*", middle)(key)] as const] : []
+        return patternNamed({ parts, file, key })
       }
     })
   })
   const backToFile = (key: string) =>
-    O.exists(
-      O.flatMap(resolveExport({ exports: owner.exports, subpath: key }), targetPath),
-      (written) => normalize(`${owner.dir}/${written}`) === file
+    resolveExport({ exports: owner.exports, subpath: key }).pipe(
+      O.flatMap(targetPath),
+      O.exists((written) => normalizedPath(`${owner.dir}/${written}`) === file)
     )
   return O.map(
     A.head(
@@ -196,7 +222,17 @@ const exportedAs: {
 /**
  * The name a consumer imports a package's file by, when the package exports it (IM-4).
  *
- * @example exportName({ owner, file: "packages/review/src/Kept/Kept.atoms.ts" }) // O.some("@inventory/review/Kept/Kept.atoms")
+ * **Example** (Resolving the published name of a review atom)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { exportName } from "./importPathsCode.ts"
+ *
+ * const owner = { name: "@inventory/review", dir: "packages/review", exports: { "./*.atoms": "./src/*.atoms.ts" } }
+ * exportName({ owner, file: "packages/review/src/Kept/Kept.atoms.ts" }) // => O.some("@inventory/review/Kept/Kept.atoms")
+ * ```
+ *
+ * @category getters
  */
 export const exportName = (input: { readonly owner: Owner; readonly file: string }): O.Option<string> =>
   exportedAs(input.owner, input.file)
@@ -206,12 +242,9 @@ const fileOfName: {
   (specifier: string): (owner: Owner) => O.Option<string>
   (owner: Owner, specifier: string): O.Option<string>
 } = dual(2, (owner: Owner, specifier: string): O.Option<string> =>
-  O.map(
-    O.flatMap(
-      resolveExport({ exports: owner.exports, subpath: `.${Str.slice(owner.name.length)(specifier)}` }),
-      targetPath
-    ),
-    (written) => normalize(`${owner.dir}/${written}`)
+  resolveExport({ exports: owner.exports, subpath: `.${Str.slice(owner.name.length)(specifier)}` }).pipe(
+    O.flatMap(targetPath),
+    O.map((written) => normalizedPath(`${owner.dir}/${written}`))
   )
 )
 
@@ -231,25 +264,28 @@ const testFault: {
   (file: string, layout: Layout, owner: Owner, specifier: string): PathFault
 } = dual(4, (file: string, layout: Layout, owner: Owner, specifier: string): PathFault =>
   Str.startsWith(`${owner.dir}/test/`)(file) && isRelative(specifier)
-    ? O.flatMap(O.filter(fileOf(specifier, layout, file), Str.startsWith(`${owner.dir}/src/`)), (target) =>
-        O.map(
-          exportedAs(owner, target),
-          (name) => [ImportFault.cases.TestRelative.make({ source: specifier, write: name }), name] as const
+    ? fileOf(specifier, layout, file).pipe(
+        O.filter(Str.startsWith(`${owner.dir}/src/`)),
+        O.flatMap((target) =>
+          O.map(
+            exportedAs(owner, target),
+            (name) => [ImportFault.cases.TestRelative.make({ source: specifier, write: name }), name] as const
+          )
         )
       )
     : O.none()
 )
 
-/** IM-5: a package's src by the package's own name, outside the shadcn components' aliased folders. */
+/** IM-5: a package's src by the package's own name, outside the kit's vendored folders. */
 const ownNameFault: {
   (owner: Owner, file: string, specifier: string): (layout: Layout) => PathFault
   (layout: Layout, owner: Owner, file: string, specifier: string): PathFault
 } = dual(4, (layout: Layout, owner: Owner, file: string, specifier: string): PathFault => {
   if (!Str.startsWith(`${owner.dir}/src/`)(file) || !isOwnName(owner, specifier)) return O.none()
   if (A.some(layout.aliased, (folder) => Str.startsWith(folder)(file))) return O.none()
-  const write = O.getOrElse(
-    O.map(fileOfName(owner, specifier), (target) => relativeTo(dirOf(file), target)),
-    () => ""
+  const write = fileOfName(owner, specifier).pipe(
+    O.map((target) => relativeTo(dirOf(file), target)),
+    O.getOrElse(() => "")
   )
   return O.some([ImportFault.cases.OwnName.make({ source: specifier, write }), write] as const)
 })
@@ -313,19 +349,20 @@ const pathFault: {
 )
 
 /** The string node each import, re-export or `import(…)` of the file names its module by. */
-const specifierNodes = (program: Node): ReadonlyArray<Node> => {
-  let found: ReadonlyArray<Node> = []
-  walk(program, O.none(), (node) => {
-    if (!typeIs(node, ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"]))
-      return
-    const literal = O.filter(
-      child(node, "source"),
-      (source) => source.type === syntaxNodeTypes.Literal && P.isString(source["value"])
+const specifierNodes = (program: Node): ReadonlyArray<Node> =>
+  A.fromIterable(
+    Iterable.filterMap(
+      walkEntries(program),
+      Filter.fromPredicateOption(({ node }) =>
+        typeIs(node, ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"])
+          ? O.filter(
+              child(node, "source"),
+              (source) => source.type === syntaxNodeTypes.Literal && P.isString(source["value"])
+            )
+          : O.none()
+      )
     )
-    if (O.isSome(literal)) found = A.append(found, literal.value)
-  })
-  return found
-}
+  )
 
 const valueOf = (literal: Node): string => (P.isString(literal["value"]) ? literal["value"] : "")
 
@@ -383,7 +420,20 @@ const reactFaults = (program: Node): ReadonlyArray<Hit> =>
 /**
  * What is wrong with the paths and the React imports of one file (`file` from the root).
  *
- * @example judgePaths(layout)("packages/review/test/Kept.test.ts", source) // the test-relative and React faults
+ * **Example** (Detecting a named React import in a test file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+ * import { judgePaths } from "./importPathsCode.ts"
+ *
+ * const layout = { packages: [], files: HashSet.empty<string>(), web: "apps/sample/src/web", aliased: [] }
+ * const source = 'import { Fragment } from "react"'
+ * const hits = judgePaths(layout)("packages/review/test/Kept.test.ts", source)
+ * A.map(hits, (hit) => hit.fault._tag) // => ["ReactNamed"]
+ * ```
+ *
+ * @category converting
  */
 export const judgePaths =
   (layout: Layout) =>
@@ -450,7 +500,7 @@ const seenAs: {
     scope: {
       readonly declarations: ReadonlyArray<Node>
       readonly used: ReadonlyArray<string>
-      readonly renames: Readonly<Record<string, string>>
+      readonly renames: R.ReadonlyRecord<string, string>
     },
     above: Node | undefined
   ): (node: Node) => Seen
@@ -459,7 +509,7 @@ const seenAs: {
     scope: {
       readonly declarations: ReadonlyArray<Node>
       readonly used: ReadonlyArray<string>
-      readonly renames: Readonly<Record<string, string>>
+      readonly renames: R.ReadonlyRecord<string, string>
     },
     above: Node | undefined
   ): Seen
@@ -470,7 +520,7 @@ const seenAs: {
     scope: {
       readonly declarations: ReadonlyArray<Node>
       readonly used: ReadonlyArray<string>
-      readonly renames: Readonly<Record<string, string>>
+      readonly renames: R.ReadonlyRecord<string, string>
     },
     above: Node | undefined
   ): Seen => {
@@ -527,15 +577,16 @@ const reactEdits: {
     )
     // A module's name must be free: bound by nothing but its own imports.
     const used = A.dedupe(A.map(wrong, (declaration) => reactNames[O.getOrElse(sourceOf(declaration), () => "")] ?? ""))
-    let seen: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node>; readonly as: Seen }> = []
-    walk(program, O.none(), (node, parent) => {
-      if (!typeIs(node, ["Identifier", "JSXIdentifier"])) return
-      seen = A.append(seen, {
-        node,
-        parent,
-        as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent))
-      })
-    })
+    const seen = A.fromIterable(
+      Iterable.filterMap(
+        walkEntries(program),
+        Filter.fromPredicateOption(({ node, parent }) =>
+          typeIs(node, ["Identifier", "JSXIdentifier"])
+            ? O.some({ node, parent, as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent)) })
+            : O.none()
+        )
+      )
+    )
     const clash = A.some(seen, (one) => one.as === "Clash")
     const shadowed = A.map(
       A.filter(seen, (one) => one.as === "Shadowed"),
@@ -591,6 +642,8 @@ const reactEdits: {
 /**
  * One file written the house way: each path IM-4, IM-5 or IM-8 refuses replaced by the one it gives, and each React
  * import made whole with the names it brought written through the module. Returns the new text, and what it left.
+ *
+ * @category converting
  */
 export const repairPaths =
   (layout: Layout) =>

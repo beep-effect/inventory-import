@@ -16,6 +16,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $I } from "../internal/identity.ts"
@@ -38,18 +40,25 @@ const OrganizationSlugStem = S.String.pipe(
   ),
   $I.annotate("OrganizationSlugStem", {
     description: "The words of an organization's slug, read from the name the person typed."
-  })
+  }),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
 )
-/** The codec used to read the stem before adding the random suffix. */
+/**
+ * The codec used to read the stem before adding the random suffix.
+ *
+ * @category constants
+ */
 export const organizationSlugCodecs = { stem: OrganizationSlugStem }
-const readStem = S.decodeEffect(organizationSlugCodecs.stem)
 
-/** A slug the organization plugin requires: the name's words, plus a short random suffix. */
+/** A slug the organization plugin requires: the name's words, plus a short random suffix.
+ *
+ * @category constructors
+ */
 export const slugFor = Effect.fn("OrganizationSlug.slugFor")(function* (
   name: string
 ): Effect.fn.Return<string, never, SecureRandom.SecureRandom> {
   // Every name reads as a stem ("organization" when it has no letter or digit), so the decode cannot fail.
-  const stem = yield* readStem(name).pipe(
+  const stem = yield* OrganizationSlugStem.decodeEffect(name).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(Invariant.make({ message: "An organization's name did not read as a slug's words" }))
     )
@@ -59,7 +68,10 @@ export const slugFor = Effect.fn("OrganizationSlug.slugFor")(function* (
   return `${stem}-${Str.takeLeft(suffix, 6)}`
 })
 
-/** Generates a slug using the browser's Web Crypto at the auth boundary. */
+/** Generates a slug using the browser's Web Crypto at the auth boundary.
+ *
+ * @category constructors
+ */
 export const organizationSlug = Effect.fnUntraced(function* (
   name: string
 ): Effect.fn.Return<string, never, Scope.Scope> {

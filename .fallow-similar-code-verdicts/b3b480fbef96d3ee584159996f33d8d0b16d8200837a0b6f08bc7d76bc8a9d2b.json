@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b3b480fbef96d3ee584159996f33d8d0b16d8200837a0b6f08bc7d76bc8a9d2b",
+  "review_key": "similar-code:review:v1:3bb7897395ea023e375f17a84bc7241960518ec780bc8d1123f38cba31003125",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode exportedBy names what an export statement exports, including its specifiers. processExitsCode lexicalDeclarations gives the declaration node of a statement when it is block-scoped. Exported names against lexical declaration nodes."
+}

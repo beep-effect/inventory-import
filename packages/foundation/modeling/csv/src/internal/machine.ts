@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as MutableList from "effect/MutableList"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
@@ -49,53 +50,101 @@ import { $I } from "./identity.ts"
 
 // ── the state between chunks, as schemas ─────────────────────────────────────────────────────────────────────────────
 
-/** Where the machine is inside a record. */
+/**
+ * Before a field
+ *
+ * @category models
+ */
 export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("FieldStart") }).pipe($I.annotate("FieldStart", { description: "Before a field" }))
 ) {}
 
-/** `FieldStart` on the wire. */
 export declare namespace FieldStart {
+  /**
+   * `FieldStart` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "FieldStart"
   }
 }
-/** Inside a field that did not start with a quote. */
+/**
+ * Inside an unquoted field
+ *
+ * **Details**
+ *
+ * Inside a field that did not start with a quote.
+ *
+ * @category models
+ */
 export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("Unquoted") }).pipe($I.annotate("Unquoted", { description: "Inside an unquoted field" }))
 ) {}
 
-/** `Unquoted` on the wire. */
 export declare namespace Unquoted {
+  /**
+   * `Unquoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "Unquoted"
   }
 }
-/** Inside a quoted field. */
+/**
+ * Inside a quoted field
+ *
+ * @category models
+ */
 export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("Quoted") }).pipe($I.annotate("Quoted", { description: "Inside a quoted field" }))
 ) {}
 
-/** `Quoted` on the wire. */
 export declare namespace Quoted {
+  /**
+   * `Quoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "Quoted"
   }
 }
-/** Just after a quote inside a quoted field: it closes the field or starts a doubled quote. */
+/**
+ * Just after a quote inside a quoted field
+ *
+ * **Details**
+ *
+ * Just after a quote inside a quoted field: it closes the field or starts a doubled quote.
+ *
+ * @category models
+ */
 export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("QuoteInQuoted") }).pipe(
     $I.annotate("QuoteInQuoted", { description: "Just after a quote inside a quoted field" })
   )
 ) {}
 
-/** `QuoteInQuoted` on the wire. */
 export declare namespace QuoteInQuoted {
+  /**
+   * `QuoteInQuoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "QuoteInQuoted"
   }
 }
-/** Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule). */
+/**
+ * Spaces after a closing quote
+ *
+ * **Details**
+ *
+ * Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule).
+ *
+ * @category models
+ */
 export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly brand: unique symbol }>()(
   S.Struct({
     mode: S.tag("AfterQuoteSpaces"),
@@ -103,8 +152,12 @@ export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly bran
   }).pipe($I.annotate("AfterQuoteSpaces", { description: "Spaces after a closing quote" }))
 ) {}
 
-/** `AfterQuoteSpaces` on the wire. */
 export declare namespace AfterQuoteSpaces {
+  /**
+   * `AfterQuoteSpaces` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "AfterQuoteSpaces"
     readonly spaces: CsvIndex.Encoded
@@ -113,13 +166,22 @@ export declare namespace AfterQuoteSpaces {
 
 /** Where the machine is inside a record. */
 const Mode = LiteralKit(["FieldStart", "Unquoted", "Quoted", "QuoteInQuoted", "AfterQuoteSpaces"])
+/**
+ * Where the machine is in a record
+ *
+ * @category models
+ */
 export const MachineMode = Mode.mapMembers(() =>
   Tuple.make(FieldStart, Unquoted, Quoted, QuoteInQuoted, AfterQuoteSpaces)
 ).pipe(S.toTaggedUnion("mode"), $I.annotate("MachineMode", { description: "Where the machine is in a record" }))
 export type MachineMode = typeof MachineMode.Type
 
-/** `MachineMode` on the wire. */
 export declare namespace MachineMode {
+  /**
+   * The encoded form accepted by the `MachineMode` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | FieldStart.Encoded
     | Unquoted.Encoded
@@ -136,7 +198,11 @@ class FinishedCell extends S.Opaque<FinishedCell, { readonly brand: unique symbo
 ) {}
 
 const point = CsvIndex
-/** The machine's state between chunks. */
+/**
+ * The parser's state between chunks
+ *
+ * @category models
+ */
 export class MachineState extends S.Opaque<MachineState, { readonly brand: unique symbol }>()(
   S.Struct({
     mode: MachineMode.pipe(
@@ -224,8 +290,12 @@ export class MachineState extends S.Opaque<MachineState, { readonly brand: uniqu
   static readonly initial: MachineState = MachineState.make({})
 }
 
-/** `MachineState` on the wire. */
 export declare namespace MachineState {
+  /**
+   * `MachineState` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: MachineMode.Encoded
     readonly cells: ReadonlyArray<RawRecord.Encoded["cells"][number]>
@@ -252,7 +322,15 @@ export declare namespace MachineState {
   }
 }
 
-/** A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow. */
+/**
+ * A record as the machine emits it
+ *
+ * **Details**
+ *
+ * A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow.
+ *
+ * @category models
+ */
 export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symbol }>()(
   S.Struct({
     cells: S.NonEmptyArray(FinishedCell)
@@ -270,8 +348,12 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
   static readonly textCells = (record: RawRecord): CsvRecord => A.map(record.cells, (cell) => cell.text)
 }
 
-/** `RawRecord` on the wire. */
 export declare namespace RawRecord {
+  /**
+   * `RawRecord` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly cells: A.NonEmptyReadonlyArray<{ readonly text: CsvCell.Encoded; readonly quoted: boolean }>
     readonly record: CsvIndex.Encoded
@@ -280,7 +362,11 @@ export declare namespace RawRecord {
   }
 }
 
-/** The rules the machine reads by. */
+/**
+ * The parser rules with the chosen delimiter
+ *
+ * @category models
+ */
 export class MachineConfig extends S.Opaque<
   MachineConfig,
   {
@@ -297,10 +383,16 @@ export class MachineConfig extends S.Opaque<
       S.annotateKey({ description: "The caps on fields, records and characters, defaulted when absent" })
     )
   }).pipe($I.annotate("MachineConfig", { description: "The parser rules with the chosen delimiter" }))
-) {}
+) {
+  static readonly decodeUnknownResult = S.decodeUnknownResult(MachineConfig)
+}
 
-/** `MachineConfig` on the wire. */
 export declare namespace MachineConfig {
+  /**
+   * `MachineConfig` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly delimiter: CsvDelimiter.Encoded
     readonly quotes: CsvQuoteRule.Encoded
@@ -311,7 +403,11 @@ export declare namespace MachineConfig {
   }
 }
 
-/** What one step produced. */
+/**
+ * What one step produced.
+ *
+ * @category models
+ */
 export interface Step {
   readonly state: MachineState
   readonly records: ReadonlyArray<RawRecord>
@@ -322,9 +418,9 @@ export interface Step {
 
 type Mode = typeof Mode.Type
 
-const isFatal = CsvDiagnostic.isAnyOf(["Fatal"])
+type Emission = Result.Result<RawRecord, CsvDiagnostic>
 
-/** The working references and append-only buffers for one chunk. */
+/** The parser state for one chunk and the events emitted by the current transition. */
 class Run {
   readonly mode: MutableRef.MutableRef<Mode>
   readonly spaces: MutableRef.MutableRef<number>
@@ -349,8 +445,7 @@ class Run {
   readonly mixedReported: MutableRef.MutableRef<boolean>
   readonly stopped: MutableRef.MutableRef<boolean>
   readonly cells = MutableList.make<FinishedCell>()
-  readonly records = MutableList.make<RawRecord>()
-  readonly diagnostics = MutableList.make<CsvDiagnostic>()
+  readonly emissions = MutableList.make<Emission>()
 
   readonly config: MachineConfig
 
@@ -381,7 +476,8 @@ class Run {
     this.stopped = MutableRef.make<boolean>(state.stopped)
   }
 
-  snapshot(): Step {
+  snapshot(emissions: Iterable<Emission>): Step {
+    const [records, diagnostics] = A.separate(emissions)
     const mode: MachineMode = Mode.is.AfterQuoteSpaces(this.mode.current)
       ? AfterQuoteSpaces.make({ spaces: this.spaces.current })
       : MachineMode.cases[this.mode.current].make({})
@@ -410,8 +506,8 @@ class Run {
         mixedReported: this.mixedReported.current,
         stopped: this.stopped.current
       }),
-      records: MutableList.toArray(this.records),
-      diagnostics: MutableList.toArray(this.diagnostics)
+      records,
+      diagnostics
     }
   }
 
@@ -427,8 +523,8 @@ class Run {
   }
 
   report(diagnostic: CsvDiagnostic): void {
-    MutableList.append(this.diagnostics, diagnostic)
-    if (isFatal(diagnostic)) this.stopped.current = true
+    MutableList.append(this.emissions, Result.fail(diagnostic))
+    if (CsvDiagnostic.guards.Fatal(diagnostic)) this.stopped.current = true
   }
 
   readonly limit: {
@@ -470,20 +566,9 @@ class Run {
     else this.checkField()
   }
 
-  /** Finishes the current record's last field and emits the record with how it ended. */
-  endRecord(end: CsvRecordEnd): void {
-    if (!Mode.is.FieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
-    if (this.stopped.current) return
-    const cells = MutableList.takeAll(this.cells)
-    const recordIndex = this.record.current
-    const span = this.span(
-      this.recordOffset.current,
-      this.offset.current - this.recordOffset.current,
-      this.recordLine.current,
-      this.recordCharacter.current
-    )
-    this.content.current = false
-    this.record.current += 1
+  /** Remembers the first line ending and reports a later mixed terminator once. */
+  private readonly rememberEnd = (input: { readonly end: CsvRecordEnd; readonly span: CsvTextSpan }): void => {
+    const { end, span } = input
     if (!CsvRecordEnd.is.EndOfInput(end)) {
       O.match(this.firstEnd.current, {
         onNone: () => {
@@ -502,17 +587,26 @@ class Run {
         }
       })
     }
-    if (!A.isArrayNonEmpty(cells)) return
-    if (
-      CsvBlankLineRule.is.Skip(this.config.blankLines) &&
-      cells.length === 1 &&
-      !cells[0].quoted &&
-      Str.isEmpty(cells[0].text)
-    )
-      return
-    O.match(this.width.current, {
+  }
+
+  /** Whether the configured blank-line rule skips a finished record. */
+  private readonly skipsBlank = (cells: readonly [FinishedCell, ...ReadonlyArray<FinishedCell>]): boolean =>
+    CsvBlankLineRule.is.Skip(this.config.blankLines) &&
+    cells.length === 1 &&
+    !cells[0].quoted &&
+    Str.isEmpty(cells[0].text)
+
+  /** Reports a ragged record and pads it when the configured rule permits it. */
+  private readonly padRecord = (input: {
+    readonly cells: readonly [FinishedCell, ...ReadonlyArray<FinishedCell>]
+    readonly span: CsvTextSpan
+    readonly recordIndex: number
+  }) => {
+    const { cells, span, recordIndex } = input
+    return O.match(this.width.current, {
       onNone: () => {
         this.width.current = O.some(cells.length)
+        return cells
       },
       onSome: (width) => {
         if (cells.length !== width) {
@@ -522,14 +616,41 @@ class Run {
               RaggedRecord.make({ at: span, record: recordIndex, expected: width, actual: cells.length })
             )
           )
-          if (CsvRaggedRule.is.Pad(this.config.ragged)) {
-            while (cells.length < width) {
-              cells.push(FinishedCell.make({ text: "", quoted: false }))
-            }
+          if (CsvRaggedRule.is.Pad(this.config.ragged) && cells.length < width) {
+            return A.appendAll(
+              cells,
+              A.makeBy(width - cells.length, () => FinishedCell.make({ text: "", quoted: false }))
+            )
           }
         }
+        return cells
       }
     })
+  }
+
+  /** Finishes the last field unless a preceding delimiter already finished an empty record. */
+  private readonly finishLastField = (): void => {
+    if (!Mode.is.FieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
+  }
+
+  /** Finishes the current record's last field and emits the record with how it ended. */
+  endRecord(end: CsvRecordEnd): void {
+    this.finishLastField()
+    if (this.stopped.current) return
+    const cells = MutableList.takeAll(this.cells)
+    const recordIndex = this.record.current
+    const span = this.span(
+      this.recordOffset.current,
+      this.offset.current - this.recordOffset.current,
+      this.recordLine.current,
+      this.recordCharacter.current
+    )
+    this.content.current = false
+    this.record.current += 1
+    this.rememberEnd({ end, span })
+    if (!A.isArrayNonEmpty(cells)) return
+    if (this.skipsBlank(cells)) return
+    const padded = this.padRecord({ cells, span, recordIndex })
     if (this.stopped.current) return
     this.emitted.current += 1
     const { maxRecords } = this.config.limits
@@ -537,7 +658,10 @@ class Run {
       this.limit("Records", maxRecords, span)
       return
     }
-    MutableList.append(this.records, RawRecord.make({ cells, record: recordIndex, span, end }))
+    MutableList.append(
+      this.emissions,
+      Result.succeed(RawRecord.make({ cells: padded, record: recordIndex, span, end }))
+    )
   }
 
   startRecordIfNeeded(): void {
@@ -567,20 +691,18 @@ class Run {
     }
   }
 
-  push(text: string): void {
+  *push(text: string): Generator<Emission> {
     const length = text.length
     let i = 0
     while (i < length && !this.stopped.current) {
       if (this.held.current) {
-        if (text[i] === "\n") {
-          this.releaseHeld(true)
-          i += 1
-          continue
-        }
-        this.releaseHeld(false)
-        if (this.stopped.current) break
+        const lineFeedFollows = text[i] === "\n"
+        this.releaseHeld(lineFeedFollows)
+        if (lineFeedFollows) i += 1
+      } else {
+        i = this.step(this.mode.current)(text, i)
       }
-      i = this.step(this.mode.current)(text, i)
+      if (this.emissions.head !== undefined) yield* MutableList.takeAll(this.emissions)
     }
   }
 
@@ -602,20 +724,9 @@ class Run {
     (text: string, i: number): number
   } = dual(2, (text: string, i: number): number => {
     const delimiter = this.config.delimiter
-    const length = text.length
     const c = text[i]
     if (c === "\r" || c === "\n") {
-      if (Mode.is.FieldStart(this.mode.current) && !this.content.current) {
-        // A blank line: a record of one empty cell.
-        this.startRecordIfNeeded()
-      }
-      if (c === "\r") {
-        this.breakLine(1)
-        this.held.current = true
-      } else {
-        this.breakLine(1)
-        this.endRecord("Lf")
-      }
+      this.plainLineBreak(c)
       return i + 1
     }
     this.startRecordIfNeeded()
@@ -624,7 +735,23 @@ class Run {
       this.advance(1)
       return i + 1
     }
-    if (c === '"' && Mode.is.FieldStart(this.mode.current)) {
+    if (c === '"') return this.plainQuote(i)
+    return this.plainRun(text, i)
+  })
+
+  /** Counts a line break outside quotes, holding CR for possible CRLF. */
+  private readonly plainLineBreak = (c: string): void => {
+    if (Mode.is.FieldStart(this.mode.current) && !this.content.current) {
+      this.startRecordIfNeeded()
+    }
+    this.breakLine(1)
+    if (c === "\r") this.held.current = true
+    else this.endRecord("Lf")
+  }
+
+  /** Opens a quoted field or reports a stray quote in unquoted text. */
+  private readonly plainQuote = (i: number): number => {
+    if (Mode.is.FieldStart(this.mode.current)) {
       this.mode.current = "Quoted"
       this.fieldQuoted.current = true
       this.quoteOffset.current = this.offset.current
@@ -633,30 +760,33 @@ class Run {
       this.advance(1)
       return i + 1
     }
-    if (c === '"') {
-      this.quoteFinding(StrayQuote)
-      if (this.stopped.current) return i
-      this.field.current += '"'
-      this.advance(1)
-      this.checkField()
-      return i + 1
-    }
+    this.quoteFinding(StrayQuote)
+    if (this.stopped.current) return i
+    this.field.current += '"'
+    this.advance(1)
+    this.checkField()
+    return i + 1
+  }
+
+  /** Consumes ordinary unquoted text up to the next delimiter, quote, break or limit. */
+  private readonly plainRun: {
+    (i: number): (text: string) => number
+    (text: string, i: number): number
+  } = dual(2, (text: string, i: number): number => {
     // A run of ordinary characters, read no further than the first unit that crosses a cap, so the cap's finding
     // names that unit however the text was cut into pieces.
     this.mode.current = "Unquoted"
     const { maxFieldLength, maxRecordLength } = this.config.limits
-    const budget = Math.max(
-      0,
-      Math.min(
-        maxFieldLength - this.field.current.length,
-        maxRecordLength - (this.offset.current - this.recordOffset.current)
-      )
+    const remaining = Math.min(
+      maxFieldLength - this.field.current.length,
+      maxRecordLength - (this.offset.current - this.recordOffset.current)
     )
-    const stop = Math.min(length, i + budget + 1)
+    const budget = Math.max(0, remaining)
+    const stop = Math.min(text.length, i + budget + 1)
     let j = i + 1
     while (j < stop) {
       const d = text[j]
-      if (d === delimiter || d === '"' || d === "\r" || d === "\n") break
+      if (d === this.config.delimiter || d === '"' || d === "\r" || d === "\n") break
       j += 1
     }
     this.field.current += Str.slice(i, j)(text)
@@ -680,28 +810,33 @@ class Run {
     while (j < length) {
       const d = text[j]
       if (d === '"') break
-      if (d === "\r") {
-        this.line.current += 1
-        this.character.current = 0
-        this.offset.current += 1
-        this.crInQuotes.current = true
-      } else if (d === "\n") {
-        if (!this.crInQuotes.current) {
-          this.line.current += 1
-        }
-        this.character.current = 0
-        this.offset.current += 1
-        this.crInQuotes.current = false
-      } else {
-        this.crInQuotes.current = false
-        this.advance(1)
-      }
+      this.advanceQuoted(d)
       j += 1
     }
     this.field.current += Str.slice(i, j)(text)
     this.checkField()
     return j
   })
+
+  /** Advances the position inside a quoted field, counting CRLF as one line. */
+  private readonly advanceQuoted = (d: string | undefined): void => {
+    if (d === "\r") {
+      this.line.current += 1
+      this.character.current = 0
+      this.offset.current += 1
+      this.crInQuotes.current = true
+    } else if (d === "\n") {
+      if (!this.crInQuotes.current) {
+        this.line.current += 1
+      }
+      this.character.current = 0
+      this.offset.current += 1
+      this.crInQuotes.current = false
+    } else {
+      this.crInQuotes.current = false
+      this.advance(1)
+    }
+  }
 
   /** Just after a quote inside quotes: a second quote is a quote in the text, anything else closes the field. */
   private readonly closingQuoteStep: {
@@ -745,25 +880,14 @@ class Run {
     (i: number): (text: string) => number
     (text: string, i: number): number
   } = dual(2, (text: string, i: number): number => {
-    const delimiter = this.config.delimiter
     const c = text[i]
     if (c === " ") {
       this.spaces.current += 1
       this.advance(1)
       return i + 1
     }
-    if (c === delimiter || c === "\r" || c === "\n") {
-      if (CsvQuoteRule.is.Strict(this.config.quotes)) {
-        this.quoteFinding(TextAfterClosingQuote)
-        return i
-      }
-      if (c === delimiter) {
-        this.endField()
-        this.advance(1)
-        return i + 1
-      }
-      this.mode.current = "Unquoted"
-      return i
+    if (this.isFieldEnd(c)) {
+      return this.closeAfterSpaces({ c, i })
     }
     this.quoteFinding(TextAfterClosingQuote)
     if (this.stopped.current) return i
@@ -779,6 +903,26 @@ class Run {
     this.advance(1)
     return i + 1
   })
+
+  /** A delimiter or line break ends an unquoted field. */
+  private readonly isFieldEnd = (c: string | undefined): boolean =>
+    c === this.config.delimiter || c === "\r" || c === "\n"
+
+  /** Closes a field after trailing spaces, unless strict quoting refuses them. */
+  private readonly closeAfterSpaces = (input: { readonly c: string | undefined; readonly i: number }): number => {
+    const { c, i } = input
+    if (CsvQuoteRule.is.Strict(this.config.quotes)) {
+      this.quoteFinding(TextAfterClosingQuote)
+      return i
+    }
+    if (c === this.config.delimiter) {
+      this.endField()
+      this.advance(1)
+      return i + 1
+    }
+    this.mode.current = "Unquoted"
+    return i
+  }
 
   end(): void {
     if (this.stopped.current) return
@@ -803,22 +947,87 @@ class Run {
   }
 }
 
-/** Reads one chunk. */
+/** Reads one chunk.
+ *
+ * @category programs
+ */
 export const push: {
+  /**
+   * Data-last. Buffering an unfinished record.
+   *
+   * **Example** (Buffering an unfinished record)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   *
+   * Machine.push("a,b", config)(Machine.MachineState.initial).records.length // => 0
+   * ```
+   */
   (chunk: string, config: MachineConfig): (state: MachineState) => Step
+  /**
+   * Data-first. Emitting a record at a newline.
+   *
+   * **Example** (Emitting a record at a newline)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   *
+   * Machine.push(Machine.MachineState.initial, "a,b\n", config).records.length // => 1
+   * ```
+   */
   (state: MachineState, chunk: string, config: MachineConfig): Step
 } = dual(3, (state: MachineState, chunk: string, config: MachineConfig): Step => {
   const run = new Run(state, config)
-  run.push(chunk)
-  return run.snapshot()
+  return run.snapshot(run.push(chunk))
 })
 
-/** Flushes the last record at the end of the input. */
+/** Flushes the last record at the end of the input.
+ *
+ * @category programs
+ */
 export const end: {
+  /**
+   * Data-last. Flushing a final record without a newline.
+   *
+   * **Example** (Flushing a final record without a newline)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   * const pending = Machine.push(Machine.MachineState.initial, "bolt,4", config).state
+   *
+   * Machine.end(config)(pending).records.length // => 1
+   * ```
+   */
   (config: MachineConfig): (state: MachineState) => Step
+  /**
+   * Data-first. Preserving both cells at end of input.
+   *
+   * **Example** (Preserving both cells at end of input)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   * const pending = Machine.push(Machine.MachineState.initial, "bolt,4", config).state
+   *
+   * const step = Machine.end(pending, config)
+   * A.map(step.records, Machine.RawRecord.textCells) // => [["bolt", "4"]]
+   * ```
+   */
   (state: MachineState, config: MachineConfig): Step
 } = dual(2, (state: MachineState, config: MachineConfig): Step => {
   const run = new Run(state, config)
   run.end()
-  return run.snapshot()
+  return run.snapshot(MutableList.takeAll(run.emissions))
 })

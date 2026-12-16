@@ -10,28 +10,39 @@ import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-
-import { inject } from "vitest"
 
 import * as English from "@beep/locale/English"
 import { ReaderLocale } from "@beep/locale/ReaderLocale"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { RemoveRequest, TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import { TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { ItemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { emptyText } from "@inventory/catalog-domain/Review/CellReading.rules"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -39,9 +50,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
-
-import type { PropertyRuns } from "../../../../vitest.shared.ts"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const member: {
   (name: string, role: Role, organization: string): (id: string) => Member
@@ -89,7 +98,7 @@ export const stagedTableOf = <H extends string>(input: {
   readonly headings: ReadonlyArray<H>
   readonly lines: ReadonlyArray<Partial<Record<H, string>>>
 }): StagedTable => {
-  const blank = R.fromEntries(A.map(input.headings, (heading) => [heading, emptyText] as const))
+  const blank = R.fromIterableWith(input.headings, (heading) => [heading, emptyText] as const)
   return StagedTable.make({
     fileName: input.fileName,
     kind: "Csv",
@@ -187,15 +196,6 @@ export const stage = Effect.fnUntraced(function* (
 })
 
 /**
- * A long property's run count: `full` where today's count runs (a workstation, the push to main, the nightly), `short`
- * on a pull request's CI. The variable is the root's (`PROPERTY_RUNS`, read once in vitest.shared.ts).
- *
- * @example
- * runsOf({ full: 2000, short: 500 }) // 500 on a pull request, 2000 elsewhere
- */
-export const runsOf = (counts: Readonly<Record<PropertyRuns, number>>): number => counts[inject("propertyRuns")]
-
-/**
  * A new press of Confirm, spread into `ConfirmRequest.make`: its own id, and what it names of the import. The twins
  * run without the catalog's model, which alone reads `seen` and `shown`, so only the id matters here.
  */
@@ -205,5 +205,106 @@ export const confirmPress = () => ({ commandId: ConfirmId.make(SecureRandom.uuid
 export const takeBackPress = (): TakeBackRequest =>
   TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: 0 })
 
-/** A new press of Remove, over the twins. */
-export const removePress = (): RemoveRequest => RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: 0 })
+/** `ItemRows`' store behind a gate, and the two moves of the gate. */
+export type HeldItemRows = {
+  /** The store and its records, as `itemRowsMemory` gives them, behind the gate. */
+  readonly layer: Layer.Layer<ItemRowStore | ItemRowsMemory>
+  /** Shuts the gate: each write of `ItemRows` is refused as storage unavailable, so the projection does not advance. */
+  readonly hold: Effect.Effect<void>
+  /** Opens the gate: the next write goes through. */
+  readonly letThrough: Effect.Effect<void>
+}
+
+/**
+ * `ItemRows` held back on demand, for a test of what waits for it. A refused batch is handed again only when the
+ * organization's next item event reaches the projection: after `letThrough`, send `nudgeOf` the organization.
+ */
+export const heldItemRows = Effect.fnUntraced(function* (): Effect.fn.Return<HeldItemRows> {
+  const open = yield* Ref.make(true)
+  const layer = ItemRowStore.pipe(
+    Effect.service,
+    Effect.map((inner) => {
+      const write: Context.Service.Shape<typeof ItemRowStore>["write"] = dual(
+        2,
+        (writes: ReadonlyArray<ItemRowWrite>, organization: string): Effect.Effect<void, StorageUnavailable> =>
+          open.pipe(
+            Ref.get,
+            Effect.flatMap((through) =>
+              through ? inner.write(writes, organization) : Effect.fail(StorageUnavailable.make({ during: "Write" }))
+            )
+          )
+      )
+      return ItemRowStore.of({ ...inner, write })
+    }),
+    Layer.effect(ItemRowStore),
+    Layer.provideMerge(itemRowsMemory)
+  )
+  return { layer, hold: Ref.set(open, false), letThrough: Ref.set(open, true) }
+})
+
+/**
+ * The creation of an item of the organization no import wrote, made from `item` under its own SKU: its event reaches
+ * `ItemRows` under the organization's key, so a batch the gate refused is handed again.
+ */
+export const nudgeOf = Effect.fnUntraced(function* (input: {
+  readonly organizationId: string
+  readonly item: ItemFields
+}): Effect.fn.Return<CreateItem.Command> {
+  const sku = "ZZZ-0001"
+  const fields = yield* ItemFields.FromJson.encodeEffect(ItemFields.make(Struct.assign(input.item, { sku }))).pipe(
+    Effect.orDie
+  )
+  return CreateItem.Command.make({
+    organizationId: input.organizationId,
+    sku,
+    fields,
+    version: "nudge",
+    importId: ImportId.make("00000000-0000-4000-8000-0000000000ff"),
+    confirm: "nudge",
+    row: 1,
+    part: 0
+  })
+})
+
+/**
+ * Every item of the acting member's organization, by SKU, as the import store holds them: what `GET /items` answered
+ * before that read became the catalog's model's `ItemsBySku`.
+ */
+export const storedOfActor = Effect.fn("test.storedOfActor")(function* (): Effect.fn.Return<
+  ReadonlyArray<StoredItem>,
+  StorageUnavailable,
+  CurrentActor | ImportStore
+> {
+  const actor = yield* CurrentActor
+  const store = yield* ImportStore
+  return yield* store.items(actor.organizationId)
+})
+
+/**
+ * An item's whole record as a create or an edit carries it, the text the Items page's queries read back: a component
+ * counted in each, at the cost and quantity given.
+ */
+export const recordOf = (input: {
+  readonly sku: string
+  readonly name: string
+  readonly unitCost: string
+  readonly quantityOnHand: number
+}): string => {
+  const fields: ItemFields.Encoded = {
+    sku: input.sku,
+    name: input.name,
+    description: null,
+    category: "Components",
+    uom: "EA",
+    unitCost: input.unitCost,
+    quantityOnHand: input.quantityOnHand,
+    reorderPoint: null,
+    stocking: { kind: "Active" },
+    lotTracked: false,
+    tags: [],
+    firstReceivedOn: null,
+    dimensions: null,
+    vendors: []
+  }
+  return Effect.runSync(UnknownValue.FromJson.encodeEffect(fields))
+}

@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -13,12 +11,15 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The choices to keep a stored item or replace it with the file's row
  *
+ * **Details**
+ *
+ * One of the two `StoredAnswer` names.
+ *
  * @category models
  */
 export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"]).pipe(
   $I.annotate("StoredAnswer", { description: "The choices to keep a stored item or replace it with the file's row" })
 )
-/** One of the two `StoredAnswer` names. */
 export type StoredAnswer = typeof StoredAnswer.Type
 
 export declare namespace StoredAnswer {
@@ -30,5 +31,9 @@ export declare namespace StoredAnswer {
   export type Encoded = "Keep" | "Replace"
 }
 
-/** Whether a value the region holds under `storedChoice` is a keep-or-replace answer. */
-export const isStoredAnswer = S.is(StoredAnswer)
+/**
+ * Whether a value the region holds under `storedChoice` is a keep-or-replace answer.
+ *
+ * @category predicates
+ */
+export const isStoredAnswer = StoredAnswer.is

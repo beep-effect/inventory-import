@@ -76,7 +76,7 @@ const tick = Effect.gen(function* () {
 
 /** Runs `effect` while the clock moves on by 25 ms at a time, with a read of the database between. */
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
+  Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
 type Errors =
   | S.SchemaError
@@ -119,14 +119,14 @@ layer(testAppOn(host.models))("The staged table while DraftRows is held back, on
       ).pipe(marcus)
       yield* host.draftRows.close
       const finish = yield* Effect.forkChild(finishUpload({ client, id }).pipe(marcus))
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
       const waiting = yield* Fiber.await(finish).pipe(Effect.timeoutOption("0 millis"))
       assertNone(waiting)
       const behind = yield* draftsOf(fileName)
       expect(behind).toEqual([Drafts.make({ n: 0 })])
       // Asked for in that window, the table is not there, for the uploader too: why the finish must not answer yet.
       const early = yield* Effect.flip(client.imports.table({ params: { id } }).pipe(marcus))
-      assertTrue(S.is(ImportNotFound)(early))
+      assertTrue(ImportNotFound.is(early))
 
       // DraftRows delivered: the finish answers with the import, whose table is there for the uploader as staged.
       yield* host.draftRows.open
@@ -139,7 +139,7 @@ layer(testAppOn(host.models))("The staged table while DraftRows is held back, on
 
       // A member of the other organization asks for the same import: no such import, nothing of the file.
       const elsewhere = yield* Effect.flip(client.imports.table({ params: { id: staged.id } }).pipe(as("mem_tom")))
-      assertTrue(S.is(ImportNotFound)(elsewhere))
+      assertTrue(ImportNotFound.is(elsewhere))
     })
   )
 })

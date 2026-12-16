@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:050058d4f3eb086c435678c616ff3d082946183b10bdc482a933cdcf67501bf4",
+  "review_key": "similar-code:review:v1:ad03ed9ac049b382bc4f3d3cc4bb193b337f79884b9271a10a519269df855b1a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnsweredCell shows a refused or conflicted cell's answer in a popover; ChoiceEditor edits a cell by choosing among intents. A read-only answer versus an editor."
+}

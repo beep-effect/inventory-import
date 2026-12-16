@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e2b7d6a331e183457690f175b69bbd93857088ef6246a55166d9bc39f697726",
+  "review_key": "similar-code:review:v1:5b0ced52ebcb1a83d977de0227260cf6b9bed60f66c081a6048e4964fea1678d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FilterFieldSelector (vendored data-table-filter-menu.tsx) picks which column a filter row applies to and resets it to that column's default filter; SelectFilterValue picks the option value(s) of a select filter, multiple for inArray."
+}

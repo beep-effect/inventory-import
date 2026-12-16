@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:084757cba72cec81638ab0de024facdd2ed1cd94517d7ad23134993651222fb4",
+  "review_key": "similar-code:review:v1:f056d0952bcefcfe5eb1bc615f558947b0bf3caf57bcd549b5c21809333c7ffd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Each decodes the bracket form into its own element kind, filtered by its own option schema (part-of-speech tags, entity types, literal words); one function per kind keeps each result type exact."
+}

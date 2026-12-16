@@ -18,8 +18,9 @@ import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import staticHeaders from "../../public/_headers?raw"
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
-import { SafeRedirectPath, safeRedirectPath } from "../../src/server/Security.rules.ts"
+import { SafeRedirectPath } from "../../src/server/Security.rules.ts"
 import {
   TestFetch,
   inMemoryApp,
@@ -46,7 +47,7 @@ const App = TestFetch.layer(
   })
 )
 
-// The parts of the OpenAPI document the document's own corrections (src/api/v1/Document.rules.ts) change.
+// The fields changed when the app prepares its OpenAPI document for publication.
 class Operation extends S.Opaque<Operation, { readonly brand: unique symbol }>()(
   S.Struct({
     responses: S.Record(S.String, S.Unknown),
@@ -61,10 +62,15 @@ class OpenApiDocument extends S.Opaque<OpenApiDocument, { readonly brand: unique
       securitySchemes: S.Record(S.String, S.Unknown)
     })
   }).annotate({ description: "The OpenAPI document fields inspected by the security test." })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(OpenApiDocument)
+}
 
 // A request to the table assistant: a POST any member may send, so it stands for every write in these tests.
 const view = viewRequest
+
+/** What a confirm sends besides its rows, valid: the tests below are about the rows alone. */
+const confirmPress = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "", revision: 0 }
 
 layer(App)("the API over HTTP", (it) => {
   it.effect(
@@ -77,7 +83,7 @@ layer(App)("the API over HTTP", (it) => {
           body: O.none(),
           actingAs: O.none(),
           path: "/api/v1/system/status",
-          headers: { origin }
+          headers: R.singleton("origin", origin)
         })
         expect(read.status).toBe(200)
         expect(read.headers.get("access-control-allow-origin")).toBeNull()
@@ -131,7 +137,7 @@ layer(App)("the API over HTTP", (it) => {
       const crossSite = yield* write({ "sec-fetch-site": "cross-site", origin: "https://elsewhere.example" })
       expect(crossSite.status).toBe(403)
       // The answer is the typed refusal: it decodes as one, or the test stops here.
-      yield* S.decodeUnknownEffect(CrossSiteRequest)(crossSite.json)
+      yield* CrossSiteRequest.decodeUnknownEffect(crossSite.json)
       const sibling = yield* write({ "sec-fetch-site": "same-site" })
       expect(sibling.status).toBe(403)
       const oldBrowser = yield* write({ origin: "https://elsewhere.example" })
@@ -144,14 +150,14 @@ layer(App)("the API over HTTP", (it) => {
         body: O.none(),
         actingAs: O.none(),
         path: "/api/v1/activity",
-        headers: { "sec-fetch-site": "cross-site" }
+        headers: R.singleton("sec-fetch-site", "cross-site")
       })
       expect(read.status).toBe(200)
     })
   )
 
-  // A refused request's log names who acted and what failed, and holds nothing secret the request carried
-  // (docs/standards/config-and-logs.md). A cross-site write is refused before identity is read, so who acted is the
+  // A refused request's log names who acted and what failed, and holds nothing secret the request carried.
+  // A cross-site write is refused before identity is read, so who acted is the
   // site the browser said the request came from.
   it.effect(
     "logs a refused write with the site that asked, once, and nothing secret the request carried",
@@ -293,7 +299,7 @@ layer(App)("the API over HTTP", (it) => {
         body: O.some({ ...view("  "), table: Str.repeat(41)("x") })
       })
       expect(twoWrong.status).toBe(400)
-      const problem = yield* S.decodeUnknownEffect(RequestRejected)(twoWrong.json)
+      const problem = yield* RequestRejected.decodeUnknownEffect(twoWrong.json)
       expect(A.map(problem.errors, (issue) => issue.path)).toEqual([
         ["payload", "prompt"],
         ["payload", "table"]
@@ -305,7 +311,7 @@ layer(App)("the API over HTTP", (it) => {
         path: "/api/v1/assistant/view",
         body: O.some({ ...view("x"), prompt: undefined })
       })
-      const absent = yield* S.decodeUnknownEffect(RequestRejected)(missing.json)
+      const absent = yield* RequestRejected.decodeUnknownEffect(missing.json)
       expect(absent.errors).toEqual([{ path: ["payload", "prompt"], issue: Issue.cases.MissingKey.make({}) }])
     })
   )
@@ -314,11 +320,11 @@ layer(App)("the API over HTTP", (it) => {
     "names a row submitted in both decision lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const response = yield* send({
-        method: "PUT",
+        method: "POST",
         actingAs: O.none(),
         headers: {},
-        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
-        body: O.some({ set: { "row-7": {} }, clear: ["row-7"], madeOn: {} })
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
+        body: O.some({ ...confirmPress, set: { "row-7": {} }, clear: ["row-7"], madeOn: {} })
       })
       expect(response.status).toBe(400)
       expect(response.json).toMatchObject({
@@ -337,14 +343,14 @@ layer(App)("the API over HTTP", (it) => {
     "bounds validation by issue count and UTF-8 response size",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const response = yield* send({
-        method: "PUT",
+        method: "POST",
         actingAs: O.none(),
         headers: {},
-        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
-        body: O.some({ set: {}, clear: A.makeBy(200, (index) => index), madeOn: {} })
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
+        body: O.some({ ...confirmPress, set: {}, clear: A.makeBy(200, (index) => index), madeOn: {} })
       })
       expect(response.status).toBe(400)
-      const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)
+      const problem = yield* RequestRejected.decodeUnknownEffect(response.json)
       expect(problem.errors.length).toBe(32)
       expect(response.json).toHaveProperty("more", true)
       expect(new TextEncoder().encode(response.text).byteLength).toBeLessThanOrEqual(8192)
@@ -355,16 +361,16 @@ layer(App)("the API over HTTP", (it) => {
     "returns a bounded prefix when many rows are in both decision lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const clear = A.makeBy(200, (index) => `row-${index + 1}`)
-      const set = R.fromEntries(A.map(clear, (row) => [row, {}] as const))
+      const set = R.fromIterableWith(clear, (row) => [row, {}])
       const response = yield* send({
-        method: "PUT",
+        method: "POST",
         actingAs: O.none(),
         headers: {},
-        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/decisions",
-        body: O.some({ set, clear, madeOn: {} })
+        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
+        body: O.some({ ...confirmPress, set, clear, madeOn: {} })
       })
       expect(response.status).toBe(400)
-      const problem = yield* S.decodeUnknownEffect(RequestRejected)(response.json)
+      const problem = yield* RequestRejected.decodeUnknownEffect(response.json)
       expect(problem.more).toBe(true)
       expect(A.map(problem.errors, (issue) => issue.path)).toEqual(
         A.makeBy(32, (index) => ["payload", "clear", `row-${index + 1}`])
@@ -388,9 +394,8 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.text).toContain("An item as stored for one organization")
       expect(document.text).toContain("Data rows the pieces will carry in all")
       expect(document.text).toContain("The file column's position, from 0; null for none, on purpose")
-      expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
-      const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)
+      const spec = yield* OpenApiDocument.decodeUnknownEffect(document.json)
       expect(spec.components.schemas["AuditTrail"]).toMatchObject({ items: { title: "Activity.json" } })
       expect(spec.components.schemas["LeadDaysCount"]).toMatchObject({
         description: "Days from order to delivery; null when not given",
@@ -425,8 +430,9 @@ layer(App)("the API over HTTP", (it) => {
             ["/api/v1/assistant/view", "post"]
           ] as const,
           ([path, method]) =>
-            O.exists(O.flatMap(R.get(spec.paths, path), R.get(method)), (operation) =>
-              R.has(operation.responses, "400")
+            R.get(spec.paths, path).pipe(
+              O.flatMap(R.get(method)),
+              O.exists((operation) => R.has(operation.responses, "400"))
             )
         )
       ).toEqual([false, true])
@@ -452,12 +458,12 @@ layer(App)("the API over HTTP", (it) => {
 })
 
 it("sends a person back only to a path on this site", () => {
-  expect(safeRedirectPath("/imports/42?tab=review#row-3")).toEqual(O.some("/imports/42?tab=review#row-3"))
-  expect(safeRedirectPath("https://elsewhere.example/")).toEqual(O.none())
-  expect(safeRedirectPath("//elsewhere.example/")).toEqual(O.none())
-  expect(safeRedirectPath("/\\elsewhere.example/")).toEqual(O.none())
-  expect(safeRedirectPath("javascript:alert(1)")).toEqual(O.none())
-  expect(safeRedirectPath("imports")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("/imports/42?tab=review#row-3")).toEqual(O.some("/imports/42?tab=review#row-3"))
+  expect(SafeRedirectPath.decodeOption("https://elsewhere.example/")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("//elsewhere.example/")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("/\\elsewhere.example/")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("javascript:alert(1)")).toEqual(O.none())
+  expect(SafeRedirectPath.decodeOption("imports")).toEqual(O.none())
 })
 
 it.effect(
@@ -466,6 +472,7 @@ it.effect(
     const asserts = new TestSchema.Asserts(SafeRedirectPath)
     yield* asserts.decoding().succeedEffect("/imports/42?tab=review#row-3", "/imports/42?tab=review#row-3")
     yield* asserts.decoding().succeedEffect("/a/../items", "/items")
+    yield* asserts.decoding().failEffect("/a/..//", "Not a path on this site")
     yield* asserts.decoding().failEffect("//elsewhere.example/", "Expected a path that starts with one slash")
     yield* asserts.decoding().failEffect("imports", "Expected a path that starts with one slash")
   })
@@ -500,3 +507,59 @@ it.effect(
     expect(A.drop(lines, 1)).toEqual(["Refused a write from another site", { "http.sec_fetch_site": "same-site" }])
   })
 )
+
+const expectedStaticCsp =
+  "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+const expectedStaticCspDirectives = [
+  "default-src 'self'",
+  "script-src 'self' https://accounts.google.com/gsi/client",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self' https://accounts.google.com/gsi/",
+  "frame-src 'self' https://accounts.google.com/gsi/",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+]
+
+const expectedStaticHeaderLines = [
+  "/*",
+  `  Content-Security-Policy: ${expectedStaticCsp}`,
+  "  Strict-Transport-Security: max-age=63072000; includeSubDomains",
+  "  X-Content-Type-Options: nosniff",
+  "  X-Frame-Options: DENY",
+  "  Referrer-Policy: strict-origin-when-cross-origin",
+  "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+  "  Cross-Origin-Opener-Policy: same-origin-allow-popups",
+  "  Cross-Origin-Embedder-Policy: require-corp",
+  "  Cross-Origin-Resource-Policy: same-origin",
+  "/assets/*",
+  "  Cache-Control: public, max-age=31536000, immutable"
+]
+
+it("pins the static SPA security headers and keeps Google GIS strictly narrowed", () => {
+  const headerLines = A.filter(
+    Str.split(staticHeaders, "\n"),
+    (line) => Str.isNonEmpty(line) && !Str.startsWith(line, "#")
+  )
+  expect(headerLines).toEqual(expectedStaticHeaderLines)
+  const directives = Str.split(expectedStaticCsp, "; ")
+  expect(directives).toEqual(expectedStaticCspDirectives)
+  expect(A.filter(directives, Str.startsWith("script-src "))).toEqual([
+    "script-src 'self' https://accounts.google.com/gsi/client"
+  ])
+  expect(expectedStaticCsp).not.toContain("'unsafe-eval'")
+  expect(expectedStaticCsp).not.toContain("*")
+  expect(A.filter(directives, Str.includes("'unsafe-inline'"))).toEqual([
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style"
+  ])
+  expect(A.filter(directives, Str.includes("https:"))).toEqual([
+    "script-src 'self' https://accounts.google.com/gsi/client",
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+    "connect-src 'self' https://accounts.google.com/gsi/",
+    "frame-src 'self' https://accounts.google.com/gsi/"
+  ])
+})

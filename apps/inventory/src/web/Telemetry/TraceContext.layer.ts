@@ -1,9 +1,10 @@
 /**
- * THE PAGE'S TRACE CONTEXT. A request gets a span, and sends its trace context (`traceparent`), only once the
- * exporters are plugged in (./Telemetry.layer.ts). The first requests of a page leave before they are: their spans would
- * never be sent, and the Worker's spans for them would name a parent no collector receives. Measured on 2026-11-17,
- * 38 of 96 traces in Tempo were such orphans. With DevTools on in development the page keeps its spans from the
- * start, so DevTools sees every request; those first requests' Worker spans can then name a parent that is not sent.
+ * Enables browser request spans and their `traceparent` headers once telemetry exporters are active.
+ * Sending the header earlier leaves a Worker span pointing to a browser span the collector never receives.
+ * A Tempo sample showed 38 of 96 traces with a missing parent. Development sessions with DevTools enabled
+ * keep spans from the first request so the panel can display them, even before an exporter connects.
+ *
+ * **Details**
  *
  * It is read from the runtime by every client the page runs there, the API client's own included, so no client needs
  * to be built differently. A model's client is the exception: its protocol (Effect RPC) puts the caller's span in
@@ -26,7 +27,11 @@ import { BrowserSettings, publicSettings } from "@/Runtime/Settings.config"
 
 let sending = false
 
-/** From now on the page's requests get spans and send their trace context. Called when exporters are plugged in. */
+/**
+ * From now on the page's requests get spans and send their trace context. Called when exporters are plugged in.
+ *
+ * @category programs
+ */
 export const sendTraceContext = () => {
   sending = true
 }
@@ -35,8 +40,14 @@ export const sendTraceContext = () => {
 const heldBack = (settings: BrowserSettings["Service"]) => (): boolean =>
   !sending && !(import.meta.env.DEV && settings.effectDevTools)
 
-/** Until `sendTraceContext`, the page's requests make no span and send no trace context (unless DevTools is on). */
-export const traceContextGate = Layer.effect(HttpClient.TracerDisabledWhen, Effect.map(BrowserSettings, heldBack)).pipe(
+/**
+ * Until `sendTraceContext`, the page's requests make no span and send no trace context (unless DevTools is on).
+ *
+ * @category layers
+ */
+export const traceContextGate = BrowserSettings.pipe(
+  Effect.map(heldBack),
+  Layer.effect(HttpClient.TracerDisabledWhen),
   Layer.provide(publicSettings)
 )
 
@@ -52,8 +63,10 @@ const withoutTrace = Match.type<RpcMessage.FromClientEncoded>().pipe(
  * context: until `sendTraceContext` every call and live read it sends leaves without the caller's span, so the model's
  * Worker names no parent that no collector received (its `Domain.send` and `Domain.read` spans start their own trace);
  * from then on each carries the page's span, and the Worker's spans continue the page's trace. The span the page makes
- * for a call before then is the switching tracer's (./Telemetry.layer.ts), which sends nothing until exporters are plugged
+ * for a call before then is the switching tracer's, which sends nothing until exporters are plugged
  * in. With DevTools on in development the trace context is sent from the start, as the HTTP client's is.
+ *
+ * @category combinators
  */
 export const traceContextHeld = <E, R>(
   protocol: Layer.Layer<RpcClient.Protocol, E, R>

@@ -1,10 +1,12 @@
 /**
- * `HeldItems` on D1: what an import's confirms wrote that a take-back can still reach, read from the tables the
- * `ItemRows` projection writes (`itemRow` and `itemRowCopy`, `0011_item_rows.sql`), never today's `item` or
- * `importReplaced`. Those are the rows of the `Item` instances the walk sends its removals and restores to, so the
- * versions read here are the ones each item decides on; the legacy take-back batch keeps writing `item` and
- * `importReplaced` for the Items page and the Result step until move 4 (decision of 2026-11-29, "Own tables until move
- * 4"), and never touches these. Every statement names the organization first.
+ * Reads the versions of imported items that a take-back can still remove or restore. These versions come
+ * from the ItemRows projection's `itemRow` and `itemRowCopy` tables, which the item instances use to decide
+ * whether to accept each command. The legacy take-back batch writes separate rows for the Items and Result pages.
+ * Each query scopes its rows to the organization first.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-move-3-which-tables-item-rows-writes
  *
  * @packageDocumentation
  */
@@ -18,7 +20,7 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { and, eq, sql } from "drizzle-orm"
 
 import type { D1Error } from "@beep/d1/D1Error"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
@@ -27,9 +29,9 @@ import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
+import { createdColumns } from "./internal/createdColumns.ts"
 import { heldItemRows } from "./internal/heldItemRows.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(
@@ -51,11 +53,10 @@ class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol 
  *
  * **Gotchas**
  *
- * It never fails: a read that cannot be made dies, and the walk's step runs again (decision 19). It reads what
+ * It never fails: a read that cannot be made dies, and the walk's step runs again. It reads what
  * `ItemRows` last wrote, so the walk waits for that projection where it must (`ItemRows.caughtUp`).
  *
  * @category layers
- * @since 0.0.0
  */
 export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Layer.effect(
   HeldItems,
@@ -68,17 +69,7 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Lay
       execute: ({ organizationId, importId }) =>
         query((db) =>
           db
-            .select({
-              item: itemRow.item,
-              organizationId: itemRow.organizationId,
-              createdBy: itemRow.createdBy,
-              importId: itemRow.importId,
-              confirm: itemRow.confirm,
-              sourceRow: itemRow.sourceRow,
-              sourcePart: itemRow.sourcePart,
-              fields: itemRow.fields,
-              version: itemRow.version
-            })
+            .select(createdColumns)
             .from(itemRow)
             .where(and(eq(itemRow.organizationId, organizationId), eq(itemRow.importId, importId)))
         )

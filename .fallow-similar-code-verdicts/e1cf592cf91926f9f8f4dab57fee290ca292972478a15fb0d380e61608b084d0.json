@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1cf592cf91926f9f8f4dab57fee290ca292972478a15fb0d380e61608b084d0",
+  "review_key": "similar-code:review:v1:9044ba7baab5fa95a7aede25c5f072c60bd0e7cdafaff046d00f6693787889be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

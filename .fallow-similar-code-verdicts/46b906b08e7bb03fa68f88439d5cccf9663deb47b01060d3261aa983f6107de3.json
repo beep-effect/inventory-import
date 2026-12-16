@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46b906b08e7bb03fa68f88439d5cccf9663deb47b01060d3261aa983f6107de3",
+  "review_key": "similar-code:review:v1:16928e6a50b4eae64eef9e6c3f44acf2d0f27b7cdd0e18920098d3a8541963fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "typingIn in @inventory/data-table (DataTableSearch.runtime.ts) is a local slash-shortcut guard checking HTMLElement tagName membership for search focus, whereas getIsEditableTarget in @inventory/ui (data-table-utils.ts) is the tablecn/Dice UI kit predicate using HTMLInputElement/HTMLTextAreaElement/HTMLSelectElement instanceof checks in the separate lower-layer UI package."
+}

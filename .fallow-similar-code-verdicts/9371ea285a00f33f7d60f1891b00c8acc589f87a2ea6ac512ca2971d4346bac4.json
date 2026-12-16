@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9371ea285a00f33f7d60f1891b00c8acc589f87a2ea6ac512ca2971d4346bac4",
+  "review_key": "similar-code:review:v1:e0440576a2a5a3e1212b604d594e6412ec211221908cb617a3b46388055a7b59",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -22,7 +22,11 @@ import type { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
-/** Dispatch through the four member commands, preserving the same id across transport retries and reloads. */
+/**
+ * Dispatch through the four member commands, preserving the same id across transport retries and reloads.
+ *
+ * @category programs
+ */
 export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; readonly act: QueuedReviewAct }) => {
   const { command, commandId } = act
   const options = { commandId }
@@ -36,24 +40,45 @@ export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; 
   )
 }
 
-const rowRefused = S.is(S.Union(DecideRow.Command.rejects))
-const rowUndoRefused = S.is(S.Union(UndoRowStep.Command.rejects))
-const groupRefused = S.is(S.Union(DecideGroup.Command.rejects))
-const groupUndoRefused = S.is(S.Union(UndoGroup.Command.rejects))
+/** The four commands' declared rejections, each decoded back into its class; anything else as it was kept. */
+const KeptRejection = S.Union([
+  DecideRow.Command.Rejection,
+  UndoRowStep.Command.Rejection,
+  DecideGroup.Command.Rejection,
+  UndoGroup.Command.Rejection,
+  S.Unknown
+])
 
-/** A model refusal with the disposition for the act that produced it. */
+/**
+ * A refused review act and its queue disposition
+ *
+ * **Details**
+ *
+ * The rejection is decoded into its declared class wherever the queue was kept, so a held act is retried after a
+ * reload exactly as before it. A rejection no command declares is kept as it came.
+ *
+ * @category errors
+ */
 export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>(
   $I.id("QueuedActRefused")
 )(
   "QueuedActRefused",
   {
     outcome: Outcome.annotateKey({ description: "What the queue does with the refused act" }),
-    rejection: S.Unknown.annotateKey({ description: "The command's declared rejection" })
+    rejection: KeptRejection.annotateKey({ description: "The command's declared rejection" })
   },
   { description: "A refused review act and its queue disposition" }
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
+}
 
 export declare namespace QueuedActRefused {
+  /**
+   * The encoded form accepted by the `QueuedActRefused` schema, with `outcome`, `rejection`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "QueuedActRefused"
     readonly outcome: Outcome.Encoded
@@ -61,26 +86,30 @@ export declare namespace QueuedActRefused {
   }
 }
 
-/** Send one persisted act and attach its disposition to declared command refusals. */
+/**
+ * Send one persisted act and attach its disposition to declared command refusals.
+ *
+ * @category programs
+ */
 export const attemptQueuedReviewAct = (input: Parameters<typeof sendQueuedReviewAct>[0]) =>
   sendQueuedReviewAct(input).pipe(
     Effect.mapError((rejection) =>
       Match.value(input.act.command).pipe(
         Match.tagsExhaustive({
           DecideRow: () =>
-            rowRefused(rejection)
+            DecideRow.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("Row", rejection), rejection })
               : rejection,
           UndoRowStep: () =>
-            rowUndoRefused(rejection)
+            UndoRowStep.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("RowUndo", rejection), rejection })
               : rejection,
           DecideGroup: () =>
-            groupRefused(rejection)
+            DecideGroup.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("Group", rejection), rejection })
               : rejection,
           UndoGroup: () =>
-            groupUndoRefused(rejection)
+            UndoGroup.Command.Rejection.is(rejection)
               ? QueuedActRefused.make({ outcome: outcomeOf("GroupUndo", rejection), rejection })
               : rejection
         })

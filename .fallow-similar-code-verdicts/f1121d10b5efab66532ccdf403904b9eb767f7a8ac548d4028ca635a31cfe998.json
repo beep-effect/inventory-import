@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1121d10b5efab66532ccdf403904b9eb767f7a8ac548d4028ca635a31cfe998",
+  "review_key": "similar-code:review:v1:0d0be21376f496165661a90ef81d52fd1cc92281be56091acf8604b6b7582a62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ontologyTermsCode declared returns name, declarator node and const flag for each declared identifier, while commentsCode declaredBy returns names only and adds 'default' for default exports."
+}

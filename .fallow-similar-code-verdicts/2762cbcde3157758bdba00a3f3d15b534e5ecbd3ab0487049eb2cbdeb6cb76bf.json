@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2762cbcde3157758bdba00a3f3d15b534e5ecbd3ab0487049eb2cbdeb6cb76bf",
+  "review_key": "similar-code:review:v1:ab0848d37fbf4120d84f27786d4a48493a0d83d0bed86dc487edef0ef7cf91b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeViewport (vendored data-grid.tsx) builds the atom-backed scroll and inset measurer of one grid; DataGridViewport is the component that draws the virtualized rows using it. Factory versus renderer."
+}

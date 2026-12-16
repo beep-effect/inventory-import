@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef4a8fa5098d902f9efca1067dd9c89de20d400246c73f3ddb511f56d95bf6d2",
+  "review_key": "similar-code:review:v1:9ff9db3749236fa8c60358c346561be7730597ed63bb7c876d76ffd15251eca7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "answerOf in the SSO test serves an OIDC provider's discovery, token, keys and user info; answerOf in the social sign-in test serves Google's and Microsoft's token and keys. Different stubbed providers."
+}

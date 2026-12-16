@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:32db9fe66a8aa166a2fd5cbcb80c5f43383709358336ecd601151d9e0e43b264",
+  "review_key": "similar-code:review:v1:0ca8d5408c0c427cbe256744921c95e411f11dfad797489bf8537ee42438bf1b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "AlertDialogHeader (alert-dialog.tsx) renders `alert-dialog-header` as <div> with \"grid grid-rows-[auto_1fr] place-items-center gap-1.5\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

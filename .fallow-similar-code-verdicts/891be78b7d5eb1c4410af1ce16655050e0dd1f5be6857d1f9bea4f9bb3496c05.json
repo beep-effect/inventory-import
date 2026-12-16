@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:891be78b7d5eb1c4410af1ce16655050e0dd1f5be6857d1f9bea4f9bb3496c05",
+  "review_key": "similar-code:review:v1:1a636fb5ab647bf332144221c944bf96e091205e812d6955f38e7348a98d4c99",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "qmarksTestFor picks among the four ?-pattern testers and starDotExtTestFor among the four *.ext testers by the nocase and dot options; they choose between different matcher families."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
+  "review_key": "similar-code:review:v1:948d65cf8d5b4f82354d2aef560c34c2054d724b04d7b94da39731c38ed47d11",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemRows.test handed runs batches through the ItemRows projection; DraftRows.test handedOverOn runs batches through the DraftRows projection with a member lookup and a seeded state."
+}

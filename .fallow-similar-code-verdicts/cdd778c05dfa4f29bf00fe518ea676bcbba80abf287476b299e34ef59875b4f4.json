@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cdd778c05dfa4f29bf00fe518ea676bcbba80abf287476b299e34ef59875b4f4",
+  "review_key": "similar-code:review:v1:cfe7147a0ac33de07c4be588ab4ee9886131798d3e7153f0f7e1b1055c9ed639",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ceilingOf and createdKey in the organization keys test read a response's text and decode it with two different schemas, the key's ceiling and the created key. Same steps, different answers read."
+}

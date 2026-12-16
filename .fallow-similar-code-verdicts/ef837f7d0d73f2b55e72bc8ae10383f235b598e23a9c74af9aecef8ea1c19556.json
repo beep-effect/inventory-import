@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef837f7d0d73f2b55e72bc8ae10383f235b598e23a9c74af9aecef8ea1c19556",
+  "review_key": "similar-code:review:v1:610632ebd63e75fb2a79e8b2095c95fdb514f27a1435abfdcaaf947828236926",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

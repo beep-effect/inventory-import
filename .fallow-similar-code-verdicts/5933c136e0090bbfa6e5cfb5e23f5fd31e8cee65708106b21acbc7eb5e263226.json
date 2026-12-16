@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5933c136e0090bbfa6e5cfb5e23f5fd31e8cee65708106b21acbc7eb5e263226",
+  "review_key": "similar-code:review:v1:002e48761a92f15d821b7dd836deef3bd46921d42c36fb8b9733cad68d766cb6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableDateFilter (vendored) wraps the date filter content and needs a column; DataTableFacetedFilter (vendored) wraps the option filter and renders without a column too. Same shell, different filters."
+}

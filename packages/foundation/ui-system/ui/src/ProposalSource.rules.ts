@@ -17,11 +17,19 @@ import type { SourceWords } from "./values/SourceWords.value.ts"
 /** What the words below read of an attribution: its source and its confidence, from any value that has both. */
 type Attributed = Pick<ProposalAttribution, "by" | "confidence">
 
-/** Words for an explicitly known or unknown source. */
+/**
+ * Words for an explicitly known or unknown source.
+ *
+ * @category getters
+ */
 export const sourceWordsFor = (source: O.Option<ProposalSource>): SourceWords =>
   O.match(source, { onNone: () => unknownSource, onSome: (source) => known[source] })
 
-/** Source and confidence on the Why card; without confidence, the source alone. */
+/**
+ * Source and confidence on the Why card; without confidence, the source alone.
+ *
+ * @category formatting
+ */
 export const sourceAndConfidence = (fix: Attributed): string => {
   const who = sourceWordsFor(fix.by).tag
   return O.match(fix.confidence, {
@@ -32,7 +40,13 @@ export const sourceAndConfidence = (fix: Attributed): string => {
 
 /**
  * The lead of a Why answer. A suggestion with no confidence recorded says none: the sentence never states a
- * confidence its source did not give (Benjamin, 2026-11-26).
+ * confidence its source did not give.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-missing-proposal-confidence
+ *
+ * @category formatting
  */
 export const sourceLead = (fix: Attributed): string => {
   const suggestion = (who: string): string =>

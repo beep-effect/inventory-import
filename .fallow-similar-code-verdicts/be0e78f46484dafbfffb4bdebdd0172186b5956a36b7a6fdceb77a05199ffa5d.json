@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be0e78f46484dafbfffb4bdebdd0172186b5956a36b7a6fdceb77a05199ffa5d",
+  "review_key": "similar-code:review:v1:1ac35c5022a47cb8b98ce910f39d3aedaf7ab86cc9e30e2f021d3e7e0f6ca323",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unreadableGoal finds malformed specifications; misplacedOrigin detects origin fields in the wrong document kind or location."
+}

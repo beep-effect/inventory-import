@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:99d6afce3ecb271c4d421bee761a34d90b70e4dd9cc389611a0c98f3913117d3",
+  "review_key": "similar-code:review:v1:1b278c8c254aea538bb219139d020ab1b5dc57a9ab09d8118fc02d4706360f0c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarSubTrigger (menubar.tsx) renders `menubar-sub-trigger` as <MenubarPrimitive.SubTrigger> with \"flex cursor-default items-center rounded-sm\"; ContextMenuSubTrigger (context-menu.tsx) renders `context-menu-sub-trigger` as <ContextMenuPrimitive.SubTrigger> with \"flex cursor-default items-center rounded-sm\". The same SubTrigger part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

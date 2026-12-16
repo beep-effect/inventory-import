@@ -1,28 +1,12 @@
 /**
- * Gate 5, record pointers on the AST (report 14 section 6.5): the committed `enrolment.json`, decoded strictly, the
- * schemas `src/Enrolled.data.ts` maps it to and the kernel's vocabulary give no finding of P1 to P15. The gate reads the
- * real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
+ * Checks record and field pointers against the enrolled schema ASTs and the vocabulary. The placement table uses
+ * the same helpers and reader as the enrolled records, so it exercises real annotations.
  *
- * P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, with
- * the failure reference of the observability packet: twenty-five rows over five records, each mark built with the
- * kernel's helper that writes it and turned into a reading by the same reader, so no annotation key
- * is written here by hand.
+ * **Details**
  *
- * Each negative hands the gate one planted input in place of a real one, and the table's rows for a planted field are
- * the plant's own marks, so the negative names its rule alone. The two the report specifies (the unmarked `name`,
- * and the swapped `Activity` properties) are kept as it writes them.
- *
- * The party slice's step 3 runs the gate on step 2's in-memory copy (`support/constructs.ts`) and on copies of it:
- * a category walk through `Party` (decision 12), and P14, a pointer at a retired term (report 05's V14, decision 33),
- * with a retired notation of a live scheme still passing P8 (V12). Its planted records point at the copy's terms
- * through helpers bound to the copy's own keys, so a misspelt name is a type error here too.
- *
- * Step 7 adds, on copies too: P4 for a class that stores no id (decision 135), `Run`, a class of this test's own; and
- * the enrolment kind `noTerm` (decision 21), on planted exports beside the real ones, with P2, P8, P9 and P15 on them. A
- * malformed mark is written by a helper given what its checker would refuse with the real vocabulary's names (a slice
- * with no name, a property with no prefix), since gate 7's rule 6 refuses a mark written by hand here. Step 11 enrols the
- * real `Membership` as `noTerm`, `AgentRun` and `OrganizationChoice` as records and `ModelCallPurpose` as a scheme, and
- * no mark is deferred to the party slice any more.
+ * Each negative case changes one input to isolate its rule. An unmarked name or a swapped Activity property
+ * changes the expected placement. A retired term fails P14 even when a retired notation of a live scheme can
+ * pass P8. The tests also cover classes with no stored ID and exports enrolled as standing for no term.
  *
  * @packageDocumentation
  */
@@ -65,8 +49,8 @@ import { constructsVocabulary } from "./support/constructs.ts"
 import { memberWith, twoNodePath } from "./support/member.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
-const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)
-const decodeEnrolment = S.decodeUnknownEffect(Enrolment, strict)
+const decodeVocabulary = (input: unknown) => Vocabulary.decodeUnknownEffect(input, strict)
+const decodeEnrolment = (input: unknown) => Enrolment.decodeUnknownEffect(input, strict)
 
 const member = "packages/kernel/src/Member.schema.ts#Member"
 const role = "packages/kernel/src/Role.schema.ts#Role"
@@ -94,7 +78,7 @@ const roleGrant = aboutPath([
 /** The person's name, reached through the membership's person (report 18 section 7). */
 const personName = aboutPath([{ property: "inv:membershipOf", node: "inv:Person" }, { property: "inv:name" }])
 
-/** Report 14 sections 3.3, 3.5 and 3.6, with report 18 section 7: record, field, mark, and `Activity.reference` (decision "failed-confirm-in-activity"). Twenty-three rows. */
+/** Report 14 sections 3.3, 3.5 and 3.6, with report 18 section 7: record, field, mark, and `Activity.reference` (decision "failed-confirm-in-activity"), and `Activity.operator`, a screen field. Twenty-six rows. */
 const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]> = [
   [member, "id", aboutClass("inv:Member")],
   [member, "name", personName],
@@ -117,6 +101,7 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
     "agent",
     aboutPath([{ property: "inv:recordedAgentRun", node: "inv:AgentRun" }, { property: "inv:agentName" }])
   ],
+  [activity, "operator", noTerm("Screen")],
   [activity, "reference", noTerm("Error")],
   [activity, "createdAt", aboutProperty("inv:recordedAt")],
   [person, "memberId", aboutClass("inv:Member")],
@@ -132,7 +117,192 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
   [agentRun, "maxRole", aboutProperty("inv:maxRole")],
   [organizationChoice, "id", aboutClass("inv:Tenant")],
   [organizationChoice, "memberId", noTerm("Screen")],
-  [organizationChoice, "name", aboutProperty("inv:name")]
+  [organizationChoice, "name", aboutProperty("inv:name")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "sku",
+    aboutPath([
+      {
+        property: "inv:identifiedBy",
+        node: "inv:ItemIdentifier",
+        fixed: [{ property: "inv:identifierKind", concept: "inv:IdentifierKindScheme-sku" }]
+      },
+      { property: "inv:identifierText" }
+    ])
+  ],
+  ["packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields", "name", aboutProperty("inv:name")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "description",
+    aboutProperty("inv:description")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "category",
+    aboutProperty("inv:itemCategory")
+  ],
+  ["packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields", "uom", aboutProperty("inv:baseUnit")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "unitCost",
+    aboutPath([
+      { property: "inv:costOf", node: "inv:CostObservation", reverse: true },
+      { property: "inv:costAmount", node: "inv:MoneyAmount" },
+      { property: "inv:minorUnits" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "quantityOnHand",
+    aboutPath([
+      { property: "inv:forItem", node: "inv:StockPosition", reverse: true },
+      { property: "inv:hasMeasure", node: "inv:InventoryMeasure" },
+      { property: "inv:hasQuantity", node: "inv:QuantityValue" },
+      { property: "inv:numericValue" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "reorderPoint",
+    aboutPath([{ property: "inv:reorderPoint", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "stocking",
+    aboutProperty("inv:lifecycleState")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "lotTracked",
+    aboutProperty("inv:trackingMethod")
+  ],
+  ["packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields", "tags", aboutProperty("inv:taggedWith")],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "firstReceivedOn",
+    aboutProperty("inv:firstReceivedOn")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "dimensions",
+    aboutPath([{ property: "inv:length", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+    "vendors",
+    aboutPath([{ property: "inv:offeredItem", node: "inv:VendorItem", reverse: true }, { property: "inv:vendorName" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "sku",
+    aboutPath([
+      {
+        property: "inv:identifiedBy",
+        node: "inv:ItemIdentifier",
+        fixed: [{ property: "inv:identifierKind", concept: "inv:IdentifierKindScheme-sku" }]
+      },
+      { property: "inv:identifierText" }
+    ])
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "name", aboutProperty("inv:name")],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "description",
+    aboutProperty("inv:description")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "category",
+    aboutProperty("inv:itemCategory")
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "uom", aboutProperty("inv:baseUnit")],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "unitCost",
+    aboutPath([
+      { property: "inv:costOf", node: "inv:CostObservation", reverse: true },
+      { property: "inv:costAmount", node: "inv:MoneyAmount" },
+      { property: "inv:minorUnits" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "quantityOnHand",
+    aboutPath([
+      { property: "inv:forItem", node: "inv:StockPosition", reverse: true },
+      { property: "inv:hasMeasure", node: "inv:InventoryMeasure" },
+      { property: "inv:hasQuantity", node: "inv:QuantityValue" },
+      { property: "inv:numericValue" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "reorderPoint",
+    aboutPath([{ property: "inv:reorderPoint", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "stocking",
+    aboutProperty("inv:lifecycleState")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "lotTracked",
+    aboutProperty("inv:trackingMethod")
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "tags", aboutProperty("inv:taggedWith")],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "firstReceivedOn",
+    aboutProperty("inv:firstReceivedOn")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "dimensions",
+    aboutPath([{ property: "inv:length", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "vendors",
+    aboutPath([{ property: "inv:offeredItem", node: "inv:VendorItem", reverse: true }, { property: "inv:vendorName" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "id",
+    aboutClass("inv:InventoryItemSpecification")
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+    "aisleLabel",
+    noTerm("Deferred", "warehouse")
+  ],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "createdAt", noTerm("Bookkeeping")],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "createdBy", noTerm("Bookkeeping")],
+  ["packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem", "revision", noTerm("Bookkeeping")],
+  ["packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor", "vendorName", aboutProperty("inv:vendorName")],
+  [
+    "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+    "vendorSku",
+    aboutPath([
+      {
+        property: "inv:identifiedBy",
+        node: "inv:ItemIdentifier",
+        fixed: [{ property: "inv:identifierKind", concept: "inv:IdentifierKindScheme-vendorSku" }]
+      },
+      { property: "inv:identifierText" }
+    ])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+    "unitCost",
+    aboutPath([{ property: "inv:unitPrice", node: "inv:MoneyAmount" }, { property: "inv:minorUnits" }])
+  ],
+  [
+    "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+    "leadTimeDays",
+    aboutPath([{ property: "inv:leadTime", node: "inv:QuantityValue" }, { property: "inv:numericValue" }])
+  ],
+  ["packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor", "isPreferred", aboutProperty("inv:isPreferred")]
 ]
 
 const placements = A.map(table, ([entry, field, mark]) => Placement.make({ entry, field, mark: reading(mark) }))
@@ -152,8 +322,8 @@ const named = (findings: ReadonlyArray<PointerFinding>) =>
   A.map(findings, (found) => [found.rule, found.entry, O.match(found.field, { onNone: () => "", onSome: identity })])
 
 type GateOverrides = Partial<Omit<PointerInput, "brand">> & {
-  readonly enrolled?: Readonly<Record<string, S.Top>>
-  readonly variants?: Readonly<Record<string, Readonly<Record<string, S.Top>>>>
+  readonly enrolled?: R.ReadonlyRecord<string, S.Top>
+  readonly variants?: R.ReadonlyRecord<string, R.ReadonlyRecord<string, S.Top>>
 }
 
 /** The real inputs, decoded; a negative overrides one of them. */
@@ -170,7 +340,7 @@ const inspect = Effect.fn("inspect")(function* (
       vocabulary: decoded,
       prefix: "inv",
       tenant: "Tenant",
-      slices: ["party"],
+      slices: ["party", "warehouse"],
       enrolment,
       placements,
       ...metadata
@@ -180,11 +350,27 @@ const inspect = Effect.fn("inspect")(function* (
   )
 })
 
+const pointerReport = (findings: ReadonlyArray<PointerFinding>) =>
+  A.join(
+    A.map(findings, ({ rule, entry, field, detail }) => {
+      const target = O.match(field, { onNone: () => entry, onSome: (name) => `${entry}.${name}` })
+      const message = `${rule} ${target} — ${detail}.`
+      if (rule === "P3") {
+        return `${message} Use S.annotateKey(mark) with exactly one vocabulary pointer or a justified noTerm mark.`
+      }
+      if (rule === "P13") {
+        return `${message} Keep one [entry, field, mark] row in the placement table in Pointers.test.ts for each schema field, using the same mark as the field.`
+      }
+      return message
+    }),
+    "\n"
+  )
+
 const gate = (overrides: GateOverrides) => Effect.map(inspect(overrides), named)
 
 /** A class's six variants as Enrolled.data.ts maps them. */
 const sixOf = <C extends Record<ModelVariant, S.Top>>(model: C) =>
-  R.fromEntries(A.map(ModelVariant.literals, (name) => [name, model[name]] as const))
+  R.fromIterableWith(ModelVariant.literals, (name) => [name, model[name]] as const)
 
 /** Section 6.5's P13 plant as a class: Activity's fields with the tenant and actor properties swapped. */
 class Swapped extends Model.Class<Swapped>("Swapped")(
@@ -209,15 +395,15 @@ class Uneven extends Model.Class<Uneven>("Uneven")(
 
 describe("gate 5, record pointers", () => {
   it.effect(
-    "finds nothing in the nine enrolled exports, the committed enrolment list and the vocabulary",
+    "finds nothing in the fourteen enrolled exports, the committed enrolment list and the vocabulary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const found = yield* gate({})
-      expect(found).toEqual([])
+      const found = yield* inspect({})
+      expect(found, pointerReport(found)).toEqual([])
     })
   )
 
   it.effect(
-    "reads enrolment.json as section 3.7's five entries and report 18's four, its ModelCallPurpose the usage contract's since move 2, and Enrolled.data.ts maps the nine",
+    "maps the fourteen enrolled exports in order, including the three catalog records and both literal schemes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const enrolment = yield* decodeEnrolment(enrolmentFile)
       const keys = A.map(enrolment, (entry) => `${entry.file}#${entry.export}`)
@@ -230,7 +416,12 @@ describe("gate 5, record pointers", () => {
         agentRun,
         organizationChoice,
         modelCallPurpose,
-        membership
+        membership,
+        "packages/catalog/contract/src/Item/values/ItemFields.value.ts#ItemFields",
+        "packages/catalog/contract/src/Item/values/StoredItem.value.ts#StoredItem",
+        "packages/catalog/contract/src/Item/values/Vendor.value.ts#Vendor",
+        "packages/catalog/contract/src/Item/values/Uom.value.ts#Uom",
+        "packages/catalog/contract/src/values/Category.value.ts#Category"
       ])
       expect(A.map(enrolment, (entry) => entry.as)).toEqual([
         "record",
@@ -241,15 +432,20 @@ describe("gate 5, record pointers", () => {
         "record",
         "record",
         "scheme",
-        "noTerm"
+        "noTerm",
+        "record",
+        "record",
+        "record",
+        "scheme",
+        "scheme"
       ])
       expect(R.keys(enrolled)).toEqual(keys)
     })
   )
 
-  it("states twenty-five placements, every field of the five records once", () => {
-    expect(placements).toHaveLength(25)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(25)
+  it("states sixty-four placements, every field of the eight records once", () => {
+    expect(placements).toHaveLength(64)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(64)
   })
 })
 
@@ -261,7 +457,7 @@ describe("gate 5's negatives, one rule each", () => {
         ...aboutScheme("inv:ModelCallPurposeScheme"),
         conceptNotations: { View: "unknown", Check: "check" }
       })
-      const found = yield* gate({ enrolled: { ...enrolled, [modelCallPurpose]: misplacedPurpose } })
+      const found = yield* gate({ enrolled: R.set(enrolled, modelCallPurpose, misplacedPurpose) })
       expect(found).toEqual([["P8", modelCallPurpose, ""]])
     })
   )
@@ -271,7 +467,7 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // OrganizationChoice, whose terms other records name too: left out, it is missed by P1 alone. Person is the only
       // record that names memberAccount, accountEmail and joinedAt, so leaving it out would draw P11 as well.
-      const { [organizationChoice]: _left, ...rest } = enrolled
+      const rest = R.remove(enrolled, organizationChoice)
       const found = yield* gate({ enrolled: rest })
       expect(found).toEqual([["P1", organizationChoice, ""]])
     })
@@ -282,8 +478,23 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const unpointed = S.Literals(["viewer", "editor", "admin"])
-      const found = yield* gate({ enrolled: { ...enrolled, [role]: unpointed } })
+      const found = yield* gate({ enrolled: R.set(enrolled, role, unpointed) })
       expect(found).toEqual([["P2", role, ""]])
+    })
+  )
+
+  it.effect(
+    "tells the author of a new unmarked field where to write both marks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const findings = yield* inspect({
+        enrolled: R.set(enrolled, member, memberWith({ name: DisplayName })),
+        placements: A.filter(placements, (row) => row.entry !== member || row.field !== "name")
+      })
+      const report = pointerReport(findings)
+      expect(report).toContain(`P3 ${member}.name`)
+      expect(report).toContain("S.annotateKey(mark)")
+      expect(report).toContain(`P13 ${member}.name`)
+      expect(report).toContain("[entry, field, mark]")
     })
   )
 
@@ -291,7 +502,7 @@ describe("gate 5's negatives, one rule each", () => {
     "P3, as section 6.5 plants it: Member's name unmarked; P13 names the same field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = memberWith({ name: DisplayName })
-      const found = yield* gate({ enrolled: { ...enrolled, [member]: planted } })
+      const found = yield* gate({ enrolled: R.set(enrolled, member, planted) })
       expect(found).toEqual([
         ["P3", member, "name"],
         ["P13", member, "name"]
@@ -304,7 +515,7 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = memberWith({ name: DisplayName })
       const found = yield* gate({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "name", {})
       })
       expect(found).toEqual([["P3", member, "name"]])
@@ -317,7 +528,7 @@ describe("gate 5's negatives, one rule each", () => {
       const mark = aboutClass("inv:Member")
       const planted = memberWith({ organizationName: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "organizationName", mark)
       })
       expect(findings).toEqual([["P4", member, ""]])
@@ -330,7 +541,7 @@ describe("gate 5's negatives, one rule each", () => {
       const mark = aboutProperty("inv:recordedAt")
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "name", mark)
       })
       expect(findings).toEqual([["P5", member, "name"]])
@@ -343,7 +554,7 @@ describe("gate 5's negatives, one rule each", () => {
       const mark = aboutProperty("inv:inTenant")
       const planted = memberWith({ organizationName: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "organizationName", mark)
       })
       expect(findings).toEqual([["P6", member, ""]])
@@ -356,7 +567,7 @@ describe("gate 5's negatives, one rule each", () => {
       const mark = aboutPath([{ property: "inv:membershipOf", node: "inv:Person" }, { property: "inv:name" }])
       const inspectName = (name: S.Top) =>
         inspect({
-          enrolled: { ...enrolled, [member]: memberWith({ name: name.annotateKey(mark) }) },
+          enrolled: R.set(enrolled, member, memberWith({ name: name.annotateKey(mark) })),
           placements: placedAs(member, "name", mark)
         })
       const accepted = yield* inspectName(DisplayName)
@@ -381,7 +592,7 @@ describe("gate 5's negatives, one rule each", () => {
       ])
       const planted = memberWith({ role: Member.fields.role.annotateKey(mark) })
       const findings = yield* inspect({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "role", mark)
       })
       expect(named(findings)).toEqual([
@@ -396,11 +607,30 @@ describe("gate 5's negatives, one rule each", () => {
   )
 
   it.effect(
+    "P7: a reverse grant step cannot reach the record through a scheme range",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const grantedTo = {
+        ...vocabulary.objectProperties.grantedTo,
+        range: vocabulary.objectProperties.grantScope.range
+      }
+      const decoded = yield* decodeVocabulary({
+        ...vocabulary,
+        objectProperties: { ...vocabulary.objectProperties, grantedTo }
+      })
+      const found = yield* gate({ vocabulary: decoded })
+      expect(found).toEqual([
+        ["P7", member, "role"],
+        ["P7", person, "role"]
+      ])
+    })
+  )
+
+  it.effect(
     "P7: refuses a path taking two node steps",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(twoNodePath)) })
       const findings = yield* inspect({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "name", twoNodePath)
       })
       expect(named(findings)).toEqual([["P7", member, "name"]])
@@ -432,10 +662,10 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // Typed as a plain record, as code the type-checker does not read would write it: `term` is declared to Effect's
       // annotations as text (`@beep/vocabulary`'s `Pointer.ts`), so a number is refused there.
-      const mark: Readonly<Record<string, unknown>> = { term: 5 }
+      const mark: R.ReadonlyRecord<string, unknown> = R.singleton("term", 5)
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const found = yield* gate({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "name", mark)
       })
       expect(found).toEqual([["P5", member, "name"]])
@@ -447,7 +677,7 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
-      const found = yield* gate({ enrolled: { ...enrolled, [role]: widened } })
+      const found = yield* gate({ enrolled: R.set(enrolled, role, widened) })
       expect(found).toEqual([["P8", role, ""]])
     })
   )
@@ -458,7 +688,7 @@ describe("gate 5's negatives, one rule each", () => {
       const mark = noTermFor<"catalogue">()("Deferred", "catalogue")
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "name", mark)
       })
       expect(findings).toEqual([["P9", member, "name"]])
@@ -469,7 +699,7 @@ describe("gate 5's negatives, one rule each", () => {
     "P2: an enrolled scheme points at a scheme but is no union of literals",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const malformed = S.String.annotate(aboutScheme("inv:MemberRoleScheme"))
-      const found = yield* inspect({ enrolled: { ...enrolled, [role]: malformed } })
+      const found = yield* inspect({ enrolled: R.set(enrolled, role, malformed) })
       expect(named(found)).toStrictEqual([["P2", role, ""]])
       expect(A.map(found, ({ detail }) => detail)).toStrictEqual([
         "the schema is no union of literals pointing at a scheme"
@@ -482,7 +712,7 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* inspect({
         enrolled: { ...enrolled, [activity]: Uneven, [auditTrail]: S.Array(Uneven.json) },
-        variants: { ...variants, [activity]: sixOf(Uneven) }
+        variants: R.set(variants, activity, sixOf(Uneven))
       })
       expect(A.map(found, ({ rule, entry, field, detail }) => [rule, entry, field, detail])).toStrictEqual([
         ["P10", activity, O.some("createdAt"), "the insert variant's mark differs from the class's"],
@@ -495,7 +725,7 @@ describe("gate 5's negatives, one rule each", () => {
     "P10: Enrolled.data.ts's table for Activity drops a variant",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { jsonUpdate: _dropped, ...five } = sixOf(Activity)
-      const found = yield* gate({ variants: { ...variants, [activity]: five } })
+      const found = yield* gate({ variants: R.set(variants, activity, five) })
       expect(found).toEqual([["P10", activity, ""]])
     })
   )
@@ -512,7 +742,7 @@ describe("gate 5's negatives, one rule each", () => {
     "P10: a foreign json mapping leaves AuditTrail bound to the enrolled class's own json",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* inspect({
-        variants: { ...variants, [activity]: { ...sixOf(Activity), json: Activity.insert } }
+        variants: R.set(variants, activity, { ...sixOf(Activity), json: Activity.insert })
       })
       expect(A.map(found, ({ rule, entry, field, detail }) => [rule, entry, field, detail])).toStrictEqual([
         ["P10", activity, O.none(), "Enrolled.data.ts's json is not the class's own variant"]
@@ -531,8 +761,8 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  // From step 11 Member's and Person's name paths take a node step along membershipOf, so a record names it, and the
-  // plant moves to membershipStatus, which only CQ-P07's fixture states.
+  // Records already reference membershipOf through name paths. Only the CQ-P07 fixture supplies evidence for
+  // membershipStatus, so removing that evidence isolates P11.
   it.effect(
     "P11: membershipStatus, named by no record, without its fixture evidence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
@@ -612,12 +842,12 @@ describe("gate 5's negatives, one rule each", () => {
     "P12: a fixed tuple element is refused even when its rest is the class's own variant",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const tuple = S.TupleWithRest(S.Tuple([Activity.json]), [Activity.json])
-      const found = yield* inspect({ enrolled: { ...enrolled, [auditTrail]: tuple } })
+      const found = yield* inspect({ enrolled: R.set(enrolled, auditTrail, tuple) })
       expect(named(found)).toStrictEqual([["P12", auditTrail, ""]])
       expect(A.map(found, ({ detail }) => detail)).toStrictEqual([
         "the collection is not an array of packages/kernel/src/Activity.schema.ts#Activity.json itself"
       ])
-      const array = yield* inspect({ enrolled: { ...enrolled, [auditTrail]: S.Array(Activity.json) } })
+      const array = yield* inspect({ enrolled: R.set(enrolled, auditTrail, S.Array(Activity.json)) })
       expect(array).toStrictEqual([])
     })
   )
@@ -640,7 +870,7 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* gate({
         enrolled: { ...enrolled, [activity]: Swapped, [auditTrail]: S.Array(Swapped.json) },
-        variants: { ...variants, [activity]: sixOf(Swapped) }
+        variants: R.set(variants, activity, sixOf(Swapped))
       })
       expect(found).toEqual([
         ["P13", activity, "organizationId"],
@@ -675,10 +905,10 @@ describe("gate 5's negatives, one rule each", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------------
-// The party slice's constructs (PLAN, step 3)
+// Category parents and retired terms
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Step 2's copy with Activity's `action` live again, so the real records find nothing in it and a plant one rule. */
+/** The constructs vocabulary's copy with Activity's `action` live again, so the real records find nothing in it and a plant one rule. */
 const live = {
   ...constructsVocabulary,
   datatypeProperties: { ...constructsVocabulary.datatypeProperties, action: vocabulary.datatypeProperties.action }
@@ -713,7 +943,7 @@ const partied = {
 
 /**
  * That copy with `scopeKind`, a retired relation of this test's own from a grant to a scheme, as `grantScope` is: a
- * path can fix a grant's scope through it and break P14 alone. Nothing in step 2's copy fits there, since its retired
+ * path can fix a grant's scope through it and break P14 alone. The existing retired relation in the fixture cannot serve here: that
  * relation ranges over a class and a fixed property must range over the concept's scheme (P7).
  */
 const retiring = {
@@ -860,7 +1090,7 @@ const withRecord: {
     const key = `${plantedFile}#${name}`
     const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "record" }])
     const rows = A.map(marks, ([field, mark]) => Placement.make({ entry: key, field, mark: reading(mark) }))
-    return { enrolment, enrolled: { ...enrolled, [key]: schema }, placements: [...placements, ...rows] }
+    return { enrolment, enrolled: R.set(enrolled, key, schema), placements: [...placements, ...rows] }
   })
 )
 
@@ -913,7 +1143,7 @@ const memberPathRecord = (path: S.Annotations.Key<string>) => {
 
 /** `Member` with its role path replaced by `mark`, and P13's table holding the plant's mark. */
 const memberRoleAs = (mark: PathMark<LiftPath<string, string, string>>): GateOverrides => ({
-  enrolled: { ...enrolled, [member]: memberWith({ role: Member.fields.role.annotateKey(mark) }) },
+  enrolled: R.set(enrolled, member, memberWith({ role: Member.fields.role.annotateKey(mark) })),
   placements: placedAs(member, "role", mark)
 })
 
@@ -1054,7 +1284,7 @@ describe("gate 5 on the party slice's constructs", () => {
       const decoded = yield* decodeVocabulary(live)
       // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const retired = S.Literals(["full"]).pipe(S.annotate(plantedScheme("inv:AccessLevelScheme")))
-      const found = yield* gate({ vocabulary: decoded, enrolled: { ...enrolled, [role]: retired } })
+      const found = yield* gate({ vocabulary: decoded, enrolled: R.set(enrolled, role, retired) })
       expect(found).toEqual([["P14", role, ""]])
     })
   )
@@ -1067,7 +1297,7 @@ describe("gate 5 on the party slice's constructs", () => {
       const kept = S.Literals(["viewer", "editor", "admin", "owner"]).pipe(
         S.annotate(plantedScheme("inv:MemberRoleScheme"))
       )
-      const found = yield* gate({ vocabulary: decoded, enrolled: { ...enrolled, [role]: kept } })
+      const found = yield* gate({ vocabulary: decoded, enrolled: R.set(enrolled, role, kept) })
       expect(found).toEqual([])
     })
   )
@@ -1088,7 +1318,7 @@ describe("gate 5 on the party slice's constructs", () => {
       const planted = memberWith({ role: Member.fields.role.annotateKey(mark) })
       const found = yield* gate({
         vocabulary: decoded,
-        enrolled: { ...enrolled, [member]: planted },
+        enrolled: R.set(enrolled, member, planted),
         placements: placedAs(member, "role", mark)
       })
       expect(found).toEqual([["P14", member, "role"]])
@@ -1202,7 +1432,7 @@ describe("gate 5 on the party slice's constructs", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------------
-// Step 7: P4 for a class that stores no id (decision 135), and the enrolment kind `noTerm` (decision 21)
+// Classes without a stored ID and exports enrolled as standing for no term
 // ---------------------------------------------------------------------------------------------------------------
 
 const runFile = `${plantedFile}#Run`
@@ -1232,7 +1462,7 @@ const withNoTerm: {
   ): Effect.fn.Return<Required<Pick<GateOverrides, "enrolment" | "enrolled">>, S.SchemaError> {
     const key = `${plantedFile}#${name}`
     const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "noTerm" }])
-    return { enrolment, enrolled: { ...enrolled, [key]: schema } }
+    return { enrolment, enrolled: R.set(enrolled, key, schema) }
   })
 )
 
@@ -1425,7 +1655,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
       const found = yield* gate({
         ...planted,
         placements: [...placements, stray],
-        variants: { ...variants, [words]: sixOf(Activity) }
+        variants: R.set(variants, words, sixOf(Activity))
       })
       expect(found).toEqual([
         ["P13", words, "role"],

@@ -1,12 +1,14 @@
 /**
  * The access groups as a client meets them: who must be signed in for each request, and the status each refusal
- * answers with, so the People page can tell "that person is gone" (404) from "the last admin cannot go" (409).
+ * answers with, so the People page can tell "that person is gone" (404) from "the last admin cannot go" (409), and a
+ * recorded people act whose list is behind answers 202, never as a refusal.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 
@@ -15,6 +17,17 @@ import { Identity } from "@inventory/kernel/Identity"
 
 const statuses = (endpoint: Pick<HttpApiEndpoint.Top, "error">): ReadonlyArray<unknown> =>
   A.map(A.fromIterable(endpoint.error), (schema) => schema.ast.annotations?.["httpApiStatus"])
+
+/**
+ * The statuses each success declares, on the schema or on its key: an unmarked success declares none, and answers 200.
+ */
+const successStatuses = (endpoint: Pick<HttpApiEndpoint.Top, "success">): ReadonlyArray<ReadonlyArray<unknown>> =>
+  A.map(A.fromIterable(endpoint.success), (schema) =>
+    A.filter(
+      [schema.ast.annotations?.["httpApiStatus"], schema.ast.context?.annotations?.["httpApiStatus"]],
+      P.isNotUndefined
+    )
+  )
 
 const signedIn = (endpoint: Pick<HttpApiEndpoint.Top, "middlewares">): boolean =>
   A.contains(A.fromIterable(endpoint.middlewares), Identity)
@@ -28,7 +41,23 @@ describe("the access groups", () => {
       activity: R.map(ActivityApi.endpoints, signedIn)
     }).toEqual({
       identity: { session: false, members: true, me: true, setLanguage: true },
-      people: { list: true, add: true, setRole: true, remove: true },
+      people: {
+        list: true,
+        add: true,
+        setRole: true,
+        remove: true,
+        listTeams: true,
+        createTeam: true,
+        renameTeam: true,
+        deleteTeam: true,
+        addTeamMember: true,
+        removeTeamMember: true,
+        listRoles: true,
+        defineRole: true,
+        listGrants: true,
+        grantRole: true,
+        revokeRole: true
+      },
       activity: { recent: true }
     })
   })
@@ -38,7 +67,28 @@ describe("the access groups", () => {
       list: [503],
       add: [403, 503],
       setRole: [403, 404, 409, 503],
-      remove: [403, 404, 409, 503]
+      remove: [403, 404, 409, 503],
+      listTeams: [503],
+      createTeam: [403, 503],
+      renameTeam: [403, 404, 503],
+      deleteTeam: [403, 404, 503],
+      addTeamMember: [403, 404, 409, 503],
+      removeTeamMember: [403, 404, 503],
+      listRoles: [503],
+      defineRole: [403, 409, 503],
+      listGrants: [503],
+      grantRole: [403, 404, 409, 503],
+      revokeRole: [403, 404, 503]
     })
+  })
+
+  // A people act the access model recorded before the list showed it answers 202 with the person, never a 409: the
+  // admin is not told it failed, so they do not send it again.
+  it("answer a recorded act whose list is behind with 202", () => {
+    expect({
+      add: successStatuses(PeopleApi.endpoints.add),
+      setRole: successStatuses(PeopleApi.endpoints.setRole),
+      remove: successStatuses(PeopleApi.endpoints.remove)
+    }).toEqual({ add: [[202], []], setRole: [[202], []], remove: [[202], [204]] })
   })
 })

@@ -52,9 +52,24 @@ export class TupleGuard extends Domain.Aggregate("TupleGuard", {
   commands: [AskTuple, AskShortTuple, AskTextTuple],
   keyOf: (cmd) => cmd.markId,
   decide: {
-    AskTuple: () => (S.is(IntegerTuple)([1, 2]) ? [Marked.make({ which: "integer tuple" })] : NotMarked.make({})),
-    AskShortTuple: () => (S.is(IntegerTuple)([1]) ? [Marked.make({ which: "short tuple" })] : NotMarked.make({})),
-    AskTextTuple: () => (S.is(IntegerTuple)([1, "two"]) ? [Marked.make({ which: "text tuple" })] : NotMarked.make({}))
+    AskTuple: () =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must model tuple length and element types. */ IntegerTuple
+      )([1, 2])
+        ? [Marked.make({ which: "integer tuple" })]
+        : NotMarked.make({}),
+    AskShortTuple: () =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must model tuple length and element types. */ IntegerTuple
+      )([1])
+        ? [Marked.make({ which: "short tuple" })]
+        : NotMarked.make({}),
+    AskTextTuple: () =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must model tuple length and element types. */ IntegerTuple
+      )([1, "two"])
+        ? [Marked.make({ which: "text tuple" })]
+        : NotMarked.make({})
   },
   evolve: {
     Marked: (_mark, event) => ({ which: event.which })

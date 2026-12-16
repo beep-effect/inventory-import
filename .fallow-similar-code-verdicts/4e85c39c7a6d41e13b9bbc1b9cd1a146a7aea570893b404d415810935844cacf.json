@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e85c39c7a6d41e13b9bbc1b9cd1a146a7aea570893b404d415810935844cacf",
+  "review_key": "similar-code:review:v1:b8f39fe783017ea999ff64e0635b5f5e06759b824bc237ded4372c626c78866f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PrHook createRefusal rewrites a refused gh pr create into bun run beep pr open, carrying title, base and draft; editRefusal rewrites a refused gh pr edit --body into bun run beep pr body for the target pull request."
+}

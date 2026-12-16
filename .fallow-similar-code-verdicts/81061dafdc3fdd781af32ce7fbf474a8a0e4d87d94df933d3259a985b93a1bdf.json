@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:81061dafdc3fdd781af32ce7fbf474a8a0e4d87d94df933d3259a985b93a1bdf",
+  "review_key": "similar-code:review:v1:cf82affd01f01af02dffc890ad2fbced1a0a263f769d6ffaf1bfbb4a25dfa905",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixReads importsFrom lists declarations for a wanted import, types included when it asks; valueImportsFrom lists the value declarations of one module. Both are thin readings of declarationsFrom for different callers."
+}

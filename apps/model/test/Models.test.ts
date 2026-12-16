@@ -2,9 +2,10 @@
  * The model's Worker put together in memory (tests-08): the Layer the Worker exports apart from its platform
  * (`modelsOn`: each model's `layer` with its real handler Layers, each view's `validate`), given `Domain.InMemory` and
  * built, with each served Api yielded once in process, so a model put together wrong dies here, with its reason by
- * name, and not on a page. And how the Worker hosts the usage model (host-12): it takes over no Durable Object class
- * from before Domain version 0. What it does not hold: the Durable Objects host, a missing workflow engine (the memory
- * host brings its own) and the classes a deploy declares (the harness test's).
+ * name, and not on a page: the usage model, the catalog's and the access model's. And how the Worker hosts the usage
+ * model (host-12): it takes over no Durable Object class from before Domain version 0. What it does not hold: the
+ * Durable Objects host, a missing workflow engine (the memory host brings its own) and the classes a deploy declares
+ * (the harness test's).
  *
  * @packageDocumentation
  */
@@ -34,21 +35,24 @@ import {
 } from "@alchemy.run/domain/DefinitionError"
 import type { ModelHost } from "@alchemy.run/domain/Platform"
 
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { CatalogHosted } from "@inventory/model-app/CatalogHost"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
-import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
-import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
+import { UsageHosted, UsageReads, usageLayerOptions } from "../src/Usage.host.ts"
+import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
+import { saidPerCall } from "./support/throughBinding.ts"
 
 /** Every served Api of the Worker, yielded once in process, each in its own model's context, on what `layer` builds. */
 const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
@@ -72,6 +76,13 @@ const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
             yield* CatalogMemberApi.clientInProcess
           }),
           models.catalog
+        )
+        yield* Effect.provideContext(
+          Effect.gen(function* () {
+            yield* AccessServerApi.clientInProcess
+            yield* AccessMemberApi.clientInProcess
+          }),
+          models.access
         )
       }, saidPerCall)
     ),
@@ -120,6 +131,8 @@ class TrialCount extends S.Opaque<TrialCount, { readonly brand: unique symbol }>
   }).annotate({ description: "The trial view's count of calls taken" })
 ) {
   static readonly take = (state: TrialCount): TrialCount => TrialCount.make({ taken: state.taken + 1 })
+
+  static readonly decodeEffect = S.decodeEffect(TrialCount)
 }
 
 it("generates valid trial view counts", () => {
@@ -127,7 +140,7 @@ it("generates valid trial view counts", () => {
 })
 
 it.effect("refuses a negative trial view count", () =>
-  S.decodeEffect(TrialCount)({ taken: -1 }).pipe(
+  TrialCount.decodeEffect({ taken: -1 }).pipe(
     Effect.flip,
     Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
   )
@@ -189,7 +202,13 @@ describe("the model's Worker, put together in memory", () => {
     "builds every model it hosts and serves each of their Apis",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* servedOn(
-        modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+        modelsOn({
+          platform: Domain.InMemory,
+          sessions: PeopleStillIn,
+          catalogStores: CatalogTwins,
+          accessStores: AccessModelStoresMemory,
+          receipts: processReceiptKey
+        })
       ).pipe(Effect.exit)
       expect(whyOf(exit)).toBe("built")
     })
@@ -322,12 +341,14 @@ describe("how the Worker hosts the usage model", () => {
     "fills the day's count lazily: a deploy that adds it, or bumps its version, starts no backfill of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asHosted = yield* startedWith(UsageHosted)
-      // The view is one of the model's consumers, and the platform is asked to backfill none of them.
-      expect(asHosted.consumers).toEqual(HashSet.make("view:AllowanceToday@1"))
-      expect(asHosted.backfilled).toEqual(HashSet.empty())
-      // The bumped view rebuilds in place even without an explicit lazy option.
-      const byDefault = yield* startedWith(Usage.layer(AllowanceTodayLive, { legacyData: false }))
-      expect(byDefault.backfilled).toEqual(HashSet.empty())
+      // The views keyed by the allowance fill themselves; only the cron's list, keyed by one value, is backfilled.
+      expect(asHosted.consumers).toEqual(
+        HashSet.make("view:AllowanceToday@1", "view:AllowanceDays@1", "view:DaysToClose")
+      )
+      expect(asHosted.backfilled).toEqual(HashSet.make("view:DaysToClose"))
+      // The bumped views rebuild in place even without an explicit lazy option.
+      const byDefault = yield* startedWith(Usage.layer(UsageReads, { legacyData: false }))
+      expect(byDefault.backfilled).toEqual(HashSet.make("view:DaysToClose"))
       const differentKey = yield* startedWith(LazyTrial.layer(Layer.empty))
       expect(differentKey.backfilled).toEqual(differentKey.consumers)
     })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:363542721d6a65b59b93291d96b2ae4611617770e3d03de26a08c497f6a4de89",
+  "review_key": "similar-code:review:v1:c83a638ad08636db5431005949a0e1e94920562f44185e9f8fa12e827b35a43d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Funding.isBareField reads the private #bareField ref while Funding.rememberBareField mutates it; reader predicate and writer command on private instance provenance."
+}

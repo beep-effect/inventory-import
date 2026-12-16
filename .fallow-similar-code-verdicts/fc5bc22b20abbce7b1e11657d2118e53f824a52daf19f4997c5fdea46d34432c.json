@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fc5bc22b20abbce7b1e11657d2118e53f824a52daf19f4997c5fdea46d34432c",
+  "review_key": "similar-code:review:v1:ed538beaadda78b0a5ce3d9bc850fc5a77c5f174d63e2e14e70fa38339a13bec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test act makes a DecideRow command whose row and opening come from the story's actStart; Group.story.test act pins opening 0 and requires sawGroup and covered. Each story's own defaults."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d13364f66676b904ad43ba918556986834607c1f97ec603d3f3a8132f3104d6",
+  "review_key": "similar-code:review:v1:c1038d5db0e35d870803b74a74790b334e4246c4e1d604b039e7c5b607a3a54e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusalOf extracts Option<WebAnnotationAnchorRefusal> from a Result; assertRefused calls refusalOf and asserts equality against an expected refusal reason."
+}

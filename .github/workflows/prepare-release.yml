@@ -1,0 +1,101 @@
+name: Prepare a minor release
+
+# A single manual job on main. The bundle is an input to the release owner's protected push.
+# Nothing here writes a Git ref on GitHub or enters a deployment environment.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Full commit hash on main approved for this cut
+        required: true
+        type: string
+      tag:
+        description: Expected minor release tag with a reviewed summary, such as v0.8.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-minor-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check the source and prepare the release bundle
+    if: github.repository == 'beep-effect/inventory-import' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Leave room for the full check on a cold runner with one Turbo task at a time.
+    timeout-minutes: 330
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the requested main commit and a reviewed summary
+        env:
+          SOURCE: ${{ inputs.source }}
+        run: |
+          test "$SOURCE" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git branch --show-current)" = main
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.0$ ]]
+          test -s "releases/$TAG.txt"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: Install ripgrep for the CLI's published search test
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          ripgrep: "true"
+      - run: bun install --frozen-lockfile
+      - name: Read the reasoner's Java version
+        id: pin
+        run: bun run beep ci robot-pin
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ steps.pin.outputs.java }}
+      - name: Identify the local release commit and limit the fetch to release inputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --replace-all remote.origin.fetch '+refs/heads/main:refs/remotes/origin/main'
+          git config --add remote.origin.fetch '+refs/heads/release/*:refs/remotes/origin/release/*'
+      - name: Run check:full and cut the minor release locally
+        env:
+          # Keep another build or test task off the runner during the timed CLI checks.
+          TURBO_CONCURRENCY: "1"
+          VITEST_MAX_WORKERS: "1"
+        run: bun run beep release cut minor
+      - name: Verify the source, release line and annotated tag
+        run: |
+          version="${TAG#v}"
+          test "$(git branch --show-current)" = "release/${version%.0}"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$(git rev-parse HEAD) $GITHUB_SHA"
+          test "$(git cat-file -t "refs/tags/$TAG")" = tag
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$(git rev-parse HEAD)"
+      - name: Require a clean checkout and only the release files
+        run: |
+          test -z "$(git status --porcelain)"
+          git diff --exit-code "$GITHUB_SHA" HEAD -- . ':!CHANGELOG.md' ':!apps/inventory/package.json' ':!bun.lock'
+          git diff --stat "$GITHUB_SHA" HEAD
+      - name: Bundle the two refs above the checked main commit
+        run: |
+          bundle="$RUNNER_TEMP/release.bundle"
+          git bundle create "$bundle" "refs/heads/$(git branch --show-current)" "refs/tags/$TAG" "^$GITHUB_SHA"
+          git bundle verify "$bundle"
+          git bundle list-heads "$bundle"
+          sha256sum "$bundle"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ inputs.tag }}-${{ github.sha }}
+          path: ${{ runner.temp }}/release.bundle
+          if-no-files-found: error
+          retention-days: 7

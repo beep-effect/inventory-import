@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:58f24aad232da4e32561d07af1b687dbe45bbcea46a70325930ad7bd1310b47c",
+  "review_key": "similar-code:review:v1:e8ae451cc153a28c20422cf6f22e732495cfdb4af490d314a0d676fc9e5fdcc0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders <PopoverTriggerPart>; DialogTrigger (dialog.tsx) renders <DialogTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

@@ -13,40 +13,36 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
-import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { parseSync } from "oxc-parser"
-
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
+import { Unread, budgetOf, refsStepsPerCharacter, scanSpent, scanStopped } from "./budget.ts"
+import { fileReading } from "./fileReading.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import {
+  child,
+  children,
+  functionBodyNodes,
+  isFunction,
+  nameOf,
+  nodes,
+  readProgram,
+  syntaxNodeTypes,
+  typeIs
+} from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
-const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: refsStepsPerCharacter }))
-/** `read()` as one read inside another of the file being read, at `node`. */
-const nestedIn: {
-  <A>(fallback: A, read: () => A): (node: Node) => A
-  <A>(node: Node, fallback: A, read: () => A): A
-} = dual(3, <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read))
-/** `judge()` as one judgement of the file being read that follows a name, at `node`. */
-const following: {
-  <A>(fallback: A, judge: () => A): (node: Node) => A
-  <A>(node: Node, fallback: A, judge: () => A): A
-} = dual(3, <A>(node: Node, fallback: A, judge: () => A): A => reading.current.following(node.start, fallback, judge))
-/** Counts one step of the file being read. */
-const tick = (options: { readonly count?: number; readonly at?: number }): boolean => reading.current.tick(options)
-
-const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
-const isFunction = (node: Node): boolean => typeIs(node, [...functions])
+const refsReading = fileReading(refsStepsPerCharacter)
+const { following, reading, tick, within: nestedIn } = refsReading
 
 /** How a file binds a name. */
 type Binding = Data.TaggedEnum<{
@@ -93,7 +89,7 @@ const Binding = Data.taggedEnum<Binding>()
 const isModule = Binding.$is("Module")
 
 /** The names one function (or the file) binds. */
-type Scope = Readonly<Record<string, Binding>>
+type Scope = R.ReadonlyRecord<string, Binding>
 
 /** The names a pattern binds, each with the key it is taken out by when the pattern takes an object apart. */
 const namesIn = (pattern: Node): ReadonlyArray<{ readonly name: string; readonly prop: O.Option<string> }> =>
@@ -120,6 +116,25 @@ const namesInNow = (pattern: Node): ReadonlyArray<{ readonly name: string; reado
   return O.match(child(pattern, "parameter"), { onNone: () => [], onSome: namesIn })
 }
 
+/** What each declarator of a `const`, `let` or `var` declaration binds, each name as `bind` makes it of its declarator. */
+const declaratorBindings = ({
+  declaration,
+  bind
+}: {
+  readonly declaration: Node
+  readonly bind: (found: {
+    readonly declarator: Node
+    readonly name: string
+    readonly prop: O.Option<string>
+  }) => readonly [string, Binding]
+}): ReadonlyArray<readonly [string, Binding]> =>
+  A.flatMap(nodes(declaration["declarations"]), (declarator) =>
+    O.match(child(declarator, "id"), {
+      onNone: () => [],
+      onSome: (id) => A.map(namesIn(id), (found) => bind({ declarator, name: found.name, prop: found.prop }))
+    })
+  )
+
 /**
  * Every node of a function's body, not looking inside the functions written in it, that `keep` holds, in the order
  * written: a step each, walked by a list of the nodes left, never by a call inside a call.
@@ -127,15 +142,12 @@ const namesInNow = (pattern: Node): ReadonlyArray<{ readonly name: string; reado
 const ownNodes: {
   (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
   (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
-} = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
-  const found: Array<Node> = []
-  const pending = A.reverse(children(body))
-  for (let node = pending.pop(); node !== undefined && tick({ count: 1, at: node.start }); node = pending.pop()) {
-    if (keep(node)) found.push(node)
-    if (!isFunction(node)) for (const next of A.reverse(children(node))) pending.push(next)
-  }
-  return found
-})
+} = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> =>
+  A.filter(
+    Iterable.takeWhile(functionBodyNodes(body), (node) => tick({ count: 1, at: node.start })),
+    keep
+  )
+)
 
 /** Every declaration a function's body holds, not looking inside the functions written in it. */
 const declarationsIn = (body: Node): ReadonlyArray<Node> =>
@@ -162,12 +174,19 @@ const scopeOf: {
         body,
         (node) =>
           node.type === "AssignmentExpression" &&
-          O.exists(O.map(child(node, "left"), unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
+          child(node, "left").pipe(
+            O.map(unwrapped),
+            O.exists((left) => left.type === syntaxNodeTypes.Identifier)
+          )
       )
   })
   const assignedTo = (name: string): ReadonlyArray<Node> =>
     A.flatMap(assignments, (assignment) =>
-      tick({}) && O.exists(O.map(child(assignment, "left"), unwrapped), (left) => nameOf(left) === name)
+      tick({}) &&
+      child(assignment, "left").pipe(
+        O.map(unwrapped),
+        O.exists((left) => nameOf(left) === name)
+      )
         ? O.toArray(child(assignment, "right"))
         : []
     )
@@ -192,24 +211,13 @@ const scopeOf: {
               onSome: (id) => [[nameOf(id), Binding.InnerFunction()] as const]
             })
           }
-          return A.flatMap(nodes(declaration["declarations"]), (declarator) =>
-            O.match(child(declarator, "id"), {
-              onNone: () => [],
-              onSome: (id) =>
-                A.map(
-                  namesIn(id),
-                  (found) =>
-                    [
-                      found.name,
-                      Binding.Inner({
-                        init: child(declarator, "init"),
-                        prop: found.prop,
-                        also: assignedTo(found.name)
-                      })
-                    ] as const
-                )
-            })
-          )
+          return declaratorBindings({
+            declaration,
+            bind: ({ declarator, ...found }) => [
+              found.name,
+              Binding.Inner({ init: child(declarator, "init"), prop: found.prop, also: assignedTo(found.name) })
+            ]
+          })
         })
     })
   ])
@@ -224,30 +232,24 @@ const wrappers = [
 ]
 
 /** The value under the wrappers that do not change it: a type assertion, a non-null mark, parentheses. A step each. */
-const unwrapped = (node: Node): Node => {
-  let inner = node
-  while (A.contains(wrappers, inner.type) && tick({})) {
-    const next = child(inner, "expression")
-    if (O.isNone(next)) return inner
-    inner = next.value
-  }
-  return inner
-}
+const unwrapped = refsReading.unwrapped(wrappers)
 
 /** A member read (`a.b.c`): the name it starts from and each property after it, a step each. */
 const memberOf = (node: Node): O.Option<{ readonly root: Node; readonly path: ReadonlyArray<string> }> => {
   if (node.type !== "MemberExpression") return O.none()
-  const properties: Array<string> = []
-  let member = node
-  while (tick({})) {
-    properties.push(O.getOrElse(O.map(child(member, "property"), nameOf), () => ""))
-    const object = child(member, "object")
-    if (O.isNone(object)) return O.none()
-    const inner = unwrapped(object.value)
-    if (inner.type !== "MemberExpression") return O.some({ root: inner, path: A.reverse(properties) })
-    member = inner
-  }
-  return O.none()
+  const properties = A.unfold(O.some(node), (member) => {
+    if (O.isNone(member) || !tick({})) return O.none()
+    const property = child(member.value, "property").pipe(
+      O.map(nameOf),
+      O.getOrElse(() => "")
+    )
+    const object = O.map(child(member.value, "object"), unwrapped)
+    const next = O.filter(object, (inner) => inner.type === "MemberExpression")
+    return O.some([{ property, root: O.isNone(next) ? object : O.none() }, next])
+  })
+  return O.flatMap(A.last(properties), ({ root }) =>
+    O.map(root, (node) => ({ root: node, path: A.reverse(A.map(properties, (part) => part.property)) }))
+  )
 }
 
 /** What a scope chain says of a name, with the depth of the scope that binds it (0 is the file's top level). */
@@ -277,7 +279,12 @@ const lookUp: {
 
 /** The name a call is made by: `useRef` in `useRef(null)` and in `React.useRef(null)`. */
 const calleeName = (callee: Node): string =>
-  callee.type === "MemberExpression" ? O.getOrElse(O.map(child(callee, "property"), nameOf), () => "") : nameOf(callee)
+  callee.type === "MemberExpression"
+    ? child(callee, "property").pipe(
+        O.map(nameOf),
+        O.getOrElse(() => "")
+      )
+    : nameOf(callee)
 
 const namedAsHook = (name: string): boolean => /^use[A-Z0-9]/.test(name)
 
@@ -297,7 +304,7 @@ const isHookModule =
   (source: string): boolean =>
     A.contains(hookLibraries, source) ||
     A.some(hookModules, (module) => {
-      const [start = "", end, ...more] = Str.split("*")(module)
+      const [start, end, ...more] = Str.split("*")(module)
       return P.isUndefined(end) || A.isReadonlyArrayNonEmpty(more)
         ? module === source
         : source.length >= start.length + end.length && Str.startsWith(start)(source) && Str.endsWith(end)(source)
@@ -328,7 +335,15 @@ const isHookCall: {
     })
 )
 
-/** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
+/**
+ * Whether a handed value is steady, a prop, or refused
+ *
+ * **Details**
+ *
+ * What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why.
+ *
+ * @category models
+ */
 export const Verdict = S.Union([
   S.Struct({ kind: S.tag("Steady") }),
   S.Struct({ kind: S.tag("Prop"), name: S.String }),
@@ -337,10 +352,13 @@ export const Verdict = S.Union([
   S.toTaggedUnion("kind"),
   $I.annotate("RefCallbackVerdict", { description: "Whether a handed value is steady, a prop, or refused" })
 )
-/** The decoded value of `Verdict`. */
 export type Verdict = typeof Verdict.Type
-/** The encoded value of `Verdict`, written out. */
 export declare namespace Verdict {
+  /**
+   * The encoded value of `Verdict`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Steady" }
     | { readonly kind: "Prop"; readonly name: string }
@@ -370,21 +388,232 @@ const iterators = [
   "every"
 ]
 
+/** A list method's callback and its list: the method's object and its first argument, or its two arguments. */
+const iteratorCallback = ({
+  call,
+  callee
+}: {
+  readonly call: Node
+  readonly callee: Node
+}): O.Option<{ readonly fn: Node; readonly list: Node }> => {
+  const [first, second] = nodes(call["arguments"])
+  if (first !== undefined && isFunction(first)) {
+    return O.map(child(callee, "object"), (list) => ({ fn: first, list }))
+  }
+  return first !== undefined && second !== undefined && isFunction(second)
+    ? O.some({ fn: second, list: first })
+    : O.none()
+}
+
 /** The callback a call hands each element of a list to, and that list: `rows.map(fn)` and `A.map(rows, fn)`. */
 const elementCallback = (call: Node): O.Option<{ readonly fn: Node; readonly list: Node }> => {
   if (call.type !== "CallExpression") return O.none()
   return O.flatMap(child(call, "callee"), (called) => {
     const callee = unwrapped(called)
     if (callee.type !== "MemberExpression" || !A.contains(iterators, calleeName(callee))) return O.none()
-    const [first, second] = nodes(call["arguments"])
-    if (first !== undefined && isFunction(first)) {
-      return O.map(child(callee, "object"), (list) => ({ fn: first, list }))
-    }
-    return first !== undefined && second !== undefined && isFunction(second)
-      ? O.some({ fn: second, list: first })
-      : O.none()
+    return iteratorCallback({ call, callee })
   })
 }
+
+/** A literal, `undefined` or `this`: a value that is the same on every draw. */
+const isSteadyValue = (node: Node): boolean =>
+  node.type === syntaxNodeTypes.Literal ||
+  (node.type === syntaxNodeTypes.Identifier && nameOf(node) === "undefined") ||
+  node.type === "ThisExpression"
+
+/** A name read with the keys after it, in the scopes it is written in, and the place read under it. */
+interface NameRead {
+  readonly name: string
+  readonly path: ReadonlyArray<string>
+  readonly scopes: ReadonlyArray<Scope>
+  readonly depth: number
+  readonly readPath: ReadonlyArray<string>
+}
+
+/** A module variable: steady, unless a function sets it again or fills the place read in it. */
+const moduleVerdict = ({
+  name,
+  binding,
+  readPath
+}: {
+  readonly name: string
+  readonly binding: { readonly reassigned: boolean; readonly filled: ReadonlyArray<ReadonlyArray<string>> }
+  readonly readPath: ReadonlyArray<string>
+}): Verdict => {
+  if (binding.reassigned) {
+    return refused(`${name} is a module variable a function sets again: it holds what the last draw gave it`)
+  }
+  // Only a write into the place read, or into what holds it, or under it: `a[id] = …` leaves `b.lead` alone.
+  return A.some(binding.filled, (written) => overlaps(written, readPath))
+    ? refused(`${name} is a module record a function fills in place: a cache by hand, holding what a draw made`)
+    : steady
+}
+
+/** What a caller hands down is the caller's to keep steady, at any depth: every place that hands it is judged. */
+const paramVerdict = ({
+  prop: given,
+  path
+}: {
+  readonly prop: O.Option<string>
+  readonly path: ReadonlyArray<string>
+}): Verdict => {
+  const prop = O.getOrElse(given, () => path[0] ?? "")
+  return O.isSome(given) || A.isReadonlyArrayNonEmpty(path) ? Verdict.cases.Prop.make({ name: prop }) : steady
+}
+
+/** One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw. */
+const elementVerdict = ({
+  name,
+  list,
+  listScopes,
+  depth
+}: {
+  readonly name: string
+  readonly list: Node
+  readonly listScopes: ReadonlyArray<Scope>
+  readonly depth: number
+}): Verdict => {
+  const from = judge(list, listScopes, { depth: depth + 1 })
+  return Verdict.guards.Refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
+}
+
+/**
+ * A ref object's `.current` is what it held when the draw read it; `useRef` is for a DOM node, never a function kept
+ * across draws by hand.
+ */
+const hookVerdict = ({
+  name,
+  path,
+  prop
+}: {
+  readonly name: string
+  readonly path: ReadonlyArray<string>
+  readonly prop: O.Option<string>
+}): Verdict => {
+  const current = A.contains(path, "current") || O.exists(prop, (key) => key === "current")
+  return current
+    ? refused(`${name} reads .current of a useRef during the draw: useRef holds a DOM node, never a function`)
+    : steady
+}
+
+/** Another name for something else (`const actions = props.actions`, `const { attach } = region`). */
+const aliasVerdict = ({
+  init,
+  where,
+  depth,
+  prop
+}: {
+  readonly init: Node
+  readonly where: ReadonlyArray<Scope>
+  readonly depth: number
+  readonly prop: O.Option<string>
+}): Verdict => {
+  const from = judge(init, where, { depth: depth + 1 })
+  // Taken out of the props: the prop's own name is the one a caller writes.
+  return Verdict.guards.Prop(from) && O.isSome(prop) && init.type === syntaxNodeTypes.Identifier
+    ? Verdict.cases.Prop.make({ name: prop.value })
+    : from
+}
+
+/** A function or an object written as a name's value inside the component: new on every draw. */
+const madeInDraw = ({ name, init }: { readonly name: string; readonly init: Node }): O.Option<Verdict> => {
+  if (typeIs(init, ["ArrowFunctionExpression", "FunctionExpression"])) {
+    return O.some(refused(`${name} is a function made inside the component: a new one on every draw`))
+  }
+  return init.type === "ObjectExpression"
+    ? O.some(refused(`${name} is an object made inside the component: what it holds is new on every draw`))
+    : O.none()
+}
+
+/** A call of a helper this file declares, judged by what it returns. */
+const helperVerdict = ({
+  name,
+  init,
+  where,
+  depth
+}: {
+  readonly name: string
+  readonly init: Node
+  readonly where: ReadonlyArray<Scope>
+  readonly depth: number
+}): Verdict => {
+  const from = judgeCall(init, where, depth + 1)
+  return Verdict.guards.Refused(from) ? refused(`${name} is given ${from.why}`) : from
+}
+
+/** What a name declared inside the component is given, read where it is declared. */
+const initVerdict = ({
+  name,
+  path,
+  prop,
+  init,
+  where,
+  depth
+}: {
+  readonly name: string
+  readonly path: ReadonlyArray<string>
+  readonly prop: O.Option<string>
+  readonly init: Node
+  readonly where: ReadonlyArray<Scope>
+  readonly depth: number
+}): Verdict => {
+  if (isHookCall(init, where)) return hookVerdict({ name, path, prop })
+  if (typeIs(init, ["Identifier", "MemberExpression"])) return aliasVerdict({ init, where, depth, prop })
+  const made = madeInDraw({ name, init })
+  if (O.isSome(made)) return made.value
+  if (init.type === "CallExpression" && isLocalHelperCall(init, where))
+    return helperVerdict({ name, init, where, depth })
+  return refused(`${name} is made inside the component from a call or an expression, again on every draw`)
+}
+
+/** A `const`, `let` or `var` inside the component: judged by what it is given, where it is declared. */
+const innerVerdict = ({
+  read,
+  at,
+  binding
+}: {
+  readonly read: NameRead
+  readonly at: number
+  readonly binding: { readonly init: O.Option<Node>; readonly prop: O.Option<string> }
+}): Verdict => {
+  const { name, path, scopes, depth } = read
+  if (O.isNone(binding.init)) return refused(`${name} is declared inside the component with no value`)
+  const init = unwrapped(binding.init.value)
+  // What it is given is read where it is declared.
+  const where = A.take(scopes, at + 1)
+  return initVerdict({ name, path, prop: binding.prop, init, where, depth })
+}
+
+/** How a name is bound, judged: a module's, an inner function, a parameter, a list's element or an inner value. */
+const judgeBinding = ({
+  read,
+  at,
+  binding
+}: {
+  readonly read: NameRead
+  readonly at: number
+  readonly binding: Binding
+}): Verdict => {
+  const { name, path, depth } = read
+  if (isModule(binding)) return moduleVerdict({ name, binding, readPath: read.readPath })
+  if (Binding.$is("InnerFunction")(binding)) {
+    return refused(`${name} is a function declared inside the component: made again on every draw`)
+  }
+  if (Binding.$is("Param")(binding)) return paramVerdict({ prop: binding.prop, path })
+  if (depth > maxDepth) return tooDeep
+  if (Binding.$is("Element")(binding)) {
+    return elementVerdict({ name, list: binding.list, listScopes: binding.listScopes, depth })
+  }
+  return innerVerdict({ read, at, binding })
+}
+
+/** A name, read in the scopes it is written in; one the file does not bind is a global. */
+const judgeName = (read: NameRead): Verdict =>
+  O.match(lookUpAt(read.scopes, read.name), {
+    // Not bound in the file: a global.
+    onNone: () => steady,
+    onSome: ({ at, binding }): Verdict => judgeBinding({ read, at, binding })
+  })
 
 /** Judges a value in the scopes it is written in, innermost last. */
 const judge: {
@@ -405,90 +634,19 @@ const judgeNow: {
     return refused("a ref switched on and off by a condition is an effect on that condition under another name")
   }
   if (node.type === "CallExpression") return judgeCall(node, scopes, depth)
-  if (
-    node.type === syntaxNodeTypes.Literal ||
-    (node.type === syntaxNodeTypes.Identifier && nameOf(node) === "undefined")
-  )
-    return steady
-  if (node.type === "ThisExpression") return steady
+  if (isSteadyValue(node)) return steady
   // The place read under its name, as far as its keys are written out: `["lead"]` in `b.lead`, `[]` in `refs[id]`.
-  const readPath = O.getOrElse(
-    O.map(A.head(placesOf(node)), (place) => place.path),
-    (): ReadonlyArray<string> => []
+  const readPath = A.head(placesOf(node)).pipe(
+    O.map((place) => place.path),
+    O.getOrElse((): ReadonlyArray<string> => [])
   )
-  const named: {
-    (path: ReadonlyArray<string>): (name: string) => Verdict
-    (name: string, path: ReadonlyArray<string>): Verdict
-  } = dual(2, (name: string, path: ReadonlyArray<string>): Verdict =>
-    O.match(lookUpAt(scopes, name), {
-      // Not bound in the file: a global.
-      onNone: () => steady,
-      onSome: ({ at, binding }): Verdict => {
-        if (isModule(binding)) {
-          if (binding.reassigned) {
-            return refused(`${name} is a module variable a function sets again: it holds what the last draw gave it`)
-          }
-          // Only a write into the place read, or into what holds it, or under it: `a[id] = …` leaves `b.lead` alone.
-          return A.some(binding.filled, (written) => overlaps(written, readPath))
-            ? refused(`${name} is a module record a function fills in place: a cache by hand, holding what a draw made`)
-            : steady
-        }
-        if (Binding.$is("InnerFunction")(binding)) {
-          return refused(`${name} is a function declared inside the component: made again on every draw`)
-        }
-        if (Binding.$is("Param")(binding)) {
-          // What a caller hands down is the caller's to keep steady, at any depth: every place that hands it is judged.
-          const prop = O.getOrElse(binding.prop, () => path[0] ?? "")
-          return O.isSome(binding.prop) || A.isReadonlyArrayNonEmpty(path)
-            ? Verdict.cases.Prop.make({ name: prop })
-            : steady
-        }
-        if (depth > maxDepth) return tooDeep
-        if (Binding.$is("Element")(binding)) {
-          // One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw.
-          const from = judge(binding.list, binding.listScopes, { depth: depth + 1 })
-          return Verdict.guards.Refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
-        }
-        if (O.isNone(binding.init)) return refused(`${name} is declared inside the component with no value`)
-        const init = unwrapped(binding.init.value)
-        // What it is given is read where it is declared.
-        const where = A.take(scopes, at + 1)
-        if (isHookCall(init, where)) {
-          // A ref object's `.current` is what it held when the draw read it; `useRef` is for a DOM node, never a
-          // function kept across draws by hand.
-          const current = A.contains(path, "current") || O.exists(binding.prop, (prop) => prop === "current")
-          return current
-            ? refused(`${name} reads .current of a useRef during the draw: useRef holds a DOM node, never a function`)
-            : steady
-        }
-        // Another name for something else (`const actions = props.actions`, `const { attach } = region`).
-        if (typeIs(init, ["Identifier", "MemberExpression"])) {
-          const from = judge(init, where, { depth: depth + 1 })
-          // Taken out of the props: the prop's own name is the one a caller writes.
-          return Verdict.guards.Prop(from) && O.isSome(binding.prop) && init.type === syntaxNodeTypes.Identifier
-            ? Verdict.cases.Prop.make({ name: binding.prop.value })
-            : from
-        }
-        if (typeIs(init, ["ArrowFunctionExpression", "FunctionExpression"])) {
-          return refused(`${name} is a function made inside the component: a new one on every draw`)
-        }
-        if (init.type === "ObjectExpression") {
-          return refused(`${name} is an object made inside the component: what it holds is new on every draw`)
-        }
-        if (init.type === "CallExpression" && isLocalHelperCall(init, where)) {
-          const from = judgeCall(init, where, depth + 1)
-          return Verdict.guards.Refused(from) ? refused(`${name} is given ${from.why}`) : from
-        }
-        return refused(`${name} is made inside the component from a call or an expression, again on every draw`)
-      }
-    })
-  )
-  if (node.type === syntaxNodeTypes.Identifier) return named(nameOf(node), [])
+  if (node.type === syntaxNodeTypes.Identifier)
+    return judgeName({ name: nameOf(node), path: [], scopes, depth, readPath })
   return O.match(memberOf(node), {
     onNone: () => refused("not a name: give the ref a module-level function, or one an atom or a hook holds"),
     onSome: ({ path, root }) =>
       root.type === syntaxNodeTypes.Identifier
-        ? named(nameOf(root), path)
+        ? judgeName({ name: nameOf(root), path, scopes, depth, readPath })
         : root.type === "ThisExpression"
           ? steady
           : judge(root, scopes, { depth: depth + 1 })
@@ -533,9 +691,9 @@ const judgeCallNow: {
   (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict
 } = dual(3, (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
   if (isHookCall(call, scopes)) return steady
-  const name = O.getOrElse(
-    O.map(child(call, "callee"), (callee) => calleeName(unwrapped(callee))),
-    () => ""
+  const name = child(call, "callee").pipe(
+    O.map((callee) => calleeName(unwrapped(callee))),
+    O.getOrElse(() => "")
   )
   if (!namedAsHook(name)) {
     return refused("a call makes its answer again on every draw (a function returned from a call, `.bind`)")
@@ -607,7 +765,10 @@ const topLevel: {
         const source = O.flatMap(child(declared, "source"), (literal) => O.liftPredicate(literal["value"], P.isString))
         const hooks = O.exists(source, isHookModule(hookModules))
         return A.map(nodes(declared["specifiers"]), (specifier) => {
-          const name = O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
+          const name = child(specifier, "local").pipe(
+            O.map(nameOf),
+            O.getOrElse(() => "")
+          )
           return [
             name,
             Binding.Module({
@@ -623,23 +784,20 @@ const topLevel: {
       }
       if (declared.type === "VariableDeclaration") {
         const constant = declared["kind"] === "const"
-        return A.flatMap(nodes(declared["declarations"]), (declarator) =>
-          O.match(child(declarator, "id"), {
-            onNone: () => [],
-            onSome: (id) =>
-              A.map(namesIn(id), (found): readonly [string, Binding] => [
-                found.name,
-                Binding.Module({
-                  hooks: false,
-                  fn: O.filter(O.map(child(declarator, "init"), unwrapped), isFunction),
-                  init: child(declarator, "init"),
-                  prop: found.prop,
-                  reassigned: !constant && A.contains(written.reassigned, found.name),
-                  filled: filled(found.name)
-                })
-              ])
-          })
-        )
+        return declaratorBindings({
+          declaration: declared,
+          bind: ({ declarator, ...found }) => [
+            found.name,
+            Binding.Module({
+              hooks: false,
+              fn: child(declarator, "init").pipe(O.map(unwrapped), O.filter(isFunction)),
+              init: child(declarator, "init"),
+              prop: found.prop,
+              reassigned: !constant && A.contains(written.reassigned, found.name),
+              filled: filled(found.name)
+            })
+          ]
+        })
       }
       return O.match(child(declared, "id"), {
         onNone: () => [],
@@ -681,37 +839,47 @@ const writtenKey = (member: Node): O.Option<string> =>
       )
     : O.map(child(member, "property"), nameOf)
 
+const placeExpression = (value: Node): Node => {
+  let bare = value
+  for (;;) {
+    const node = bare.type === "ChainExpression" ? O.getOrElse(child(bare, "expression"), () => bare) : bare
+    const inner = unwrapped(node)
+    if (inner === bare) break
+    bare = inner
+  }
+  return bare
+}
+
 /**
  * The places a value stands for: a name (`refs`), a member read (`big.a`, `Object["assign"]`, `refs[id]`), either
  * side of `??`, `||` and `&&` (`refs ?? {}`), and either branch of a choice. Anything else is a value made there.
  */
 const placesOf = (value: Node): ReadonlyArray<Place> => {
-  const found: Array<Place> = []
-  // What is left to read, each with the keys read after it, the nearest first: walked by a list, a step each.
-  const pending: Array<{ readonly node: Node; readonly after: KeysAfter }> = [{ node: value, after: undefined }]
-  for (let at = pending.pop(); at !== undefined && tick({}); at = pending.pop()) {
-    let bare = at.node
-    for (;;) {
-      const node = bare.type === "ChainExpression" ? O.getOrElse(child(bare, "expression"), () => bare) : bare
-      const inner = unwrapped(node)
-      if (inner === bare) break
-      bare = inner
-    }
-    const after = at.after
-    const push = (...keys: ReadonlyArray<string>): void => {
-      for (const key of A.reverse(keys))
-        for (const next of O.toArray(child(bare, key))) pending.push({ node: next, after })
-    }
-    if (bare.type === syntaxNodeTypes.Identifier) found.push(keyed(nameOf(bare), after))
-    else if (bare.type === "LogicalExpression") push("left", "right")
-    else if (bare.type === "ConditionalExpression") push("consequent", "alternate")
-    else if (bare.type === "MemberExpression") {
-      for (const object of O.toArray(child(bare, "object"))) {
-        pending.push({ node: object, after: { key: writtenKey(bare), next: after } })
+  const walk = function* () {
+    // What is left to read, each with the keys read after it, the nearest first: walked by a list, a step each.
+    const pending: Array<{ readonly node: Node; readonly after: KeysAfter }> = [{ node: value, after: undefined }]
+    for (let at = pending.pop(); at !== undefined && tick({}); at = pending.pop()) {
+      const bare = placeExpression(at.node)
+      const after = at.after
+      const push = (...keys: ReadonlyArray<string>): void => {
+        for (const key of A.reverse(keys))
+          for (const next of O.toArray(child(bare, key))) pending.push({ node: next, after })
+      }
+      if (bare.type === syntaxNodeTypes.Identifier) yield keyed(nameOf(bare), after)
+      else if (bare.type === "LogicalExpression") push("left", "right")
+      else if (bare.type === "ConditionalExpression") push("consequent", "alternate")
+      else if (bare.type === "MemberExpression") {
+        const object = child(bare, "object")
+        O.match(object, {
+          onNone: () => undefined,
+          onSome: (node) => {
+            pending.push({ node, after: { key: writtenKey(bare), next: after } })
+          }
+        })
       }
     }
   }
-  return found
+  return A.fromIterable(walk())
 }
 
 /** The keys read after a value, the nearest first: none in `x[id]`. */
@@ -722,12 +890,10 @@ const keyed: {
   (after: KeysAfter): (root: string) => Place
   (root: string, after: KeysAfter): Place
 } = dual(2, (root: string, after: KeysAfter): Place => {
-  const path: Array<string> = []
-  for (let keys = after; keys !== undefined && tick({}); keys = keys.next) {
-    if (O.isNone(keys.key)) return { root, path, open: true }
-    path.push(keys.key.value)
-  }
-  return { root, path, open: false }
+  const keys = A.unfold(after, (next) =>
+    next === undefined || !tick({}) ? O.none() : O.some([next.key, O.isNone(next.key) ? undefined : next.next])
+  )
+  return { root, path: A.getSomes(keys), open: O.exists(A.last(keys), O.isNone) }
 })
 
 /** A place followed by more keys: `base` then `prop` (a key a pattern took it out by) then `rest`'s keys. */
@@ -768,20 +934,23 @@ const overlaps: {
  * the square of the writes into one record.
  */
 const samePathsOnce = (paths: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<ReadonlyArray<string>> => {
-  const seen = MutableHashSet.empty<string>()
-  const kept: Array<ReadonlyArray<string>> = []
-  for (const path of paths) {
-    if (!tick({ count: path.length + 1 })) return []
-    const spelled = A.join(
-      A.map(path, (key) => `${key.length}:${key}`),
-      ""
-    )
-    if (!MutableHashSet.has(seen, spelled)) {
+  const unique = function* (): Generator<Result.Result<ReadonlyArray<string>, void>> {
+    const seen = MutableHashSet.empty<string>()
+    for (const path of paths) {
+      if (!tick({ count: path.length + 1 })) {
+        yield Result.fail(undefined)
+        return
+      }
+      const spelled = A.join(
+        A.map(path, (key) => `${key.length}:${key}`),
+        ""
+      )
+      if (MutableHashSet.has(seen, spelled)) continue
       MutableHashSet.add(seen, spelled)
-      kept.push(path)
+      yield Result.succeed(path)
     }
   }
-  return kept
+  return Result.getOrElse(Result.all(unique()), A.empty)
 }
 
 /** A value assigned to a top-level name somewhere in the file (`r = refs`), with the scopes it is written in. */
@@ -870,6 +1039,18 @@ const writesInto = [
 ]
 
 /**
+ * One thing a walk of a file finds a function do to its top level: a name assigned again, a value assigned to a
+ * top-level name, a write into a place under one, or a call that may write into its first argument.
+ */
+type Finding = Data.TaggedEnum<{
+  readonly Reassigned: { readonly name: string }
+  readonly Assigned: TopAssigned
+  readonly Write: { readonly target: Node; readonly scopes: ReadonlyArray<Scope> }
+  readonly Call: { readonly call: Node; readonly scopes: ReadonlyArray<Scope> }
+}>
+const Finding = Data.taggedEnum<Finding>()
+
+/**
  * What the functions of a file do to its top level's names: assign one again (`current = next`, `count++`), or write
  * into what one holds (`refs[id] = …`, `refs[id] ??= …`, `refs.count++`, `delete refs[id]`,
  * `Object.assign(refs, { [id]: fn })`, under any name for `Object.assign`: `Object["assign"]`, `const { assign } =
@@ -879,38 +1060,58 @@ const writtenInFunctions: {
   (top: Scope): (program: Node) => Written
   (program: Node, top: Scope): Written
 } = dual(2, (program: Node, top: Scope): Written => {
-  const reassigned: Array<string> = []
-  const writes: Array<{ readonly target: Node; readonly scopes: ReadonlyArray<Scope> }> = []
-  const calls: Array<{ readonly call: Node; readonly scopes: ReadonlyArray<Scope> }> = []
-  const topAssigned: Array<TopAssigned> = []
-  // Every node, a step each, walked by a list of the nodes left with the scopes they are written in.
-  const pending: Array<{ readonly node: Node; readonly scopes: ReadonlyArray<Scope> }> = [
-    { node: program, scopes: [top] }
-  ]
-  for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
-    const { node, scopes } = at
-    const here = isFunction(node) ? A.append(scopes, scopeOf(node, {})) : scopes
-    const atTop = (name: string): boolean => O.exists(lookUpAt(here, name), (bound) => bound.at === 0)
-    const deleted = node.type === "UnaryExpression" && node["operator"] === "delete"
-    if (deleted || typeIs(node, ["AssignmentExpression", "UpdateExpression"])) {
-      const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
-      const member = O.exists(target, (left) => unwrapped(left).type === "MemberExpression")
-      if (member) {
-        if (here.length > 1) for (const left of O.toArray(target)) writes.push({ target: left, scopes: here })
-      } else {
-        for (const { name } of O.match(target, { onNone: () => [], onSome: (left) => namesIn(unwrapped(left)) })) {
-          if (!atTop(name)) continue
-          if (here.length > 1) reassigned.push(name)
-          // `r = refs`, wherever it is written, makes `r` another name for `refs`.
-          const simple = O.exists(O.map(target, unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
-          if (simple)
-            for (const value of O.toArray(child(node, "right"))) topAssigned.push({ name, value, scopes: here })
-        }
-      }
+  const nameWrites = function* (input: {
+    readonly node: Node
+    readonly target: Node
+    readonly scopes: ReadonlyArray<Scope>
+  }): Generator<Finding> {
+    const { node, target, scopes } = input
+    for (const { name } of namesIn(unwrapped(target))) {
+      if (!O.exists(lookUpAt(scopes, name), (bound) => bound.at === 0)) continue
+      if (scopes.length > 1) yield Finding.Reassigned({ name })
+      // `r = refs`, wherever it is written, makes `r` another name for `refs`.
+      if (unwrapped(target).type !== syntaxNodeTypes.Identifier) continue
+      for (const value of O.toArray(child(node, "right"))) yield Finding.Assigned({ name, value, scopes })
     }
-    if (here.length > 1 && node.type === "CallExpression") calls.push({ call: node, scopes: here })
-    for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
   }
+  const modifies = (node: Node): boolean =>
+    (node.type === "UnaryExpression" && node["operator"] === "delete") ||
+    typeIs(node, ["AssignmentExpression", "UpdateExpression"])
+  const writesAt = function* (input: {
+    readonly node: Node
+    readonly scopes: ReadonlyArray<Scope>
+  }): Generator<Finding> {
+    const { node, scopes } = input
+    if (!modifies(node)) return
+    const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
+    if (O.isNone(target)) return
+    if (unwrapped(target.value).type === "MemberExpression") {
+      if (scopes.length > 1) yield Finding.Write({ target: target.value, scopes })
+      return
+    }
+    yield* nameWrites({ node, target: target.value, scopes })
+  }
+  const walk = function* (): Generator<Finding> {
+    // Every node, a step each, walked by a list of the nodes left with the scopes they are written in.
+    const pending: Array<{ readonly node: Node; readonly scopes: ReadonlyArray<Scope> }> = [
+      { node: program, scopes: [top] }
+    ]
+    for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
+      const { node, scopes } = at
+      const here = isFunction(node) ? A.append(scopes, scopeOf(node, {})) : scopes
+      yield* writesAt({ node, scopes: here })
+      if (here.length > 1 && node.type === "CallExpression") yield Finding.Call({ call: node, scopes: here })
+      for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
+    }
+  }
+  const findings = A.fromIterable(walk())
+  const reassigned = A.map(A.filter(findings, Finding.$is("Reassigned")), ({ name }) => name)
+  const topAssigned = A.filter(findings, Finding.$is("Assigned"))
+  const writes: ReadonlyArray<{ readonly target: Node; readonly scopes: ReadonlyArray<Scope> }> = A.filter(
+    findings,
+    Finding.$is("Write")
+  )
+  const calls = A.filter(findings, Finding.$is("Call"))
   const placesIn: {
     (scopes: ReadonlyArray<Scope>): (value: Node) => ReadonlyArray<Place>
     (value: Node, scopes: ReadonlyArray<Scope>): ReadonlyArray<Place>
@@ -959,8 +1160,14 @@ class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A screen’s ref decisions and budget evidence
+ *
+ * **Details**
+ *
  * What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look; or
  * where and why the law stopped. What it spent either way.
+ *
+ * @category models
  */
 export const ScreenRefs = S.TaggedUnion({
   Read: {
@@ -973,13 +1180,26 @@ export const ScreenRefs = S.TaggedUnion({
   Stopped: { ...scanStopped, ...scanSpent }
 }).pipe($I.annotate("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
 
-/** The decoded value of `ScreenRefs`. */
 export type ScreenRefs = typeof ScreenRefs.Type
 
-/** The encoded value of `ScreenRefs`, written out, and each of its cases. */
 export declare namespace ScreenRefs {
+  /**
+   * Narrows `ScreenRefs` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<ScreenRefs, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `ScreenRefs` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `ScreenRefs` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly refs: ReadonlyArray<{ readonly line: number; readonly as: string; readonly verdict: Verdict.Encoded }>
@@ -993,8 +1213,23 @@ export declare namespace ScreenRefs {
       readonly nestedMost: number
     }
   }
+  /**
+   * Narrows `ScreenRefs` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<ScreenRefs, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `ScreenRefs` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `ScreenRefs` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly line: number
@@ -1004,9 +1239,19 @@ export declare namespace ScreenRefs {
       readonly nestedMost: number
     }
   }
+  /**
+   * The encoded form accepted by the `ScreenRefs` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 
+/**
+ * A value handed to a ref, another attribute or a subscription
+ *
+ * @category models
+ */
 export type { Handed }
 
 /**
@@ -1014,7 +1259,19 @@ export type { Handed }
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "Refused", ... } }], ... }
+ * **Example** (Locating a callback ref that focuses its element)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readScreen } from "./refCallbacksCode.ts"
+ *
+ * const source = "const List = () => <p ref={(node) => node?.focus()} />"
+ * const report = readScreen({ file: "List.tsx", source })
+ * const refs = report._tag === "Read" ? report.refs : []
+ * A.map(refs, (ref) => [ref.as, ref.verdict.kind]) // => [["ref", "Refused"]]
+ * ```
+ *
+ * @category getters
  */
 export const readScreen = (input: {
   readonly file: string
@@ -1052,13 +1309,9 @@ export const readScreen = (input: {
         nestedMost
       })
   )
-  const refusedUnparsed = unreadable(source)
-  if (refusedUnparsed !== undefined) return unreadAt(refusedUnparsed, {})
-  const parsed = parseSync(file, source)
-  const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value, {})
-  const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure, {})
+  const program = whole.success.program
   const budget = budgetOf({ length: source.length, perCharacter: refsStepsPerCharacter })
   reading.current = budget
   const top = topLevel(
@@ -1066,47 +1319,66 @@ export const readScreen = (input: {
     writtenInFunctions(program, topLevel(program, { reassigned: [], filledAt: () => [] }, hookModules)),
     hookModules
   )
-  const refs: Array<Handed> = []
-  const attributes: Array<Handed> = []
-  // Every node, a step each, walked by a list of the nodes left with their scopes and the list each is an element of.
-  const pending: Array<{
+  const handedAt = (input: {
     readonly node: Node
     readonly scopes: ReadonlyArray<Scope>
-    readonly element: O.Option<ElementOf>
-  }> = [{ node: program, scopes: [top], element: O.none() }]
-  for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
-    const { element, node, scopes } = at
-    const here = isFunction(node) ? A.append(scopes, scopeOf(node, { element: element })) : scopes
-    if (node.type === "JSXAttribute") {
-      const as = O.getOrElse(O.map(child(node, "name"), nameOf), () => "")
-      const held = O.flatMap(child(node, "value"), (value) =>
-        value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
-      )
-      if (O.isSome(held) && held.value.type !== "JSXEmptyExpression") {
-        const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(held.value, here, {}) })
-        if (as === "ref") refs.push(handed)
-        else attributes.push(handed)
-      }
-    }
-    // `useAtomSubscribe(atom, fn)` and `AtomReact.useAtomSubscribe(atom, fn)` alike.
-    if (
-      node.type === "CallExpression" &&
-      O.exists(child(node, "callee"), (callee) => calleeName(unwrapped(callee)) === "useAtomSubscribe")
-    ) {
-      const heard = nodes(node["arguments"])[1]
-      if (heard !== undefined) {
-        refs.push(Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here, {}) }))
-      }
-    }
-    const callback = elementCallback(node)
-    for (const next of A.reverse(children(node))) {
-      pending.push({
-        node: next,
-        scopes: here,
-        element: O.flatMap(callback, ({ fn, list }) => (fn === next ? O.some({ list, listScopes: here }) : O.none()))
+  }): O.Option<Result.Result<Handed, Handed>> => {
+    const { node, scopes } = input
+    const as = child(node, "name").pipe(
+      O.map(nameOf),
+      O.getOrElse(() => "")
+    )
+    const held = O.flatMap(child(node, "value"), (value) =>
+      value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
+    )
+    return held.pipe(
+      O.filter((value) => value.type !== "JSXEmptyExpression"),
+      O.map((value) => {
+        const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(value, scopes, {}) })
+        return as === "ref" ? Result.succeed(handed) : Result.fail(handed)
       })
+    )
+  }
+  const subscriptionAt = (input: { readonly node: Node; readonly scopes: ReadonlyArray<Scope> }): O.Option<Handed> => {
+    const { node, scopes } = input
+    // `useAtomSubscribe(atom, fn)` and `AtomReact.useAtomSubscribe(atom, fn)` alike.
+    if (!O.exists(child(node, "callee"), (callee) => calleeName(unwrapped(callee)) === "useAtomSubscribe")) {
+      return O.none()
+    }
+    return O.map(A.get(nodes(node["arguments"]), 1), (heard) =>
+      Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, scopes, {}) })
+    )
+  }
+  const handedOn = (input: {
+    readonly node: Node
+    readonly scopes: ReadonlyArray<Scope>
+  }): O.Option<Result.Result<Handed, Handed>> => {
+    if (input.node.type === "JSXAttribute") return handedAt(input)
+    if (input.node.type === "CallExpression") return O.map(subscriptionAt(input), Result.succeed)
+    return O.none()
+  }
+  const walk = function* (): Generator<Result.Result<Handed, Handed>> {
+    // Every node, a step each, walked by a list of the nodes left with their scopes and the list each is an element of.
+    const pending: Array<{
+      readonly node: Node
+      readonly scopes: ReadonlyArray<Scope>
+      readonly element: O.Option<ElementOf>
+    }> = [{ node: program, scopes: [top], element: O.none() }]
+    for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
+      const { element, node, scopes } = at
+      const here = isFunction(node) ? A.append(scopes, scopeOf(node, { element: element })) : scopes
+      yield* O.toArray(handedOn({ node, scopes: here }))
+      const callback = elementCallback(node)
+      for (const next of A.reverse(children(node))) {
+        pending.push({
+          node: next,
+          scopes: here,
+          element: O.flatMap(callback, ({ fn, list }) => (fn === next ? O.some({ list, listScopes: here }) : O.none()))
+        })
+      }
     }
   }
+  const [refs, attributes] = A.separate(walk())
   const stopped = budget.stopped()
   const steps = budget.steps()
   const deepest = budget.deepest()

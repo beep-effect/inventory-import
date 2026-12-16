@@ -28,6 +28,7 @@ import {
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { Change, RedoneChange } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -96,7 +97,12 @@ export class Command extends Domain.Command(
   $I.named("DecideGroup", {
     description: "Decide a group of rows as one act, from a screen that has every change of the import"
   })
-) {}
+) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = rejectionUnion(this.rejects)
+
+  static readonly is = S.is(this)
+}
 
 export declare namespace Command {
   /**
@@ -184,7 +190,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(groupStream, event)
    * }
    * const command = Command.make({ importId, step: groupId, opening: 0, seen: 0, madeOn: 0, patch: '{"brand":"Acme"}', rows: '["row-2","row-3"]', count: 2, label: "Fill brand" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, group }), CurrentActor, actor))
+   * const after = decide(command)({ life, group }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.event._tag // => "GroupDecided"
    * after[1]?.event._tag // => "GroupCounted"
@@ -219,7 +225,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(groupStream, event)
    * }
    * const command = Command.make({ importId, step: groupId, opening: 0, seen: 0, madeOn: 0, patch: '{"brand":"Acme"}', rows: '["row-2","row-3"]', count: 2, label: "Fill brand" })
-   * const after = Effect.runSync(Effect.provideService(decide({ life, group }, command), CurrentActor, actor))
+   * const after = decide({ life, group }, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.event._tag // => "GroupDecided"
    * after[1]?.event._tag // => "GroupCounted"

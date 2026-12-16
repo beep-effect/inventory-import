@@ -20,8 +20,8 @@ import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -136,7 +136,7 @@ describe("check baseline's rounds", () => {
       [["run", "check:changed"], O.some("// baseline 2")]
     ])
     const push = A.flatten(baselineRounds({ request: request({ case: "push-code", ref: "abc" }), here: "/here" }))
-    expect(A.map(push, (child) => child.words)).toEqual([["run", "beep", "ci", "preflight", "abc"]])
+    expect(A.map(push, (child) => child.words)).toEqual([["run", "beep", "ci", "preflight", "--stage", "first", "abc"]])
   })
 })
 
@@ -144,7 +144,7 @@ describe("check baseline's rounds", () => {
 const original = "export const bucket = 1\n"
 
 /** A tree with the one-file case's file, committed on main, with origin/main where HEAD is. */
-const baselineTree = { [baselineFile]: original }
+const baselineTree = R.singleton(baselineFile, original)
 
 /** Points origin/main at HEAD, so the tree stands where the one-file case counts from. */
 const atOriginMain = Effect.gen(function* () {
@@ -237,7 +237,7 @@ describe("the baseline command", () => {
         // Under .git, so the worktree stays clean for the baseline's refusal of one with changes.
         const folder = repo.join(repo.root, ".git", "records")
         yield* fs.makeDirectory(folder, { recursive: true })
-        const written = yield* Effect.forEach(lines, (line) => S.encodeEffect(CheckRecordText)(line), {
+        const written = yield* Effect.forEach(lines, (line) => CheckRecordText.encodeEffect(line), {
           concurrency: 1
         })
         yield* fs.writeFileString(repo.join(folder, "test.ndjson"), `${A.join(written, "\n")}\n`)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0db7ed4fb0a803c57a085dfa339430fefe425ef2b520f978b2ee82c2fa75e51",
+  "review_key": "similar-code:review:v1:1af806a983fe75354a74f9b7563357e4ded2af5e920a10eb94dbd510d3134554",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "composeAuth calls withDeclared after choosing the declared plugins for the store; withDeclared appends plugins and disabled paths. Caller and callee."
+}

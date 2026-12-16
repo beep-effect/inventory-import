@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09a2b1b49f880aef0ffcfbbb6d2fbebcf850562e4c4eec918d409d8f79579126",
+  "review_key": "similar-code:review:v1:295a44259e4de13c92fbbbdc44744981908f50f5895154d60065ba61d55dfbd9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The glob makeBuffer also offers pop, which the yaml makeBuffer lacks, and each returns its own package's Buffer interface; the packages share no internal module to hold one buffer."
+}

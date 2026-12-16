@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:592f5529948901f15d51a667a7d23a0dbd729d26fd1f81b758d9f30e46b3da50",
+  "review_key": "similar-code:review:v1:15714725ff0e677a48d7b89ea1ca1d4cfba641acbe6f1b534c8cd7d8d93441e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

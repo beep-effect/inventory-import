@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc31083dd5a39229a997018405e04397ab6d135f5565e66099ca88d4cd54d2ee",
+  "review_key": "similar-code:review:v1:019fc601185c6955966372e8725eb19c09dd2a6dc5be53479eef1aa2f2f2655d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

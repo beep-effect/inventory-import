@@ -87,7 +87,7 @@ type Decision = Effect.Effect<ReadonlyArray<ConfirmPlanFenced.Event>, ImportNotF
 /**
  * Check the committed state in the same serialized path as ConfirmImport.
  *
- * @category combinators
+ * @category programs
  */
 export const decide: {
   /**
@@ -106,7 +106,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "unused" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.plan // => "unused"
    * ```
@@ -128,7 +128,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "unused" })
-   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.plan // => "unused"
    * ```
@@ -194,7 +194,7 @@ export const reply: {
    */
   (state: ImportState.State, events: ReadonlyArray<unknown>): { readonly outcome: Outcome }
 } = dual(2, (_state: ImportState.State, events: ReadonlyArray<unknown>) => ({
-  outcome: A.some(events, S.is(ConfirmPlanFenced.Event))
+  outcome: A.some(events, ConfirmPlanFenced.Event.is)
     ? Outcome.cases.FencedUnused.make({})
     : Outcome.cases.KeepAccepted.make({})
 }))

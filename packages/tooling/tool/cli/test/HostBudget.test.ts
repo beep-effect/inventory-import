@@ -16,12 +16,14 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { vi } from "vitest"
@@ -30,6 +32,7 @@ import { parse } from "yaml"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { lawPackageDir } from "../src/Turbo.schema.ts"
+import { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import { checkLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { checkRun, turboWords } from "../src/commands/Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
@@ -50,10 +53,10 @@ import {
   sharedWidths,
   turboWidthArgs,
   vitestWidthEnv,
-  widthText,
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { toolThreadArgs } from "../src/internal/toolThreads.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
 import { inTree, json, testHost } from "./support/tree.ts"
@@ -62,7 +65,7 @@ const gib = 1024 ** 3
 
 /** A host of `cpus` CPUs and `memoryGib` GiB, with no variable and no budget file. */
 const hostOf = (host: { readonly cpus: number; readonly memoryGib: number }) =>
-  HostReadings.make({ ...testHost, cpus: host.cpus, memoryBytes: host.memoryGib * gib })
+  HostReadings.make(Struct.assign(testHost, { cpus: host.cpus, memoryBytes: host.memoryGib * gib }))
 
 /** A budget file as the fleet writes it, with the two widths of a run. */
 const budgetFile = (widths: { readonly turbo: number; readonly vitest: number }) =>
@@ -90,7 +93,7 @@ describe("the widths derived from the host", () => {
       const { turbo, vitest } = derivedWidths({ cpus, memoryBytes: 512 * gib })
       expect(turbo, `${cpus} CPUs`).toBeGreaterThanOrEqual(2)
       expect(vitest, `${cpus} CPUs`).toBeGreaterThanOrEqual(1)
-      expect(turbo * vitest, `${cpus} CPUs`).toBeLessThanOrEqual(Math.max(2, Math.min(cpus - 1, 16)))
+      expect(turbo * vitest, `${cpus} CPUs`).toBeLessThanOrEqual(Num.clamp(cpus - 1, { minimum: 2, maximum: 16 }))
     }
   })
 })
@@ -112,27 +115,27 @@ describe("the widths of a check run", () => {
 
   it("takes turbo's from the caller, then TURBO_CONCURRENCY, then the budget file, then the host", () => {
     const file = O.some(budgetFile({ turbo: 7, vitest: 3 }))
-    const all = HostReadings.make({ ...twelve, turboVariable: O.some("5"), file })
+    const all = HostReadings.make(Struct.assign(twelve, { turboVariable: O.some("5"), file }))
     expect(checkWidths({ args: ["run", "check", "--concurrency=2"], host: all }).turbo).toEqual(
       Width.cases.Caller.make({ text: "2" })
     )
     expect(checkWidths({ args: ["run", "check"], host: all }).turbo).toEqual(
       Width.cases.Environment.make({ variable: "TURBO_CONCURRENCY", text: "5" })
     )
-    expect(checkWidths({ args: ["run", "check"], host: HostReadings.make({ ...twelve, file }) }).turbo).toEqual(
-      Width.cases.HostFile.make({ count: 7 })
-    )
+    expect(
+      checkWidths({ args: ["run", "check"], host: HostReadings.make(Struct.assign(twelve, { file })) }).turbo
+    ).toEqual(Width.cases.HostFile.make({ count: 7 }))
     expect(checkWidths({ args: ["run", "check"], host: twelve }).turbo).toEqual(Width.cases.Derived.make({ count: 3 }))
   })
 
   it("takes vitest's from VITEST_MAX_WORKERS, then the budget file, then the host, apart from turbo's", () => {
     const file = O.some(budgetFile({ turbo: 7, vitest: 6 }))
-    const withVariable = HostReadings.make({ ...twelve, vitestVariable: O.some("1"), file })
+    const withVariable = HostReadings.make(Struct.assign(twelve, { vitestVariable: O.some("1"), file }))
     const widths = checkWidths({ args: ["run", "check"], host: withVariable })
     expect(widths.vitest).toEqual(Width.cases.Environment.make({ variable: "VITEST_MAX_WORKERS", text: "1" }))
     // The variable that gave vitest's width gives turbo's nothing: turbo's is still the file's.
     expect(widths.turbo).toEqual(Width.cases.HostFile.make({ count: 7 }))
-    expect(checkWidths({ args: [], host: HostReadings.make({ ...twelve, file }) }).vitest).toEqual(
+    expect(checkWidths({ args: [], host: HostReadings.make(Struct.assign(twelve, { file })) }).vitest).toEqual(
       Width.cases.HostFile.make({ count: 6 })
     )
     expect(checkWidths({ args: [], host: twelve }).vitest).toEqual(Width.cases.Derived.make({ count: 3 }))
@@ -144,7 +147,7 @@ describe("the widths of a check run", () => {
     expect(vitestWidthEnv(derived)).toEqual({ VITEST_MAX_WORKERS: "3" })
     const given = checkWidths({
       args: ["run", "check", "--concurrency=2"],
-      host: HostReadings.make({ ...twelve, vitestVariable: O.some("1") })
+      host: HostReadings.make(Struct.assign(twelve, { vitestVariable: O.some("1") }))
     })
     expect(turboWidthArgs(given)).toEqual([])
     expect(vitestWidthEnv(given)).toEqual({})
@@ -168,7 +171,7 @@ describe("the widths of a check run", () => {
     // A host of one task at a time stays at one: a part never raises a width.
     const narrow = checkWidths({
       args: [],
-      host: HostReadings.make({ ...twelve, turboVariable: O.some("1"), vitestVariable: O.some("4") })
+      host: HostReadings.make(Struct.assign(twelve, { turboVariable: O.some("1"), vitestVariable: O.some("4") }))
     })
     const narrowShared = sharedWidths({ widths: narrow, runs: 2 })
     expect(narrowShared.turbo).toEqual(narrow.turbo)
@@ -178,7 +181,7 @@ describe("the widths of a check run", () => {
   it("shares the widths the environment gave, which the fleet sets for a run alone, and says a new VITEST_MAX_WORKERS", () => {
     const fleet = checkWidths({
       args: ["run", "check"],
-      host: HostReadings.make({ ...twelve, turboVariable: O.some("3"), vitestVariable: O.some("3") })
+      host: HostReadings.make(Struct.assign(twelve, { turboVariable: O.some("3"), vitestVariable: O.some("3") }))
     })
     expect(vitestWidthEnv(fleet)).toEqual({})
     const shared = sharedWidths({ widths: fleet, runs: 2 })
@@ -191,15 +194,17 @@ describe("the widths of a check run", () => {
     expect(sharedWidths({ widths: caller, runs: 4 })).toEqual(caller)
     const percentage = checkWidths({
       args: ["run", "check"],
-      host: HostReadings.make({ ...twelve, turboVariable: O.some("50%") })
+      host: HostReadings.make(Struct.assign(twelve, { turboVariable: O.some("50%") }))
     })
     expect(sharedWidths({ widths: percentage, runs: 4 })).toEqual(percentage)
   })
 
   it("lowers a width to a ceiling below it and never raises one above it", () => {
-    const fourByFour = HostReadings.make({ ...twelve, file: O.some(budgetFile({ turbo: 4, vitest: 4 })) })
+    const fourByFour = HostReadings.make(Struct.assign(twelve, { file: O.some(budgetFile({ turbo: 4, vitest: 4 })) }))
     const withCeilings = (ceilings: { readonly turbo: string; readonly vitest: string }) =>
-      HostReadings.make({ ...fourByFour, turboCeiling: O.some(ceilings.turbo), vitestCeiling: O.some(ceilings.vitest) })
+      HostReadings.make(
+        Struct.assign(fourByFour, { turboCeiling: O.some(ceilings.turbo), vitestCeiling: O.some(ceilings.vitest) })
+      )
     const alone = HostRun.make({ runs: 1, file: O.none() })
     const tenByOne = runWidths({
       args: ["run", "check"],
@@ -231,7 +236,7 @@ describe("the widths of a check run", () => {
   })
 
   it("shares the host's part first and caps it with the ceiling after", () => {
-    const fourByFour = HostReadings.make({ ...twelve, file: O.some(budgetFile({ turbo: 4, vitest: 4 })) })
+    const fourByFour = HostReadings.make(Struct.assign(twelve, { file: O.some(budgetFile({ turbo: 4, vitest: 4 })) }))
     const capped = (input: {
       readonly turbo: string
       readonly vitest: string
@@ -240,15 +245,16 @@ describe("the widths of a check run", () => {
     }) => {
       const widths = runWidths({
         args: ["run", "check"],
-        host: HostReadings.make({
-          ...fourByFour,
-          turboCeiling: O.some(input.turbo),
-          vitestCeiling: O.some(input.vitest)
-        }),
+        host: HostReadings.make(
+          Struct.assign(fourByFour, {
+            turboCeiling: O.some(input.turbo),
+            vitestCeiling: O.some(input.vitest)
+          })
+        ),
         run: HostRun.make({ runs: input.runs, file: O.none() }),
         lanes: input.lanes
       })
-      return [widthText(widths.turbo), widthText(widths.vitest)]
+      return [Width.widthText(widths.turbo), Width.widthText(widths.vitest)]
     }
     // A step that asks for little keeps it at 1, 2 and 4 runs: its ceiling is under its part.
     expect(A.map([1, 2, 4], (runs) => capped({ turbo: "2", vitest: "1", runs, lanes: 1 }))).toEqual([
@@ -266,21 +272,21 @@ describe("the widths of a check run", () => {
     const alone = checkWidths({ args: ["run", "check"], host: twelve })
     const lanes = sharedWidths({ widths: alone, runs: 1, lanes: 2 })
     const before = sharedWidths({ widths: alone, runs: 2 })
-    expect([widthText(lanes.turbo), widthText(lanes.vitest)]).toEqual([
-      widthText(before.turbo),
-      widthText(before.vitest)
+    expect([Width.widthText(lanes.turbo), Width.widthText(lanes.vitest)]).toEqual([
+      Width.widthText(before.turbo),
+      Width.widthText(before.vitest)
     ])
     expect(lanes.turbo).toEqual(Width.cases.Shared.make({ count: 2, runs: 1, lanes: 2 }))
     // Nine CPUs' part between three runs of two lanes: one each, and turbo still starts two tasks.
     const three = sharedWidths({ widths: alone, runs: 3, lanes: 2 })
-    expect([widthText(three.turbo), widthText(three.vitest)]).toEqual(["2", "1"])
+    expect([Width.widthText(three.turbo), Width.widthText(three.vitest)]).toEqual(["2", "1"])
   })
 
   it("compares a percentage with a ceiling on this host's CPUs", () => {
     const half = (ceiling: string) =>
       runWidths({
         args: ["run", "check"],
-        host: HostReadings.make({ ...twelve, turboVariable: O.some("50%"), turboCeiling: O.some(ceiling) }),
+        host: HostReadings.make(Struct.assign(twelve, { turboVariable: O.some("50%"), turboCeiling: O.some(ceiling) })),
         run: HostRun.make({ runs: 1, file: O.none() }),
         lanes: 1
       }).turbo
@@ -289,12 +295,13 @@ describe("the widths of a check run", () => {
   })
 
   it("ignores every ceiling for a run whose caller named turbo's width", () => {
-    const host = HostReadings.make({
-      ...twelve,
-      vitestVariable: O.some("1"),
-      turboCeiling: O.some("1"),
-      vitestCeiling: O.some("1")
-    })
+    const host = HostReadings.make(
+      Struct.assign(twelve, {
+        vitestVariable: O.some("1"),
+        turboCeiling: O.some("1"),
+        vitestCeiling: O.some("1")
+      })
+    )
     const args = ["run", "check", "--concurrency=2"]
     const widths = runWidths({ args, host, run: HostRun.make({ runs: 4, file: O.none() }), lanes: 2 })
     expect(widths).toEqual(checkWidths({ args, host }))
@@ -324,7 +331,9 @@ describe("the widths of a check run", () => {
       "at most 10 tasks at once and 1 test worker"
     )
     expect(ceilingsWords(Ceilings.make({ turbo: 2, vitest: O.none() }))).toBe("at most 2 tasks at once")
-    const readings = HostReadings.make({ ...twelve, budgetPath: O.some("/h/.config/beep/host-budget.json") })
+    const readings = HostReadings.make(
+      Struct.assign(twelve, { budgetPath: O.some("/h/.config/beep/host-budget.json") })
+    )
     expect(
       hostRunEnv({ readings, run: HostRun.make({ runs: 2, file: O.some("/h/.cache/beep/host-runs/7-a") }) })
     ).toEqual({
@@ -337,8 +346,8 @@ describe("the widths of a check run", () => {
 
 /** The real host's readings, with these variables and the repository `tree` as `$HOME`. */
 const readingsWith = (input: {
-  readonly tree: Readonly<Record<string, string>>
-  readonly variables: Readonly<Record<string, string>>
+  readonly tree: R.ReadonlyRecord<string, string>
+  readonly variables: R.ReadonlyRecord<string, string>
 }) =>
   inTree(
     input.tree,
@@ -360,8 +369,8 @@ const readingsWith = (input: {
  * after; `variables` names more of the environment, each `<root>` in them the repository's root.
  */
 const joinedWith = (input: {
-  readonly tree: Readonly<Record<string, string>>
-  readonly variables?: Readonly<Record<string, string>>
+  readonly tree: R.ReadonlyRecord<string, string>
+  readonly variables?: R.ReadonlyRecord<string, string>
 }) =>
   inTree(
     input.tree,
@@ -455,7 +464,7 @@ describe("the check runs the host counts", () => {
       // The push is a live process (this test's parent), as the hook's own bun is for its steps.
       const push = `${process.ppid}-push`
       const { run, others, names, after, root } = yield* joinedWith({
-        tree: { [`.cache/beep/host-runs/${push}`]: "" },
+        tree: R.singleton(`.cache/beep/host-runs/${push}`, ""),
         variables: { BEEP_HOST_RUN: `<root>/.cache/beep/host-runs/${push}` }
       })
       expect(run).toEqual(HostRun.make({ runs: 1, file: O.some(`${root}/.cache/beep/host-runs/${push}`) }))
@@ -582,7 +591,10 @@ describe("the host's readings", () => {
       })
       expect(readings.turboVariable).toEqual(O.some("50%"))
       expect(readings.vitestVariable).toEqual(O.none())
-      const widths = checkWidths({ args: ["run", "check"], host: HostReadings.make({ ...readings, cpus: 4 }) })
+      const widths = checkWidths({
+        args: ["run", "check"],
+        host: HostReadings.make(Struct.assign(readings, { cpus: 4 }))
+      })
       expect(vitestWidthEnv(widths)).toEqual({ VITEST_MAX_WORKERS: "1" })
     })
   )
@@ -670,17 +682,24 @@ const dispatched = (input: {
   readonly args: ReadonlyArray<string>
   readonly host: HostReadings
   readonly token?: string
+  readonly turboCache?: string
+  readonly pool?: string
   readonly runs?: number
+  /** Plans the run's cache with the real service over the test's tree, as a workstation with no enrollment. */
+  readonly liveCache?: boolean
 }) =>
   inTree(
     {
-      "bin/op": '#!/bin/sh\n[ "$1/$2/$3" = "read/--no-newline/op://test/cache/token" ] || exit 1\nprintf resolved',
+      "bin/op":
+        '#!/bin/sh\nprintf x >> "$(dirname "$0")/../op-calls"\n[ "$1/$2/$3" = "read/--no-newline/op://test/cache/token" ] || exit 1\nprintf resolved',
       "bin/turbo": A.join(
         [
           "#!/bin/sh",
-          "printf '%s' \"$TURBO_TOKEN\" > token.txt",
+          "printf '%s' \"${TURBO_TOKEN-unset}\" > token.txt",
+          "printf '%s' \"${TURBO_CACHE-unset}\" > mode.txt",
           "printf '%s\\n' \"$@\" > words.txt",
-          "printf '%s' \"${VITEST_MAX_WORKERS-unset}\" > workers.txt"
+          "printf '%s' \"${VITEST_MAX_WORKERS-unset}\" > workers.txt",
+          "printf '%s' \"${RAYON_NUM_THREADS-unset}\" > pool.txt"
         ],
         "\n"
       )
@@ -690,9 +709,12 @@ const dispatched = (input: {
       const bin = repo.join(repo.root, "bin")
       expect((yield* repo.run("chmod", ["+x", repo.join(bin, "turbo"), repo.join(bin, "op")])).code).toBe(0)
       const oldPath = yield* Config.String("PATH")
+      const cache = yield* Layer.build(TurboCache.layer)
       yield* Effect.acquireUseRelease(
         Effect.sync(() => {
           vi.stubEnv("TURBO_TOKEN", input.token)
+          vi.stubEnv("TURBO_CACHE", input.turboCache)
+          vi.stubEnv("RAYON_NUM_THREADS", input.pool)
           vi.stubEnv("PATH", `${bin}:${oldPath}`)
           vi.stubEnv(
             "VITEST_MAX_WORKERS",
@@ -701,16 +723,25 @@ const dispatched = (input: {
         }),
         () =>
           checkRun(["turbo", ...input.args]).pipe(
+            (run) => (input.liveCache === true ? Effect.provideContext(run, cache) : run),
             Effect.provideService(
               ConfigProvider.ConfigProvider,
-              ConfigProvider.fromUnknown({ TURBO_TOKEN: input.token })
+              ConfigProvider.fromUnknown({
+                TURBO_TOKEN: input.token,
+                TURBO_CACHE: input.turboCache,
+                RAYON_NUM_THREADS: input.pool,
+                ...(input.liveCache === true
+                  ? { TURBO_API: "https://cache.test", TURBO_TEAM: "inventory", HOME: repo.root }
+                  : {})
+              })
             ),
             Effect.provideService(
               HostBudget,
               HostBudget.of({
                 readings: Effect.succeed(input.host),
                 joined: Effect.succeed(HostRun.make({ runs: input.runs ?? 1, file: O.none() })),
-                others: Effect.succeed(0)
+                others: Effect.succeed(0),
+                memory: Effect.succeedNone
               })
             )
           ),
@@ -723,28 +754,81 @@ const dispatched = (input: {
       const words = Str.split("\n")(Str.trim(written))
       const workers = yield* repo.text(repo.join(repo.root, "workers.txt"))
       const token = yield* repo.text(repo.join(repo.root, "token.txt"))
-      return { words, workers, token }
+      const pool = yield* repo.text(repo.join(repo.root, "pool.txt"))
+      const mode = yield* repo.text(repo.join(repo.root, "mode.txt"))
+      const opCalls = yield* repo.text(repo.join(repo.root, "op-calls")).pipe(Effect.orElseSucceed(() => ""))
+      return { words, workers, token, pool, mode, root: repo.root, opCalls: opCalls.length }
     })
   )
 
 describe("the check runner's cache token", () => {
   it.effect(
-    "resolves the workstation reference and passes a supplied CI token straight through",
+    "resolves the checkout's reference, passes a token value straight through, and runs local when it cannot be read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
-      const run = { args: ["run", "check"], host: twelve }
-      expect((yield* dispatched({ ...run, token: "op://test/cache/token" })).token).toBe("resolved")
+      const run = { args: ["run", "check"], host: twelve, liveCache: true }
+      const resolved = yield* dispatched({ ...run, token: "op://test/cache/token" })
+      expect(resolved.token).toBe("resolved")
+      // The test's tree pins no runtime, so the run reads the remote cache and publishes nothing.
+      expect(resolved.mode).toBe("local:rw,remote:r")
+      expect(resolved.words).toContain(`--cache-dir=${resolved.root}/.cache/beep/turbo`)
       expect((yield* dispatched({ ...run, token: "supplied" })).token).toBe("supplied")
-      const refused = yield* Effect.flip(dispatched({ ...run, token: "op://test/cache/missing" })).pipe(Effect.orDie)
-      expect(refused).toMatchObject({ path: "TURBO_TOKEN" })
+      // A reference that cannot be read never stops the run: turbo is given no token and the local cache only.
+      const local = yield* dispatched({ ...run, token: "op://test/cache/missing" })
+      expect(local.token).toBe("unset")
+      expect(local.mode).toBe("local:rw")
+    })
+  )
+})
+
+describe("the check runner's cache on a run its caller made local", () => {
+  it.effect(
+    "asks 1Password nothing, and keeps an inherited TURBO_TOKEN from turbo",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const local = yield* dispatched({
+        args: ["run", "check"],
+        host: twelve,
+        liveCache: true,
+        token: "op://test/cache/token",
+        turboCache: "local:r"
+      })
+      expect(local.opCalls).toBe(0)
+      expect(local.token).toBe("unset")
+      expect(local.mode).toBe("local:r")
+      const inherited = yield* dispatched({
+        args: ["run", "check"],
+        host: twelve,
+        liveCache: true,
+        token: "inherited-value",
+        turboCache: "local:rw"
+      })
+      expect(inherited.token).toBe("unset")
     })
   )
 })
 
 describe("the check runner's widths", () => {
   it.effect(
+    "adds the worker share only to oxlint commands without their own thread flag",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const width = ConfigProvider.fromUnknown({ RAYON_NUM_THREADS: "2" })
+      const argsFor = (command: { readonly tool: string; readonly args: ReadonlyArray<string> }) =>
+        toolThreadArgs(command).pipe(Effect.provideService(ConfigProvider.ConfigProvider, width))
+      const shared = yield* argsFor({ tool: "oxlint", args: ["src"] })
+      const ownSpaced = yield* argsFor({ tool: "oxlint", args: ["--threads", "1", "src"] })
+      const ownJoined = yield* argsFor({ tool: "oxlint", args: ["--threads=1", "src"] })
+      const formatter = yield* argsFor({ tool: "oxfmt", args: ["src"] })
+      expect(shared).toEqual(["--threads=2", "src"])
+      expect(ownSpaced).toEqual(["--threads", "1", "src"])
+      expect(ownJoined).toEqual(["--threads=1", "src"])
+      expect(formatter).toEqual(["src"])
+    })
+  )
+
+  it.effect(
     "hands turbo the host's width and every task the host's vitest workers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
-      const { words, workers } = yield* dispatched({ args: ["run", "check"], host: twelve })
+      const { words, workers, pool } = yield* dispatched({ args: ["run", "check"], host: twelve })
+      expect(pool).toBe("3")
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=3"])
       expect(workers).toBe("3")
     })
@@ -753,21 +837,35 @@ describe("the check runner's widths", () => {
   it.effect(
     "hands a run that starts beside three others its part of the host's widths",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
-      const host = HostReadings.make({ ...twelve, turboVariable: O.some("3"), vitestVariable: O.some("3") })
-      const { words, workers } = yield* dispatched({ args: ["run", "check"], host, runs: 4 })
+      const host = HostReadings.make(Struct.assign(twelve, { turboVariable: O.some("3"), vitestVariable: O.some("3") }))
+      const { words, workers, pool } = yield* dispatched({ args: ["run", "check"], host, runs: 4, pool: "8" })
+      expect(pool).toBe("1")
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=2"])
       expect(workers).toBe("1")
     })
   )
 
   it.effect(
+    "retains a smaller compiler pool and only sets a hosted pool for a pre-push step",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const args = ["run", "check"]
+      expect((yield* dispatched({ args, host: twelve, pool: "1" })).pool).toBe("1")
+      const ci = HostReadings.make(Struct.assign(twelve, { ci: true }))
+      expect((yield* dispatched({ args, host: ci })).pool).toBe("unset")
+      const step = HostReadings.make(Struct.assign(ci, { pushStep: true }))
+      expect((yield* dispatched({ args, host: step })).pool).toBe("3")
+    })
+  )
+
+  it.effect(
     "leaves the caller's --concurrency and the environment's VITEST_MAX_WORKERS as they are",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
-      const host = HostReadings.make({
-        ...twelve,
-        vitestVariable: O.some("1"),
-        file: O.some(budgetFile({ turbo: 5, vitest: 5 }))
-      })
+      const host = HostReadings.make(
+        Struct.assign(twelve, {
+          vitestVariable: O.some("1"),
+          file: O.some(budgetFile({ turbo: 5, vitest: 5 }))
+        })
+      )
       const { words, workers } = yield* dispatched({ args: ["run", "check", "--concurrency=2"], host })
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=2"])
       expect(workers).toBe("1")
@@ -801,28 +899,45 @@ describe("the check runner's widths", () => {
   )
 
   it("builds turbo's words with nothing after them when the caller gave no --", () => {
-    expect(turboWords({ args: ["run", "check", "--continue"], widthArgs: ["--concurrency=2"], logArgs: [] })).toEqual([
+    expect(
+      turboWords({ args: ["run", "check", "--continue"], widthArgs: ["--concurrency=2"], cacheArgs: [], logArgs: [] })
+    ).toEqual(["run", "check", "--continue", "--summarize", "--concurrency=2"])
+  })
+
+  it("puts the cache folder among the runner's own words, before turbo's --", () => {
+    expect(
+      turboWords({
+        args: ["run", "test", "--", "--no-cache"],
+        widthArgs: ["--concurrency=2"],
+        cacheArgs: ["--cache-dir=/h/.cache/beep/turbo"],
+        logArgs: ["--log-file=own.json"]
+      })
+    ).toEqual([
       "run",
-      "check",
+      "test",
       "--continue",
       "--summarize",
-      "--concurrency=2"
+      "--concurrency=2",
+      "--cache-dir=/h/.cache/beep/turbo",
+      "--log-file=own.json",
+      "--",
+      "--no-cache"
     ])
   })
 
   it.effect(
     "hands a hook step its ceilings: the budget's part, never above them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
-      const budget = HostReadings.make({ ...twelve, file: O.some(budgetFile({ turbo: 4, vitest: 4 })) })
+      const budget = HostReadings.make(Struct.assign(twelve, { file: O.some(budgetFile({ turbo: 4, vitest: 4 })) }))
       const laws = yield* dispatched({
         args: ["run", "check"],
-        host: HostReadings.make({ ...budget, turboCeiling: O.some("10"), vitestCeiling: O.some("1") })
+        host: HostReadings.make(Struct.assign(budget, { turboCeiling: O.some("10"), vitestCeiling: O.some("1") }))
       })
       expect(A.filter(laws.words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=4"])
       expect(laws.workers).toBe("1")
       const slow = yield* dispatched({
         args: ["run", "test:slow"],
-        host: HostReadings.make({ ...budget, turboCeiling: O.some("2"), vitestCeiling: O.some("2") }),
+        host: HostReadings.make(Struct.assign(budget, { turboCeiling: O.some("2"), vitestCeiling: O.some("2") })),
         runs: 4
       })
       expect(A.filter(slow.words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=2"])
@@ -861,17 +976,15 @@ describe("the check runner's widths", () => {
               vi.stubEnv("VITEST_MAX_WORKERS", "")
             }),
             () =>
-              checkLaws({ args: [], shard: "all" }).pipe(
+              checkLaws({ args: [], shard: "all", parts: [] }).pipe(
                 Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({})),
                 Effect.provideService(
                   HostBudget,
                   HostBudget.of({
                     readings: Effect.succeed(twelve),
-                    joined: Effect.as(
-                      Ref.update(joins, (count) => count + 1),
-                      HostRun.make({ runs: 1, file: O.none() })
-                    ),
-                    others: Effect.succeed(0)
+                    joined: joins.pipe(Ref.update(Num.increment), Effect.as(HostRun.make({ runs: 1, file: O.none() }))),
+                    others: Effect.succeed(0),
+                    memory: Effect.succeedNone
                   })
                 ),
                 Effect.scoped
@@ -918,13 +1031,14 @@ layer(here)("CI's check", (it) => {
     "names both widths in every step the check's runner starts, so the host's never replace them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const repo = yield* Repo
-      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "ci.yml"))
+      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
       const { jobs } = yield* S.decodeUnknownEffect(Workflow)(parse(source))
       const runs = A.filter(
         A.flatMap(R.values(jobs), (job) => job.steps ?? []),
         (step) => O.exists(O.fromUndefinedOr(step.run), (run) => /beep check (packages|laws)\b/.test(run))
       )
-      expect(runs.length).toBe(2)
+      // The seven parts of the package checks, the two of the laws matrix, and the two first-stage laws in `plan`.
+      expect(runs.length).toBe(11)
       // A host whose every source says something else: CI's own words and variables still win.
       const host = HostReadings.make({
         turboVariable: O.some("9"),
@@ -940,19 +1054,23 @@ layer(here)("CI's check", (it) => {
           A.dropWhile(A.filter(Str.split(/\s+/)(run), Str.isNonEmpty), (word) => word !== "--"),
           1
         )
-        const variable = O.map(
-          O.flatMap(O.fromUndefinedOr(step.env), R.get("VITEST_MAX_WORKERS")),
-          (value) => `${value}`
+        const variable = O.fromUndefinedOr(step.env).pipe(
+          O.flatMap(R.get("VITEST_MAX_WORKERS")),
+          O.map((value) => `${value}`)
         )
-        const widths = checkWidths({ args: words, host: HostReadings.make({ ...host, vitestVariable: variable }) })
-        // Both ceilings set, and the budget file named: CI's widths are still its own, shared or not.
-        const capped = HostReadings.make({
-          ...host,
-          vitestVariable: variable,
-          turboCeiling: O.some("1"),
-          vitestCeiling: O.some("1"),
-          budgetPath: O.some("/elsewhere/host-budget.json")
+        const widths = checkWidths({
+          args: words,
+          host: HostReadings.make(Struct.assign(host, { vitestVariable: variable }))
         })
+        // Both ceilings set, and the budget file named: CI's widths are still its own, shared or not.
+        const capped = HostReadings.make(
+          Struct.assign(host, {
+            vitestVariable: variable,
+            turboCeiling: O.some("1"),
+            vitestCeiling: O.some("1"),
+            budgetPath: O.some("/elsewhere/host-budget.json")
+          })
+        )
         expect(
           runWidths({ args: words, host: capped, run: HostRun.make({ runs: 3, file: O.none() }), lanes: 2 }),
           run

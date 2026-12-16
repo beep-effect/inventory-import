@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:185dbdf10f1b5761bd03b27b42de943ccdef67475c3f3354f475244e69f410ed",
+  "review_key": "similar-code:review:v1:880c8e688f38c00db5b28df89eb636c823b8dbf93398142db0449a66e1a0405a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Deciding.OnTheRowToo requires the decided row's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

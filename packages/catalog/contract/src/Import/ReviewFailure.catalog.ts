@@ -60,7 +60,11 @@ export const details = {
   "es-MX": {}
 } satisfies Book<typeof Detail>
 
-/** The English for a refused review action or a write outcome. */
+/**
+ * Localized messages for refused review actions and write outcomes.
+ *
+ * @category constants
+ */
 export const reviewFailures = {
   cases: ReviewFailure,
   en: {
@@ -75,6 +79,8 @@ export const reviewFailures = {
       "Someone else changed this import while you were reviewing it. Nothing was imported: look at what changed, then confirm again.",
     Ahead:
       "This request names a version of the import the server has not reached. Nothing was saved: read the import again.",
+    DecisionsInConfirm:
+      "This confirm carried decisions with it. Nothing was imported: save each decision first, then confirm again.",
     BusyDraft:
       "This import kept being changed (in another tab or by someone else) while your request was worked out, so nothing was written. Try again in a moment.",
     BusyItems:
@@ -151,6 +157,13 @@ export const reviewFailures = {
       sourceHash: "54465474969394288458f5240154d20473c49ec8f86b890f98fa79ccfd024e06",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    DecisionsInConfirm: modelEntry({
+      text: "Esta confirmación llevaba decisiones consigo. No se importó nada: guarda primero cada decisión y luego confirma de nuevo.",
+      sourceHash: "b59694e2421bdde373df01bad608d3ad43c6500cbf40cd714a6cddac9e8302ad",
+      model: "anthropic/claude-opus-5.5",
+      on: "2026-12-15",
       reviewed: false
     }),
     BusyDraft: modelEntry({
@@ -335,8 +348,16 @@ export const reviewFailures = {
       )
   }
 } satisfies Book<typeof ReviewFailure>
-/** The failure said on the English review and at a legacy storage boundary. */
+/**
+ * The failure said on the English review and at a legacy storage boundary.
+ *
+ * @category formatting
+ */
 export const englishFailure = englishWords.say(reviewFailures)
 
-/** The catalogs used when rendering this case and its nested parameters. */
+/**
+ * The catalogs used when rendering this case and its nested parameters.
+ *
+ * @category constants
+ */
 export const reviewFailureBooks = { reviewFailures, details }

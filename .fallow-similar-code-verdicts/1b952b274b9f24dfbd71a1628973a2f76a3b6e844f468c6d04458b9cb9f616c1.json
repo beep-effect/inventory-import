@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b952b274b9f24dfbd71a1628973a2f76a3b6e844f468c6d04458b9cb9f616c1",
+  "review_key": "similar-code:review:v1:1393ade0375aa1d5d779f48803e23793173a18b5b8229705e6b70152fa8af92c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DerivedFrame draws the frame from what it is handed: placed slots, entries, toolbar, empty text, totals, as a table or as phone cards. DerivedTable reads the binding's state and works those out, then renders DerivedFrame. One renders the other."
+}

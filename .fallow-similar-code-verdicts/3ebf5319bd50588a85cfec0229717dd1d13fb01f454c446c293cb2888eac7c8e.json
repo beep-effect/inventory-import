@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ebf5319bd50588a85cfec0229717dd1d13fb01f454c446c293cb2888eac7c8e",
+  "review_key": "similar-code:review:v1:fbae2badb89428ad1020258f5633f7d9354da2c0126e1c17763900a54e45bc3a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyTitle (empty.tsx) renders `empty-title` as <div> with \"text-lg font-medium tracking-tight\"; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a0d92de5786ae4b955230c55f2ed5a76be1da6b34d612a21cc88448e16187ee",
+  "review_key": "similar-code:review:v1:b5e4ae1c785f91ff658ee48292011d8e019bee886ce5f9b3b81138d91b9411e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "access-host sessionRefused and catalog-domain storageInBackground are both one Effect.catchTag, but they do opposite jobs: sessionRefused turns Better Auth's BetterAuthError into the StorageUnavailable refusal (logged through storageUnreachable, during Read), while storageInBackground takes StorageUnavailable itself and turns it into a defect (Effect.die) for a background projection that has no caller to refuse. Different error in, different channel out."
+}

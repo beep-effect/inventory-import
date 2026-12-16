@@ -3,6 +3,11 @@ type: Decision
 title: "A cell the file readers cannot read faithfully becomes an unreadable cell with its reason"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/foundation/modeling/xlsx/src/Xlsx.ts#readSheets
+  - packages/foundation/modeling/xlsx/src/XlsxDiagnostic.schema.ts#XlsxPartProblem
+  - packages/foundation/modeling/xlsx/src/internal/ooxml.ts#writtenCellChars
+  - packages/foundation/modeling/xlsx/test/unreadable.test.ts
 ---
 
 **Decision:** 26 findings in the two file readers every import goes through (@beep/xlsx 19, @beep/csv 7), for example xlsx sheet.ts:561: a blank shared-string index shows the sheet's first string in that cell, a silent wrong value. An hour of 99 rolls into another valid-looking date (sheet.ts:574). A style index of -1 turns a number into a date with no warning (:481). A serial past year 9999 in a 1904 workbook fails the whole import (XlsxSerial.schema.ts:104). A valid workbook whose main part has another name is called not-a-workbook. A part that is not a worksheet reads as an empty sheet. A file the writer produced fails its own cell limit. The rest turn crashes into typed errors and close CSV cap gaps. Which rule? Held by the package quality loop; shortlist round 4 ([shortlist](../goals/package-quality-loop/shortlist.md), "File readers").

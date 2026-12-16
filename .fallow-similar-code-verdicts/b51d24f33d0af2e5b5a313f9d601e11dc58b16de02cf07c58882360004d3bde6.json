@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b51d24f33d0af2e5b5a313f9d601e11dc58b16de02cf07c58882360004d3bde6",
+  "review_key": "similar-code:review:v1:807e2dd62f08da60967e271134828f1c3be3ff285ec8118edf6537439e2b040c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverClose (popover.tsx) renders <PopoverClosePart>; DialogClose (dialog.tsx) renders <DialogClosePart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

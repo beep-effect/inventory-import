@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a2d31052857cf5959eabdc6ab7acddef9a8781db25a9ffc2055dc97f2fa6155",
+  "review_key": "similar-code:review:v1:7d4378773ec93356324c28753e2dc4a9132ac8bba6b841532af3ce409620569b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SidebarSeparator (sidebar.tsx) renders <Separator> with \"mx-2 w-auto bg-sidebar-border\"; ItemSeparator (item.tsx) renders <Separator> with \"my-0\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

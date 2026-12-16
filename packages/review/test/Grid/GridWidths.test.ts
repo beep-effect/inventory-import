@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { vi } from "vitest"
 
-import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { kindsOf } from "@inventory/review/Draft/DraftWords.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import type { Entry } from "@inventory/review/Draft/values/Entry.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { actionsFit, statusFit } from "@inventory/review/Grid/GridWidths.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
@@ -25,7 +26,7 @@ const views = viewRows({
   fixable: fixableBy([]),
   rejects: false,
   rows: makeRows({ size: 178 }),
-  state: emptyState,
+  state: ReviewState.empty,
   recheck: O.some(recheck)
 })
 const asking: ReadonlyArray<Entry> = A.map(A.filter(views, RowView.guards.Needs), (view): Entry => ({
@@ -43,7 +44,7 @@ describe("the grid's widths", () => {
   it("a long problem label never makes the Status column wider than 200 px", () => {
     const long = A.map(problemKinds, (kind) =>
       kind.id === "unit"
-        ? ProblemKind.make({ ...kind, label: "A unit that is on no list this organization keeps" })
+        ? ProblemKind.make(Struct.assign(kind, { label: "A unit that is on no list this organization keeps" }))
         : kind
     )
     expect(statusFit({ views, kinds: kindsOf(problemKinds), words: defaultReviewWords })).toBeLessThan(200)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e55e7b2b2e7840c18a9a28b6b2d2fec839bc33471cdfa868bf5552f727890d6",
+  "review_key": "similar-code:review:v1:a19e48313a6c27364ad0d0e7218852afd17f2f08b90e02ef8d3a8c8da4c715fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "turtleProperty writes a property expression in Turtle and returns None for an inverse. functionalProperty writes every form in functional syntax. Different syntaxes, and one can fail."
+}

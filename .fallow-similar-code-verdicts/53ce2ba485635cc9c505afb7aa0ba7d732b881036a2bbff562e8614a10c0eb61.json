@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53ce2ba485635cc9c505afb7aa0ba7d732b881036a2bbff562e8614a10c0eb61",
+  "review_key": "similar-code:review:v1:51f9c5cb026859590fdab093a3ca4f04b90e2345a2bd6fb8f1801a29cdd484bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BooleanFilterValue (vendored data-table-filter-menu.tsx) picks true/false with a Select; SelectFilterValue picks one or many column options with a searchable Faceted list."
+}

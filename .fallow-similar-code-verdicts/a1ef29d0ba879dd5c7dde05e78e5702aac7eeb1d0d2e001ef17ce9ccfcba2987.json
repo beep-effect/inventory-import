@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a1ef29d0ba879dd5c7dde05e78e5702aac7eeb1d0d2e001ef17ce9ccfcba2987",
+  "review_key": "similar-code:review:v1:848be9b52503920bb9b7dc3e70a28f2b6b873e26d1106226901b0d440c9ba677",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogTrigger (alert-dialog.tsx) renders <AlertDialogTriggerPart>; TooltipTrigger (tooltip.tsx) renders <TooltipTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

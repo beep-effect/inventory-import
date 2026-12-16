@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:529dc95c45320f2242d25b51fb5afd00fd595edd50cb671b67f553cbbb5de866",
+  "review_key": "similar-code:review:v1:bb7a9eea7d1b3b580411328e6f23bbaa1d745e72fb13b47e49d709c4fd4d8c65",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "noTools in the app CLI's Journey and ImportSample tests was the same function: every tool a journey would start, refused. It moved to apps/inventory/cli/test/support/folder.ts, and both tests import it."
+}

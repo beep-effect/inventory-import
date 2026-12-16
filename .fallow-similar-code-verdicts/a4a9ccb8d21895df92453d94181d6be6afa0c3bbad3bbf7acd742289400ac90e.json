@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a4a9ccb8d21895df92453d94181d6be6afa0c3bbad3bbf7acd742289400ac90e",
+  "review_key": "similar-code:review:v1:7b666796dd16c2f3ceef11498b96f58030b29adf4c947efd7b14a9b9572a2a0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionIdentityFix stillRead and testAssertsFix keptRead both ask whether an imported name is read outside its declaration and the places a fix rewrites, but each knows its own places: the onSome handlers of O.match, or the asserts a test fix drops. Same question over different rewrite places."
+}

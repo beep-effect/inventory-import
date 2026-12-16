@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4855b870be184cf5899f4035e0fc9566f0066f714f9141f314c2ca4d62e0a2cf",
+  "review_key": "similar-code:review:v1:051fb85cc2da5c09b244ce816c9e40a9022ecb5b6b92fa3969dd7ebd2015b8b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiComponentsCode typeNameOf renders a possibly qualified type name (`A.B`), while eventPropsCode bareName reads a type reference's name only when it is a plain identifier, else empty."
+}

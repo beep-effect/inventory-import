@@ -9,7 +9,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Better Auth refused a sign-in as another account or a sign-out; `reason` is the sentence the person reads. */
+/**
+ * Better Auth refused a sign-in as another account or a sign-out, in the person's sentence.
+ *
+ * **Details**
+ *
+ * Better Auth refused a sign-in as another account or a sign-out; `reason` is the sentence the person reads.
+ *
+ * @category errors
+ */
 export class SessionRefused extends S.TaggedError<SessionRefused, { readonly brand: unique symbol }>(
   $I.id("SessionRefused")
 )(
@@ -20,8 +28,12 @@ export class SessionRefused extends S.TaggedError<SessionRefused, { readonly bra
   }
 ) {}
 
-/** `SessionRefused` encoded. */
 export declare namespace SessionRefused {
+  /**
+   * The refusal tag and the reason shown when the session request fails.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SessionRefused"
     readonly reason: string

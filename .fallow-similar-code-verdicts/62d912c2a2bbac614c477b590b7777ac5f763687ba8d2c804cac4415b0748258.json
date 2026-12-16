@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:62d912c2a2bbac614c477b590b7777ac5f763687ba8d2c804cac4415b0748258",
+  "review_key": "similar-code:review:v1:fed498f07da8b20b63edf1186050ddef3ab04e4a49744e9a99494fe165dfcb61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Input (input.tsx) renders `input` as <input> with \"h-9 w-full min-w-0 rounded-md\"; InputGroupInput (input-group.tsx) renders `input-group-control` as <Input> with \"flex-1 rounded-none border-0 bg-transparent\". InputGroupInput composes Input without border or ring for an input group; Input is the base input. Wrapper over the base, vendored."
+}

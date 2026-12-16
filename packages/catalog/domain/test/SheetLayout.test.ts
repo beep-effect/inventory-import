@@ -4,7 +4,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -14,13 +13,12 @@ import {
   dateText,
   describeRows,
   describeWorkbook,
-  emptyCell,
   numberText
 } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 
-const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "Text", text }))
+const t = (text: string): Cell => (Str.isEmpty(text) ? Cell.empty : Cell.make({ type: "Text", text }))
 const n = (value: number): Cell => Cell.make({ type: "Number", text: numberText(value) })
 /** A sheet of `rows`, with what `extra` says Excel knows besides: merges and hidden columns. */
 const gridWith: {
@@ -60,7 +58,7 @@ describe("numberText", () => {
     expect(numberText(12.5)).toBe("12.5")
     expect(numberText(450.00000000000006)).toBe("450")
     expect(numberText(1.005)).toBe("1.005")
-    expect(numberText(123456789012345678)).toBe("123456789012346000")
+    expect(numberText(123456789012345680)).toBe("123456789012346000")
     expect(numberText(0.0000001)).toBe("0.0000001")
     expect(numberText(-3)).toBe("-3")
     expect(numberText(-0)).toBe("0")
@@ -94,7 +92,7 @@ describe("describeWorkbook", () => {
         sheet: O.none(),
         notes: []
       })
-      assertTrue(S.is(WorkbookFormat)(table.format))
+      assertTrue(WorkbookFormat.is(table.format))
       expect(table.format.chosen.name).toBe("First")
       expect(table.format.chosen.explanation).toBe(
         'It has the most data (3 rows, 2 columns). Another sheet also has data: "Second" (3 rows).'
@@ -111,7 +109,7 @@ describe("describeWorkbook", () => {
         sheet: O.none(),
         notes: []
       })
-      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
+      assertTrue(WorkbookFormat.is(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({
         name: "Items",
         position: 2,
@@ -139,7 +137,7 @@ describe("describeWorkbook", () => {
         sheet: O.none(),
         notes: []
       })
-      assertTrue(S.is(WorkbookFormat)(table.format))
+      assertTrue(WorkbookFormat.is(table.format))
       expect(table.format.chosen).toEqual({
         name: "Stock",
         position: 3,
@@ -161,6 +159,34 @@ describe("describeWorkbook", () => {
     })
   )
 
+  it.effect.each([
+    {
+      labels: ["Total"],
+      rows: [3],
+      message: "Row 3 looks like a total. It is kept as a row: use it to check the sums, not as items."
+    },
+    {
+      labels: ["Subtotal", "Grand total"],
+      rows: [3, 4],
+      message: "Rows 3 and 4 look like a total. They are kept as rows: use them to check the sums, not as items."
+    }
+  ])(
+    "keeps the total rows and names them in one warning for $labels",
+    Effect.fnUntraced(function* ({ labels, rows, message }): Effect.fn.Return<void, FileProblem> {
+      const totalRows = A.map(labels, (label) => [t(label), n(12)])
+      const table = yield* describeWorkbook({
+        fileName: "stock.xlsx",
+        sheets: [sheet(grid([[t("SKU"), t("Qty")], [t("BRK-040"), n(12)], ...totalRows]), "Items")],
+        sheet: O.none(),
+        notes: []
+      })
+      expect(A.map(table.rows, (row) => row.cells)).toEqual([[t("BRK-040"), n(12)], ...totalRows])
+      expect(A.filter(table.notes, (note) => note.kind === "TotalRow")).toMatchObject([
+        { level: "Warning", rows, message }
+      ])
+    })
+  )
+
   it.effect(
     "prefers a wide table over a longer one-column notes sheet",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
@@ -171,7 +197,7 @@ describe("describeWorkbook", () => {
         sheet: O.none(),
         notes: []
       })
-      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
+      assertTrue(WorkbookFormat.is(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({
         name: "Items",
         reason: "MostData",
@@ -187,7 +213,7 @@ describe("describeWorkbook", () => {
         [
           [t("Group"), t("SKU"), t("Qty")],
           [t("Fasteners"), t("HB-M8-30"), Cell.make({ type: "Empty", text: "", formula: "=B2*2" })],
-          [emptyCell, t("FW-M8"), n(3)]
+          [Cell.empty, t("FW-M8"), n(3)]
         ],
         { hiddenColumns: [1], merges: [{ firstRow: 2, lastRow: 3, firstColumn: 0, lastColumn: 0 }] }
       )

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4d47cca4b1b94e88983e4a1cabc3931a604a116ec2608a27f5800be6795b0b74",
+  "review_key": "similar-code:review:v1:a685da08599e22aa43d194d4e56daf017c5dda66c97bbe2a7742099d016e4ef2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxLabel (combobox.tsx) renders <ComboboxLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\"; Label (label.tsx) renders <LabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

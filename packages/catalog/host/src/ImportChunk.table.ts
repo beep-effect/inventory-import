@@ -4,16 +4,15 @@
  * @packageDocumentation
  */
 
-import { foreignKey, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { organization } from "@inventory/access-host/Organization.table"
-
-import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
+import { draftLinks } from "./internal/draftLinks.ts"
 
 /**
  * An ordered chunk of file rows belonging to a finished upload.
  *
- * @category tables
+ * @category models
  */
 export const importChunk = sqliteTable(
   "importChunk",
@@ -24,11 +23,8 @@ export const importChunk = sqliteTable(
     rowsJson: text("rowsJson").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importChunk", columns: t }),
     primaryKey({ columns: [t.organizationId, t.importId, t.seq] }),
-    foreignKey({
-      columns: [t.organizationId, t.importId],
-      foreignColumns: [importDraft.organizationId, importDraft.id]
-    }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] })
+    ...draftLinks(t)
   ]
 )

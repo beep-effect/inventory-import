@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c57603dcead7a0ed97232dc14bddb42c013db89404079c483cea483eccc06c0a",
+  "review_key": "similar-code:review:v1:95a3e8e9e8dc9e712a0daf6891a86159cd2739ffb4c5698d35f0cfd5543f0215",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unwrapped in schemaOperationsCode strips only parentheses, satisfies and as; unwrapped in DocFacets.rules also strips non-null assertions and expression-with-type-arguments, so a schema operation written as x! would read differently."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5fbeb86b191fe92c0a8e7c849ee8dae3531130819d6e38f0a856160a5ba0e487",
+  "review_key": "similar-code:review:v1:3a7b8c5881842074a4011f07ee8159fdd466e2e80aeeb99885447a85b82c71ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode memberProperty reads a member expression's `property`, reading a bracketed string or a template with nothing put into it through textOf, while eventPropsCode memberName reads a type member's `key`, returns \"\" for every computed key and returns a string, not an Option."
+}

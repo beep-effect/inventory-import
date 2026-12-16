@@ -1,13 +1,11 @@
 /**
- * Gate 4, vocabulary coherence (report 14 section 6.4): the kernel's vocabulary literal, decoded strictly, the
- * committed exception list and the decision log's headings give no finding. The gate reads the three real inputs,
- * never copies of them: the literal from `@inventory/kernel/Terms`, the list from `exceptions/no-gist-parent.json`
- * and `explorations/erp-ontology/DECISIONS.md` as text. The log lives outside this package, so `turbo.json` names it
- * among the test's inputs; an edit to any of the three runs this file again.
+ * Checks the vocabulary against the committed gist-parent exceptions and the decision log. The log is a test input
+ * so changes to its headings invalidate the cached result.
  *
- * The planted mistake and the C12 negative are copies of the literal made in the test: no committed input changes.
- * So are the party slice's constructs (PLAN, step 2): a copy of the literal holding each of them, with a copy of the
- * list that adds `Party`'s entry, read beside the real log, and that copy with one mistake planted per new rule.
+ * **Details**
+ *
+ * Negative cases use in-memory copies of the vocabulary and exceptions. Each copy changes one condition so the
+ * test can identify the rule responsible for a refusal.
  *
  * @packageDocumentation
  */
@@ -28,27 +26,28 @@ import { ExceptionList, coherenceFindings, decisionHeadings } from "@beep/vocabu
 import { vocabulary } from "@inventory/kernel/Terms"
 
 import decisionLog from "../../../explorations/erp-ontology/DECISIONS.md?raw"
+import catalogDecision from "../../../explorations/erp-ontology/decisions/2026-12-15-accept-the-catalog-and-value-register.md?raw"
 import exceptionFile from "../exceptions/no-gist-parent.json" with { type: "json" }
 import { constructsExceptions, constructsVocabulary } from "./support/constructs.ts"
 import { coverageFaults, coverageReport, coverageRows, enumSchemes, notTerms } from "./support/coverage.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
-const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)
-const decodeExceptions = S.decodeUnknownEffect(ExceptionList, strict)
+const decodeVocabulary = (input: unknown) => Vocabulary.decodeUnknownEffect(input, strict)
+const decodeExceptions = (input: unknown) => ExceptionList.decodeUnknownEffect(input, strict)
 
-const decisions = decisionHeadings(decisionLog)
+const decisions = decisionHeadings(`${decisionLog}\n${catalogDecision}`)
 
 /** A finding as the rule, the table and the key it names, so a changed sentence does not fail the gate's test. */
 const named = (findings: ReadonlyArray<Finding>) => A.map(findings, (found) => [found.rule, found.kind, found.key])
 
 /** Every term the vocabulary holds, by its key, with the decision it names: classes, properties, schemes, concepts. */
 const termRatifications = (decoded: Vocabulary): ReadonlyArray<readonly [string, number]> => [
-  ...A.map(R.toEntries(decoded.classes), ([key, term]) => [key, term.ratification.decision] as const),
-  ...A.map(R.toEntries(decoded.objectProperties), ([key, term]) => [key, term.ratification.decision] as const),
-  ...A.map(R.toEntries(decoded.datatypeProperties), ([key, term]) => [key, term.ratification.decision] as const),
+  ...R.collect(decoded.classes, (key, term) => [key, term.ratification.decision] as const),
+  ...R.collect(decoded.objectProperties, (key, term) => [key, term.ratification.decision] as const),
+  ...R.collect(decoded.datatypeProperties, (key, term) => [key, term.ratification.decision] as const),
   ...A.flatMap(R.toEntries(decoded.schemes), ([key, scheme]) => [
     [key, scheme.ratification.decision] as const,
-    ...A.map(R.toEntries(scheme.concepts), ([notation, concept]) => [notation, concept.ratification.decision] as const)
+    ...R.collect(scheme.concepts, (notation, concept) => [notation, concept.ratification.decision] as const)
   ])
 ]
 
@@ -75,10 +74,7 @@ describe("gate 4, vocabulary coherence", () => {
     })
   )
 
-  // Decision 129 with 176: each new term and Party's exception entry name the accepting decision, and the thread's 20
-  // other terms keep 111, Person, Organization and grantScope among them, whose new links change no text of theirs.
-  // Member's text changed in step 11 (report 18 section 3.2) and membershipIn's in step 12 (decision 169, report 18
-  // section 4.4), so both name 176 now.
+  // decision: 2026-11-26-accept-the-party-vocabulary
   it.effect(
     "the thread's 20 other terms name decision 111, the slice's ninety-six name 176, and so does Party's exception entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
@@ -186,7 +182,7 @@ describe("gate 4, vocabulary coherence", () => {
       ])
       expect(named111).toHaveLength(20)
       expect(A.map(named111, ([key]) => key)).toEqual(expect.arrayContaining(["Person", "Organization", "grantScope"]))
-      expect(termRatifications(decoded)).toHaveLength(116)
+      expect(termRatifications(decoded)).toHaveLength(202)
       expect(A.map(exceptions, (entry) => [entry.class, entry.ratification.decision])).toEqual([
         ["Role", 97],
         ["Party", 176]
@@ -291,7 +287,7 @@ describe("gate 4, vocabulary coherence", () => {
       expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
       // The copy's own terms name decisions 12, 33 and 35, each a heading of the real log (rule C12), beside the
       // kernel's 111 and 176.
-      expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 33, 35])
+      expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 180, 33, 35])
     })
   )
 
@@ -436,9 +432,7 @@ describe("gate 4, what a criterion rests on (CQ-I08, V18)", () => {
   )
 })
 
-// Sutton's coverage table, read against the module (PLAN, step 14; SPEC's acceptance): report 18 section 9 as committed
-// is the near miss, and each plant edits one cell of a copy of its text, or one term of a copy of the literal, so the
-// fault it draws is the one kind `coverageFaults` names for it.
+// Each negative case changes one table cell or vocabulary term to isolate the corresponding coverage fault.
 describe("gate 4, Sutton's coverage table against the module (report 18 section 9)", () => {
   /** The report's text with one passage replaced, the passage first checked to be there. */
   const edited: {

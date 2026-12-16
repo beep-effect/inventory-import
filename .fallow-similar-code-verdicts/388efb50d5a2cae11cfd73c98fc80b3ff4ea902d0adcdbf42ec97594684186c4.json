@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:388efb50d5a2cae11cfd73c98fc80b3ff4ea902d0adcdbf42ec97594684186c4",
+  "review_key": "similar-code:review:v1:6542933718896b4aa491bfc64ac6bdad0e60b93ab93610afa092d6ce02f885b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarPortal (menubar.tsx) renders `menubar-portal` as <MenubarPrimitive.Portal>; AlertDialogPortal (alert-dialog.tsx) renders `alert-dialog-portal` as <AlertDialogPrimitive.Portal>. The same Portal wrapper over two different primitives (MenubarPrimitive.Portal, AlertDialogPrimitive.Portal), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab83eff01e68f779b9720df7fef95111f2f7f137e210c9f6442b99a808a512ae",
+  "review_key": "similar-code:review:v1:2b2e7fce2c3697bbdeda6bd4cc439e3acd99b90790fa817011a038df35729985",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode isGuards matches any `.guards` member, while collectionsCode isGlobalRead matches reads of listed values on listed global objects after unwrapping."
+}

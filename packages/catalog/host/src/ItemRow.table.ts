@@ -5,14 +5,16 @@
  */
 
 import { sql } from "drizzle-orm"
-import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { organization } from "@inventory/access-host/Organization.table"
+
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * An item projection's current record and version, keyed by organization and item instance.
  *
- * @category tables
+ * @category models
  */
 export const itemRow = sqliteTable(
   "itemRow",
@@ -25,11 +27,18 @@ export const itemRow = sqliteTable(
     sourceRow: integer("sourceRow").notNull(),
     sourcePart: integer("sourcePart").notNull(),
     fields: text("fields").notNull(),
-    version: text("version").notNull()
+    version: text("version").notNull(),
+    aisle: text("aisle").notNull().default(""),
+    createdAt: text("createdAt").notNull(),
+    revision: integer("revision").notNull().default(1)
   },
   (t) => [
+    ...catalogChecks({ table: "itemRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.item] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    // The Items page's reads go through the record's SKU, read out of the record as `ItemPagesD1` reads it, so a
+    // page by SKU either way is a walk of this index, not a sort.
+    index("itemRow_org_sku").on(t.organizationId, sql`json_extract(${t.fields}, '$.sku') COLLATE NOCASE`, t.item),
     check("itemRow_sourceRow_count", sql`${t.sourceRow} >= 1`),
     check("itemRow_sourcePart_count", sql`${t.sourcePart} >= 0`)
   ]

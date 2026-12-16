@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ef3df821354e4e3566db8c51eed8681813026383147d37e00398d8bc9dc5d95",
+  "review_key": "similar-code:review:v1:1f9579acda87a8f93b9dd3ae57cebd902922eb7eb25f90b6611f4fdc324840c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readNextPair consumes a required inter-attribute separator and then delegates to readPair, which parses a single name=\"value\" pair into the attributes record."
+}

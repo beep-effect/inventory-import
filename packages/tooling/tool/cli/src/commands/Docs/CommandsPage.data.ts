@@ -1,8 +1,10 @@
 /**
- * The words of `docs/commands.md` that are no command's: the page's start and end, the laws' section's words, and the
- * `package.json` files it tables, each with what its lines that run a tool do, said as prose
- * (explorations/ideal-architecture/decisions/2026-12-03-a-tool-lines-words-are-prose-on-the-commands-page.md). What a
- * command does is its own `--help`, kept beside the command, never here.
+ * Supplies the commands reference’s introduction, closing text and explanations of scripts that invoke external
+ * tools. Descriptions of CLI commands come from their help.
+ *
+ * **Details**
+ *
+ * decision: a-tool-lines-words-are-prose-on-the-commands-page
  *
  * @packageDocumentation
  */
@@ -14,7 +16,7 @@ import { ScriptsSource } from "./CommandsPage.schema.ts"
 /**
  * The page before its first section: its front matter, its heading and the words on where commands run.
  *
- * @category data
+ * @category constants
  */
 export const pageStart: string = A.join(
   [
@@ -37,8 +39,11 @@ export const pageStart: string = A.join(
     "`bun test`, Bun's own runner (`bun run test` runs Vitest on Node, where the sign-in, database and Worker tests pass).",
     "",
     '**Where commands run.** The repository is a bun workspace driven by Turborepo. Root scripts (below, "The root\'s scripts") run',
-    "from the repository root; `check`, `check:full`, `build`, `lint` and `test` go through `turbo`, which caches each",
-    "package's task and replays it when nothing it reads has changed. The app's own scripts (\"`apps/inventory`'s scripts\", below) run with",
+    "from the repository root; `check`, `check:full`, `build`, `lint` and `test` go through the check's runner, which gives",
+    "`turbo` the host's widths (how many tasks at once, and how many workers each Vitest run starts) and counts the run among",
+    "the host's check runs; turbo caches each package's task and replays it when nothing it reads has changed, from the",
+    "machine's shared cache once the machine is enrolled ([the machine's turbo cache](turbo-cache.md)). A bare",
+    "`vitest run` in a package starts 4 workers, or fewer on a small host (`vitest.shared.ts`). The app's own scripts (\"`apps/inventory`'s scripts\", below) run with",
     "`bun run --cwd apps/inventory <script>`, or plain `bun run <script>` inside `apps/inventory`.",
     "",
     "Every command of the three CLIs is reached from the root: `bun run beep <group> <command>`, `bun run beep app <group>",
@@ -51,7 +56,7 @@ export const pageStart: string = A.join(
 /**
  * The page after its last section: hosting, dependencies, a second dev server and running with AI turned off.
  *
- * @category data
+ * @category constants
  */
 export const pageEnd: string = A.join(
   [
@@ -68,10 +73,10 @@ export const pageEnd: string = A.join(
     "`bun run beep deps lint` refuses one written as a version. The one other lockfile is the scratchpad's (`scratchpad/bun.lock`, committed), for the",
     "libraries an experiment added: the scratchpad is no workspace, and a library the root already has never goes there.",
     "",
-    "**A second dev server.** Pick a free port and run your own server from your worktree. For plain Vite,",
-    "run `bun run --cwd apps/inventory dev -- --port 5174 --strictPort` in its own terminal, substituting your",
-    "free port for 5174. Stop it with Ctrl+C in that terminal when done. Wait for a response on that same port",
-    "from `/api/v1/system/status` (a 401 also confirms it is listening).",
+    "**A second dev server.** Run `bun run dev` in its worktree and open the checkout's HTTPS URL. Portless shares the",
+    "HTTPS listener across checkouts and chooses a separate upstream port for each app. Wait for a response on that",
+    "origin from `/api/v1/system/status` (a 401 also confirms it is listening). Stop the app with Ctrl-C in its",
+    "terminal. See [Local development in a worktree](local-development.md) for prerequisites, previews and ports.",
     "Never `pkill -f` or `pgrep -f` a string that is also in the command you are typing (`pkill -f vite`): it matches your",
     "shell. After a change to `migrations/20261118191225_0001_init/migration.sql`, a copy that has run plain Vite needs `bun run db:reset` once, and",
     "one that has run `bun run dev` needs `.alchemy/state` and `.alchemy/local` deleted once.",
@@ -79,8 +84,8 @@ export const pageEnd: string = A.join(
     "**Running with AI turned off**, without opening `apps/inventory/.dev.vars`: back it up, append the override (a later line",
     "wins), run, and put the backup back. From `apps/inventory`:",
     "`cp .dev.vars .dev.vars.backup && printf '\\nAI_ENABLED=false\\n' >> .dev.vars`, then",
-    "`bun run dev -- --port 5174 --strictPort` (plain Vite; restart `bun run dev` from the root instead to see it on the",
-    "stack), and afterwards `mv -f .dev.vars.backup .dev.vars`. `/api/v1/system/status`",
+    "`bun run dev` (lightweight Inventory; run `bun run dev` from the root for the Alchemy stack). Afterwards, run",
+    "`mv -f .dev.vars.backup .dev.vars`. On the printed origin, `/api/v1/system/status`",
     'then reports `"available": false` and "AI_ENABLED is set to false". The shell does not reach the Worker while',
     "`.dev.vars` exists: wrangler reads `CLOUDFLARE_INCLUDE_PROCESS_ENV` only when it falls back to `.env` files",
     "(`getVarsForDev` in wrangler 4.161), so `CLOUDFLARE_INCLUDE_PROCESS_ENV=true AI_ENABLED=false` changes nothing here."
@@ -91,14 +96,14 @@ export const pageEnd: string = A.join(
 /**
  * The heading of the laws' section.
  *
- * @category data
+ * @category constants
  */
 export const lawsHeading = "## The laws of `bun run check`"
 
 /**
  * The words before the laws' table.
  *
- * @category data
+ * @category constants
  */
 export const lawsBefore: string = A.join(
   [
@@ -114,7 +119,7 @@ export const lawsBefore: string = A.join(
 /**
  * The root's `package.json`, whose section comes first.
  *
- * @category data
+ * @category constants
  */
 export const rootScripts = ScriptsSource.make({
   folder: "",
@@ -125,15 +130,15 @@ export const rootScripts = ScriptsSource.make({
     [
       "More on these lines:",
       "",
-      "- **`bun run dev`**: Writes the sign-in secret into `apps/inventory/.dev.vars` if it has none, then starts the app's own stack on Alchemy's local providers (`alchemy dev`, `packages/infra/src/InventoryLocal.stack.ts`): the site and API on http://localhost:1337, signed in by itself as the first test account, and the model's Worker (`apps/model`) beside it on http://localhost:1338, bound as `MODEL`, so two tabs see each other's changes live. About 16 seconds to start. It keeps its data across restarts: the database's record in `.alchemy/state` and the Durable Objects' under `.alchemy/local`, both git-ignored; to start empty, stop it and delete those two folders at the root. It reads the sign-in secret and the settings in `.dev.vars.example` (`localSettingNames` in `packages/infra/src/StagePlan.rules.ts`) from `apps/inventory/.dev.vars` and holds them in memory, never in `.alchemy/state`. Either address moves to the next free port when it is taken; the log names the one used. A linked worktree's two Workers carry a mark of that worktree in their names (`localWorkerName` in `packages/infra/src/StagePlan.rules.ts`), since Alchemy finds the model's Worker by name in one registry for the whole machine: two checkouts running `bun run dev` at once never share a model, and the primary clone keeps the plain names and its kept data. It reaches no account (Benjamin, 2026-11-30: \"dev starts Alchemy's stack\", \"Keep data across restarts\")",
-      "- **`bun run --cwd apps/inventory dev`**: Plain Vite on http://localhost:5173, the site's Worker alone: the models run in its memory, inside the request that calls them, so a change made in one tab reaches another only after a reload, and a live read (a WebSocket) is not answered: the Match step's column selects and its Review button stay disabled, so run an import's Match and Review under `bun run dev`. Its own database under `apps/inventory/.wrangler/state`, which `bun run db:reset` empties",
-      "- **`bun run build`**: The production build through turbo",
-      "- **`bun run test`**: Every test: fast, the proofs, the search, slow and live (Vitest, Node). Not the fold or the mutants: `bun run beep check proofs`",
+      "- **`bun run dev`** starts the Inventory site and model Workers through Alchemy and prints the checkout's HTTPS URL. The dev command writes a sign-in secret to `apps/inventory/.dev.vars` on first run. The site opens signed in as the first test account. The Workers keep their data under `.alchemy/state` and `.alchemy/local`. Each linked worktree gets distinct Worker names so its site finds its own model. [Local development in a worktree](local-development.md)",
+      "- **`bun run --cwd apps/inventory dev`** starts the lightweight Inventory site Worker at its own HTTPS URL. Models run in the site Worker's memory, and their live updates reach every open tab. A restart forgets what the models held, while the database keeps its rows; root `bun run dev` keeps both. The lightweight app keeps its database under `apps/inventory/.wrangler/state`.",
+      "- **`bun run build`**: The production build through turbo and the check's runner, bounded by the host's budget (`bun run beep check build`); a failing package no longer stops the rest",
+      "- **`bun run test`**: Every test: fast, the proofs, the search, slow and live (Vitest, Node), through the check's runner and bounded by the host's budget (`bun run beep check tests`); a failing task no longer stops the rest. Not the fold or the mutants: `bun run beep check proofs`",
       "- **`bun run format`**: oxfmt, writes files: `bun run format -- <files>` for only yours, since a bare run rewrites every file. `format:check` only reports. It also holds the order of imports (IM-1) and of Tailwind class names, and in a domain's `*.rules.ts` and `*.transition.ts` a wrapped `&&` or `||` starts its line; the scripts of each `package.json` are in order by name",
       "- **`bun run beep ontology write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing",
       "- **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again",
-      "- **`bun run start`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes",
-      "- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it",
+      "- **`bun run start`** builds and serves the Inventory preview at the checkout's HTTPS URL with the production headers and compression. Set `PREVIEW_COMPRESSION=off` for the raw bytes.",
+      "- **`bun run beep app telemetry up`** starts the checkout's private collector in Docker and prints the Grafana HTTPS URL. The root Inventory dev stack picks up the collector. Run `bun run beep app telemetry down` to stop it and discard its data.",
       "- **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline"
     ],
     "\n"
@@ -143,7 +148,7 @@ export const rootScripts = ScriptsSource.make({
 /**
  * The app's and the model Worker's `package.json`, whose sections come after the CLIs'.
  *
- * @category data
+ * @category constants
  */
 export const packageScripts: ReadonlyArray<ScriptsSource> = [
   ScriptsSource.make({

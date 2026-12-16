@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0e5abef752eb6cb98ef75dde462c45731bf5dff0e834dbd96f2c6ec04e7ba9c",
+  "review_key": "similar-code:review:v1:d35109def1b02701e9dffbcd0a19cdca228cbd7c2048c430f55c2c736b0978eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test arbitrary helpers that swap BlankNode terms for pooled blanks while preserving the distinct ObjectTerm and Subject union types."
+}

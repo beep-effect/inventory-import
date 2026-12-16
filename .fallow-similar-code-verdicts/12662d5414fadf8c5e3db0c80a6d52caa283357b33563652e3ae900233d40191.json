@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12662d5414fadf8c5e3db0c80a6d52caa283357b33563652e3ae900233d40191",
+  "review_key": "similar-code:review:v1:b11896de47987e941e66cfcf18bd6aacead7fc2ade6b8c3a587554a51d7f8e3c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode bare peels parentheses, chain, non-null, as and satisfies, while localeCode unwrapped peels parentheses, as, satisfies and old-style type assertions but not non-null or chain."
+}

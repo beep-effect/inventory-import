@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:471acb4677724d409f8a213e09ce97583733d1109159be1647351cf56d784b35",
+  "review_key": "similar-code:review:v1:318583349d2f738cd6fc1bb9a0342c489be212408396687499998d6eb0b7ccbf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf builds the DocModel from extracted modules (dedupe, FQN collisions, link resolution); referenceOf consumes a finished DocModel and groups its public modules into package pages and href anchors for the docs site. Producer versus consumer of the same model."
+}

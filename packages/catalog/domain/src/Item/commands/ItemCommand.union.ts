@@ -7,8 +7,19 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type { ConfirmKey, Fields, OrganizationKey, SkuKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
+import type {
+  Aisle,
+  ConfirmKey,
+  Fields,
+  OrganizationKey,
+  SkuKey,
+  SourcePart,
+  SourceRow,
+  Version
+} from "../ItemText.schema.ts"
+import type { CreatedOn } from "../values/CreatedOn.value.ts"
 import * as CreateItem from "./CreateItem.command.ts"
+import * as EditItem from "./EditItem.command.ts"
 import * as RemoveItem from "./RemoveItem.command.ts"
 import * as ReplaceItem from "./ReplaceItem.command.ts"
 import * as RestoreItem from "./RestoreItem.command.ts"
@@ -18,7 +29,8 @@ import * as RestoreItem from "./RestoreItem.command.ts"
  *
  * **Details**
  *
- * The cases are told by `_tag`. Only the server sends them.
+ * The cases are told by `_tag`. Only the server sends them: the model's own sagas for an import's confirm and
+ * take-back, and the server's endpoint for a person's edit.
  *
  * @category models
  */
@@ -26,7 +38,8 @@ export const ItemCommand = S.Union([
   CreateItem.Command,
   ReplaceItem.Command,
   RestoreItem.Command,
-  RemoveItem.Command
+  RemoveItem.Command,
+  EditItem.Command
 ]).pipe($I.annotate("ItemCommand", { description: "A command the item decides" }), S.toTaggedUnion("_tag"))
 export type ItemCommand = typeof ItemCommand.Type
 export declare namespace ItemCommand {
@@ -46,6 +59,7 @@ export declare namespace ItemCommand {
         readonly confirm: ConfirmKey.Encoded
         readonly row: SourceRow.Encoded
         readonly part: SourcePart.Encoded
+        readonly createdOn?: CreatedOn.Encoded
       }
     | {
         readonly _tag: "ReplaceItem"
@@ -72,5 +86,14 @@ export declare namespace ItemCommand {
         readonly sku: SkuKey.Encoded
         readonly after: Version.Encoded
         readonly importId: string
+      }
+    | {
+        readonly _tag: "EditItem"
+        readonly organizationId: OrganizationKey.Encoded
+        readonly sku: SkuKey.Encoded
+        readonly expect: Version.Encoded
+        readonly fields: Fields.Encoded
+        readonly aisle: Aisle.Encoded
+        readonly version: Version.Encoded
       }
 }

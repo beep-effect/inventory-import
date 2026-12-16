@@ -5,16 +5,20 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { WritePlace } from "@inventory/kernel/EventPlace"
+
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { Fields, Version } from "../ItemText.schema.ts"
+import { Aisle, Fields, Version } from "../ItemText.schema.ts"
 import { ItemInstance, organizationOfItem } from "./ItemInstance.value.ts"
 import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
-import { WritePlace } from "./WritePlace.value.ts"
 
 /**
  * What one event of an item writes where its rows are stored
@@ -23,11 +27,13 @@ import { WritePlace } from "./WritePlace.value.ts"
  *
  * What one event of an item writes, told by `_tag`, each with the place of its event:
  *
- * - `Created`: the item's row, as its create wrote it.
+ * - `Created`: the item's row, as its create wrote it, and when the item was created: the date its create
+ *   carries, or else its commit.
  * - `Replaced`: the new record and version on the row, and the copy of what was there (`ItemReplaced`'s `was` and
  *   `wasVersion`).
  * - `Restored`: the record and version put back on the row, and the copy that held them marked `restored`.
  * - `Removed`: the row is deleted.
+ * - `Edited`: the record, the aisle label and the version a person's edit made, on the row.
  *
  * **Gotchas**
  *
@@ -39,7 +45,10 @@ import { WritePlace } from "./WritePlace.value.ts"
 export const ItemRowWrite = S.TaggedUnion({
   Created: {
     place: WritePlace,
-    row: ItemRow
+    row: ItemRow,
+    at: S.DateTimeUtc.pipe(
+      S.annotateKey({ description: "When the item was created: the date its create carries, or else its commit" })
+    )
   },
   Replaced: {
     place: WritePlace,
@@ -57,8 +66,20 @@ export const ItemRowWrite = S.TaggedUnion({
   Removed: {
     place: WritePlace,
     item: ItemInstance.pipe(S.annotateKey({ description: "The item removed" }))
+  },
+  Edited: {
+    place: WritePlace,
+    item: ItemInstance.pipe(S.annotateKey({ description: "The item edited" })),
+    fields: Fields.pipe(S.annotateKey({ description: "The record the item holds now, as one text" })),
+    aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept now; empty for nowhere said" })),
+    version: Version.pipe(S.annotateKey({ description: "The version the edit made" }))
   }
-}).pipe($I.annotate("ItemRowWrite", { description: "What one event of an item writes where its rows are stored" }))
+}).pipe(
+  $I.annotate("ItemRowWrite", { description: "What one event of an item writes where its rows are stored" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 export type ItemRowWrite = typeof ItemRowWrite.Type
 export declare namespace ItemRowWrite {
   /**
@@ -82,6 +103,7 @@ export declare namespace ItemRowWrite {
       readonly _tag: "Created"
       readonly place: WritePlace.Encoded
       readonly row: ItemRow.Encoded
+      readonly at: DateTime.Utc
     }
   }
   /**
@@ -159,11 +181,37 @@ export declare namespace ItemRowWrite {
     }
   }
   /**
+   * The stored row changed by a person's edit.
+   *
+   * @category models
+   */
+  export type Edited = Extract<ItemRowWrite, { readonly _tag: "Edited" }>
+  /**
+   * The stored row changed by a person's edit.
+   *
+   * @category models
+   */
+  export namespace Edited {
+    /**
+     * The `Edited` shape as it is encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Edited"
+      readonly place: WritePlace.Encoded
+      readonly item: ItemInstance.Encoded
+      readonly fields: Fields.Encoded
+      readonly aisle: Aisle.Encoded
+      readonly version: Version.Encoded
+    }
+  }
+  /**
    * The `ItemRowWrite` shape as it is encoded.
    *
    * @category models
    */
-  export type Encoded = Created.Encoded | Replaced.Encoded | Restored.Encoded | Removed.Encoded
+  export type Encoded = Created.Encoded | Replaced.Encoded | Restored.Encoded | Removed.Encoded | Edited.Encoded
 }
 
 /**
@@ -176,7 +224,8 @@ export const itemOfWrite = (write: ItemRowWrite): ItemInstance =>
     Created: (w) => w.row.item,
     Replaced: (w) => w.copy.item,
     Restored: (w) => w.item,
-    Removed: (w) => w.item
+    Removed: (w) => w.item,
+    Edited: (w) => w.item
   })
 
 /**
@@ -192,10 +241,11 @@ export const isOfOrganization: {
    * **Example** (Recognize which organization can write the row)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
    *
    * const item = "org-1/BOLT"
@@ -204,7 +254,8 @@ export const isOfOrganization: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const after = isOfOrganization("org-2")(write)
    *
@@ -218,10 +269,11 @@ export const isOfOrganization: {
    * **Example** (Recognize which organization can write the row)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
    *
    * const item = "org-1/BOLT"
@@ -230,7 +282,8 @@ export const isOfOrganization: {
    *   row: ItemRow.make({
    *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
    *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
-   *   })
+   *   }),
+   *   at: DateTime.makeUnsafe(0)
    * })
    * const after = isOfOrganization(write, "org-2")
    *

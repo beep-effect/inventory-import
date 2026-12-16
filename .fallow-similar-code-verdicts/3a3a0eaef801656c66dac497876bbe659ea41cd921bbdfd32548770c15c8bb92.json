@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a3a0eaef801656c66dac497876bbe659ea41cd921bbdfd32548770c15c8bb92",
+  "review_key": "similar-code:review:v1:d83474a32dbdb8b8756886d893613db303ed080155d6c58a863b480babad29c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "argumentStep and climbOptional are two steps of the same climb in the defaults law, one for arguments and one for the parent kind."
+}

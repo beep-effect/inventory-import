@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d64cd8239444afe05f4e553c26d4ce00c8a061a6b750960dc2edb0e6ca2e8ba1",
+  "review_key": "similar-code:review:v1:47a2b18845699c9745baf72d1609b8bd361a2f802a1d32c284b605c33535ddfc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportReview.api.test told maps encoded ImportNotFound, NotSignedIn and ConsistencyTimeout; CatalogApi.api.test told maps NotPermitted, decoded ImportNotFound, NotSignedIn and ItemNotFound."
+}

@@ -13,6 +13,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import * as React from "react"
@@ -51,7 +52,7 @@ import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
 import type { QueueEntry } from "../Draft/values/QueueEntry.value.ts"
-import { RowView, firstCellName, leftOutReasonOf, openProblem, proposedMark } from "../Draft/values/RowView.value.ts"
+import { RowView, firstCellName, proposedMark } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { useControls, useRegionReader } from "../Region/RegionReader.hook.ts"
@@ -59,6 +60,7 @@ import { TableScope } from "../Region/RegionTable.atoms.ts"
 import type { GroupActions, RowActions } from "../Region/RegionTable.runtime.ts"
 import { RegionScope } from "../Region/ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../Region/ReviewRegion.component.tsx"
+import type { RowAction } from "../Region/ReviewRegion.rules.ts"
 import type { Region } from "../Region/ReviewRegion.runtime.ts"
 import type { RowActionFor } from "../Region/ReviewRegion.runtime.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
@@ -66,6 +68,7 @@ import { Problem } from "../Region/values/Problem.value.ts"
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import { CellValue } from "../Row/CellValue.component.tsx"
 import { ColumnText } from "../Row/ColumnText.component.tsx"
 import { DecisionTag } from "../Row/DecisionTag.component.tsx"
@@ -258,10 +261,13 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                           {/* Each row's own new value: under a `label` the rows of one group end in different values. */}
                           {O.match(choices, {
                             onNone: () =>
-                              O.match(O.flatMap(openProblem(view), Problem.fixOf), {
-                                onNone: () => group.to,
-                                onSome: (fix) => fix.to
-                              }),
+                              RowView.openProblem(view).pipe(
+                                O.flatMap(Problem.fixOf),
+                                O.match({
+                                  onNone: () => group.to,
+                                  onSome: (fix) => fix.to
+                                })
+                              ),
                             onSome: () => "?"
                           })}
                         </span>
@@ -278,6 +284,103 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
   )
 }
 
+/** What `RowCardAnswers` draws from: the card's row, its main answer, its fix, and the caller's other answers. */
+type RowCardAnswersProps = {
+  readonly view: RowView
+  readonly actions: RowActions
+  readonly main: O.Option<React.ReactNode>
+  readonly fix: O.Option<Fix>
+  readonly others: O.Option<ReadonlyArray<OtherAnswer>>
+  readonly extra: O.Option<RowAction>
+  readonly subject: O.Option<string>
+  readonly label: string
+  readonly name: string
+}
+
+/**
+ * A card's answers, under its reason: the main answer, a Reject of the proposed fix, then Leave out, or the caller's
+ * own answers for the row in full words, as on a desk.
+ */
+function RowCardAnswers(props: RowCardAnswersProps) {
+  const say = useControls()
+  const c = RegionControl.cases
+  const { view, actions, main, fix, others, extra, subject, label, name } = props
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-2">
+      {O.match(main, { onNone: () => null, onSome: (main) => main })}
+      {O.isNone(fix) || O.isNone(actions.reject) ? null : (
+        <Button
+          variant="outline"
+          size="touch"
+          onClick={() => O.map(actions.reject, (reject) => reject(view.row.id, fix.value.column))}
+        >
+          {say(c.Reject.make({}))}
+        </Button>
+      )}
+      {O.isNone(others) || O.isNone(extra) ? (
+        <Button
+          variant="outline"
+          size="touch"
+          {...(O.isNone(main) ? first : {})}
+          onClick={() => actions.leaveOut(view.row.id)}
+        >
+          {say(c.LeaveRowOut.make({}))}
+        </Button>
+      ) : (
+        // The caller's own answer for the row: each answer in full words, as on a desk.
+        A.map(others.value, (answer) =>
+          OtherAnswer.$match(answer, {
+            Type: () =>
+              O.match(subject, {
+                onNone: () => null,
+                onSome: (present) => (
+                  <Overlay
+                    key="type"
+                    title={say(c.FieldForName.make({ field: label, name }))}
+                    about={say(c.TypeForName.make({ field: label, name }))}
+                    trigger={
+                      <Button variant="outline" size="touch">
+                        {say(c.SetField.make({ field: inSentence(label) }))}
+                      </Button>
+                    }
+                  >
+                    {(close) => (
+                      <EditForm
+                        label={label}
+                        size="touch"
+                        value=""
+                        onSave={(next) => {
+                          close()
+                          actions.edit(view.row.id, present, next)
+                        }}
+                      />
+                    )}
+                  </Overlay>
+                )
+              }),
+            LeaveOut: ({ label: words }) => (
+              <Button
+                key="leave-out"
+                variant="outline"
+                size="touch"
+                {...(O.isNone(main) ? first : {})}
+                onClick={() => actions.leaveOut(view.row.id)}
+              >
+                {words}
+              </Button>
+            ),
+            Extra: ({ label: words }) => (
+              <Button key="extra" variant="outline" size="touch" onClick={extra.value.onSelect}>
+                {words}
+              </Button>
+            )
+          })
+        )
+      )}
+    </div>
+  )
+}
+
 function RowCard(props: CardProps & { readonly view: RowView }) {
   const say = useControls()
   const c = RegionControl.cases
@@ -286,27 +389,25 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   const { view, actions, labels } = props
   const nameColumn = props.columns[0]
   const name = nameOf(view, A.head(props.columns), say)
-  const problem = openProblem(view)
+  const problem = RowView.openProblem(view)
   const subject = O.flatMap(problem, Problem.columnOf)
-  const column = O.match(
-    O.flatMap(subject, (id) => A.findFirst(props.columns, (column) => column.id === id)),
-    {
+  const column = subject.pipe(
+    O.flatMap((id) => A.findFirst(props.columns, (column) => column.id === id)),
+    O.match({
       onNone: () => undefined,
       onSome: (column) => column
-    }
+    })
   )
   const mark = O.flatMap(subject, (column) => R.get(view.marks, column))
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
-  const rival = O.flatMap(
-    O.flatMap(
-      O.flatMap(problem, (problem) => problem.rivals),
-      A.head
-    ),
-    actions.peek
+  const rival = problem.pipe(
+    O.flatMap((problem) => problem.rivals),
+    O.flatMap(A.head),
+    O.flatMap(actions.peek)
   )
   const label = O.match(subject, {
     onNone: () => "",
-    onSome: (subject) => O.match(HashMap.get(labels, subject), { onNone: () => subject, onSome: (label) => label })
+    onSome: (subject) => labels.pipe(HashMap.get(subject), O.match({ onNone: () => subject, onSome: (label) => label }))
   })
   const extra = O.match(problem, {
     onNone: () => O.none(),
@@ -454,84 +555,27 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         })}
       </ItemContent>
       <ItemFooter className="min-w-0">
-        <div className="flex w-full min-w-0 flex-col gap-2">
-          {O.match(main, { onNone: () => null, onSome: (main) => main })}
-          {O.isNone(fix) || O.isNone(actions.reject) ? null : (
-            <Button
-              variant="outline"
-              size="touch"
-              onClick={() => O.map(actions.reject, (reject) => reject(view.row.id, fix.value.column))}
-            >
-              {say(c.Reject.make({}))}
-            </Button>
-          )}
-          {O.isNone(others) || O.isNone(extra) ? (
-            <Button
-              variant="outline"
-              size="touch"
-              {...(O.isNone(main) ? first : {})}
-              onClick={() => actions.leaveOut(view.row.id)}
-            >
-              {say(c.LeaveRowOut.make({}))}
-            </Button>
-          ) : (
-            // The caller's own answer for the row: each answer in full words, as on a desk.
-            A.map(others.value, (answer) =>
-              OtherAnswer.$match(answer, {
-                Type: () =>
-                  O.match(subject, {
-                    onNone: () => null,
-                    onSome: (present) => (
-                      <Overlay
-                        key="type"
-                        title={say(c.FieldForName.make({ field: label, name }))}
-                        about={say(c.TypeForName.make({ field: label, name }))}
-                        trigger={
-                          <Button variant="outline" size="touch">
-                            {say(c.SetField.make({ field: inSentence(label) }))}
-                          </Button>
-                        }
-                      >
-                        {(close) => (
-                          <EditForm
-                            label={label}
-                            size="touch"
-                            value=""
-                            onSave={(next) => {
-                              close()
-                              actions.edit(view.row.id, present, next)
-                            }}
-                          />
-                        )}
-                      </Overlay>
-                    )
-                  }),
-                LeaveOut: ({ label: words }) => (
-                  <Button
-                    key="leave-out"
-                    variant="outline"
-                    size="touch"
-                    {...(O.isNone(main) ? first : {})}
-                    onClick={() => actions.leaveOut(view.row.id)}
-                  >
-                    {words}
-                  </Button>
-                ),
-                Extra: ({ label: words }) => (
-                  <Button key="extra" variant="outline" size="touch" onClick={extra.value.onSelect}>
-                    {words}
-                  </Button>
-                )
-              })
-            )
-          )}
-        </div>
+        <RowCardAnswers
+          view={view}
+          actions={actions}
+          main={main}
+          fix={fix}
+          others={others}
+          extra={extra}
+          subject={subject}
+          label={label}
+          name={name}
+        />
       </ItemFooter>
     </Item>
   )
 }
 
-/** What the phone's review takes from the region that draws it. */
+/**
+ * What the phone's review takes from the region that draws it.
+ *
+ * @category models
+ */
 export type ReviewQueueProps = {
   readonly deciding: boolean
   /** The cards are the rows that cannot be imported as written, one by one, instead of the decisions. */
@@ -551,6 +595,8 @@ export type ReviewQueueProps = {
  * The phone's review: an approval flow, one decision at a time. A group of identical fixes is one decision; then
  * each row that needs the person, with its reason, the change and what each button will do. The other views are a
  * plain two-line list. Nothing scrolls sideways. It reads the region it is in (`RegionScope`, `TableScope`).
+ *
+ * @category constructors
  */
 export function ReviewQueue(props: ReviewQueueProps) {
   const region = useAtomValue(RegionScope.use())
@@ -561,100 +607,184 @@ export function ReviewQueue(props: ReviewQueueProps) {
   )
 }
 
-function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
-  const reader = useRegionReader()
-  const say = reader.words.say(regionControls)
-  const c = RegionControl.cases
-  const { region } = props
+/** What `QueueListItem` draws from: one row and the region it is in. */
+type QueueListItemProps = { readonly view: RowView; readonly region: Region }
+
+/** What a row of the plain list reads from its region: columns, kinds, words, whether it is read only, its actions. */
+function useListItemReads(region: Region) {
   const table = useAtomValue(TableScope.use())
-  const queueOf = useAtomValue(QueueScope.use())
-  const [{ at, shown }, setPlace] = useAtom(queueOf.place)
-  const setAt = (next: number) => setPlace((before) => Place.make({ ...before, at: next }))
-  const setShown = (next: number) => setPlace((before) => Place.make({ ...before, shown: next }))
-  const decisions = useAtomValue(queueOf.decisions)
-  const labels = useAtomValue(queueOf.labels)
-  const list = useAtomValue(region.list)
   const columns = useAtomValue(region.input.columns)
-  const excluded = useAtomValue(region.excluded)
   const kinds = useAtomValue(region.kinds)
   const words = useAtomValue(region.words)
   const readOnly = useAtomValue(region.input.readOnly)
+  const actions = useAtomValue(region.rejects) ? table.actions : table.plainActions
+  return { columns, kinds, words, readOnly, actions }
+}
+
+/** What `QueueListItemTag` draws from: the row, the region's kinds and its words. */
+type QueueListItemTagProps = {
+  readonly view: RowView
+  readonly kinds: HashMap.HashMap<string, ProblemKind>
+  readonly words: ReviewWords
+}
+
+/**
+ * A row's tag in the plain list: the reason of its open problem when it needs the person or cannot be loaded, else
+ * its decision.
+ */
+function QueueListItemTag(props: QueueListItemTagProps) {
+  const { view, kinds, words } = props
+  return O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? RowView.openProblem(view) : O.none(), {
+    onNone: () => <DecisionTag view={view} words={words} />,
+    onSome: (problem) => (
+      <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
+    )
+  })
+}
+
+/** What `QueueListItemLeave` draws from: the row, whether the region is read only, the row's actions and columns. */
+type QueueListItemLeaveProps = {
+  readonly view: RowView
+  readonly readOnly: boolean
+  readonly actions: RowActions
+  readonly columns: ReadonlyArray<ReviewColumn>
+}
+
+/** Leave out, or Put back for a row left out, where the person may change it; nothing for any other row. */
+function QueueListItemLeave(props: QueueListItemLeaveProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
+  const { view, actions, columns } = props
+  if (props.readOnly || RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) || O.isSome(RowView.leftOutReasonOf(view)))
+    return null
+  return (
+    <Button
+      variant="quiet"
+      size="touch"
+      data-first-action=""
+      onClick={() => (RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id))}
+    >
+      {say(RowView.guards.Out(view) ? c.PutBack.make({}) : c.LeaveRowOut.make({}))}
+      <span className="sr-only"> {nameOf(view, A.head(columns), say)}</span>
+    </Button>
+  )
+}
+
+/** One row of the plain list: its name and reason or context, its tag, and Leave out or Put back where it applies. */
+function QueueListItem(props: QueueListItemProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const { view, region } = props
+  const { columns, kinds, words, readOnly, actions } = useListItemReads(region)
+  return (
+    <Item size="sm" data-row-id={view.row.id}>
+      <ItemContent className="min-w-0">
+        <ItemTitle>{nameOf(view, A.head(columns), say)}</ItemTitle>
+        <ItemDescription>
+          {RowView.isAnyOf(["Needs", "Cannot", "Out"])(view)
+            ? readerReasonOf(reader.words)({ view, kinds, words })
+            : contextOf(view, columns, undefined)}
+        </ItemDescription>
+      </ItemContent>
+      <QueueListItemTag view={view} kinds={kinds} words={words} />
+      <QueueListItemLeave view={view} readOnly={readOnly} actions={actions} columns={columns} />
+    </Item>
+  )
+}
+
+/** What `QueueList` draws from: the region, and the review's caption and empty text. */
+type QueueListProps = { readonly region: Region; readonly caption: string; readonly empty: React.ReactNode }
+
+/** The other views, read only or not deciding: a plain two-line list, a page at a time. */
+function QueueList(props: QueueListProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const queueOf = useAtomValue(QueueScope.use())
+  const [{ shown }, setPlace] = useAtom(queueOf.place)
+  const setShown = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { shown: next })))
+  const list = useAtomValue(props.region.list)
+  const rows = A.take(list, shown)
+  return (
+    <div
+      role="region"
+      aria-label={props.caption}
+      data-queue=""
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y"
+    >
+      {A.isReadonlyArrayEmpty(list) ? (
+        <div className="py-10 text-center text-sm text-muted-foreground">{props.empty}</div>
+      ) : (
+        <ItemGroup>
+          {A.map(rows, (view) => (
+            <QueueListItem key={view.row.id} view={view} region={props.region} />
+          ))}
+        </ItemGroup>
+      )}
+      {list.length > shown ? (
+        <Button variant="outline" size="touch" className="my-3 w-full" onClick={() => setShown(shown + page)}>
+          {say(RegionControl.cases.ShowMore.make({ count: Math.min(page, list.length - shown) }))}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+/** How far through the decisions the person is, as a percentage: all of it when there were none to make. */
+const progressValue = (progress: ReviewQueueProps["progress"]): number =>
+  decided(progress).all === 0 ? 100 : (decided(progress).done / decided(progress).all) * 100
+
+/** What `QueueDecisionCard` draws from: the decision, the region, the queue's labels and the caller's handlers. */
+type QueueDecisionCardProps = {
+  readonly entry: QueueEntry
+  readonly region: Region
+  readonly labels: CardProps["labels"]
+  readonly cellEditor: CardProps["cellEditor"]
+  readonly onSplit: CardProps["onSplit"]
+}
+
+/** The decision on screen, given what the region says of its columns, kinds, left-out rows and actions. */
+function QueueDecisionCard(props: QueueDecisionCardProps) {
+  const { region } = props
+  const table = useAtomValue(TableScope.use())
+  const columns = useAtomValue(region.input.columns)
+  const excluded = useAtomValue(region.excluded)
+  const kinds = useAtomValue(region.kinds)
   const ownAnswer = useAtomValue(region.input.rowAction)
   const rowAction = ownAnswer
   const actions = useAtomValue(region.rejects) ? table.actions : table.plainActions
   const groupActions = table.groupActions
-  const index = Math.min(at, Math.max(0, decisions.length - 1))
+  return (
+    <Decision
+      entry={props.entry}
+      columns={columns}
+      labels={props.labels}
+      kinds={kinds}
+      actions={actions}
+      groupActions={groupActions}
+      excluded={excluded}
+      rowAction={rowAction}
+      cellEditor={props.cellEditor}
+      onSplit={props.onSplit}
+    />
+  )
+}
+
+/** The review while deciding: where the person is in the decisions, the way back and on, and the decision's card. */
+function QueueDeciding(props: ReviewQueueProps & { readonly region: Region }) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
+  const { region } = props
+  const queueOf = useAtomValue(QueueScope.use())
+  const [{ at }, setPlace] = useAtom(queueOf.place)
+  const setAt = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { at: next })))
+  const decisions = useAtomValue(queueOf.decisions)
+  const labels = useAtomValue(queueOf.labels)
+  const lastIndex = Math.max(0, decisions.length - 1)
+  const index = Math.min(at, lastIndex)
   const entry = A.get(decisions, index)
   const key = useAtomValue(queueOf.card).key
-  // After a decision the next card takes the decided one's place, and focus goes to its first button.
-  useAtomSubscribe(queueOf.card, queueOf.focusCard)
-
-  if (props.loading) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3 border-y p-4">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    )
-  }
-
-  if (!props.deciding || readOnly) {
-    const rows = A.take(list, shown)
-    return (
-      <div
-        role="region"
-        aria-label={props.caption}
-        data-queue=""
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y"
-      >
-        {A.isReadonlyArrayEmpty(list) ? (
-          <div className="py-10 text-center text-sm text-muted-foreground">{props.empty}</div>
-        ) : (
-          <ItemGroup>
-            {A.map(rows, (view) => (
-              <Item key={view.row.id} size="sm" data-row-id={view.row.id}>
-                <ItemContent className="min-w-0">
-                  <ItemTitle>{nameOf(view, A.head(columns), say)}</ItemTitle>
-                  <ItemDescription>
-                    {RowView.isAnyOf(["Needs", "Cannot", "Out"])(view)
-                      ? readerReasonOf(reader.words)({ view, kinds, words })
-                      : contextOf(view, columns, undefined)}
-                  </ItemDescription>
-                </ItemContent>
-                {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? openProblem(view) : O.none(), {
-                  onNone: () => <DecisionTag view={view} words={words} />,
-                  onSome: (problem) => (
-                    <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
-                  )
-                })}
-                {readOnly ||
-                RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) ||
-                O.isSome(leftOutReasonOf(view)) ? null : (
-                  <Button
-                    variant="quiet"
-                    size="touch"
-                    data-first-action=""
-                    onClick={() =>
-                      RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id)
-                    }
-                  >
-                    {say(RowView.guards.Out(view) ? c.PutBack.make({}) : c.LeaveRowOut.make({}))}
-                    <span className="sr-only"> {nameOf(view, A.head(columns), say)}</span>
-                  </Button>
-                )}
-              </Item>
-            ))}
-          </ItemGroup>
-        )}
-        {list.length > shown ? (
-          <Button variant="outline" size="touch" className="my-3 w-full" onClick={() => setShown(shown + page)}>
-            {say(RegionControl.cases.ShowMore.make({ count: Math.min(page, list.length - shown) }))}
-          </Button>
-        ) : null}
-      </div>
-    )
-  }
-
   return (
     <div
       role="region"
@@ -697,24 +827,15 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
             </div>
             <Progress
               aria-label={say(c.DecisionsMade.make({}))}
-              value={
-                decided(props.progress).all === 0
-                  ? 100
-                  : (decided(props.progress).done / decided(props.progress).all) * 100
-              }
+              value={progressValue(props.progress)}
               className="h-1"
             />
             {/* Keyed by the decision, so the card that takes a decided one's place is a new node. */}
             <div key={key} data-card={key} className="contents">
-              <Decision
+              <QueueDecisionCard
                 entry={entry}
-                columns={columns}
+                region={region}
                 labels={labels}
-                kinds={kinds}
-                actions={actions}
-                groupActions={groupActions}
-                excluded={excluded}
-                rowAction={rowAction}
                 cellEditor={props.cellEditor}
                 onSplit={props.onSplit}
               />
@@ -724,4 +845,25 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
       })}
     </div>
   )
+}
+
+function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
+  const { region } = props
+  const queueOf = useAtomValue(QueueScope.use())
+  const readOnly = useAtomValue(region.input.readOnly)
+  // After a decision the next card takes the decided one's place, and focus goes to its first button.
+  useAtomSubscribe(queueOf.card, queueOf.focusCard)
+
+  if (props.loading) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 border-y p-4">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
+
+  if (!props.deciding || readOnly) return <QueueList region={region} caption={props.caption} empty={props.empty} />
+
+  return <QueueDeciding {...props} />
 }

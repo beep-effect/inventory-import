@@ -6,7 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertFailure, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -19,6 +19,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as McpClient from "effect/ai/McpClient"
 import type { McpClientError } from "effect/ai/McpClientError"
 import * as McpProtocol from "effect/ai/McpProtocol"
@@ -38,11 +39,14 @@ import * as Toml from "@iarna/toml"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-model/Briefing"
+import { Sha256 } from "@beep/agent-record-model/Common"
 import { WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
 import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
-import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
+import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
+import { UnknownValue } from "@beep/schema/Wire"
 
+import { localSegments } from "../src/ReplayCut.task.ts"
 import { publishSharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"
@@ -150,7 +154,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       ]).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
       strictEqual((yield* fs.stat(tokenFile)).mode & 0o777, 0o600)
       const saved = yield* fs.readFileString(enrollmentFile)
-      const enrolled = yield* S.decodeEffect(LocalEnrollmentFromJson)(saved)
+      const enrolled = yield* LocalEnrollment.FromJson.decodeEffect(saved)
       strictEqual(enrolled.worker, url)
       strictEqual(enrolled.repositories[0].repository, "example/project")
       const token = yield* fs.readFileString(tokenFile)
@@ -178,13 +182,18 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       strictEqual((yield* put("replacement")).status, 409)
       strictEqual((yield* call({ method: "DELETE", target: evidence, credential: token })).status, 403)
       const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
-      const kept = yield* Effect.promise(() => bucket.get(`evidence/octocat/studio/${run}/receipts.json`))
-      assertTrue(kept !== null)
-      strictEqual(kept?.customMetadata?.person, "octocat")
-      strictEqual(kept?.customMetadata?.machine, "studio")
-      assertTrue(Boolean(kept?.customMetadata?.receivedAt))
-      const original = kept === null ? undefined : yield* Effect.promise(() => kept.text())
-      strictEqual(original, "first")
+      /** The first receipt is kept under the enrolled person and machine, stamped, with its first body. */
+      const assertFirstReceiptKept = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const kept = yield* Effect.promise(() => bucket.get(`evidence/octocat/studio/${run}/receipts.json`))
+        assertTrue(kept !== null)
+        if (kept === null) return
+        strictEqual(kept.customMetadata?.person, "octocat")
+        strictEqual(kept.customMetadata?.machine, "studio")
+        assertTrue(Boolean(kept.customMetadata?.receivedAt))
+        const original = yield* Effect.promise(() => kept.text())
+        strictEqual(original, "first")
+      })
+      yield* assertFirstReceiptKept()
       const folder = path.join(root, "outbox", run)
       const segmentHash = yield* Effect.promise(() =>
         crypto.subtle.digest("SHA-256", new TextEncoder().encode("bytes"))
@@ -250,7 +259,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           .status,
         204
       )
-      const manifestText = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(manifest)
+      const manifestText = yield* UnknownValue.FromJson.encodeEffect(manifest)
       strictEqual(
         (yield* call({ method: "PUT", target: `${sharedRun}manifest.json`, credential: token, body: manifestText }))
           .status,
@@ -261,7 +270,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       yield* Effect.promise(() => bucket.put(`${replica}000001/manifest.json`, manifestText))
       yield* Effect.promise(() => bucket.put(`${replica}000002/manifest.json`, manifestText))
       yield* Effect.promise(() => bucket.put(`${replica}000002/segments/${sha256}.seg`, "damaged"))
-      const unreadReceipt = yield* S.encodeEffect(S.fromJsonString(S.Unknown))([
+      const unreadReceipt = yield* UnknownValue.FromJson.encodeEffect([
         {
           writer,
           ranAt: capturedAt,
@@ -281,7 +290,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const firstSummary = yield* shared
       assertTrue(Str.includes("Read 1 session")(firstSummary))
       const subject = { kind: "Package", name: "@example/widgets" } as const
-      const stamp = yield* S.decodeEffect(Briefing)({
+      const stamp = yield* Briefing.decodeEffect({
         repository: "example/project",
         through: "c6e126596ab38cc5545ce99b0dad57cc33101517",
         builtAt: capturedAt,
@@ -291,7 +300,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         coverage: { unreadSessions: 0, unlinkedMerges: 2 }
       })
       const candidate = ({ link, reference }: { readonly link: "Stated" | "Inferred"; readonly reference: string }) =>
-        S.decodeEffect(BriefingCandidate)({
+        BriefingCandidate.decodeEffect({
           repository: "example/project",
           subject,
           link,
@@ -302,32 +311,72 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         yield* candidate({ link: "Inferred", reference: "commit-2" })
       ]
       const rebuildConfig = ConfigProvider.fromUnknown({ AGENT_RECORD_REBUILD: rebuildSecret })
+      const directory = path.join(root, "weekly")
+      const local = { directory, repositories: [stamp.repository] }
+      const tables = path.join(directory, "tables")
       const publication = yield* publishSharedRebuild({
         url,
+        local,
         build: ({ publish, unread }) =>
           publish(
-            buildBriefing({
-              ...stamp,
-              candidates,
-              coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
-            })
+            buildBriefing(
+              Struct.assign(stamp, {
+                candidates,
+                coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
+              })
+            )
           )
       }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
         Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
       )
       strictEqual(publication.summary, Str.trim(firstSummary))
+      const pinned = yield* fs.realPath(tables)
+      strictEqual(path.basename(pinned), `.loop-${publication.generation}`)
+      const segments = yield* fs.readDirectory(path.join(pinned, "segments"))
+      deepStrictEqual(segments, [`${sha256}.seg`])
+      const read = yield* localSegments({ data: directory, tables: pinned })
+      const digestOfSample = yield* Sha256.decodeEffect(sha256)
+      const kept = yield* read(digestOfSample)
+      assertSome(
+        O.map(kept, (value) => new TextDecoder().decode(value)),
+        sample
+      )
+      const failedBuild = TransferStopped.make({ reason: "Synthetic briefing failure" })
+      const aborted = yield* Effect.scoped(
+        publishSharedRebuild({
+          url,
+          local,
+          build: () => Effect.fail(failedBuild)
+        })
+      ).pipe(
+        Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
+        Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig),
+        Effect.result
+      )
+      assertFailure(aborted, failedBuild)
+      const afterFailure = yield* fs.realPath(tables)
+      strictEqual(afterFailure, pinned)
+      const unchanged = yield* read(digestOfSample)
+      deepStrictEqual(unchanged, kept)
       const pointer = yield* Effect.promise(() => bucket.get("witness/current"))
       assertTrue(pointer !== null)
       const generation = pointer === null ? "" : yield* Effect.promise(() => pointer.text())
-      const stored = yield* Effect.promise(() => bucket.list({ prefix: `witness/${generation}/briefings/` }))
-      strictEqual(stored.objects.length, 1)
-      const objectKey = A.head(stored.objects)
-      if (O.isNone(objectKey)) return
-      const storedBriefing = yield* Effect.promise(() => bucket.get(objectKey.value.key))
-      assertTrue(storedBriefing !== null)
-      if (storedBriefing === null) return
-      const briefingBody = yield* Effect.promise(() => storedBriefing.text())
+      /** The body of the one briefing the generation stored, when it stored one. */
+      const storedBriefingBody = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>> {
+        const stored = yield* Effect.promise(() => bucket.list({ prefix: `witness/${generation}/briefings/` }))
+        strictEqual(stored.objects.length, 1)
+        const objectKey = A.head(stored.objects)
+        if (O.isNone(objectKey)) return O.none()
+        const storedBriefing = yield* Effect.promise(() => bucket.get(objectKey.value.key))
+        assertTrue(storedBriefing !== null)
+        if (storedBriefing === null) return O.none()
+        const text = yield* Effect.promise(() => storedBriefing.text())
+        return O.some(text)
+      })
+      const storedBody = yield* storedBriefingBody()
+      if (O.isNone(storedBody)) return
+      const briefingBody = storedBody.value
       assertTrue(!Str.includes(marker)(briefingBody))
       const git = yield* spawner.spawn(
         ChildProcess.make("git", ["grep", "-F", "-q", "-e", marker, "HEAD"], {
@@ -336,31 +385,42 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       )
       const grepExit = yield* git.exitCode
       strictEqual(grepExit, 1)
-      const partitions = yield* Effect.promise(() =>
-        bucket.list({ prefix: `witness/${generation}/session/date=2031-01-01/` })
-      )
-      strictEqual(partitions.objects.length, 1)
-      const partition = partitions.objects[0]
-      assertTrue(partition !== undefined)
-      const parquet = partition === undefined ? null : yield* Effect.promise(() => bucket.get(partition.key))
-      assertTrue(parquet !== null)
-      if (parquet !== null) {
-        const physical = path.join(root, "witness.parquet")
-        const contents = yield* Effect.promise(() => parquet.arrayBuffer())
-        yield* fs.writeFile(physical, new Uint8Array(contents))
-        const db = yield* Effect.acquireRelease(
-          Effect.promise(() => DuckDBInstance.create(":memory:")),
-          (db) => Effect.sync(() => db.closeSync())
+      /** The generation's one session partition names the enrolled writer and the parser that read it. */
+      const assertSessionPartition = Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError,
+        Scope.Scope
+      > {
+        const partitions = yield* Effect.promise(() =>
+          bucket.list({ prefix: `witness/${generation}/session/date=2031-01-01/` })
         )
-        const connection = yield* Effect.acquireRelease(
-          Effect.promise(() => db.connect()),
-          (connection) => Effect.sync(() => connection.closeSync())
-        )
-        const identities = yield* Effect.promise(() =>
-          connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
-        )
-        deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
-      }
+        strictEqual(partitions.objects.length, 1)
+        const partition = partitions.objects[0]
+        assertTrue(partition !== undefined)
+        const parquet = partition === undefined ? null : yield* Effect.promise(() => bucket.get(partition.key))
+        assertTrue(parquet !== null)
+        if (parquet !== null) {
+          const physical = path.join(root, "witness.parquet")
+          const contents = yield* Effect.promise(() => parquet.arrayBuffer())
+          yield* fs.writeFile(physical, new Uint8Array(contents))
+          const copy = path.join(pinned, "session", "date=2031-01-01", path.basename(partition.key))
+          const copied = yield* fs.readFile(copy)
+          deepStrictEqual(new Uint8Array(copied), new Uint8Array(contents))
+          const db = yield* Effect.acquireRelease(
+            Effect.promise(() => DuckDBInstance.create(":memory:")),
+            (db) => Effect.sync(() => db.closeSync())
+          )
+          const connection = yield* Effect.acquireRelease(
+            Effect.promise(() => db.connect()),
+            (connection) => Effect.sync(() => connection.closeSync())
+          )
+          const identities = yield* Effect.promise(() =>
+            connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
+          )
+          deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
+        }
+      })
+      yield* assertSessionPartition()
       const stale = `${url}/rebuild/current?generation=${generation}`
       strictEqual((yield* call({ method: "PUT", target: stale, credential: rebuildSecret })).status, 409)
       const hashed = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))
@@ -497,10 +557,23 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           }
           const exported = yield* fs.exists(output)
           assertTrue(!exported)
-          const refreshed = yield* publishSharedRebuild({ url }).pipe(
+          const refreshed = yield* publishSharedRebuild({ url, local: { directory, repositories: [] } }).pipe(
             Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
             Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
           )
+          const replacement = yield* fs.realPath(tables)
+          strictEqual(path.basename(replacement), `.loop-${refreshed.generation}`)
+          const entries = yield* fs.readDirectory(replacement)
+          deepStrictEqual(entries, ["segments"])
+          const excluded = yield* fs.readDirectory(path.join(replacement, "segments"))
+          deepStrictEqual(excluded, [])
+          assertTrue(!(yield* fs.exists(pinned)))
+          const fallback = path.join(directory, "sent", "legacy", "segments")
+          yield* fs.makeDirectory(fallback, { recursive: true })
+          yield* fs.writeFile(path.join(fallback, `${sha256}.seg`), bytes)
+          const restricted = yield* localSegments({ data: directory, tables: replacement })
+          const missing = yield* restricted(digestOfSample)
+          assertNone(missing)
           const retained = yield* call({
             method: "GET",
             target: Str.replace(generation, refreshed.generation)(briefingPath) + "example/project",

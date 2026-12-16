@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cbbbaeb8cf27e7e9775864c3f5cf50a3f45c22223b098dde81f4b2dda1ed58a4",
+  "review_key": "similar-code:review:v1:d4bebfd76048ddd8c7cd1d36ec5989948be4795f1fe7dfd42a30f3f03eb167b2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "loopLawsCode literalUnionAliases reports string-literal union type aliases, while shapesCode schemaTypesBroken reports exported schemas whose Type/Encoded lines are missing or drift; different laws."
+}

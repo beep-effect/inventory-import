@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7733acda5000113ef93d74ea15324778b6c764e9d20f49d527ecc3dae18c1d54",
+  "review_key": "similar-code:review:v1:d5166724c74cc284078a0d413ed6e4eb6833bce79f708df1cb4821f465522824",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CollapsibleTrigger (collapsible.tsx) renders <CollapsibleTriggerPart>; MenuTrigger (menu.tsx) renders <MenuTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

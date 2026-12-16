@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0f4b15230db3827d68d99e1b594d33ebeb07385eea96a4b6d06eec4cf610322",
+  "review_key": "similar-code:review:v1:9753c40b08b01b9231826b3cf8997e870bfdec14b84f7612e1d603c267b360d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeUsage encodes PROV Usage (activity -> entity with optional atTime); encodeAttribution encodes PROV Attribution (entity -> agent) with different PROV-O IRIs and fields."
+}

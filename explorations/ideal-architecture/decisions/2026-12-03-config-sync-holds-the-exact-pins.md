@@ -3,6 +3,9 @@ type: Decision
 title: "config-sync holds the exact pins, in step 3"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/ConfigSync/ConfigSync.task.ts#heldTogether
+  - packages/tooling/tool/cli/test/ConfigSync.test.ts
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md), after step 1's review

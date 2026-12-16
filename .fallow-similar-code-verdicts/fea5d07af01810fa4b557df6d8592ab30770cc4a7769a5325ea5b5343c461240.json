@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fea5d07af01810fa4b557df6d8592ab30770cc4a7769a5325ea5b5343c461240",
+  "review_key": "similar-code:review:v1:9cab5c460a7ec1b3a2b962842ea6ba7f22d9e0421d46a4c28810d897d22955d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAssertsFix alone drafts one guard-assertion rewrite with its helper wording; optionIdentityFix alone drafts one O.getOrElse rewrite. Each fix's own single-place draft."
+}

@@ -11,7 +11,6 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
@@ -25,27 +24,21 @@ import { Identity } from "@inventory/kernel/Identity"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
-import { ConfirmRequest, SaveRequest } from "./Import/Decision.payload.ts"
-import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
+import { ConfirmRequest } from "./Import/Decision.payload.ts"
+import { ImportView, OpenImports } from "./Import/Import.read.ts"
 import {
   CommitRejection,
-  DecideRejection,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
   RemoveRejection,
   ReopenRejection,
-  SuggestRejection,
   TakeBackRejection,
   UploadRejection
 } from "./Import/Import.rejection.ts"
 import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
-import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
-import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
-import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
-import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
 import { StoredItem } from "./Item/values/StoredItem.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
@@ -64,9 +57,11 @@ const importId = {
 }
 
 /**
- * Bringing a file in: stage it, read it back, confirm it. Reading needs membership of the organization; staging
- * and confirming need the editor role. The browser never sends an item: it sends the file's rows once, and the
+ * Bringing a file in: stage it, read it back, confirm it, and take it back. Reading needs membership of the organization.
+ * Every write needs the editor role. The browser never sends an item: it sends the file's rows once, and the
  * server works out what to write from them.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class ImportsApi extends HttpApiGroup.make("imports")
@@ -80,29 +75,11 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "Every import that is still open, each as its own file, so a person who loaded two files (a .csv and an .xlsx of the same list) can continue either or remove either. The newest are sent in full; `older` counts the rest. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("past", "/past", { success: PastImports })
-      .annotate(OpenApi.Summary, "The imports that were confirmed")
-      .annotate(
-        OpenApi.Description,
-        "The newest confirmed imports and a count of older imports, last confirmed first, so a person can open its result again: what it imported, the rows it left out and the take-back. Counts are read from the stored items. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("confirmed", "/confirmed", {
       success: PastImport.annotateKey({ description: "One import confirmed at least once" })
         .pipe(S.Opaque<PastImport>(), S.Array)
         .annotate({ description: "Every confirmed import of this organization, last confirmed first" })
     }).annotate(OpenApi.Summary, "The complete confirmed-import history for Activity"),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("changes", "/changes", {
-      success: S.Array(ChangeRecord).annotate({
-        description: "Every value the organization's imports wrote that differs from its file, newest first"
-      })
-    })
-      .annotate(OpenApi.Summary, "Every value an import wrote that differs from its file")
-      .annotate(
-        OpenApi.Description,
-        "Every changed value the organization's imports wrote, newest first: what the file said, what was stored, and who decided it. Any member may read it."
-      ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("beginUpload", "/uploads", {
       payload: UploadStart,
@@ -206,48 +183,6 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         "The file's rows as they were staged. They never change after the upload, so the screen fetches them once. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.post("suggest", "/:id/suggest", {
-      params: importId,
-      success: SuggestOutcome,
-      error: SuggestRejection.members
-    })
-      .annotate(OpenApi.Summary, "Suggest what the rules cannot")
-      .annotate(
-        OpenApi.Description,
-        "Asks for a suggestion where the fixed rules have none: a name for a row with an empty name, from its description; a category for a row whose category is not listed, from the item's name and description; a file column for a field no heading matched. A model proposes and never writes: every answer is checked, given a confidence of medium at most by the server and never by the model, stored with its evidence, and shown in the review as a proposal the person accepts or rejects. With no model, or with the day's model calls used up, the rules answer (a name from the description, nothing else) and `answeredBy` says so. Safe to send twice: a row that has a suggestion is not asked about again and nothing is stored twice. Refused with 409 once the import is confirmed. Needs the editor role."
-      ),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.put("decide", "/:id/decisions", {
-      params: importId,
-      payload: SaveRequest,
-      success: S.Struct({
-        revision: S.Int.annotateKey({ description: "The draft's revision after this save" }),
-        changed: S.Boolean.annotateKey({
-          description:
-            "True when this save changed a decision: the draft moved one revision, from whatever it was at just before this save. That is the sender's own next revision only when it is exactly one more than the revision the sender held; otherwise somebody else saved in between, and the sender reads the import again before counting on it. False when every row it names already stood as sent (the same save again, or somebody else decided the same): nothing was written, and the revision is whatever the draft had reached, which may hold other people's decisions the sender has not read"
-        }),
-        notApplied: S.Array(StaleAccept).annotateKey({
-          description:
-            "The parts of this save's decisions that were not applied, each by row, field and kind: a part that rests on a column matched again after the revision its row names in `madeOn` (an accept or an undone fix of that field; a Replace, Keep-stored or keep-one-of-two after the SKU's column; a Replace or Keep-stored after another column, where that changed how the row compares with the stored item). The rest of each row's decision is saved. Nothing is named of a row in `decidedSince`, none of which was written. Empty when everything was applied"
-        }),
-        decidedSince: S.Array(DecidedSince)
-          .annotateKey({
-            description:
-              "The rows named in `over` that were not written, because what is stored of them is none of the decisions named: decided otherwise since, each with what is stored of it. The other rows are saved"
-          })
-          .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
-      }).annotate({
-        description:
-          "The decisions are saved: the draft's revision, whether this save is what moved it, the parts of decisions it did not apply, and the rows that waited and were decided otherwise since"
-      }),
-      error: DecideRejection.members
-    })
-      .annotate(OpenApi.Summary, "Save the decisions made since the last save")
-      .annotate(
-        OpenApi.Description,
-        "Saves decisions as they are made. Only the difference travels (the rows whose decision is new, and the rows whose decision was taken back), so two screens deciding different rows do not collide. Answers the draft's revision and whether this save changed anything: a save that changed nothing (the same one sent again, or rows somebody else had already decided the same way) writes nothing and moves no revision, and its `revision` is then not the sender's own next one, so a screen that reads `changed: false` asks for the import again instead of counting on. Safe to send twice. Refused with 409 once the import is confirmed. Needs the editor role. The save names, for each row it sets, the revision of the draft that row was last decided on (`madeOn`; a key naming no row of `set`, and no row of `over`, is not read): a part of a decision that rests on a column matched again since (an accept or an undone fix of that field, a Replace, Keep-stored or keep-one-of-two after the SKU's column, a Replace or Keep-stored whose row now compares otherwise after another column) is not applied, and the answer names it in `notApplied` with its kind; the screen then shows that row open again and says what was taken back. A row that waited (its first save failed, it was kept across a reload, a closed tab kept it) is named in `over` with the decisions the sender knows the server may hold of it: it is written only while what is stored of it is one of them (none and a decision that says nothing are the same), or one of them with exactly the parts a match recorded it took back since removed, or already what the save leaves. A decision somebody else last saved on or after the row's `madeOn`, even with a save that sent exactly what was stored and changed nothing, counts only as named or as what the save leaves. Otherwise the row is not written and `decidedSince` names it with what is stored; the other rows are saved. A save with such rows is compared and written as one: nothing can be saved, matched or confirmed in between. Refused with 409 `DraftBusy` when the import's columns kept being matched, when the import kept being saved (by someone else, or by the same person in another tab; a save that changed nothing counts) while rows that waited were compared, or when what a Replace or Keep-stored was judged against (the stored items, the rows earlier confirms created, the stored suggestions) kept changing, under every try (nothing written)."
-      ),
-    // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("commit", "/:id/commit", {
       params: importId,
       payload: ConfirmRequest,
@@ -307,16 +242,26 @@ export class ImportsApi extends HttpApiGroup.make("imports")
 /**
  * A number in the address as it is written: ASCII digits only, checked before the text is read as a number, so `0x10`,
  * `1e2` or `2.0000000000000001` is refused (a 400) instead of opening another page than the one written. The app's
- * own links always write digits (Benjamin, 2026-12-01: "page and perPage digits only, with a 400 otherwise").
+ * own links always write digits.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-published-api-document-applies-all-fourteen-fixes
  */
 const DigitsNumber = S.String.check(
   S.isPattern(/^[0-9]+$/, { expected: "digits only (0 to 9), such as 2", description: "ASCII digits only" })
 ).pipe(S.decodeTo(S.Finite, SchemaTransformation.numberFromString))
 
 /**
+ * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none
+ *
+ * **Details**
+ *
  * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, and the sorting and the filters as
  * JSON text, the way the data table kit writes them into a query string
  * (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and`).
+ *
+ * @category models
  */
 export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -358,9 +303,17 @@ export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand:
         '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
     })
   )
-) {}
-/** `ItemQueryParams` on the wire. */
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace ItemQueryParams {
+  /**
+   * `ItemQueryParams` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly page: string
     readonly perPage: string
@@ -373,13 +326,26 @@ export declare namespace ItemQueryParams {
 
 /**
  * The parameters of `ItemQueryParams` that hold what a person typed: the search words and the filters' values. A
- * request's span keeps their names and writes `REDACTED` for what they hold (Benjamin, 2026-11-29, "a span never
- * carries what the person typed in search or filters"): the server gives these names to
+ * request's span keeps their names and writes `REDACTED` for their values. The server gives these names to
  * `UrlParams.CurrentRedactedNames`. A new parameter a person types into is added here.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-spans-redact-search
+ *
+ * @category constants
  */
 export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> = ["search", "filters"]
 
-/** The item id in the address matches no item of the caller's organization: never there, or taken back. */
+/**
+ * The item id in the address matches no item of the caller's organization: it was never there, or it was taken back
+ *
+ * **Details**
+ *
+ * The item id in the address matches no item of the caller's organization: never there, or taken back.
+ *
+ * @category errors
+ */
 export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>($I.id("ItemNotFound"))(
   "ItemNotFound",
   { reason: ReasonForPerson },
@@ -389,13 +355,19 @@ export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: 
     httpApiStatus: 404
   }
 ) {
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }
-/** `ItemNotFound` on the wire. */
 export declare namespace ItemNotFound {
+  /**
+   * `ItemNotFound` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ItemNotFound"
     readonly reason: string
@@ -403,8 +375,14 @@ export declare namespace ItemNotFound {
 }
 
 /**
+ * The edit was made on an older revision of the item and says something else than what is stored now: someone changed it in between
+ *
+ * **Details**
+ *
  * The edit was made on an older revision of the item and says something else than what is stored now: someone
  * changed it in between. Nothing was written; `item` is the item as it is now, for the screen to show.
+ *
+ * @category errors
  */
 export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>($I.id("ItemChanged"))(
   "ItemChanged",
@@ -415,13 +393,19 @@ export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: un
     httpApiStatus: 409
   }
 ) {
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
-/** `ItemChanged` on the wire. */
 export declare namespace ItemChanged {
+  /**
+   * `ItemChanged` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ItemChanged"
     readonly reason: string
@@ -429,54 +413,45 @@ export declare namespace ItemChanged {
   }
 }
 
-/** Why an edit of an item is refused: each refusal `edit` answers with, closed once. */
+/**
+ * Why an edit of an item is refused
+ *
+ * **Details**
+ *
+ * Why an edit of an item is refused: each refusal `edit` answers with, closed once.
+ *
+ * @category models
+ */
 export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pipe(
   $I.annotate("EditRejection", { description: "Why an edit of an item is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `EditRejection`. */
 export type EditRejection = typeof EditRejection.Type
-/** `EditRejection` on the wire. */
 export declare namespace EditRejection {
+  /**
+   * `EditRejection` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Forbidden.Encoded | ItemNotFound.Encoded | ItemChanged.Encoded
 }
 
 /**
  * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,
- * which also means the import that created it can no longer take it back.
+ * which also means the import that created it can no longer take it back. The Items page's table, its filters' values
+ * and every item by SKU are the catalog's model's questions (`ItemsPage`, `ItemFacets`, `ItemsBySku`), not endpoints
+ * here: only the edit is.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class ItemsApi extends HttpApiGroup.make("items")
   .add(
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("list", "/", {
-      success: S.Array(StoredItem).annotate({ description: "Every item of the organization, by SKU" })
-    })
-      .annotate(OpenApi.Summary, "Every item of the organization")
-      .annotate(
-        OpenApi.Description,
-        "Every item the caller's organization has, by SKU, in one answer, unpaged. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("page", "/page", { query: ItemQueryParams, success: ItemPage })
-      .annotate(HttpApi.RedactedNames, { query: typedItemQueryParams })
-      .annotate(OpenApi.Summary, "One page of items, sorted and filtered")
-      .annotate(
-        OpenApi.Description,
-        "One page of the items, sorted and filtered in SQL: what the Items table shows. `sort` and `filters` travel as JSON text in the address; `search` finds every word in any order. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("facets", "/facets", { success: ItemFacets })
-      .annotate(OpenApi.Summary, "What the item filters can offer")
-      .annotate(
-        OpenApi.Description,
-        "What the table's filters can offer: the units in use, and the range of quantities and prices. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
     HttpApiEndpoint.put("edit", "/:id", {
       params: {
         id: ItemId.annotateKey({
-          description: "The item's id, as `items.page` gives it (`id`)"
+          description: "The item's id, as the catalog model's query `ItemsPage` gives it (`id`)"
         })
       },
       payload: ItemEdit,
@@ -501,7 +476,11 @@ export class ItemsApi extends HttpApiGroup.make("items")
 // signed-in member may use it, because it changes nothing stored; it is still a POST under the identity middleware,
 // so the session, the organization and the same-origin rule apply as everywhere else.
 
-/** The table assistant's endpoint. */
+/**
+ * The table assistant's endpoint.
+ *
+ * @category models
+ */
 // literal-case: HttpApi accessor name
 export class AssistantApi extends HttpApiGroup.make("assistant")
   .add(

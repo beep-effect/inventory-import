@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a3fa5deb29ff3ea1748258163c750ee8214901b07eb3343e0d3ca53813ed3af",
+  "review_key": "similar-code:review:v1:e42da0804e54c3b2a7f4f17c2198923cca32ece04687c12480471652a8c712fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectFilterValue and FilterFieldSelector are distinct sibling components with different props and responsibilities."
+}

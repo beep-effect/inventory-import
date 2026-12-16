@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e57789e1715ccb175f48dcee17ddca5c81acb8203d5286c4949635b08b5af9b",
+  "review_key": "similar-code:review:v1:d1a1a0f180496c1e41187db85911c357d05a5f41c2b26aa6b9eabc7bf94cb7cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheRow requires the decided row's change unchanged when the act changes nothing; Deciding.WithItsText requires the decided row's flags to be the command's flags. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

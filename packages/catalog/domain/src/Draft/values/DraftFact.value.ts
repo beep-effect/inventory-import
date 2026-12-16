@@ -9,7 +9,10 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { absentAsNone } from "@beep/schema/Wire"
+
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
 import { ActionNotice } from "../../Review/values/ActionNotice.value.ts"
@@ -80,6 +83,10 @@ export const DraftFact = S.TaggedUnion({
       absentAsNone({ description: "The matcher’s display name at the press" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    operator: DisplayName.pipe(
+      absentAsNone({ description: "The operator signed in as the matcher at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     columns: Columns.pipe(S.annotateKey({ description: "Which column fills each field, as the event says it" }))
   },
   Own: {
@@ -132,7 +139,14 @@ export const DraftFact = S.TaggedUnion({
     change: Change.pipe(S.annotateKey({ description: "The change from which the import stood so" })),
     standing: DraftStanding
   }
-}).pipe($I.annotate("DraftFact", { description: "One thing an import's events said that its rows are read from" }))
+}).pipe(
+  $I.annotate("DraftFact", { description: "One thing an import's events said that its rows are read from" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 export type DraftFact = typeof DraftFact.Type
 export declare namespace DraftFact {
   /**
@@ -159,6 +173,7 @@ export declare namespace DraftFact {
       readonly columns: string
       readonly by?: string
       readonly byName?: string
+      readonly operator?: DisplayName.Encoded
     }
   }
   /**

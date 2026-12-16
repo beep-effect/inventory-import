@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:daf54c630bfd391672c55ef0d2544a0ca4c0d9ff3da435785d63aa7d784afc9a",
+  "review_key": "similar-code:review:v1:0fa10469da2d0f52ab437c9c5f2501f77b144d4cd7969b99f090bbc72c488fc9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "traceContextHeld is the protocol wrapper; usageClientOver uses it to build the usage client. Caller and callee."
+}

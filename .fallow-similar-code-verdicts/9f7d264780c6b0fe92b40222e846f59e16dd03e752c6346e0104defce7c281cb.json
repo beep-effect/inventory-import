@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f7d264780c6b0fe92b40222e846f59e16dd03e752c6346e0104defce7c281cb",
+  "review_key": "similar-code:review:v1:bf09c7a54e64abfd152b0efcb692b639405552324eeb5518f6e681e0cbf8399a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "messagedOf parses full commit messages and trailers; recordedOf parses day and subject instead, using the same path encoding."
+}

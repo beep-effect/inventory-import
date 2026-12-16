@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:939e8198c04b8e514ef85225922bcad122abec16f3139d7d8dfbd2253b214359",
+  "review_key": "similar-code:review:v1:cc7277ea583f2a9a2896058f9fa07ea06cddb1c4cbdc3335d516cbd52c7ee46e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode judgeCode judges a whole file's Effect imports and calls effectImportsJudge judge for each import declaration. A caller and its helper."
+}

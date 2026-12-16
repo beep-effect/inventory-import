@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a72aa7efdc33e887f272404e5af64bb7fe8d0fe4fcc291cae76826d5da8be63d",
+  "review_key": "similar-code:review:v1:105caeb3297f138ec45b618ef829db19376ac394da24c8033b20bcb662a05a3a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ModelCallsSkeleton composes PageHeaderSkeleton and adds the two count placeholders of the Model calls page; PageHeaderSkeleton is the shared header placeholder it reuses. Already the reuse, not a copy."
+}

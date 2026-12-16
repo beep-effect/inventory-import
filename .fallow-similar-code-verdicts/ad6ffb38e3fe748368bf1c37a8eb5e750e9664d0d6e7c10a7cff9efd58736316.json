@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad6ffb38e3fe748368bf1c37a8eb5e750e9664d0d6e7c10a7cff9efd58736316",
+  "review_key": "similar-code:review:v1:c6f667410952c15f3cd3566fc994c976ff7dd64d81d12c74ea1af963a704dc40",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "entriesNonEmpty returns key-value entries; keysNonEmpty returns keys. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

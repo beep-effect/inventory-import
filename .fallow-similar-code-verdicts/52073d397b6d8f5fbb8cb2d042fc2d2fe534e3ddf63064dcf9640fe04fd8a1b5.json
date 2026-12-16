@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:52073d397b6d8f5fbb8cb2d042fc2d2fe534e3ddf63064dcf9640fe04fd8a1b5",
+  "review_key": "similar-code:review:v1:ad3d50d840084068e38d5045923a0339bdbee3a33f2e269924f166bf91890081",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu. DataTableColumnHeader chooses between the plain label and the menu, and renders this trigger inside it. One renders the other."
+}

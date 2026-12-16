@@ -3,6 +3,8 @@ type: Decision
 title: "the kernel holds shared language only"
 date: 2026-12-01
 state: answered
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-the-projections-shared-code-splits-by-the-kernel-test#The kernel holds only names of the business, or of who acts, that two or more contexts both use"
 ---
 
 Benjamin said on 2026-12-01: "`kernel` is a `shared kernel` in DDD terms. Not a place that utilities, helpers or

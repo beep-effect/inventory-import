@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb383373c90f693f9c1524242fbea3e73a5e40ddd16e12ffd3ce17696b719ea0",
+  "review_key": "similar-code:review:v1:4d74cc907e4223e8e76faca7c262635715a9bdc7b7106bb42658ea93617fc656",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

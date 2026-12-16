@@ -1,15 +1,22 @@
 /**
- * What `laws block-files`' rule `holds` reads in one UI file (goals/ui-grammar, step 6): the values its top level
+ * What `laws block-files`' rule `holds` reads in one UI file: the values its top level
  * exports, each told by its syntax alone, held to what its kind's row of the registry says the file holds
  * (`Kind.uiHolds`, `Kinds.schema.ts`). The one thing a reader must not break: only what the one file's syntax tree
  * says is read. No import is resolved and no type is asked for, so where the syntax cannot tell what an export is, the
  * export passes, never refused on a guess.
  *
+ * **Details**
+ *
+ * decision: 2026-11-30-a-ui-tagged-error-sits-beside-the-code-that-fails-with-it
+ * decision: 2026-11-30-a-modules-runtime-file-holds-free-named-registry-functions
+ * decision: 2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema
+ * decision: 2026-11-30-a-tables-cells-are-named-components-a-data-file-names
+ * decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
+ *
  * Each exported value is one of these, the first that holds:
  *
  * - `Error`: a class whose superclass is made by a `TaggedError` (`S.TaggedError<X>()("X", {})`). It passes in every
- *   kind: a tagged error of a UI package sits beside the code that fails with it (Benjamin, 2026-11-30,
- *   explorations/module-taxonomy, "a UI tagged error sits beside the code that fails with it").
+ *   kind: a tagged error of a UI package sits beside the code that fails with it.
  * - `HandedOn`: a value re-exported from another module (`export { a } from`, `export * from`, `export * as n from`, or
  *   an imported name exported again), judged by the kind in the import specifier. A re-export passes if the
  *   specifier names the same kind or omits the kind. A different kind is refused. The `state` rule handles
@@ -43,22 +50,20 @@
  *   exported under. Which
  *   components a file declares and their names are component-names', and their props props-types'.
  * - `Atoms`: a component, a hook, a constant, a schema, JSX. Whether a function or a call answers an atom needs the type-checker.
- * - `Runtime`: a hook, JSX, a component (2026-11-30, "a module's runtime file holds free-named registry functions"),
- *   a literal constant and a schema (2026-11-30, "a runtime file refuses a literal constant and a schema").
+ * - `Runtime`: a hook, JSX, a component, a literal constant and a schema.
  *   Whether a function works through the registry needs the type-checker. A slice's root runtime file
- *   (`src/<Context>.runtime.ts`) exports `<Context>Client` and `<context>Api` (`holdsIn`, `BlockFiles.check.ts`).
+ *   (`<Context>.runtime.ts` at its source root) exports `<Context>Client` and `<context>Api` (`holdsIn`, `BlockFiles.check.ts`).
  * - `Shape` (a UI `.value.ts`): a hook, JSX, a component; and the file exports its stem (`Unexported`). Whether a
  *   second exported schema is "a shape another file imports" needs every other file, and passes.
  * - `Functions` (`.rules.ts`): a constant, a schema, a hook, JSX. Whether a function asks for no service, and whether a
  *   call makes a function, need the type-checker.
- * - `Constants` (`.data.ts`): a function, a schema, a hook, JSX (2026-11-30, "a table's cells are named components a
- *   data file names": a data file names a component and never draws one). A function inside a table (a column's
+ * - `Constants` (`.data.ts`): a function, a schema, a hook, JSX (a data file names a component and never
+ *   draws one). A function inside a table (a column's
  *   accessor) is not read.
  * - `Browser`: a constant, a schema, a hook, JSX. Whether a function answers an Option or an Effect needs the
  *   type-checker.
  * - `Hooks` (`.hook.ts`): every export that is neither a hook (`use<X>` by its own name, a default export too) nor a
- *   React context its hooks read (explorations/module-taxonomy, 2026-11-30, "a hook file also holds the React contexts
- *   its hooks read"). What passes as a context is what the syntax tells (`Context` above): whether its hooks read it
+ *   React context its hooks read. What passes as a context is what the syntax tells (`Context` above): whether its hooks read it
  *   needs the type-checker, and passes. Every other row reads a `Context` as the `Value` it is to them.
  * - `Form`: a hook, JSX, a component. "One form" is decision 37's parity test's, not this rule's.
  * - `Entry` (`.main.ts`): every export.
@@ -75,29 +80,43 @@ import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
 import { boundBy } from "./atomNamesCode.ts"
 import type { Stopped } from "./budget.ts"
-import { unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  child,
+  declarationOf,
+  dottedProperty,
+  isNode,
+  nameOf,
+  nodes,
+  readParsed,
+  sourceOf,
+  specifierName,
+  syntaxNodeTypes
+} from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
+ * What one exported value of a UI file is, by its syntax
+ *
+ * **Details**
+ *
  * What one exported value of a UI file is, as its syntax tells it: see the module's header.
  *
- * @category schemas
+ * @category models
  */
 export const ExportForm = LiteralKit([
   "Error",
@@ -112,15 +131,14 @@ export const ExportForm = LiteralKit([
   "Value"
 ]).pipe($I.annotate("ExportForm", { description: "What one exported value of a UI file is, by its syntax" }))
 
-/**
- * The decoded value of `ExportForm`.
- *
- * @category models
- */
 export type ExportForm = typeof ExportForm.Type
 
-/** The encoded value of `ExportForm`, written out. */
 export declare namespace ExportForm {
+  /**
+   * The encoded value of `ExportForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Error"
     | "HandedOn"
@@ -135,19 +153,39 @@ export declare namespace ExportForm {
 }
 
 /**
+ * What an exported value of a UI file is by its own syntax
+ *
+ * **Details**
+ *
  * The forms an export has by its own syntax: every form but a hand-on, which is read where it is declared.
  *
- * @category schemas
+ * @category models
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
-  $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
+  $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" }),
+  withStatics((schema) => ({
+    homesOf: schema.match({
+      Function: () => ["rules"],
+      Constant: () => ["data"],
+      Schema: () => ["value", "schema"],
+      Hook: () => ["hook"],
+      Context: () => ["hook"],
+      Jsx: () => ["component"],
+      Component: () => ["component"],
+      Error: () => [],
+      Value: () => []
+    })
+  }))
 )
 
-/** The decoded value of `OwnForm`. */
 export type OwnForm = typeof OwnForm.Type
 
-/** The encoded value of `OwnForm`, written out. */
 export declare namespace OwnForm {
+  /**
+   * The encoded value of `OwnForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded = Exclude<ExportForm.Encoded, "HandedOn">
 }
 
@@ -161,11 +199,15 @@ const HookForm = ExportForm.pick(["Hook", "Context"])
 const UnseenComponentForm = ExportForm.pick(["Value", "Jsx"])
 
 /**
+ * One value a UI file exports, and what it is
+ *
+ * **Details**
+ *
  * One value a UI file exports: the name it leaves under (`default` for the default export, `*` for `export * from`),
  * its line, and what it is: a value the file declares (`Own`, with what its syntax tells it is), or one it hands on
  * from another module (`HandedOn`, with the specifier it comes from, which only a hand-on has).
  *
- * @category schemas
+ * @category models
  */
 export const UiExport = S.TaggedUnion({
   Own: {
@@ -180,13 +222,26 @@ export const UiExport = S.TaggedUnion({
   }
 }).pipe($I.annotate("UiExport", { description: "One value a UI file exports, and what it is" }))
 
-/** The decoded value of `UiExport`. */
 export type UiExport = typeof UiExport.Type
 
-/** The encoded value of `UiExport` and of each member, written out. */
 export declare namespace UiExport {
+  /**
+   * Narrows `UiExport` to records whose `_tag` is `"Own"`.
+   *
+   * @category models
+   */
   export type Own = Extract<UiExport, { readonly _tag: "Own" }>
+  /**
+   * The wire representation of the `Own` case of `UiExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Own {
+    /**
+     * The `Own` case of `UiExport` in its serialized form, with `name`, `line`, `form`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Own"
       readonly name: string
@@ -194,8 +249,23 @@ export declare namespace UiExport {
       readonly form: OwnForm.Encoded
     }
   }
+  /**
+   * Narrows `UiExport` to records whose `_tag` is `"HandedOn"`.
+   *
+   * @category models
+   */
   export type HandedOn = Extract<UiExport, { readonly _tag: "HandedOn" }>
+  /**
+   * The wire representation of the `HandedOn` case of `UiExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HandedOn {
+    /**
+     * The `HandedOn` case of `UiExport` in its serialized form, with `name`, `line`, `from`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HandedOn"
       readonly name: string
@@ -203,13 +273,18 @@ export declare namespace UiExport {
       readonly from: string
     }
   }
+  /**
+   * The encoded form accepted by the `UiExport` schema.
+   *
+   * @category models
+   */
   export type Encoded = Own.Encoded | HandedOn.Encoded
 }
 
 /**
  * Whether an export is handed on from another module.
  *
- * @category guards
+ * @category predicates
  */
 export const isHandedOn = UiExport.guards.HandedOn
 
@@ -222,27 +297,6 @@ const unwrapped = (node: unknown): unknown => {
 /** A node's own name when it is an identifier, or "" otherwise. */
 const identifierOf = (node: unknown): string =>
   isNode(node) && node.type === syntaxNodeTypes.Identifier ? nameOf(node) : ""
-
-/** A member's property name, when it is `object.property` written with a dot. */
-const propertyOf = (node: unknown): O.Option<string> =>
-  isNode(node) && node.type === "MemberExpression" && node["computed"] !== true
-    ? O.map(child(node, "property"), nameOf)
-    : O.none()
-
-/** A module specifier's text, or "" when the statement names none. */
-const sourceOf = (statement: Node): string =>
-  O.match(child(statement, "source"), {
-    onNone: () => "",
-    onSome: (source) => (P.isString(source["value"]) ? source["value"] : "")
-  })
-
-/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) =>
-      named.type === syntaxNodeTypes.Literal && P.isString(named["value"]) ? named["value"] : nameOf(named)
-  })
 
 /** The modules whose capitalised members make a schema, and the one maker of a literal list. */
 const schemaModule = "effect/Schema"
@@ -281,11 +335,14 @@ const importsOf = (statement: Node): ReadonlyArray<Imported> => {
 }
 
 /** Whether a member's name is a schema's: a capital (`Struct`, `String`, `Class`), or `suspend`. */
-const isSchemaWord = (word: string): boolean => S.is(CapitalName)(word) || word === "suspend"
+const isSchemaWord = (word: string): boolean => CapitalName.is(word) || word === "suspend"
 
 /** A hook's name: `use` and a capital letter. */
-const HookName = S.String.check(S.isPattern(/^use[A-Z]/))
-const isHookName = S.is(HookName)
+const HookName = S.String.check(S.isPattern(/^use[A-Z]/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The names a file reads schemas through: its namespaces of `effect/Schema`, and its named makers. */
 interface SchemaNames {
@@ -323,19 +380,25 @@ const isSchema: {
 } = dual(2, (node: unknown, names: SchemaNames): boolean => {
   const value = unwrapped(node)
   if (!isNode(value)) return false
-  const ofNamespace = (member: unknown): boolean =>
-    O.exists(propertyOf(member), isSchemaWord) &&
-    isNode(member) &&
-    A.contains(names.namespaces, identifierOf(unwrapped(member["object"])))
-  if (value.type === "MemberExpression") return ofNamespace(value)
+  if (value.type === "MemberExpression") return schemaMember({ member: value, names })
   if (value.type !== "CallExpression") return false
-  const callee = unwrapped(value["callee"])
+  return schemaCall({ callee: unwrapped(value["callee"]), names })
+})
+
+/** A schema word of a namespace the file imports a schema module under: `S.String`. */
+const schemaMember = ({ member, names }: { readonly member: unknown; readonly names: SchemaNames }): boolean =>
+  O.exists(dottedProperty(member), isSchemaWord) &&
+  isNode(member) &&
+  A.contains(names.namespaces, identifierOf(unwrapped(member["object"])))
+
+/** A call that makes a schema: a maker, a namespace's schema word, a method that keeps a schema, or a curried one. */
+const schemaCall = ({ callee, names }: { readonly callee: unknown; readonly names: SchemaNames }): boolean => {
   if (A.contains(names.makers, identifierOf(callee))) return true
-  if (ofNamespace(callee)) return true
-  if (isNode(callee) && O.exists(propertyOf(callee), (word) => A.contains(schemaKeeping, word)))
+  if (schemaMember({ member: callee, names })) return true
+  if (isNode(callee) && O.exists(dottedProperty(callee), (word) => A.contains(schemaKeeping, word)))
     return isSchema(callee["object"], names)
   return isNode(callee) && callee.type === "CallExpression" && isSchema(callee, names)
-})
+}
 
 /** Whether a class's superclass is made by a `TaggedError` (`S.TaggedError<X>()("X", {})`, `Data.TaggedError("X")`). */
 const isTaggedError = (superClass: unknown): boolean => {
@@ -343,7 +406,8 @@ const isTaggedError = (superClass: unknown): boolean => {
   if (!isNode(value)) return false
   if (value.type === "CallExpression") return isTaggedError(value["callee"])
   return (
-    identifierOf(value) === "TaggedError" || O.exists(propertyOf(value), (word) => Str.startsWith("TaggedError")(word))
+    identifierOf(value) === "TaggedError" ||
+    O.exists(dottedProperty(value), (word) => Str.startsWith("TaggedError")(word))
   )
 }
 
@@ -351,14 +415,14 @@ const isTaggedError = (superClass: unknown): boolean => {
 const makesFunction = (call: Node): boolean => {
   const callee = unwrapped(call["callee"])
   if (A.contains(["dual", "flow"], identifierOf(callee))) return true
-  if (O.exists(propertyOf(callee), (word) => word === "fn" || word === "fnUntraced")) return true
+  if (O.exists(dottedProperty(callee), (word) => word === "fn" || word === "fnUntraced")) return true
   return isNode(callee) && callee.type === "CallExpression" && makesFunction(callee)
 }
 
 /** Whether a call makes a React context: `createContext(…)`, or `React.createContext(…)`. */
 const makesContext = (call: Node): boolean => {
   const callee = unwrapped(call["callee"])
-  return identifierOf(callee) === "createContext" || O.contains(propertyOf(callee), "createContext")
+  return identifierOf(callee) === "createContext" || O.contains(dottedProperty(callee), "createContext")
 }
 
 /** Whether a node draws JSX anywhere in it. */
@@ -398,6 +462,33 @@ const isConstant = (node: unknown): boolean => {
 const isFunctionNode = (node: Node): boolean =>
   node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression" || node.type === "FunctionDeclaration"
 
+/** A value as the rules of its form read it, with the names the file gives schema modules. */
+interface FormRead {
+  readonly value: Node
+  readonly names: SchemaNames
+}
+
+/** The form a rule finds, when it finds one. */
+const formWhen = ({ found, form }: { readonly found: boolean; readonly form: OwnForm }): O.Option<OwnForm> =>
+  found ? O.some(form) : O.none()
+
+/** A class is an error, a schema or a value by what it extends. */
+const classForm = ({ value, names }: FormRead): OwnForm =>
+  isTaggedError(value["superClass"]) ? "Error" : isSchema(value["superClass"], names) ? "Schema" : "Value"
+
+/** The forms a value is read as, in the order they are tried. */
+const formRules: ReadonlyArray<(read: FormRead) => O.Option<OwnForm>> = [
+  ({ value }) => (isFunctionNode(value) ? O.some<OwnForm>(drawsJsx(value) ? "Jsx" : "Function") : O.none()),
+  (read) =>
+    read.value.type === "ClassDeclaration" || read.value.type === "ClassExpression"
+      ? O.some(classForm(read))
+      : O.none(),
+  ({ value }) => formWhen({ found: value.type === "CallExpression" && makesFunction(value), form: "Function" }),
+  ({ value }) => formWhen({ found: value.type === "CallExpression" && makesContext(value), form: "Context" }),
+  ({ value, names }) => formWhen({ found: isSchema(value, names), form: "Schema" }),
+  ({ value }) => formWhen({ found: drawsJsx(value), form: "Jsx" })
+]
+
 /** What a value is, as its syntax tells it, when it is no component, hook, error or hand-on. */
 const formOfValue: {
   (names: SchemaNames): (node: unknown) => OwnForm
@@ -405,13 +496,10 @@ const formOfValue: {
 } = dual(2, (node: unknown, names: SchemaNames): OwnForm => {
   const value = unwrapped(node)
   if (!isNode(value)) return "Value"
-  if (isFunctionNode(value)) return drawsJsx(value) ? "Jsx" : "Function"
-  if (value.type === "ClassDeclaration" || value.type === "ClassExpression")
-    return isTaggedError(value["superClass"]) ? "Error" : isSchema(value["superClass"], names) ? "Schema" : "Value"
-  if (value.type === "CallExpression" && makesFunction(value)) return "Function"
-  if (value.type === "CallExpression" && makesContext(value)) return "Context"
-  if (isSchema(value, names)) return "Schema"
-  if (drawsJsx(value)) return "Jsx"
+  for (const rule of formRules) {
+    const form = rule({ value, names })
+    if (O.isSome(form)) return form.value
+  }
   return isConstant(value) ? "Constant" : "Value"
 })
 
@@ -449,7 +537,7 @@ const localsOf: {
             id.type !== syntaxNodeTypes.Identifier &&
             isNode(init) &&
             init.type === "CallExpression" &&
-            A.some(bound, (one) => isHookName(nameOf(one)))
+            A.some(bound, (one) => HookName.is(nameOf(one)))
           return A.map(bound, (one) => ({
             name: nameOf(one),
             start: one.start,
@@ -470,12 +558,6 @@ const localsOf: {
   })
 })
 
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const declarationOf = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
-
 const unknownValue: OwnForm = "Value"
 
 const byLine: Order.Order<UiExport> = Order.mapInput(Order.Number, (found: UiExport) => found.line)
@@ -484,8 +566,22 @@ const byLine: Order.Order<UiExport> = Order.mapInput(Order.Number, (found: UiExp
  * Every value a UI file's tree exports, in the order of their lines, each with what its syntax tells it is. `file`
  * says whether components are read: only a `.tsx` declares one.
  *
- * @example uiExportsOf({ file: "a.rules.ts", program, source: "export const limit = 3" }) // [limit, line 1, constant]
- * @category rules
+ * **Example** (Locating an exported constant in a rules module)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { uiExportsOf } from "./uiHoldsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "export const limit = 3"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * A.map(uiExportsOf({ file, program, source }), (item) => [item.name, item.line]) // => [["limit", 1]]
+ * ```
+ *
+ * @category getters
  */
 export const uiExportsOf = ({
   file,
@@ -522,7 +618,7 @@ export const uiExportsOf = ({
     (form: OwnForm): (local: string) => OwnForm
     (local: string, form: OwnForm): OwnForm
   } = dual(2, (local: string, form: OwnForm): OwnForm =>
-    S.is(SettledForm)(form) ? form : A.contains(componentNames, local) ? "Component" : isHookName(local) ? "Hook" : form
+    SettledForm.is(form) ? form : A.contains(componentNames, local) ? "Component" : HookName.is(local) ? "Hook" : form
   )
 
   /** A value this module declares, exported under `name` at `start`, as `form` says. */
@@ -581,9 +677,9 @@ export const uiExportsOf = ({
             own({
               name: "default",
               start: value.start,
-              form: ownForm(
-                O.match(child(value, "id"), { onNone: () => "", onSome: nameOf }),
-                formOfValue(value, names)
+              form: child(value, "id").pipe(
+                O.match({ onNone: () => "", onSome: nameOf }),
+                ownForm(formOfValue(value, names))
               )
             })
           ]
@@ -611,10 +707,9 @@ export const uiExportsOf = ({
         A.flatMap(nodes(statement["specifiers"]), (specifier) =>
           specifier["exportKind"] === "type"
             ? []
-            : resolved(
-                specifierName(child(specifier, "local")),
-                specifier.start,
-                specifierName(child(specifier, "exported"))
+            : child(specifier, "local").pipe(
+                specifierName,
+                resolved(specifier.start, specifierName(child(specifier, "exported")))
               )
         )
     })
@@ -638,10 +733,10 @@ export const uiExportsOf = ({
 }
 
 /**
- * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
- * `.js` a compiled path takes (`./Draft.atoms.js`).
+ * The kind a specifier names by its ending, written with its extension, without one (`Draft.atoms`) or with the
+ * `.js` a compiled path takes (`Draft.atoms.js`).
  */
-const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(S.decodeOption(SpecifierKind)(written))
+const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(SpecifierKind.decodeOption(written))
 
 /** What each row refuses by form, beside a hand-on from another kind, which every row refuses. */
 const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.match({
@@ -658,38 +753,86 @@ const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.matc
   Entry: (): ReadonlyArray<ExportForm> => []
 })
 
-/**
- * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
- *
- * @example refusedIn({ holds: "Functions", ending: "rules" })(UiExport limit, constant) // true
- * @category rules
- */
-export const refusedIn: {
-  (row: { readonly holds: UiHolds; readonly ending: string }): (exported: UiExport) => boolean
-  (exported: UiExport, row: { readonly holds: UiHolds; readonly ending: string }): boolean
-} = dual(2, (exported: UiExport, { holds, ending }: { readonly holds: UiHolds; readonly ending: string }): boolean => {
-  if (UiHolds.is.Machine(holds) || (!isHandedOn(exported) && OwnForm.is.Error(exported.form))) return false
+/** What no row of the holds table refuses: anything a machine holds, an error of its own, and the words law's names. */
+const exempt = ({ exported, holds }: { readonly exported: UiExport; readonly holds: UiHolds }): boolean =>
+  UiHolds.is.Machine(holds) ||
+  (!isHandedOn(exported) && OwnForm.is.Error(exported.form)) ||
   // A name ending Words or Sentence is the words law's: where it sits and what it is.
-  if (Str.endsWith("Words")(exported.name) || Str.endsWith("Sentence")(exported.name)) return false
-  if (UiHolds.is.Entry(holds)) return true
-  if (isHandedOn(exported))
-    return O.exists(kindOfSpecifier(exported.from), (kind) => kind !== ending && kind !== "state")
-  if (UiHolds.is.Hooks(holds)) return !S.is(HookForm)(exported.form)
+  Str.endsWith("Words")(exported.name) ||
+  Str.endsWith("Sentence")(exported.name)
+
+/** Whether a row refuses a value of the file's own, by its form. */
+const ownRefused = ({ exported, holds }: { readonly exported: UiExport.Own; readonly holds: UiHolds }): boolean => {
+  if (UiHolds.is.Hooks(holds)) return !HookForm.is(exported.form)
   // Outside a hook file a context is the value the syntax cannot tell.
   const form = OwnForm.is.Context(exported.form) ? unknownValue : exported.form
   // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
   // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
-  if (UiHolds.is.Components(holds) && S.is(UnseenComponentForm)(form))
-    return !S.is(CapitalName)(exported.name) && exported.name !== "default"
+  if (UiHolds.is.Components(holds) && UnseenComponentForm.is(form))
+    return !CapitalName.is(exported.name) && exported.name !== "default"
   return A.contains(refusedForms(holds), form)
+}
+
+/**
+ * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
+ *
+ * @category predicates
+ */
+export const refusedIn: {
+  /**
+   * Data-last. Refusing a constant in a module reserved for functions.
+   *
+   * **Example** (Refusing a constant in a module reserved for functions)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Result from "effect/Result"
+   * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
+   *
+   * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+   * A.map(items, refusedIn({ holds: "Functions", ending: "rules" })) // => [true]
+   * ```
+   */
+  (row: { readonly holds: UiHolds; readonly ending: string }): (exported: UiExport) => boolean
+  /**
+   * Data-first. Refusing a constant in a module reserved for functions.
+   *
+   * **Example** (Refusing a constant in a module reserved for functions)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Result from "effect/Result"
+   * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
+   *
+   * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+   * A.map(items, (item) => refusedIn(item, { holds: "Functions", ending: "rules" })) // => [true]
+   * ```
+   */
+  (exported: UiExport, row: { readonly holds: UiHolds; readonly ending: string }): boolean
+} = dual(2, (exported: UiExport, { holds, ending }: { readonly holds: UiHolds; readonly ending: string }): boolean => {
+  if (exempt({ exported, holds })) return false
+  if (UiHolds.is.Entry(holds)) return true
+  if (isHandedOn(exported))
+    return O.exists(kindOfSpecifier(exported.from), (kind) => kind !== ending && kind !== "state")
+  return ownRefused({ exported, holds })
 })
 
 /**
  * Every value a UI file exports, or where and why it was not read: one the scan before parsing refuses or the parser
  * cannot read is never passed as a file that exports nothing.
  *
- * @example uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }) // Result.succeed([limit])
- * @category rules
+ * **Example** (Reading an exported constant from source text)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as A from "effect/Array"
+ * import { uiExportsIn } from "./uiHoldsCode.ts"
+ *
+ * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+ * A.map(items, (item) => item.name) // => ["limit"]
+ * ```
+ *
+ * @category getters
  */
 export const uiExportsIn = ({
   file,
@@ -697,13 +840,10 @@ export const uiExportsIn = ({
 }: {
   readonly file: string
   readonly source: string
-}): Result.Result<ReadonlyArray<UiExport>, Stopped> => {
-  const deep = unreadable(source)
-  if (P.isNotUndefined(deep)) return Result.fail(deep)
-  const parsed = parsedAs({ file, source })
-  if (O.isSome(parsed.failed)) return Result.fail(parsed.failed.value)
-  return O.match(parsed.program, {
-    onNone: () => Result.succeed(A.empty<UiExport>()),
-    onSome: (program) => Result.succeed(uiExportsOf({ file, program, source }))
-  })
-}
+}): Result.Result<ReadonlyArray<UiExport>, Stopped> =>
+  Result.map(readParsed({ file, source }), (parsed) =>
+    O.match(parsed.program, {
+      onNone: () => A.empty<UiExport>(),
+      onSome: (program) => uiExportsOf({ file, program, source })
+    })
+  )

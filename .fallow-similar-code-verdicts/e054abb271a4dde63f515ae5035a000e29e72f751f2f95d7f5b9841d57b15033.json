@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e054abb271a4dde63f515ae5035a000e29e72f751f2f95d7f5b9841d57b15033",
+  "review_key": "similar-code:review:v1:2eabb0c87af5d31792221efa9013b4036de6c6a1c26bf9ff9745f48aa5e686d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseCodex reads Codex page files and checks rollout files' JSON lines, keyed by thread id/parent_thread_id; parseT3 reads T3 Code event pages keyed by thread_id/stream_id. Different harness formats feeding the shared rebuildSessionPages."
+}

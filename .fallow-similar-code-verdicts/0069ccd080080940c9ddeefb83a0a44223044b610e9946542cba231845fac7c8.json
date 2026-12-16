@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0069ccd080080940c9ddeefb83a0a44223044b610e9946542cba231845fac7c8",
+  "review_key": "similar-code:review:v1:cea77492f2fe2d364b19b02e89698c77bd2f8cc73f3a4f01755683b69dc898af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode specifierName returns an Option of a literal or identifier name from an unknown value; tryCode specifierName takes an Option<Node>, returns a plain string with an empty fallback and reads literals through stringValueOf."
+}

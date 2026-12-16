@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4df780a16a65bd7b0c7566b2ac5cac6d42f3327490411a212572d81cbc16a48",
+  "review_key": "similar-code:review:v1:7df904ec98b491ba1c9ff15582e9e7cffcf1826a56ca4f59c303951dfe0277ae",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "idiomsCode readsLength asks whether an expression reads .length or calls a length function. collectionsCode isGlobalRead asks whether a member reads one of the listed values off a global object. Only the member-test shape is shared."
+}

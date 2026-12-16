@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
@@ -33,7 +33,6 @@ import {
   dateReadings,
   decimalComma,
   isCategory,
-  readDate,
   readDecimal,
   readVendors,
   thousandsComma,
@@ -41,15 +40,7 @@ import {
   wasRead,
   withPreferred
 } from "../CellReading.rules.ts"
-import {
-  cellValue,
-  discontinuedYetActive,
-  inCapitals,
-  isBooleanField,
-  isDateField,
-  isSku,
-  ruleFor
-} from "../CellRules.rules.ts"
+import { cellValue, discontinuedYetActive, inCapitals, isDateField, isSku, ruleFor } from "../CellRules.rules.ts"
 import { keepSome } from "../Mapping.rules.ts"
 import type { DateField } from "../values/DateField.value.ts"
 import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
@@ -72,21 +63,30 @@ const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by">): Propos
  * The picks of a proposal with one value to take: no other value to pick, no words for it (it speaks for itself),
  * and it writes its own field. A proposal that asks spreads it first and gives what it has.
  */
+/**
+ * The kind a form-only fix is filed under, by its field. Only the fields a form-only fix is made on are read; the
+ * rest are filed as a date, as every field the others do not name.
+ */
+const ruleKinds: R.ReadonlyRecord<Field, ProblemKindId> = {
+  sku: "Spaces",
+  name: "Spaces",
+  description: "Date",
+  category: "Category",
+  uom: "Uom",
+  unitCost: "Cost",
+  quantityOnHand: "Date",
+  reorderPoint: "Date",
+  isActive: "Boolean",
+  lotTracked: "Boolean",
+  tags: "Tags",
+  firstReceivedOn: "Date",
+  discontinuedOn: "Date",
+  dimensions: "Date",
+  vendors: "Date"
+}
+
 /** The kind a form-only fix is filed under, by its field. */
-const ruleKind = (field: Field): ProblemKindId =>
-  field === "sku" || field === "name"
-    ? "Spaces"
-    : field === "uom"
-      ? "Uom"
-      : field === "category"
-        ? "Category"
-        : field === "unitCost"
-          ? "Cost"
-          : field === "tags"
-            ? "Tags"
-            : isBooleanField(field)
-              ? "Boolean"
-              : "Date"
+const ruleKind = (field: Field): ProblemKindId => ruleKinds[field]
 
 /**
  * The one proposal for a field of a row, or none, read from the file's own values. Every `basis` is counted from the
@@ -214,7 +214,7 @@ const proposeStored: {
       Proposal.make({
         field,
         kind: Suggestion.guards.Name(s) ? "Missing" : "Category",
-        to: Suggestion.guards.Category(s) && S.is(Category)(s.to) ? categoryWords[s.to] : s.to,
+        to: Suggestion.guards.Category(s) && Category.is(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
         reading: proposalReadings.Suggested.make({ suggestionId: s.id, confidence: s.confidence }),
         basis: s.basis,
@@ -313,60 +313,69 @@ const proposeByRule: {
     }
     return O.none()
   }
+  // A cost with thousands commas: a question when its one comma may be a decimal comma, else its digits, when they read.
+  const commaCost = (bare: string): O.Option<Proposal> => {
+    const digits = Str.replaceAll(",", "")(bare)
+    const asDecimal = Str.replace(",", ".")(bare)
+    const once = Str.split(",")(bare).length === 2 && !Str.includes(".")(bare)
+    if (once && O.isSome(readDecimal(asDecimal))) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Cost",
+          to: digits,
+          basis: evidence.PossibleCommaReadings.make({ cell: trimmed, digits, decimal: asDecimal }),
+          reading: proposalReadings.Question.make({
+            alternatives: [asDecimal]
+          }),
+          group: groups.Ask.make({ field: "unitCost", text: trimmed })
+        })
+      )
+    }
+    if (O.isSome(readDecimal(digits))) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Cost",
+          to: digits,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.ThousandsCost.make({ cell: trimmed, clippedDigits: digits }),
+          group: groups.Thousands.make({ field: "unitCost" })
+        })
+      )
+    }
+    return O.none()
+  }
+  // A cost written with a decimal comma, read as a decimal point, when it reads.
+  const decimalCommaCost = (bare: string): O.Option<Proposal> => {
+    const asDecimal = Str.replace(",", ".")(bare)
+    if (O.isSome(readDecimal(asDecimal))) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Cost",
+          to: asDecimal,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.DecimalCommaCost.make({
+            cell: trimmed,
+            decimal: asDecimal,
+            costs: ctx.pointCosts,
+            filled: ctx.filledOf(field)
+          }),
+          group: groups.DecimalComma.make({})
+        })
+      )
+    }
+    return O.none()
+  }
   const costProposal = (): O.Option<Proposal> => {
     if (O.isSome(readDecimal(text))) return O.none()
     const bare = cellValue(Str.replace(/^\$/, "")(trimmed))
     if (thousandsComma.test(bare)) {
-      const digits = Str.replaceAll(",", "")(bare)
-      const asDecimal = Str.replace(",", ".")(bare)
-      const once = Str.split(",")(bare).length === 2 && !Str.includes(".")(bare)
-      if (once && O.isSome(readDecimal(asDecimal))) {
-        return O.some(
-          proposal({
-            field,
-            kind: "Cost",
-            to: digits,
-            basis: evidence.PossibleCommaReadings.make({ cell: trimmed, digits, decimal: asDecimal }),
-            reading: proposalReadings.Question.make({
-              alternatives: [asDecimal]
-            }),
-            group: groups.Ask.make({ field: "unitCost", text: trimmed })
-          })
-        )
-      }
-      if (O.isSome(readDecimal(digits))) {
-        return O.some(
-          proposal({
-            field,
-            kind: "Cost",
-            to: digits,
-            reading: proposalReadings.Likely.make({}),
-            basis: evidence.ThousandsCost.make({ cell: trimmed, clippedDigits: digits }),
-            group: groups.Thousands.make({ field: "unitCost" })
-          })
-        )
-      }
+      const thousands = commaCost(bare)
+      if (O.isSome(thousands)) return thousands
     }
-    if (decimalComma.test(bare)) {
-      const asDecimal = Str.replace(",", ".")(bare)
-      if (O.isSome(readDecimal(asDecimal))) {
-        return O.some(
-          proposal({
-            field,
-            kind: "Cost",
-            to: asDecimal,
-            reading: proposalReadings.Likely.make({}),
-            basis: evidence.DecimalCommaCost.make({
-              cell: trimmed,
-              decimal: asDecimal,
-              costs: ctx.pointCosts,
-              filled: ctx.filledOf(field)
-            }),
-            group: groups.DecimalComma.make({})
-          })
-        )
-      }
-    }
+    if (decimalComma.test(bare)) return decimalCommaCost(bare)
     return O.none()
   }
   const countProposal = (field: "quantityOnHand" | "reorderPoint"): O.Option<Proposal> => {
@@ -404,57 +413,51 @@ const proposeByRule: {
     )
   }
   const dateProposal = (dateField: DateField): O.Option<Proposal> => {
-    if (Str.isEmpty(trimmed) || O.isSome(readDate(text))) return O.none()
-    const readings = dateReadings(text)
-    // A year written with two digits is never proposed: which century it means is the person's to say.
+    // Even with a consistent column order, a two-digit year leaves its century undecided.
     if (twoDigitYear(text)) return O.none()
-    if (DateReadings.$is("Both")(readings)) {
-      const dayFirst = DateTime.formatIsoDateUtc(readings.dayFirst)
-      const monthFirst = DateTime.formatIsoDateUtc(readings.monthFirst)
-      const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
-      // The column's own rows settle the order only when they all point one way.
-      if (byDay > 0 && byMonth === 0) {
-        return O.some(
-          proposal({
-            field,
-            kind: "Date",
-            to: dayFirst,
-            reading: proposalReadings.Likely.make({}),
-            basis: evidence.DayFirst.make({ dates: byDay }),
-            group: groups.DayFirst.make({ field })
-          })
-        )
-      }
-      if (byMonth > 0 && byDay === 0) {
-        return O.some(
-          proposal({
-            field,
-            kind: "Date",
-            to: monthFirst,
-            reading: proposalReadings.Likely.make({}),
-            basis: evidence.MonthFirst.make({ dates: byMonth }),
-            group: groups.MonthFirst.make({ field })
-          })
-        )
-      }
+    const readings = dateReadings(text)
+    if (!DateReadings.$is("Both")(readings)) return O.none()
+    const dayFirst = DateTime.formatIsoDateUtc(readings.dayFirst)
+    const monthFirst = DateTime.formatIsoDateUtc(readings.monthFirst)
+    const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
+    // The column's own rows settle the order only when they all point one way.
+    if (byDay > 0 && byMonth === 0) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Date",
+          to: dayFirst,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.DayFirst.make({ dates: byDay }),
+          group: groups.DayFirst.make({ field })
+        })
+      )
+    }
+    if (byMonth > 0 && byDay === 0) {
       return O.some(
         proposal({
           field,
           kind: "Date",
           to: monthFirst,
-          basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
-          reading: proposalReadings.Question.make({
-            alternatives: [dayFirst],
-            labels: [
-              evidence.MonthFirstLabel.make({ date: monthFirst }),
-              evidence.DayFirstLabel.make({ date: dayFirst })
-            ]
-          }),
-          group: groups.Ask.make({ field, text: trimmed })
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.MonthFirst.make({ dates: byMonth }),
+          group: groups.MonthFirst.make({ field })
         })
       )
     }
-    return O.none()
+    return O.some(
+      proposal({
+        field,
+        kind: "Date",
+        to: monthFirst,
+        basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
+        reading: proposalReadings.Question.make({
+          alternatives: [dayFirst],
+          labels: [evidence.MonthFirstLabel.make({ date: monthFirst }), evidence.DayFirstLabel.make({ date: dayFirst })]
+        }),
+        group: groups.Ask.make({ field, text: trimmed })
+      })
+    )
   }
   // Discontinued and active at once: one question on the row, asked on Active, with two ways out and neither taken
   // for the person. The second reading is a value of another cell (an empty Discontinued on), so `targets` names it.

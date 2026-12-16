@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Activity } from "@inventory/kernel/Activity"
 import type { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import type { DisplayName } from "@inventory/kernel/Text"
@@ -13,22 +15,30 @@ import type { DisplayName } from "@inventory/kernel/Text"
 import { $I } from "../internal/identity.ts"
 
 /**
- * The organization's audit trail: at most its newest 500 lines, newest first.
+ * The organization's audit trail, newest first
  *
- * @category schemas
- */
-export const AuditTrail = S.Array(Activity.json)
-  .check(S.isMaxLength(500))
-  .pipe($I.annotate("AuditTrail", { description: "The organization's audit trail, newest first" }))
-
-/**
- * The decoded value of `AuditTrail`.
+ * **Details**
+ *
+ * The organization's audit trail: at most its newest 500 lines, newest first.
  *
  * @category models
  */
+export const AuditTrail = S.Array(Activity.json)
+  .check(S.isMaxLength(500))
+  .pipe(
+    $I.annotate("AuditTrail", { description: "The organization's audit trail, newest first" }),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema)
+    }))
+  )
+
 export type AuditTrail = typeof AuditTrail.Type
-/** The encoded value of `AuditTrail`, written out: each line as the kernel's `Activity.json` writes it. */
 export declare namespace AuditTrail {
+  /**
+   * The organization audit entries in newest-first order, each encoded by the kernel's activity schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<{
     readonly id: ActivityId.Encoded
     readonly organizationId: OrganizationId.Encoded
@@ -38,6 +48,7 @@ export declare namespace AuditTrail {
     readonly actionLabel?: string
     readonly detail: string
     readonly agent?: DisplayName.Encoded | null
+    readonly operator?: DisplayName.Encoded | null
     readonly reference?: TraceId.Encoded | null
     readonly createdAt: string
   }>

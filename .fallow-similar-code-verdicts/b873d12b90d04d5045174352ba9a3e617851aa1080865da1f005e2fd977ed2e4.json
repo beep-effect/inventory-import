@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b873d12b90d04d5045174352ba9a3e617851aa1080865da1f005e2fd977ed2e4",
+  "review_key": "similar-code:review:v1:0fb00b6f5e0a81ec816972b6216ebf1ad5a5dcec54aefa93ea21cb34aa9a3604",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's SelectFilterValue lists a TanStack column's options and writes a ColumnFilterItem; the package's lists a FilterMenuColumn's options with their counts and writes a row draft. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

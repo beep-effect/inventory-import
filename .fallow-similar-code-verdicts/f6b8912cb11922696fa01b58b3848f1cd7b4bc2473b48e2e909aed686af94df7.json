@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6b8912cb11922696fa01b58b3848f1cd7b4bc2473b48e2e909aed686af94df7",
+  "review_key": "similar-code:review:v1:a1deb831e5ab82c0f87f643e9b3ec250320885a72c338ba71b73dddd49658050",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "taxClassificationLevelOp queries classifications at one level, the level in the query string. taxClassificationChildrenOp queries the children of one classification, its id in the path. Two lookups of the same list."
+}

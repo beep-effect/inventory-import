@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a4f1cf02211c015ef3a190d2917448084a1b2b119f2bbbc41557bf3e7e53d943",
+  "review_key": "similar-code:review:v1:3c5058ce012590456d3d0340ff5792202d725c64913df5133f1d2c7197114043",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectGroup (select.tsx) renders <SelectGroupPart>; MenuGroup (menu.tsx) renders <MenuGroupPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

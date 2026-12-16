@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4deed4ddc59cbdbb9bd2e8555c2ff9c19ea8e41716230da29fcf2610436cd36",
+  "review_key": "similar-code:review:v1:ca5705ceb1bc868c0dd90c01e5b02c880e9fdb1a781a849110ad99a7ebd84846",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "taxClassificationLevelOp queries tax classifications at one level, the level in the query string. genericQueryGetOp sends an arbitrary query string. Both return one page from invokeQuery."
+}

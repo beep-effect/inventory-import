@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9cb03a2334afbe43c1db71bd153494e5ca3100e2323f45867eb2000bdce537bc",
+  "review_key": "similar-code:review:v1:98017308a90bb7ce1f2b13e6baf88744f080862b34bd54535d3feba947d6f8cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FieldGroup (field.tsx) renders `field-group` as <div> with \"group/field-group @container/field-group flex w-full\"; ItemGroup (item.tsx) renders `item-group` as <div> with \"group/item-group flex flex-col\". The same Group part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:466738114fce534e9408aaa48901ff7651228689d0edd7eba7daffa6ca8f3a04",
+  "review_key": "similar-code:review:v1:cb4edad2b54a479d1dab568e90e755b37c4fa7285c85ee00bd00a3fa9c8a9508",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdsTables decides whether a file's package layer may hold data tables, while componentNamesRead selects named component files of UI packages for the component-names law."
+}

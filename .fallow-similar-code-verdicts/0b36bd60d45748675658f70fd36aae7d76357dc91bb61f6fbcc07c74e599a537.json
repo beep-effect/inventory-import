@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b36bd60d45748675658f70fd36aae7d76357dc91bb61f6fbcc07c74e599a537",
+  "review_key": "similar-code:review:v1:556607a65edfc00ee0bde9b130c383d3edcfc3826e93dc79343725e0eb87c019",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test decided makes a RowDecided event; act makes a DecideRow command. Event vs command."
+}

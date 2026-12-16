@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f4c12ac84efe3140b7e4afa029f3854380212e4c9339637493bab23ce0c6f49",
+  "review_key": "similar-code:review:v1:dcfcabff92fd574e385995c952c6fd4147cee2ece539b52b0002688d13755feb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "InputGroup draws the group's div with its alignment and focus classes; InputGroupInput draws the Input inside it with the control's classes. Two parts of one vendored shadcn component, alike only in the variant shape every part has."
+}

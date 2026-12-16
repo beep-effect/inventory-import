@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e88abc5e430aa25228a76cc1f024029b9a56555c6d6df7c67f989cb519734628",
+  "review_key": "similar-code:review:v1:cc7fff9bdf4d357f826f64ced670830a208c2f9f89bf62caecb4e65edbd099c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderEntries renders the content of a heading's menu, the entries the rule lists. DataTableColumnHeader chooses between the plain label and the whole menu (its trigger and these entries). One renders the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b5843e6471a1d1cfba6c3a3b911e620b5d50c7f3a635f7f4f86d997625eba33",
+  "review_key": "similar-code:review:v1:dbb02f71db585a8bf8ff24ea029a2ee100ee19d4270f346257e5a9f5acf40ebe",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "atomNamesCode atomNamesOf is the whole atom-names law over a program, and importedBy is its helper that reads one import statement's makers; they are caller and callee, alike only in reading specifiers."
+}

@@ -1,5 +1,5 @@
 /**
- * The app as its commands see it: its folder (`apps/inventory`), a file of an installed package, and the tools a
+ * The app as its commands see it: its root folder, a file of an installed package, and the tools a
  * command runs, either read to the end or attached to the terminal. Every command reaches the tree and its tools
  * through this one service, so a test can point it at a folder it wrote.
  *
@@ -29,7 +29,7 @@ import { CommandFailed, ToolUnstarted } from "./Cli.errors.ts"
 export interface ToolRun {
   readonly command: string
   readonly args: ReadonlyArray<string>
-  readonly env: Readonly<Record<string, string | Redacted.Redacted<string>>>
+  readonly env: R.ReadonlyRecord<string, string | Redacted.Redacted<string>>
 }
 
 /** A tool left running: what it says on both of its streams, as text in the order it said it, and how it ends. */
@@ -53,7 +53,7 @@ export interface ToolAnswer {
  * @category services
  */
 export interface AppShape {
-  /** The app's folder, absolute: `apps/inventory`. */
+  /** Absolute path to the inventory app's root folder. */
   readonly dir: string
   /** A path inside the app's folder. */
   readonly file: (...segments: ReadonlyArray<string>) => string
@@ -82,7 +82,7 @@ export interface AppShape {
   readonly writeErr: (text: string) => Effect.Effect<void, CommandFailed>
 }
 
-/** The app's folder, from this file's address: two folders up from `cli/src`. */
+/** Resolves the app root relative to this module, independently of the working directory. */
 const here = Effect.gen(function* () {
   const path = yield* Path.Path
   // This module's own address is a file's: it cannot fail.
@@ -95,10 +95,6 @@ const here = Effect.gen(function* () {
     )
   return path.resolve(dir)
 })
-
-/** Why a tool could not be started, from the platform's error. */
-const unstarted = (tool: ToolRun) => (cause: { readonly message: string }) =>
-  ToolUnstarted.make({ tool: tool.command, reason: cause.message })
 
 const make = Effect.fnUntraced(function* (
   root: string
@@ -147,7 +143,7 @@ const make = Effect.fnUntraced(function* (
   }) =>
     spawner
       .spawn(ChildProcess.make(input.tool.command, input.tool.args, { ...options(input.tool), ...input.streams }))
-      .pipe(Effect.mapError(unstarted(input.tool)))
+      .pipe(ToolUnstarted.mapError(input.tool.command))
 
   const capture: AppShape["capture"] = Effect.fn("App.capture")(function* (
     tool: ToolRun
@@ -162,16 +158,15 @@ const make = Effect.fnUntraced(function* (
           { concurrency: "unbounded" }
         )
       })
-    ).pipe(Effect.mapError(unstarted(tool)))
+    ).pipe(ToolUnstarted.mapError(tool.command))
   })
 
   const attach: AppShape["attach"] = Effect.fn("App.attach")(function* (
     tool: ToolRun
   ): Effect.fn.Return<number, ToolUnstarted> {
-    return yield* Effect.scoped(
-      Effect.flatMap(spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }), (handle) =>
-        handle.exitCode.pipe(Effect.mapError(unstarted(tool)))
-      )
+    return yield* spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }).pipe(
+      Effect.flatMap((handle) => handle.exitCode.pipe(ToolUnstarted.mapError(tool.command))),
+      Effect.scoped
     )
   })
 
@@ -217,8 +212,8 @@ const make = Effect.fnUntraced(function* (
  * @category services
  */
 export class App extends Context.Service<App, AppShape>()($I.id("App")) {
-  /** The app around this file: two folders up from `cli/src`. */
-  static readonly layer = Layer.effect(App, Effect.flatMap(here, make))
+  /** Uses this module's location to select the inventory app. */
+  static readonly layer = here.pipe(Effect.flatMap(make), Layer.effect(App))
 
   /** The app as if it were the folder `dir`: a test's planted tree. */
   static readonly inFolder = (dir: string) => Layer.effect(App, make(dir))

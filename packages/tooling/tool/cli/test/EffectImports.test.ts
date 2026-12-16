@@ -2,9 +2,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 
-import { faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
-import { judgeCode, repairCode } from "../src/commands/Laws/internal/effectImportsCode.ts"
+import { ImportFault, RepairLeft } from "../src/commands/Laws/EffectImports.schema.ts"
+import { judgeCode, repairCode, walkTree } from "../src/commands/Laws/internal/effectImportsCode.ts"
 import type { Hit, Installed } from "../src/commands/Laws/internal/effectImportsJudge.ts"
 import { judgeText } from "../src/commands/Laws/internal/effectImportsJudge.ts"
 
@@ -32,10 +33,22 @@ const from: {
   (clause: string, source: string): string
 } = dual(2, (clause: string, source: string): string => `import ${clause} from "${source}"`)
 const lines = (all: ReadonlyArray<string>) => A.join(all, "\n")
-const said = (hit: Hit) => `${hit.inComment ? "in a comment, " : ""}${faultSentence(hit.fault)}`
+const said = (hit: Hit) => `${hit.inComment ? "in a comment, " : ""}${ImportFault.faultSentence(hit.fault)}`
 const sentences = (source: string) => A.map(judgeCode(installed)("a.ts", source), said)
 
 describe("laws effect-imports", () => {
+  it("visits the root with the supplied parent and each child with its actual parent", () => {
+    const child = { type: "Identifier", start: 0, end: 1 }
+    const root = { type: "Program", start: 0, end: 1, body: [child] }
+    const outer = { type: "Outer", start: 0, end: 1 }
+    const expected = [
+      [root, O.some(outer)],
+      [child, O.some(root)]
+    ][Symbol.iterator]()
+    walkTree(root, O.some(outer), (node, parent) => expect([node, parent]).toEqual(expected.next().value))
+    expect(expected.next().done).toBe(true)
+  })
+
   it("passes the house form, the functions by name and the test runner's root", () => {
     expect(
       sentences(
@@ -123,7 +136,7 @@ describe("laws effect-imports", () => {
 
   it("leaves a renamed name used as a shorthand property for a person, as the script did", () => {
     const repaired = repairCode(installed)("a.ts", `${from("{ Option }", "effect")}\nexport const keep = { Option }\n`)
-    expect(A.map(repaired.left, leftSentence)).toEqual(["overlapping edits: repair this file by hand"])
+    expect(A.map(repaired.left, RepairLeft.leftSentence)).toEqual(["overlapping edits: repair this file by hand"])
   })
 
   it("leaves a name that is declared again inside the file, and says so", () => {
@@ -131,7 +144,7 @@ describe("laws effect-imports", () => {
       "a.ts",
       `${from("{ Option }", "effect")}\nexport const f = (Option: number) => Option + 1\n`
     )
-    expect(A.map(repaired.left, leftSentence)).toEqual([
+    expect(A.map(repaired.left, RepairLeft.leftSentence)).toEqual([
       "Option is declared again inside the file: rename its uses to O by hand"
     ])
   })

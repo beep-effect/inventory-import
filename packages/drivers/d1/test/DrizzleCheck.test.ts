@@ -112,7 +112,7 @@ describe("checkName", () => {
     "writes each name as CheckName encodes its parts, so the driver reads back what the helper wrote",
     [Arbitrary.schema(CheckParts)],
     Effect.fnUntraced(function* ([parts]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(CheckName)(parts)
+      const encoded = yield* CheckName.encodeEffect(parts)
       expect(encoded).toBe(`${parts.table}_${parts.column}_${parts.rule}`)
       expect(refusedCheck({ message: `D1_ERROR: CHECK constraint failed: ${encoded}: SQLITE_CONSTRAINT` })).toEqual(
         O.some(parts)

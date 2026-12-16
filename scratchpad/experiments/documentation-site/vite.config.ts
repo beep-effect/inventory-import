@@ -2,15 +2,20 @@
  * The trial site's build: Tailwind over the repository's theme, effect/ui's server plugin (dev rendering and the
  * prerender), and a plugin of ours that writes each page's Markdown twin and `llms.txt`, which the prerender cannot:
  * it writes every route to `<path>.html`.
+ *
+ * @packageDocumentation
  */
-import tailwindcss from "@tailwindcss/vite"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HtmlServerVite from "effect/ui/html/HtmlServerVite"
-import { defineConfig, type Plugin } from "vite"
 
-import model from "./Reference.model.json"
+import tailwindcss from "@tailwindcss/vite"
+import type { Plugin } from "vite"
+import { defineConfig } from "vite"
+
+import model from "./Reference.model.json" with { type: "json" }
 import { llmsTxt, pages, pathOf, toMarkdown } from "./Reference.rules.ts"
 import { Reference } from "./Reference.schema.ts"
 

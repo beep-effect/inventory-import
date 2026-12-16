@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:498fdba651002a72487f093737e50d6c13e96a420f8bbcfbac2186b4dc298357",
+  "review_key": "similar-code:review:v1:a24fe1af19afc0b5822cdf144d04f2d65f9f521f38191fcb7218642cc5932677",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reportOp runs a report through invokeReport. queryNoArgOp runs a query operation through invokeQuery and returns a page. Different methods and results."
+}

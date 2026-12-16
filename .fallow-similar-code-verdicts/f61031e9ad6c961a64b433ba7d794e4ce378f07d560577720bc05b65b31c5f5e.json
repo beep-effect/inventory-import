@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f61031e9ad6c961a64b433ba7d794e4ce378f07d560577720bc05b65b31c5f5e",
+  "review_key": "similar-code:review:v1:a2b1b4f41b075b6dd0e1e5252affb59cc4c797b209ef9609273dc7c19de4449d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "refusal in the OauthMcp and DeviceGrant tests was the same function: why listing Ana's items is refused, or Listed. It moved with ask and ana to packages/access/host/test/support/ana.ts, and both tests import it."
+}

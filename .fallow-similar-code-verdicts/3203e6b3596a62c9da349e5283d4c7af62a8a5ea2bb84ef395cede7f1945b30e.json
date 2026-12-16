@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3203e6b3596a62c9da349e5283d4c7af62a8a5ea2bb84ef395cede7f1945b30e",
+  "review_key": "similar-code:review:v1:32238fbba6cbcc0257bd300fd1481400dc990ebe16d29767609663fde743328d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowBelowSize.property.test decided pins its own import, organization, step and madeOn 1 for the property; Group.story.test decided uses the story's import and takes step and flags as input."
+}

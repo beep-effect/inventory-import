@@ -17,7 +17,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -30,6 +30,7 @@ import * as DevTools from "effect/devtools/DevTools"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import type * as HttpApiTest from "effect/http-api/HttpApiTest"
+import * as Cookies from "effect/http/Cookies"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -41,6 +42,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import type { D1 } from "@beep/d1/D1"
 import { D1Binding } from "@beep/d1/D1"
@@ -49,9 +51,11 @@ import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
-import { accessServices } from "@inventory/access-host/Host"
+import { withAuthReference } from "@inventory/access-host/AuthReference"
+import { AccessLive, accessServices } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import type { ReaderPreferencesShape } from "@inventory/access-host/ReaderPreferences"
 import { ReaderPreferences } from "@inventory/access-host/ReaderPreferences"
@@ -76,9 +80,16 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
+import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
+import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
+import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
+import { ViewReaderOpenRouter } from "@inventory/catalog-host/ViewReader"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -86,23 +97,28 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
+import { HostedModels } from "@inventory/model-app/Models"
 
+import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
-import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
+import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
+import type { FoundingAccountsShape } from "../../../src/server/FoundingAccounts.service.ts"
+import { FoundingAccounts } from "../../../src/server/FoundingAccounts.service.ts"
 import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { devToolsSettings } from "../../../src/server/Settings.config.ts"
+import { UsernameDirectoryMemory } from "../../../src/server/UsernameDirectory.layer.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
 const organizations = new URL("../../../seeds/organizations.sql", import.meta.url)
 
-/** Settings as the tests see them: no AI key, the model id wrangler.jsonc sets, a sign-in secret, and quiet logs. */
+/** Settings as the tests see them: no AI key, the model id cloudflare.config.ts sets, a sign-in secret, and quiet logs. */
 export const testSettings = {
-  AI_MODEL: "anthropic/claude-haiku-5.5",
+  AI_MODEL: worker.worker.env.AI_MODEL.value,
   LOG_LEVEL: "Warn",
   BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters"
 } as const
@@ -112,9 +128,8 @@ export const settingsLayer = (values: Record<string, string>) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown(values))
 
 /**
- * Effect DevTools for the Node test runtime, where it works (the Worker cannot hold the connection: see
- * src/server/Observability.layer.ts). Off unless EFFECT_DEVTOOLS_URL is set, for example
- * `EFFECT_DEVTOOLS_URL=ws://localhost:34437 bun run test -- test/server` with the DevTools panel listening.
+ * Connects the Node test runtime to DevTools when `EFFECT_DEVTOOLS_URL` is set. Point the variable at the
+ * listening panel before running the server tests. Node can keep the connection open for the suite.
  */
 export const DevToolsWhenAsked = Layer.unwrap(
   Effect.gen(function* () {
@@ -138,17 +153,27 @@ export const authStart = { rateLimit: false, production: false }
  * Better Auth on the test database, as the Worker builds it: no `waitUntil`, rate limits off unless asked for, and a
  * development build unless `production` says otherwise.
  */
-export const TestAuth = (options: { readonly rateLimit: boolean; readonly production: boolean }) =>
+const authOn = (input: {
+  readonly options: { readonly rateLimit: boolean; readonly production: boolean }
+  readonly database: typeof TestDatabase
+}) =>
   Layer.unwrap(
     Effect.gen(function* () {
       return signIn({
         backgroundTasks: O.none(),
         database: yield* D1Binding,
-        production: options.production,
-        rateLimit: options.rateLimit
+        production: input.options.production,
+        rateLimit: input.options.rateLimit,
+        signInCodes: O.none(),
+        // Served where a development build serves it: Better Auth's document beside the reference page.
+        configureReference: input.options.production ? identity : withAuthReference
       })
     })
-  ).pipe(Layer.provide(TestDatabase))
+  ).pipe(Layer.provide(UsernameDirectoryMemory), Layer.provide(input.database))
+
+/** Better Auth on the shared test database. */
+export const TestAuth = (options: { readonly rateLimit: boolean; readonly production: boolean }) =>
+  authOn({ options, database: TestDatabase })
 
 /**
  * The network as a test sees it: every request the app sends (to the collector) is answered by `answer`, in Effect, and
@@ -179,7 +204,7 @@ export const SignedOutAuth = BetterAuthTest.signedOut
  * place of the D1 stores the Worker and `bun run dev` write.
  */
 export const CatalogTwins = Layer.mergeAll(
-  draftRowsMemory,
+  Layer.provideMerge(suggestionPassMemory, draftRowsMemory),
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
@@ -194,8 +219,59 @@ const clockedPlatform = Layer.unwrap(
 /** The site's models on the fixture's D1, using the same projection adapters as the Worker. */
 export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
 
+/** The seed `ModelsSeeding` holds for the test: set when that Layer is built, none before. */
+const seeding = MutableRef.make(O.none<Effect.Effect<SeedTotals, StorageUnavailable>>())
+
+/**
+ * The site's models on the fixture's D1, as `ModelsInMemory`, with the seed of the items stored before the model at
+ * hand (`seedNow`): what the model Worker's cron sends, which no endpoint of the site sends. Slow: name the file
+ * `*.slow.test.ts`, and give it to `testAppOn`.
+ */
+export const ModelsSeeding = Layer.unwrap(
+  Effect.clockWith((clock) => {
+    const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
+    // Every delivery the seed queued has run: `ItemRows` has written each item it created.
+    const quiet = Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
+    const kept = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const { catalog } = yield* HostedModels
+        const before = yield* ItemsBeforeTheModel
+        const seed = seedItems().pipe(
+          Effect.provideContext(catalog),
+          Effect.provideService(ItemsBeforeTheModel, before),
+          Effect.tap(() => quiet)
+        )
+        yield* Effect.sync(() => MutableRef.set(seeding, O.some(seed)))
+      })
+    ).pipe(Layer.provide(ItemsBeforeTheModelD1))
+    return Effect.succeed(
+      Models.overHosted().pipe(
+        Layer.merge(kept),
+        Layer.provide(Models.hostedInMemory({ platform: memory.layer, catalogStores: CatalogStoresD1 }))
+      )
+    )
+  })
+)
+
+/**
+ * Runs the model Worker's seed once over the app `ModelsSeeding` built, and waits until `ItemRows` has written what it
+ * created.
+ *
+ * @category programs
+ */
+export const seedNow: Effect.Effect<SeedTotals, StorageUnavailable> = Effect.suspend(() =>
+  seeding.pipe(
+    MutableRef.get,
+    Effect.fromOption,
+    Effect.mapError(() => Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
+    Effect.orDie,
+    Effect.flatten
+  )
+)
+
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
+  access: AccessLive,
   database: TestDatabase,
   identity: HeaderIdentity,
   auth: TestAuth({ ...authStart }),
@@ -238,7 +314,12 @@ const InMemoryAccess = (member: Member) =>
         return ReaderPreferences.of({ read, save })
       })
     ),
-    Layer.provideMerge(Layer.unwrap(Effect.map(DateTime.now, (at) => actingAs({ member, lines: seededLines(at) }))))
+    Layer.provideMerge(
+      DateTime.now.pipe(
+        Effect.map((at) => actingAs({ member, lines: seededLines(at) })),
+        Layer.unwrap
+      )
+    )
   )
 
 /**
@@ -256,18 +337,23 @@ const InMemoryStores = Layer.mergeAll(
   ItemStoreMemory,
   SuggestionStoreMemory,
   AssistantLogMemory
-).pipe(Layer.provide(CatalogMemoryRef.layer))
+).pipe(
+  // Merged, so a test can land a write no handler makes (`decisionLanded`) in the twins the handlers read.
+  Layer.provideMerge(CatalogMemoryRef.layer)
+)
 
 /**
- * The catalog's stores for the in-memory app: its twins, on one state of their own. The model and the allowance are
- * the real adapters, on the test's model service and the in-memory models. Confirm, Take back and Remove send their
- * commands to the in-memory models as the Worker's do, over the same twins of the model's rows; an upload here is not
- * recorded in the model, so each falls back to today's write (Benjamin, 2026-11-30).
+ * The catalog's stores for the in-memory app: its twins, on one state of their own. The model, the table assistant's
+ * model and the allowance are the real adapters, on the test's model service and the in-memory models. Confirm, Take
+ * back and Remove send their commands to the in-memory models as the Worker's do, over the same twins of the model's
+ * rows; an upload here is not recorded in the model, so each uses the fallback write when the model has no record.
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
-  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
+  McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
+  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
   AnswererOpenRouter,
+  ViewReaderOpenRouter,
   ModelAllowanceViaUsage
 )
 
@@ -283,7 +369,7 @@ export const inMemoryAppLimited = <E, R>({
   member,
   settings
 }: {
-  /** The coarse limit's counter (src/server/AddressLimit.service.ts): a test about the limit supplies its own. */
+  /** A test that exercises the address limit supplies its own counter. */
   readonly limit: Layer.Layer<AddressLimit>
   readonly member: Member
   readonly ai: Layer.Layer<OpenRouter, E, R>
@@ -296,7 +382,13 @@ export const inMemoryAppLimited = <E, R>({
 }) => {
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
+  const foundingAccounts = Layer.sync(FoundingAccounts, () => {
+    const canFound: FoundingAccountsShape["canFound"] = () => Effect.succeed(false)
+    const storedFounding: FoundingAccountsShape["storedFounding"] = () => Effect.succeedNone
+    return FoundingAccounts.of({ canFound, storedFounding })
+  })
   return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
+    Layer.provide(foundingAccounts),
     Layer.provide(http),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provide(models),
@@ -304,7 +396,9 @@ export const inMemoryAppLimited = <E, R>({
     Layer.provide(SignedOutAuth),
     Layer.provide(ai),
     Layer.provide(HttpServer.layerServices),
-    Layer.provideMerge(Observability.layer({ production: false })),
+    // Endpoint handlers capture their build context. Install logging on the serving runtime so the
+    // request can supply its own OTLP logger when the handler runs.
+    Layer.merge(Observability.layer({ production: false })),
     Layer.provideMerge(DevToolsWhenAsked),
     Layer.provide(settingsLayer(settings))
   )
@@ -319,6 +413,15 @@ export const inMemoryApp = <E, R>(options: {
   readonly settings: Record<string, string>
 }) => inMemoryAppLimited({ ...options, limit: AddressLimit.open })
 
+/** The handlers behind the middleware every test app puts in front of them, the same as the app's own. */
+const guardedHandlers = Handlers.pipe(
+  Layer.provideMerge(HeaderIdentity),
+  Layer.provideMerge(readerMiddleware({ development: false })),
+  Layer.provideMerge(SameOriginLive),
+  Layer.provideMerge(RequestValidationLive),
+  Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true }))
+)
+
 /** The handlers and every middleware they declare, on in-memory storage, for `HttpApiTest.groups` (a typed client). */
 export const inMemoryHandlers = <E, R>({
   ai,
@@ -329,13 +432,9 @@ export const inMemoryHandlers = <E, R>({
 }) => {
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(readerMiddleware({ development: false })),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidationLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-    Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
+  return guardedHandlers.pipe(
+    // Merged, so a test reads what the twins store (`storedItems`) beside what the routes answer.
+    Layer.provideMerge(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provideMerge(models),
     Layer.provideMerge(access),
     Layer.provide(SignedOutAuth),
@@ -363,29 +462,27 @@ export const as =
 type StoreNeeds = ImportStore | D1 | D1Client.D1Client | SqlClient.SqlClient
 
 /** What the handlers are built with: the model service, a stand-in around the import store, and the app's models. */
-interface HandlersOptions<E, R, ME, MR> {
+interface HandlersOptions<E, R, ME, MR, AE, AR> {
   readonly ai: Layer.Layer<OpenRouter, E, R>
   /** The real import store, or a stand-in around it or built of its own on the test database. */
   readonly around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
   /** Where the app's models run: `ModelsInMemory` unless a test hosts them on a platform or stores of its own. */
   readonly models: Layer.Layer<Models, ME, MR>
+  /** Better Auth provided to access adapters and handlers. */
+  readonly auth: Layer.Layer<BetterAuth, AE, AR>
 }
 
 /** The handlers on a fresh test database, with the real services, the given model and the given models. */
-const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, ME, MR>) => {
+const handlersOn = <E, R, ME, MR, AE, AR>({ ai, around, auth, models }: HandlersOptions<E, R, ME, MR, AE, AR>) => {
   // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
   const services = servicesWith({
+    access: AccessLive,
     ai,
     production: false,
     models,
     sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
   })
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(readerMiddleware({ development: false })),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(RequestValidationLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+  return guardedHandlers.pipe(
     // The header identity looks up whoever `as` named last, in the real `member` table.
     Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
     Layer.provideMerge(
@@ -394,7 +491,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
         onSome: (around) => around.pipe(Layer.provideMerge(services))
       })
     ),
-    Layer.provide(SignedOutAuth),
+    Layer.provideMerge(auth),
     Layer.provideMerge(TestDatabase),
     Layer.provideMerge(HttpServer.layerServices),
     Layer.provide(settingsLayer(testSettings))
@@ -410,17 +507,28 @@ const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
  * `*.slow.test.ts`.
  */
 export const testAppWith = <E, R>(ai: Layer.Layer<OpenRouter, E, R>) =>
-  handlersOn({ ai, around: O.none(), models: ModelsInMemory })
+  handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models: ModelsInMemory })
 
 /** The typed-client app with no AI key: the state the app must be complete in. */
 export const TypedApp = testAppWith(noAi)
+
+/**
+ * The typed-client app backed by real Better Auth (`TestAuth`) on the shared test database so session-scoped access
+ * writes (`people.setRole`) run against real signed-in sessions. Slow: name the file `*.slow.test.ts`.
+ */
+export const SignedInTypedApp = handlersOn({
+  ai: noAi,
+  around: O.none(),
+  auth: TestAuth(authStart),
+  models: ModelsInMemory
+})
 
 /**
  * `TypedApp` with the app's models on a platform or stores a test gives: a memory host whose deliveries the test
  * holds (`heldDeliveries`), or a store that fails when the test says. Slow: name the file `*.slow.test.ts`.
  */
 export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
-  handlersOn({ ai: noAi, around: O.none(), models })
+  handlersOn({ ai: noAi, around: O.none(), auth: TestAuth(authStart), models })
 
 /** `testAppOn` with a model `ai` stands for: a feature that asks one, over models a test gives. Slow, as `testAppOn`. */
 export const testAppWithOn = <E, R, ME, MR>({
@@ -429,7 +537,7 @@ export const testAppWithOn = <E, R, ME, MR>({
 }: {
   readonly ai: Layer.Layer<OpenRouter, E, R>
   readonly models: Layer.Layer<Models, ME, MR>
-}) => handlersOn({ ai, around: O.none(), models })
+}) => handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models })
 
 /**
  * `TypedApp` with a stand-in around the real import store, or a store of its own built on the test database (the real
@@ -438,7 +546,7 @@ export const testAppWithOn = <E, R, ME, MR>({
  * `*.slow.test.ts`.
  */
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
-  handlersOn({ ai: noAi, around: O.some(around), models: ModelsInMemory })
+  handlersOn({ ai: noAi, around: O.some(around), auth: TestAuth(authStart), models: ModelsInMemory })
 
 /**
  * The app's models on the fixture's D1 and clock, with two of their projections' writes behind gates the test shuts
@@ -467,6 +575,7 @@ export const heldStores = () => {
       const undoLevel: DraftStoreShape["undoLevel"] = real.undoLevel
       const facts: DraftStoreShape["facts"] = real.facts
       const compared: DraftStoreShape["compared"] = real.compared
+      const stored: DraftStoreShape["stored"] = real.stored
       const read: DraftStoreShape["read"] = real.read
       // A batch that holds an act on a group's rows (a write whose place is in the group's stream) waits for
       // `groupRows`, whole: the projection worked out each write's place from the batch as it was handed.
@@ -477,20 +586,30 @@ export const heldStores = () => {
       const write: DraftStoreShape["write"] = (writes) =>
         Effect.andThen(
           draftRows.await,
-          Effect.andThen(
+          Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)).pipe(
+            Effect.andThen(inOrder(writes)),
             Effect.andThen(
-              Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)),
-              inOrder(writes)
-            ),
-            Effect.suspend(() => {
-              const left = MutableRef.get(lostAnswers)
-              if (left === 0) return Effect.void
-              MutableRef.set(lostAnswers, left - 1)
-              return Effect.die(Invariant.make({ message: "The test's host lost the answer of a batch D1 wrote" }))
-            })
+              Effect.suspend(() => {
+                const left = MutableRef.get(lostAnswers)
+                if (left === 0) return Effect.void
+                MutableRef.set(lostAnswers, left - 1)
+                return Effect.die(Invariant.make({ message: "The test's host lost the answer of a batch D1 wrote" }))
+              })
+            )
           )
         )
-      return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+      const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = real.dropExpiredUpload
+      return DraftStore.of({
+        organizationOf,
+        mySteps,
+        undoLevel,
+        facts,
+        compared,
+        stored,
+        read,
+        write,
+        dropExpiredUpload
+      })
     })
   )
   const gatedBatches = Layer.effect(
@@ -578,9 +697,20 @@ export const loggedSince = (mark: number): Effect.Effect<string> =>
 /** A response's body as text: the platform's promise, taken in. */
 export const textOf = (response: Response): Effect.Effect<string> => Effect.promise(() => response.text())
 
+/** A body's text as JSON, or the text itself when it is not JSON. */
+const jsonOrText = (text: string): Effect.Effect<unknown> =>
+  UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+
 /** A response's body as JSON, or its text when it is not JSON. */
-export const jsonOf = (response: Response): Effect.Effect<unknown> =>
-  Effect.flatMap(textOf(response), (text) => fromJson(text).pipe(Effect.orElseSucceed(() => text)))
+export const jsonOf = (response: Response): Effect.Effect<unknown> => Effect.flatMap(textOf(response), jsonOrText)
+
+/** A response's body as text, and as JSON when it is JSON: its text when it is not, nothing when it is empty. */
+const answerOf = (response: Response): Effect.Effect<{ readonly text: string; readonly json: unknown }> =>
+  Effect.flatMap(textOf(response), (text) =>
+    Str.isEmpty(text)
+      ? Effect.succeed({ text, json: undefined })
+      : Effect.map(jsonOrText(text), (json) => ({ text, json }))
+  )
 
 /**
  * What a request hands the platform after its answer, started at once as `waitUntil` starts it, and kept in `pending`
@@ -589,12 +719,12 @@ export const jsonOf = (response: Response): Effect.Effect<unknown> =>
 export const afterAnswerInto =
   (pending: Array<Fiber.Fiber<void>>) =>
   (work: Effect.Effect<void>): Effect.Effect<void> =>
-    Effect.map(Effect.forkDetach(work), (fiber) => {
-      pending.push(fiber)
-    })
-
-const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-const fromJson = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
+    work.pipe(
+      Effect.forkDetach,
+      Effect.map((fiber) => {
+        pending.push(fiber)
+      })
+    )
 
 /** The address the tests send to. Its origin is the app's own. */
 export const testOrigin = "http://localhost:5320"
@@ -609,7 +739,7 @@ export const settled = (pending: ReadonlyArray<Fiber.Fiber<void>>): Effect.Effec
 interface TestResponse {
   readonly status: number
   readonly headers: Headers
-  readonly json: Effect.Success<ReturnType<typeof fromJson>>
+  readonly json: Effect.Success<ReturnType<typeof UnknownValue.FromJson.decodeUnknownEffect>>
   readonly text: string
 }
 
@@ -639,7 +769,10 @@ export const send = Effect.fn("test.send")(function* (options: {
   readonly headers: Record<string, string>
 }): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
-  const body = yield* Effect.transposeOption(O.map(options.body, (value) => Effect.orDie(toJson(value))))
+  const body = yield* options.body.pipe(
+    O.map((value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value))),
+    Effect.transposeOption
+  )
   const headers = new Headers({
     ...options.headers,
     ...R.getSomes({ "x-acting-as": options.actingAs, "content-type": O.as(body, "application/json") })
@@ -651,19 +784,18 @@ export const send = Effect.fn("test.send")(function* (options: {
       ...R.getSomes({ body })
     })
   )
-  const text = yield* textOf(response)
-  const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+  const { text, json } = yield* answerOf(response)
   return { status: response.status, headers: response.headers, json, text }
 })
 
 /** The local test accounts, written into the test database the way `bun run dev` writes them. */
-export const SeededAccounts = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(
-  Layer.provide(TestDatabase),
-  Layer.orDie
-)
+const accountsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+
+/** Local test accounts on the default database. */
+export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
 
 /** Starting sign-in app settings for a fixture. */
-export const signInStart = { settings: {}, production: false, limit: AddressLimit.open }
+export const signInStart = { settings: {}, production: false, limit: AddressLimit.open, docs: false }
 
 /**
  * Sign-in end to end: the app exactly as the Worker builds it (the session identity, Better Auth's routes beside the
@@ -675,24 +807,33 @@ export const signInApp = (options: {
   readonly production: boolean
   /** The coarse limit's counter: none in `signInStart`; a test about the limit supplies its own. */
   readonly limit: Layer.Layer<AddressLimit>
+  /** The API reference page at /api/v1/docs, as a development build mounts it: off in `signInStart`. */
+  readonly docs: boolean
 }) =>
-  TestFetch.layer(
-    // One layer, so the database, Better Auth and the seeding share one test database.
-    Layer.merge(
-      makeApp({
-        database: TestDatabase,
-        identity: SessionIdentityLive,
-        auth: TestAuth({ ...authStart, rateLimit: true, production: options.production }),
-        production: options.production,
-        docs: false,
-        http: noNetwork,
-        limit: options.limit,
-        models: ModelsInMemory,
-        sessions: SessionLookupLive
-      }),
-      SeededAccounts
-    ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
-  )
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const services = yield* Effect.context<Layer.Success<typeof TestDatabase>>()
+      const database = Layer.succeedContext(services)
+      return TestFetch.layer(
+        // One layer, so the database, Better Auth and the seeding share one test database.
+        Layer.merge(
+          makeApp({
+            access: AccessLive,
+            database,
+            identity: SessionIdentityLive,
+            auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
+            production: options.production,
+            docs: options.docs,
+            http: noNetwork,
+            limit: options.limit,
+            models: ModelsInMemory,
+            sessions: SessionLookupLive
+          }),
+          accountsSeed.pipe(Layer.provide(database))
+        ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
+      )
+    })
+  ).pipe(Layer.provideMerge(TestDatabase))
 
 interface BrowserRequest {
   // literal-case: HTTP method names.
@@ -745,7 +886,10 @@ export const browser = (address: string) => {
         ...R.getSomes({ "content-type": O.as(body, "application/json") }),
         ...extra
       }
-      const payload = yield* Effect.transposeOption(O.map(body, (value) => Effect.orDie(toJson(value))))
+      const payload = yield* body.pipe(
+        O.map((value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value))),
+        Effect.transposeOption
+      )
       const response = yield* handle(
         new Request(`${testOrigin}${path}`, {
           method,
@@ -753,18 +897,17 @@ export const browser = (address: string) => {
           ...R.getSomes({ body: payload })
         })
       )
-      const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
+      const setCookie = A.findLast(response.headers.getSetCookie(), (line) =>
         Str.includes("inventory.session_token=")(line)
       )
       MutableRef.set(
         cookie,
-        O.orElse(
-          O.map(setCookie, (value) => A.headNonEmpty(Str.split(value, ";"))),
-          () => MutableRef.get(cookie)
+        setCookie.pipe(
+          O.map((value) => A.headNonEmpty(Str.split(value, ";"))),
+          O.orElse(() => MutableRef.get(cookie))
         )
       )
-      const text = yield* textOf(response)
-      const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+      const { json } = yield* answerOf(response)
       return { status: response.status, json, setCookie, headers: response.headers }
     })
   )
@@ -780,3 +923,27 @@ export const browser = (address: string) => {
       })
   }
 }
+
+/** Signs in a seeded test account over `BetterAuth.handle` and returns request headers carrying its session cookie. */
+export const signInHeaders = Effect.fn("test.signInHeaders")(function* (
+  email: string
+): Effect.fn.Return<Headers, never, BetterAuth> {
+  const auth = yield* BetterAuth
+  const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }))
+  const response = yield* Effect.orDie(
+    auth.handle(
+      new Request("http://localhost/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost" },
+        body
+      })
+    )
+  )
+  if (response.status !== 200) {
+    return yield* Effect.die(
+      Invariant.make({ message: `signInHeaders: expected status 200, received ${response.status}` })
+    )
+  }
+  const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
+  return new Headers({ cookie, origin: "http://localhost" })
+})

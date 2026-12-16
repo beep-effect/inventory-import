@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7936fbae7cef5b6caa3d8185e1366e30729735319a55065ece330e1353f75db",
+  "review_key": "similar-code:review:v1:11a57a7ef125dd3517a288e45c0369bc70afc034633e9c123ebdbe65fd62740c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "mapToError and mapCauseError are vendored from beep-effect (src/Errors.ts, never edited here): one builds the error from args or input, the other from the cause."
+}

@@ -17,17 +17,24 @@ class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded,
   "PhoneDrawerChunkNotLoaded",
   { cause: S.Defect({ includeStack: true }) },
   { description: "The browser could not load the phone review drawer." }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => PhoneDrawerChunkNotLoaded.make({ cause })
+}
 
 type DrawerLoader = Extract<
   Parameters<typeof Effect.tryPromise<unknown, PhoneDrawerChunkNotLoaded>>[0],
   { readonly try: unknown }
 >["try"]
 
-/** Fetches the drawer ahead of time and logs a failed speculative load. */
+/**
+ * Fetches the drawer ahead of time and logs a failed speculative load.
+ *
+ * @category programs
+ */
 export const preloadPhoneDrawer = Effect.fn("review.preloadPhoneDrawer")((load: DrawerLoader) =>
   Effect.tryPromise({
     try: load,
-    catch: (cause) => PhoneDrawerChunkNotLoaded.make({ cause })
+    catch: PhoneDrawerChunkNotLoaded.fromCause
   }).pipe(Effect.ignore({ log: "Debug", message: "The phone drawer's code, fetched ahead, did not load" }))
 )

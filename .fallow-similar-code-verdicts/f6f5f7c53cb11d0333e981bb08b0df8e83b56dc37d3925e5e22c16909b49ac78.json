@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6f5f7c53cb11d0333e981bb08b0df8e83b56dc37d3925e5e22c16909b49ac78",
+  "review_key": "similar-code:review:v1:7a95e16c76f2e8050ebd6a192bd8b7996fbcbb81a0c8e643a2df737ebf7ba805",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch changedComparisons finds which asked comparisons now read a different column; comparisonQuestions builds those questions from stored decisions. One feeds the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:488667fd50d02b4877987184b9e0d49391da1526479f9d1312cb4f9433a91ae9",
+  "review_key": "similar-code:review:v1:f951419afc857fcfa28e4dc14f6869bd9fc6d9e9dfeb5c31763f37dbcff48cbd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "accountStore is emptyStore with Ada's user, credential account and membership added; it calls emptyStore. Caller and callee."
+}

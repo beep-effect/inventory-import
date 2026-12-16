@@ -6,18 +6,24 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
-import { AuthCallRejected, InvalidAuthBaseUrl, authOptions } from "@inventory/access-host/AuthOptions"
+import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { AuthCallRejected, InvalidAuthBaseUrl, authOptions, withSignInCodes } from "@inventory/access-host/AuthOptions"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
@@ -59,29 +65,92 @@ describe("Better Auth configuration boundary", () => {
     expect(options.emailAndPassword).not.toHaveProperty("password")
   })
 
-  it("forwards rate-limit and secure-cookie flags, the configured URL and the background handler", () => {
-    const handler = () => {}
-    const configured = authOptions({
-      ...choices,
-      database: database(),
-      secret,
-      baseURL: O.some("https://INVENTORY.example.test:443/"),
-      secureCookies: true,
-      rateLimit: false,
-      backgroundTasks: O.some(handler)
+  it.effect(
+    "forwards rate-limit and secure-cookie flags, the configured URL and wraps the background handler",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const deferred = yield* Deferred.make<boolean>()
+      const testContext = yield* Effect.context<never>()
+      const defer: AuthBackgroundTasks = (work) => {
+        Effect.runForkWith(testContext)(
+          Effect.promise(() => work).pipe(Effect.andThen(Deferred.succeed(deferred, true)))
+        )
+      }
+      const configured = authOptions({
+        ...choices,
+        database: memoryAdapter({
+          user: [{ ...user, emailVerified: true }],
+          session: [],
+          account: [],
+          verification: [],
+          member: [],
+          organization: []
+        }),
+        secret,
+        baseURL: O.some("https://INVENTORY.example.test:443/"),
+        secureCookies: true,
+        rateLimit: false,
+        backgroundTasks: O.some(defer)
+      })
+      expect(configured.baseURL).toBe("https://INVENTORY.example.test:443/")
+      expect(configured.trustedOrigins).toEqual(["https://inventory.example.test"])
+      expect(configured.rateLimit.enabled).toBe(false)
+      expect(configured.advanced.useSecureCookies).toBe(true)
+      const background = configured.advanced.backgroundTasks
+      assertDefined(background)
+      assertDefined(background.handler)
+      const auth = betterAuth(
+        withSignInCodes(configured, {
+          deliver: () => Effect.void,
+          deliverInvitation: () => Effect.void
+        })
+      )
+      const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect({ email: user.email, type: "sign-in" }))
+      const response = yield* Effect.tryPromise({
+        try: () =>
+          auth.handler(
+            new Request("https://inventory.example.test/api/auth/email-otp/send-verification-otp", {
+              method: "POST",
+              headers: { "content-type": "application/json", origin: "https://inventory.example.test" },
+              body
+            })
+          ),
+        catch: rejectedAuthCall
+      })
+      expect(response.status).toBe(200)
+      const settled = yield* Deferred.await(deferred)
+      expect(settled).toBe(true)
     })
-    expect(configured.baseURL).toBe("https://INVENTORY.example.test:443/")
-    expect(configured.trustedOrigins).toEqual(["https://inventory.example.test"])
-    expect(configured.rateLimit.enabled).toBe(false)
-    expect(configured.advanced.useSecureCookies).toBe(true)
-    expect(configured.advanced.backgroundTasks?.handler).toBe(handler)
-  })
+  )
 
   it("disables direct organization removal, leaving and deletion", () => {
     const options = authOptions({ ...choices, database: database(), secret })
     expect(options.disabledPaths).toEqual(
       expect.arrayContaining(["/organization/remove-member", "/organization/leave", "/organization/delete"])
     )
+  })
+
+  it("closes every route that writes a member or an invitation, and keeps teams, roles and the update open", () => {
+    const options = authOptions({ ...choices, database: database(), secret })
+    expect(options.disabledPaths).toEqual(
+      expect.arrayContaining([
+        "/organization/invite-member",
+        "/organization/accept-invitation",
+        "/organization/reject-invitation",
+        "/organization/cancel-invitation",
+        "/organization/update-member-role",
+        "/organization/remove-member",
+        "/organization/leave"
+      ])
+    )
+    const stayOpen = [
+      "/organization/create",
+      "/organization/update",
+      "/organization/create-team",
+      "/organization/add-team-member",
+      "/organization/create-role",
+      "/organization/set-active"
+    ]
+    expect(A.filter(stayOpen, (path) => A.contains(options.disabledPaths, path))).toEqual([])
   })
 
   it.effect(
@@ -93,7 +162,7 @@ describe("Better Auth configuration boundary", () => {
       })
       const failure = yield* Effect.fromResult(built).pipe(Effect.asVoid, Effect.flip)
       const cause = failure.cause
-      assertTrue(S.is(InvalidAuthBaseUrl)(cause))
+      assertTrue(InvalidAuthBaseUrl.is(cause))
       expect(cause.message).toBe("BETTER_AUTH_URL is not a valid URL.")
     })
   )

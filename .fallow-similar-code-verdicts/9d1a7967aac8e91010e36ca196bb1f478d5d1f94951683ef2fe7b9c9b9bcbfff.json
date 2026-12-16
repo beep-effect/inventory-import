@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d1a7967aac8e91010e36ca196bb1f478d5d1f94951683ef2fe7b9c9b9bcbfff",
+  "review_key": "similar-code:review:v1:7e8cd9bff811ea446d5880e45236606ba41aa28423cd3ca5b23d68be4184233b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupNeverChangesImportOrOrganization compares a Group's importId and organizationId across two touched GroupStates; DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

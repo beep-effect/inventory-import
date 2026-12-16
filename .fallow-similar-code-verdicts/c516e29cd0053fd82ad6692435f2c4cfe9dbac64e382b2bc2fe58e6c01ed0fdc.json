@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c516e29cd0053fd82ad6692435f2c4cfe9dbac64e382b2bc2fe58e6c01ed0fdc",
+  "review_key": "similar-code:review:v1:b83edfff00db015e0c8d2c20f4ac0c9163e13b88c2e562bbb60f380834b5fd68",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test fixtures: withLane adds a background-job unit to a record for register tests, withThreadLane adds a thread unit owning a pull request for the route's register fallback. Different kinds and owned text, each read by its own tests."
+}

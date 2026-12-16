@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e006aa50b7aa18568e23e3caa5cce8d2678ce522beaac2fc308c31c7eb1a2c92",
+  "review_key": "similar-code:review:v1:082c1eb7583b7b965eb2a06cd7e62120fadc6781d77a0c66e9b9c254f9ec8f2a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fitGeneralDecimal fits a decimal to a width; generalDigits chooses the General format's digits by magnitude and calls it. Caller and callee."
+}

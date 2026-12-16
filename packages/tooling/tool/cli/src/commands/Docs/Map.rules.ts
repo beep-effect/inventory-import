@@ -2,6 +2,8 @@
  * The pure rules of the map page: each kind's guide against the laws and the files there are, each document's row from
  * its frontmatter, each law and standard with no reach, and the page made of the rows.
  *
+ * **Details**
+ *
  * decision: each-law-and-standard-names-its-reach-on-itself
  *
  * @packageDocumentation
@@ -15,7 +17,6 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as Command from "effect/cli/Command"
 
@@ -34,8 +35,20 @@ import { RuleClosing } from "./RuleChecks.schema.ts"
  * What a guide names that is wrong: each law `bun run beep laws` does not have, then its file to copy when that is not
  * there or is of another kind.
  *
- * @example guideFindings({ kind: "id", guide, laws, present }) // [] when every law and the file are right
- * @category rules
+ * **Example** (Accepting a guide whose law exists and whose example file is present)
+ *
+ * ```ts
+ * import * as HashSet from "effect/HashSet"
+ * import * as O from "effect/Option"
+ * import { KindGuide } from "../Laws/KindGuides.schema.ts"
+ * import { guideFindings } from "./Map.rules.ts"
+ *
+ * const file = "packages/a/src/Thing.view.ts"
+ * const guide = KindGuide.make({ copy: O.some(file), laws: ["block-files"] })
+ * guideFindings({ kind: "view", guide, laws: HashSet.make("block-files"), present: HashSet.make(file) }) // => []
+ * ```
+ *
+ * @category getters
  */
 export const guideFindings = (input: {
   readonly kind: string
@@ -67,7 +80,11 @@ const fieldOf: {
 } = dual(2, (frontmatter: Frontmatter, key: string): string =>
   Frontmatter.match(frontmatter, {
     Absent: () => "",
-    Mapping: ({ fields }) => O.getOrElse(O.filter(R.get(fields, key), P.isString), () => ""),
+    Mapping: ({ fields }) =>
+      R.get(fields, key).pipe(
+        O.filter(P.isString),
+        O.getOrElse(() => "")
+      ),
     NotMapping: () => "",
     Unparsed: () => ""
   })
@@ -76,8 +93,19 @@ const fieldOf: {
 /**
  * A document's row from its file and frontmatter: its title, or the file's name when it has none, and its description.
  *
- * @example documentRow({ file: "docs/standards/shapes.md", frontmatter }) // DocumentRow { file, title, description }
- * @category rules
+ * **Example** (Falling back to the filename when the document omits its title)
+ *
+ * ```ts
+ * import { frontmatterOf } from "./Corpus.rules.ts"
+ * import { documentRow } from "./Map.rules.ts"
+ *
+ * const frontmatter = frontmatterOf("---\ntype: Standard\ndescription: Shape rules\n---\n")
+ * const row = documentRow({ file: "docs/standards/shapes.md", frontmatter })
+ * const fields = [row.title, row.description]
+ * fields // => ["shapes.md", "Shape rules"]
+ * ```
+ *
+ * @category converting
  */
 export const documentRow = (input: { readonly file: string; readonly frontmatter: Frontmatter }): DocumentRow =>
   DocumentRow.make({
@@ -92,8 +120,18 @@ export const documentRow = (input: { readonly file: string; readonly frontmatter
  * A standard's row from its file and text: its document's row, and its numbered rules counted by how each ends. A rule
  * whose last closing line is of neither form is counted, and `docs check` refuses it.
  *
- * @example standardRow({ file: "docs/standards/shapes.md", text }) // StandardRow { document, rules: 3, checked: 3, judged: 0 }
- * @category rules
+ * **Example** (Counting checked and judged rules separately)
+ *
+ * ```ts
+ * import { standardRow } from "./Map.rules.ts"
+ *
+ * const text = "## SH-1. First\n\nCheck: `bun run beep laws shapes`\n\n## SH-2. Second\n\nJudged: the reviewer\n"
+ * const row = standardRow({ file: "docs/standards/shapes.md", text })
+ * const fields = [row.rules, row.checked, row.judged]
+ * fields // => [2, 1, 1]
+ * ```
+ *
+ * @category converting
  */
 export const standardRow = (input: { readonly file: string; readonly text: string }): StandardRow => {
   const rules = numberedRules(input.text)
@@ -104,7 +142,7 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
   const frontmatter = frontmatterOf(input.text)
   return StandardRow.make({
     document: documentRow({ file: input.file, frontmatter }),
-    reach: S.decodeUnknownOption(Reach)(fieldOf(frontmatter, "reach")),
+    reach: Reach.decodeUnknownOption(fieldOf(frontmatter, "reach")),
     rules: A.length(rules),
     checked: A.length(A.filter(closings, RuleClosing.guards.Check)),
     judged: A.length(A.filter(closings, RuleClosing.guards.Judged))
@@ -115,8 +153,17 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
  * The laws of a `laws` group, in its order: each command's name, what it checks (its short description, or its
  * description) and the reach its `LawReach` annotation carries.
  *
- * @example lawRows(lawsCommand) // [LawRow { name: "assertions", checks, reach: Option.some("offered to beep-effect") }, ...]
- * @category rules
+ * **Example** (Including a registered law in the map)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { lawsCommand } from "../Laws/Laws.command.ts"
+ * import { lawRows } from "./Map.rules.ts"
+ *
+ * lawsCommand.pipe(lawRows, A.some(law => law.name === "block-files")) // => true
+ * ```
+ *
+ * @category converting
  */
 export const lawRows = (laws: Command.Command.Any): ReadonlyArray<LawRow> =>
   A.flatMap(laws.subcommands, (group) =>
@@ -128,7 +175,10 @@ export const lawRows = (laws: Command.Command.Any): ReadonlyArray<LawRow> =>
           O.orElse(() => O.fromNullishOr(command.description)),
           O.getOrElse(() => "")
         ),
-        reach: O.map(Context.getOption(command.annotations, LawReach), (found) => found.reach)
+        reach: command.annotations.pipe(
+          Context.getOption(LawReach),
+          O.map((found) => found.reach)
+        )
       })
     )
   )
@@ -136,8 +186,18 @@ export const lawRows = (laws: Command.Command.Any): ReadonlyArray<LawRow> =>
 /**
  * Each law and each standard that names no reach, laws first.
  *
- * @example reachFindings({ laws, standards }) // [] when every law and standard names one
- * @category rules
+ * **Example** (Reporting a law whose scope is missing)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { LawRow, MapFinding } from "./Map.schema.ts"
+ * import { reachFindings } from "./Map.rules.ts"
+ *
+ * const law = LawRow.make({ name: "example", checks: "Example checks", reach: O.none() })
+ * reachFindings({ laws: [law], standards: [] }) // => [MapFinding.cases.LawReachMissing.make({ law: "example" })]
+ * ```
+ *
+ * @category getters
  */
 export const reachFindings = (input: {
   readonly laws: ReadonlyArray<LawRow>
@@ -216,8 +276,16 @@ const standardsTable = (rows: ReadonlyArray<StandardRow>): string =>
  * The page: its opening, the module kinds, the laws, the standards, then where the goals and explorations are
  * described.
  *
- * @example renderMap({ kinds, laws, standards }) // "---\ntype: Reference\n..."
- * @category rules
+ * **Example** (Writing reference frontmatter even for an empty map)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { renderMap } from "./Map.rules.ts"
+ *
+ * Str.startsWith("---\ntype: Reference\n")(renderMap({ kinds: [], laws: [], standards: [] })) // => true
+ * ```
+ *
+ * @category formatting
  */
 export const renderMap = (input: {
   readonly kinds: ReadonlyArray<KindRow>

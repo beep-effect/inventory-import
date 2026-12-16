@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90f0e3691059e0e1c1511b7a36061aec8a0db96a1aeb813d9867e9c768455b7a",
+  "review_key": "similar-code:review:v1:a24f365e579b38e3d26ef6a46e76ab2b658b07708b9b5945cd798ee0ae4b15b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAssertsRewrites drafts guard-assertion rewrites to the test helpers; propsTypesRewrites drafts the moves of a component's props type. Each is its own fix's entry point."
+}

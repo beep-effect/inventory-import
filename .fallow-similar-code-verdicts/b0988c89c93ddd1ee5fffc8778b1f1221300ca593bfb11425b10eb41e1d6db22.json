@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0988c89c93ddd1ee5fffc8778b1f1221300ca593bfb11425b10eb41e1d6db22",
+  "review_key": "similar-code:review:v1:176686e8e6667a700c698da33549aae023c5f64d2ad0743c3b6789a4f60a06ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemFooter (item.tsx) renders `item-footer` as <div> with \"flex basis-full items-center justify-between\"; CardFooter (card.tsx) renders `card-footer` as <div> with \"flex items-center px-6 [.border-t]:pt-6\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

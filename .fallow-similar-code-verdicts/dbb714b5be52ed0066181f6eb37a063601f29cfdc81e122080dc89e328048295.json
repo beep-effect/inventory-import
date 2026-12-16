@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbb714b5be52ed0066181f6eb37a063601f29cfdc81e122080dc89e328048295",
+  "review_key": "similar-code:review:v1:f2c824fa88848c1f3fc4c656d29c218be1c9fe63ad1c7edb1cc3f67ba9ce03fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headerOf in LawHeaders.test takes the leading /** block of a law file up to */; sectionLines in ontology coverage.ts takes the lines of a named markdown section up to the next heading."
+}

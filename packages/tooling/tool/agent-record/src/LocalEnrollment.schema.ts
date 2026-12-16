@@ -4,11 +4,16 @@
  * @packageDocumentation
  */
 
-export { EnrolledRepository, LocalEnrollment, LocalEnrollmentFromJson } from "@beep/agent-record-model/LocalEnrollment"
+/**
+ * One enrolled repository and its clones here
+ *
+ * @category models
+ */
+export { EnrolledRepository } from "@beep/agent-record-model/LocalEnrollment"
 
 /**
- * The shared projection from a machine's local enrollment to the names it sends to the Worker.
+ * The machine's enrollment, as its file holds it
  *
- * @category getters
+ * @category models
  */
-export { toEnrollment } from "@beep/agent-record-model/LocalEnrollment"
+export { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"

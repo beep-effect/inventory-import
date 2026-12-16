@@ -4,6 +4,8 @@
  * carry them: all five once answered, `options` and `recommended` only while open. A decision `main` holds is never
  * refused for lacking them, and whatever of them it carries is held to the same shapes.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing here reads the disk or git. Whether a decision is new is the caller's answer,
  * from the comparison with `main` the freeze makes (`againstMain`).
  *
@@ -32,24 +34,24 @@ import { saidOf, stateOf } from "./Supersession.rules.ts"
 
 /** One key's value decoded by its schema: none when the key is absent, the schema's words when it is not its shape. */
 const readKey = <T>(input: {
-  readonly fields: { readonly [key: string]: unknown }
+  readonly fields: R.ReadonlyRecord<string, unknown>
   readonly key: ChoiceKey
   readonly schema: S.Decoder<T>
 }): Result.Result<O.Option<T>, string> =>
   O.match(R.get(input.fields, input.key), {
     onNone: () => Result.succeed(O.none<T>()),
-    onSome: (value) => Result.map(Result.mapError(S.decodeUnknownResult(input.schema)(value), saidOf), O.some)
+    onSome: (value) => S.decodeUnknownResult(input.schema)(value).pipe(Result.mapError(saidOf), Result.map(O.some))
   })
 
 /**
  * The five fields a frontmatter gives, each decoded by its own schema, and the keys whose value is not its shape with
  * the schema's words. A key that does not decode is none in the choice.
  *
- * @category rules
+ * @category getters
  */
-export const choiceOf = (fields: {
-  readonly [key: string]: unknown
-}): { readonly choice: Choice; readonly unread: ReadonlyArray<{ readonly key: ChoiceKey; readonly said: string }> } => {
+export const choiceOf = (
+  fields: R.ReadonlyRecord<string, unknown>
+): { readonly choice: Choice; readonly unread: ReadonlyArray<{ readonly key: ChoiceKey; readonly said: string }> } => {
   const chose = readKey({ fields, key: ChoiceKey.Enum.chose, schema: WhoChose })
   const asked = readKey({ fields, key: ChoiceKey.Enum.asked, schema: HowAsked })
   const options = readKey({ fields, key: ChoiceKey.Enum.options, schema: OfferedOptions })
@@ -83,9 +85,31 @@ const openKeys: ReadonlyArray<ChoiceKey> = [ChoiceKey.Enum.options, ChoiceKey.En
 const allKeys: ReadonlyArray<ChoiceKey> = ChoiceKey.literals
 
 /**
+ * `chose: orchestrator` without `asked: delegated`, or the reverse, on a decision that is no longer open.
+ */
+const mismatchedOf = (input: {
+  readonly file: string
+  readonly line: number
+  readonly open: boolean
+  readonly choice: Choice
+}): ReadonlyArray<ChoiceFinding> => {
+  const { file, line, choice } = input
+  if (input.open) return A.empty<ChoiceFinding>()
+  return O.match(O.all({ chose: choice.chose, asked: choice.asked }), {
+    onNone: () => A.empty<ChoiceFinding>(),
+    onSome: ({ chose, asked }) =>
+      WhoChose.is.orchestrator(chose) === HowAsked.is.delegated(asked)
+        ? A.empty<ChoiceFinding>()
+        : [ChoiceFinding.cases.Mismatched.make({ file, line, chose, asked })]
+  })
+}
+
+/**
  * What one decision's who-chose fields lack or get wrong. `fresh` says whether `main` does not hold the decision yet:
  * only then is a missing key refused. A decision whose frontmatter has no state it can read is left to the check that
  * refuses that.
+ *
+ * **Details**
  *
  * - Every key present is held to its shape (`Unread`).
  * - New and open: `options` and `recommended` are required; new and answered or superseded (a superseded decision was
@@ -97,12 +121,12 @@ const allKeys: ReadonlyArray<ChoiceKey> = ChoiceKey.literals
  * - The orchestrator chooses only under delegation: `chose: orchestrator` goes with `asked: delegated` and nothing
  *   else, both ways (`Mismatched`).
  *
- * @category rules
+ * @category getters
  */
 export const choiceFindings = (input: {
   readonly file: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
+  readonly fields: R.ReadonlyRecord<string, unknown>
+  readonly keys: R.ReadonlyRecord<string, number>
   readonly fresh: boolean
 }): ReadonlyArray<ChoiceFinding> => {
   const { file, fields, keys, fresh } = input
@@ -136,28 +160,20 @@ export const choiceFindings = (input: {
     readonly key: ChoiceFinding.NotOffered["key"]
     readonly value: O.Option<string>
   }): ReadonlyArray<ChoiceFinding> =>
-    O.match(
-      O.filter(value, (label) => O.isSome(choice.options) && !isOffered({ options: choice.options, label })),
-      {
+    value.pipe(
+      O.filter((label) => O.isSome(choice.options) && !isOffered({ options: choice.options, label })),
+      O.match({
         onNone: () => A.empty(),
         onSome: (label) => [
           ChoiceFinding.cases.NotOffered.make({ file, line: lineOf(key), key, state: state.value, value: label })
         ]
-      }
+      })
     )
   const byOrchestrator = O.exists(choice.chose, WhoChose.is.orchestrator)
   const notOffered = A.appendAll(
     offered({ key: ChoiceKey.Enum.recommended, value: choice.recommended }),
     byOrchestrator ? offered({ key: ChoiceKey.Enum.answer, value: choice.answer }) : A.empty()
   )
-  const mismatched = open
-    ? A.empty<ChoiceFinding>()
-    : O.match(O.all({ chose: choice.chose, asked: choice.asked }), {
-        onNone: () => A.empty<ChoiceFinding>(),
-        onSome: ({ chose, asked }) =>
-          WhoChose.is.orchestrator(chose) === HowAsked.is.delegated(asked)
-            ? A.empty<ChoiceFinding>()
-            : [ChoiceFinding.cases.Mismatched.make({ file, line: lineOf(ChoiceKey.Enum.chose), chose, asked })]
-      })
+  const mismatched = mismatchedOf({ file, line: lineOf(ChoiceKey.Enum.chose), open, choice })
   return A.flatten([unreadable, missing, carried, notOffered, mismatched])
 }

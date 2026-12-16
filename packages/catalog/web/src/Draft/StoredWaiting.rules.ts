@@ -8,17 +8,16 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { $I } from "../internal/identity.ts"
 import { Line } from "./values/Line.value.ts"
 import { Named } from "./values/Named.value.ts"
-import type { OlderHeld } from "./values/OlderHeld.value.ts"
-import { OlderHold } from "./values/OlderHold.value.ts"
 import { Side } from "./values/Side.value.ts"
 import { StoredLine } from "./values/StoredLine.value.ts"
 import { StoredSide } from "./values/StoredSide.value.ts"
@@ -27,11 +26,12 @@ import { Waiting } from "./values/Waiting.value.ts"
 import { WaitingEntry } from "./values/WaitingEntry.value.ts"
 
 const sideFrom = (stored: StoredSide): Side =>
-  Side.make({
-    ...stored,
-    // Kept between visits, it waited.
-    live: false
-  })
+  Side.make(
+    Struct.assign(stored, {
+      // Kept between visits, it waited.
+      live: false
+    })
+  )
 
 const sideTo = ({ dates, decision, here, madeOn, overtaken, refused, seen }: Side): StoredSide =>
   StoredSide.make({ decision, madeOn, dates, seen, here, overtaken, refused })
@@ -58,57 +58,14 @@ const olderSide = (parts: {
     onNone: () => Side.make(LegacySide.make(rest)),
     onSome: (madeOn) => Side.make({ ...rest, madeOn })
   })
-  return O.match(seen, { onNone: () => initial, onSome: (seen) => Side.make({ ...initial, seen }) })
+  return O.match(seen, { onNone: () => initial, onSome: (seen) => Side.make(Struct.assign(initial, { seen })) })
 }
 
 /**
- * One row on hold as an older page kept it, as its line. A gone tab's decision held beside this tab's own is told by
- * what is not there: kept as the row's own, with this tab's in `thisTab` or (older still) only among the rows that
- * waited, it has no closed tabs' decisions beside it.
+ * The draft's waiting rows from what this browser kept.
+ *
+ * @category converting
  */
-const olderLine = (input: {
-  readonly held: OlderHeld
-  readonly seen: O.Option<Side["seen"]>
-  /** This tab's own decision of the row waited beside it. */
-  readonly waits: boolean
-}): Line => {
-  const { held, seen, waits } = input
-  const closed = A.map(O.match(held.closed, { onNone: A.empty, onSome: identity }), (one) =>
-    olderSide({ ...one, madeOn: O.some(one.madeOn), here: false, overtaken: false })
-  )
-  const own = (parts: { readonly overtaken: boolean; readonly refused: O.Option<string> }): ReadonlyArray<Side> => [
-    olderSide({ decision: held.mine, madeOn: O.some(held.madeOn), seen, here: true, ...parts }),
-    ...closed
-  ]
-  const gone = (refused: O.Option<string>): ReadonlyArray<Side> => [
-    olderSide({
-      decision: held.mine,
-      madeOn: O.some(held.madeOn),
-      seen: O.none(),
-      here: false,
-      overtaken: false,
-      refused
-    }),
-    ...closed
-  ]
-  return OlderHold.match(held.why, {
-    Refused: ({ reason }): Line =>
-      Line.make({
-        sides: waits ? gone(O.some(reason)) : own({ overtaken: false, refused: O.some(reason) }),
-        theirs: O.none()
-      }),
-    Elsewhere: ({ theirs }) =>
-      Line.make({ sides: own({ overtaken: true, refused: O.none() }), theirs: O.some(theirs) }),
-    // This tab's own waits beside the line, or is saved: what is asked about is the others'.
-    OtherTab: ({ thisTab }) =>
-      Line.make({
-        sides: O.isNone(thisTab) && A.isReadonlyArrayNonEmpty(closed) ? closed : gone(O.none()),
-        theirs: O.none()
-      })
-  })
-}
-
-/** The draft's waiting rows from what this browser kept. */
 export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
   O.map(stored, (entry): Waiting => {
     const confirms = O.flatten(entry.confirms)
@@ -117,7 +74,10 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
         onNone: () => Named.make({ rows: entry.rows }),
         onSome: (beside) => Named.make({ rows: entry.rows, beside })
       })
-      const all = O.match(entry.theirs, { onNone: () => named, onSome: (theirs) => Named.make({ ...named, theirs }) })
+      const all = O.match(entry.theirs, {
+        onNone: () => named,
+        onSome: (theirs) => Named.make(Struct.assign(named, { theirs }))
+      })
       return Waiting.make({ rows: {}, lines: {}, confirms, leftOver: O.some(all) })
     }
     const made = entry.madeOn
@@ -133,35 +93,66 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
       })
     )
     const initial = Waiting.make({ rows: older, lines: {}, confirms, leftOver: O.none() })
-    const withHeld = O.match(entry.held, {
-      onNone: () => initial,
-      onSome: (held) => ({
-        ...initial,
-        lines: R.map(held, (held, rowId) => olderLine({ held, seen: seenOf(rowId), waits: R.has(older, rowId) }))
-      })
-    })
     const withLines = O.match(entry.lines, {
-      onNone: () => withHeld,
-      onSome: (lines) => ({
-        ...withHeld,
-        lines: {
-          ...withHeld.lines,
-          ...R.map(lines, (line) => Line.make({ sides: A.map(line.sides, sideFrom), theirs: line.theirs }))
-        }
-      })
+      onNone: () => initial,
+      onSome: (lines) =>
+        Struct.assign(initial, {
+          lines: {
+            ...R.map(lines, (line) => Line.make({ sides: A.map(line.sides, sideFrom), theirs: line.theirs }))
+          }
+        })
     })
     return O.match(entry.waits, {
       onNone: () => withLines,
-      onSome: (waits) => ({ ...withLines, rows: { ...withLines.rows, ...R.map(waits, sideFrom) } })
+      onSome: (waits) =>
+        Struct.assign(withLines, { rows: R.union(withLines.rows, R.map(waits, sideFrom), (_, next) => next) })
     })
   })
 
-/** The name of the import's file, as it was kept with the rows: none where an older page kept them. */
+/**
+ * The name of the import's file, as it was kept with the rows: none where an older page kept them.
+ *
+ * @category getters
+ */
 export const fileNameOf = (stored: StoredWaiting): O.Option<string> => O.flatMap(stored, (entry) => entry.fileName)
 
-/** The draft's waiting rows as this browser keeps them, with the name of the import's file. */
+/**
+ * The draft's waiting rows as this browser keeps them, with the name of the import's file.
+ *
+ * @category converting
+ */
 export const toStored: {
+  /**
+   * Data-last. Keeping storage empty when there is no pending draft.
+   *
+   * **Example** (Keeping storage empty when there is no pending draft)
+   *
+   * ```ts
+   * import { toStored } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import * as O from "effect/Option"
+   *
+   * const waits = O.none<Waiting>()
+   * const stored = toStored(O.some("rows.csv"))(waits)
+   * O.isNone(stored) // => true
+   * ```
+   */
   (fileName: O.Option<string>): (waits: O.Option<Waiting>) => StoredWaiting
+  /**
+   * Data-first. Saving a pending confirmation with its filename.
+   *
+   * **Example** (Saving a pending confirmation with its filename)
+   *
+   * ```ts
+   * import { toStored } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import * as O from "effect/Option"
+   *
+   * const waits = Waiting.make({ rows: {}, lines: {}, confirms: O.some(3), leftOver: O.none() })
+   * const stored = toStored(O.some(waits), O.some("rows.csv"))
+   * O.flatMap(stored, (entry) => entry.fileName) // => O.some("rows.csv")
+   * ```
+   */
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting
 } = dual(2, (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting =>
   O.map(waits, (entry) =>
@@ -169,7 +160,6 @@ export const toStored: {
       fileName,
       confirms: O.some(entry.confirms),
       seen: O.none(),
-      held: O.none(),
       madeOn: {},
       ...O.match(entry.leftOver, {
         onSome: (named) => ({
@@ -195,28 +185,41 @@ export const toStored: {
   )
 )
 
-const asText = S.fromJsonString(StoredWaiting)
-const decodeText = S.decodeUnknownOption(asText)
-const encodeText = S.encodeOption(asText)
-
 /**
  * Waiting rows read from the text this browser keeps under their key: none where there is none or it cannot be read.
  * For a read that must see the browser's storage as it is now (another tab may have changed it since this page read).
+ *
+ * @category converting
  */
 export const waitingFromText = (text: O.Option<string>): O.Option<Waiting> => text.pipe(storedFromText, toWaiting)
 
-/** The entry itself read from that text, with the name of the import's file: none where it cannot be read. */
+/**
+ * The entry itself read from that text, with the name of the import's file: none where it cannot be read.
+ *
+ * @category converting
+ */
 export const storedFromText = (text: O.Option<string>): StoredWaiting =>
-  O.flatMap(text, (text) => O.flatten(decodeText(text)))
+  O.flatMap(text, (text) => O.flatten(StoredWaiting.FromJson.decodeUnknownOption(text)))
 
 /**
  * The waiting rows as they come back after a reload: written as this browser keeps them, and read again.
  *
- * @example keptForm(waiting(draft)) // what `Opened` finds after the page is loaded again
+ * **Example** (Keeping an empty waiting queue empty after a reload)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+ *
+ * const form = keptForm(O.none())
+ * O.isNone(form)
+ * // => true
+ * ```
+ *
+ * @category getters
  */
 export const keptForm = (waits: O.Option<Waiting>): O.Option<Waiting> =>
   waits.pipe(
     toStored(O.none()),
-    encodeText,
+    StoredWaiting.FromJson.encodeOption,
     O.flatMap((text) => waitingFromText(O.some(text)))
   )

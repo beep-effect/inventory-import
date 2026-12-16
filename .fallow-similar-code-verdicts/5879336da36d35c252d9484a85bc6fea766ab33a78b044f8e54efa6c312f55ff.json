@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5879336da36d35c252d9484a85bc6fea766ab33a78b044f8e54efa6c312f55ff",
+  "review_key": "similar-code:review:v1:c6429cf93877df5571b34200b81a49210a8520a13e96c4d6814deb15164364f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

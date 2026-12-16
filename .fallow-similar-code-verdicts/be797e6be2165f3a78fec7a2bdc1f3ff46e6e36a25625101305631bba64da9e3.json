@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be797e6be2165f3a78fec7a2bdc1f3ff46e6e36a25625101305631bba64da9e3",
+  "review_key": "similar-code:review:v1:7206137c4c7055cf89e139d79ac6b5d68fafe57e2998ae54095bbc0617b51d8e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionDetectionSnapshot builds the detector snapshot; makeBeliefVersionRef builds the edge-version reference schema. Different records."
+}

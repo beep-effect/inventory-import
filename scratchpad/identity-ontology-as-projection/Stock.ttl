@@ -1,0 +1,19 @@
+@prefix : <https://example.org/stock#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/stock> a owl:Ontology .
+
+:Shelf a owl:Class ;
+    rdfs:comment "A storage location whose stock can be counted" .
+
+:EmptyShelf a owl:Class ;
+    rdfs:subClassOf :Shelf ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :unitsOnHand ; owl:hasValue 0 ] .
+
+:unitsOnHand a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "Units on the shelf at the latest count" ;
+    rdfs:domain :Shelf ;
+    rdfs:range [ a rdfs:Datatype ; owl:onDatatype xsd:integer ; owl:withRestrictions ( [ xsd:minInclusive 0 ] ) ] .

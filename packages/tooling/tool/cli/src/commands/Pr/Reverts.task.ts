@@ -1,7 +1,7 @@
 /**
  * The revert guard's reading of git: each file the branch modifies since its merge base with the base, its blobs at
  * the head and the merge base, and the copies before the base's last changes to it, through one `git cat-file` batch
- * a file. `pr open` refuses with `revertedMessage` when `revertedFiles` finds one (goals/merge-conflicts).
+ * a file. `pr open` refuses with `revertedMessage` when `revertedFiles` finds one.
  *
  * @packageDocumentation
  */
@@ -19,7 +19,11 @@ import { revertedFiles } from "./Reverts.rules.ts"
 import type { RevertedFile } from "./Reverts.schema.ts"
 import { EarlierCopy, FileHistory } from "./Reverts.schema.ts"
 
-/** How many of the base's changes to a file are read back: enough for the day's merges, few enough to stay quick. */
+/**
+ * How many of the base's changes to a file are read back: enough for the day's merges, few enough to stay quick.
+ *
+ * @category constants
+ */
 export const RECENT_CHANGES = 20
 
 const git = Effect.fn("Reverts.git")(function* (call: {
@@ -63,11 +67,9 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
     head: blob(0),
     base: blob(1),
     earlier: A.filterMap(changes, (change, index) =>
-      Result.fromOption(
-        O.map(blob(index + 2), (before) =>
-          EarlierCopy.make({ commit: change.commit, subject: change.subject, before })
-        ),
-        () => undefined
+      blob(index + 2).pipe(
+        O.map((before) => EarlierCopy.make({ commit: change.commit, subject: change.subject, before })),
+        Result.fromOption(() => undefined)
       )
     )
   })
@@ -76,7 +78,7 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
 /**
  * The files the branch at HEAD puts back to a copy `base` had before a change it already has.
  *
- * @category tasks
+ * @category programs
  */
 export const revertedOnto = Effect.fn("Reverts.revertedOnto")(function* (
   base: string

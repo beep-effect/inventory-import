@@ -7,11 +7,11 @@
  */
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
-import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -26,28 +26,63 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
-import { AccessLive } from "@inventory/access-host/Host"
+import { AgentConfigurationRoute } from "@inventory/access-host/AgentConfiguration"
+import { authReferenceUrl } from "@inventory/access-host/AuthReference"
+import type { AccessLive } from "@inventory/access-host/Host"
+import { KeyItemsRoute } from "@inventory/access-host/KeyItems"
+import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
+import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
+import { ItemOriginsD1 } from "@inventory/catalog-host/ItemOriginsD1"
 import type { Identity } from "@inventory/kernel/Identity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
+import { CatalogStoresD1, ImportLinesFromCatalogD1 } from "@inventory/model-app/CatalogHost"
 
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
 import { sessionCookieScheme } from "../api/v1/Document.rules.ts"
 import type { AddressLimit } from "./AddressLimit.service.ts"
 import { LimitedByAddress } from "./AddressLimit.service.ts"
+import { unanswered, unsecuredAnswer } from "./ApiResponse.rules.ts"
 import { Handlers } from "./App.handlers.ts"
+import { FoundingAccounts } from "./FoundingAccounts.service.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
-import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, StageUploadOverCatalog } from "./Models.service.ts"
+import {
+  ImportCommandsOverCatalog,
+  ItemCommandsOverCatalog,
+  MemberCommandsOverAccess,
+  ModelAllowanceOverUsage,
+  StageUploadOverCatalog,
+  UploadCommandsOverCatalog
+} from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
+import type { PurchasingBinding } from "./Purchasing.route.ts"
+import { purchasingRoutes } from "./Purchasing.route.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
-import { unsecuredAnswer, withSecurityHeaders } from "./Security.rules.ts"
+import { withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
+
+/**
+ * The name the reference page's document selector gives the app's own API.
+ *
+ * @category constants
+ */
+export const inventoryReferenceTitle = "Inventory API"
+
+/**
+ * The name the reference page's document selector gives Better Auth's routes.
+ *
+ * @category constants
+ */
+export const authReferenceTitle = "Authentication"
 
 /**
  * How the reference page is set up. Every option is one Scalar reads; none loads anything from another origin.
@@ -64,6 +99,14 @@ import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from ".
  *   logs a console warning that it is "trying to add a Cookie header": it does that for any scheme sent in a cookie,
  *   with this option or without it, and a browser never lets a page set that header. The request still carries the
  *   real session cookie, which the browser adds itself, so "Try it" works; the warning is Scalar's, and harmless.
+ *   Better Auth's document names its scheme the same (`sessionCookieScheme` in the access host's `AuthReference` module).
+ * - `sources`: two documents on one page, picked from the page's document selector. "Inventory API" is the document
+ *   Effect embeds (the helper always adds `content`, and a source without its own takes it); "Authentication" is
+ *   Better Auth's, fetched from this origin (`authReferenceUrl`, served in development only), with `content: null`
+ *   so the embedded one does not win over its `url`. The documents are never merged: both define a schema named
+ *   `Member`, and each keeps its own servers, so a request sent from either goes to its own base (/api/v1 or
+ *   /api/auth). Scalar 1.81, the version Effect bundles, reads `sources` as its multi-document configuration;
+ *   Effect's `ScalarConfig` does not list it, and the object is passed to Scalar as it is.
  */
 const scalarOptions = {
   withDefaultFonts: false,
@@ -71,7 +114,11 @@ const scalarOptions = {
   showOperationId: true,
   defaultOpenAllTags: true,
   favicon: "/favicon.svg",
-  authentication: { preferredSecurityScheme: sessionCookieScheme }
+  authentication: { preferredSecurityScheme: sessionCookieScheme },
+  sources: [
+    { title: inventoryReferenceTitle, slug: "inventory-api", default: true },
+    { title: authReferenceTitle, slug: "authentication", url: authReferenceUrl, content: null }
+  ]
 }
 
 /**
@@ -79,6 +126,8 @@ const scalarOptions = {
  * production build drops it and the 3 MB Scalar bundle with it: production serves the OpenAPI document and no page.
  * Its bundled script, not `HttpApiScalar.layerCdn`, which loads an unpinned script from a CDN with no integrity
  * check; the page's own content security policy is in Security.rules.ts.
+ *
+ * @category layers
  */
 export const DocsRoute = import.meta.env.DEV
   ? HttpApiScalar.layer(Api, { path: docsPath, scalar: scalarOptions })
@@ -90,6 +139,8 @@ export const DocsRoute = import.meta.env.DEV
  * through, needing the services and `BetterAuth`. `identity` is the `Identity` middleware's
  * implementation: the caller chooses it (worker.main.ts passes `SessionIdentityLive`, which reads the session; the tests
  * pass the header identity, `IdentityLive`), so this file never pulls one into a build.
+ *
+ * @category layers
  */
 export const makeRoutes = <E, R>(options: {
   readonly development: boolean
@@ -101,6 +152,9 @@ export const makeRoutes = <E, R>(options: {
   Layer.mergeAll(
     HttpApiBuilder.layer(Api, { openapiPath: openApiPath }),
     SignInRoute,
+    McpRoute,
+    AgentConfigurationRoute,
+    KeyItemsRoute,
     options.docs ? DocsRoute : Layer.empty,
     OtlpProxyRoute,
     ModelRoute,
@@ -117,39 +171,88 @@ export const makeRoutes = <E, R>(options: {
   )
 
 /**
+ * The catalog's items as the MCP list, over whatever provides `ImportStore`.
+ *
+ * @category layers
+ */
+export const McpItemsFromImports = Layer.effect(
+  McpItemSource,
+  Effect.gen(function* () {
+    const imports = yield* ImportStore
+    const list: McpItemSourceShape["list"] = (organizationId: OrganizationId) =>
+      imports.items(organizationId).pipe(
+        Effect.flatMap((rows) =>
+          StoredItem.Collection.encodeEffect(rows).pipe(
+            Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
+            Effect.catch(() => Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" })))
+          )
+        )
+      )
+    return McpItemSource.of({ list })
+  }).pipe(Effect.withSpan("App.mcpItems"))
+)
+
+/**
  * Every service the handlers use, on a given model service, the app's models and the one session lookup: the Worker
  * passes `ModelLive` (its key), the models where they run (over the binding, or in memory under plain Vite) and
  * `SessionLookupLive`; the tests none or a scripted model, the models in memory and the header lookup. Built once and
  * shared by the Worker and the tests, so a service added here is added everywhere.
+ *
+ * @category layers
  */
 export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
+  /** Access membership and audit storage shared by identity and the services. */
+  readonly access: typeof AccessLive
   readonly ai: Layer.Layer<OpenRouter, E, R>
   readonly production: boolean
   /** Where the app's models run (`Models.ts`): over the service binding, or in this Worker's memory. */
   readonly models: Layer.Layer<Models, ME, MR>
-  /** The one session lookup: what the forwarding route checks a live read's address by, and the memory host reads. */
+  /** The session lookup shared by the app and the in-memory model host. */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
-  // The access context (its ports on D1 and the session answer) and the model.
-  const base = Layer.mergeAll(AccessLive(options), options.ai)
+  // The access context (its ports on D1 and the session answer) and the model. Its audit trail reads the confirm and
+  // take-back lines the catalog's model keeps (`ImportLineSource`), which Confirm and Take back no longer write to
+  // the trail where the model took them.
+  const base = Layer.mergeAll(options.access(options).pipe(Layer.provide(ImportLinesFromCatalogD1)), options.ai)
   // The app's models, the session lookup beside them, and the gateway to the day's model allowance through them.
   const reach = options.models.pipe(Layer.provideMerge(options.sessions), Layer.provide(base))
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
-  // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
-  const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
-  return Layer.mergeAll(base, reach, gateway, StageUploadOverCatalog.pipe(Layer.provide(reach)), catalog, commands)
+  const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
+  // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1, and
+  // which import stored an item a confirm would replace that the model's rows do not hold yet.
+  const commands = ImportCommandsOverCatalog.pipe(
+    Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, ItemOriginsD1))
+  )
+  // An item's edit is the catalog's model's, on the version its rows hold; D1's item row follows it.
+  const itemCommands = ItemCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, CatalogStoresD1)))
+  return Layer.mergeAll(
+    base,
+    reach,
+    gateway,
+    StageUploadOverCatalog.pipe(Layer.provide(reach)),
+    UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
+    // An organization the access model holds as founded has its people acts sent to the model.
+    MemberCommandsOverAccess.pipe(Layer.provide(reach)),
+    catalog,
+    mcpItems,
+    commands,
+    itemCommands
+  )
 }
 
 /**
- * The whole app on a given database, identity and sign-in. Settings come from the ConfigProvider the caller provides
- * (src/server/Settings.config.ts).
+ * The whole app on a given database, identity and sign-in. The caller provides the ConfigProvider for server settings.
  * `production` picks the log format's default and the sign-in defaults; `docs` mounts the API reference page; `auth`
  * is Better Auth on the D1 binding (`signIn` in SignIn.layer.ts), which the identity, the session answer and /api/auth/* share;
  * `http` is how it reaches the collector, so a test can answer for it without the network.
+ *
+ * @category layers
  */
 export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
+  /** Access membership and audit storage shared by identity and the services. */
+  readonly access: typeof AccessLive
   readonly database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>
   readonly identity: Layer.Layer<Identity, IE, IR>
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
@@ -163,33 +266,43 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly models: Layer.Layer<Models, ME, MR>
   /** The one session lookup (`SessionLookupLive` in the Worker). */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
-}) =>
-  makeRoutes({
+  readonly purchasing?: PurchasingBinding | undefined
+}) => {
+  const observability = Observability.layer({ production: options.production })
+  return makeRoutes({
     development: !options.production,
     docs: options.docs,
     identity: options.identity,
     limit: options.limit
   }).pipe(
+    Layer.merge(purchasingRoutes(options.purchasing)),
     Layer.provide(options.http),
+    Layer.provide(FoundingAccounts.layer),
     Layer.provide(
       servicesWith({
-        ai: ModelLive({ production: options.production }),
+        access: options.access,
         production: options.production,
         models: options.models,
-        sessions: options.sessions
-      })
+        sessions: options.sessions,
+        ai: ModelLive({ production: options.production })
+      }).pipe(Layer.provide(observability))
     ),
-    Layer.provide(options.auth),
-    Layer.provide(options.database),
+    // Auth captures the configured logger for SDK callbacks and logs during its own build.
+    Layer.provide(options.auth.pipe(Layer.provide(observability))),
+    Layer.provide(options.database.pipe(Layer.provide(observability))),
     Layer.provide(HttpServer.layerServices),
-    // Merged, not just provided: the logger, log level and error reporter must be in the context requests run in.
-    Layer.provideMerge(Observability.layer({ production: options.production })),
+    // Endpoint handlers capture their build context. Install logging on the serving runtime so the
+    // request can supply its own OTLP logger when the handler runs.
+    Layer.merge(observability),
     Layer.provideMerge(HttpTracing)
   )
+}
 
 /**
  * The app as the Worker's entry runs it: `serve` answers one request, `dispose` closes the app's layer. Both are
  * Effects, so nothing here runs one: the entry (worker.main.ts) does, and a test yields them.
+ *
+ * @category models
  */
 export type Served = {
   readonly serve: (request: Request) => Effect.Effect<Response>
@@ -206,16 +319,6 @@ const secured = (request: Request) => (response: Response) =>
       Effect.logError("The response could not be given its security headers").pipe(Effect.as(unsecuredAnswer()))
     )
   )
-
-/**
- * What a request is answered with when the app could not answer it at all: its layer failed to build (a missing
- * binding, a setting that does not decode, a model Worker that is not bound), so every request rejects, and the
- * reporter that would have said why lived in that layer. The answer is a 500 that still carries the security headers,
- * with no body, and the whole cause is one log line on the runtime the entry runs (the edge's, not the app's), with
- * every reason and its stack. Nothing of it reaches the response.
- */
-const unanswered = (cause: Cause.Cause<unknown>): Effect.Effect<Response> =>
-  Effect.logError("The app could not answer", cause).pipe(Effect.as(unsecuredAnswer()))
 
 /**
  * `answer` served in the services of `edge` (the hashing the headers need, and whatever `answer` asks for), each
@@ -241,7 +344,9 @@ const servedIn: {
   ): Served => ({
     serve: (request) =>
       edge.contextEffect.pipe(
-        Effect.flatMap((context) => Effect.provideContext(Effect.flatMap(answer(request), secured(request)), context)),
+        Effect.flatMap((context) =>
+          answer(request).pipe(Effect.flatMap(secured(request)), Effect.provideContext(context))
+        ),
         Effect.catchCause(unanswered)
       ),
     dispose: Effect.all([dispose, edge.disposeEffect], { concurrency: "unbounded", discard: true })
@@ -251,10 +356,16 @@ const servedIn: {
 /**
  * The app served: every response leaves with the API's security headers. The router's web handler is a promise, the
  * library's edge, taken in here; it answers every request, failures included, so it never rejects.
+ *
+ * @category constructors
  */
 export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): Served => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler } = HttpRouter.toWebHandler(app, { memoMap })
+  const { dispose, handler } = HttpRouter.toWebHandler(app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Digest.layerWebCrypto, { memoMap })
   return servedIn(
     edge,
@@ -267,14 +378,20 @@ export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): S
  * The Worker's app: `toServe`, and each request also runs with its own tracing (RequestTelemetry.service.ts: Effect DevTools
  * and OTLP), finished after the router has answered by `afterAnswer`. The entry hands that work to the platform's
  * `waitUntil`; the response does not wait for the flush.
+ *
+ * @category constructors
  */
 export const toTracedServe = <E, TE>(options: {
   readonly app: Layer.Layer<never, E, HttpRouter.HttpRouter>
   readonly telemetry: Layer.Layer<RequestTelemetry, TE>
   readonly afterAnswer: (work: Effect.Effect<void>) => Effect.Effect<void>
-}): Served => {
+}): Served & { readonly ready: Effect.Effect<void, TE> } => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler } = HttpRouter.toWebHandler(options.app, { memoMap })
+  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
   const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry
@@ -287,9 +404,12 @@ export const toTracedServe = <E, TE>(options: {
       (scope) => options.afterAnswer(scope.done)
     )
   })
-  return servedIn(
-    edge,
-    answer,
-    Effect.promise(() => dispose())
-  )
+  return {
+    ...servedIn(
+      edge,
+      answer,
+      Effect.promise(() => dispose())
+    ),
+    ready: Effect.all([Effect.promise(() => ready()), edge.contextEffect], { concurrency: 1, discard: true })
+  }
 }

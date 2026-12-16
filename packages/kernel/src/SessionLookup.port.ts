@@ -1,10 +1,11 @@
 /**
- * The one session lookup and the one member check every model's `Session` middleware is to rest on (Benjamin,
- * 2026-11-26: "A port in the kernel", implemented once in the access context's host). A model's middleware is to ask
- * who a request's session acts as and get a verdict it may trust for at most one minute (his answer of the same day,
- * "One minute at most"); a guarded read is to ask whether a member is still in their organization. The `/api/v1`
- * `Identity` middleware asks it, and so do the usage model's `Session` Layer on the model's Worker
- * (`apps/model/src/Session.layer.ts`) and its one guarded read (`AllowanceToday`'s `validate`). The one thing not to break: nothing a request sends chooses who acts. The headers can only refuse, never name the member.
+ * The shared session lookup and member check used by the API and each model's session middleware. The access host
+ * implements both. The session determines who acts, and a request's headers can only narrow who may act.
+ *
+ * **Details**
+ *
+ * A verdict is trusted for at most one minute. A guarded live read also checks that the member remains in their
+ * organization before sending an update.
  *
  * @packageDocumentation
  */
@@ -12,38 +13,74 @@
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Headers from "effect/http/Headers"
 
-import type { NotSignedIn } from "./AccessError.errors.ts"
+import { AccessReason, NotSignedIn } from "./AccessError.errors.ts"
+import type { UserId } from "./Ids.id.ts"
 import { Member } from "./Member.schema.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
+import { DisplayName } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** How long a verdict about a member may be trusted before the session is read again (Benjamin, 2026-11-26). */
+/** The most time a session verdict may be trusted. */
 const trustedFor = Duration.minutes(1)
 
 /**
- * Who a request's session acts as, and until when that answer may be trusted. A live read is judged again at `until`,
- * which a model's `Session` Layer sets as its expiry (the usage model's does); a command or a query is judged on every
- * call, so it reads `member` only.
+ * Who a request's session acts as, and until when that answer may be trusted
+ *
+ * **Details**
+ *
+ * A model's `Session` layer sets a live read to expire at `until`. A command or query reads `member` and judges
+ * the session again on every call.
  *
  * **Example** (A verdict made now, for a session that lasts for days)
  *
- * ```ts broken
- * import { SessionVerdict } from "@inventory/kernel/SessionLookup"
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
  * import * as O from "effect/Option"
+ * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+ * import { Member } from "@inventory/kernel/Member"
+ * import { SessionVerdict } from "@inventory/kernel/SessionLookup"
  *
- * SessionVerdict.judged({ member, at: now, sessionEnds: O.none() }).until // one minute after now
+ * const dana = Member.make({
+ *   id: MemberId.make("mem_dana"),
+ *   name: "Dana Whitfield",
+ *   role: "editor",
+ *   organizationId: OrganizationId.make("org_prairie"),
+ *   organizationName: "Prairie Supply"
+ * })
+ * const at = DateTime.makeUnsafe("2026-11-27T09:00:00.000Z")
+ *
+ * const verdict = SessionVerdict.judged({
+ *   member: dana,
+ *   at,
+ *   sessionEnds: O.none(),
+ *   operator: false,
+ *   impersonator: O.none()
+ * })
+ * DateTime.formatIso(verdict.until) // => "2026-11-27T09:01:00.000Z"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: unique symbol }>()(
   S.Struct({
     member: S.suspend(() => Member).pipe(S.annotateKey({ description: "The member the request acts as" })),
+    operator: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether the signed-in account is on the named operator list. Those accounts cannot change memberships"
+      })
+    ),
+    impersonator: DisplayName.pipe(
+      S.annotateKey({
+        description: "The operator signed in as this person. None: the person signed in themselves"
+      }),
+      S.OptionFromNullOr
+    ),
     until: S.DateTimeUtc.pipe(
       S.annotateKey({
         description:
@@ -65,10 +102,14 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
     readonly member: Member
     readonly at: DateTime.Utc
     readonly sessionEnds: O.Option<DateTime.Utc>
+    readonly operator: boolean
+    readonly impersonator: O.Option<DisplayName>
   }): SessionVerdict => {
     const atMost = DateTime.addDuration(made.at, trustedFor)
     return SessionVerdict.make({
       member: made.member,
+      operator: made.operator,
+      impersonator: made.impersonator,
       until: O.match(made.sessionEnds, { onNone: () => atMost, onSome: (end) => DateTime.min(end, atMost) })
     })
   }
@@ -78,16 +119,21 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
    * email.
    */
   static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
-/**
- * `SessionVerdict` on the wire.
- *
- * @category schemas
- */
 export declare namespace SessionVerdict {
+  /**
+   * A resolved member and expiry as they cross the session lookup boundary.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly member: Member.Encoded
+    readonly operator: boolean
+    readonly impersonator: DisplayName.Encoded | null
     readonly until: DateTime.Utc
   }
 }
@@ -95,7 +141,7 @@ export declare namespace SessionVerdict {
 /**
  * What the session lookup does: who a session acts as, and whether a member is still in their organization.
  *
- * @category ports
+ * @category services
  */
 export interface SessionLookupShape {
   /**
@@ -107,11 +153,19 @@ export interface SessionLookupShape {
   /**
    * The member as their organization's record holds them now: none once they were removed, or when they were never
    * in that organization. A guarded read asks it on every push, so that a removed member receives nothing
-   * more (access-04): the usage model's `AllowanceToday` does. `StorageUnavailable` when the record could not be read.
+   * more. The usage model's `AllowanceToday` makes that check. `StorageUnavailable` means the lookup could not
+   * read the member's record.
    */
   readonly memberNow: (
     member: Pick<Member, "id" | "organizationId">
   ) => Effect.Effect<O.Option<Member>, StorageUnavailable>
+  /**
+   * The account a named operator signed in with on these headers: none when the account is not on the operator list,
+   * or when an operator is signed in as somebody else. Membership is not asked, so an operator who belongs to no
+   * organization is still found. `NotSignedIn` when there is no session; `StorageUnavailable` when it could not be
+   * read.
+   */
+  readonly operatorOf: (headers: Headers.Headers) => Effect.Effect<O.Option<UserId>, NotSignedIn | StorageUnavailable>
 }
 
 /**
@@ -119,6 +173,38 @@ export interface SessionLookupShape {
  * context's host implements it; a model's host is to turn its verdict into the model's own `CurrentActor` and, for a
  * live read, the verdict's expiry.
  *
- * @category ports
+ * @category services
  */
 export class SessionLookup extends Context.Service<SessionLookup, SessionLookupShape>()($I.id("SessionLookup")) {}
+
+/**
+ * A `verdictOf` that finds no session on any request: every call is refused `NotSignedIn`, asked to sign in.
+ *
+ * **When to use**
+ *
+ * In a lookup made for a story, a proof or a test whose session names who acts by another way, so that no request is
+ * ever given a member from headers.
+ *
+ * @category predicates
+ */
+export const noVerdict: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+  function* (): Effect.fn.Return<never, NotSignedIn> {
+    return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+  }
+)
+
+/**
+ * An `operatorOf` that finds no operator on any request.
+ *
+ * **When to use**
+ *
+ * In a lookup made for a story, a proof or a test that never reaches the access model's admin path, so that no request
+ * is ever taken for an operator's.
+ *
+ * @category predicates
+ */
+export const noOperator: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")(
+  function* (): Effect.fn.Return<O.Option<UserId>> {
+    return O.none()
+  }
+)

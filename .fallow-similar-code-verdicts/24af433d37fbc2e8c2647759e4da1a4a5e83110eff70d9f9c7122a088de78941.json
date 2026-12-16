@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:24af433d37fbc2e8c2647759e4da1a4a5e83110eff70d9f9c7122a088de78941",
+  "review_key": "similar-code:review:v1:0100549144efb064f4e85959dbc7c44508df7c22c41aaa2e44789febfae5fc0c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "undoneSentence says back to; cannotUndoSentence says cannot undo. Different sentences."
+}

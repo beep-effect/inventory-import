@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ed67eddd4ea40631584750c35757f1c486a12349e168d86a73b38f4c1564eb7",
+  "review_key": "similar-code:review:v1:fe9428784d0d330e3dff1769bb2033b62bb4f3c35f090abd60db1b051db66ede",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders <TooltipTriggerPart>; MenuTrigger (menu.tsx) renders <MenuTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

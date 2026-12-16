@@ -1,8 +1,9 @@
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertExitFailure, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -10,6 +11,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { D1Binding } from "@beep/d1/D1"
 import { readerTags } from "@beep/locale/LocaleTag"
@@ -29,7 +31,17 @@ import { Member } from "@inventory/kernel/Member"
 import { Instant } from "@inventory/kernel/Text"
 
 import type { TestFetch } from "./support/app.ts"
-import { TestDatabase, answerAs, browser, settingsLayer, signInApp, signInStart, testSettings } from "./support/app.ts"
+import {
+  TestDatabase,
+  answerAs,
+  browser,
+  logMark,
+  loggedSince,
+  settingsLayer,
+  signInApp,
+  signInStart,
+  testSettings
+} from "./support/app.ts"
 
 // Sign-in end to end: real requests through the Worker's own composition (`makeApp`, the session identity, Better
 // Auth's routes beside the HttpApi) on a real D1 database in workerd, with the migrations and the local test accounts
@@ -37,6 +49,48 @@ import { TestDatabase, answerAs, browser, settingsLayer, signInApp, signInStart,
 // would otherwise skip itself under test.
 
 const password = testAccountPassword
+
+for (const level of ["Warn", "Error"]) {
+  describe(`auth logging at ${level}`, () => {
+    it.effect(
+      "uses the app's log settings for startup and SDK diagnostics",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        // Building the HTTP handler starts auth. Capture that startup and the subsequent request in one window.
+        const mark = yield* logMark
+        const email = "unknown-member@example.test"
+        const app = signInApp({
+          ...signInStart,
+          settings: { LOG_LEVEL: level, LOG_FORMAT: "json", BETTER_AUTH_SECRET: "" }
+        })
+        // Build this test's own app for the one request, and release it before the logs are read.
+        const response = yield* Layer.build(app).pipe(
+          Effect.flatMap((context) => browser("10.0.0.83").signIn(email).pipe(Effect.provideContext(context))),
+          Effect.scoped
+        )
+        expect(response.status).toBe(401)
+        const logs = yield* loggedSince(mark)
+        const authWarnings = A.filter(
+          Str.split("\n")(logs),
+          (line) =>
+            Str.includes("BETTER_AUTH_SECRET is not set")(line) ||
+            Str.includes("Better Auth reported a diagnostic")(line)
+        )
+        expect(logs).not.toContain(email)
+        if (level === "Warn") {
+          expect(authWarnings).toEqual(
+            expect.arrayContaining([
+              expect.stringMatching(/"message":"BETTER_AUTH_SECRET is not set[^"]*","level":"WARN"/),
+              expect.stringMatching(/"message":"Better Auth reported a diagnostic","level":"WARN"/)
+            ])
+          )
+        } else {
+          expect(authWarnings).toEqual([])
+        }
+      }),
+      60000
+    )
+  })
+}
 
 // A write any editor may make and a viewer may not: the start of an upload, as the upload screen sends it.
 const head = (fileName: string) => ({
@@ -51,6 +105,45 @@ const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileNa
 
 // Starting workerd through the platform proxy took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
+  it.effect(
+    "claims a case-insensitive username on the same account and refuses another member the same name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const dana = browser("10.0.0.91")
+      const priya = browser("10.0.0.92")
+      const visitor = browser("10.0.0.93")
+      const path = "/api/auth/username/claim"
+      const post = (body: unknown) => ({ method: "POST", body: O.some(body), extra: {} }) as const
+      const get = { method: "GET", body: O.none(), extra: {} } as const
+      const free = { previous: null }
+      expect((yield* visitor.send(path, post({ ...free, username: "DANA.1" }))).status).toBe(401)
+      yield* dana.signIn("dana@example-works.test")
+      yield* priya.signIn("priya@example-works.test")
+      expect((yield* dana.send(path, post({ ...free, username: "Da" }))).status).toBe(400)
+      expect((yield* dana.send(path, post({ ...free, username: "Dana.1", name: "Other" }))).status).toBe(200)
+      expect((yield* dana.send(path, post({ ...free, username: "dana.1" }))).status).toBe(200)
+      expect((yield* priya.send(path, post({ ...free, username: "DANA.1" }))).status).toBe(409)
+      expect((yield* priya.send(path, post({ ...free, username: "priya.nick" }))).status).toBe(200)
+      expect((yield* dana.send(path, post({ previous: "Dana.1", username: "PRIYA.NICK" }))).status).toBe(409)
+      const signed = yield* visitor.send("/api/auth/sign-in/username", post({ username: "DANA.1", password }))
+      expect(signed.status).toBe(200)
+      expect(signed.json).toMatchObject({
+        user: { id: "usr_dana", name: "Dana Whitfield", email: "dana@example-works.test" }
+      })
+      expect((yield* dana.send(path, post({ previous: "Dana.1", username: "dana.new" }))).status).toBe(200)
+      expect((yield* dana.send("/api/auth/username/current", get)).json).toEqual({ username: "dana.new" })
+      expect((yield* visitor.send("/api/auth/sign-in/username", post({ username: "DANA.1", password }))).status).toBe(
+        401
+      )
+      expect((yield* priya.send(path, post({ previous: "priya.nick", username: "DANA.1" }))).status).toBe(200)
+      const reassigned = yield* visitor.send("/api/auth/sign-in/username", post({ username: "dana.1", password }))
+      expect(reassigned.status).toBe(200)
+      expect(reassigned.json).toMatchObject({ user: { email: "priya@example-works.test" } })
+      const renamed = yield* visitor.send("/api/auth/sign-in/username", post({ username: "DANA.NEW", password }))
+      expect(renamed.json).toMatchObject({ user: { id: "usr_dana", name: "Dana Whitfield" } })
+      expect((yield* dana.signIn("dana@example-works.test")).status).toBe(200)
+    })
+  )
+
   it.effect(
     "resolves browser, organization and personal language and keeps the raw session private",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
@@ -154,7 +247,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(people.json).toMatchObject([{ name: "Ada Park", email: "ada@example.test", role: "admin" }])
       const first = yield* Effect.map(answerAs(people, S.Array(Person)), A.head)
       assertTrue(O.isSome(first), "expected Ada on the People page")
-      yield* S.decodeUnknownEffect(Instant)(first.value.joinedAt).pipe(Effect.orDie)
+      yield* Instant.decodeUnknownEffect(first.value.joinedAt).pipe(Effect.orDie)
     })
   )
 
@@ -268,7 +361,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   )
 
   it.effect(
-    "refuses a viewer every write and the model check, and an editor an admin action, on the server",
+    "refuses a viewer every write, and an editor an admin action, on the server",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const priya = browser("10.0.0.4")
       yield* priya.signIn("priya@example-works.test")
@@ -278,13 +371,8 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(write.status).toBe(403)
-      const writeRefused = yield* S.decodeUnknownEffect(Forbidden)(write.json)
+      const writeRefused = yield* Forbidden.decodeUnknownEffect(write.json)
       expect(writeRefused.required).toBe("editor")
-      // The model check spends the key: the same rule as a write.
-      const spend = yield* priya.send("/api/v1/system/ai-check", { method: "POST", body: O.none(), extra: {} })
-      expect(spend.status).toBe(403)
-      const spendRefused = yield* S.decodeUnknownEffect(Forbidden)(spend.json)
-      expect(spendRefused.required).toBe("editor")
       const role = yield* priya.send("/api/v1/people/mem_priya/role", {
         method: "POST",
         body: O.some({ role: "admin" }),
@@ -292,7 +380,8 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       expect(role.status).toBe(403)
 
-      // An editor may write, but may not make themselves an admin: the organization plugin refuses it.
+      // An editor may write, but may not make themselves an admin: the People route refuses it, and Better Auth's own
+      // role route is closed.
       const marcus = browser("10.0.0.5")
       yield* marcus.signIn("marcus@example-works.test")
       expect(
@@ -302,7 +391,13 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
           extra: {}
         })).status
       ).toBe(200)
-      const promote = yield* marcus.send("/api/auth/organization/update-member-role", {
+      const promote = yield* marcus.send("/api/v1/people/mem_marcus/role", {
+        method: "POST",
+        body: O.some({ role: "admin" }),
+        extra: {}
+      })
+      expect(promote.status).toBe(403)
+      const pluginPromote = yield* marcus.send("/api/auth/organization/update-member-role", {
         method: "POST",
         body: O.some({
           memberId: "mem_marcus",
@@ -310,7 +405,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         }),
         extra: {}
       })
-      expect(promote.status).toBe(403)
+      expect(pluginPromote.status).toBe(404)
       expect(
         (yield* Effect.flatMap(
           marcus.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} }),
@@ -456,7 +551,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       const read = yield* tabs.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: dana })
       expect([write.status, read.status]).toEqual([401, 401])
-      const refused = yield* S.decodeUnknownEffect(NotSignedIn)(write.json)
+      const refused = yield* NotSignedIn.decodeUnknownEffect(write.json)
       expect(refused.reason).toBe("This page was opened for somebody else than is signed in now. Load the page again.")
       // Nothing of hers was made as him, and his own page is served as before.
       const his = { "x-page-member": "mem_marcus/org_prairie" }
@@ -530,7 +625,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: { "x-acting-as": "mem_dana" }
       })
       expect(me.status).toBe(401)
-      const notSignedIn = yield* S.encodeEffect(S.toCodecJson(NotSignedIn))(
+      const notSignedIn = yield* NotSignedIn.JsonValue.encodeEffect(
         NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       )
       expect(me.json).toEqual(notSignedIn)
@@ -569,9 +664,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(view.status).toBe(200)
-      const answer = yield* S.decodeUnknownEffect(S.toCodecJson(ViewOutcome))(view.json).pipe(
-        Effect.flatMap(Effect.fromResult)
-      )
+      const answer = yield* ViewOutcome.JsonValue.decodeUnknownEffect(view.json).pipe(Effect.flatMap(Effect.fromResult))
       expect(AnsweredBy.guards.Rules(answer.answeredBy)).toBe(true)
       expect(answer.changes).toMatchObject([{ kind: "Sort", column: "name", direction: "Asc" }])
       expect(
@@ -595,7 +688,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       expect(crossSite.status).toBe(403)
       // The answer is the typed refusal: it decodes as one, or the test stops here.
-      yield* S.decodeUnknownEffect(CrossSiteRequest)(crossSite.json)
+      yield* CrossSiteRequest.decodeUnknownEffect(crossSite.json)
       assertNone(elsewhere.cookie())
       // Better Auth's own checks, on under test: a callback to another origin is refused...
       const callback = yield* browser("10.0.0.16").send("/api/auth/sign-in/email", {
@@ -627,7 +720,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         }
       })
       expect(write.status).toBe(403)
-      yield* S.decodeUnknownEffect(CrossSiteRequest)(write.json)
+      yield* CrossSiteRequest.decodeUnknownEffect(write.json)
     })
   )
 
@@ -635,18 +728,21 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     "limits sign-in attempts from one address to 10 a minute",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const guesser = browser("10.0.0.11")
-      const statuses: Array<number> = []
-      for (let attempt = 0; attempt < 11; attempt++) {
-        const answer = yield* guesser.send("/api/auth/sign-in/email", {
-          method: "POST",
-          body: O.some({
-            email: "dana@example-works.test",
-            password: `guess number ${attempt}`
-          }),
-          extra: {}
-        })
-        statuses.push(answer.status)
-      }
+      const statuses = yield* Effect.forEach(
+        A.range(0, 10),
+        (attempt) =>
+          guesser
+            .send("/api/auth/sign-in/email", {
+              method: "POST",
+              body: O.some({
+                email: "dana@example-works.test",
+                password: `guess number ${attempt}`
+              }),
+              extra: {}
+            })
+            .pipe(Effect.map((answer) => answer.status)),
+        { concurrency: 1 }
+      )
       expect(A.every(A.take(statuses, 10), (status) => status === 401)).toBe(true)
       expect(statuses[10]).toBe(429)
       // Another address is not affected.
@@ -691,7 +787,14 @@ layer(settingsLayer({ ...testSettings, BETTER_AUTH_SECRET: "" }), { timeout: "60
       "a production build refuses to start, and says how to set one",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const started = yield* Effect.gen(function* () {
-          return signIn({ database: yield* D1Binding, production: true, backgroundTasks: O.none(), rateLimit: true })
+          return signIn({
+            database: yield* D1Binding,
+            production: true,
+            backgroundTasks: O.none(),
+            rateLimit: true,
+            signInCodes: O.none(),
+            configureReference: identity
+          })
         }).pipe(Layer.unwrap, Layer.provide(TestDatabase), Layer.build, Effect.scoped, Effect.exit)
         assertTrue(Exit.isFailure(started), "expected failureCause to be present")
         const failureCause = started.cause

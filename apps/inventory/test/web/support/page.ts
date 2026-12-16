@@ -13,10 +13,10 @@ import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -35,7 +35,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import "./sonner.ts"
+import "./toast.ts"
 
 /** What a page did and has, for the test to look at and to set. */
 interface Page {
@@ -50,27 +50,11 @@ interface Page {
   readonly locks: ReadonlyArray<string>
   /** The requests that asked who is signed in, oldest first: each is answered when the test says. */
   readonly asked: ReadonlyArray<{
-    readonly headers: Readonly<Record<string, string>>
+    readonly headers: R.ReadonlyRecord<string, string>
     readonly answer: { (status: number): (body: string) => void; (body: string, status: number): void }
     readonly fail: () => void
   }>
 }
-
-const storage = (of: Record<string, string>) =>
-  ({
-    getItem: (key: string) => StorageTwin.getItem(of, key),
-    setItem: (key: string, value: string) => {
-      of[key] = value
-    },
-    removeItem: (key: string) => {
-      delete of[key]
-    },
-    key: (index: number) => O.match(A.get(R.keys(of), index), { onNone: () => null, onSome: identity }),
-    get length() {
-      return R.size(of)
-    }
-    // literal-case: property names on the referenced type.
-  }) satisfies Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">
 
 /** Each request is recorded by the page open when the client sends it. */
 const open = MutableRef.make<((request: Page["asked"][number]) => void) | undefined>(undefined)
@@ -89,7 +73,7 @@ vi.mock("effect/http/FetchHttpClient", () => ({
               Effect.succeed(
                 HttpClientResponse.fromWeb(
                   request,
-                  new Response(body, { status, headers: { "content-type": "application/json" } })
+                  new Response(body, { status, headers: R.singleton("content-type", "application/json") })
                 )
               )
             )
@@ -188,7 +172,7 @@ export const openPage = (input: {
     href: "http://localhost/",
     assign: (to: string) => left.push(to),
     reload: () => {
-      MutableRef.update(reloads, (count) => count + 1)
+      MutableRef.update(reloads, Num.increment)
     }
   }
   const goTo: History["pushState"] = (_state, _title, to) => {
@@ -202,13 +186,18 @@ export const openPage = (input: {
     innerWidth: 1440,
     location,
     history: { pushState: goTo, replaceState: goTo },
-    localStorage: storage(page.kept),
-    sessionStorage: storage(page.tab),
+    localStorage: StorageTwin.storageOf(page.kept),
+    sessionStorage: StorageTwin.storageOf(page.tab),
     matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
   })
   Object.assign(globalThis, {
     window,
     location,
+    // ui-sdk asks whether the browser has the top layer before it draws a popup: this one has, so a popup is drawn in
+    // place, as in a browser.
+    HTMLElement: class {
+      showPopover() {}
+    },
     document: Object.assign(new EventTarget(), {
       cookie: "",
       visibilityState: "visible",
@@ -234,7 +223,7 @@ const organizations = [
 ]
 /** A session answer as the server writes it, through the contract's own schema. */
 const sessionJson = (state: SessionState): string =>
-  Result.getOrThrowWith(S.encodeResult(S.fromJsonString(SessionState))(state), identity)
+  Result.getOrThrowWith(SessionState.FromJson.encodeResult(state), identity)
 
 /** The web fixtures' test accounts, used in session fixtures. */
 export const TestAccount = LiteralKit(["Dana", "Marcus"]).annotate({ description: "A web fixture's test account" })
@@ -276,7 +265,7 @@ export const signedInWithMemberships = ({
 }: FixtureMember & { readonly memberships: ReadonlyArray<OrganizationChoice> }): string =>
   sessionJson(
     Ready.make({
-      email: Result.getOrThrow(S.decodeResult(AccountEmail)(`${accountName[who]}@example.com`)),
+      email: Result.getOrThrow(AccountEmail.decodeResult(`${accountName[who]}@example.com`)),
       actor: Member.make({
         id: MemberId.make(`mem_${accountName[who]}`),
         name: DisplayName.make(accountName[who]),
@@ -289,11 +278,33 @@ export const signedInWithMemberships = ({
     })
   )
 
+const featuresWithAuthenticator = SignInFeatures.make({
+  testAccounts: O.none(),
+  authenticator: O.some(true),
+  pwnedPasswordCheck: false,
+  signUp: "Closed"
+})
+
+const noOrganizationAnswer = ({
+  email,
+  features: siteFeatures
+}: {
+  readonly email: string
+  readonly features: SignInFeatures
+}): string =>
+  sessionJson(
+    NoOrganization.make({
+      email: Result.getOrThrow(AccountEmail.decodeResult(email)),
+      organizations: [],
+      features: siteFeatures
+    })
+  )
+
 /** The session's answer when nobody is signed in, and when the account is in no organization. */
 export const nobody = sessionJson(SignedOut.make({ features }))
 /** The session's answer when the account named by `email` is in no organization. */
-export const inNoOrganizationAs = (email: string): string =>
-  sessionJson(
-    NoOrganization.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)(email)), organizations: [], features })
-  )
+export const inNoOrganizationAs = (email: string): string => noOrganizationAnswer({ email, features })
+/** The session's answer when the account named by `email` is in no organization on a site offering authenticator settings. */
+export const inNoOrganizationWithAuthenticator = (email: string): string =>
+  noOrganizationAnswer({ email, features: featuresWithAuthenticator })
 export const inNoOrganization = inNoOrganizationAs("dana@example.com")

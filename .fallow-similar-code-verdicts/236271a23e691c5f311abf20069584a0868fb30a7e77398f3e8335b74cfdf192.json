@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:236271a23e691c5f311abf20069584a0868fb30a7e77398f3e8335b74cfdf192",
+  "review_key": "similar-code:review:v1:3968f12285b3084e6822366b2196d66524c9a7b2d55fe86c7f6c11d5352f95c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

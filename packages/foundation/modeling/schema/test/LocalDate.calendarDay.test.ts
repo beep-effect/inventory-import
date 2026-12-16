@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/test/LocalDate.calendarDay.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/test/LocalDate.calendarDay.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { fcRuns } from "./support/fcRuns.ts";
 import { CalendarDay, calendarDayFromParts, calendarDayPattern } from "@beep/schema/LocalDate";
 import { it } from "@effect/vitest";
@@ -7,6 +7,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils";
 import * as Arbitrary from "effect/Arbitrary";
 import * as A from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Num from "effect/Number";
 import * as O from "effect/Option";
 import * as S from "effect/Schema";
 import * as Str from "effect/String";
@@ -51,9 +52,8 @@ class LeapCandidates extends S.Opaque<LeapCandidates, { readonly brand: unique s
 ) {}
 
 const isOnTheCalendarModel = ({ year, month, day }: WrittenParts): boolean =>
-  year >= 1 &&
-  year <= 9999 &&
-  O.exists(A.get(monthLengthsModel(year), month - 1), (length) => day >= 1 && day <= length);
+  Num.between(year, { minimum: 1, maximum: 9999 }) &&
+  O.exists(A.get(monthLengthsModel(year), month - 1), (length) => Num.between(day, { minimum: 1, maximum: length }));
 
 const writtenModel = ({ year, month, day }: WrittenParts): string =>
   `${Str.padStart(4, "0")(String(year))}-${Str.padStart(2, "0")(String(month))}-${Str.padStart(2, "0")(String(day))}`;
@@ -105,8 +105,8 @@ describe("CalendarDay", () => {
   );
 
   it("calendarDayFromParts pads small years and refuses fractional, negative and non-finite parts", () => {
-    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), "0004-02-29");
-    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), "2024-03-04");
+    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), CalendarDay.make("0004-02-29"));
+    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), CalendarDay.make("2024-03-04"));
     for (const parts of [
       { year: 0, month: 1, day: 1 },
       { year: 10_000, month: 1, day: 1 },

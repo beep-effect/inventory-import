@@ -5,7 +5,7 @@
  *
  * A package has one composer, made in its `identity.ts`, among its source's internals, by one call that takes its
  * `package.json` name. An identifier is that name, a `/` and the declaration's own name: `@inventory/kernel/Role`.
- * The composer has three verbs, one for each thing Effect's constructors (and `@alchemy.run/domain`'s makers) take,
+ * The composer has four verbs, one for each thing Effect's constructors (and `@alchemy.run/domain`'s makers) take,
  * and the constructor stays at the call site, so a reader, the Effect language service and the repository's laws all
  * see Effect.
  *
@@ -34,6 +34,7 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import type * as S from "effect/Schema"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
@@ -233,11 +234,10 @@ type OnlyKnown<Extras, Target> = [Exclude<KnownKeys<Extras>, KnownKeys<Target>>]
       ? unknown
       : Refused<"identity: a record's keys are written out (this one has an index signature, which hides a typo)">
     : unknown
-  : {
-      readonly [
-        K in Exclude<KnownKeys<Extras>, KnownKeys<Target>>
-      ]: Refused<"identity: not an annotation Effect or the domain library knows (a typo?)">
-    }
+  : R.ReadonlyRecord<
+      Exclude<KnownKeys<Extras>, KnownKeys<Target>>,
+      Refused<"identity: not an annotation Effect or the domain library knows (a typo?)">
+    >
 
 // `true` when the two are one type, not merely assignable each way.
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
@@ -272,6 +272,37 @@ export interface Composer<P extends string = string> {
    * Never a tagged error's tag, which stays the short name.
    */
   readonly id: <const N extends string>(name: Name<N>) => Identifier<P, N>
+  /** The stable segment and class of a persisted Domain.RequestContext key, both literal names. */
+  readonly requestContext: {
+    /**
+     * Data-first - Supply the segment and class together.
+     *
+     * **Example** (Naming a request context)
+     *
+     * ```ts
+     * import * as Identity from "@beep/identity/Identity"
+     *
+     * const $I: Identity.Composer<"@example/library"> = Identity.make("@example/library")
+     * $I.requestContext("Actor", "CurrentActor")
+     * // => "@example/library/Actor/CurrentActor"
+     * ```
+     */
+    <const G extends string, const N extends string>(segment: Name<G>, name: Name<N>): `${P}/${G}/${N}`
+    /**
+     * Data-last - Give the class first and the persisted segment last.
+     *
+     * **Example** (Providing the segment last)
+     *
+     * ```ts
+     * import * as Identity from "@beep/identity/Identity"
+     *
+     * const $I: Identity.Composer<"@example/library"> = Identity.make("@example/library")
+     * $I.requestContext("CurrentActor")("Actor")
+     * // => "@example/library/Actor/CurrentActor"
+     * ```
+     */
+    <const N extends string>(name: Name<N>): <const G extends string>(segment: Name<G>) => `${P}/${G}/${N}`
+  }
   /**
    * The record `{ ...extras, identifier }`: the last argument of a `@alchemy.run/domain` block, and a schema's wire
    * side (`S.annotateEncoded`). Written `named("Name", { description })`; the second signature is the pipeable one
@@ -422,5 +453,14 @@ export const make = <const P extends string>(packageName: P & Refuse<PackageName
     ): Annotated<Schema> => keepStatics(self, self.annotate({ ...extras, identifier: id(name) }))
   )
 
-  return { packageName: root, id, named, annotate }
+  const requestContext: Composer<P>["requestContext"] = dual(
+    2,
+    <const G extends string, const N extends string>(segment: Name<G>, name: Name<N>): `${P}/${G}/${N}` => {
+      const group: G = segment
+      const leaf: N = name
+      return `${root}/${group}/${leaf}`
+    }
+  )
+
+  return { packageName: root, id, requestContext, named, annotate }
 }

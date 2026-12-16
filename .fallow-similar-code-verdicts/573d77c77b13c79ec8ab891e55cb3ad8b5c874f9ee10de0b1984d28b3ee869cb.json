@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:573d77c77b13c79ec8ab891e55cb3ad8b5c874f9ee10de0b1984d28b3ee869cb",
+  "review_key": "similar-code:review:v1:99e9d9da3c7d8910d001fcf52a74a085ec99c833b448235b30fb148cf4aa4afe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored kit: validateErrorEffect checks a failure value against the error schema; validateFailReasonEffect passes defects, interrupts and a Never schema through untouched and calls validateErrorEffect only for a failure."
+}

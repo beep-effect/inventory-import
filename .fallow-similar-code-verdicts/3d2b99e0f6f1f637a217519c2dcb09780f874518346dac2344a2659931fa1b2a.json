@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3d2b99e0f6f1f637a217519c2dcb09780f874518346dac2344a2659931fa1b2a",
+  "review_key": "similar-code:review:v1:55e3e8b21be58cc7cb8212d87a9f033607ea4ef649bb89a94bda67f45cb827f4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "npm-spec's roundTripsWith accepts a separate generation schema alongside the codec to constrain arbitrary inputs independently, whereas markdown's file-local roundTrips generates directly from the codec schema."
+}

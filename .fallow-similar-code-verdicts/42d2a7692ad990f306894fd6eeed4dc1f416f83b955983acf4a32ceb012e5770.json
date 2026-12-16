@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42d2a7692ad990f306894fd6eeed4dc1f416f83b955983acf4a32ceb012e5770",
+  "review_key": "similar-code:review:v1:90699dd7eafaeda894093470ba4eecc0b87b1744704accb5cc581156229a37b0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Toml.stringifyResult and Yaml.stringifyResult are each package's public API, calling their own stringifier and options and failing with their own error type."
+}

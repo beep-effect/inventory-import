@@ -8,5 +8,8 @@ import type { Role } from "@inventory/kernel/Role"
 
 import { roleCapabilityWords, roleWords } from "../Access.data.ts"
 
-/** A role as the role boxes offer it: "Viewer: can look". */
+/** A role as the role boxes offer it: "Viewer: can look".
+ *
+ * @category formatting
+ */
 export const roleChoice = (role: Role): string => `${roleWords[role]}: ${roleCapabilityWords[role]}`

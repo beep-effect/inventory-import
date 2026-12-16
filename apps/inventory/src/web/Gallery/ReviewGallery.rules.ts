@@ -6,14 +6,10 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 
 import { MonthComparison } from "./values/MonthComparison.value.ts"
-
-const readMonthComparison = S.decodeOption(MonthComparison)
 
 /**
  * The problem shown for a negative monthly stock count.
@@ -50,7 +46,7 @@ export const belowZero: {
    */
   (onHand: string, month: string): O.Option<Problem>
 } = dual(2, (onHand: string, month: string): O.Option<Problem> =>
-  O.exists(readMonthComparison(onHand), Str.startsWith("-"))
+  MonthComparison.hasNegativePrefix(onHand)
     ? Problem.makeOption({
         kind: "below",
         answer: { kind: "Type", column: "onHand" },

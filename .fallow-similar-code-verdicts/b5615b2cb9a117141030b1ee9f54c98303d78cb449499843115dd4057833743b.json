@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5615b2cb9a117141030b1ee9f54c98303d78cb449499843115dd4057833743b",
+  "review_key": "similar-code:review:v1:1d0ad65ca0f30c4290eb7acb3e5b1dd83890975c38851bf6e6489d0edfd1cc62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noticeAgrees is one part takeBackDifferences calls: it judges only the Result step's interrupted notice against the case (required after a cut-off, absent after a whole take-back), while takeBackDifferences judges every page. A helper and its caller, already one implementation."
+}

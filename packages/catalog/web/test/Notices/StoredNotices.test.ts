@@ -20,20 +20,20 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { noticeSentence, withNotice } from "@inventory/catalog-web/Notices/Notices.rules"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
-import { noticesFromText, noticesText } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
+import { NoticesKept } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { importId, registryOnTestClock, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 
-const out = decisionFromFlags({ out: true })
-const kept = decisionFromFlags({ kept: true })
+const out = RowDecision.fromFlags({ out: true })
+const kept = RowDecision.fromFlags({ kept: true })
 const millis = 1764400000000
 const at = DateTime.makeUnsafe(millis)
 
@@ -77,36 +77,42 @@ const olderFixture =
 
 describe("a tab's notices as this browser keeps them", () => {
   it("kept as this text, are read and written again as the same text", () => {
-    expect(noticesText(noticesFromText(O.some(noticesFixture)))).toEqual(O.some(noticesFixture))
+    expect(NoticesKept.FromJson.encodeOption(NoticesKept.FromJson.readStored(O.some(noticesFixture)))).toEqual(
+      O.some(noticesFixture)
+    )
   })
 
   it("are written as this text, and read back to the same notices", () => {
-    expect(noticesText(O.some(notices()))).toEqual(O.some(noticesFixture))
-    expect(noticesFromText(O.some(noticesFixture))).toEqual(O.some(notices()))
+    expect(NoticesKept.FromJson.encodeOption(O.some(notices()))).toEqual(O.some(noticesFixture))
+    expect(NoticesKept.FromJson.readStored(O.some(noticesFixture))).toEqual(O.some(notices()))
   })
 
   it("kept by an older release without named or theirs, are read as the same notices", () => {
-    expect(noticesFromText(O.some(olderFixture))).toEqual(O.some(notices()))
+    expect(NoticesKept.FromJson.readStored(O.some(olderFixture))).toEqual(O.some(notices()))
   })
 
   it("keeps a fractional timestamp as whole milliseconds and drops only an unrepresentable date", () => {
     const stored = Str.replace(noticesFixture, "1764400000000", "1764400000000.9")
-    expect(noticesText(noticesFromText(O.some(stored)))).toEqual(O.some(noticesFixture))
+    expect(NoticesKept.FromJson.encodeOption(NoticesKept.FromJson.readStored(O.some(stored)))).toEqual(
+      O.some(noticesFixture)
+    )
     const expiredDate = Str.replace(stored, "1764400000000.9", "1e20")
-    expect(noticesFromText(O.some(expiredDate))).toEqual(O.some(A.drop(notices(), 1)))
+    expect(NoticesKept.FromJson.readStored(O.some(expiredDate))).toEqual(O.some(A.drop(notices(), 1)))
   })
 
   it("none is null, and reads as none", () => {
-    expect(noticesText(O.none())).toEqual(O.some("null"))
-    expect(noticesFromText(O.some("null"))).toEqual(O.none())
-    expect(noticesFromText(O.none())).toEqual(O.none())
+    expect(NoticesKept.FromJson.encodeOption(O.none())).toEqual(O.some("null"))
+    expect(NoticesKept.FromJson.readStored(O.some("null"))).toEqual(O.none())
+    expect(NoticesKept.FromJson.readStored(O.none())).toEqual(O.none())
   })
 
   it("text that is not a record of notices, or a notice of a case it does not know, reads as none", () => {
-    expect(noticesFromText(O.some("{"))).toEqual(O.none())
-    expect(noticesFromText(O.some(`{"_tag":"TakenUp"}`))).toEqual(O.none())
+    expect(NoticesKept.FromJson.readStored(O.some("{"))).toEqual(O.none())
+    expect(NoticesKept.FromJson.readStored(O.some(`{"_tag":"TakenUp"}`))).toEqual(O.none())
     expect(
-      noticesFromText(O.some(`[{"_tag":"Moved","importId":"imp-1","fileName":null,"rows":[],"at":1764400000000}]`))
+      NoticesKept.FromJson.readStored(
+        O.some(`[{"_tag":"Moved","importId":"imp-1","fileName":null,"rows":[],"at":1764400000000}]`)
+      )
     ).toEqual(O.none())
   })
 })
@@ -139,16 +145,9 @@ describe("a notice left for another tab", () => {
         removeItem: (key: string) => {
           delete kept[key]
         },
-        key: (index: number) => {
-          let n = 0
-          for (const key in kept) {
-            if (n === index) return key
-            n += 1
-          }
-          return null
-        },
+        key: (index: number) => StorageTwin.key(R.keys(kept), index),
         get length() {
-          return R.keys(kept).length
+          return R.size(kept)
         }
       } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
       const tab: Record<string, string> = { "inventory:tab": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f" }
@@ -207,7 +206,7 @@ it("merges overlapping take-up notices in row order with the earlier filename, a
     rows: ["row-2", "row-3"],
     at: DateTime.add(at, { milliseconds: 1 })
   })
-  const saved = withNotice(withNotice(O.none(), first), later)
+  const saved = O.none().pipe(withNotice(first), withNotice(later))
   const merged = Notice.cases.TakenUp.make({ ...later, fileName: first.fileName, rows: ["row-1", "row-2", "row-3"] })
   expect(saved).toEqual(O.some([merged]))
   expect(noticeSentence(merged).text).toContain("items_messy.csv")

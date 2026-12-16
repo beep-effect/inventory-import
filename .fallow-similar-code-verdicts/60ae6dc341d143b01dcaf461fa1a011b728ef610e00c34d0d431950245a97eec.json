@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60ae6dc341d143b01dcaf461fa1a011b728ef610e00c34d0d431950245a97eec",
+  "review_key": "similar-code:review:v1:11d78f226b43652035ab4e856c3bbff5e0db47d592910fd7c7496943d3268a24",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode judgeCode judges Effect import paths and re-exports, while importPathsCode reactFaults judges React import aliases and named picks; different libraries and faults."
+}

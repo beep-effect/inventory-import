@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:764eabdc13357641ef92a3ca01526008e52a10ff3f55f66d1666fac7f949e670",
+  "review_key": "similar-code:review:v1:79dec0e902ab995d799800de72ec0183ef73fd1350774315663cd08c269e2584",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax chainRoot unwraps the seven identity wrappers (non-null, chain, parentheses...) and reads computed text properties, while shapesCode chainRoot unwraps only instantiation/as/satisfies and returns {module, member} of the first identifier-owned member."
+}

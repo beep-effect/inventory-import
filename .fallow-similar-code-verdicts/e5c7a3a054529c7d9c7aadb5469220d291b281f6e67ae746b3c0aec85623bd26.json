@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5c7a3a054529c7d9c7aadb5469220d291b281f6e67ae746b3c0aec85623bd26",
+  "review_key": "similar-code:review:v1:5ff8a0f4db55db64fb392801f234fcc21647281cedbbcc22d3276d77ea5aef00",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "localHome in Local.test.ts reads the App fixture's folder and sets only HOME to it; withEnv in pr.ts test support provides a whole caller-given environment as the ConfigProvider. One derives its config from a service, the other takes it as data."
+}

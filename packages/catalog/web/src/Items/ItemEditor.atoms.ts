@@ -17,8 +17,6 @@ import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import { query } from "@beep/browser/Dom"
 import { perKey } from "@beep/browser/PerKey"
 
@@ -33,6 +31,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import type { CatalogClient } from "../Catalog.runtime.ts"
@@ -66,16 +65,21 @@ const savedItems = keptOfMember(() => HashMap.empty<string, StoredItem>())
 /**
  * One item's editor: closed with nothing in it until it is opened, and again once it is closed. Its base is never
  * older than the last save's answer, whether that answer came before the editor opened or while it was open.
+ *
+ * @category constructors
  */
 export const itemEditorOf = perKey(
   (id: StoredItem["id"]): Atom.Writable<ItemEditorState.State, ItemEditorState.Message> =>
     Atom.writable(
       (get) => {
         const saved = HashMap.get(get(savedItems), id)
-        return O.match(HashMap.get(get(openEditors), id), {
-          onNone: () => ItemEditorState.initial,
-          onSome: (editor) => ({ ...editor, base: newerOf(editor.base, saved) })
-        })
+        return get(openEditors).pipe(
+          HashMap.get(id),
+          O.match({
+            onNone: () => ItemEditorState.initial,
+            onSome: (editor) => ({ ...editor, base: newerOf(editor.base, saved) })
+          })
+        )
       },
       (ctx, message) => {
         const current = ctx.get(itemEditorOf(id))
@@ -95,6 +99,8 @@ export const itemEditorOf = perKey(
 /**
  * Opens one item's editor on the item as it stands: its boxes as the form's codec writes them, nothing marked and no
  * notice. Pressed from the row's Edit.
+ *
+ * @category constructors
  */
 export const openEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fn<StoredItem>()(
@@ -113,7 +119,11 @@ export const openEditorOf = perKey((id: StoredItem["id"]) =>
  */
 const savesOut = Atom.make(HashMap.empty<string, number>()).pipe(Atom.keepAlive)
 
-/** True while a save of this item is on its way, wherever it was pressed from. */
+/**
+ * True while a save of this item is on its way, wherever it was pressed from.
+ *
+ * @category constructors
+ */
 export const saveOutOf = perKey((id: string) => Atom.map(savesOut, HashMap.has(id)))
 
 /** Where the Items table is, and how its address names a search. */
@@ -149,7 +159,6 @@ const editAgain = (input: {
 }
 
 /** An edit as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
-const editOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ItemEdit)))
 
 /** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
 const sendEdit = (id: StoredItem["id"]) =>
@@ -159,13 +168,13 @@ const sendEdit = (id: StoredItem["id"]) =>
     const registry = yield* AtomRegistry.AtomRegistry
     const count = (by: number) =>
       registry.update(savesOut, (out) => {
-        const next = O.match(HashMap.get(out, id), { onNone: () => by, onSome: (count) => count + by })
+        const next = out.pipe(HashMap.get(id), O.match({ onNone: () => by, onSome: (count) => count + by }))
         return next > 0 ? HashMap.set(out, id, next) : HashMap.remove(out, id)
       })
     count(1)
     // Sent so that it reaches the server even when the page is left right after Save, while the browser can keep it:
     // a description may be long enough (32,767 characters) to weigh more than that, and is then sent as before.
-    const kept = O.exists(editOnTheWire(save.edit), fitsPastThePage)
+    const kept = O.exists(ItemEdit.FromJson.encodeOption(save.edit), fitsPastThePage)
     return yield* catalogApi
       .send((api) => {
         const edit = api.items.edit({ params: { id }, payload: save.edit })
@@ -179,6 +188,8 @@ const sendEdit = (id: StoredItem["id"]) =>
  * offering "Edit again" with what the person typed and the refusal on its boxes. Afterwards the item's import
  * (whether it can still be taken back), the filters' values and the audit trail are asked again. Someone else's save
  * in between supplies the revision and values for every box the person left alone.
+ *
+ * @category constructors
  */
 export const editItemOf = perKey((id: StoredItem["id"]) =>
   optimisticWrite({
@@ -192,7 +203,7 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
     failed: (save) => `${save.base.name} was not saved.`,
     retry: dual(3, (save: ItemSave, registry: AtomRegistry.AtomRegistry, cause: Cause.Cause<ItemSaveFailure>) => ({
       label: "Edit again",
-      onClick: editAgain({
+      onAction: editAgain({
         registry,
         editor: ItemEditorState.State.cases.Open.make({
           base: save.base,
@@ -210,45 +221,56 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
       toast.success(`Saved ${saved.sku}`)
     }),
     onRefused: dual(3, (error: ItemSaveFailure, save: ItemSave, registry: AtomRegistry.AtomRegistry): boolean =>
-      O.match(changedMeanwhile(error), {
-        onNone: () => false,
-        onSome: (now) => {
-          invalidate(catalogKeys.items)
-          const latest = encodeBoxesOf(now)
-          const retry = Result.isSuccess(latest)
-            ? {
-                action: {
-                  label: "Edit again",
-                  onClick: editAgain({
-                    registry,
-                    editor: ItemEditorState.State.cases.Open.make({
-                      base: now,
-                      opened: latest.success,
-                      initial: keepChangedBoxes(save.typed, save.opened, latest.success),
-                      problems: noProblems,
-                      notice: O.some(itemChangedNotice)
+      error.pipe(
+        changedMeanwhile,
+        O.match({
+          onNone: () => false,
+          onSome: (now) => {
+            invalidate(catalogKeys.items)
+            const latest = encodeBoxesOf(now)
+            const retry = Result.isSuccess(latest)
+              ? {
+                  action: {
+                    label: "Edit again",
+                    onAction: editAgain({
+                      registry,
+                      editor: ItemEditorState.State.cases.Open.make({
+                        base: now,
+                        opened: latest.success,
+                        initial: keepChangedBoxes(save.typed, save.opened, latest.success),
+                        problems: noProblems,
+                        notice: O.some(itemChangedNotice)
+                      })
                     })
-                  })
+                  }
                 }
-              }
-            : {}
-          toast.error("Changed by someone else", {
-            description: `${now.name} was changed by someone else just before you saved, so your change was not saved. Their values are showing.`,
-            ...retry
-          })
-          return true
-        }
-      })
+              : {}
+            toast.error("Changed by someone else", {
+              description: `${now.name} was changed by someone else just before you saved, so your change was not saved. Their values are showing.`,
+              ...retry
+            })
+            return true
+          }
+        })
+      )
     )
   })
 )
 
-/** Saves from the editor's current base, including any revision the server answered while it was open. */
+/**
+ * Saves from the editor's current base, including any revision the server answered while it was open.
+ *
+ * @category constructors
+ */
 export const saveEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fnSync<ItemSaving>()((save, ctx) => ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.Saved.make(save)))
 )
 
-/** Keeps the whole typed draft when an open editor's row leaves and comes back. */
+/**
+ * Keeps the whole typed draft when an open editor's row leaves and comes back.
+ *
+ * @category constructors
+ */
 export const keepDraftOf = perKey((id: StoredItem["id"]) =>
   Atom.fnSync<ItemBoxes.Encoded>()((initial, ctx) =>
     ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.DraftKept.make({ initial }))

@@ -16,10 +16,18 @@ import { Button } from "@inventory/ui/components/button"
 
 import { readAgain } from "./ImportPage.atoms.ts"
 
-/** The import that could not be read again, and what it failed with. */
+/**
+ * The import that could not be read again, and what it failed with.
+ *
+ * @category models
+ */
 export type NotReadAgainProps = { readonly importId: ImportId; readonly error: unknown }
 
-/** Above a step that stays drawn: the import could not be read again, and when it will be. */
+/**
+ * Above a step that stays drawn: the import could not be read again, and when it will be.
+ *
+ * @category constructors
+ */
 export function NotReadAgain(props: NotReadAgainProps) {
   const again = useAtomSet(readAgain)
   return (

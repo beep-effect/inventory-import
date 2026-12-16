@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e93d7efc126c7cd89be5eb8e7b73d08f2d3595e1651f85b0d601973fa7f39ff",
+  "review_key": "similar-code:review:v1:897dbcd539c1a3ada32a17e08fe8a64f24137b5ff672a2817f70843e525635b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are one React.useContext read, but of each file's own RootContext: the stepper's RootScope (steps, orientation, controller) versus the file upload's RootScope (its upload atoms)."
+}

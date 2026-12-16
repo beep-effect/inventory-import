@@ -26,7 +26,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * What the audit trail's read side does: an organization's recent lines, and how many it has.
  *
- * @category ports
+ * @category services
  */
 export interface AuditTrailStoreShape {
   /** The organization's newest 500 lines, newest first. */
@@ -42,7 +42,7 @@ const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) =
 /**
  * Reads of one organization's audit trail.
  *
- * @category ports
+ * @category services
  */
 export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrailStoreShape>()(
   $I.id("AuditTrailStore")

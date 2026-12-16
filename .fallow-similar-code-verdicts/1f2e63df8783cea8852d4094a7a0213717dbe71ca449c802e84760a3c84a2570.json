@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f2e63df8783cea8852d4094a7a0213717dbe71ca449c802e84760a3c84a2570",
+  "review_key": "similar-code:review:v1:1d7efe2964d3865354bb52d0e90d39036d793f121d15a98cf056877ab82ad7dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rawLines splits a JSDoc block into lines with their source ranges; docGotchas uses rawLines to find the Gotchas section's range. Callee and caller."
+}

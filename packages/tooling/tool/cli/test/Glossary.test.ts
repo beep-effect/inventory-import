@@ -28,6 +28,14 @@ const lines = [
   ""
 ]
 
+/** Asserts the first reported stream without changing the expected value. */
+const expectFirstStream = (input: {
+  readonly lines: ReadonlyArray<{ readonly to: string }>
+  readonly to: string
+}): void => {
+  expect(input.lines[0]?.to).toBe(input.to)
+}
+
 describe("trade glossary", () => {
   it.effect(
     "preserves wrapped mistakes, punctuation, labels and sections",
@@ -73,18 +81,18 @@ describe("trade glossary", () => {
             Effect.provideService(Repo, sameDigest)
           )
         const before = yield* check(false)
-        expect(before[0]?.to).toBe("Out")
+        expectFirstStream({ lines: before, to: "Out" })
         const tampered = original + "<!-- Generated from the term files. -->\n"
         yield* repo.write(file, tampered)
         const refused = yield* check(true)
-        expect(refused[0]?.to).toBe("Err")
+        expectFirstStream({ lines: refused, to: "Err" })
         const untouched = yield* repo.text(file)
         expect(untouched).toBe(tampered)
         yield* repo.write(file, original)
         const ctx = yield* Layer.build(CorpusLive)
         yield* migrateGlossary(true).pipe(Effect.provideContext(ctx), Effect.provideService(Repo, sameDigest))
         const complete = yield* check(false)
-        expect(complete[0]?.to).toBe("Out")
+        expectFirstStream({ lines: complete, to: "Out" })
         const fs = yield* FileSystem.FileSystem
         const barcode = repo.join(repo.root, "docs/terms/barcode.md")
         const reviewed = yield* repo.text(barcode)
@@ -117,12 +125,12 @@ describe("trade glossary", () => {
         yield* repo.run("git", ["add", page])
         yield* commit("reintroduce old page")
         const stale = yield* check(false)
-        expect(stale[0]?.to).toBe("Err")
+        expectFirstStream({ lines: stale, to: "Err" })
         yield* repo.write(repo.join(repo.root, "docs/terms/barcode.md"), working)
         const regenerated = yield* check(true)
-        expect(regenerated[0]?.to).toBe("Out")
+        expectFirstStream({ lines: regenerated, to: "Out" })
         const current = yield* check(false)
-        expect(current[0]?.to).toBe("Out")
+        expectFirstStream({ lines: current, to: "Out" })
       })
     )
   })

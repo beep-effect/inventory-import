@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0613f98a43659f0d6bac696289b82c0bc26b9bbc1e6ae5e584098237521ba71",
+  "review_key": "similar-code:review:v1:5cf4b50b3b155d7f0c5925533400b09035b5d177c9ac0c492c3760dcfcbac93a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "terminatedLine builds the expected LineSlice of a line ending in a newline (text without it, length one less, terminated true); unterminatedLine builds one with the full text and terminated false."
+}

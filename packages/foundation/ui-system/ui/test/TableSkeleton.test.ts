@@ -14,7 +14,8 @@ import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { someColumns } from "@inventory/ui/TableSkeleton.rules"
 
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  // An event target: ui-sdk listens on the document for how the person is interacting (keyboard or pointer).
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 afterAll(() => vi.unstubAllGlobals())
@@ -41,15 +42,15 @@ const columns = [
 ]
 
 /**
- * Each skeleton's markup, as its length and hash, captured from `Skeletons.component.tsx` before the skeletons split
- * (ui-grammar step 8), with these same inputs: nothing a person sees may change.
+ * Compares markup length and hash for each skeleton at desktop and phone widths. The pair detects changes
+ * throughout the rendered placeholder without storing the full markup in the test.
  */
 it("draws the table, the table page and the steps skeletons as they were, on a desk and on a phone", () => {
-  expect(drawn(h(TableSkeleton, { caption: "Items", columns }), 1440)).toEqual([35401, 1068244183])
-  expect(drawn(h(TableSkeleton, { caption: "Items", columns, rows: 3 }), 1440)).toEqual([6106, 974084930])
+  expect(drawn(h(TableSkeleton, { caption: "Items", columns }), 1440)).toEqual([35201, 457943803])
+  expect(drawn(h(TableSkeleton, { caption: "Items", columns, rows: 3 }), 1440)).toEqual([6074, 909289922])
   expect(drawn(h(TableSkeleton, { caption: "Items", columns }), 390)).toEqual([5013, 774157890])
   const page = { title: "People", line: true, action: true, views: 2, caption: "People", columns: someColumns(4) }
-  expect(drawn(h(TablePageSkeleton, page), 1440)).toEqual([46630, -299449070])
+  expect(drawn(h(TablePageSkeleton, page), 1440)).toEqual([46430, -1024433218])
   expect(drawn(h(TablePageSkeleton, page), 390)).toEqual([7545, 559867256])
   expect(drawn(h(StepsSkeleton), 1440)).toEqual([0, 5381])
   expect(drawn(h(StepsSkeleton), 390)).toEqual([282, 709353834])

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6979daa87a8b23d89efce6e1f37e89359b5ff114dba64cd5cb3c5301bd018264",
+  "review_key": "similar-code:review:v1:7ad3d80265e425437f7a5628e360f3a99eb2d96515060547aab4556675286eff",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

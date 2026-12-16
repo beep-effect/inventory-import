@@ -27,8 +27,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -42,6 +42,8 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { storageInBackground } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -70,7 +72,6 @@ import { Part } from "../Review/values/Part.value.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { memberNow } from "../internal/memberNow.ts"
-import { storageInBackground } from "../internal/storageInBackground.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
@@ -146,7 +147,7 @@ type GroupKnown = GroupMade & { readonly step: string; readonly by: string }
 /** The facts of one import, read: the columns at each matching, each row's own decision, every act on a group. */
 type Known = {
   readonly columnsAt: ColumnsAt
-  readonly own: Readonly<Record<string, OwnKnown>>
+  readonly own: R.ReadonlyRecord<string, OwnKnown>
   readonly groups: ReadonlyArray<GroupKnown>
 }
 
@@ -162,9 +163,10 @@ const byChange = Order.mapInput(Order.Number, (group: GroupKnown) => group.chang
 const byAct = Order.mapInput(Order.Number, (fact: DraftFact.Own) => fact.act)
 
 /** One fact of each key: a row's latest act, a group's one record, a matching's one set of columns. */
-const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, DraftFact.Own>> =>
-  A.reduce(ownOf(facts), R.empty<string, DraftFact.Own>(), (latest, fact) =>
-    O.exists(R.get(latest, fact.row), (was) => was.act >= fact.act) ? latest : R.set(latest, fact.row, fact)
+const latestOwn = (facts: ReadonlyArray<DraftFact>): R.ReadonlyRecord<string, DraftFact.Own> =>
+  R.map(
+    A.groupBy(ownOf(facts), (fact) => fact.row),
+    (own) => A.reduce(own, A.headNonEmpty(own), (latest, fact) => (latest.act >= fact.act ? latest : fact))
   )
 
 /** The facts that have arrived through an import change, inclusive. */
@@ -172,11 +174,6 @@ const factsThrough: {
   (change: number): (facts: ReadonlyArray<DraftFact>) => ReadonlyArray<DraftFact>
   (facts: ReadonlyArray<DraftFact>, change: number): ReadonlyArray<DraftFact>
 } = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) => A.filter(facts, (fact) => changeOf(fact) <= change))
-
-const readColumns = S.decodeOption(ColumnsText)
-const readFlags = S.decodeOption(FlagsText)
-const readPatches = S.decodeOption(GroupPatches)
-const readRows = S.decodeOption(GroupRows)
 
 /** A value read, or left out. */
 const kept = <A>(read: O.Option<A>): Result.Result<A, void> =>
@@ -192,29 +189,30 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
     byMatching
   )
   const columnsAt = A.filterMap(matched, (fact) =>
-    kept(
-      O.map(readColumns(fact.columns), (columns) =>
-        MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })
-      )
+    ColumnsText.decodeOption(fact.columns).pipe(
+      O.map((columns) => MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })),
+      kept
     )
   )
   // A row that holds no decision after its last act has nothing of its own.
-  const own = A.filterMap(R.values(latestOwn(facts)), (fact) =>
-    kept(
-      O.flatMap(fact.holds, (change) =>
+  const own = A.filterMap(R.values(latestOwn(facts)), (fact) => {
+    const holds: O.Option<number> = fact.holds
+    return holds.pipe(
+      O.flatMap((change) =>
         O.map(
-          readFlags(fact.flags),
+          FlagsText.decodeOption(fact.flags),
           (decision) => [fact.row, { made: { change, madeOn: fact.madeOn, decision }, by: fact.by }] as const
         )
-      )
+      ),
+      kept
     )
-  )
+  })
   const undone = undoneOf(facts)
   const groups = A.filterMap(
     A.dedupeWith(groupOf(facts), (a, b) => a.step === b.step),
     (fact) =>
-      kept(
-        O.zipWith(readPatches(fact.patch), readRows(fact.rows), (patches, rows): GroupKnown => ({
+      GroupPatches.decodeOption(fact.patch).pipe(
+        O.zipWith(GroupRows.decodeOption(fact.rows), (patches, rows): GroupKnown => ({
           step: fact.step,
           by: fact.by,
           change: fact.change,
@@ -226,27 +224,33 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
             (latest, one) => Math.max(latest, one.change)
           ),
           parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }))
-        }))
+        })),
+        kept
       )
   )
   return { columnsAt, own: R.fromEntries(own), groups }
 }
 
 /** Read the last undone decision on every row at the same place as the other inputs. */
-const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, number>> => {
-  const previous = MutableHashMap.empty<string, DraftFact.Own>()
-  const undone = MutableHashMap.empty<string, number>()
-  for (const fact of A.sort(ownOf(facts), byAct)) {
-    const before = MutableHashMap.get(previous, fact.row)
-    if (O.exists(before, (one) => one.act === fact.act)) continue
-    // A decision holds its own change. An undo holds the earlier decision, or none.
-    const isUndo = O.match(fact.holds, { onNone: () => true, onSome: (held) => held < fact.act })
-    if (isUndo && O.isSome(before) && O.isSome(before.value.holds)) {
-      MutableHashMap.set(undone, fact.row, before.value.holds.value)
+const ownUndone = (facts: ReadonlyArray<DraftFact>): R.ReadonlyRecord<string, number> => {
+  const [, changes] = A.mapAccum(
+    A.sort(ownOf(facts), byAct),
+    HashMap.empty<string, DraftFact.Own>(),
+    (previous, fact) => {
+      const before = HashMap.get(previous, fact.row)
+      if (O.exists(before, (one) => one.act === fact.act)) return [previous, O.none()]
+      // A decision holds its own change. An undo holds the earlier decision, or none.
+      const isUndo = O.match(fact.holds, { onNone: () => true, onSome: (held) => held < fact.act })
+      const change = isUndo
+        ? before.pipe(
+            O.flatMap((one) => one.holds),
+            O.map((held) => [fact.row, held] as const)
+          )
+        : O.none()
+      return [HashMap.set(previous, fact.row, fact), change]
     }
-    MutableHashMap.set(previous, fact.row, fact)
-  }
-  return R.fromEntries(undone)
+  )
+  return R.fromEntries(A.getSomes(changes))
 }
 
 /**
@@ -277,9 +281,10 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
  * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
  * import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
  * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+ * import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
  * import { Invariant } from "@inventory/kernel/Invariant"
  * import { Member } from "@inventory/kernel/Member"
- * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+ * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
  *
  * const memory = InMemory.make({ manual: true })
  * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -290,12 +295,14 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
  *   ),
  *   memberNow: Effect.fn("SessionLookup.memberNow")(({ id, organizationId }) =>
  *     Effect.succeedSome(Member.make({ id, organizationId, organizationName: "Workshop", name: "Ana", role: "editor" }))
- *   )
+ *   ),
+ *   operatorOf: noOperator
  * }))
  * const program = Effect.gen(function* () {
  *   const drafts = yield* Layer.build(draftRowsMemory)
  *   const model = yield* Layer.build(Catalog.layer(CatalogHandlers).pipe(
  *     Layer.provide(Layer.succeedContext(drafts)),
+ *     Layer.provide(suggestionPassTwins),
  *     Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
  *     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
  *     Layer.provide(sessions),
@@ -475,8 +482,6 @@ const standingAt: {
     ).standing
 )
 
-const noticeFromEvent = S.encodeOption(ActionNoticeText)
-
 /** The facts one input adds, read from its event; `before` is what the import held before it. */
 const factsOf: {
   (before: ReadonlyArray<DraftFact>): (input: DraftRowsInput) => ReadonlyArray<DraftFact>
@@ -498,7 +503,8 @@ const factsOf: {
         change: event.change,
         columns: event.columns,
         by: O.some(event.by),
-        byName: event.byName
+        byName: event.byName,
+        operator: DisplayName.decodeOption(event.operator)
       }),
       counted(event.change)
     ],
@@ -508,7 +514,7 @@ const factsOf: {
         act: event.change,
         step: event.step,
         label: event.label,
-        notice: noticeFromEvent(event.notice),
+        notice: ActionNoticeText.encodeOption(event.notice),
         actor: event.actor,
         actorName: event.actorName,
         redoes: event.redoes,
@@ -538,7 +544,7 @@ const factsOf: {
         byName: event.byName,
         madeOn: event.madeOn,
         label: event.label,
-        notice: noticeFromEvent(event.notice),
+        notice: ActionNoticeText.encodeOption(event.notice),
         patch: event.patch,
         rows: event.rows
       })
@@ -590,9 +596,9 @@ const shapedBy: {
       !O.exists(own, (mine) => group.change <= mine.made.change) &&
       A.some(group.parts, (part) => A.contains(part.rows, row))
   )
-  return O.orElse(
-    O.map(A.last(A.sort(over, byChange)), (group) => ({ holds: group.change, by: group.by })),
-    () => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by }))
+  return A.last(A.sort(over, byChange)).pipe(
+    O.map((group) => ({ holds: group.change, by: group.by })),
+    O.orElse(() => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by })))
   )
 })
 
@@ -617,7 +623,7 @@ const matchedLineOf = (input: {
   readonly importId: string
   readonly facts: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
-  readonly names: Readonly<Record<string, string>>
+  readonly names: R.ReadonlyRecord<string, string>
   readonly match: DraftFact.Matched
   readonly takenBack: ReadonlyArray<TakenBack>
 }): O.Option<DraftMatchActivity> => {
@@ -628,21 +634,21 @@ const matchedLineOf = (input: {
       byMatching
     )
   )
-  const before = O.flatMap(earlier, (fact) => readColumns(fact.columns))
+  const before = O.flatMap(earlier, (fact) => ColumnsText.decodeOption(fact.columns))
   return O.flatMap(
     O.all({
       id: matchedLineId({ importId: input.importId, matching: match.matching }),
       by: match.by,
       before,
-      after: readColumns(match.columns)
+      after: ColumnsText.decodeOption(match.columns)
     }),
     ({ id, by, before, after }) => {
-      const byName = O.match(
-        O.orElse(match.byName, () => R.get(input.names, by)),
-        {
+      const byName = match.byName.pipe(
+        O.orElse(() => R.get(input.names, by)),
+        O.match({
           onNone: () => formerMember,
           onSome: (name) => name
-        }
+        })
       )
       const line = matchedLine({
         fileName: fileSays(input.compared).fileName,
@@ -656,7 +662,8 @@ const matchedLineOf = (input: {
           id,
           by,
           byName,
-          ...line
+          ...line,
+          operator: match.operator
         })
       )
     }
@@ -671,7 +678,7 @@ const matchedLineOf = (input: {
  */
 export const writesOf = (input: {
   readonly organizationId: O.Option<string>
-  readonly names: Readonly<Record<string, string>>
+  readonly names: R.ReadonlyRecord<string, string>
   readonly stored: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
   readonly batch: ReadonlyArray<DraftRowsInput>
@@ -712,7 +719,8 @@ export const writesOf = (input: {
               needsAtStart: needsAtStartOf(input.compared.table),
               activity: DraftUploadActivity.make({
                 by: event.by,
-                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
+                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows }),
+                operator: DisplayName.decodeOption(event.operator)
               })
             }),
             fromUpload: one.envelope.commandId === one.key.id
@@ -724,7 +732,8 @@ export const writesOf = (input: {
                 ...reopenedLine({
                   fileName: fileSays(input.compared).fileName,
                   takenBack: standingAt(facts, event.change - 1) === "TakenBack"
-                })
+                }),
+                operator: DisplayName.decodeOption(event.operator)
               })
             })
           : eventGuards.ImportRemoved(event)
@@ -738,7 +747,8 @@ export const writesOf = (input: {
                       stoodOf(facts),
                       (fact) => fact.change < event.change && fact.standing === "Imported"
                     )
-                  })
+                  }),
+                  operator: DisplayName.decodeOption(event.operator)
                 })
               })
             : ActedWrite.make({})
@@ -808,7 +818,7 @@ export const DraftRowsLive = DraftRows.toLayer(
     const namesNow = Effect.fn("DraftRows.namesNow")(function* (input: {
       readonly organizationId: O.Option<string>
       readonly facts: ReadonlyArray<DraftFact>
-    }): Effect.fn.Return<Readonly<Record<string, string>>, StorageUnavailable> {
+    }): Effect.fn.Return<R.ReadonlyRecord<string, string>, StorageUnavailable> {
       if (O.isNone(input.organizationId)) return R.empty<string, string>()
       const organizationId = input.organizationId.value
       const unnamed = A.dedupe(
@@ -820,12 +830,13 @@ export const DraftRowsLive = DraftRows.toLayer(
       const found = yield* Effect.forEach(
         unnamed,
         (by) =>
-          Effect.map(memberNow(sessions, { id: by, organizationId }), (member) =>
-            O.map(member, (one) => [by, one.name] as const)
+          Effect.map(
+            memberNow(sessions, { id: by, organizationId }),
+            (member) => [by, O.map(member, (one) => one.name)] as const
           ),
         { concurrency: 1 }
       )
-      return R.fromEntries(A.getSomes(found))
+      return R.getSomes(R.fromEntries(found))
     })
     return Effect.fn("DraftRows.write")(function* (
       batch: ReadonlyArray<DraftRowsInput>

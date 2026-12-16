@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1117b2d249481cccb5e97db99f6988f79ff59a34aec383af8a72e96a6e8d9ae4",
+  "review_key": "similar-code:review:v1:0018acbe8d2d0c49729b6f92cfc147614f9512da0565d39cecda1f21f0dd3b01",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseJsonBody accepts JSON text and returns any decoded value, including primitives. requireRootRecord accepts a decoded value and requires an object before envelope fields can be read. Both use decodeFailed for operation context."
+}

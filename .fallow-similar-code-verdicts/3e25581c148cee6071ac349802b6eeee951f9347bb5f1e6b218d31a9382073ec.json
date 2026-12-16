@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e25581c148cee6071ac349802b6eeee951f9347bb5f1e6b218d31a9382073ec",
+  "review_key": "similar-code:review:v1:eae78d980d51f586d829e5c1bd49ac58af6309544eff7444e6264e1366b20ac5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only property round-trip helpers in separate modeling packages (lockfiles versus markdown) with package-local options."
+}

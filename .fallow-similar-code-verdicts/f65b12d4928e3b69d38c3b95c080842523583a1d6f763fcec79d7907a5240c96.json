@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f65b12d4928e3b69d38c3b95c080842523583a1d6f763fcec79d7907a5240c96",
+  "review_key": "similar-code:review:v1:b3327131e934f1b5cdd3056c79344b404773ed2902c0d395fd3a155b604f9c32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loadedStep picks the import page's step once the import is read, the result when it was imported; awaitedStep picks it from the address while the import is on its way. Different inputs and rules."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88c03c6e479c145dae0a5446247c10f58039b2213c6f6d849d99bb54c96b7a8f",
+  "review_key": "similar-code:review:v1:c0905fb0ac69d1369f8a6ce8c6c2859bb46183431d92830a7a61fb5d6726e58d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reviewModelFold patchesFor works out a press's patches; groupPresses lists the multi-row presses to try. Different steps of the oracle."
+}

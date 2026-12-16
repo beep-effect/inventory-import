@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a2121974308770bbaa780b88cc628e330898dcff07aa997aae07e70ac41c65a",
+  "review_key": "similar-code:review:v1:c6b73e911b8672dc54db52f656e502cf7dc997868796674ea22a81e48c5f058f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseIriEnd extends parseAbsoluteIriEnd with an optional fragment, which the absolute-IRI production forbids; one calls the other."
+}

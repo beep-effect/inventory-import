@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a12d5c35fbd5f69b68edb515858ce3a5d7f6be6896cdf8679d9ea338d6d85f6b",
+  "review_key": "similar-code:review:v1:3594b4d06863f80939d618b8e29367249bfe4e1c22148de8cb94e6f0a6f32cc1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyHeader (empty.tsx) renders `empty-header` as <div> with \"flex max-w-sm flex-col items-center\"; MessageHeader (message.tsx) renders `message-header` as <div> with \"flex max-w-full min-w-0 items-center\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,10 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * A cell's value is followed by an atom that subscribes to the table's cell and lets go with its finalizer (upstream
- * read it with `useSyncExternalStore`). The focus a cell takes when it becomes the focused one is a ref callback that
- * changes only when that does (upstream's layout effect on `isFocused` and `isEditing`): an atom's value for the cell
- * on screen, the caller's ref and whether it takes the focus (`cellRefs`).
- * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it.
+ * A grid cell subscribes to its table value and transfers focus to its editor when typing begins.
+ *
+ * **Details**
+ *
+ * The subscription finalizer releases the table listener. The focus callback follows the cell’s editing state so the first printable key reaches the active editor.
  *
  * @packageDocumentation
  */
@@ -24,6 +23,7 @@ import * as React from "react"
 // Local change: `flushSync`, for `typesInPlace` below.
 import * as ReactDOM from "react-dom"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { DataGridCellProps, StopEditingOptions } from "@inventory/ui/components/data-grid/data-grid-types"
@@ -120,6 +120,18 @@ function focusCell(element: HTMLDivElement | null) {
   getCellFocusTarget(element).focus({ preventScroll: true })
 }
 
+// Local change: a popover editor (long text) is shown once its editing is drawn, but ui-sdk gives it the focus a
+// microtask later, after the key that opened it (or one typed before the focus came) would have gone to the cell. Its
+// text box takes the focus here, with the caret after its text, so the browser types the key into it. The box is looked
+// up in the document: a column with its own display cell swaps that cell for the editor's when the editing starts, so
+// the element the key reached is no longer on the page. One cell is edited at a time.
+function focusPopoverEditor() {
+  const box = document.querySelector("[data-grid-cell-editor] textarea")
+  if (!(box instanceof HTMLTextAreaElement) || document.activeElement === box) return
+  box.focus()
+  box.setSelectionRange(box.value.length, box.value.length)
+}
+
 interface DataGridCellElementProps<TData extends RowData>
   extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
   onCommit?: (options?: StopEditingOptions) => void
@@ -127,6 +139,11 @@ interface DataGridCellElementProps<TData extends RowData>
   commitOnEnter?: boolean
 }
 
+/**
+ * Focus, select or edit a cell within the grid.
+ *
+ * @category constructors
+ */
 export function DataGridCell<TData extends RowData>({
   cell,
   columnIndex,
@@ -186,6 +203,7 @@ export function DataGridCell<TData extends RowData>({
     if (!wasPrevented && event.defaultPrevented) return
 
     if (isEditing) {
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) focusPopoverEditor()
       const commit = (options?: StopEditingOptions) => {
         event.preventDefault()
         event.stopPropagation()
@@ -241,10 +259,10 @@ export function DataGridCell<TData extends RowData>({
       // Local change: the editor is opened and focused before this handler ends (in the cell with its value selected,
       // or, for long text, in its popover with the caret after the text), and the browser then types the key into it
       // (upstream prevented the key and typed it with the deprecated `document.execCommand`). So a sign or a decimal
-      // point that begins a number stays, and a second key cannot overtake the first (`bun run grid:keys` in
-      // apps/inventory types on each editor and reads what is stored, its Escape and undo too).
+      // point that begins a number stays, and a second key cannot overtake the first.
       if (isPrintable && typesInPlace) {
         ReactDOM.flushSync(() => cell.startEditing({ pendingChar: event.key }))
+        focusPopoverEditor()
         // Local change: the browser types the key only where the editor has the focus by now. Where it has not (a
         // screen that keeps the editing state itself and applies it later, an editor that did not open), the key
         // would go nowhere and the editor would open afterwards with its value selected, so the next key would
@@ -258,6 +276,13 @@ export function DataGridCell<TData extends RowData>({
         return
       }
       event.preventDefault()
+      // Local change: a long-text column with its own display cell mounts its editor already open, and ui-sdk's popover
+      // moves the focus only when it opens from closed, so the text box is handed the focus here, as for a typed key.
+      if (variant === "long-text") {
+        ReactDOM.flushSync(() => cell.startEditing(isPrintable ? { pendingChar: event.key } : undefined))
+        focusPopoverEditor()
+        return
+      }
       cell.startEditing(isPrintable ? { pendingChar: event.key } : undefined)
     }
   }
@@ -278,7 +303,7 @@ export function DataGridCell<TData extends RowData>({
       data-selected={isSelected ? "" : undefined}
       tabIndex={isFocused && !isEditing ? 0 : -1}
       className={cn(
-        "h-full px-2 pt-1.75 pb-2 text-start text-sm outline-none has-data-[slot=checkbox]:pt-2.5 has-data-[slot=switch]:pt-2.5 **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:w-fit **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:max-w-full **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:wrap-anywhere",
+        gridParts.DataGridCell.className,
         {
           grow,
           "border-s": showStartBorder,
@@ -367,6 +392,11 @@ const cellValueOf: {
   }
 )
 
+/**
+ * Read the current value of a cell in the grid.
+ *
+ * @category getters
+ */
 export function useCellValue<TData extends RowData>(cell: Cell<DataGridFeatures, TData>) {
   // Read to draw the cell again when its value changes; the value drawn is the cell's own, as upstream's snapshot was.
   useAtomValue(cellValueOf(cell.table, cell.row.id, cell.column.id))

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5e42219f04f74c4867be576ca775a83e0221f734c881f06319a5b0236bd5fa9",
+  "review_key": "similar-code:review:v1:6a02acc385e4356d4c63c5991eb328c68866ce621c2be5f38106f08d2fce3eb6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workingDiff builds a `git diff --name-only` invocation over the working tree or index; diffPatchTarget builds only the range and pathspec tail of a patch diff. Different commands and outputs."
+}

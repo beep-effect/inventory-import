@@ -11,7 +11,6 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -68,7 +67,11 @@ const questions = [
   }
 ]
 
-/** Print growing answers on request; refuse a nonempty invariant during a check. */
+/**
+ * Print growing answers on request; refuse a nonempty invariant during a check.
+ *
+ * @category programs
+ */
 export const graphQuestions = Effect.fn("Docs.graphQuestions")(function* (
   check: boolean
 ): Effect.fn.Return<number, RepoError | CheckFailed, Corpus> {
@@ -85,12 +88,16 @@ export const graphQuestions = Effect.fn("Docs.graphQuestions")(function* (
   return yield* emit(identity<Line>)(lines)
 })
 
-/** Resolve a goal identifier and print the files that belong to its packet. */
+/**
+ * Resolve a goal identifier and print the files that belong to its packet.
+ *
+ * @category programs
+ */
 export const docsPacket = Effect.fn("Docs.packet")(function* (
   goal: string
 ): Effect.fn.Return<number, RepoError | CheckFailed, Repo | Corpus> {
   const graph = yield* (yield* Corpus).graph
-  const id = S.decodeOption(DocumentIdentifier)(goal)
+  const id = DocumentIdentifier.decodeOption(goal)
   const print = emit(identity<Line>)
   if (!O.exists(id, DocumentIdentifier.guards.Goal))
     return yield* print([err(`docs packet: ${goal} is not an existing goal identifier; use goals/<slug>`)])
@@ -98,7 +105,12 @@ export const docsPacket = Effect.fn("Docs.packet")(function* (
   const problems = packetProblems({ graph, goal, frozen })
   if (A.isReadonlyArrayNonEmpty(problems))
     return yield* print(A.map(problems, (reason) => err("docs packet incomplete: " + reason)))
-  if (!O.exists(HashMap.get(graph.documents, goal + "/SPEC.md"), (doc) => O.contains(doc.type, "Goal")))
+  if (
+    !graph.documents.pipe(
+      HashMap.get(goal + "/SPEC.md"),
+      O.exists((doc) => O.contains(doc.type, "Goal"))
+    )
+  )
     return yield* print([err(`docs packet: ${goal} is not an existing goal identifier; use goals/<slug>`)])
   const paths = packetPaths({ graph, goal, frozen })
   const repo = yield* Repo
@@ -120,13 +132,17 @@ export const docsPacket = Effect.fn("Docs.packet")(function* (
   return yield* print(A.map(paths, out))
 })
 
-/** Print the documents using a term and its narrower terms. */
+/**
+ * Print the documents using a term and its narrower terms.
+ *
+ * @category programs
+ */
 export const docsTermLinks = Effect.fn("Docs.termLinks")(function* (
   identifier: string
 ): Effect.fn.Return<number, RepoError | CheckFailed, Corpus> {
   const graph = yield* (yield* Corpus).graph
   const print = emit(identity<Line>)
-  if (!O.exists(S.decodeOption(DocumentIdentifier)(identifier), DocumentIdentifier.guards.Term))
+  if (!O.exists(DocumentIdentifier.decodeOption(identifier), DocumentIdentifier.guards.Term))
     return yield* print([err(`docs links: ${identifier} is not a term identifier; use terms/<slug>`)])
   const unread = A.map(graph.unread, ({ path, reason }) => `${path}: ${reason}`)
   const unparsed = A.flatMap(graph.documents.pipe(HashMap.values, A.fromIterable), ({ path, frontmatter }) =>

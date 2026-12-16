@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
@@ -48,6 +49,7 @@ import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/comma
 import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActivityFact, MatchPart } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -71,6 +73,7 @@ const table = stagedTableOf({
 
 const uploaded = {
   by: "ana",
+  operator: O.none(),
   kind: "Upload",
   action: "UploadedAFile",
   fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "items.csv", rows: 2 })),
@@ -82,13 +85,15 @@ const staged = Effect.gen(function* () {
   const drafts = yield* Layer.build(draftRowsMemory)
   const draftStore = Context.get(drafts, DraftStore)
   const { ref } = Context.get(drafts, DraftRowsMemory)
-  yield* Ref.update(ref, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, importId, { table, storedItems: [], createdIds: [], suggestions: [] })
-  }))
+  yield* Ref.update(ref, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, importId, { table, storedItems: [], createdIds: [], suggestions: [] })
+    })
+  )
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(suggestionPassTwins),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
@@ -102,12 +107,15 @@ const staged = Effect.gen(function* () {
   const server = Context.get(serverClient, CatalogServerApi.Client)
   const applied = (receipt: { readonly stream: string; readonly version: number }) =>
     DraftRows.caughtUp(receipt).pipe(Effect.provideContext(model))
-  const receipt = yield* server.StageImport({
-    importId,
-    fileName: table.fileName,
-    rows: table.rows.length,
-    columns: columnsByHeading
-  })
+  yield* server.BeginUpload({ uploadId: importId, rows: table.rows.length, pieces: 1 }).pipe(Effect.orDie)
+  const receipt = yield* server
+    .StageImport({
+      importId,
+      fileName: table.fileName,
+      rows: table.rows.length,
+      columns: columnsByHeading
+    })
+    .pipe(Effect.catchTag("NotUploading", Effect.die))
   yield* applied(receipt)
   const activity = Ref.get(ref).pipe(Effect.map((state) => HashMap.get(state.activity, importId)))
   const commitCount = () => memory.control.commits.length
@@ -317,6 +325,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "ReopenedAnImport",
             fact: O.some(ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName: "items.csv" })),
@@ -331,6 +340,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "ReopenedAnImport",
             fact: O.some(ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName: "items.csv" })),
@@ -338,6 +348,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           },
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "RemovedAnImport",
             fact: O.some(ActivityFact.cases.RemovedAfterTakeBack.make({ fileName: "items.csv", rows: 2 })),
@@ -387,6 +398,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "ReopenedAnImport",
             fact: O.some(ActivityFact.cases.ReopenedForRows.make({ fileName: "items.csv" })),
@@ -431,6 +443,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            operator: O.none(),
             kind: "Import",
             action: "RemovedAnImport",
             fact: O.some(ActivityFact.cases.RemovedOpen.make({ fileName: "items.csv", rows: 2 })),

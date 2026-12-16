@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e114f1ad4187c677ea332247f1781f043a83586adca4bbfa678af74549a248c2",
+  "review_key": "similar-code:review:v1:0cc274eae9a48d9da83a306541d8d6191fb0096c463f09e7597372d9b27ef4d8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Config-file registers a property with a 100-run setting and schema-derived samples. DocText checks a supplied value without choosing a generator or run count."
+}

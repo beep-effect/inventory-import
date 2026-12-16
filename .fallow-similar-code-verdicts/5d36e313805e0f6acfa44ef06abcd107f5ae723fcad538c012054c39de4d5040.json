@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d36e313805e0f6acfa44ef06abcd107f5ae723fcad538c012054c39de4d5040",
+  "review_key": "similar-code:review:v1:0e7f5b8b6275cbcb668a5b87b4fe179d9984f5d999108f54066451d736287a86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lines linesOf builds a lookup from an offset to its line number by binary search over the line ends. fixReads lineEnd gives the offset where the line holding an offset ends, before its line break. A line number against a line end."
+}

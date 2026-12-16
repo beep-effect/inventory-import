@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93e1fc20ed513a7add00e41f45d4d4cbdd1e95dda599933358355f293c8eaa04",
+  "review_key": "similar-code:review:v1:9006cce479dcda9fbbd88408ccc216d9ced5a24117009ac839905ecba88ba428",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode isGuards matches any `x.guards` member, while orDieCode isOrDie matches `Effect.orDie`-family members only."
+}

@@ -5,17 +5,18 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { ExportsOnly, VendorRecord } from "../src/commands/Vendor/Vendor.schema.ts"
+import { ExportsOnly, SourcePatch, VendorRecord } from "../src/commands/Vendor/Vendor.schema.ts"
 import { entries, packages, sourcePatches, tests } from "../src/commands/Vendor/VendorSubset.data.ts"
 import { cataloguedIn, vendorSync, vendoredSpec } from "../src/commands/Vendor/VendorSync.task.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 /**
- * An upstream that syncs: each package exports its entries from one plain `src/A.ts`, has a LICENSE, and has each test
+ * An upstream that syncs: each package exports its entries from one plain `A.ts` in its source, has a LICENSE, and has each test
  * the subset names, holding the text each of that test's patches replaces.
  */
 const upstreamTree = R.fromEntries(
@@ -26,11 +27,9 @@ const upstreamTree = R.fromEntries(
         name,
         version: "0.0.0",
         description: name,
-        exports: R.fromEntries(
-          A.map(
-            A.filter(entries, Str.startsWith(`${name}/`)),
-            (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
-          )
+        exports: R.fromIterableWith(
+          A.filter(entries, Str.startsWith(`${name}/`)),
+          (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
         )
       })
     ],
@@ -56,7 +55,7 @@ const upstreamPatched = ({
 }: {
   readonly dir: string
   readonly file: string
-}): Readonly<Record<string, string>> => ({
+}): R.ReadonlyRecord<string, string> => ({
   ...upstreamTree,
   [`${dir}/package.json`]: Str.replaceAll("./src/A.ts", `./${file}`)(upstreamTree[`${dir}/package.json`] ?? ""),
   [`${dir}/${file}`]: A.join(
@@ -94,7 +93,7 @@ describe("vendor sync", () => {
         )
         const before = R.fromEntries(read)
         yield* inTree(
-          R.fromEntries(A.map(R.toEntries(before), ([file, text]) => [`${schemaDir}/${file}`, text] as const)),
+          R.mapKeys(before, (file) => `${schemaDir}/${file}` as const),
           Effect.gen(function* () {
             const repo = yield* Repo
             yield* vendorSync(upstream.root, O.none())
@@ -158,11 +157,9 @@ describe("vendor sync", () => {
               name,
               version: "0.0.0",
               description: name,
-              exports: R.fromEntries(
-                A.map(
-                  A.filter(entries, Str.startsWith(`${name}/`)),
-                  (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
-                )
+              exports: R.fromIterableWith(
+                A.filter(entries, Str.startsWith(`${name}/`)),
+                (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
               )
             })
           ],
@@ -210,7 +207,7 @@ describe("vendor sync", () => {
         yield* onMain()
         const sentinel = `${schemaDir}/src/sentinel.ts`
         yield* inTree(
-          { [sentinel]: "source sentinel" },
+          R.singleton(sentinel, "source sentinel"),
           Effect.gen(function* () {
             const repo = yield* Repo
             const refusal = yield* vendorSync(upstream.root, O.none()).pipe(Effect.flip)
@@ -244,4 +241,49 @@ describe("vendor sync", () => {
     expect(cataloguedIn(root)).toEqual([])
     expect(vendoredSpec(cataloguedIn(root))("effect", "4.1.5")).toBe("4.1.5")
   })
+})
+
+describe("a file's patches", () => {
+  const patch = (change: { readonly from: string; readonly to: string }) =>
+    SourcePatch.make({ pkg: "@beep/schema", file: "src/A.ts", ...change, reason: "A test" })
+
+  it("apply in order, a later one to the text an earlier one wrote", () => {
+    const first = patch({ from: "import { A } from root", to: "import * as A from sub" })
+    const second = patch({
+      from: "import * as A from sub\n",
+      to: "import * as A from sub\nimport * as S from schema\n"
+    })
+    expect(SourcePatch.applyAll("import { A } from root\nbody\n", [first, second])).toEqual(
+      Result.succeed("import * as A from sub\nimport * as S from schema\nbody\n")
+    )
+  })
+
+  it("fail with the first patch whose text is in neither upstream nor what the patches before it wrote", () => {
+    const first = patch({ from: "one", to: "two" })
+    const missing = patch({ from: "three", to: "four" })
+    expect(SourcePatch.applyAll("one\n", [first, missing, patch({ from: "two", to: "five" })])).toEqual(
+      Result.fail(missing)
+    )
+  })
+
+  it.effect(
+    "rebuild withLiteralKitStatics.ts from its upstream text, whose later patches replace what earlier ones wrote",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const file = "src/SchemaUtils/withLiteralKitStatics.ts"
+          const patches = A.filter(sourcePatches, (one) => one.pkg === "@beep/schema" && one.file === file)
+          const vendored = yield* repo.text(checkout(repo, `${schemaDir}/${file}`))
+          // The file without its provenance line, as vendor.json hashes it; undoing the patches last first gives upstream.
+          const body = A.join(A.drop(Str.split("\n")(vendored), 1), "\n")
+          const upstream = A.reduce(A.reverse(patches), body, (text, { from: replaced, to: written }) =>
+            Str.replace(written, replaced)(text)
+          )
+          expect(A.some(patches, ({ from: replaced }) => !Str.includes(replaced)(upstream))).toBe(true)
+          expect(SourcePatch.applyAll(upstream, patches)).toEqual(Result.succeed(body))
+        })
+      )
+  )
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21442a05d61b9a8359c00a2fd612408e5ef2974c155b9615282be4d1bc7e7177",
+  "review_key": "similar-code:review:v1:b21c8b02dd659b742ffa26c13eb8b593268ad534c5a5a4186d62bfaaeda1ac0c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetFooter (sheet.tsx) renders `sheet-footer` as <div> with \"mt-auto flex flex-col gap-2\"; AlertDialogFooter (alert-dialog.tsx) renders `alert-dialog-footer` as <div> with \"flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

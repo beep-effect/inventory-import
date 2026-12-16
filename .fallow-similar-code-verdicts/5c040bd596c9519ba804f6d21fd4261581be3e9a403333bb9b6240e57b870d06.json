@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c040bd596c9519ba804f6d21fd4261581be3e9a403333bb9b6240e57b870d06",
+  "review_key": "similar-code:review:v1:e7962edd302eba9a0a31e0b07f3a6c3a32dfb6872114a41a041b363282c20892",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Row.state holdsThisAct asks whether a decided row holds this act (step, by, matching); tookThisUndo asks whether the row's undone level records this undo (change, step, by). Different parts of the row."
+}

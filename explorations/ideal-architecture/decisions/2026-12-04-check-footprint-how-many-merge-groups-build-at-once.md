@@ -2,7 +2,7 @@
 type: Decision
 title: "How many merge groups the queue builds at once"
 date: 2026-12-04
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Two at once"
 answer: "Two at once"
 decides: goals/check-footprint#11
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-05-check-footprint-build-five-merge-groups-at-once"
 ---
 
 The merge queue [was switched on after the move](2026-12-03-the-merge-queue-is-switched-on-after-the-move.md) with

@@ -1,9 +1,12 @@
 /**
- * What gate 8 reads besides the lift: every hand-written fixture text, each by its file's name, the party slice's
- * questions, and the committed OWL file every question walks over (decision 27). The party slice's fixtures and
- * queries live in the packet (`explorations/erp-ontology/assets/requirements/cq/`, decision 36 and PLAN "Choices
- * made"); the thread's stay in the package. A hand-written fixture is added here when it is committed, or guard 3 does
- * not read it.
+ * Collects hand-written fixture graphs, competency queries and the ontology used by their type paths. The coverage
+ * guard reads this collection, so every fixture contributing evidence must be registered here.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-party-questions-use-named-test-fixtures
+ *
+ * decision: 2026-11-26-queries-walk-the-class-hierarchy
  *
  * @packageDocumentation
  */
@@ -26,6 +29,8 @@ import bareTypeFixture from "../../../../explorations/erp-ontology/assets/requir
 import bareTypePlanted from "../../../../explorations/erp-ontology/assets/requirements/cq/bare-type.planted.rq?raw"
 import modelCallFixture from "../../../../explorations/erp-ontology/assets/requirements/cq/model-call.ttl?raw"
 import suttonPartyFixture from "../../../../explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl?raw"
+import days from "../../fixtures/cq/catalog-days.fixture.ttl?raw"
+import catalogFixture from "../../fixtures/cq/catalog.fixture.ttl?raw"
 import ontologyText from "../../generated/inventory.owl.ttl?raw"
 import { threadHandWritten } from "../../src/Thread.rules.ts"
 
@@ -41,7 +46,9 @@ export const handWrittenFixtures: ReadonlyArray<readonly [name: string, text: st
   ["model-call.ttl", modelCallFixture],
   ["CQ-P07.fixture.ttl", stewardshipFixture],
   ["CQ-P03.fixture.ttl", contactsFixture],
-  ["sutton-party.ttl", suttonPartyFixture]
+  ["sutton-party.ttl", suttonPartyFixture],
+  ["catalog.fixture.ttl", catalogFixture],
+  ["catalog-days.fixture.ttl", days]
 ]
 
 /** The fixture of the planted query: one node typed only `inv:Tenant`. */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:627feeeb6a344076151ce224c62cec86a1409e99019e7f269b39a8dface5ee8d",
+  "review_key": "similar-code:review:v1:5f6b8e8c11bfa71f70a25c39c96951f24f7c51e078f734b2af8ba471e3759ced",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeList (ListTable.runtime.ts) builds the list's table config and column definitions as atoms; ListBody (ListTable.component.tsx) renders the table, toolbar and cards from them. Builder versus view."
+}

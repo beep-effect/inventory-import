@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:883eceb52a9c41763cb4486d548221f41a2d230ed294353c3f720703fbf469e0",
+  "review_key": "similar-code:review:v1:3c76af8b40f5b138385ec945ed96c7dde579714eaab2f465f14c678c314ede13",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemDescription (item.tsx) renders `item-description` as <p> with \"line-clamp-2 text-sm leading-normal font-normal\"; EmptyDescription (empty.tsx) renders `empty-description` as <div> with \"text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

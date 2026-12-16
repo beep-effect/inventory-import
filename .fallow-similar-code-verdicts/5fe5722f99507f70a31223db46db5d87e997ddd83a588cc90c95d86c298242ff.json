@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5fe5722f99507f70a31223db46db5d87e997ddd83a588cc90c95d86c298242ff",
+  "review_key": "similar-code:review:v1:ac69712ff7c4026db39d0d9f8d296fdc735333ec30bcdec0e2a1f024cfb53f48",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftHolds noneLiveSince also marks every in-flight row not live, on top of noneLive, which marks only the unsent rows. One extends the other."
+}

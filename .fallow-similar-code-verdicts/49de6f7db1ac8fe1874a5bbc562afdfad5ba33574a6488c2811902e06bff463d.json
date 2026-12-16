@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:49de6f7db1ac8fe1874a5bbc562afdfad5ba33574a6488c2811902e06bff463d",
+  "review_key": "similar-code:review:v1:e0491ac559275fd8ac285bab20c2db2f59d7b52e44c13fe2c196f3b539329c09",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "httpStatusKind classifies a status; statusMayPass maps the kind to whether it may pass. Caller and callee."
+}

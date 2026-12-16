@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38a165d2bc3d0ed83e07775721ee590e3612a6827c6d8ba5dc907b5ed02d46d8",
+  "review_key": "similar-code:review:v1:08c49c879c1f0b88fc6cbdf9030e58c00996fc5b87e92394160056784637917c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseTranscript parses Claude Code JSONL transcripts with tool calls and progress updates; parseGrok reads a Grok session's summary.json and supporting JSON files. Different harness formats."
+}

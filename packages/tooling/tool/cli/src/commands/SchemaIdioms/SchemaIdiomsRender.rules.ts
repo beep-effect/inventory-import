@@ -10,11 +10,12 @@ import { dual, flow, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as S from "effect/Schema"
+import type * as R from "effect/Record"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
@@ -25,14 +26,14 @@ import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexSlice } from "./S
 /**
  * Directory, relative to the repository root, that holds the generated slices.
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_INDEX_DIRECTORY = ".agents/skills/schema-first-development/references/schema-index"
 
 /**
  * Most hints one message lists before it summarises the rest.
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_IDIOM_HINT_LIMIT = 8
 
@@ -53,17 +54,19 @@ const SINGLE_MEMBER = /^\{ readonly ([A-Za-z_$][\w$]*): [^;]+;? \}$/
 
 /** The checker's text of the encoded types that have a slice of their own. */
 // literal-case: the TypeScript checker's text of an encoded type
-const WireType = LiteralKit(["string", "number", "bigint", "Date"])
+const WireType = LiteralKit(["string", "number", "bigint", "Date"]).pipe(
+  withStatics((schema) => ({
+    /** The slice of each encoded type that has one. */
+    wireSliceOf: schema.match({
+      string: () => SchemaIndexSlice.Enum["wire-string"],
+      number: () => SchemaIndexSlice.Enum["wire-number"],
+      bigint: () => SchemaIndexSlice.Enum["wire-bigint"],
+      Date: () => SchemaIndexSlice.Enum["wire-date"]
+    })
+  }))
+)
 
-/** The slice of each encoded type that has one. */
-const wireSliceOf = WireType.match({
-  string: () => SchemaIndexSlice.Enum["wire-string"],
-  number: () => SchemaIndexSlice.Enum["wire-number"],
-  bigint: () => SchemaIndexSlice.Enum["wire-bigint"],
-  Date: () => SchemaIndexSlice.Enum["wire-date"]
-})
-
-const SLICE_TITLES: Readonly<Record<SchemaIndexSlice, string>> = {
+const SLICE_TITLES: R.ReadonlyRecord<SchemaIndexSlice, string> = {
   "wire-string": "string on the wire",
   "wire-number": "number on the wire",
   "wire-bigint": "bigint on the wire",
@@ -74,7 +77,7 @@ const SLICE_TITLES: Readonly<Record<SchemaIndexSlice, string>> = {
   getters: "named getters and transformations"
 }
 
-const SLICE_HOLDS: Readonly<Record<SchemaIndexSlice, string>> = {
+const SLICE_HOLDS: R.ReadonlyRecord<SchemaIndexSlice, string> = {
   "wire-string": "Schemas that read a string, and checks on strings.",
   "wire-number": "Schemas that read a number, and checks on numbers.",
   "wire-bigint": "Schemas that read a bigint, and checks on bigints.",
@@ -85,15 +88,8 @@ const SLICE_HOLDS: Readonly<Record<SchemaIndexSlice, string>> = {
   getters: "Named `effect/SchemaGetter` and `effect/SchemaTransformation` values for `S.decodeTo` and friends."
 }
 
-/** Where each kind of entry sorts: codecs, then checks, then combinators. */
-const kindRank: (entry: SchemaIndexEntry) => number = SchemaIndexEntry.match({
-  Codec: () => 0,
-  Check: () => 1,
-  Combinator: () => 2
-})
-
 const byKindThenName: Order.Order<SchemaIndexEntry> = Order.combine(
-  Order.mapInput(Order.Number, kindRank),
+  Order.mapInput(Order.Number, SchemaIndexEntry.kindRank),
   Order.mapInput(Order.String, (entry: SchemaIndexEntry) => entry.name)
 )
 
@@ -101,8 +97,13 @@ const byKindThenName: Order.Order<SchemaIndexEntry> = Order.combine(
  * Shorten type text for one index line: a single-member object type reads as
  * `has .member`, and text over 60 characters is cut with an ellipsis.
  *
- * @param text - Normalized checker type text.
- * @returns At most 60 characters of text for one index line.
+ * **Details**
+ *
+ * `text` — Normalized checker type text.
+ *
+ * Returns at most 60 characters of text for one index line.
+ *
+ *
  * @category formatting
  */
 export const shortTypeText = (text: string): string => {
@@ -115,15 +116,20 @@ export const shortTypeText = (text: string): string => {
 }
 
 const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> =>
-  O.map(O.filter(O.some(encoded), S.is(WireType)), wireSliceOf)
+  O.some(encoded).pipe(O.filter(WireType.is), O.map(WireType.wireSliceOf))
 
 /**
  * The slice an index entry renders into, or none for a combinator outside the
  * schema-taking categories.
  *
- * @param entry - One index entry.
- * @returns The slice that lists it.
- * @category formatting
+ * **Details**
+ *
+ * `entry` — One index entry.
+ *
+ * Returns the slice that lists it.
+ *
+ *
+ * @category getters
  */
 export const sliceOfEntry = (entry: SchemaIndexEntry): O.Option<SchemaIndexSlice> =>
   SchemaIndexEntry.match(entry, {
@@ -213,8 +219,13 @@ const readmeFile: {
  * Render the index into its slice files and a README, in a fixed order with
  * no timestamps or paths.
  *
- * @param index - The extracted index.
- * @returns The eight slices, then `README.md`.
+ * **Details**
+ *
+ * `index` — The extracted index.
+ *
+ * Returns the eight slices, then `README.md`.
+ *
+ *
  * @category formatting
  */
 export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomIndexFile> => {
@@ -237,8 +248,13 @@ export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomI
 /**
  * The slice file a `beep schema-idioms lookup` topic prints.
  *
- * @param topic - A wire type or a role topic.
- * @returns The slice file name inside {@link SCHEMA_INDEX_DIRECTORY}.
+ * **Details**
+ *
+ * `topic` — A wire type or a role topic.
+ *
+ * Returns the slice file name inside {@link SCHEMA_INDEX_DIRECTORY}.
+ *
+ *
  * @category formatting
  */
 export const lookupSliceFile = (topic: SchemaIdiomsLookupTopic): string =>
@@ -272,8 +288,13 @@ const hintLine = (hint: SchemaIdiomHint): string => {
  * {@link SCHEMA_IDIOM_HINT_LIMIT} hint lines, an "and N more" line when
  * capped, and the lookup command for each wire type involved.
  *
- * @param hints - Hints in line order; only the first {@link SCHEMA_IDIOM_HINT_LIMIT} are listed.
- * @returns Newline-joined text: the advisory header, the hint lines and one lookup command per wire type.
+ * **Details**
+ *
+ * `hints` — Hints in line order; only the first {@link SCHEMA_IDIOM_HINT_LIMIT} are listed.
+ *
+ * Returns newline-joined text: the advisory header, the hint lines and one lookup command per wire type.
+ *
+ *
  * @category formatting
  */
 export const renderSchemaIdiomHintMessage = (hints: A.NonEmptyReadonlyArray<SchemaIdiomHint>): string => {
@@ -297,8 +318,13 @@ export const renderSchemaIdiomHintMessage = (hints: A.NonEmptyReadonlyArray<Sche
 /**
  * Render hints as the advisory message, or none when there are no hints.
  *
- * @param hints - Hints in line order.
- * @returns The message of {@link renderSchemaIdiomHintMessage}, or none.
+ * **Details**
+ *
+ * `hints` — Hints in line order.
+ *
+ * Returns the message of {@link renderSchemaIdiomHintMessage}, or none.
+ *
+ *
  * @category formatting
  */
 export const renderSchemaIdiomHints = (hints: ReadonlyArray<SchemaIdiomHint>): O.Option<string> =>

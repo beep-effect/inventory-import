@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
@@ -20,6 +21,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Command from "effect/cli/Command"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -104,12 +106,13 @@ const initial = {
 
 const ok = (stdout = "") => toolAnswer({ stdout, stderr: "", code: 0, bytes: new Uint8Array() })
 
-const structured = (structured_output: unknown) => json({ is_error: false, subtype: "success", structured_output })
+const structured = (structured_output: unknown) =>
+  json({ is_error: false, subtype: "success", modelUsage: { "claude-fable-5-2": {} }, structured_output })
 const auth = json({ loggedIn: true, apiProvider: "firstParty", authMethod: "claude.ai" })
 
 fixtures("docs loop through public command", (spec) => {
   spec.effect(
-    "recovers interrupted publication and produces exactly one reviewed package PR",
+    "recovers publication, opens one reviewed package PR and can apply the same review locally",
     () =>
       inTree(
         initial,
@@ -171,105 +174,129 @@ fixtures("docs loop through public command", (spec) => {
           const sharedId = `${first}:${sharedAt}`
           const mode = yield* Ref.make("Ambiguous")
           const phase = yield* Ref.make("Ready")
-          const refusedTool = toolAnswer({ ...ok(), stderr: "forced publication failure", code: 1 })
+          const refusedTool = toolAnswer(Struct.assign(ok(), { stderr: "forced publication failure", code: 1 }))
           const calls = yield* Ref.make(0)
+          const asks: {
+            (words: string): (command: ChildProcess.StandardCommand) => boolean
+            (command: ChildProcess.StandardCommand, words: string): boolean
+          } = dual(2, (command: ChildProcess.StandardCommand, words: string) =>
+            A.some(command.args, (word) => P.isString(word) && Str.includes(words)(word))
+          )
+          const fixerAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            const stdin = command.options.stdin
+            const raw = Stream.isStream(stdin) ? yield* stdin.pipe(Stream.decodeText(), Stream.mkString) : ""
+            expect(raw).toContain("addition")
+            expect(raw).not.toContain('"id":"prose"')
+            return structured({ replacements: [{ id: "addition", replacement: "Adds two." }] })
+          })
+          const cannedAnswer = (command: ChildProcess.StandardCommand) =>
+            asks(command, "Independently verify")
+              ? Effect.succeedSome(structured({ verdicts }))
+              : asks(command, "Resolve the confirmed")
+                ? fixerAnswer(command).pipe(Effect.asSome)
+                : Effect.succeedNone
+          const lensAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            const current = yield* Ref.get(mode)
+            const stdin = command.options.stdin
+            if (!Stream.isStream(stdin)) return auth
+            const raw = yield* stdin.pipe(Stream.decodeText(), Stream.mkString)
+            const report = decodeReport(raw)
+            const supplied = O.map(report, (input) => input.targets)
+            const proseTarget = O.flatMap(
+              supplied,
+              A.findFirst((target) => target.text === prose)
+            )
+            assertSome(
+              O.map(proseTarget, (target) => target.text),
+              prose
+            )
+            const code = (id: string) =>
+              supplied.pipe(
+                O.flatMap(A.findFirst((target) => target.id === id)),
+                O.map((target) => target.code),
+                O.getOrElse(() => "")
+              )
+            expect(code(aliasId)).toContain("function readImpl(value: number): number")
+            expect(code(aliasId)).toContain("value + 2")
+            expect(code(sharedId)).toContain("left = 11")
+            expect(code(sharedId)).toContain("right = 20")
+            const goodFindings = [
+              {
+                id: "addition",
+                targetId: aliasId,
+                kind: "StaleProse",
+                evidence: "Adds one.",
+                reason: "The returned expression adds two."
+              },
+              {
+                id: "prose",
+                targetId: proseTarget.pipe(
+                  O.map((target) => target.id),
+                  O.getOrElse(() => "")
+                ),
+                kind: "RestatesCode",
+                evidence: prose,
+                reason: "The export name conveys availability."
+              }
+            ]
+            return structured({
+              findings: current === "Ambiguous" ? [...goodFindings, ...goodFindings] : goodFindings
+            })
+          })
+          const claudeAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            expect(command.options.extendEnv).toBe(false)
+            if (A.contains(command.args, "auth")) return auth
+            if (A.contains(command.args, "--help"))
+              return "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --json-schema --output-format --system-prompt"
+            expect(command.args).toContain("claude-fable-5-2")
+            expect(command.args).toContain("medium")
+            expect(command.args).toContain("--no-session-persistence")
+            expect(command.args).toContain('{"mcpServers":{}}')
+            expect(command.args).toContain("--restricted")
+            const canned = yield* cannedAnswer(command)
+            return O.isSome(canned) ? canned.value : yield* lensAnswer(command)
+          })
           const fakeSpawner = ChildProcessSpawner.make(
             Effect.fnUntraced(function* (
               command: ChildProcess.Command
             ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError, Scope.Scope> {
               if (!ChildProcess.isStandardCommand(command) || command.command !== "claude")
                 return yield* spawner.spawn(command)
-              yield* Ref.update(calls, (count) => count + 1)
-              const current = yield* Ref.get(mode)
-              let payload = auth
-              if (A.some(command.args, (word) => P.isString(word) && Str.includes("Independently verify")(word))) {
-                payload = structured({ verdicts })
-              } else if (!A.contains(command.args, "auth")) {
-                const stdin = command.options.stdin
-                if (Stream.isStream(stdin)) {
-                  const raw = yield* stdin.pipe(Stream.decodeText(), Stream.mkString)
-                  const report = decodeReport(raw)
-                  const supplied = O.map(report, (input) => input.targets)
-                  const proseTarget = O.flatMap(
-                    supplied,
-                    A.findFirst((target) => target.text === prose)
-                  )
-                  assertSome(
-                    O.map(proseTarget, (target) => target.text),
-                    prose
-                  )
-                  const code = (id: string) =>
-                    O.getOrElse(
-                      O.map(
-                        O.flatMap(
-                          supplied,
-                          A.findFirst((target) => target.id === id)
-                        ),
-                        (target) => target.code
-                      ),
-                      () => ""
-                    )
-                  expect(code(aliasId)).toContain("function readImpl(value: number): number")
-                  expect(code(aliasId)).toContain("value + 2")
-                  expect(code(sharedId)).toContain("left = 11")
-                  expect(code(sharedId)).toContain("right = 20")
-                  const goodFindings = [
-                    {
-                      id: "addition",
-                      targetId: aliasId,
-                      kind: "StaleProse",
-                      evidence: "Adds one.",
-                      reason: "The returned expression adds two."
-                    },
-                    {
-                      id: "prose",
-                      targetId: O.getOrElse(
-                        O.map(proseTarget, (target) => target.id),
-                        () => ""
-                      ),
-                      kind: "RestatesCode",
-                      evidence: prose,
-                      reason: "The export name conveys availability."
-                    }
-                  ]
-                  payload = structured({
-                    findings: current === "Ambiguous" ? [...goodFindings, ...goodFindings] : goodFindings
-                  })
-                }
-              }
+              yield* Ref.update(calls, Num.increment)
+              const payload = yield* claudeAnswer(command)
               return yield* spawner.spawn(
                 ChildProcess.make("printf", ["%s", payload], { stdout: "pipe", stderr: "pipe" })
               )
             })
           )
+          const gitPhases = [
+            { phase: "Commit", argument: "commit" },
+            { phase: "Push", argument: "push" },
+            { phase: "Switch", argument: "switch" }
+          ] as const
           const fakeRun: Repo["Service"]["run"] = dual(
             (input) => P.isString(input[0]),
             (command: string, args: ReadonlyArray<string>, options?: RepoOptions) => {
               if (command === "bun")
-                return Ref.get(phase).pipe(Effect.map((current) => (current === "Check" ? refusedTool : ok())))
-              if (
-                command === "git" &&
-                (A.contains(args, "commit") || A.contains(args, "push") || A.contains(args, "switch"))
-              )
+                return Ref.get(phase).pipe(
+                  Effect.map((current) => (current === "Check" || current === "ApplyOnly" ? refusedTool : ok()))
+                )
+              const matchingPhases = A.filter(gitPhases, ({ argument }) => A.contains(args, argument))
+              if (command === "git" && A.isReadonlyArrayNonEmpty(matchingPhases))
                 return Ref.get(phase).pipe(
                   Effect.flatMap((current) =>
-                    (current === "Commit" && A.contains(args, "commit")) ||
-                    (current === "Push" && A.contains(args, "push")) ||
-                    (current === "Switch" && A.contains(args, "switch"))
+                    current === "ApplyOnly" || A.some(matchingPhases, ({ phase }) => phase === current)
                       ? Effect.succeed(refusedTool)
                       : repo.run(command, args, options)
                   )
                 )
-              if (command !== "codex") return repo.run(command, args, options)
-              if (A.contains(args, "login")) return Effect.succeed(ok("Logged in using ChatGPT"))
-              expect(options?.stdin).toContain("addition")
-              expect(options?.stdin).not.toContain('"id":"prose"')
-              const output = A.get(args, A.length(args) - 2)
-              return O.match(output, {
-                onNone: () => Effect.succeed(toolAnswer({ ...ok(), code: 1 })),
-                onSome: (file) =>
-                  repo.write(file, json([{ id: "addition", replacement: "Adds two." }])).pipe(Effect.as(ok()))
-              })
+              return repo.run(command, args, options)
             }
           )
           const resumedGitHub = GitHub.of({
@@ -284,14 +311,18 @@ fixtures("docs loop through public command", (spec) => {
               )
             )
           })
-          const run = cli(["loop", "@fixture/first"]).pipe(
-            Effect.provideService(GitHub, resumedGitHub),
-            Effect.provideService(Repo, Repo.of({ ...repo, run: fakeRun })),
-            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
-            withEnv({})
-          )
+          const loop = (...flags: ReadonlyArray<string>) =>
+            cli(["loop", "@fixture/first", ...flags]).pipe(
+              Effect.provideService(GitHub, resumedGitHub),
+              Effect.provideService(Repo, Repo.of({ ...repo, run: fakeRun })),
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
+              withEnv({})
+            )
+          const run = loop()
           const declined = yield* Effect.flip(run)
           expect(declined).toBeInstanceOf(Error)
+          const callsAfterDecline = yield* Ref.get(calls)
+          expect(callsAfterDecline).toBe(6)
           const afterDecline = yield* git("status", "--porcelain")
           expect(afterDecline).toBe("")
 
@@ -393,7 +424,7 @@ fixtures("docs loop through public command", (spec) => {
           for (const pull of made) {
             expect(pull.body).toContain("Confirmed")
             expect(pull.body).toContain("Refuted")
-            expect(pull.body).toContain("claude-opus-5-5")
+            expect(pull.body).toContain("claude-fable-5-2")
           }
           const elsewhere = yield* stalePackage({ pkg: pkgB, seed: false, write: false, reviewed: [] }).pipe(
             Effect.provideContext(read)
@@ -407,8 +438,225 @@ fixtures("docs loop through public command", (spec) => {
           expect(afterRepeat).toBe(beforeRepeat)
           const published = yield* Ref.get(github.created)
           expect(published).toHaveLength(1)
+
+          yield* git("switch", "--detach", "origin/main")
+          const localBase = yield* git("rev-parse", "HEAD")
+          yield* Ref.set(phase, "ApplyOnly")
+          const applyOnly = loop("--apply-only")
+          yield* applyOnly
+          const headAfterApply = yield* git("rev-parse", "HEAD")
+          expect(headAfterApply).toBe(localBase)
+          const branchAfterApply = yield* git("branch", "--show-current")
+          expect(branchAfterApply).toBe("")
+          const stagedAfterApply = yield* git("diff", "--cached", "--name-only")
+          expect(stagedAfterApply).toBe("")
+          const textAfterApply = yield* repo.text(repo.join(repo.root, first))
+          expect(textAfterApply).toBe(now)
+          const createdAfterApply = yield* Ref.get(github.created)
+          expect(createdAfterApply).toHaveLength(1)
+          const reviewedLocally = yield* Ref.get(calls)
+          expect(reviewedLocally).toBeGreaterThan(afterRepeat)
+          yield* applyOnly
+          const callsAfterSecondApply = yield* Ref.get(calls)
+          expect(callsAfterSecondApply).toBe(reviewedLocally)
         })
       ),
     30_000
+  )
+
+  spec.effect(
+    "slices one package cleanly with --under and preserves reviewed hashes for unscoped runs",
+    () => {
+      const sliceAlpha = "packages/sliced/src/alpha/Alpha.rules.ts"
+      const sliceBeta = "packages/sliced/src/beta/Beta.rules.ts"
+      const makeSource = ({ kind, bodyExpr }: { readonly kind: string; readonly bodyExpr: string }) => `/**
+ * Computes the ${kind} reading.
+ *
+ * @category getters
+ */
+export const compute${kind} = (value: number): number => ${bodyExpr}
+
+// The ${kind} output stays deterministic.
+export const ${kind}Stable = true
+`
+      return inTree(
+        {
+          "packages/sliced/package.json": json({ name: "@fixture/sliced" }),
+          "packages/sliced/tsconfig.json": json({ include: ["src"] }),
+          [sliceAlpha]: makeSource({ kind: "Alpha", bodyExpr: "value + 1" }),
+          [sliceBeta]: makeSource({ kind: "Beta", bodyExpr: "value + 1" })
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+          yield* git("init", "-qb", "main")
+          yield* git("config", "user.name", "Test")
+          yield* git("config", "user.email", "test@example.test")
+          yield* git("config", "commit.gpgsign", "false")
+          yield* git("add", "--all")
+          yield* git("commit", "-qm", "initial sliced declarations")
+
+          const read = yield* Layer.build(DocExtractorLive)
+          const extractor = yield* Effect.provideContext(DocExtractor, read)
+          const packages = yield* extractor.packages
+          const pkg = yield* Effect.fromOption(A.findFirst(packages, (entry) => entry.name === "@fixture/sliced"))
+          yield* stalePackage({ pkg, seed: true, write: false, reviewed: [] }).pipe(Effect.provideContext(read))
+          yield* repo.write(repo.join(repo.root, sliceAlpha), makeSource({ kind: "Alpha", bodyExpr: "value + 2" }))
+          yield* repo.write(repo.join(repo.root, sliceBeta), makeSource({ kind: "Beta", bodyExpr: "value + 2" }))
+          yield* git("add", "--all")
+          yield* git("commit", "-qm", "change bodies after seeding")
+
+          const calls = yield* Ref.make(0)
+          const seenTargets = yield* Ref.make<ReadonlyArray<string>>([])
+          const decodeTargets = S.decodeOption(
+            S.fromJsonString(
+              S.Struct({
+                targets: S.Array(S.Struct({ id: S.String, file: S.String, kind: S.String, text: S.String }))
+              })
+            )
+          )
+          const decodeFindings = S.decodeOption(
+            S.fromJsonString(S.Struct({ findings: S.Array(S.Struct({ id: S.String })) }))
+          )
+          const claudeAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            if (A.contains(command.args, "auth")) return auth
+            if (A.contains(command.args, "--help"))
+              return "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --json-schema --output-format --system-prompt"
+            const stdin = command.options.stdin
+            const raw = Stream.isStream(stdin) ? yield* stdin.pipe(Stream.decodeText(), Stream.mkString) : ""
+            if (A.some(command.args, (word) => P.isString(word) && Str.includes("Independently verify")(word))) {
+              const parsed = decodeFindings(raw)
+              const findingIds = O.match(parsed, {
+                onNone: () => [],
+                onSome: ({ findings }) => A.map(findings, ({ id }) => id)
+              })
+              return structured({
+                verdicts: A.map(findingIds, (findingId) => ({
+                  findingId,
+                  decision: "Confirmed",
+                  reason: "Adding two creates a new number rather than reading an existing value."
+                }))
+              })
+            }
+            if (A.some(command.args, (word) => P.isString(word) && Str.includes("Resolve the confirmed")(word))) {
+              const parsed = decodeFindings(raw)
+              const findingIds = O.match(parsed, {
+                onNone: () => [],
+                onSome: ({ findings }) => A.map(findings, ({ id }) => id)
+              })
+              return structured({
+                replacements: A.map(findingIds, (id) => ({ id, replacement: "@category converting" }))
+              })
+            }
+            const report = decodeTargets(raw)
+            const targets = O.match(report, { onNone: () => [], onSome: (input) => input.targets })
+            yield* Ref.update(seenTargets, (prior) => [...prior, ...A.map(targets, (target) => target.file)])
+            const findings = A.filterMap(targets, (target) =>
+              target.kind === "DocBlock" && Str.includes("@category getters")(target.text)
+                ? Result.succeed({
+                    id: `cat-${target.file}`,
+                    targetId: target.id,
+                    kind: "WrongCategory",
+                    evidence: "@category getters",
+                    reason: "Adding two produces a new number, so converting fits better."
+                  })
+                : Result.failVoid
+            )
+            return structured({ findings })
+          })
+          const fakeSpawner = ChildProcessSpawner.make(
+            Effect.fnUntraced(function* (
+              command: ChildProcess.Command
+            ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError, Scope.Scope> {
+              if (!ChildProcess.isStandardCommand(command) || command.command !== "claude")
+                return yield* spawner.spawn(command)
+              yield* Ref.update(calls, Num.increment)
+              const payload = yield* claudeAnswer(command)
+              return yield* spawner.spawn(
+                ChildProcess.make("printf", ["%s", payload], { stdout: "pipe", stderr: "pipe" })
+              )
+            })
+          )
+          const sliceLoop = (...flags: ReadonlyArray<string>) =>
+            cli(["loop", "@fixture/sliced", "--written-categories", "--apply-only", ...flags]).pipe(
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
+              withEnv({})
+            )
+
+          for (const bad of ["test", "../outside", "src/missing", "src/alph"]) {
+            const failure = yield* Effect.flip(sliceLoop("--under", bad))
+            expect(failure, bad).toBeInstanceOf(Error)
+          }
+          const callsBeforeInvalid = yield* Ref.get(calls)
+          expect(callsBeforeInvalid).toBe(0)
+
+          yield* sliceLoop("--under", "src/alpha")
+          const seenAfterAlpha = yield* Ref.get(seenTargets)
+          expect(seenAfterAlpha).toEqual([sliceAlpha, sliceAlpha])
+          const alphaAfterAlpha = yield* repo.text(repo.join(repo.root, sliceAlpha))
+          expect(alphaAfterAlpha).toContain("@category converting")
+          const betaAfterAlpha = yield* repo.text(repo.join(repo.root, sliceBeta))
+          expect(betaAfterAlpha).toContain("@category getters")
+
+          const staleAfterAlpha = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] }).pipe(
+            Effect.provideContext(read)
+          )
+          expect(A.map(staleAfterAlpha.candidates, (candidate) => candidate.file)).toEqual([sliceBeta])
+
+          const decodeHashes = S.decodeUnknownEffect(S.fromJsonString(S.Array(S.String)))
+          const proseAlphaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json")
+          )
+          const proseAfterAlpha = yield* decodeHashes(proseAlphaJson)
+          const catAlphaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json")
+          )
+          const catAfterAlpha = yield* decodeHashes(catAlphaJson)
+          expect(proseAfterAlpha).toHaveLength(1)
+          expect(catAfterAlpha).toHaveLength(1)
+
+          const callsAfterAlpha = yield* Ref.get(calls)
+          yield* sliceLoop("--under", "src/alpha")
+          const callsAfterAlphaRepeat = yield* Ref.get(calls)
+          expect(callsAfterAlphaRepeat).toBe(callsAfterAlpha)
+
+          yield* git("add", "--all")
+          yield* git("commit", "-qm", "land alpha slice review")
+
+          yield* Ref.set(seenTargets, [])
+          yield* sliceLoop()
+          const seenAfterBeta = yield* Ref.get(seenTargets)
+          expect(seenAfterBeta).toEqual([sliceBeta, sliceBeta])
+          const betaAfterBeta = yield* repo.text(repo.join(repo.root, sliceBeta))
+          expect(betaAfterBeta).toContain("@category converting")
+
+          const staleAfterBeta = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] }).pipe(
+            Effect.provideContext(read)
+          )
+          expect(staleAfterBeta.candidates).toEqual([])
+
+          const proseBetaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-prose-reviewed.json")
+          )
+          const proseAfterBeta = yield* decodeHashes(proseBetaJson)
+          const catBetaJson = yield* repo.text(
+            repo.join(repo.root, "packages/sliced/ledgers/docs-categories-reviewed.json")
+          )
+          const catAfterBeta = yield* decodeHashes(catBetaJson)
+          expect(proseAfterBeta).toEqual(expect.arrayContaining([...proseAfterAlpha]))
+          expect(catAfterBeta).toEqual(expect.arrayContaining([...catAfterAlpha]))
+          expect(proseAfterBeta).toHaveLength(2)
+          expect(catAfterBeta).toHaveLength(2)
+
+          const callsAfterBeta = yield* Ref.get(calls)
+          yield* sliceLoop()
+          const callsAfterBetaRepeat = yield* Ref.get(calls)
+          expect(callsAfterBetaRepeat).toBe(callsAfterBeta)
+        })
+      )
+    },
+    60_000
   )
 })

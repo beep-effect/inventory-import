@@ -25,6 +25,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -119,15 +120,26 @@ const recorded = Logger.layer([
     browser.lines.push(A.join([logLevel, ...words, Cause.pretty(cause), Formatter.formatJson(annotations)], " "))
   })
 ])
-vi.mock("sonner", () => ({
-  toast: Object.assign((title: string) => browser.said.push(title), {
-    error: (title: string, options?: { readonly description?: string }) => {
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(
+    (title: string) => {
       browser.said.push(title)
-      browser.described.push(O.fromUndefinedOr(options?.description))
+      return "1"
     },
-    dismiss: () => undefined
-  })
+    {
+      error: (title: string, options?: { readonly description?: string }) => {
+        browser.said.push(title)
+        browser.described.push(O.fromUndefinedOr(options?.description))
+        return "1"
+      },
+      dismiss: () => undefined
+    }
+  ),
+  Toaster: () => null
 }))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => null })))
 vi.mock("../../src/Review/ReviewStep.screen.tsx", loadedReview)
 // What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
@@ -167,11 +179,14 @@ const worldWith = (holdDelete: boolean) =>
       <A>(answer: A): (name: string) => Effect.Effect<Result.Result<A, never>>
       <A>(name: string, answer: A): Effect.Effect<Result.Result<A, never>>
     } = dual(2, <A>(name: string, answer: A): Effect.Effect<Result.Result<A, never>> =>
-      Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (page) => {
-        sent.push(name)
-        named.push(O.isSome(page))
-        return Result.succeed(answer)
-      })
+      AtomRegistry.AtomRegistry.pipe(
+        Effect.serviceOption,
+        Effect.map((page) => {
+          sent.push(name)
+          named.push(O.isSome(page))
+          return Result.succeed(answer)
+        })
+      )
     )
     // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
     const client = catalogClientWith({
@@ -187,7 +202,7 @@ const worldWith = (holdDelete: boolean) =>
           Effect.suspend(() => {
             sent.push("discard")
             discarded.push(params.id)
-            return Effect.as(Deferred.await(deleted), uploadDiscard(true))
+            return deleted.pipe(Deferred.await, Effect.as(uploadDiscard(true)))
           })
       }
     })
@@ -359,9 +374,7 @@ describe("an upload", () => {
         {
           method: "DELETE",
           keepalive: true,
-          headers: {
-            "x-reader-time-zone": browserTimeZone()
-          }
+          headers: R.singleton("x-reader-time-zone", browserTimeZone())
         }
       ])
       t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
@@ -541,7 +554,7 @@ describe("an upload whose reader failed", () => {
     "crashed: the page logs the failure type once and says the reader's sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
-      const crash = yield* S.encodeEffect(ReaderCause)(
+      const crash = yield* ReaderCause.encodeEffect(
         Cause.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
       )
       const lines = yield* logged(
@@ -609,7 +622,7 @@ describe("an upload whose reader failed", () => {
     "a chunk of its code did not load: the same, from the worker's own word",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
-      const error = yield* S.encodeEffect(Chunk.ChunkNotLoaded)(
+      const error = yield* Chunk.ChunkNotLoaded.encodeEffect(
         Chunk.ChunkNotLoaded.make({
           cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError")
         })
@@ -624,7 +637,7 @@ describe("an upload whose reader failed", () => {
     "the file moved on disk: said in its own words, and not kept to continue",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
-      const error = yield* S.encodeEffect(FileMoved)(
+      const error = yield* FileMoved.encodeEffect(
         FileMoved.make({ cause: new DOMException("The requested file could not be read", "NotReadableError") })
       )
       t.says(ReadMessage.Moved({ error }))
@@ -750,8 +763,8 @@ it.effect(
     const t = yield* world
     const first = StagedRow.make({ rowNumber: 2, cells: [] })
     const last = StagedRow.make({ rowNumber: 4, cells: [] })
-    const firstWire = yield* S.encodeEffect(StagedRows)([first])
-    const lastWire = yield* S.encodeEffect(StagedRows)([last])
+    const firstWire = yield* StagedRows.encodeEffect([first])
+    const lastWire = yield* StagedRows.encodeEffect([last])
     t.says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
     t.says(ReadMessage.Chunk({ seq: 1, rows: lastWire }))
     t.says(ReadMessage.Chunk({ seq: 0, rows: firstWire }))
@@ -778,7 +791,7 @@ it.effect(
         explanation: "Chosen sheet"
       })
     })
-    const wire = yield* S.encodeEffect(WorkbookDetails)(workbook)
+    const wire = yield* WorkbookDetails.encodeEffect(workbook)
     t.says(ReadMessage.Head({ head: { ...head, kind: "Xlsx", sheet: "Items" }, chunkSizes: [1], workbook: wire }))
     t.chunk(0)
     t.says(ReadMessage.Done())

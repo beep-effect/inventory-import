@@ -1,0 +1,98 @@
+/**
+ * A browser run records only fixed checkpoints on early exit. Never serialize causes, page errors,
+ * credentials or request headers into a diagnostic.
+ *
+ * @packageDocumentation
+ */
+
+import * as Cause from "effect/Cause"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import type * as Scope from "effect/Scope"
+
+import type { Page } from "playwright-core"
+
+import { JourneyFailed } from "./Journey.errors.ts"
+import { step } from "./Sample.task.ts"
+
+/**
+ * Update the last completed step before starting another browser operation.
+ *
+ * @category models
+ */
+export type Checkpoint = (name: string) => Effect.Effect<void, JourneyFailed>
+
+/**
+ * Leave an interrupted record until the normal verdict replaces it. On failure use the last completed
+ * checkpoint even if the failed operation was itself a screenshot.
+ *
+ * @category programs
+ */
+export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
+  folder: string
+): Effect.fn.Return<Checkpoint, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
+  const fs = yield* FileSystem.FileSystem
+  let lastStep = "Evidence directory created"
+  const write = Effect.fnUntraced(function* (input: {
+    readonly verdict: string
+    readonly reason: string
+  }): Effect.fn.Return<void, JourneyFailed> {
+    const record = Formatter.formatJson({ ...input, lastStep }, { space: 2 })
+    yield* fs.writeFileString(`${folder}/record.json`, record).pipe(JourneyFailed.mapError())
+    yield* fs
+      .writeFileString(`${folder}/record.txt`, `${input.verdict}  ${input.reason}\nLast completed step: ${lastStep}\n`)
+      .pipe(JourneyFailed.mapError())
+  })
+  const incomplete = { verdict: "INTERRUPTED", reason: "No final verdict was recorded." }
+  yield* Effect.addFinalizer((exit) =>
+    Exit.match(exit, {
+      onSuccess: () => Effect.void,
+      onFailure: (cause) =>
+        write(
+          Cause.hasInterruptsOnly(cause)
+            ? incomplete
+            : {
+                verdict: "FAIL",
+                reason: cause.pipe(Cause.findErrorOption, O.exists(P.isTagged("StepThrew")))
+                  ? "A browser operation failed. Inspect the last screenshot before retrying."
+                  : "A journey check or evidence write failed. Check the last step and preserve any pending receipt."
+              }
+        ).pipe(Effect.catch(() => Console.warn("Could not save the journey failure record.")))
+    })
+  )
+  yield* write(incomplete)
+  return Effect.fnUntraced(function* (name: string): Effect.fn.Return<void, JourneyFailed> {
+    lastStep = name
+    yield* write(incomplete)
+  })
+})
+
+/**
+ * Register after sign-in so that credentials never appear in a failed sign-in screenshot. The browser
+ * scope closes after this finalizer. Failure to capture a page must preserve the original failure.
+ *
+ * @category programs
+ */
+export const captureFailure = (input: { readonly page: Page; readonly folder: string }) =>
+  Effect.addFinalizer((exit) =>
+    Exit.match(exit, {
+      onSuccess: () => Effect.void,
+      onFailure: () =>
+        step(() =>
+          input.page.screenshot({
+            path: `${input.folder}/failure.png`,
+            timeout: 3000,
+            animations: "disabled",
+            mask: [input.page.locator("input, textarea, [contenteditable=true]")]
+          })
+        ).pipe(
+          Effect.catch(() => Console.warn("The failure screenshot was unavailable.")),
+          Effect.asVoid
+        )
+    })
+  )

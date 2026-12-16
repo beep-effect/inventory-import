@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:822c87e61cf7efeda6630e9e721f9611e7ecceef2a19efa90eb70a6ac497ccd3",
+  "review_key": "similar-code:review:v1:d17d46281eaa385930e5bebcf9091759ecc6f6f1e1c1801fc97868b8affbf2fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useSlots places the shown columns at their widths and gives the frame's room; DerivedTable is the whole derived table, which reads useSlots for its columns and room. One calls the other."
+}

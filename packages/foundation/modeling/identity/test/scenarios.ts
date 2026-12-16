@@ -29,7 +29,9 @@ export class Shelf extends S.Opaque<Shelf, { readonly brand: unique symbol }>()(
     code: S.NonEmptyString.pipe(S.annotateKey({ description: "The code painted on the shelf" })),
     holds: S.Int.pipe(S.annotateKey({ description: "How many items the shelf holds" }))
   }).pipe($I.annotate("Shelf", { description: "A shelf of the store and what is on it" }))
-) {}
+) {
+  static readonly is = S.is(Shelf)
+}
 
 /** `Shelf` on the wire. */
 export declare namespace Shelf {
@@ -52,7 +54,9 @@ export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.
     counted: S.Int.pipe(S.annotateKey({ description: "How many were found" }))
   },
   { description: "A count someone made of one shelf" }
-) {}
+) {
+  static readonly is = S.is(Count)
+}
 
 /** `Count` on the wire. */
 export declare namespace Count {
@@ -70,7 +74,9 @@ export declare namespace Count {
 export class CheckedCount extends Count.extend<CheckedCount>($I.id("CheckedCount"))(
   { checkedBy: S.NonEmptyString.pipe(S.annotateKey({ description: "Who checked it" })) },
   { description: "A count a second person checked" }
-) {}
+) {
+  static readonly is = S.is(CheckedCount)
+}
 
 /** `CheckedCount` on the wire. */
 export declare namespace CheckedCount {
@@ -92,7 +98,9 @@ export class ShelfMissing extends S.TaggedError<ShelfMissing, { readonly brand: 
   "ShelfMissing",
   { shelf: S.NonEmptyString.pipe(S.annotateKey({ description: "The code that matched no shelf" })) },
   { description: "The shelf named in a count is not in the store" }
-) {}
+) {
+  static readonly is = S.is(ShelfMissing)
+}
 
 /** `ShelfMissing` on the wire. */
 export declare namespace ShelfMissing {
@@ -189,7 +197,9 @@ export class Place extends S.Class<Place, { readonly brand: unique symbol }>($I.
     )
   },
   { description: "A place of the store and the places inside it" }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Place)
+}
 
 /** `Place` on the wire. */
 export declare namespace Place {

@@ -1,39 +1,37 @@
 /**
- * `journey grid-keys` and `journey two-reviewers` run through the app's command line (`Command.runWith`, read through
- * `TestConsole`), on the real `Journey` service, for the cases step 3's proof compared that need no browser:
- * `CHROME_PATH=/nope` for each (exit 1 with the sentence, nothing typed, nothing run) and `--expect bogus` (the flag's
- * own words, and the help). A run that plays the app needs Chromium and a development server; those cases (96 `ok`
- * lines, 4 planted wrong, `--expect chosen` on the local two-Worker stack) are the journeys' CI jobs, not a test.
+ * Exercises journey command refusals before launching a browser. The journeys report a missing Chrome executable
+ * and the reviewer journey rejects an unknown expectation. Hosted browser jobs cover grid input and concurrent
+ * reviewers on the running app.
  *
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
+import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
-import type { AppShape, ToolRun } from "../src/App.service.ts"
-import { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
+import { CommandFailed } from "../src/Cli.errors.ts"
+import { beginEvidence } from "../src/commands/Journey/Evidence.task.ts"
+import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
+import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
+import { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
-import { built, cliOf, ranIn } from "./support/folder.ts"
+import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
 const journey = cliOf(journeyCommand)
-
-/** Every tool the journey would start, refused: a case here must stop before any is asked, or its ending shows it. */
-const noTools = Effect.fnUntraced(function* (_root: string): Effect.fn.Return<Partial<AppShape>> {
-  const asked = (tool: ToolRun) =>
-    Effect.fail(ToolUnstarted.make({ tool: tool.command, reason: "a case here starts no tool" }))
-  const attach: AppShape["attach"] = asked
-  const capture: AppShape["capture"] = asked
-  const running: AppShape["running"] = asked
-  return { attach, capture, running }
-})
 
 /** `journey <args>` with `CHROME_PATH` as given and the real Journey service on the app's folder. */
 const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: string }) =>
@@ -41,8 +39,36 @@ const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: 
     tree: {},
     run: journey(["journey", ...input.args]).pipe(built(Journey.layer)),
     tools: noTools,
-    env: { CHROME_PATH: input.chrome }
+    env: R.singleton("CHROME_PATH", input.chrome)
   })
+
+it.effect(
+  "keeps a partial take-back run separate from a previous successful record",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const directory = `${root}/take-back-kept`
+    const first = yield* runEvidence(directory)
+    yield* fs.writeFileString(`${first}/record.txt`, "passed")
+    yield* fs.writeFileString(`${first}/05-keep-confirm.png`, "first")
+    const retry = yield* runEvidence(directory)
+    yield* fs.writeFileString(`${retry}/05-keep-confirm.png`, "retry")
+    const files = yield* fs.readDirectory(retry)
+    expect(files).toEqual(["05-keep-confirm.png"])
+    const original = yield* fs.readFileString(`${first}/05-keep-confirm.png`)
+    expect(original).toBe("first")
+    const record = yield* fs.readFileString(`${first}/record.txt`)
+    expect(record).toBe("passed")
+    const last = yield* runEvidence(directory)
+    yield* fs.writeFileString(`${last}/record.txt`, "new result")
+    const partial = yield* fs.readDirectory(retry)
+    expect(partial).toEqual(["05-keep-confirm.png"])
+  }, built(NodeServices.layer))
+)
 
 describe("journey, run through its command line", () => {
   it.effect(
@@ -60,20 +86,22 @@ describe("journey, run through its command line", () => {
     })
   )
 
-  it.effect(
-    "two-reviewers with CHROME_PATH naming no file says where it looked and that nothing was run",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const ran = yield* played({ args: ["two-reviewers"], chrome: "/nope" })
-      expect(ran.result).toEqual(
-        Result.fail(
-          CommandFailed.make({
-            message: `two-reviewers FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
-          })
+  for (const name of ["two-reviewers", "take-back-kept", "import-series", "ui-verification"]) {
+    it.effect(
+      `${name} refuses a missing browser before starting a stack`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const ran = yield* played({ args: [name], chrome: "/nope" })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message: `${name} FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
+            })
+          )
         )
-      )
-      expect([ran.out, ran.err]).toEqual([[], []])
-    })
-  )
+        expect([ran.out, ran.err]).toEqual([[], []])
+      })
+    )
+  }
 
   it.effect(
     "two-reviewers --expect bogus names the flag, the value and the two it takes, and runs nothing",
@@ -106,3 +134,45 @@ describe("the two-reviewer undo notice", () => {
     ])
   })
 })
+
+it.effect(
+  "preserves the last completed step on either side of confirmation and during recovery without saving browser errors",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    for (const label of ["Review", "Import confirmation submitted", "Ready to check pending recovery"]) {
+      const folder = yield* runEvidence(root)
+      const error = StepThrew.fromCause("secret-from-browser")
+      const failed = beginEvidence(folder).pipe(
+        Effect.flatMap((mark) => mark(label)),
+        Effect.andThen(Effect.fail(error)),
+        Effect.scoped,
+        Effect.result
+      )
+      const result = yield* failed
+      assertFailure(result, error)
+      const record = yield* fs.readFileString(`${folder}/record.json`)
+      const summary = yield* fs.readFileString(`${folder}/record.txt`)
+      for (const text of [record, summary]) {
+        expect(text).toContain(label)
+        expect(text).toContain("FAIL")
+        expect(text).not.toContain("secret-from-browser")
+      }
+    }
+    const folder = yield* runEvidence(root)
+    const interrupted = yield* beginEvidence(folder).pipe(
+      Effect.flatMap((mark) => mark("Confirmation dialog")),
+      Effect.andThen(Effect.interrupt),
+      Effect.scoped,
+      Effect.forkChild()
+    )
+    yield* Fiber.await(interrupted)
+    const record = yield* fs.readFileString(`${folder}/record.json`)
+    expect(record).toContain("INTERRUPTED")
+    expect(record).toContain("Confirmation dialog")
+  }, built(NodeServices.layer))
+)

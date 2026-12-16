@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ac053b48450683d44225f01f17937674f7f5f0d99ccc05af4cf8457c38b889a",
+  "review_key": "similar-code:review:v1:e2019a5feb51ca43969bb0600803631e4ce2efe9fd8e6e657bdaddbff9c1bb81",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax propertyName reads a property's key text directly. processExitsCode keyName unwraps type wrappers (bare) before reading a computed or literal key, so a computed key written with as const reads differently. Close, but not the same reading."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00d3109fa67f938b69877e5a2ee744c9c471c7c4f914d4fc6869264ddb671e5f",
+  "review_key": "similar-code:review:v1:31fc4fdf91636eb42bf8388098f3b72be92c299ed6d4944f7f68798f964cf678",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf unwraps the node and returns the object node with the name for its caller, while tryCode dottedProperty returns only the name."
+}

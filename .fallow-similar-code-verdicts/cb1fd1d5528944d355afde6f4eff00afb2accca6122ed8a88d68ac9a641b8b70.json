@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb1fd1d5528944d355afde6f4eff00afb2accca6122ed8a88d68ac9a641b8b70",
+  "review_key": "similar-code:review:v1:7837a48ff378e507e80c9e4a1e51eb33212afe569d9a1afc41fce9d43cdfa7da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\"; SheetDescription (sheet.tsx) renders `sheet-description` as <SheetPrimitive.Description> with \"text-sm text-muted-foreground\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

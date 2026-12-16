@@ -44,19 +44,22 @@ import { Invariant } from "@inventory/kernel/Invariant"
  * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
  * import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
  * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+ * import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
  * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
  * import { Invariant } from "@inventory/kernel/Invariant"
- * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+ * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
  *
  * const memory = InMemory.make({ manual: true })
  * const sessions = Layer.succeed(SessionLookup, SessionLookup.of({
  *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() =>
  *     Effect.die(Invariant.make({ message: "No session is needed for this projection" }))
  *   ),
- *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+ *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone),
+ *   operatorOf: noOperator
  * }))
  * const catalog = Catalog.layer(CatalogHandlers).pipe(
  *   Layer.provide(draftRowsMemory),
+ *   Layer.provide(suggestionPassTwins),
  *   Layer.provide(importResultsMemory),
  *   Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
  *   Layer.provide(sessions),

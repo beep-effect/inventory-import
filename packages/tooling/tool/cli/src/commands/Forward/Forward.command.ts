@@ -40,7 +40,7 @@ const forwarding = <const Cli extends Forwarded>({
 /**
  * `beep agents <command>`: the coding-agent record's CLI.
  *
- * @category commands
+ * @category programs
  */
 export const agentsCommand = forwarding({
   cli: "agents",
@@ -49,9 +49,9 @@ export const agentsCommand = forwarding({
 }).pipe(example({ words: "--help", does: "Lists the agent record's commands" }))
 
 /**
- * `beep app <group> <command>`: the app's CLI, from `apps/inventory`.
+ * `beep app <group> <command>`: forwards the group, command and remaining arguments to the inventory app CLI.
  *
- * @category commands
+ * @category programs
  */
 export const appCommand = forwarding({
   cli: "app",
@@ -65,12 +65,22 @@ export const appCommand = forwarding({
 )
 
 /**
- * `beep ontology <command>`: the ontology's CLI, from `packages/ontology`.
+ * `beep ontology <command>`: forwards the command and remaining arguments to the ontology CLI.
  *
- * @category commands
+ * @category programs
  */
 export const ontologyCommand = forwarding({
   cli: "ontology",
   description:
     "The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands."
 }).pipe(example({ words: "--help", does: "Lists the ontology's CLI's commands" }))
+
+/**
+ * Forward the capture tools to the app-map CLI.
+ *
+ * @category programs
+ */
+export const mapCommand = forwarding({
+  cli: "map",
+  description: "Run the app mapping tools with a target file."
+}).pipe(example({ words: "--help", does: "Lists the mapping commands" }))

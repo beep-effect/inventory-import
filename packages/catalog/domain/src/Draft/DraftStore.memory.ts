@@ -9,7 +9,8 @@
  * It keeps its own rows, not the drafts the other twins share (`Catalog.memory.ts`): those are today's tables, which
  * the screens read from the save's write until layer 2 moves that read. What a review is compared against is given
  * by the test (`compared`); an import it was not given is compared against a file with no columns, on which no match
- * moves a field.
+ * moves a field. The stored items a confirm's digest names, with their ids and revisions, are given by the test too
+ * (`stored`), beside the fields `compared` holds of them; an import it was not given has none.
  *
  * @packageDocumentation
  */
@@ -26,8 +27,10 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
@@ -42,7 +45,6 @@ import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
 import { DraftActivityLine } from "./values/DraftActivityLine.value.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
-import { DraftMatchActivity } from "./values/DraftMatchActivity.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
@@ -86,13 +88,18 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
         suggestions: S.Array(Suggestion)
       })
     ).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
+    stored: S.Array(S.Struct({ importId: S.String, item: StoredItem })).pipe(
+      S.withConstructorDefault(Effect.sync(A.empty))
+    ),
     marks: S.HashSet(InputPlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).pipe(
     $I.annotate("DraftRowsState", {
       description: "The draft projection's in-memory records and write marks."
     })
   )
-) {}
+) {
+  static readonly empty = this.make({})
+}
 export declare namespace DraftRowsState {
   /**
    * The `DraftRowsState` shape as it is encoded.
@@ -117,6 +124,7 @@ export declare namespace DraftRowsState {
         readonly suggestions: ReadonlyArray<Suggestion.Encoded>
       }
     >
+    readonly stored: ReadonlyArray<{ readonly importId: string; readonly item: StoredItem.Encoded }>
     readonly marks: HashSet.HashSet<InputPlace.Encoded>
   }
 }
@@ -124,9 +132,9 @@ export declare namespace DraftRowsState {
 /**
  * Nothing written, nothing compared against.
  *
- * @category constructors
+ * @category constants
  */
-export const emptyDrafts: DraftRowsState = DraftRowsState.make({})
+export const emptyDrafts: DraftRowsState = DraftRowsState.empty
 
 /** What an import the test gave nothing for is compared against: no file, and nothing beside it. */
 const noFile: DraftCompared = {
@@ -175,7 +183,7 @@ const appended: {
     more: ReadonlyArray<A>
   ): HashMap.HashMap<string, ReadonlyArray<A>> =>
     HashMap.modifyAt(map, key, (was) =>
-      O.some(O.match(was, { onNone: () => more, onSome: (list) => A.appendAll(list, more) }))
+      was.pipe(O.match({ onNone: () => more, onSome: (list) => A.appendAll(list, more) }), O.some)
     )
 )
 
@@ -185,22 +193,24 @@ const applied: {
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const key = write.importId
-  const rowsWas = O.match(HashMap.get(state.decisions, key), {
-    onNone: HashMap.empty<RowKey, DecisionRow>,
-    onSome: identity
-  })
+  const rowsWas = state.decisions.pipe(
+    HashMap.get(key),
+    O.match({
+      onNone: HashMap.empty<RowKey, DecisionRow>,
+      onSome: identity
+    })
+  )
   const rows = A.reduce(
     write.cleared,
     A.reduce(write.decisions, rowsWas, (rows, decision) => HashMap.set(rows, decision.row, decision)),
     (rows, row) => HashMap.remove(rows, row)
   )
-  const namedWas = O.match(HashMap.get(state.takenBack, key), { onNone: A.empty<TakenBack>, onSome: identity })
+  const namedWas = state.takenBack.pipe(HashMap.get(key), O.match({ onNone: A.empty<TakenBack>, onSome: identity }))
   const named = A.reduce(write.takenBack, namedWas, (list, part) =>
     A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
   )
   const activity = DraftWrite.linesOf(write)
-  const next: DraftRowsState = {
-    ...state,
+  const next: DraftRowsState = Struct.assign(state, {
     starts: O.match(DraftWrite.startOf(write), {
       onNone: () => state.starts,
       onSome: (start) => HashMap.set(state.starts, key, start)
@@ -212,10 +222,9 @@ const applied: {
     history: appended(state.history, key, write.history),
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
-  }
+  })
   if (!DraftWriteKind.guards.Removed(write.kind)) return next
-  return {
-    ...next,
+  return Struct.assign(next, {
     starts: HashMap.remove(next.starts, key),
     decisionHistory: HashMap.remove(next.decisionHistory, key),
     facts: HashMap.remove(next.facts, key),
@@ -223,8 +232,9 @@ const applied: {
     history: HashMap.remove(next.history, key),
     takenBack: HashMap.remove(next.takenBack, key),
     places: HashMap.remove(next.places, key),
-    compared: HashMap.remove(next.compared, key)
-  }
+    compared: HashMap.remove(next.compared, key),
+    stored: A.filter(next.stored, (entry) => entry.importId !== key)
+  })
 })
 
 /**
@@ -235,14 +245,15 @@ const matchedLines: {
   (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
-  const held = O.match(HashMap.get(state.activity, write.importId), { onNone: A.empty, onSome: identity })
-  const fresh = A.reduce(write.matched, A.empty<DraftMatchActivity>(), (kept, line) =>
-    A.some(held, (one) => DraftActivityLine.guards.Match(one) && one.id === line.id) ||
-    A.some(kept, (one) => one.id === line.id)
-      ? kept
-      : A.append(kept, line)
+  const held = state.activity.pipe(HashMap.get(write.importId), O.match({ onNone: A.empty, onSome: identity }))
+  if (A.isReadonlyArrayEmpty(write.matched)) return state
+  const fresh = A.filter(
+    A.dedupeWith(write.matched, (one, other) => one.id === other.id),
+    (line) => !A.some(held, (one) => DraftActivityLine.guards.Match(one) && one.id === line.id)
   )
-  return A.isReadonlyArrayEmpty(fresh) ? state : { ...state, activity: appended(state.activity, write.importId, fresh) }
+  return A.isReadonlyArrayEmpty(fresh)
+    ? state
+    : Struct.assign(state, { activity: appended(state.activity, write.importId, fresh) })
 })
 
 /**
@@ -329,7 +340,9 @@ export const writeOnce: {
   // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
   const mark = write.place
   const lined = matchedLines(state, write)
-  return HashSet.has(lined.marks, mark) ? lined : { ...applied(lined, write), marks: HashSet.add(lined.marks, mark) }
+  return HashSet.has(lined.marks, mark)
+    ? lined
+    : Struct.assign(applied(lined, write), { marks: HashSet.add(lined.marks, mark) })
 })
 
 /**
@@ -355,7 +368,7 @@ export class DraftRowsMemory extends Context.Service<DraftRowsMemory, DraftRowsM
   static readonly layer: Layer.Layer<DraftRowsMemory> = Layer.effect(
     DraftRowsMemory,
     Effect.gen(function* () {
-      const ref: DraftRowsMemoryShape["ref"] = yield* Ref.make(emptyDrafts)
+      const ref: DraftRowsMemoryShape["ref"] = yield* Ref.make(DraftRowsState.empty)
       return DraftRowsMemory.of({ ref })
     })
   )
@@ -374,22 +387,37 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       importId: string
     ): Effect.fn.Return<O.Option<string>> {
       const state = yield* Ref.get(ref)
-      return O.map(HashMap.get(state.starts, importId), (start) => start.organizationId)
+      return state.starts.pipe(
+        HashMap.get(importId),
+        O.map((start) => start.organizationId)
+      )
     })
     const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(function* (
       importId: string
     ): Effect.fn.Return<ReadonlyArray<DraftFact>> {
       const state = yield* Ref.get(ref)
-      return O.match(HashMap.get(state.facts, importId), { onNone: A.empty<DraftFact>, onSome: identity })
+      return state.facts.pipe(HashMap.get(importId), O.match({ onNone: A.empty<DraftFact>, onSome: identity }))
     })
     const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* ({
       importId
     }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<DraftCompared> {
       const state = yield* Ref.get(ref)
-      return O.match(HashMap.get(state.compared, importId), {
-        onNone: () => noFile,
-        onSome: (held) => ({ ...held, table: O.some(held.table) })
-      })
+      return state.compared.pipe(
+        HashMap.get(importId),
+        O.match({
+          onNone: () => noFile,
+          onSome: (held) => ({ ...held, table: O.some(held.table) })
+        })
+      )
+    })
+    const stored: DraftStoreShape["stored"] = Effect.fn("DraftStore.stored")(function* (
+      importId: string
+    ): Effect.fn.Return<ReadonlyArray<StoredItem>> {
+      const state = yield* Ref.get(ref)
+      return A.map(
+        A.filter(state.stored, (entry) => entry.importId === importId),
+        (entry) => entry.item
+      )
     })
     const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(function* (
       writes: ReadonlyArray<DraftWrite>
@@ -400,15 +428,21 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       importId: string
     ): Effect.fn.Return<DraftRead> {
       const state = yield* Ref.get(ref)
-      const rows = O.match(HashMap.get(state.decisions, importId), {
-        onNone: A.empty<DecisionRow>,
-        onSome: (rows) => rows.pipe(HashMap.values, A.fromIterable, A.sort(byRow))
-      })
+      const rows = state.decisions.pipe(
+        HashMap.get(importId),
+        O.match({
+          onNone: A.empty<DecisionRow>,
+          onSome: (rows) => rows.pipe(HashMap.values, A.fromIterable, A.sort(byRow))
+        })
+      )
       return DraftRead.make({
         start: HashMap.get(state.starts, importId),
         decisions: rows,
-        takenBack: O.match(HashMap.get(state.takenBack, importId), { onNone: A.empty<TakenBack>, onSome: identity }),
-        place: O.match(HashMap.get(state.places, importId), { onNone: () => asStaged, onSome: identity })
+        takenBack: state.takenBack.pipe(
+          HashMap.get(importId),
+          O.match({ onNone: A.empty<TakenBack>, onSome: identity })
+        ),
+        place: state.places.pipe(HashMap.get(importId), O.match({ onNone: () => asStaged, onSome: identity }))
       })
     })
     const mySteps: DraftStoreShape["mySteps"] = dual(
@@ -420,10 +454,13 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         take: number
       ): Effect.fn.Return<ReadonlyArray<DecisionStep>> {
         const state = yield* Ref.get(ref)
-        const history = O.match(HashMap.get(state.decisionHistory, self), {
-          onNone: A.empty<DecisionHistory>,
-          onSome: identity
-        })
+        const history = state.decisionHistory.pipe(
+          HashMap.get(self),
+          O.match({
+            onNone: A.empty<DecisionHistory>,
+            onSome: identity
+          })
+        )
         const entries = A.map(
           A.filter(history, (step) => step.by === by && latestChange(step.entry) < before),
           (step) => step.entry
@@ -439,15 +476,31 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         change: number
       ): Effect.fn.Return<O.Option<UndoLevel>> {
         const state = yield* Ref.get(ref)
-        const history = O.match(HashMap.get(state.decisionHistory, self), {
-          onNone: A.empty<DecisionHistory>,
-          onSome: identity
-        })
+        const history = state.decisionHistory.pipe(
+          HashMap.get(self),
+          O.match({
+            onNone: A.empty<DecisionHistory>,
+            onSome: identity
+          })
+        )
         const found = A.findFirst(history, (step) => step.by === by && step.entry.change === change)
         return O.flatMap(found, (step) => step.under)
       })
     )
-    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+    // The twin holds no pieces: an upload's rows are the import store's, and the model already refuses a finish of
+    // an upload that expired. So the twin has nothing to delete.
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = () => Effect.void
+    return DraftStore.of({
+      organizationOf,
+      mySteps,
+      undoLevel,
+      facts,
+      compared,
+      stored,
+      read,
+      write,
+      dropExpiredUpload
+    })
   })
 )
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9fb79077d6b3aae45221f91e0da3a8224f8d20842ed96189633743fab3bce620",
+  "review_key": "similar-code:review:v1:165e613c541da85ce01960ae8476b51a2c8a8dbcbff157ab4d93f94ae4a675bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RepoError.make (tool cli) shortens both path and message against a root for a repository failure; CommandFailed.make (inventory cli) shortens only the message against an optional file. Different error classes with different fields."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f446642b0d2cf7f60aa15a5f7f5e7b7b8bc3e47c101f722d77e8f8d3e747b7a6",
+  "review_key": "similar-code:review:v1:64e1d6cd0ea01a55599155f54a937fc91528205558e7c3e95ef2fcffca5edc33",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableFilterMenu is the whole popover over query conditions; vendored DataTableFilterItem draws one TanStack filter row. Whole menu versus one row, different models."
+}

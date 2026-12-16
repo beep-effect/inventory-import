@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3eca0079095f67c1c2c6807c3fc55161d184e4894ac6ac5df2d64c58c47c7410",
+  "review_key": "similar-code:review:v1:6c0bfc93b1e189ba9d8707e2ad1f2de5af38cd12b45c2b458fe58ae11da4cf7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowDecision partsOfFlags turns wire flags into place/stored/accepted parts; review DecisionFlags flagsFromDecision turns a review decision back into out/kept flags. Inverse directions of the conversion."
+}

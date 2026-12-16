@@ -1,8 +1,10 @@
 /**
  * The failure laws, one for each mechanical shape of a failure, each held over
- * every code file (`internal/listed.ts`), as the idiom-rules laws are, with no ledger: the sweep that brought each in
+ * every code file (`listedFiles`), as the idiom-rules laws are, with no ledger: the sweep that brought each in
  * left no place, so every place is refused. The one thing a reader must not break: each reads syntax only, and a test
  * is not read, since an assertion may squash a cause to compare it.
+ *
+ * **Details**
  *
  * - `squash:check`: a cause reaches words whole, through `failureOf` or `sayCause` of
  *   `@inventory/client/SayError.rules` or `toastCause` of `@inventory/client/Toast.browser`, never through
@@ -14,7 +16,8 @@
  *   `Effect.ignore`, `Effect.ignoreCause` or a promise's `.catch(() => {})`, where nothing is ever known of it.
  * - `reporting:check`: every error class with a 4xx `httpApiStatus` declares how it is reported,
  *   `[ErrorReporter.severity]` at Warn for a 409 and a 429 and Info for the rest, so a refusal is one line with no
- *   stack at its level.
+ *   stack at its level. Its safe fix gives an `S.TaggedError` refusal that asks Info and declares no severity the Info
+ *   getter (`reportingRewrites`); a 409, a 429, a wrong level and any other base are a person's to write.
  * - `die:check`: a defect is a tagged error, `Invariant` of `@inventory/kernel/Invariant` or one named for what
  *   broke, never a text given to `Effect.die`. Unlike the others it reads tests too: a test's defect is searched for
  *   by its tag as well.
@@ -27,6 +30,7 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import type { RewriteDraft } from "../Fix/Fix.schema.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import {
   causeStrings,
@@ -42,9 +46,14 @@ import {
 } from "./internal/failuresCode.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
+import { reportingRewrites } from "./internal/reportingFix.ts"
 import type { Node } from "./internal/tryCode.ts"
 
-/** What the squashed-cause law is. */
+/**
+ * What the squashed-cause law is.
+ *
+ * @category constants
+ */
 export const squashSpec: ListedSpec = {
   check: "squash:check",
   rule: "a cause reaches words whole, never through Cause.squash",
@@ -57,7 +66,11 @@ export const squashSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the cause-as-text law is. */
+/**
+ * What the cause-as-text law is.
+ *
+ * @category constants
+ */
 export const causeStringSpec: ListedSpec = {
   check: "cause-string:check",
   rule: "a cause is made text by Formatter.format, never by String(cause) or a template",
@@ -70,7 +83,11 @@ export const causeStringSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the silent-swallow law is. */
+/**
+ * What the silent-swallow law is.
+ *
+ * @category constants
+ */
 export const swallowSpec: ListedSpec = {
   check: "swallow:check",
   rule: "a failure dropped on purpose names its log level",
@@ -83,25 +100,53 @@ export const swallowSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws swallow [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws swallow [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const swallow = (only: ReadonlyArray<string>) => listedLawOf({ spec: swallowSpec, only })
 
-/** The lines `laws swallow` prints. */
+/**
+ * The lines `laws swallow` prints.
+ *
+ * @category formatting
+ */
 export const swallowSentence = listedSentence(swallowSpec)
 
-/** `laws squash [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws squash [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const squash = (only: ReadonlyArray<string>) => listedLawOf({ spec: squashSpec, only })
 
-/** `laws cause-string [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws cause-string [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const causeString = (only: ReadonlyArray<string>) => listedLawOf({ spec: causeStringSpec, only })
 
-/** The lines `laws squash` prints. */
+/**
+ * The lines `laws squash` prints.
+ *
+ * @category formatting
+ */
 export const squashSentence = listedSentence(squashSpec)
 
-/** The lines `laws cause-string` prints. */
+/**
+ * The lines `laws cause-string` prints.
+ *
+ * @category formatting
+ */
 export const causeStringSentence = listedSentence(causeStringSpec)
 
-/** What the declared-reporting law is. */
+/**
+ * What the declared-reporting law is.
+ *
+ * @category constants
+ */
 export const reportingSpec: ListedSpec = {
   check: "reporting:check",
   rule: "every error class with a 4xx status declares how it is reported",
@@ -111,10 +156,17 @@ export const reportingSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: undeclaredRefusals,
+  fix: dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+    reportingRewrites({ program, read })
+  ),
   exceptions: []
 }
 
-/** What the text-defect law is. */
+/**
+ * What the text-defect law is.
+ *
+ * @category constants
+ */
 export const dieSpec: ListedSpec = {
   check: "die:check",
   rule: "a defect is a tagged error, never a text given to Effect.die",
@@ -127,19 +179,39 @@ export const dieSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws reporting [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws reporting [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const reporting = (only: ReadonlyArray<string>) => listedLawOf({ spec: reportingSpec, only })
 
-/** The lines `laws reporting` prints. */
+/**
+ * The lines `laws reporting` prints.
+ *
+ * @category formatting
+ */
 export const reportingSentence = listedSentence(reportingSpec)
 
-/** `laws die [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws die [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const die = (only: ReadonlyArray<string>) => listedLawOf({ spec: dieSpec, only })
 
-/** The lines `laws die` prints. */
+/**
+ * The lines `laws die` prints.
+ *
+ * @category formatting
+ */
 export const dieSentence = listedSentence(dieSpec)
 
-/** What the browser-runtime law is. */
+/**
+ * What the browser-runtime law is.
+ *
+ * @category constants
+ */
 export const runsSpec: ListedSpec = {
   check: "runs:check",
   rule: "browser code runs an Effect on the page's runtime, never on Effect's default one",
@@ -159,13 +231,25 @@ export const runsSpec: ListedSpec = {
   ]
 }
 
-/** `laws runs [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws runs [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const runs = (only: ReadonlyArray<string>) => listedLawOf({ spec: runsSpec, only })
 
-/** The lines `laws runs` prints. */
+/**
+ * The lines `laws runs` prints.
+ *
+ * @category formatting
+ */
 export const runsSentence = listedSentence(runsSpec)
 
-/** What the kept-tracer-logger law is. */
+/**
+ * What the kept-tracer-logger law is.
+ *
+ * @category constants
+ */
 export const loggersSpec: ListedSpec = {
   check: "loggers:check",
   rule: "a Logger.layer on the server keeps the tracer's logger, so a log line stays an event on its span",
@@ -178,13 +262,25 @@ export const loggersSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws loggers [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws loggers [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const loggers = (only: ReadonlyArray<string>) => listedLawOf({ spec: loggersSpec, only })
 
-/** The lines `laws loggers` prints. */
+/**
+ * The lines `laws loggers` prints.
+ *
+ * @category formatting
+ */
 export const loggersSentence = listedSentence(loggersSpec)
 
-/** What the span-keys law is. */
+/**
+ * What the span-keys law is.
+ *
+ * @category constants
+ */
 export const spanKeysSpec: ListedSpec = {
   check: "span-keys:check",
   rule: "a span attribute is written through the span helpers, whose keys are the registry's",
@@ -197,13 +293,25 @@ export const spanKeysSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws span-keys [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws span-keys [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const spanKeys = (only: ReadonlyArray<string>) => listedLawOf({ spec: spanKeysSpec, only })
 
-/** The lines `laws span-keys` prints. */
+/**
+ * The lines `laws span-keys` prints.
+ *
+ * @category formatting
+ */
 export const spanKeysSentence = listedSentence(spanKeysSpec)
 
-/** What the metrics law is. */
+/**
+ * What the metrics law is.
+ *
+ * @category constants
+ */
 export const metricsSpec: ListedSpec = {
   check: "metrics:check",
   rule: "a metric is declared in a .metrics.ts file and labelled through the meter helpers, whose labels are the allowed subset",
@@ -216,13 +324,25 @@ export const metricsSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws metrics [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws metrics [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const metrics = (only: ReadonlyArray<string>) => listedLawOf({ spec: metricsSpec, only })
 
-/** The lines `laws metrics` prints. */
+/**
+ * The lines `laws metrics` prints.
+ *
+ * @category formatting
+ */
 export const metricsSentence = listedSentence(metricsSpec)
 
-/** What the scopes law is. */
+/**
+ * What the scopes law is.
+ *
+ * @category constants
+ */
 export const scopesSpec: ListedSpec = {
   check: "scopes:check",
   rule: "a scope opened by hand is closed on every exit: its file holds the guard that closes it",
@@ -235,8 +355,16 @@ export const scopesSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws scopes [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws scopes [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const scopes = (only: ReadonlyArray<string>) => listedLawOf({ spec: scopesSpec, only })
 
-/** The lines `laws scopes` prints. */
+/**
+ * The lines `laws scopes` prints.
+ *
+ * @category formatting
+ */
 export const scopesSentence = listedSentence(scopesSpec)

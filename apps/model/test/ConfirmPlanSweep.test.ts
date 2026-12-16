@@ -9,10 +9,11 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -22,6 +23,7 @@ import * as Domain from "@alchemy.run/domain"
 import type { MockInstance } from "vitest"
 import { vi } from "vitest"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -34,9 +36,17 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
-import { makeConfirmPlanSweep } from "../src/ConfirmPlanSweep.host.ts"
+import type { ConfirmPlanSweepLauncherShape } from "../src/ConfirmPlanSweep.host.ts"
+import {
+  ConfirmPlanSweepLauncher,
+  ScheduledSweepFire,
+  confirmPlanSweepCron,
+  confirmPlanSweepLauncher,
+  makeConfirmPlanSweep,
+  startScheduledConfirmPlanSweep
+} from "../src/ConfirmPlanSweep.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 import { first, importId, missing, organizationId, second } from "./support/sweepPlans.ts"
 
@@ -53,7 +63,13 @@ const cutoff = DateTime.addDuration(epoch, Duration.millis(10))
 const afterFirstDay = DateTime.addDuration(cutoff, day)
 const withinFirstDay = epoch.pipe(DateTime.addDuration(day), DateTime.subtractDuration(Duration.millis(1)))
 
-const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+const Hosted = modelsOn({
+  platform: Domain.InMemory,
+  sessions: PeopleStillIn,
+  catalogStores: CatalogTwins,
+  accessStores: AccessModelStoresMemory,
+  receipts: processReceiptKey
+})
 
 /** One store call: what was asked, and of which generation (empty for a page). */
 interface Asked {
@@ -78,7 +94,6 @@ const noFault = (_call: StoreCall): O.Option<StorageUnavailable | Invariant> => 
 
 /** D1 failing in SQL, as the D1 store refuses it. */
 const inSql = StorageUnavailable.make({ during: "Write" })
-const isRefused = S.is(StorageUnavailable)
 
 /** The sweep and the observations collected at its boundaries. */
 interface SweepFixture {
@@ -132,7 +147,7 @@ const fixture = Effect.fnUntraced(function* (
     const fails = yield* Ref.get(fault)
     return yield* O.match(fails(call), {
       onNone: () => Effect.void,
-      onSome: (failure) => (isRefused(failure) ? Effect.fail(failure) : Effect.die(failure))
+      onSome: (failure) => (StorageUnavailable.is(failure) ? Effect.fail(failure) : Effect.die(failure))
     })
   })
   const remaining = yield* Ref.make<ReadonlyArray<ExpiringConfirmPlan>>(A.flatten(pages))
@@ -149,7 +164,7 @@ const fixture = Effect.fnUntraced(function* (
   const store: ConfirmPlanStoreShape = {
     ...memory,
     expired: Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, StorageUnavailable> {
-      const index = yield* Ref.getAndUpdate(reads, (count) => count + 1)
+      const index = yield* Ref.getAndUpdate(reads, Num.increment)
       yield* called({ operation: "expired", generation: "" })
       yield* TestClock.adjust(Duration.hours(1))
       return yield* Effect.fromOption(A.get(pages, index)).pipe(Effect.orDie)
@@ -311,7 +326,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
       const mark = (yield* TestConsole.logLines).length
       sweep.tasks
         .mockReturnValueOnce(Effect.succeed(10))
-        .mockReturnValueOnce(Effect.succeed([first, { ...second, generation: "" }]))
+        .mockReturnValueOnce(Effect.succeed([first, Struct.assign(second, { generation: "" })]))
       yield* sweep.run
       expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff", "expired page 0"])
       const remaining = yield* Ref.get(sweep.remaining)
@@ -423,6 +438,51 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
       expect(stopped).toHaveLength(1)
       const remaining = yield* Ref.get(sweep.remaining)
       expect(remaining).toEqual([first])
+    })
+  )
+
+  it.effect(
+    "starts a confirm-plan sweep workflow instance with a deterministic id for each scheduled fire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const created = yield* Ref.make<ReadonlyArray<string>>([])
+      const launcher: ConfirmPlanSweepLauncherShape = confirmPlanSweepLauncher({
+        create: ({ id }) => Ref.update(created, A.append(id))
+      })
+      const scheduledTime = DateTime.toEpochMillis(afterFirstDay)
+      const controller: unknown = Object.create({
+        get cron() {
+          return confirmPlanSweepCron
+        },
+        get scheduledTime() {
+          return scheduledTime
+        }
+      })
+      yield* startScheduledConfirmPlanSweep(controller).pipe(Effect.provideService(ConfirmPlanSweepLauncher, launcher))
+      yield* startScheduledConfirmPlanSweep(controller).pipe(Effect.provideService(ConfirmPlanSweepLauncher, launcher))
+      const expected = ScheduledSweepFire.instanceId(
+        ScheduledSweepFire.make({ cron: confirmPlanSweepCron, scheduledTime: afterFirstDay })
+      )
+      expect(expected).toBe(`confirm-plan-sweep-${scheduledTime}`)
+      const ids = yield* Ref.get(created)
+      expect(ids).toEqual([expected, expected])
+    })
+  )
+
+  it.effect(
+    "logs a warning and starts nothing when the scheduled controller payload fails to decode",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const created = yield* Ref.make<ReadonlyArray<string>>([])
+      const launcher: ConfirmPlanSweepLauncherShape = confirmPlanSweepLauncher({
+        create: ({ id }) => Ref.update(created, A.append(id))
+      })
+      const mark = (yield* TestConsole.logLines).length
+      yield* startScheduledConfirmPlanSweep({ cron: "", scheduledTime: -1 }).pipe(
+        Effect.provideService(ConfirmPlanSweepLauncher, launcher)
+      )
+      const ids = yield* Ref.get(created)
+      expect(ids).toEqual([])
+      const warnings = yield* linesSaying({ since: mark, words: "could not decode the scheduled fire" })
+      expect(warnings).toHaveLength(1)
     })
   )
 })

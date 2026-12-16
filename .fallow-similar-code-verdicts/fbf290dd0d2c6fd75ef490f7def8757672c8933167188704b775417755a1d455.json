@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbf290dd0d2c6fd75ef490f7def8757672c8933167188704b775417755a1d455",
+  "review_key": "similar-code:review:v1:67d717bfbd48007fb8c0b2d241fbbe5f0af715213a6ac578f69282d7d03c7bf3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "answerOf returns both the text and the JSON, with undefined for an empty body; jsonOf returns only the decoded JSON or the text. Different results for an empty body."
+}

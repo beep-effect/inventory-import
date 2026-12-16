@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b9a30470672ae50e794244f940288332205cad4247318a870d1b58b75b921671",
+  "review_key": "similar-code:review:v1:002e49cb3e6a6cd0a580b1a70c943290711318ebed9129e1ad8f5bcd01f0f96b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "IdiomHook.test contextOf decodes the hook's optional output line in an Effect, failing on output that is not the hook's JSON and giving an empty hint when there is no line. HookCommand.test hintOf trims printed text and decodes it to an Option, giving an empty hint for anything it cannot read. Different contracts for different tests."
+}

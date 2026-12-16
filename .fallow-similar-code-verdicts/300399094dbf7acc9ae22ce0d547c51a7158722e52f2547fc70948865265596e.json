@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:300399094dbf7acc9ae22ce0d547c51a7158722e52f2547fc70948865265596e",
+  "review_key": "similar-code:review:v1:d817327459053efaca5fa2d131c393a0eaae6317f60bcf4a888fb3f32b61786e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openRowEntry starts a cell or its content inside a row; openSectionEntry handles a section's children. Different events."
+}

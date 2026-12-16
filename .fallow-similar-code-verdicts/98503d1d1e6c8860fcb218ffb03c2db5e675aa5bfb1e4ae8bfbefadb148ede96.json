@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98503d1d1e6c8860fcb218ffb03c2db5e675aa5bfb1e4ae8bfbefadb148ede96",
+  "review_key": "similar-code:review:v1:eb07b49efc8baacdafe2cfa5d2b42ea22498806883298a9142df42809a6f72d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "slowTests configures longer tests with two workers and full property runs; packageChecks configures shorter checks with one worker."
+}

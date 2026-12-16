@@ -39,4 +39,9 @@ export const readerProposalSentence =
     return say(confidence === "High" ? c.ProposesHigh.make({ who, value }) : c.ProposesMedium.make({ who, value }))
   }
 
+/**
+ * Explain a proposed change using English wording.
+ *
+ * @category formatting
+ */
 export const proposalSentence = readerProposalSentence(English.words)

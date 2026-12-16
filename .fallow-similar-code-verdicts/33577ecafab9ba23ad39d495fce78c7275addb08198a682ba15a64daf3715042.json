@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:33577ecafab9ba23ad39d495fce78c7275addb08198a682ba15a64daf3715042",
+  "review_key": "similar-code:review:v1:ffdbf93d8ea5e4b16d7d39b9147ceff7fbb557df149e2f94e7e216922613caf7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openingSession runs on a new session and calls ssoSession, falling back to the earliest organization when SSO does not apply. Caller and callee."
+}

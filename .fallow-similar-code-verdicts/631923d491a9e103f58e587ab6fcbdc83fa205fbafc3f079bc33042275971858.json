@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:631923d491a9e103f58e587ab6fcbdc83fa205fbafc3f079bc33042275971858",
+  "review_key": "similar-code:review:v1:6435420db010b9e66c7696816fd8f80a96b8a592e0c08a7b6f36edf379e73752",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failuresCode doesNothing recognises an empty or undefined-returning callback, while wordsCode holdsConstants recognises object or array literals holding no functions; different value predicates."
+}

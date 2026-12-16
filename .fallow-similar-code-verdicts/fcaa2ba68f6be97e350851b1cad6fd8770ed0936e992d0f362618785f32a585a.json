@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fcaa2ba68f6be97e350851b1cad6fd8770ed0936e992d0f362618785f32a585a",
+  "review_key": "similar-code:review:v1:a7cf28b138c1b43ecfdd1bb04d114122ed591ac6fb5bd6d140f3fc9d463d0c2f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SecretCapture.test answer fakes a child process with a chosen exit code, a canary on stderr and an option never to exit, for the secret capture's leak and wait cases. CloudflareMint.test answer fakes one that always exits 0 with empty stderr. Different fakes for different tests."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:709d40c0f8f57f66040c6ee884ae788b406bfd49aa8e8bf0fe6b0b20bace7dbf",
+  "review_key": "similar-code:review:v1:cdd39c887ef233bdd0d36984bdde52f8b54c7a47dd508acecdb10c097870eec0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ledger in MigrateLedger.slow.test reads d1_migrations (id, name, applied_at) through the wrangler CLI's JSON output; ledger in MigrationsRehoused.slow.test reads Alchemy's own table with hash through an SqlExecutor. Different ledgers and transports."
+}

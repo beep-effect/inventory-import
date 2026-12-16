@@ -21,6 +21,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
@@ -31,6 +32,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -216,7 +218,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         ),
       readDirectory: (directory) =>
         Ref.update(state.operations, A.append(Operation.cases.Directory.make({ path: directory }))).pipe(
-          Effect.andThen(Effect.zip(Ref.get(state.unreadable), Ref.get(state.vendorThere))),
+          Effect.andThen(state.unreadable.pipe(Ref.get, Effect.zip(Ref.get(state.vendorThere)))),
           Effect.flatMap(([refused, there]) =>
             A.contains(refused, directory)
               ? Effect.fail(unreadableFolder)
@@ -227,7 +229,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         ),
       readFile: (path) =>
         Ref.update(state.operations, A.append(Operation.cases.Read.make({ path }))).pipe(
-          Effect.andThen(Effect.zip(Ref.get(state.jarPublished), Ref.get(state.unreadable))),
+          Effect.andThen(state.jarPublished.pipe(Ref.get, Effect.zip(Ref.get(state.unreadable)))),
           Effect.flatMap(([published, refused]) =>
             A.contains(refused, path)
               ? Effect.fail(unreadableFile)
@@ -241,7 +243,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
           Effect.flatMap((released) =>
             Ref.update(state.operations, A.append(Operation.cases.Report.make({ path, released })))
           ),
-          Effect.andThen(Effect.zip(Ref.get(state.unreadable), Ref.get(state.reportThere))),
+          Effect.andThen(state.unreadable.pipe(Ref.get, Effect.zip(Ref.get(state.reportThere)))),
           Effect.flatMap(([refused, there]) =>
             A.contains(refused, path)
               ? Effect.fail(unreadableFile)
@@ -263,7 +265,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         Ref.update(state.operations, A.append(Operation.cases.Document.make({ path, text: document }))),
       writeFile: (path, contents) =>
         Ref.update(state.operations, A.append(Operation.cases.Write.make({ path, bytes: contents }))).pipe(
-          Effect.andThen(Effect.zip(Ref.get(state.cacheReady), Ref.get(state.failWrite))),
+          Effect.andThen(state.cacheReady.pipe(Ref.get, Effect.zip(Ref.get(state.failWrite)))),
           Effect.flatMap(([ready, fail]) =>
             ready && !fail && path === stagedJar ? Effect.void : Effect.fail(badWrite)
           )
@@ -334,7 +336,7 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
           getOutputFd: () => Stream.empty,
           unref: Effect.succeed(Effect.void)
         })
-        yield* Effect.addFinalizer(() => Ref.update(state.released, (count) => count + 1))
+        yield* Effect.addFinalizer(() => Ref.update(state.released, Num.increment))
         yield* Deferred.succeed(state.started, undefined)
         return handle
       })
@@ -366,7 +368,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
         yield* Deferred.succeed(state.allowSpawn, undefined)
       }
       const running = yield* Effect.forkChild(
-        machine.robot(RobotRequest.make({ ...request, command: "validate-profile" }))
+        machine.robot(RobotRequest.make(Struct.assign(request, { command: "validate-profile" } as const)))
       )
       if (spawn === "delayed") {
         yield* Deferred.await(state.spawning)
@@ -393,7 +395,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* Ref.set(state.process, "Succeed")
       yield* Ref.set(state.operations, [])
       yield* Ref.set(state.released, 0)
-      const profile = yield* machine.robot(RobotRequest.make({ ...request, command: "validate-profile" }))
+      const profile = yield* machine.robot(
+        RobotRequest.make(Struct.assign(request, { command: "validate-profile" } as const))
+      )
       const reason = yield* machine.robot(request)
       const operations = yield* Ref.get(state.operations)
       expect(operations).toStrictEqual([
@@ -547,7 +551,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
     > {
       const machine = yield* Machine
       const state = yield* Fixture
-      const profile = RobotRequest.make({ ...request, command: "validate-profile" })
+      const profile = RobotRequest.make(Struct.assign(request, { command: "validate-profile" } as const))
       yield* Ref.set(state.process, "Fail")
       yield* Ref.set(state.reportThere, false)
       const unwritten = yield* machine.robot(profile)
@@ -569,7 +573,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* Ref.set(state.process, "Broken")
       const run = yield* machine.robot(request).pipe(Effect.catchDefect(Effect.succeed))
       const probe = yield* machine.javas.pipe(Effect.catchDefect(Effect.succeed))
-      expect(unlaunched).toStrictEqual(RobotResult.cases.Stopped.make({ output: String(launchRefused) }))
+      expect(unlaunched).toStrictEqual(
+        RobotResult.cases.Stopped.make({ output: "the system refused to spawn it: ENOTDIR" })
+      )
       expect(run).toBe(brokenStream)
       expect(probe).toBe(brokenStream)
     })

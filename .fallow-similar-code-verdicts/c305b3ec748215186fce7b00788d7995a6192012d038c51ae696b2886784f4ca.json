@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c305b3ec748215186fce7b00788d7995a6192012d038c51ae696b2886784f4ca",
+  "review_key": "similar-code:review:v1:51c0626143c55a05ff6c92420cc8ef5df88ebf7198b5a04d17fc58e1dc0ae3f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "downloadOp asks invokeDownloadLink for a file's link, by entity id. entityReadOp asks invokeEntity for the entity itself, by the same kind of id. A link and a record."
+}

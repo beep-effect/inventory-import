@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4dea95cfbf59dbea0942fd1c397aa4de6fe503555dddd3df487a1b4c05fc0ceb",
+  "review_key": "similar-code:review:v1:aea10809e9ad01b2c8cb6540e8b6b3bb46ecb92d3380ed114b24e8fe1735627d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders <PopoverTriggerPart>; DrawerTrigger (drawer.tsx) renders <DrawerTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

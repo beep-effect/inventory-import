@@ -3,8 +3,10 @@
  * explicit transient predicate, a timeout per attempt inside it and a deadline around it, failures turned into
  * `ModelUnavailable` with sanitized provider detail logged once per failed attempt.
  *
+ * **Details**
+ *
  * One step is a rule, not a convenience: a step whose `while` answers false hands over to the NEXT step of an
- * ExecutionPlan (effect/src/internal/executionPlan.ts), so a second step would ask another model after a bad answer,
+ * execution plan, so a second step would ask another model after a bad answer,
  * which is a retry in all but name.
  *
  * @packageDocumentation
@@ -26,6 +28,7 @@ import * as Prompt from "effect/ai/Prompt"
 
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
@@ -37,8 +40,7 @@ import {
   ModelUsage,
   ReportedTokenTotals,
   isFallbackOf,
-  isTransient,
-  troubleOf
+  isTransient
 } from "../OpenRouter.schema.ts"
 import { $I } from "./identity.ts"
 
@@ -47,7 +49,10 @@ const ProviderCostUsd = S.Finite.check(S.isGreaterThanOrEqualTo(0), S.isLessThan
     decode: SchemaGetter.transform((dollars) => Math.round(dollars * 1_000_000)),
     encode: SchemaGetter.forbiddenEncoding
   }),
-  $I.annotate("ProviderCostUsd", { description: "Reported cost in dollars, decoded to millionths" })
+  $I.annotate("ProviderCostUsd", { description: "Reported cost in dollars, decoded to millionths" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: unique symbol }>()(
@@ -58,15 +63,38 @@ class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: un
       }).pipe(S.annotateKey({ description: "The error reported by OpenRouter" }))
     })
   ).pipe($I.annotate("ProviderErrorBody", { description: "An OpenRouter error response with a usable message" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
-/** Codecs for the provider's cost and HTTP error body. */
+/**
+ * What a call's span and its log line say of the answer, in OpenTelemetry's names: the model that answered, whether
+ * it was a fallback, the tokens and the cost when the provider gave one. Never the prompt or the answer.
+ *
+ * @category getters
+ */
+export const answeredAttributes = (answered: ModelAnswered) => ({
+  "gen_ai.response.model": answered.model,
+  "app.ai.fallback": answered.fallback,
+  "gen_ai.usage.input_tokens": answered.usage.inputTokens,
+  "gen_ai.usage.output_tokens": answered.usage.outputTokens,
+  ...O.match(answered.usage.costMicroUsd, {
+    onNone: () => ({}),
+    onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
+  })
+})
+
+/**
+ * Codecs for the provider's cost and HTTP error body.
+ *
+ * @category constants
+ */
 export const providerCodecs = { costUsd: ProviderCostUsd, errorBody: ProviderErrorBody }
 
 const warningDetail = (reason: AiError.AiError["reason"]): string => {
   if ("http" in reason) {
     const { _tag: tag, http } = reason
-    return S.decodeUnknownOption(ProviderErrorBody)(http?.body).pipe(
+    return ProviderErrorBody.decodeUnknownOption(http?.body).pipe(
       O.map(({ error }) => error.message),
       O.orElse(() => O.map(O.fromNullishOr(http?.response), ({ status }) => `HTTP ${status}`)),
       O.match({ onNone: () => tag, onSome: (detail) => `${tag}: ${detail}` })
@@ -80,12 +108,18 @@ class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: u
   $I.id("AttemptTimedOut")
 )("AttemptTimedOut", {}, { description: "One model attempt exhausted its allotted time" }) {}
 
-/** Internal attempt error schemas used by the schema properties. */
+/**
+ * Internal attempt error schemas used by the schema properties.
+ *
+ * @category constants
+ */
 export const attemptCodecs = { timedOut: AttemptTimedOut }
 
 /**
  * Asks the model in `models` (a `LanguageModel` context) for one object, under `policy`. `model` and `fallbackModels`
  * say which answer was a fallback.
+ *
+ * @category programs
  */
 export const ask = Effect.fnUntraced(
   function* <Sc extends AnswerSchema>(options: {
@@ -159,7 +193,7 @@ export const ask = Effect.fnUntraced(
       Effect.withExecutionPlan(plan),
       Effect.mapError((error): ModelUnavailable => {
         if (AiError.isAiError(error)) {
-          return error.pipe(troubleOf, (trouble) => ModelUnavailable.make(trouble))
+          return ModelUnavailable.fromProviderError(error)
         }
         return ModelUnavailable.make({ trouble: "Down", retryable: true })
       }),
@@ -170,18 +204,19 @@ export const ask = Effect.fnUntraced(
     )
 
     const model = A.findFirst(response.content, (part) => part.type === "response-metadata").pipe(
-      O.flatMap((part) => S.decodeUnknownOption(ModelName)(part.modelId)),
+      O.flatMap((part) => ModelName.decodeUnknownOption(part.modelId)),
       O.match({ onNone: () => options.model, onSome: identity })
     )
     const costMicroUsd = A.findFirst(response.content, (part) => part.type === "finish").pipe(
-      O.flatMap((part) => S.decodeUnknownOption(ProviderCostUsd)(part.metadata.openrouter?.usage?.cost))
+      O.flatMap((part) => ProviderCostUsd.decodeUnknownOption(part.metadata.openrouter?.usage?.cost))
     )
-    const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
+    const { inputTokens, outputTokens } = yield* ReportedTokenTotals.decodeEffect({
       inputTokens: response.usage.inputTokens.total,
       outputTokens: response.usage.outputTokens.total
     }).pipe(
       // Totals the provider sent that are not counts are a malformed reply: said as a bad answer, as one that does not
-      // fit the caller's schema is (decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md).
+      // fit the caller's schema does.
+      // decision: 2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once
       Effect.catchTag("SchemaError", () =>
         Effect.fail(ModelUnavailable.make({ trouble: "BadAnswer", retryable: false }))
       )
@@ -201,23 +236,13 @@ export const ask = Effect.fnUntraced(
   (effect, options) =>
     effect.pipe(
       Effect.tap(({ answered }) =>
-        Span.line("Model answered", {
-          "gen_ai.request.model": options.model,
-          "gen_ai.response.model": answered.model,
-          "app.ai.fallback": answered.fallback,
-          "gen_ai.usage.input_tokens": answered.usage.inputTokens,
-          "gen_ai.usage.output_tokens": answered.usage.outputTokens,
-          ...O.match(answered.usage.costMicroUsd, {
-            onNone: () => ({}),
-            onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
-          })
-        })
+        Span.line("Model answered", { "gen_ai.request.model": options.model, ...answeredAttributes(answered) })
       ),
       Effect.tap(({ answered }) => {
-        const model = { "gen_ai.request.model": options.model }
+        const model = { "gen_ai.request.model": options.model, "app.ai.fallback": `${answered.fallback}` }
         return Effect.all(
           [
-            Meter.put(modelCalls, { ...model, "app.outcome": "Ok", "app.ai.fallback": `${answered.fallback}` }, 1),
+            Meter.put(modelCalls, { ...model, "app.outcome": "Ok" }, 1),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "input" }, answered.usage.inputTokens),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "output" }, answered.usage.outputTokens),
             O.match(answered.usage.costMicroUsd, {

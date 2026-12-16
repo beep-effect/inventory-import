@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:507c382c0f5b4db92fcbac6d4eb2250fa187d6402fae73edde2d3bd50f32899b",
+  "review_key": "similar-code:review:v1:df04ad6117e9b7cd88758ab032262255f994e687ce5bf2ba07d51d9fc4299991",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode bare also peels ChainExpression and TSNonNullExpression, while shapesCode unwrapped peels only satisfies, as and parentheses; different wrapper sets per law."
+}

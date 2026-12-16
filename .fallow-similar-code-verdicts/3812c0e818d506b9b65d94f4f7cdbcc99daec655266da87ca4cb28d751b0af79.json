@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3812c0e818d506b9b65d94f4f7cdbcc99daec655266da87ca4cb28d751b0af79",
+  "review_key": "similar-code:review:v1:1bfb2188dc597133b7a4c2cdccd87e38623953200d75f6b55f9b24286034691a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemFooter (item.tsx) renders `item-footer` as <div> with \"flex basis-full items-center justify-between\"; SheetFooter (sheet.tsx) renders `sheet-footer` as <div> with \"mt-auto flex flex-col gap-2\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a95c66e98eb48ea360367d109e2bad7391969fc215f6a64ea4398f4cd604663",
+  "review_key": "similar-code:review:v1:4b6ebd53722bf7101606a45eb25c799b51349bf74c3ea22f7dd305e0df500f04",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Assistant.slow.test refusedRequest makes its ViewRequest with disableChecks so an invalid prompt reaches the server; Endpoints.test request makes a checked one over its own `columns`."
+}

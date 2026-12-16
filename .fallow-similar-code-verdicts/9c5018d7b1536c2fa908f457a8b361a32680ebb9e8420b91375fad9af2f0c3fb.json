@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c5018d7b1536c2fa908f457a8b361a32680ebb9e8420b91375fad9af2f0c3fb",
+  "review_key": "similar-code:review:v1:93bb17cc2214e664e8700fac71af21fcde2278022ae6c7506d69aae07c253f50",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "browser keeps a cookie jar across calls and returns the Response; post sends without cookies and returns status, body and set-cookie. Different test clients."
+}

@@ -12,15 +12,25 @@ import { FilterOperator } from "./FilterOperator.value.ts"
 import { FilterVariant } from "./FilterVariant.value.ts"
 import { ItemFilterColumn } from "./ItemFilterColumn.value.ts"
 
-/** The longest text one filter compares with, in characters. The server refuses more. */
+/**
+ * The longest text one filter compares with, in characters. The server refuses more.
+ *
+ * @category constants
+ */
 export const maxFilterText = 200
 
 const FilterText = S.String.check(S.isMaxLength(maxFilterText))
 
 /**
+ * One filter as the data table kit holds it
+ *
+ * **Details**
+ *
  * One filter as the data table kit holds it. `value` is one text, or a list for "any of these" and for a range
  * (two entries, either of which may be empty for an open end). A filter whose operator does not suit its column is
  * ignored, never an error: the table can hold a half-typed filter.
+ *
+ * @category models
  */
 export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -35,8 +45,12 @@ export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique sy
     })
   }).pipe($I.annotate("ItemFilter", { description: "One filter as the data table kit holds it" }))
 ) {}
-/** `ItemFilter` on the wire. */
 export declare namespace ItemFilter {
+  /**
+   * `ItemFilter` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ItemFilterColumn.Encoded
     readonly value: string | ReadonlyArray<string>

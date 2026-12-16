@@ -10,12 +10,13 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
+import { OntologyTermsFinding, ontologyTerms } from "../src/commands/Laws/OntologyTerms.check.ts"
 import { Unread } from "../src/commands/Laws/internal/budget.ts"
 import { readOntologyTerms } from "../src/commands/Laws/internal/ontologyTermsCode.ts"
 import type { Tree } from "./support/tree.ts"
@@ -32,12 +33,45 @@ it("builds scanner cases with only the evidence each case carries", () => {
   }
 })
 
+it("keeps helper findings in source order with their declaration and skips type queries and counted callees", () => {
+  const read = readOntologyTerms({
+    file: "marks.ts",
+    source: A.join(
+      [
+        'import * as T from "./marks"',
+        'export { aboutProperty as property } from "./other"',
+        'import Q = require("./legacy")',
+        "type Shape = typeof T.aboutScheme",
+        "const pair = [",
+        '  T.aboutClass("inv:First"),',
+        '  T["aboutProperty"]("inv:second")',
+        "]",
+        "const held = T.aboutPath"
+      ],
+      "\n"
+    )
+  })
+  expect(read).toMatchObject({
+    imports: [
+      { line: 1, specifier: "./marks", typeOnly: false },
+      { line: 2, specifier: "./other", typeOnly: false },
+      { line: 3, specifier: "./legacy", typeOnly: false }
+    ],
+    uses: [
+      { line: 2, from: "./other", helper: "aboutProperty", literal: false, owner: O.none() },
+      { line: 6, from: "./marks", helper: "aboutClass", literal: true, owner: O.some("pair") },
+      { line: 7, from: "./marks", helper: "aboutProperty", literal: true, owner: O.some("pair") },
+      { line: 9, from: "./marks", helper: "aboutPath", literal: false, owner: O.some("held") }
+    ]
+  })
+})
+
 // git answers "every file git would commit", so the folder is made a repository first.
 const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* ontologyTerms()
-  return printed(render(ontologyTermsSentence)(found))
+  return printed(render(OntologyTermsFinding.ontologyTermsSentence)(found))
 })
 
 /** The findings of a tree, each as `file:line rule N`, the heading left out. */
@@ -117,7 +151,7 @@ describe("laws ontology-terms", () => {
     "says that git could not list the files, and checks none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* inTree(thread, ontologyTerms())
-      const lines = printed(render(ontologyTermsSentence)(found))
+      const lines = printed(render(OntologyTermsFinding.ontologyTermsSentence)(found))
       expect(lines).toHaveLength(2)
       expect(lines[1]).toContain("git could not list the files, so none was checked")
     })
@@ -300,6 +334,8 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(${call})) }).pi
     'aboutProperty(...["inv:membershipIn"])',
     'noTerm("Screen", "party")',
     'noTerm("Deferred", key)',
+    'noTerm("Deferred", "party", "extra")',
+    'aboutPath([{ property: "inv:grantsRole" },,])',
     "aboutPath([{ property: key }])",
     'aboutPath([{ ["property"]: "inv:grantsRole" }])',
     'aboutPath([{ property: "inv:grantsRole", reverse: false }])',

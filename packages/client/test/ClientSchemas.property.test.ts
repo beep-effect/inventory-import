@@ -73,21 +73,25 @@ it("preserves the values Effect hashes in both reactivity key forms and accepts 
 })
 
 it("describes the browser errors and their keys", () => {
-  expect(S.resolveAnnotations(LockRefused)?.description).toBe("A lock request the browser refused")
-  expect(S.resolveAnnotationsKey(LockRefused.fields.lock)?.description).toBe("The name of the requested lock")
-  expect(S.resolveAnnotationsKey(LockRefused.fields.reason)?.description).toBe(
-    "Why the browser refused the lock request"
-  )
-  expect(S.resolveAnnotations(ChunkNotLoaded)?.description).toBe(
-    "A piece of the page's code that the browser could not load"
-  )
-  expect(S.resolveAnnotations(FileMoved)?.description).toBe("A chosen file that the browser could no longer read")
-  expect(S.resolveAnnotations(NotSentElsewhere)?.description).toBe(
-    "A write withheld after the page changed organization"
-  )
-  expect(S.resolveAnnotationsKey(NotSentElsewhere.fields.reason)?.description).toBe(
-    "Why the write was not sent and where it can be tried again"
-  )
+  expect(S.resolveAnnotations(LockRefused)).toMatchObject({ description: "A lock request the browser refused" })
+  expect(S.resolveAnnotationsKey(LockRefused.fields.lock)).toMatchObject({
+    description: "The name of the requested lock"
+  })
+  expect(S.resolveAnnotationsKey(LockRefused.fields.reason)).toMatchObject({
+    description: "Why the browser refused the lock request"
+  })
+  expect(S.resolveAnnotations(ChunkNotLoaded)).toMatchObject({
+    description: "A piece of the page's code that the browser could not load"
+  })
+  expect(S.resolveAnnotations(FileMoved)).toMatchObject({
+    description: "A chosen file that the browser could no longer read"
+  })
+  expect(S.resolveAnnotations(NotSentElsewhere)).toMatchObject({
+    description: "A write withheld after the page changed organization"
+  })
+  expect(S.resolveAnnotationsKey(NotSentElsewhere.fields.reason)).toMatchObject({
+    description: "Why the write was not sent and where it can be tried again"
+  })
 })
 
 it.effect(

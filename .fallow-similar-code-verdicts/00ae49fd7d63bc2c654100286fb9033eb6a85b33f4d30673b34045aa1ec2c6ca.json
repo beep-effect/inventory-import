@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00ae49fd7d63bc2c654100286fb9033eb6a85b33f4d30673b34045aa1ec2c6ca",
+  "review_key": "similar-code:review:v1:ae3576fb3cf14aafe9a025125cc875b694eb338fa3e090b7d6e26f29a427db72",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeAuth in the social sign-in test builds Better Auth with Google and Microsoft providers and One Tap; makeAuth in the SSO test builds it on Postgres with an account check and a trusted identity provider. Different options for different flows."
+}

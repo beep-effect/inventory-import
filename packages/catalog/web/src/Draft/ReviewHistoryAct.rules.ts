@@ -49,14 +49,21 @@ type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
  *
  * @category converting
  */
-export const reviewNoticeFromText = (text: string) =>
-  O.flatMap(S.encodeOption(ActionNoticeText)(text), decodeActionNotice)
+export const reviewNoticeFromText = (text: string) => O.flatMap(ActionNoticeText.encodeOption(text), decodeActionNotice)
 
-/** The rows a recorded group decision covers, read from the text it was stored as. */
+/**
+ * The rows a recorded group decision covers, read from the text it was stored as.
+ *
+ * @category converting
+ */
 export const decodeGroupRows = (rows: GroupRows.Encoded): Effect.Effect<GroupRows, S.SchemaError> =>
-  S.decodeEffect(GroupRows)(rows)
+  GroupRows.decodeEffect(rows)
 
-/** An import's recorded acts that match `where`, read page by page as the model pages them. */
+/**
+ * An import's recorded acts that match `where`, read page by page as the model pages them.
+ *
+ * @category programs
+ */
 export const importActs = ({
   client,
   importId,
@@ -98,8 +105,6 @@ const findStep = (input: Input): Effect.Effect<O.Option<DecisionStep>, StepsErro
     Stream.runHead
   )
 
-const isGroupAct = S.is(GroupDecided.Event)
-
 const groupActs = ({
   client,
   importId,
@@ -110,7 +115,7 @@ const groupActs = ({
 > =>
   A.isReadonlyArrayNonEmpty(changes)
     ? importActs({ client, importId, where: { change: { in: changes } } }).pipe(
-        Stream.filter(isGroupAct),
+        Stream.filter(GroupDecided.Event.is),
         Stream.runCollect
       )
     : Effect.succeed([])
@@ -148,7 +153,11 @@ const undo = Effect.fnUntraced(function* ({
   return O.some(QueuedReviewAct.make({ commandId, command }))
 })
 
-/** Build a history command with the place the user saw at the press. */
+/**
+ * Build a history command with the place the user saw at the press.
+ *
+ * @category programs
+ */
 export const queueHistoryPress = Effect.fnUntraced(function* (
   input: Input
 ): Effect.fn.Return<O.Option<QueuedReviewAct>, StepsError | RowUnderError | GroupReadError | S.SchemaError> {
@@ -158,7 +167,7 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
   if (input.direction === "Undo") return yield* undo({ ...input, selected })
   if (!selected.redo) return O.none()
   const { importId, commandId, read } = input
-  const notice = yield* Effect.transposeOption(O.map(selected.notice, S.decodeEffect(ActionNoticeText)))
+  const notice = yield* selected.notice.pipe(O.map(ActionNoticeText.decodeEffect), Effect.transposeOption)
   // Keep the place that backed the press. A decision received after the press must still be able to refuse it.
   const life = {
     importId,
@@ -194,7 +203,11 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
   return O.some(QueuedReviewAct.make({ commandId, command }))
 })
 
-/** Read the member's recorded Undo and Redo offers in display order. */
+/**
+ * Read the member's recorded Undo and Redo offers in display order.
+ *
+ * @category programs
+ */
 export const readReviewHistory = (
   input: Pick<Input, "client" | "importId">
 ): Effect.Effect<ReviewHistory, StepsError | GroupReadError | S.SchemaError> =>

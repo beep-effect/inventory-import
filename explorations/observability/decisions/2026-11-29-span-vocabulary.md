@@ -3,6 +3,8 @@ type: Decision
 title: "Three span name forms stay, and attribute keys come from one registry"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/foundation/primitive/observability/src/Keys.vocab.ts#SpanKey
 reversal: "Delete the registry and its law; write keys as strings."
 ---
 

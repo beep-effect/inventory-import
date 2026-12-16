@@ -25,17 +25,20 @@ import type { SessionState } from "@inventory/access-contract/Session/SessionSta
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
+import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
-import { CurrentActor } from "@inventory/kernel/Actor"
+import { ActingOperator, CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
+import { configuredProviders } from "./SocialSignIn.config.ts"
 import { decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
+import { ActingHeaders } from "./internal/actingHeaders.ts"
 import { $I } from "./internal/identity.ts"
 import { requestSession, signedIn } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
@@ -62,13 +65,22 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
         const who = SessionVerdict.annotations(verdict)
         yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
-        // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
-        return yield* httpEffect.pipe(
+        // of the same failure, outside, finds it written and writes nothing.
+        const provided = httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
+          Effect.provideService(ActingHeaders, { headers: new Headers(request.headers) }),
           Span.under(who),
           Span.logAnnotations(who)
         )
+        const withOperator =
+          verdict.operator || O.isSome(verdict.impersonator)
+            ? provided.pipe(Effect.provideService(OperatorMembership, { held: true }))
+            : provided
+        return yield* O.match(verdict.impersonator, {
+          onNone: () => withOperator,
+          onSome: (name) => withOperator.pipe(Effect.provideService(ActingOperator, { name }))
+        })
       })
     )
   })
@@ -93,13 +105,21 @@ export interface SessionsShape {
  */
 export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("Sessions")) {
   /** `Sessions` for a build: `production` picks the sign-in defaults. */
-  static readonly layer = (build: { readonly production: boolean }) =>
+  static readonly layer = (build: {
+    readonly production: boolean
+    readonly passkey?: boolean
+    readonly authenticator?: boolean
+    readonly emailCode?: boolean
+    readonly sso?: boolean
+    readonly widgetSiteKey?: string | undefined
+  }) =>
     Layer.effect(
       Sessions,
       Effect.gen(function* () {
         const auth = yield* BetterAuth
         const directory = yield* MemberDirectory
         const settings = yield* authSettings(build)
+        const providers = configuredProviders(settings)
         const userIds = A.map(decodedSeededAccounts, (account) => account.userId)
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
@@ -110,6 +130,14 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             ? directory.testAccounts(userIds).pipe(Effect.asSome)
             : Effect.succeedNone
           const features = SignInFeatures.make({
+            widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
+            passkey:
+              build.passkey === true ? O.map(settings.publicUrl, (site) => site.protocol === "https:") : O.none(),
+            authenticator: build.authenticator === true ? O.some(true) : O.none(),
+            emailCode: build.emailCode === true ? O.some(true) : O.none(),
+            googleClientId: O.map(providers.google, ({ clientId }) => clientId),
+            microsoft: O.map(providers.microsoft, () => true),
+            sso: build.sso === true ? O.some(true) : O.none(),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
             ),

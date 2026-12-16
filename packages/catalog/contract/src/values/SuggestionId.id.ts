@@ -7,15 +7,27 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { Uuid } from "./Uuid.value.ts"
 
-/** One stored suggestion. */
+/**
+ * A stored suggestion's id
+ *
+ * **Details**
+ *
+ * A branded `Uuid`. `decodeEffect` decodes a value into this id and fails when it is not a valid `Uuid`.
+ *
+ * @category models
+ */
 export const SuggestionId = Uuid.pipe(
   S.brand("SuggestionId"),
-  $I.annotate("SuggestionId", { description: "A stored suggestion's id" })
+  $I.annotate("SuggestionId", { description: "A stored suggestion's id" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
-/** The decoded value of `SuggestionId`. */
 export type SuggestionId = typeof SuggestionId.Type
 export declare namespace SuggestionId {
   /**

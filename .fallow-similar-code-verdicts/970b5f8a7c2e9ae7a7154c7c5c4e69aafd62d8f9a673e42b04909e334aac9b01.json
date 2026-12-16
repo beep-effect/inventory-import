@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:970b5f8a7c2e9ae7a7154c7c5c4e69aafd62d8f9a673e42b04909e334aac9b01",
+  "review_key": "similar-code:review:v1:e12025c7372649ac50d89e4bc2278849154cf3bc82b43b5d303e94e13d05e4b7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "thunkSome returns a thunk of Some; assertedValue unwraps an Option in a test. Only the shape is alike."
+}

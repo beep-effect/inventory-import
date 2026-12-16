@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c91b249c6b4d13749570cd9acc658306b3ce5f4be6731967b8dad034d3acc3d4",
+  "review_key": "similar-code:review:v1:3f807ee4cb1252f036a8fa64cac2674da7f5d10b51b026f9297114391ffae562",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stringDies finds Effect.die calls given text, while generatorsUntyped finds Effect.fn generator bodies without an Effect.fn.Return type; different laws over the same node walk."
+}

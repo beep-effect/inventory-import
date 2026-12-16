@@ -1,11 +1,12 @@
 /**
- * The models' Workers failing under the person's work, through the real handlers and SQL (decisions of 2026-12-01,
- * "the model Worker's faults are the records not reached" and "when the AI calls cannot be counted, the rules
- * answer"): a Confirm or a Take back whose send to the catalog model's Worker fails is refused as nothing saved, and
- * leaves its "ImportFailed" or "TakeBackFailed" line; the check that the
- * key works, when the usage model's Worker cannot count the call, is refused with the sentence that says so. Each
- * Worker fails as an RPC client does when the Worker cannot be reached: the models are the in-memory ones, with the one
- * call the test arms failing before it is sent.
+ * Exercises model Worker failures through the handlers and SQL by failing one in-memory RPC call before dispatch.
+ * Confirm and Take back must report that nothing was saved and retain the corresponding failure record.
+ * If the usage Worker cannot count a call, the table assistant is answered by the rules, with the sentence that says so.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-model-workers-faults-are-the-records-not-reached
+ * decision: 2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer
  *
  * @packageDocumentation
  */
@@ -17,6 +18,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -29,11 +31,12 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -41,10 +44,11 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import type { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import { ModelCallsUncounted, uncountedSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { uncountedSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -52,8 +56,10 @@ import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { ModelsInMemory, as, testAppWithOn } from "./support/app.ts"
+import { items } from "./support/columns.ts"
 import { stage } from "./support/files.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** Which call to a model's Worker fails next: the catalog's Confirm or Take back, or the usage model's count. */
@@ -69,7 +75,7 @@ const arm = (call: Armed): Effect.Effect<void> => Effect.sync(() => MutableRef.s
 
 /** Whether `call` is armed; disarms it if so, as each fails once. */
 const fires = (call: Armed): boolean => {
-  const now = O.contains(MutableRef.get(armed), call)
+  const now = armed.pipe(MutableRef.get, O.contains(call))
   if (now) MutableRef.set(armed, O.none())
   return now
 }
@@ -98,18 +104,35 @@ const FailingModels = Layer.effect(
     }))
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
     const member: ModelsShape["member"] = real.member
-    return Models.of({ usageServer, catalogServer, catalogMember, member })
+    const accessServer: ModelsShape["accessServer"] = real.accessServer
+    const accessMember: ModelsShape["accessMember"] = real.accessMember
+    const found: ModelsShape["found"] = real.found
+    return Models.of({
+      usageServer,
+      catalogServer,
+      catalogMember,
+      member,
+      accessServer,
+      accessMember,
+      found
+    })
   })
 ).pipe(Layer.provide(ModelsInMemory))
 
-/** A model that answers the key's check, so the check asks the usage model for a call first. */
-const greeting = OpenRouterTest.scripted([{ text: '{"greeting":"Hello there, how are you"}', modelId: O.none() }], {
-  model: ModelId.make("scripted/model"),
-  fallbackModels: [],
-  policy: ModelPolicy.default
-})
+/** A model that answers the table assistant, so the assistant asks the usage model for a call first. */
+const sorting = OpenRouterTest.scripted(
+  [{ text: '{"changes":[{"kind":"Sort","column":"name","direction":"Asc"}],"cannot":""}', modelId: O.none() }],
+  {
+    model: ModelId.make("scripted/model"),
+    fallbackModels: [],
+    policy: ModelPolicy.default
+  }
+)
 
-layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
+/** Who answered a request for a view, whether it changed the view or was refused. */
+const answeredBy = (answer: { readonly answeredBy: AnsweredBy }): AnsweredBy => answer.answeredBy
+
+layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
   "a model's Worker failing under the person's work",
   (it) => {
     it.effect(
@@ -126,15 +149,17 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
-        | HttpClientError,
+        | HttpClientError
+        | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports" | "items">
+        TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
         const marcus = as("mem_marcus")
@@ -153,7 +178,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const trail = yield* client.activity.recent().pipe(marcus)
         const failed = A.filter(trail, (line) => line.action === "ImportFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
-        const items = yield* client.items.list().pipe(marcus)
+        const items = yield* storedItems("org_prairie")
         const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([items.length, still.status]).toEqual([0, "Open"])
         // Pressed again with the Worker back, it imports: the failed press held nothing back.
@@ -176,15 +201,17 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | AlreadyImported
         | DraftBusy
         | RevisionAhead
+        | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
         | CrossSiteRequest
-        | HttpClientError,
+        | HttpClientError
+        | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports" | "items">
+        TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
         const marcus = as("mem_marcus")
@@ -198,7 +225,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
           clear: []
         })
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
-        const itemsBefore = yield* client.items.list().pipe(marcus)
+        const itemsBefore = yield* storedItems("org_prairie")
         yield* arm("TakeBack")
         const refused = yield* client.imports
           .takeBack({ params, payload: takeBackOf(confirmed) })
@@ -208,21 +235,17 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const failed = A.filter(trail, (line) => line.action === "TakeBackFailed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["kept.csv", "Marcus Oyelaran"]])
         expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
-        const itemsAfter = yield* client.items.list().pipe(marcus)
+        const itemsAfter = yield* storedItems("org_prairie")
         const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
       })
     )
 
     it.effect(
-      "the check that the key works, when the calls cannot be counted, is refused with the sentence that says so",
+      "the table assistant, when the calls cannot be counted, is answered by the rules with the sentence that says so",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
-        | AiUnavailable
-        | Forbidden
-        | ModelCallsUncounted
-        | ModelCallsUsedUp
         | NotSignedIn
         | StorageUnavailable
         | BadRequestProblem
@@ -230,18 +253,27 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         | InternalServerErrorProblem
         | CrossSiteRequest
         | HttpClientError,
-        TestApiNeeds<"system">
+        TestApiNeeds<"assistant">
       > {
-        const client = yield* HttpApiTest.groups(Api, ["system"])
+        const client = yield* HttpApiTest.groups(Api, ["assistant"])
+        const ask = client.assistant
+          .view({
+            payload: ViewRequest.make({ prompt: "sort by name", table: "Items", columns: items, searchable: false })
+          })
+          .pipe(as("mem_marcus"))
         yield* arm("Take")
-        const refused = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.exit)
-        expect(Exit.findErrorOption(refused)).toEqual(O.some(ModelCallsUncounted.make({ reason: uncountedSentence })))
+        const uncounted = yield* ask
+        expect(Result.match(uncounted, { onSuccess: answeredBy, onFailure: answeredBy })).toEqual(
+          AnsweredBy.cases.Rules.make({ reason: uncountedSentence })
+        )
         expect(uncountedSentence).toBe(
           "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
         )
-        // Counted again, the check asks the model.
-        const checked = yield* client.system.checkAi().pipe(as("mem_marcus"))
-        expect(checked.reply).toBe("Hello there, how are you")
+        // Counted again, the model is asked.
+        const counted = yield* ask
+        expect(AnsweredBy.guards.Model(Result.match(counted, { onSuccess: answeredBy, onFailure: answeredBy }))).toBe(
+          true
+        )
       })
     )
   }

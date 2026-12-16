@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7622aba33bffe4a7feb109caea612d11d5b58397eb8762783ee01af0a672300d",
+  "review_key": "similar-code:review:v1:fb54cd53d9671e004f86b2592283fde8854884c577b116d7416f2fac01b885a2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "copyCredentialsOnSwitch imperatively transfers email and password values between the sign-in and sign-up form instances and returns the next ShownForm; activeFormState is a pure helper computing pending, ownPress and shownBoxes for the active form."
+}

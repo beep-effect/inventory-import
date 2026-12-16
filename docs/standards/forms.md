@@ -14,6 +14,13 @@ Build the definition on `@inventory/form` with `make` from the context's forms m
 an Effect for the submit. The screen opens the definition with `<form>.useForm(...)` and draws its bound fields.
 An independent one-box action, an edit in a cell or a search box can keep its existing atoms.
 
+For a native action with named text inputs, pass the submitted form to a reader built with
+`readScalarForm(Fields)` from `@inventory/form/ScalarForm.browser`. Declare the fields for the active step and
+redact secrets in their schemas. A managed editor submits its existing typed fields. The
+[Change Email decision](../../explorations/ideal-architecture/decisions/2026-12-09-change-email-keeps-native-validation.md)
+keeps the current-address confirmation native. The [submission trait](../../.agents/traits/decode-the-active-form-submission.md)
+guides this choice. Run `bun run beep laws schema-operations` to check native reads.
+
 Read the definition, the context's `<Context>Forms.runtime.ts` and the screen together. Compare their wiring
 with the [item editor](../../packages/catalog/web/src/Items/ItemEdit.form.ts).
 [Form layer decision](../../explorations/ideal-architecture/decisions/2026-11-29-forms-tanstack-form-replaces-react-hook-form-a4-in-part.md)

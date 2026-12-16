@@ -2,12 +2,13 @@ import { expect, it } from "@effect/vitest"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { TraceSamplingSetting, traceSamplingRate } from "@inventory/model-app/TraceSampling"
 
-const read = (settings: Readonly<Record<string, string>>) =>
+const read = (settings: R.ReadonlyRecord<string, string>) =>
   traceSamplingRate.parse(ConfigProvider.fromUnknown(settings, { preserveEmptyStrings: true }))
 
 it.effect("samples every trace with the setting missing", () =>
@@ -31,7 +32,7 @@ it.effect.each([" ", "bad", "NaN", "Infinity", "-0.01", "1.01"])("rejects the sa
 )
 
 it.effect.each([-0.01, 1.01])("rejects %s on the decoded side of the codec", (rate) =>
-  S.decodeEffect(S.toType(TraceSamplingSetting))(rate).pipe(
+  TraceSamplingSetting.Decoded.decodeEffect(rate).pipe(
     Effect.flip,
     Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
   )

@@ -31,13 +31,20 @@ const optionalSecret = (description: string) =>
 /** A moment column that may be NULL, read as an Option. */
 const optionalMoment = (description: string) => D1Instant.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
+/** A 0/1 flag that may be NULL, read as an Option. */
+const optionalBit = (description: string) => S.BooleanFromBit.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
+
 /** A count stored as a whole number, never below zero. */
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
 /**
+ * One organization row as D1 stores it
+ *
+ * **Details**
+ *
  * One `organization` row: a tenant.
  *
- * @category schemas
+ * @category models
  */
 export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -47,16 +54,17 @@ export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand:
     logo: optionalText("The plugin's logo address, or none"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the organization was made" })),
     metadata: optionalText("The plugin's metadata as JSON text, or none"),
-    defaultLanguage: optionalText("The language its people read in when they have chosen none, or none")
+    defaultLanguage: optionalText("The language its people read in when they have chosen none, or none"),
+    stripeCustomerId: optionalText("The organization's Stripe customer, or none")
   }).pipe($I.annotate("OrganizationRow", { description: "One organization row as D1 stores it" }))
 ) {}
 
-/**
- * `OrganizationRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace OrganizationRow {
+  /**
+   * The organization columns as read from D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: OrganizationId.Encoded
     readonly name: string
@@ -65,13 +73,18 @@ export declare namespace OrganizationRow {
     readonly createdAt: D1Instant.Encoded
     readonly metadata: string | null
     readonly defaultLanguage: string | null
+    readonly stripeCustomerId: string | null
   }
 }
 
 /**
+ * One member row as D1 stores it
+ *
+ * **Details**
+ *
  * One `member` row: a person in one organization.
  *
- * @category schemas
+ * @category models
  */
 export class MemberRow extends S.Opaque<MemberRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -83,56 +96,73 @@ export class MemberRow extends S.Opaque<MemberRow, { readonly brand: unique symb
     ),
     name: S.String.pipe(S.annotateKey({ description: "The member's name, for one with no account" })),
     role: Role.pipe(S.annotateKey({ description: "What the member may do" })),
+    definedRole: optionalText(
+      "The admin-defined role this member holds, or none. The stored role stays one of the three"
+    ),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the member joined" })),
     removedAt: optionalMoment("When the member was removed. None: still in the organization")
   }).pipe($I.annotate("MemberRow", { description: "One member row as D1 stores it" }))
 ) {}
 
-/**
- * `MemberRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace MemberRow {
+  /**
+   * The stored membership identifiers and role before decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: MemberId.Encoded
     readonly organizationId: OrganizationId.Encoded
     readonly userId: UserId.Encoded | null
     readonly name: string
     readonly role: Role.Encoded
+    readonly definedRole: string | null
     readonly createdAt: D1Instant.Encoded
     readonly removedAt: D1Instant.Encoded | null
   }
 }
 
 /**
+ * One user row as D1 stores it
+ *
+ * **Details**
+ *
  * One `user` row: a sign-in account.
  *
- * @category schemas
+ * @category models
  */
 export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }>()(
   S.Struct({
     id: UserId.pipe(S.annotateKey({ description: "The account's id" })),
     name: S.String.pipe(S.annotateKey({ description: "The account holder's name" })),
+    username: optionalSecret("The optional lowercase sign-in username"),
     email: secretText("The email the account signs in with"),
     emailVerified: S.BooleanFromBit.pipe(S.annotateKey({ description: "Whether the email was verified, 1 or 0" })),
     image: optionalText("The account's picture address, or none"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was made" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When the account last changed" })),
     language: optionalText("The language the person chose to read in, or none"),
-    timeZone: optionalText("The named time zone the person's dates are shown in, or none")
+    timeZone: optionalText("The named time zone the person's dates are shown in, or none"),
+    role: optionalText("Better Auth's account role. None: an ordinary account. An organization role never fills it"),
+    banned: optionalBit("Whether a named operator has banned the account. None: not banned"),
+    banReason: optionalText("Why the account was banned, or none"),
+    banExpires: optionalMoment("When a ban ends. None: the ban does not expire, or the account is not banned"),
+    stripeCustomerId: optionalText("A Stripe customer on the account, or none. The organization is the customer")
   }).pipe($I.annotate("UserRow", { description: "One user row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
-/**
- * `UserRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace UserRow {
+  /**
+   * The sign-in account row as D1 returns it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: UserId.Encoded
     readonly name: string
+    readonly username: string | null
     readonly email: string
     readonly emailVerified: 0 | 1
     readonly image: string | null
@@ -140,13 +170,22 @@ export declare namespace UserRow {
     readonly updatedAt: D1Instant.Encoded
     readonly language: string | null
     readonly timeZone: string | null
+    readonly role: string | null
+    readonly banned: 0 | 1 | null
+    readonly banReason: string | null
+    readonly banExpires: D1Instant.Encoded | null
+    readonly stripeCustomerId: string | null
   }
 }
 
 /**
+ * One session row as D1 stores it
+ *
+ * **Details**
+ *
  * One `session` row: a signed-in browser.
  *
- * @category schemas
+ * @category models
  */
 export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -161,16 +200,21 @@ export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique sy
     activeOrganizationId: OrganizationId.pipe(
       S.annotateKey({ description: "The organization it acts in. None: none chosen yet" }),
       S.OptionFromNullOr
-    )
+    ),
+    activeTeamId: optionalText("The team this session has selected, or none. A team grants nothing by itself"),
+    impersonatedBy: optionalText("The operator signed in as this person. None: the person signed in themselves"),
+    impersonatorName: optionalText("The operator's name on a marked session. None: the person signed in themselves")
   }).pipe($I.annotate("SessionRow", { description: "One session row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
-/**
- * `SessionRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace SessionRow {
+  /**
+   * The persisted session and active organization before decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly expiresAt: D1Instant.Encoded
@@ -181,13 +225,20 @@ export declare namespace SessionRow {
     readonly userAgent: string | null
     readonly userId: UserId.Encoded
     readonly activeOrganizationId: OrganizationId.Encoded | null
+    readonly activeTeamId: string | null
+    readonly impersonatedBy: string | null
+    readonly impersonatorName: string | null
   }
 }
 
 /**
+ * One account row as D1 stores it
+ *
+ * **Details**
+ *
  * One `account` row: one way a user signs in.
  *
- * @category schemas
+ * @category models
  */
 export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -205,14 +256,17 @@ export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: u
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was linked" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
   }).pipe($I.annotate("AuthAccountRow", { description: "One account row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
-/**
- * `AuthAccountRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace AuthAccountRow {
+  /**
+   * The authentication account fields as stored by D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly accountId: string
@@ -231,9 +285,13 @@ export declare namespace AuthAccountRow {
 }
 
 /**
+ * One verification row as D1 stores it
+ *
+ * **Details**
+ *
  * One `verification` row: a value waiting to be proved.
  *
- * @category schemas
+ * @category models
  */
 export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -244,14 +302,16 @@ export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand:
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was made" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
   }).pipe($I.annotate("VerificationRow", { description: "One verification row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
-/**
- * `VerificationRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace VerificationRow {
+  /**
+   * The verification record as stored by D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly identifier: string
@@ -263,9 +323,13 @@ export declare namespace VerificationRow {
 }
 
 /**
+ * One invitation row as D1 stores it
+ *
+ * **Details**
+ *
  * One `invitation` row: an email asked to join an organization.
  *
- * @category schemas
+ * @category models
  */
 export class InvitationRow extends S.Opaque<InvitationRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -276,16 +340,17 @@ export class InvitationRow extends S.Opaque<InvitationRow, { readonly brand: uni
     status: S.String.pipe(S.annotateKey({ description: "Where the invitation stands, as the plugin writes it" })),
     expiresAt: D1Instant.pipe(S.annotateKey({ description: "When the invitation ends" })),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was sent" })),
-    inviterId: UserId.pipe(S.annotateKey({ description: "Who sent it" }))
+    inviterId: UserId.pipe(S.annotateKey({ description: "Who sent it" })),
+    teamId: optionalText("The team an invitation would join, or none. This app sends no invitations")
   }).pipe($I.annotate("InvitationRow", { description: "One invitation row as D1 stores it" }))
 ) {}
 
-/**
- * `InvitationRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace InvitationRow {
+  /**
+   * The invitation row as stored by D1.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly organizationId: OrganizationId.Encoded
@@ -295,13 +360,18 @@ export declare namespace InvitationRow {
     readonly expiresAt: D1Instant.Encoded
     readonly createdAt: D1Instant.Encoded
     readonly inviterId: UserId.Encoded
+    readonly teamId: string | null
   }
 }
 
 /**
+ * One rateLimit row as D1 stores it
+ *
+ * **Details**
+ *
  * One `rateLimit` row: the requests counted for one key.
  *
- * @category schemas
+ * @category models
  */
 export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -312,18 +382,157 @@ export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: uniqu
       S.annotateKey({ description: "The last request, stored in milliseconds since 1970" })
     )
   }).pipe($I.annotate("RateLimitRow", { description: "One rateLimit row as D1 stores it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
-/**
- * `RateLimitRow` as D1 stores it.
- *
- * @category schemas
- */
 export declare namespace RateLimitRow {
+  /**
+   * The stored request-limit key, count and time.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly key: string
     readonly count: number
     readonly lastRequest: number
+  }
+}
+
+/**
+ * One team row as D1 stores it
+ *
+ * @category models
+ */
+export class TeamRow extends S.Opaque<TeamRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The team's id" })),
+    name: S.String.pipe(S.annotateKey({ description: "The team's name" })),
+    memberCount: Count.pipe(
+      S.annotateKey({ description: "How many accounts are in the team, as the plugin counts them" })
+    ),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the team belongs to" })),
+    createdAt: D1Instant.pipe(S.annotateKey({ description: "When the team was made" })),
+    updatedAt: optionalMoment("When the team was last renamed, or none")
+  }).pipe($I.annotate("TeamRow", { description: "One team row as D1 stores it" }))
+) {}
+
+export declare namespace TeamRow {
+  /**
+   * A team as D1 stores it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly name: string
+    readonly memberCount: number
+    readonly organizationId: OrganizationId.Encoded
+    readonly createdAt: D1Instant.Encoded
+    readonly updatedAt: D1Instant.Encoded | null
+  }
+}
+
+/**
+ * One team member row as D1 stores it
+ *
+ * @category models
+ */
+export class TeamMemberRow extends S.Opaque<TeamMemberRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The row's id" })),
+    teamId: S.String.pipe(S.annotateKey({ description: "The team" })),
+    userId: UserId.pipe(S.annotateKey({ description: "The sign-in account in the team" })),
+    membershipKey: optionalText("The plugin's unique key for this account in this team, or none"),
+    createdAt: optionalMoment("When they were added, or none")
+  }).pipe($I.annotate("TeamMemberRow", { description: "One team member row as D1 stores it" }))
+) {}
+
+export declare namespace TeamMemberRow {
+  /**
+   * A team member as D1 stores it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly teamId: string
+    readonly userId: UserId.Encoded
+    readonly membershipKey: string | null
+    readonly createdAt: D1Instant.Encoded | null
+  }
+}
+
+/**
+ * One defined role row as D1 stores it
+ *
+ * @category models
+ */
+export class OrganizationRoleRow extends S.Opaque<OrganizationRoleRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The row's id" })),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the role belongs to" })),
+    role: S.String.pipe(S.annotateKey({ description: "The role's name" })),
+    permission: S.String.pipe(S.annotateKey({ description: "The plugin permissions kept, as JSON text" })),
+    base: Role.pipe(S.annotateKey({ description: "The stored role this one sits under" })),
+    createdAt: D1Instant.pipe(S.annotateKey({ description: "When the role was defined" })),
+    updatedAt: optionalMoment("When the role was last changed, or none")
+  }).pipe($I.annotate("OrganizationRoleRow", { description: "One defined role row as D1 stores it" }))
+) {}
+
+export declare namespace OrganizationRoleRow {
+  /**
+   * A defined role as D1 stores it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly organizationId: OrganizationId.Encoded
+    readonly role: string
+    readonly permission: string
+    readonly base: Role.Encoded
+    readonly createdAt: D1Instant.Encoded
+    readonly updatedAt: D1Instant.Encoded | null
+  }
+}
+
+/**
+ * One operator activity row as D1 stores it
+ *
+ * **Details**
+ *
+ * One `operatorActivity` row: a named operator's account action, naming the operator and the person.
+ *
+ * @category models
+ */
+export class OperatorActionRow extends S.Opaque<OperatorActionRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The row's id" })),
+    operatorId: S.String.pipe(S.annotateKey({ description: "The named operator who did it" })),
+    operatorName: S.String.pipe(S.annotateKey({ description: "The operator's name as it was then" })),
+    memberId: S.String.pipe(S.annotateKey({ description: "The person the action was about" })),
+    memberName: S.String.pipe(S.annotateKey({ description: "The person's name as it was then" })),
+    action: S.String.pipe(S.annotateKey({ description: "What the operator did, in a short name" })),
+    createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was recorded" }))
+  }).pipe($I.annotate("OperatorActionRow", { description: "One operator activity row as D1 stores it" }))
+) {}
+
+export declare namespace OperatorActionRow {
+  /**
+   * The operator and the person named on one account action.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly operatorId: string
+    readonly operatorName: string
+    readonly memberId: string
+    readonly memberName: string
+    readonly action: string
+    readonly createdAt: D1Instant.Encoded
   }
 }

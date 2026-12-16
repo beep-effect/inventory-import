@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4e47624de38493b3eb952542e8daef75aa67759d1ed2e52765d5808a2813b86",
+  "review_key": "similar-code:review:v1:1c84834e37bc09531cc82975860d2a82103fa09abf6e2e2c1d4658b8e1487666",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both register the round-trip law (encode, decode, compare) as a property test; one is config-file's test support and the other xdg's, and packages do not share test support, so each keeps its copy."
+}

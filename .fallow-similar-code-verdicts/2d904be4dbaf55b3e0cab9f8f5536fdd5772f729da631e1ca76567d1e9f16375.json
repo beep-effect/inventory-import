@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d904be4dbaf55b3e0cab9f8f5536fdd5772f729da631e1ca76567d1e9f16375",
+  "review_key": "similar-code:review:v1:ad0b475901b7bc7eed728ad4f7f208d49b78bdff57f28ae1f6d4e8fc36604b97",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "declaredRoots reads function and class roots including default exports; variableRoots reads variable bindings including destructuring."
+}

@@ -1,0 +1,52 @@
+{
+  "name": "@beep/nlp-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Stdio MCP server driver: the NLP toolkit answered by wink, and seventeen streaming file tools over text, JSON Lines and loaded datasets.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./Server": "./src/Server.service.ts",
+    "./Streaming/DatasetLoader": "./src/Streaming/DatasetLoader.rules.ts",
+    "./Streaming/Jsonl": "./src/Streaming/Jsonl.rules.ts",
+    "./Streaming/Pipeline": "./src/Streaming/Pipeline.rules.ts",
+    "./Streaming/TextStream": "./src/Streaming/TextStream.service.ts",
+    "./StreamingHandlers": "./src/StreamingHandlers.service.ts",
+    "./StreamingTools": "./src/StreamingTools.schema.ts",
+    "./bin": "./src/bin.rules.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/file-processing": "workspace:*",
+    "@beep/identity": "workspace:*",
+    "@beep/jsonl": "workspace:*",
+    "@beep/mcp-kit": "workspace:*",
+    "@beep/nlp-processing": "workspace:*",
+    "@beep/observability": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
+    "@beep/wink": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@beep/span-tests": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

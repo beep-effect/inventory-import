@@ -1,6 +1,5 @@
 /**
- * One person on a live screen, on the messy sample: the seeded property of ReviewModelFold.fold.test.ts's part 3, in a
- * file of its own so that Vitest runs it beside the other two long properties (goals/ci-speed, step 16).
+ * Checks that one person’s seeded sequence of review decisions and undos yields the same row values in the model and on the screen.
  *
  * @packageDocumentation
  */
@@ -11,8 +10,9 @@ import * as Effect from "effect/Effect"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
 import { Picks, Presses, RUNS, SEED, addUp, nothingYet, walk, walkStart } from "../support/reviewModelFold.ts"
+import { stage } from "../support/stage.ts"
 
 // The run is the same on every machine: a fixed seed and a fixed run count give the same sequences, and nothing in a
 // walk reads the clock or races. So each tally below is the number the seed gives, asserted exactly.

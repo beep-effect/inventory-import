@@ -1,5 +1,5 @@
 /**
- * The idiom-rules laws (goals/idiom-rules, I2 and I3): each refuses a broken case and passes the form it asks for.
+ * The idiom-rules laws (I2 and I3): each refuses a broken case and passes the form it asks for.
  *
  * @packageDocumentation
  */
@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -235,7 +236,7 @@ describe("the idiom-rules laws over a repository", () => {
       const source = (tests: string) => `${header}declare const cells: { readonly length: number }\n${tests}`
       const law = (tests: string) =>
         inTree(
-          { [file]: source(tests) },
+          R.singleton(file, source(tests)),
           Effect.gen(function* () {
             yield* onMain()
             const found = yield* emptyChecks([])

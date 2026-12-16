@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47093ee4164eef514da3456c4430257da96028c7bdb27916683828cf366f60cb",
+  "review_key": "similar-code:review:v1:fffbd6c3442ede50cf6e021bea69ea039432310dabba666db5668fc3fa0ff412",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "firstDefinition extracts and asserts the first block FootnoteDefinition, while firstReference extracts and asserts the first inline FootnoteReference."
+}

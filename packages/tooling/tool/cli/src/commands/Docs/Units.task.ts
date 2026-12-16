@@ -73,7 +73,10 @@ export const enrolledHistory = Effect.fn("units.history")(function* (
   const shallow = yield* git("rev-parse", "--is-shallow-repository").pipe(Effect.map(Str.trim))
   if (shallow !== "false") return yield* problem("Units require full first-parent history.")
   const main = yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.map(Str.trim))
-  const merge = yield* S.decodeEffect(CommitId)(O.getOrElse(input.merge, () => main))
+  const merge = yield* input.merge.pipe(
+    O.getOrElse(() => main),
+    CommitId.decodeEffect
+  )
   const history = yield* git("rev-list", "--first-parent", main).pipe(Effect.map(Str.trim), Effect.map(Str.split("\n")))
   const offset = A.findFirstIndex(history, (sha) => sha === merge)
   if (O.isNone(offset)) return yield* problem("Merge is outside first-parent main.")
@@ -90,7 +93,7 @@ export const unitsAt = Effect.fn("units.at")(function* (
 ): Effect.fn.Return<UnitSnapshot, RepoError | S.SchemaError> {
   const { git, main, repository, merge, history, offset } = input
   const kinds = yield* git("show", main + ":agent-record.units.json").pipe(
-    Effect.flatMap(S.decodeEffect(S.fromJsonString(UnitKinds)))
+    Effect.flatMap(UnitKinds.FromJson.decodeEffect)
   )
   const snapshot = Effect.fn("units.snapshot")(function* (
     sha: string
@@ -124,7 +127,7 @@ export const unitsAt = Effect.fn("units.at")(function* (
     "explorations"
   ).pipe(Effect.map(Str.split("\0")))
   const units = A.sort(
-    A.map(R.values(after), (entry) => entry.unit),
+    R.collect(after, (_, entry) => entry.unit),
     Order.mapInput(Order.String, (unit: UnitOfWork) => unit.id)
   )
   return UnitSnapshot.make({
@@ -141,4 +144,4 @@ export const unitsAt = Effect.fn("units.at")(function* (
  * @category programs
  */
 export const docsUnits = (input: Selection) =>
-  enrolledHistory(input).pipe(Effect.flatMap(unitsAt), Effect.flatMap(S.encodeEffect(S.fromJsonString(UnitSnapshot))))
+  enrolledHistory(input).pipe(Effect.flatMap(unitsAt), Effect.flatMap(UnitSnapshot.FromJson.encodeEffect))

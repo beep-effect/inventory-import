@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A file column that fills a field: where it is, what it is headed, and a few of its values. */
+/**
+ * A file column that fills a field
+ *
+ * **Details**
+ *
+ * A file column that fills a field: where it is, what it is headed, and a few of its values.
+ *
+ * @category models
+ */
 export class ColumnPick extends S.Opaque<ColumnPick, { readonly brand: unique symbol }>()(
   S.Struct({
     index: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -21,8 +29,12 @@ export class ColumnPick extends S.Opaque<ColumnPick, { readonly brand: unique sy
   }).pipe($I.annotate("ColumnPick", { description: "A file column that fills a field" }))
 ) {}
 
-/** The encoded value of `ColumnPick`, written out. */
 export declare namespace ColumnPick {
+  /**
+   * The encoded value of `ColumnPick`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly header: string

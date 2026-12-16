@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:54d3bd76c436fd0b1b66057e42f259d5c2540c6b7fdc544215689c2d697a68d2",
+  "review_key": "similar-code:review:v1:84c4f28a8f80788ecb18791d3eded7f9f7c3ca10d2c2a93bac0e42974600ba73",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mayHold matches Claude's encoded project folder names (projectFolder of a clone, or that name with a - suffix); isUnder matches real directory paths equal to or below a clone with a / separator. Different encodings of the same clones."
+}

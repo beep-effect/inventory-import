@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8bcee9a5b9d873b625799621d6c62ec8caaf7ac9d061d71ffc2100a6a714a22",
+  "review_key": "similar-code:review:v1:97b358b4e9202ca679e735bf00dd1913759dad027533f3e05e4916c75204be33",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AlertDialog (alert-dialog.tsx) renders `alert-dialog` as <AlertDialogPrimitive.Root>; AlertDialogTrigger (alert-dialog.tsx) renders `alert-dialog-trigger` as <AlertDialogPrimitive.Trigger>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

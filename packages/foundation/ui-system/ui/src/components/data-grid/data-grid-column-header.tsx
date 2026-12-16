@@ -1,10 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Map moved to Effect's collections (collections:check, 2026-11-29): an option's label by its value is a
- * `MutableHashMap`.
- * The header's and the resizer's handlers were `useCallback`s that go to Radix's trigger and to a plain element, where
- * nothing compares them by identity, so they are plain functions. The resizer is still drawn again only when its memo's
- * compare says so, so its handlers close over the same header and table as upstream's did.
+ * Renders a column heading and its resize handle. Select options resolve their display labels from their stored values.
  *
  * @packageDocumentation
  */
@@ -33,6 +28,7 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import {
   getColumnFitSize,
@@ -43,23 +39,26 @@ import {
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 import { getBadgeListWidth } from "@inventory/ui/components/data-grid/use-badge-overflow"
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from "@inventory/ui/components/dropdown-menu"
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger
+} from "@inventory/ui/components/menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<
-  typeof DropdownMenuTrigger
-> {
+interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<typeof MenuTrigger> {
   table: ReactTable<DataGridFeatures, TData, unknown>
   header: Header<DataGridFeatures, TData, TValue>
 }
 
+/**
+ * Identify a column and open its available header controls.
+ *
+ * @category constructors
+ */
 export function DataGridColumnHeader<TData extends RowData, TValue>(props: DataGridColumnHeaderProps<TData, TValue>) {
   return (
     <Subscribe source={props.table.atoms.columnResizing} selector={(columnResizing) => columnResizing.isResizingColumn}>
@@ -102,11 +101,11 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
 
   return (
     <>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger
+      <Menu modal={false}>
+        <MenuTrigger
           tabIndex={-1}
           className={cn(
-            "flex size-full items-center justify-between gap-2 p-2 text-sm font-normal text-muted-foreground outline-none hover:bg-accent/40 hover:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-[state=open]:bg-accent/40 [&_svg]:size-4",
+            gridParts.DataGridColumnHeaderContent.className,
             isAnyColumnResizing && "pointer-events-none",
             className
           )}
@@ -116,10 +115,8 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {ColumnIcon &&
               (columnVariant !== null ? (
-                <Tooltip delayDuration={100}>
-                  <TooltipTrigger asChild>
-                    <ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  </TooltipTrigger>
+                <Tooltip delay={100}>
+                  <TooltipTrigger render={<ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />} />
                   <TooltipContent side="top">
                     <p>{columnVariant.label}</p>
                   </TooltipContent>
@@ -130,11 +127,11 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
             <span className="truncate">{label}</span>
           </div>
           <ChevronDownIcon className="shrink-0 text-muted-foreground opacity-0 transition-opacity" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={1} className="w-60">
+        </MenuTrigger>
+        <MenuContent align="start" sideOffset={1} className="w-60">
           <DataGridColumnMenuItems column={column} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </MenuContent>
+      </Menu>
       {header.column.getCanResize() && (
         <DataGridColumnResizer
           table={table}
@@ -180,35 +177,39 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
   return (
     <>
       {canSort && (
-        <DropdownMenuGroup>
-          <DropdownMenuCheckboxItem
-            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
+        <MenuGroup>
+          <MenuCheckboxItem
+            className={gridParts.DataGridColumnMenuItems.className}
+            value="asc"
             checked={sortDirection === "asc"}
-            onSelect={() => onSortingChange("asc")}
+            closeOnSelect
+            onCheckedChange={() => onSortingChange("asc")}
           >
             <ChevronUpIcon />
             Sort ascending
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem
-            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
+          </MenuCheckboxItem>
+          <MenuCheckboxItem
+            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>[data-slot=menu-item-indicator]]:ltr:right-2 [&>[data-slot=menu-item-indicator]]:ltr:left-auto [&>[data-slot=menu-item-indicator]]:rtl:right-auto [&>[data-slot=menu-item-indicator]]:rtl:left-2"
+            value="desc"
             checked={sortDirection === "desc"}
-            onSelect={() => onSortingChange("desc")}
+            closeOnSelect
+            onCheckedChange={() => onSortingChange("desc")}
           >
             <ChevronDownIcon />
             Sort descending
-          </DropdownMenuCheckboxItem>
+          </MenuCheckboxItem>
           {sortDirection && (
-            <DropdownMenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.clearSorting()}>
+            <MenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.clearSorting()}>
               <XIcon />
               Remove sort
-            </DropdownMenuItem>
+            </MenuItem>
           )}
-        </DropdownMenuGroup>
+        </MenuGroup>
       )}
       {canPin && (
         <>
-          {canSort && <DropdownMenuSeparator />}
-          <DropdownMenuGroup>
+          {canSort && <MenuSeparator />}
+          <MenuGroup>
             {A.map(
               [
                 ["left", leftPosition],
@@ -218,50 +219,50 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
                 const isPinned = pinnedPosition === position
 
                 return (
-                  <DropdownMenuItem
+                  <MenuItem
                     key={side}
                     className="[&_svg]:text-muted-foreground"
                     onSelect={() => column.pin(isPinned ? false : position)}
                   >
                     {isPinned ? <PinOffIcon /> : <PinIcon />}
                     {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
-                  </DropdownMenuItem>
+                  </MenuItem>
                 )
               }
             )}
-          </DropdownMenuGroup>
+          </MenuGroup>
         </>
       )}
       {canOrder && (
         <>
-          {(canSort || canPin) && <DropdownMenuSeparator />}
-          <DropdownMenuGroup>
-            <DropdownMenuItem
+          {(canSort || canPin) && <MenuSeparator />}
+          <MenuGroup>
+            <MenuItem
               className="[&_svg]:text-muted-foreground"
               disabled={!column.getCanMove(leftStep)}
               onSelect={() => column.move(leftStep)}
             >
               <ArrowLeftIcon />
               Move left
-            </DropdownMenuItem>
-            <DropdownMenuItem
+            </MenuItem>
+            <MenuItem
               className="[&_svg]:text-muted-foreground"
               disabled={!column.getCanMove(-leftStep)}
               onSelect={() => column.move(-leftStep)}
             >
               <ArrowRightIcon />
               Move right
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
+            </MenuItem>
+          </MenuGroup>
         </>
       )}
       {column.getCanHide() && (
         <>
-          {(canSort || canPin || canOrder) && <DropdownMenuSeparator />}
-          <DropdownMenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.toggleVisibility(false)}>
+          {(canSort || canPin || canOrder) && <MenuSeparator />}
+          <MenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.toggleVisibility(false)}>
             <EyeOffIcon />
             Hide column
-          </DropdownMenuItem>
+          </MenuItem>
         </>
       )}
     </>
@@ -340,7 +341,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
       aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}
       tabIndex={-1}
       className={cn(
-        "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-border transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-primary focus:bg-primary focus:outline-none",
+        gridParts.DataGridColumnResizer.className,
         isNextColumnPinned ? "inset-e-0 after:-inset-s-4 after:inset-e-0" : "-inset-e-px after:-inset-x-2",
         isResizing ? "z-30 bg-primary" : "z-10 opacity-0 hover:opacity-100"
       )}
@@ -387,7 +388,7 @@ const getBadgeColumnContentSize: {
                 value,
                 A.filter((item): item is string => typeof item === "string"),
                 A.map((item) =>
-                  O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity })
+                  labelByValue.pipe(MutableHashMap.get(item), O.match({ onNone: () => item, onSome: identity }))
                 ),
                 A.filter((label) => Str.isNonEmpty(label))
               ),

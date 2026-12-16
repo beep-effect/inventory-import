@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3d99ea2c4da23655df0d4fcfdcb3402560dca71760a920e540d2fca1658547b2",
+  "review_key": "similar-code:review:v1:d331d5cdc59f7a8dab7dbd52514fcfa90bc13fad2f643433b812fe84208162c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectGroupLabel (select.tsx) renders <SelectGroupLabelPart> with \"px-2 py-1.5 text-xs text-muted-foreground\"; FacetedGroup (faceted.tsx) renders <SelectGroupPart> with \"overflow-hidden p-1 text-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

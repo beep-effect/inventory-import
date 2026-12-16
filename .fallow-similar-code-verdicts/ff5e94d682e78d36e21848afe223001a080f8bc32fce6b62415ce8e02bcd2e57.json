@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff5e94d682e78d36e21848afe223001a080f8bc32fce6b62415ce8e02bcd2e57",
+  "review_key": "similar-code:review:v1:9e4f812e3d8a32820e15af1a2665551473eca9de45528573a2c7018cdf5fbca5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad experiment's TodaysAddedCell reads a render-time atom and falls back to the ISO date; ItemCell ItemCellAdded reads the API's clock. Different clocks."
+}

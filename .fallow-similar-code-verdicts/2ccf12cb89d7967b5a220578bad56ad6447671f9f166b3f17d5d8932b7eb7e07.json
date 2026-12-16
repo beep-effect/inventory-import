@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2ccf12cb89d7967b5a220578bad56ad6447671f9f166b3f17d5d8932b7eb7e07",
+  "review_key": "similar-code:review:v1:42a6c341015ebb5329f8e64282e5fb6b9c244ceb09ba74f1cdac88a3a185691a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RemoveImportAddress.test worldOn serves a fixed open list and a remove that always succeeds; RemoveImport.test worldOn counts calls, serves the table read and drops removed or already-gone imports from the list."
+}

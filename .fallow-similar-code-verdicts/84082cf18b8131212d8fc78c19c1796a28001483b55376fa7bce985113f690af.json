@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84082cf18b8131212d8fc78c19c1796a28001483b55376fa7bce985113f690af",
+  "review_key": "similar-code:review:v1:bea2eb745b7ce6cd955d9d2d06c2cf3be80fe9bb94cdff0043c8225f7d6c7560",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inlineRefactor.oracle.test.ts returns string | undefined for its lightweight local runner, while oracle.property.test.ts returns Option<string> to compose with its defect-correction oracle harness."
+}

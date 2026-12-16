@@ -4,8 +4,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { expect, it } from "@effect/vitest"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,30 +15,23 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { OpenImports, PastImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImports, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
-import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
-import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import {
-  openImports,
-  pastImports,
-  reopenImport,
-  suggestFixes,
-  takeBackImport
-} from "@inventory/catalog-web/Import/Imports.atoms"
+import { openImports, pastImports, reopenImport, takeBackImport } from "@inventory/catalog-web/Import/Imports.atoms"
 import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
-import type { SuggestAnswer } from "../support/catalog.ts"
-import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import {
+  importId,
+  itemsModelStart,
+  itemsModelWith,
+  registryOnTestClock,
+  registryStart,
+  viewAt
+} from "../support/catalog.ts"
 
 vi.hoisted(() => {
   Object.assign(globalThis, {
@@ -48,54 +40,6 @@ vi.hoisted(() => {
       history: { replaceState: () => undefined }
     })
   })
-})
-
-const suggestion = Suggestion.cases.Name.make({
-  id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
-  rowId: RowId.make("row-3"),
-  rowNumber: 3,
-  from: "",
-  to: "Bolt",
-  by: suggestedByRule,
-  confidence: "Low",
-  basis: ProposalEvidence.cases.Legacy.make({ text: "Description names a bolt" })
-})
-
-describe("an answer put into the import's view", () => {
-  it.effect(
-    "suggestions change only the suggestions of the view held when they arrive",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const answer = Deferred.makeUnsafe<SuggestAnswer>()
-      const registry = yield* registryOnTestClock({
-        ...registryStart,
-        endpoints: { imports: { suggest: () => Deferred.await(answer) } }
-      })
-      const read = importViewOf(importId)
-      registry.mount(read)
-      registry.mount(suggestFixes)
-      const pressed = viewAt({ revision: 10 })
-      registry.set(read, pressed)
-      registry.set(suggestFixes, importId)
-      yield* settle
-      // Three decisions are saved while the model works: the view moves to revision 13.
-      const decisions = { "row-1": decisionFromFlags({ out: true }) }
-      registry.set(read, viewAt({ revision: 13, decisions }))
-      yield* Deferred.succeed(
-        answer,
-        SuggestOutcome.make({
-          suggestions: [suggestion],
-          made: [suggestion],
-          answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.AllowanceUsed.make({}) }),
-          lines: [SuggestionLine.cases.NamesFromDescription.make({ count: 1 })]
-        })
-      )
-      yield* settle
-      const expectedSome1 = registry.get(read).pipe(AsyncResult.value)
-      assertTrue(O.isSome(expectedSome1), "expected registry.get(read).pipe(AsyncResult.value)")
-      const held = expectedSome1.value
-      expect([held.revision, held.decisions, held.suggestions]).toEqual([13, decisions, [suggestion]])
-    })
-  )
 })
 
 it.effect(
@@ -111,6 +55,16 @@ it.effect(
     const answer = yield* Deferred.make<ImportView>()
     const writes: Array<{ readonly id: typeof importId; readonly seen: number; readonly keptAlive: boolean }> = []
     let reads = 0
+    // The catalog's model answers the Items page; the import's status, which the take-back follows until its items
+    // have left, says nothing in this test.
+    const model = yield* itemsModelWith({
+      ...itemsModelStart,
+      page: () =>
+        Effect.sync(() => {
+          reads += 1
+          return ItemPage.make({ data: [], pageCount: 0, total: 0 })
+        })
+    })
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: {
@@ -119,23 +73,21 @@ it.effect(
           // The request goes as the browser keeps it when the page is left (`keepalive`): a person who leaves right
           // after pressing still has the import taken back.
           takeBack: ({ params, payload }) =>
-            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-              writes.push({
-                id: params.id,
-                seen: payload.seen,
-                keptAlive: O.exists(init, (asked) => asked.keepalive === true)
+            FetchHttpClient.RequestInit.pipe(
+              Effect.serviceOption,
+              Effect.flatMap((init) => {
+                writes.push({
+                  id: params.id,
+                  seen: payload.seen,
+                  keptAlive: O.exists(init, (asked) => asked.keepalive === true)
+                })
+                return Deferred.await(answer)
               })
-              return Deferred.await(answer)
-            })
-        },
-        items: {
-          page: () =>
-            Effect.sync(() => {
-              reads += 1
-              return ItemPage.make({ data: [], pageCount: 0, total: 0 })
-            })
+            )
         }
-      }
+      },
+      model: O.some(model),
+      watchedOn: O.some(model)
     })
     const read = importViewOf(importId)
     registry.mount(read)
@@ -161,11 +113,24 @@ it.effect(
   "keeps the confirmed view until reopening answers and then refreshes both import lists",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const confirmed = viewAt({ revision: 10, status: "Imported" })
-    const reopened = viewAt({ revision: 11, status: "Open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
+    const reopened = viewAt({
+      revision: 11,
+      status: "Open",
+      decisions: { "row-1": RowDecision.fromFlags({ out: true }) }
+    })
     const answer = yield* Deferred.make<ImportView>()
     const asked: Array<{ readonly id: typeof importId; readonly keptAlive: boolean }> = []
     let openReads = 0
     let pastReads = 0
+    // The catalog's model answers the confirmed imports; the first screen's open imports are still the endpoint's.
+    const model = yield* itemsModelWith({
+      ...itemsModelStart,
+      past: () =>
+        Effect.sync(() => {
+          pastReads += 1
+          return PastImportList.make({ imports: [], older: 0 })
+        })
+    })
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: {
@@ -176,19 +141,18 @@ it.effect(
               openReads += 1
               return OpenImports.make({ views: [], older: 0 })
             }),
-          past: () =>
-            Effect.sync(() => {
-              pastReads += 1
-              return PastImports.make({ imports: [], older: 0 })
-            }),
           // Sent as the browser keeps it when the page is left (`keepalive`), like the take-back.
           reopen: ({ params }) =>
-            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-              asked.push({ id: params.id, keptAlive: O.exists(init, (given) => given.keepalive === true) })
-              return Deferred.await(answer)
-            })
+            FetchHttpClient.RequestInit.pipe(
+              Effect.serviceOption,
+              Effect.flatMap((init) => {
+                asked.push({ id: params.id, keptAlive: O.exists(init, (given) => given.keepalive === true) })
+                return Deferred.await(answer)
+              })
+            )
         }
-      }
+      },
+      model: O.some(model)
     })
     const read = importViewOf(importId)
     registry.mount(read)

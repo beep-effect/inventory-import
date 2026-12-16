@@ -24,7 +24,7 @@ aboutPath([{ ...node, fixed: [{ ...scope, concept: "inv:GrantScopeKindScheme-org
 // the same call spelt right compiles, so the directive above answers to the notation alone
 aboutPath([{ ...node, fixed: [{ ...scope, concept: "inv:GrantScopeKindScheme-organization" }] }, value])
 
-// Step 11's terms (report 18): a misspelling of each new class and scheme, a kind put in another's place, and a stage
+// The party vocabulary covers a misspelling of each new class and scheme, a kind put in another's place, and a stage
 // the closed scheme does not hold, each beside the same call spelt right.
 // @ts-expect-error a misspelt class
 aboutClass("inv:SignInAcount")

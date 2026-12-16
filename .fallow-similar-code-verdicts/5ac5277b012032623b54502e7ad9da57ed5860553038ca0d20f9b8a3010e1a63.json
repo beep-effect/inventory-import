@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ac5277b012032623b54502e7ad9da57ed5860553038ca0d20f9b8a3010e1a63",
+  "review_key": "similar-code:review:v1:33e7851cf07bde762813e7dc007056276ac3d5afa27e0d682a6b3241072fdccc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "marksOf lists the superseded_by entries of a decision; markedWhole answers whether any superseded_by reference names the whole decision (no part)."
+}

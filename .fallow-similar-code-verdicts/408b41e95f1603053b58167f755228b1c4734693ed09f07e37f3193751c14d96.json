@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:408b41e95f1603053b58167f755228b1c4734693ed09f07e37f3193751c14d96",
+  "review_key": "similar-code:review:v1:1d6e5c662cc081eb15459e88cbc9f50253d00dfca57d8a532100f426b958be2d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parse returns the plain value and promotes DuplicateKey warnings to failures when unique keys are required, while parseDocument returns the composed document and fails only on fatal-code errors."
+}

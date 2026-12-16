@@ -6,17 +6,18 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
+import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type * as SqlError from "effect/sql/SqlError"
 
 import type { SQL } from "drizzle-orm"
-import { and, eq, exists, inArray, lt, sql } from "drizzle-orm"
+import { and, eq, exists, sql } from "drizzle-orm"
 
 import { NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
@@ -25,6 +26,8 @@ import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -36,9 +39,9 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
-import { abandonedAfter, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { Invariant } from "@inventory/kernel/Invariant"
+import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -47,12 +50,12 @@ import { importDraft } from "../ImportDraft.table.ts"
 import { importUpload } from "../ImportUpload.table.ts"
 import { importUploadChunk } from "../ImportUploadChunk.table.ts"
 import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
+import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
-import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
-import { ownValue } from "./ownValue.ts"
-import { utf8Bytes, valueBytes } from "./pieces.ts"
+import { Acting, UploadInsert } from "./importRows.ts"
+import { valueBytes } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
@@ -64,10 +67,15 @@ import { storageRefused } from "./storage.ts"
  */
 const OneValue = S.String.check(
   S.isMaxLength(maxChunkChars),
-  S.makeFilter((json: string) => utf8Bytes(json) <= valueBytes, {
+  S.makeFilter((json: string) => ByteSize.isLessThanOrEqualTo(Utf8.size(json), valueBytes), {
     description: "No more bytes than D1 holds in one value"
   })
-).pipe($I.annotate("OneValue", { description: "A JSON text that fits one D1 value" }))
+).pipe(
+  $I.annotate("OneValue", { description: "A JSON text that fits one D1 value" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 // The upload is still there and still its member's: the guard each write of a finish shares, so a finish or a discard
 // that landed first leaves nothing for the next to write.
@@ -90,43 +98,25 @@ const stillUploading = (input: {
       )
   )
 
-/** The upload's members, its statements resolved once. */
+/**
+ * The upload's members, its statements resolved once.
+ *
+ * @category constructors
+ */
 export const uploadsOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">
 ): Effect.fn.Return<
-  Pick<ImportStoreShape, "beginUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload">,
+  Pick<
+    ImportStoreShape,
+    "startedUpload" | "beginUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
+  >,
   never,
   Drizzle
 > {
   const { batch, run, random, now, RowsJson, Ids, Scope, UploadScope, findUploadChunks } = deps
 
-  const fitsOneValue = S.is(OneValue)
-
   // -- Uploads ---------------------------------------------------------------------------------------------
 
-  const dropAbandonedChunks = yield* Drizzle.statement({
-    Request: AbandonedBefore,
-    Result: NoRows,
-    build: ({ request: r, db }) =>
-      db.delete(importUploadChunk).where(
-        and(
-          eq(importUploadChunk.organizationId, r.org),
-          inArray(
-            importUploadChunk.uploadId,
-            db
-              .select({ id: importUpload.id })
-              .from(importUpload)
-              .where(and(eq(importUpload.organizationId, r.org), lt(importUpload.createdAt, r.before)))
-          )
-        )
-      )
-  })
-  const dropAbandonedUploads = yield* Drizzle.statement({
-    Request: AbandonedBefore,
-    Result: NoRows,
-    build: ({ request: r, db }) =>
-      db.delete(importUpload).where(and(eq(importUpload.organizationId, r.org), lt(importUpload.createdAt, r.before)))
-  })
   const insertUpload = yield* Drizzle.statement({
     Request: S.Struct({ ...UploadInsert.fields, headJson: OneValue }),
     Result: NoRows,
@@ -149,7 +139,8 @@ export const uploadsOf = Effect.fnUntraced(function* (
   })
   // In the begin's own batch: the upload its key names once the insert has run, the one just written or the one an
   // earlier begin with the same key wrote. Read anywhere later, a finish or a discard could have taken it first.
-  const startedUpload = yield* Drizzle.statement({
+  // Read alone before a begin, it says which upload a repeated begin names, so its fact goes to the same record.
+  const uploadOfKey = yield* Drizzle.statement({
     Request: S.Struct({ org: S.String, actor: S.String, key: S.String }),
     Result: Ids,
     build: ({ request: r, db }) =>
@@ -260,33 +251,35 @@ export const uploadsOf = Effect.fnUntraced(function* (
       head: StagedHead,
       actor: Member,
       key: UploadKey,
-      counts: { readonly rowCount: number; readonly chunkCount: number }
+      counts: { readonly rowCount: number; readonly chunkCount: number; readonly id?: ImportId }
     ): Effect.fn.Return<Result.Result<ImportId, FileProblem>, StorageUnavailable> {
-      const made = yield* random.uuidV4()
-      const id = ImportId.make(made)
+      // The id the caller recorded the upload's beginning under, or a fresh one where no record is kept.
+      const id = yield* O.match(O.fromUndefinedOr(counts.id), {
+        onNone: () => Effect.map(random.uuidV4(), (made) => ImportId.make(made)),
+        onSome: (given) => Effect.succeed(given)
+      })
       const at = yield* now
-      const before = DateTime.subtractDuration(at, abandonedAfter)
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(head).pipe(
+      const headJson = yield* StagedHeadJson.encodeEffect(head).pipe(
         ownValue("Imports.beginUpload: the file's headings did not encode for storage")
       )
       // D1 refuses a value over 2 MB. Say so in words before it does.
-      if (!fitsOneValue(headJson)) {
+      if (!OneValue.is(headJson)) {
         return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
       }
       const org = actor.organizationId
-      const [, , , started] = yield* batch([
-        dropAbandonedChunks(AbandonedBefore.make({ org, before })),
-        dropAbandonedUploads(AbandonedBefore.make({ org, before })),
-        insertUpload({
-          ...Acting.ofMember(actor),
-          id,
-          key,
-          fileName: head.fileName,
-          headJson,
-          ...counts,
-          at
-        }),
-        startedUpload({ org, actor: actor.id, key })
+      const [, started] = yield* batch([
+        insertUpload(
+          Struct.assign(Acting.ofMember(actor), {
+            id,
+            key,
+            fileName: head.fileName,
+            headJson,
+            rowCount: counts.rowCount,
+            chunkCount: counts.chunkCount,
+            at
+          })
+        ),
+        uploadOfKey({ org, actor: actor.id, key })
       ]).pipe(storageRefused({ step: "Imports.beginUpload", during: "Write" }))
       // The batch is one transaction, and its insert leaves a row for the key whichever begin wrote it.
       return yield* O.match(A.head(started), {
@@ -295,6 +288,19 @@ export const uploadsOf = Effect.fnUntraced(function* (
         onSome: (row) => Effect.succeed(Result.succeed(ImportId.make(row.id)))
       })
     }, beginSpan)
+  )
+
+  const startedUpload: ImportStoreShape["startedUpload"] = Effect.fn("Imports.startedUpload")(
+    function* (asked: {
+      readonly key: UploadKey
+      readonly actor: Member
+    }): Effect.fn.Return<O.Option<ImportId>, StorageFailure> {
+      const [started] = yield* batch([
+        uploadOfKey({ org: asked.actor.organizationId, actor: asked.actor.id, key: asked.key })
+      ])
+      return O.map(A.head(started), (row) => ImportId.make(row.id))
+    },
+    storageRefused({ step: "Imports.startedUpload", during: "Read" })
   )
 
   const insertChunk = yield* Drizzle.statement({
@@ -335,10 +341,10 @@ export const uploadsOf = Effect.fnUntraced(function* (
       seq: number,
       rows: ReadonlyArray<StagedRow>
     ): Effect.fn.Return<Result.Result<void, FileProblem>, S.SchemaError | D1Error> {
-      const json = yield* S.encodeEffect(RowsJson)(rows)
+      const json = yield* RowsJson.encodeEffect(rows)
       yield* Span.note({ "upload.chars": json.length })
       yield* Meter.put(uploadPieceChars, {}, json.length)
-      if (!fitsOneValue(json)) {
+      if (!OneValue.is(json)) {
         return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "Cells" }))
       }
       const [elapsed] = yield* run(
@@ -424,22 +430,20 @@ export const uploadsOf = Effect.fnUntraced(function* (
       upload: S.String,
       activity: S.String,
       fact: S.fromJsonString(ActivityFact),
-      at: D1Instant
+      at: D1Instant,
+      operator: S.OptionFromNullOr(S.String)
     }),
     Result: NoRows,
     build: ({ request: r, db }) =>
       db.insert(activity).select(
         db
-          .select({
-            id: sql`${r.activity}`.as("id"),
-            organizationId: sql`${r.org}`.as("organizationId"),
-            actorId: sql`${r.actor}`.as("actorId"),
-            actorName: sql`${r.name}`.as("actorName"),
-            action: sql`'Uploaded'`.as("action"),
-            detail: sql`''`.as("detail"),
-            createdAt: sql`${r.at}`.as("createdAt"),
-            fact: sql`${r.fact}`.as("fact")
-          })
+          .select(
+            activityColumns(r, {
+              action: sql`'Uploaded'`.as("action"),
+              detail: sql`''`.as("detail"),
+              fact: sql`${r.fact}`.as("fact")
+            })
+          )
           .from(sql`(SELECT 1)`)
           .where(stillUploading({ db, org: r.org, actor: r.actor, id: r.upload }))
       )
@@ -479,17 +483,20 @@ export const uploadsOf = Effect.fnUntraced(function* (
     ): Effect.fn.Return<boolean, StorageUnavailable> {
       const activity = yield* random.uuidV4()
       const at = yield* now
+      const operator = yield* actingOperatorName
       const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id: upload.id })
       const [, , , , dropped] = yield* batch([
-        draftFromUpload({ ...scope, at, needsAtStart }),
+        draftFromUpload(Struct.assign(scope, { at, needsAtStart })),
         chunksFromUpload(scope),
-        uploadedLine({
-          ...Acting.ofMember(actor),
-          upload: upload.id,
-          activity,
-          fact: ActivityFact.cases.Uploaded.make({ fileName: upload.fileName, rows: upload.rowCount }),
-          at
-        }),
+        uploadedLine(
+          Struct.assign(Acting.ofMember(actor), {
+            upload: upload.id,
+            activity,
+            fact: ActivityFact.cases.Uploaded.make({ fileName: upload.fileName, rows: upload.rowCount }),
+            at,
+            operator
+          })
+        ),
         dropUploadChunks(scope),
         dropUpload(scope)
       ]).pipe(storageRefused({ step: "Imports.finishUpload", during: "Write" }))
@@ -512,5 +519,5 @@ export const uploadsOf = Effect.fnUntraced(function* (
     })
   )
 
-  return { beginUpload, putChunk, uploadChunks, finishUpload, discardUpload }
+  return { startedUpload, beginUpload, putChunk, uploadChunks, finishUpload, discardUpload }
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6bf40b6a7587040f26165592646ef2e93d210757de2c19fede9a18ff351837a",
+  "review_key": "similar-code:review:v1:2f26efa4b80c03f51a8d5ff2af80f8b1a766e1077cfa2875aa0f672090c44e9d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FacetedContent wraps a Popover+Command searchable list; SelectContent wraps ui-sdk's SelectContentPart popup."
+}

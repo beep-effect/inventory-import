@@ -5,7 +5,7 @@
  * and when and no count while the items' counts are not written; asked with the receipt of `ItemsWritten`, it waits
  * for them, then answers counts that add up to the file's 200 rows. And a confirm whose counts' write fails stays
  * confirmed: the write is tried again and lands (decision 19). The one thing not to break: nothing is counted before
- * it is stored (Benjamin, 2026-11-29, "No counts until written").
+ * the projection has stored it.
  *
  * Said plainly: tests on D1, not a proof. The same 155 and 200 read by polling, and compared row by row with today's
  * tables, are `ImportBatchesHosted.slow.test.ts`'s; a write handed twice, `ImportBatchStore.slow.test.ts`'s.
@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
@@ -40,6 +41,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -51,6 +53,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
@@ -66,6 +69,7 @@ import { as, heldStores, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 const host = heldStores()
@@ -80,7 +84,7 @@ class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
     description: "A confirm's created and not-imported counts as ImportBatches stored them"
   })
 ) {}
-const headers = { [actingAsHeader]: "mem_marcus" }
+const headers = R.singleton(actingAsHeader, "mem_marcus")
 
 /** A read of the database, which lets the server's polls and the host's deliveries run between a test's steps. */
 const tick = Effect.gen(function* () {
@@ -90,16 +94,13 @@ const tick = Effect.gen(function* () {
 
 /** Runs `effect` while the clock moves on by 25 ms at a time, with a read of the database between. */
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
+  Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
-/**
- * Whether an event a read answers is the import's event of each kind: a read answers each event's fields, not its
- * class, so it is told apart by decoding it as that event.
- */
+/** Whether an event a read answers is the import's event of each kind. */
 const isA = {
-  ImportConfirmed: (event: unknown) => O.isSome(S.decodeUnknownOption(ImportConfirmed.Event)(event)),
-  ItemsWritten: (event: unknown) => O.isSome(S.decodeUnknownOption(ItemsWritten.Event)(event)),
-  ItemsTakenBack: (event: unknown) => O.isSome(S.decodeUnknownOption(ItemsTakenBack.Event)(event))
+  ImportConfirmed: ImportConfirmed.Event.is,
+  ItemsWritten: ItemsWritten.Event.is,
+  ItemsTakenBack: ItemsTakenBack.Event.is
 }
 
 /**
@@ -146,6 +147,7 @@ type ConfirmErrors =
   | AlreadyImported
   | DraftBusy
   | RevisionAhead
+  | DecisionsInConfirm
   | DraftMoved
   | AcceptsTakenBack
   | BadRequestProblem
@@ -159,54 +161,56 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
     "the messy sample confirmed stores 155 items; no count until they are written, then counts adding up to 200",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      ConfirmErrors,
+      ConfirmErrors | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient | Scope.Scope
+      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient | Scope.Scope | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
       yield* host.batchesWritten.close
-      yield* delivering(
-        client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: {},
-              set: {},
-              clear: []
+      yield* Effect.gen(function* () {
+        yield* delivering(
+          client.imports
+            .commit({
+              params: { id: staged.id },
+              payload: ConfirmRequest.make({
+                ...pressed(staged),
+                revision: staged.revision,
+                madeOn: {},
+                set: {},
+                clear: []
+              })
             })
-          })
-          .pipe(marcus)
-      )
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const stored = yield* client.items.list().pipe(as("mem_priya"))
-      expect(stored.length).toBe(155)
+            .pipe(marcus)
+        )
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        const stored = yield* storedItems("org_prairie")
+        expect(stored.length).toBe(155)
 
-      // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
-      const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
-      const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
-      expect(atConfirm.kind).toBe("Writing")
+        // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
+        const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
+        const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
+        expect(atConfirm.kind).toBe("Writing")
 
-      // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
-      const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
-      const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
-      const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
-      expect(meanwhile).toBeUndefined()
-      yield* host.batchesWritten.open
-      const counts = yield* asked.pipe(Fiber.join, delivering)
-      assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
-      expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
-        155, 0, 0, 45, 0
-      ])
-      expect([
-        counts.created + counts.updated + counts.already + counts.notImported + counts.takenBack,
-        counts.rows
-      ]).toEqual([200, 200])
+        // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
+        const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
+        const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
+        yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
+        const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
+        expect(meanwhile).toBeUndefined()
+        yield* host.batchesWritten.open
+        const counts = yield* asked.pipe(Fiber.join, delivering)
+        assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
+        expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
+          155, 0, 0, 45, 0
+        ])
+        expect([
+          counts.created + counts.updated + counts.already + counts.notImported + counts.takenBack,
+          counts.rows
+        ]).toEqual([200, 200])
+      }).pipe(Effect.ensuring(host.batchesWritten.open))
     })
   )
 

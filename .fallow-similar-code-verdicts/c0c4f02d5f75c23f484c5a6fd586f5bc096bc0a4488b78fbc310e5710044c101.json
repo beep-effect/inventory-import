@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c0c4f02d5f75c23f484c5a6fd586f5bc096bc0a4488b78fbc310e5710044c101",
+  "review_key": "similar-code:review:v1:e717236859161f47bcb098601b43dd6c0ac42dcc73ce7b4f212f7a40b2d0e4e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "locateIris parses and validates distinct publication/graph IRIs from arbitrary input quads returning Result<NanopubIris, NanopubRefusal>, whereas headQuads encodes a validated NanopubIris into head-graph quads."
+}

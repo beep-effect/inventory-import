@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90b76364515d415f688dcb8e0b3ccfb84f0c1d98cb546a058150f2fb9a7a4860",
+  "review_key": "similar-code:review:v1:0b8ec95097222d5205ffb4cece3db343ffb4c2782f4b90826bb777bcd9b5b0bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apiBody writes a whole API entry of the docs reference (import, signature, overloads, twins) and calls blockOf for its description, examples and see-also; blockOf writes only that description block. Caller and callee."
+}

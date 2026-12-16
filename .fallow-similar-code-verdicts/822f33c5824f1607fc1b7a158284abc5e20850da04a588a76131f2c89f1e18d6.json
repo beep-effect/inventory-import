@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:822f33c5824f1607fc1b7a158284abc5e20850da04a588a76131f2c89f1e18d6",
+  "review_key": "similar-code:review:v1:86e06a4fd27f89436ac324a3cbdc5bacbeca56ef3b754c38ca139241a34b525b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepsFor builds the executable setup sequence from sizes; sizesSaid describes the sizes in human-readable prose."
+}

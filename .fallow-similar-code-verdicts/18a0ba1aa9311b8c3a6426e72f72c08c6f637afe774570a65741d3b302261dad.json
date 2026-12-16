@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18a0ba1aa9311b8c3a6426e72f72c08c6f637afe774570a65741d3b302261dad",
+  "review_key": "similar-code:review:v1:66a82789f0cf4460d22cd18b07cec58eb3ec7781a0f36d31dc8da1defe6f30bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode namesInNow returns each bound name with the object property it came from (and reads TSParameterProperty), while atomNamesCode boundBy returns only the bound identifier nodes."
+}

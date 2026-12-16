@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:daa53f93be5b7aeef02e4ad508e67e0aa11b3ce8346d59ed811ac3f1080e58b4",
+  "review_key": "similar-code:review:v1:9efb156abe82959dc6972b76f05e49eb4db9b4eaccec16492a5613643a582d06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectArrow and SelectItemIcon are two parts of select.tsx: SelectArrow renders <SelectArrowPart>; SelectItemIcon renders <SelectItemIconPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:556a1de0a57d69f43165224a1d31e87dbafbcc67e66e60ff29174a8aba2af4a5",
+  "review_key": "similar-code:review:v1:79506c7d33b6a7a913995014762884af5ae2ae6a1f03de94e830ebece48e0e80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "chainLink steps one link; the shapes chainRoot returns a module and member. Different results."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c714c214f5b2100697b41e7ccce2d89e108ac329da6e7530c95c846a20cca42",
+  "review_key": "similar-code:review:v1:345978dcd58f8f6b9cf96e5d7eefa204c21803bab0f81f9f2277443d82717cc1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.story.test groupDecided makes a GroupDecided event on the group; groupCounted makes the GroupCounted event on the import, with top defaulting to the change."
+}

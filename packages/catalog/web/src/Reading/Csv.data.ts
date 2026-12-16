@@ -5,5 +5,9 @@
  * @packageDocumentation
  */
 
-/** Characters of text read at a time: about 3,000 rows of a usual item list, a few milliseconds each. */
+/**
+ * Characters of text read at a time: about 3,000 rows of a usual item list, a few milliseconds each.
+ *
+ * @category constants
+ */
 export const pieceChars = 256 * 1024

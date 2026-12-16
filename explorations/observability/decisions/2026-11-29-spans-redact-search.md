@@ -4,6 +4,8 @@ title: "A span never carries what the person typed in search or filters; the add
 date: 2026-11-29
 state: answered
 reversal: "Remove the redacted names."
+governs:
+  - packages/catalog/contract/src/Catalog.contract.ts#typedItemQueryParams
 ---
 
 Question: what a span may carry about a person's request. Research 05 read in the source that the HTTP server span

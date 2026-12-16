@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b176c664a81ca52e4959344bf7da66966a3c0233dde46850fab917f5fa6399be",
+  "review_key": "similar-code:review:v1:2e704f120ec808a03a644c5000796608cbcd0224f2501fde944bcfad51c7d8c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectionsCode isGlobalRead matches reads of listed values on global objects, while wordsCode holdsConstants says whether a value is a literal tree holding no functions."
+}

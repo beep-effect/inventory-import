@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:115cdc3dbfd92aaac8984d389ff886bd08531796d1aba2c6a5c9c02b2b6740c6",
+  "review_key": "similar-code:review:v1:8b010349c2e997e4a96cc4a513005a8d6381aedea2aee98521292dc0e98db325",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local codecEffectStatics attaches minimal decodeEffect/encodeEffect/equivalence statics for @beep/sbom versus @beep/schema codecStatics's full surface."
+}

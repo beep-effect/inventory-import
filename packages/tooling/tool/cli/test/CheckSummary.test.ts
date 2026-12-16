@@ -7,7 +7,6 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -42,14 +41,13 @@ const task: {
     })
 )
 const companion = (lines: ReadonlyArray<TurboLogLine>) =>
-  S.encodeResult(TurboLogLine.pipe(S.Array, S.fromJsonString))(lines).pipe(Result.getOrThrow)
+  TurboLogLine.Collection.FromJson.encodeResult(lines).pipe(Result.getOrThrow)
 
-const runJson = S.fromJsonString(TurboRun)
 const record: {
   (failed: number, attempted: number): (tasks: ReadonlyArray<TurboTask>) => string
   (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number): string
 } = dual(3, (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number): string =>
-  S.encodeResult(runJson)(
+  TurboRun.FromJson.encodeResult(
     TurboRun.make({
       execution: TurboRunExecution.make({ exitCode: failed > 0 ? 1 : 0, attempted, failed, command: O.none() }),
       tasks
@@ -122,8 +120,14 @@ describe("check summary", () => {
             "root:defaults:check: packages/catalog/domain/src/Words.rules.ts  holds 1 fallback, and may hold 0: Put the starting value on the schema",
           ".turbo///#assertions:check.log":
             "\u001b[31mpackages/catalog/domain/src/Words.rules.ts:20:67: error: Forbidden non-null assertion. Use Option instead\u001b[0m",
-          "packages/model/.turbo/turbo-check.log":
-            "src/Words.rules.ts(17,14): error TS2322: Type string is not assignable to number"
+          "packages/model/.turbo/turbo-check.log": A.join(
+            [
+              "src/Words.rules.ts(17,14): error TS2322: Type string is not assignable to number",
+              "src/Reads.test.ts(5,9): error TS2304: Cannot find name 'O'.",
+              "src/Other.ts(2,1): error TS2304: Cannot find name 'total'."
+            ],
+            "\n"
+          )
         },
         Effect.gen(function* () {
           const findings = yield* checkSummary()
@@ -140,6 +144,13 @@ describe("check summary", () => {
           assertDefined(line)
           assertSome(line.file, "packages/model/src/Words.rules.ts")
           assertSome(line.line, 17)
+          const summary = Str.split("\n")(checkSentence(typed).text)
+          expect(summary).toContain(
+            `  packages/model/src/Reads.test.ts:5  src/Reads.test.ts(5,9): error TS2304: Cannot find name 'O'. If O is Effect Option, add import * as O from "effect/Option".`
+          )
+          expect(summary).toContain(
+            "  packages/model/src/Other.ts:2  src/Other.ts(2,1): error TS2304: Cannot find name 'total'."
+          )
           expect(
             A.join(
               A.map(findings, (finding) => checkSentence(finding).text),
@@ -155,6 +166,30 @@ describe("check summary", () => {
         })
       )
   )
+
+  it.effect("names the missing catalog fixture property and keeps unrelated compiler errors intact", () => {
+    const missing =
+      "error TS2741: Property 'oneField' is missing in type '{}' but required in type '{ oneField: string | null; }'."
+    return inTree(
+      {
+        ".turbo/runs/001.json": record([task("catalog#check", 1, { directory: "packages/catalog/host" })], 1, 1),
+        ".turbo/catalog#check.log": A.join(
+          [`test/support/catalogTables.ts(158,3): ${missing}`, `src/Other.ts(7,1): ${missing}`],
+          "\n"
+        )
+      },
+      Effect.gen(function* () {
+        const findings = yield* checkSummary()
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        const lines = Str.split("\n")(checkSentence(failure).text)
+        expect(lines).toContain(
+          `  packages/catalog/host/test/support/catalogTables.ts:158  test/support/catalogTables.ts(158,3): ${missing} Add oneField to this table's entry in catalogFixtures. Write oneField: null for an absent nullable field, or use its expected stored value.`
+        )
+        expect(lines).toContain(`  packages/catalog/host/src/Other.ts:7  src/Other.ts(7,1): ${missing}`)
+      })
+    )
+  })
 
   it.effect("caps matched lines at ten and links the overflow, while unfamiliar logs use their last eight lines", () =>
     inTree(
@@ -496,7 +531,7 @@ describe("check summary", () => {
     )
   )
   it.prop("structured task output generates only valid values", [Arbitrary.schema(TurboLogLine)], ([line]) => {
-    expect(S.is(TurboLogLine)(line)).toBe(true)
+    expect(TurboLogLine.is(line)).toBe(true)
   })
   it.effect("retains a formatter's bare file path and its repair instruction", () =>
     inTree(

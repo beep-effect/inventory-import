@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ba2af5afa02794633ed95515342cc22db800d4c01e048df2422f6b2b7d732dfd",
+  "review_key": "similar-code:review:v1:7e1611da92b2b0d4196d1bbce609e256907b7f2cd633332b4ad671d8467d6bd5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode namesInNow gives each name a pattern binds with the property key it came from. processExitsCode patternNames gives the names only, unwrapping type wrappers. Different outputs for different laws."
+}

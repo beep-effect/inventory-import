@@ -25,7 +25,11 @@ const refused = (command: string) => O.isSome(refusalFor(command))
 
 /** The suggested line of a refusal: the one after "Write instead:". */
 const suggestion = (command: string): string =>
-  O.getOrThrow(O.flatMap(refusalFor(command), (refusal) => A.get(Str.split("\n")(refusal), 2)).pipe(O.map(Str.trim)))
+  refusalFor(command).pipe(
+    O.flatMap((refusal) => A.get(Str.split("\n")(refusal), 2)),
+    O.map(Str.trim),
+    O.getOrThrow
+  )
 
 describe("what the hook refuses", () => {
   it.each([
@@ -145,9 +149,8 @@ describe("the hook program", () => {
             Effect.provideService(
               CheckedOut,
               CheckedOut.of({
-                branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
-                  return O.none()
-                })
+                branchIn: Effect.fn("test.noBranch")(() => Effect.succeedNone),
+                tagsIn: Effect.fn("test.noTags")(() => Effect.succeed(A.empty<string>()))
               })
             )
           )

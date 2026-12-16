@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed223fcfb2f79303581a56019140a311240957a88546dac8e1b7c4591958c7c8",
+  "review_key": "similar-code:review:v1:eb908447456af0c2703c5a2a1a057ca97f056d999ab72ff94226d68f1706d4a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both handlers use evolveOpen to respect withdrawal and read the event time. A submission can open a new stream and adds a pending proposal. Withdrawal closes only a published stream and discards pending proposals."
+}

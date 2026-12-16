@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f9bef53842e6d569f5b2a12917c5f106103a3bcf40d14f9a1fdc5a556923ffa",
+  "review_key": "similar-code:review:v1:8e2a59af7689263799fe10db96d02a202f7427e680a465c1595c17302f25a448",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "valueOf turns a drawn document into a plain JS value (odd values become undefined, NaN, Infinity); listsAsObjects rewrites lists as index-keyed objects and stays a Drawn. Different results."
+}

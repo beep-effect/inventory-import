@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:739e75aba756741214e42de6cd2f59f94b8390ae94cac94c43607ba4bb802e90",
+  "review_key": "similar-code:review:v1:1d1be16bb11b3bf76a3bea5fa58f81851a54317ac316d9898ac9b0c578e32c4d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "processExitsCode patternNames gives the names a binding pattern declares, unwrapping type wrappers and reading parameter properties. wordsCode boundIn gives each bound name with its start offset for the words law. Names against named offsets, and different pattern coverage."
+}

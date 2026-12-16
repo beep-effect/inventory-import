@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae8c3134af7c81ae6f11ef3a1acb8be408f56f7a5fe0f1a6687b2ad40f0a236d",
+  "review_key": "similar-code:review:v1:935afb77e6d4133c6f8de78e3299e61210a5defcc0cbd31d4550d1f33ca3f16a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "forwarded follows exported names through aliases and wildcard barrels to their defining declaration spans for the inventory. dependencies records each immediate module reference, including imports with no exported name, so the changed check can walk back through unchanged readers. Resolving directly to the final declaration would skip intermediate modules such as Relay and miss changes to their exports."
+}

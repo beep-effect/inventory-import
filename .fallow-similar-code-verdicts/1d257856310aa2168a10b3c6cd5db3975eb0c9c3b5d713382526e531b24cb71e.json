@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d257856310aa2168a10b3c6cd5db3975eb0c9c3b5d713382526e531b24cb71e",
+  "review_key": "similar-code:review:v1:1d83d00723f396d5ae75c63f02dbb9c49b4b4184ff9f009b1389b9a2b3169a35",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tokens collects every token of a scanner until EOF; single creates a scanner with default trivia handling and returns only its first token."
+}

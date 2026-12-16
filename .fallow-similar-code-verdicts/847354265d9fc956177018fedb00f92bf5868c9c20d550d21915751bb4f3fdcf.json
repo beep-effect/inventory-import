@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:847354265d9fc956177018fedb00f92bf5868c9c20d550d21915751bb4f3fdcf",
+  "review_key": "similar-code:review:v1:11e188018cdc346b84f26844d3d6795fa39c4bfd1892514b9cba63328de8e068",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The workflow test collects object nodes including each parent and skips primitive leaves. The export walker collects string leaves across nested conditional objects and arrays, discarding the containers."
+}

@@ -7,7 +7,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -113,7 +115,7 @@ describe("exploration goal lists", () => {
   )
   it.effect("refuses a duplicate or unplaceable row before changing its valid sibling", () =>
     inTree(
-      { ...files, "goals/other/SPEC.md": goal },
+      R.set(files, "goals/other/SPEC.md", goal),
       Effect.gen(function* () {
         yield* onMain()
         const repo = yield* Repo
@@ -134,3 +136,119 @@ describe("exploration goal lists", () => {
     )
   )
 })
+
+const architecture = "explorations/ideal-architecture"
+const opening = { packet: architecture, slug: "focus-and-friction", fact: "his request of 2026-11-26", source: true }
+
+const openingFixture = (entry: typeof opening) => {
+  const specPath = `goals/${entry.slug}/SPEC.md`
+  const readmePath = `${entry.packet}/README.md`
+  const originalSpec = Str.replace("from: explorations/e", `from: ${entry.packet}`)(goal)
+  const readme = A.join(
+    [
+      "---",
+      "type: Exploration",
+      "---",
+      "",
+      "# Packet",
+      "",
+      "## Goals",
+      "",
+      header,
+      `| [${entry.slug}](../../${specPath}) | ${entry.fact} | active |`,
+      ""
+    ],
+    "\n"
+  )
+  const documents = {
+    [specPath]: originalSpec,
+    [readmePath]: readme,
+    ...(entry.source ? R.singleton(architecture + "/DECISIONS.md", "---\ntype: Decisions\n---\n\n# Decisions\n") : {})
+  }
+  return { specPath, readmePath, originalSpec, readme, documents }
+}
+
+describe("a goal whose table records its opening without a link", () => {
+  it.effect("moves the recorded fact and links the existing decision from the goal specification", () => {
+    const fixture = openingFixture(opening)
+    return inTree(
+      fixture.documents,
+      Effect.gen(function* () {
+        yield* onMain()
+        const repo = yield* Repo
+        const corpus = yield* Layer.build(CorpusLive)
+        yield* docsMigratePacketGoals(true).pipe(Effect.provideContext(corpus))
+        const written = yield* repo.text(repo.join(repo.root, fixture.specPath))
+        expect(written).toBe(
+          fixture.originalSpec +
+            "\nOpened from his request of 2026-11-26. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).\n"
+        )
+      })
+    )
+  })
+
+  it.effect.each([
+    { reason: "another packet", entry: { ...opening, packet: "explorations/other" } },
+    { reason: "an unknown goal", entry: { ...opening, slug: "other-goal" } },
+    { reason: "a changed fact", entry: { ...opening, fact: "a different request" } },
+    { reason: "a missing decision", entry: { ...opening, source: false } }
+  ])("refuses $reason and preserves the table and specification", ({ entry }) => {
+    const fixture = openingFixture(entry)
+    return inTree(
+      fixture.documents,
+      Effect.gen(function* () {
+        yield* onMain()
+        const repo = yield* Repo
+        const corpus = yield* Layer.build(CorpusLive)
+        const failure = yield* docsMigratePacketGoals(true).pipe(Effect.provideContext(corpus), Effect.flip)
+        expect(failure.message).toBe(fixture.readmePath + ": cannot place opening source for " + entry.slug)
+        const readmeText = yield* repo.text(repo.join(repo.root, fixture.readmePath))
+        const specText = yield* repo.text(repo.join(repo.root, fixture.specPath))
+        expect(readmeText).toBe(fixture.readme)
+        expect(specText).toBe(fixture.originalSpec)
+      })
+    )
+  })
+})
+
+it.effect.each([
+  { phase: "during migration", target: packet, initial: before },
+  { phase: "before write", target: spec, initial: goal }
+])("preserves a document that changes $phase and leaves the receipt unpublished", ({ phase, target, initial }) =>
+  inTree(
+    files,
+    Effect.gen(function* () {
+      yield* onMain()
+      const repo = yield* Repo
+      const fs = yield* FileSystem.FileSystem
+      const corpus = yield* Layer.build(CorpusLive)
+      const changed = initial + "\nAnother writer's change.\n"
+      const realRoot = yield* fs.realPath(repo.root)
+      const absolute = repo.join(realRoot, target)
+      const intervene = fs.writeFileString(absolute, changed)
+      const failure = yield* docsMigratePacketGoals(true).pipe(
+        Effect.provideContext(corpus),
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          readFile: (path) =>
+            phase === "during migration" && path === absolute
+              ? intervene.pipe(Effect.andThen(fs.readFile(path)))
+              : fs.readFile(path),
+          writeFileString: (path, data, options) => {
+            const write = fs.writeFileString(path, data, options)
+            return phase === "before write" ? write.pipe(Effect.andThen(intervene)) : write
+          }
+        }),
+        Effect.flip
+      )
+      expect(failure.message).toBe(target + ": document changed " + phase + "; rerun")
+      const kept = yield* repo.text(absolute)
+      expect(kept).toBe(changed)
+      const sibling = target === packet ? spec : packet
+      const siblingText = yield* repo.text(repo.join(repo.root, sibling))
+      expect(siblingText).toBe(target === packet ? goal : before)
+      const receipt = yield* repo.exists(repo.join(repo.root, packetSweepHistory))
+      expect(receipt).toBe(false)
+    })
+  )
+)

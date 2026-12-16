@@ -30,10 +30,9 @@ import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc, readEntries, readLine } from "../../Text.schema.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 import { ProjectFiles } from "../Laws/FallowProjects.check.ts"
-import { shapesLeftOut } from "../Laws/Shapes.check.ts"
-import { hashedKitFiles } from "../Laws/internal/kit.ts"
+import { askedSources } from "../Laws/internal/generatedTestSources.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
 import { parsedAs } from "../Laws/internal/tryCode.ts"
 import type { FenceAt } from "./Examples.rules.ts"
@@ -41,22 +40,32 @@ import { assertionModule, collectorOf, fenceModule, fencesAmong, testName } from
 import type { ExamplesRun } from "./Examples.schema.ts"
 import { ExamplesFinding, FenceMode } from "./Examples.schema.ts"
 
-/** The folder of a package the generated examples are written in, from the package's folder. */
+/**
+ * The folder of a package the generated examples are written in, from the package's folder.
+ *
+ * @category constants
+ */
 export const examplesFolder = "test/doc-examples"
 
-/** The generated output of a configured workspace with no doc examples. */
+/**
+ * The generated output of a configured workspace with no doc examples.
+ *
+ * @category constants
+ */
 export const emptyExamplesFile = `${examplesFolder}/empty.txt`
 
 /**
  * Each package's `examples:write` script: its turbo task, which its check, tests and build wait for. `config-sync`
  * writes it into a package that has none.
+ *
+ * @category constants
  */
 export const examplesWriteScript = "beep-cli docs examples --write --package ."
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFinding.match({
   Clean: ({ packages, run, checked, broken }) =>
@@ -74,11 +83,9 @@ export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFind
   NoPackage: ({ folder }) => err(`examples FAIL  ${folder} holds no package, so no example was written`)
 })
 
-const isSource = (file: string): boolean => O.isSome(Str.match(/\.tsx?$/)(file)) && !Str.endsWith(".d.ts")(file)
-
 /** What one package's sources make: the files wanted, by path from the root, and what was counted or refused. */
 interface Wanted {
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
   readonly run: number
   readonly checked: number
   readonly broken: number
@@ -87,14 +94,15 @@ interface Wanted {
 
 const noneWanted: Wanted = { files: {}, run: 0, checked: 0, broken: 0, refused: [] }
 
-const joined = (wanted: ReadonlyArray<Wanted>): Wanted =>
-  A.reduce(wanted, noneWanted, (all, one): Wanted => ({
-    files: R.union(all.files, one.files, (_self, that) => that),
+const joined = (wanted: ReadonlyArray<Wanted>): Wanted => ({
+  files: R.fromEntries(A.flatMap(wanted, (one) => R.toEntries(one.files))),
+  ...A.reduce(wanted, { run: 0, checked: 0, broken: 0 }, (all, one) => ({
     run: all.run + one.run,
     checked: all.checked + one.checked,
-    broken: all.broken + one.broken,
-    refused: A.appendAll(all.refused, one.refused)
-  }))
+    broken: all.broken + one.broken
+  })),
+  refused: A.flatMap(wanted, (one) => one.refused)
+})
 
 // A tsconfig include that reads the whole of a package's tests, where the examples are written.
 const readsTests = (glob: string): boolean => A.contains(["test", "test/", "test/**", "test/**/*"], glob)
@@ -130,49 +138,43 @@ const untestedWhy = Effect.fnUntraced(function* (input: {
   return O.none()
 })
 
+// One package's fences counted as a clean finding, or nothing when the package has none.
+const countedOf = (all: Wanted): ReadonlyArray<ExamplesFinding> =>
+  all.run + all.checked + all.broken === 0
+    ? []
+    : [
+        ExamplesFinding.cases.Clean.make({
+          packages: 1,
+          run: all.run,
+          checked: all.checked,
+          broken: all.broken
+        })
+      ]
+
 /**
  * Writes, or checks, the generated examples of every package git would commit, or of the one `run.only` names: each
  * file missing or stale is written, and one no longer needed removed.
  *
- * @category rules
+ * @category programs
  */
 export const docsExamples = Effect.fn("Docs.examples")(function* (
   run: ExamplesRun
 ): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
   const repo = yield* Repo
-  const only = O.map(run.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) {
-    const why = yield* readLine(git.stderr)
-    return [ExamplesFinding.cases.Unlisted.make({ why })]
-  }
-  const hashed = yield* hashedKitFiles()
-  const entries = yield* readEntries(git.stdout)
-  const tracked = A.filter(
-    entries,
-    (file) => !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-  )
-  const everyPackage = A.sort(
-    A.flatMap(tracked, (file) =>
-      file === "package.json" || !Str.endsWith("/package.json")(file)
-        ? []
-        : [Str.slice(0, file.length - "/package.json".length)(file)]
-    ),
-    Order.String
-  )
-  if (O.isSome(only) && !A.contains(everyPackage, only.value)) {
-    return [ExamplesFinding.cases.NoPackage.make({ folder: only.value })]
-  }
-  const packages = O.match(only, { onNone: () => everyPackage, onSome: A.of })
+  const asked = yield* askedSources<ExamplesFinding>({
+    only: run.only,
+    unlisted: (why) => ExamplesFinding.cases.Unlisted.make({ why }),
+    noPackage: (folder) => ExamplesFinding.cases.NoPackage.make({ folder })
+  })
+  if (Result.isFailure(asked)) return [asked.failure]
+  const { packages, sources } = asked.success
+  const { tracked, sourcesFor } = sources
   // Only workspaces that run the Turbo task need an output when they have no examples.
   const workspaces = yield* repo.workspaces
   const configured = A.map(
     A.filter(workspaces, ({ manifest }) => R.has(manifest.scripts, "examples:write")),
     ({ dir }) => repo.relative(dir, repo.root)
   )
-  // A file belongs to the deepest package whose folder holds it.
-  const ownerOf = (file: string): O.Option<string> =>
-    A.last(A.filter(everyPackage, (folder) => Str.startsWith(`${folder}/`)(file)))
   // A path from one folder, always written as relative, as an import names it.
   const importPath = (to: { readonly file: string; readonly from: string }): string => {
     const path = repo.relative(to.file, to.from)
@@ -181,10 +183,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
   const found = yield* Effect.forEach(
     packages,
     Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
-      const sources = A.filter(
-        tracked,
-        (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
-      )
+      const sources = sourcesFor(folder)
       const target = repo.join(repo.root, folder, examplesFolder)
       const helper = repo.join(target, "assert.ts")
       const perSource = yield* Effect.forEach(
@@ -231,11 +230,11 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
                   ] as const
                 ]
               : []
-            const moduleFiles = A.flatMap(modules, ({ module, text }) =>
-              Result.isSuccess(text) ? [[module, text.success.text] as const] : []
+            const moduleFiles = R.getSuccesses(
+              R.fromIterableWith(modules, ({ module, text }) => [module, Result.map(text, (source) => source.text)])
             )
             return {
-              files: R.fromEntries(A.appendAll(moduleFiles, tests)),
+              files: R.union(moduleFiles, R.fromEntries(tests), (_, test) => test),
               run: A.length(runs),
               checked: A.length(A.filter(written, (found) => FenceMode.is.Check(found.fence.mode))),
               broken: A.length(fences) - A.length(written),
@@ -250,9 +249,9 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
       const lacking = yield* untestedWhy({ folder, tracked, all })
       if (O.isSome(lacking))
         return [...all.refused, ExamplesFinding.cases.Untested.make({ folder, why: lacking.value })]
-      const files: Readonly<Record<string, string>> = R.isEmptyRecord(all.files)
+      const files: R.ReadonlyRecord<string, string> = R.isEmptyReadonlyRecord(all.files)
         ? A.contains(configured, folder)
-          ? { [repo.join(repo.root, folder, emptyExamplesFile)]: "No doc examples to generate.\n" }
+          ? R.singleton(repo.join(repo.root, folder, emptyExamplesFile), "No doc examples to generate.\n")
           : all.files
         : R.set(all.files, helper, assertionModule)
       const there = yield* repo.files(target)
@@ -280,19 +279,8 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
         { concurrency: 1 }
       )
       // Remove an obsolete output folder when the workspace no longer runs the task.
-      if (run.write && R.isEmptyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
-      const counted =
-        all.run + all.checked + all.broken === 0
-          ? []
-          : [
-              ExamplesFinding.cases.Clean.make({
-                packages: 1,
-                run: all.run,
-                checked: all.checked,
-                broken: all.broken
-              })
-            ]
-      return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...counted]
+      if (run.write && R.isEmptyReadonlyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
+      return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...countedOf(all)]
     }),
     { concurrency: 1 }
   )

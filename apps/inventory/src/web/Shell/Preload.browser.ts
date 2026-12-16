@@ -9,7 +9,6 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as UrlParams from "effect/http/UrlParams"
 
 import { importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
@@ -21,7 +20,11 @@ import { early } from "@inventory/client/Early.browser"
 import { apiPrefix } from "../../api/v1/Version.data.ts"
 import { AppPath } from "./values/AppPath.value.ts"
 
-/** The workspace's chunk: the shell's sidebar, the API client and every page's way in. */
+/**
+ * The workspace's chunk: the shell's sidebar, the API client and every page's way in.
+ *
+ * @category programs
+ */
 export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = () =>
   import("./Workspace.component.tsx")
 
@@ -49,16 +52,21 @@ const pageCode: {
   (step: O.Option<ImportStep>): (path: string) => ReadonlyArray<ChunkLoad<unknown>>
   (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>>
 } = dual(2, (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>
-  AppPath.match(S.is(AppPath)(path) ? path : "/", {
+  AppPath.match(AppPath.is(path) ? path : "/", {
     "/": () => importCode(step),
     "/items": () => [() => import("@inventory/catalog-web/Items/ItemsPage.screen")],
     "/activity": () => [() => import("@/Activity/ActivityPage.screen")],
-    "/people": () => [() => import("@inventory/access-web/People/PeoplePage.screen")]
+    "/people": () => [() => import("@inventory/access-web/People/PeoplePage.screen")],
+    "/model-calls": () => [() => import("@/Usage/ModelCallsPage.screen")]
   })
 )
 
 let preloaded = false
-/** Starts the first screen's code and, for an open import, its data, once per page. */
+/**
+ * Starts the first screen's code and, for an open import, its data, once per page.
+ *
+ * @category programs
+ */
 export const preload = () => {
   if (preloaded) return
   preloaded = true

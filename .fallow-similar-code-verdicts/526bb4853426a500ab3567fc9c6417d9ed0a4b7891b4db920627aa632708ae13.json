@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:526bb4853426a500ab3567fc9c6417d9ed0a4b7891b4db920627aa632708ae13",
+  "review_key": "similar-code:review:v1:dcfed5b6e99c219936655f6ba04d669007d27a6f519a9ed9f1c69d70ccb9ae76",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-host decodeStoredRows decodes stored rows and turns a SchemaError into a logged StorageUnavailable; D1 test-layer rowsOf decodes a statement's rows and maps failures to D1Error stages for the test driver."
+}

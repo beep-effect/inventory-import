@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f63e6432f16d8c61a17999e2305dd2ab98fbe0baeb519155acb826b721cab88e",
+  "review_key": "similar-code:review:v1:208ac6668220f26b963294c97de6cbdc0cf83a4ab0e045e77e7008cdc305a7b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Acting.theImportsEventSaysWhoActed builds an Effect rule that each ActCounted event's actor is the current member; Acting.aViewerChangesNothing builds an Effect rule refusing a viewer role, with no state read. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f63fab0d3d0142eae0f6774455f2b51f9ca6018c170724035c59d186071f6be",
+  "review_key": "similar-code:review:v1:f559dc1f23e3383f80007b59c3e3f40dfa78cdc2b2a26d50d1c42b3b241a1344",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "textField (TrialAccounts test twin) reads a key directly from a decoded JSON record; readBodyHintField (QuickBooksProtocol) flat-maps over an Option<QuickBooksJsonRecord> in an unrelated driver package."
+}

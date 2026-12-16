@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8d2ce512e553c22978618146c5275ddacb50f50235795a57a84fb826ee18d47",
+  "review_key": "similar-code:review:v1:863eabf10ca74629b687e10f0f8f679704da098445feadb655785b8b8b706039",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditIsOnlyOfAStoredItemOnTheVersionItNames and AnEditThatChangesNothingRecordsNothing are separate rules of the catalog's model: each says one thing of one command (or of one kind of act), the prover proves each on its own and the lock names each, so a failing one names what broke. They share the guard shape every rule of the model has (the command's guard, then the state's), not a behaviour."
+}

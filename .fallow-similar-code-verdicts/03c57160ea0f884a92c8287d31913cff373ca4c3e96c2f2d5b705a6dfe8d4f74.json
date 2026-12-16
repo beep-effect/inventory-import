@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03c57160ea0f884a92c8287d31913cff373ca4c3e96c2f2d5b705a6dfe8d4f74",
+  "review_key": "similar-code:review:v1:9af7a44335caa40da831000b0a20c507a2e70d00dbbb9eeee92d9269e3a74f61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "loopLawsCode calledAs and atomNamesCode calledAs both asked whether a callee is an identifier named one of a list; the loop laws copy took only nodes. Both copies went for one exported calledAs in tryCode, the shared syntax helpers, which both files now import."
+}

@@ -1,8 +1,6 @@
 /**
- * The test of `cloudflare/01-one-file-from-path-options.patch`. Without the patch the Cloudflare SDK's
- * `_shims/index.d.ts` declares the type `FileFromPathOptions` twice, and TypeScript's binder reports "Duplicate
- * identifier 'FileFromPathOptions'." (TS2300) at each of the two. Those are the diagnostics fallow's type-aware pass
- * stops on, in every project whose files reach wrangler's types.
+ * Type-checks the Cloudflare SDK shim used by Wrangler. A duplicate declaration of FileFromPathOptions produces
+ * TS2300 at both declarations and prevents Fallow from checking projects that use Wrangler’s types.
  *
  * @packageDocumentation
  */
@@ -22,13 +20,15 @@ import type * as Scope from "effect/Scope"
 
 import { API } from "typescript/unstable/sync"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 /** TypeScript's code for a name declared twice in one scope. */
 const duplicateIdentifier = 2300
 
 /** The project that holds the shims and nothing else, written as its tsconfig.json. */
 const ShimsProject = S.fromJsonString(
   S.Struct({ files: S.Array(S.String), compilerOptions: S.Struct({ noEmit: S.Boolean }) })
-)
+).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 layer(NodeServices.layer)("the Cloudflare SDK's file shims, read by TypeScript's binder", (it) => {
   it.effect(
@@ -44,7 +44,7 @@ layer(NodeServices.layer)("the Cloudflare SDK's file shims, read by TypeScript's
       const shims = path.join(path.dirname(createRequire(import.meta.url).resolve("cloudflare")), "_shims/index.d.ts")
       const dir = yield* fs.makeTempDirectoryScoped()
       const config = path.join(dir, "tsconfig.json")
-      const written = yield* S.encodeEffect(ShimsProject)({ files: [shims], compilerOptions: { noEmit: true } })
+      const written = yield* ShimsProject.encodeEffect({ files: [shims], compilerOptions: { noEmit: true } })
       yield* fs.writeFileString(config, written)
       const api = yield* Effect.acquireRelease(
         Effect.sync(() => new API({ cwd: dir })),

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67ed6e5abf914ec252e74c484113fcdf8af6af96421244e10d8a693f501b0baf",
+  "review_key": "similar-code:review:v1:20298fc91a56f4c9a075001e1e2e5aeea2073dea801f582cc878934332153b07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PageHeaderActions (PageHeader.component.tsx) is the wrapping row of the page's buttons; PageHeader is the outer header row with gutters and justify-between. Different slots and classes of one compound."
+}

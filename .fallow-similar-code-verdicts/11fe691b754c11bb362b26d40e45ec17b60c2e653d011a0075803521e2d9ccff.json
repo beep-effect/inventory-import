@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11fe691b754c11bb362b26d40e45ec17b60c2e653d011a0075803521e2d9ccff",
+  "review_key": "similar-code:review:v1:e2e94b8b8c346b72a363a6fbbd388fb6edecce80411f316291c75ae6af1e643e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "faultPrimitives lays faults over FileSystem primitives, faultedDerived over the methods FileSystem.make derives (with Sink and Stream suspends for sink and stream); the same interception shape over two disjoint method sets with different types."
+}

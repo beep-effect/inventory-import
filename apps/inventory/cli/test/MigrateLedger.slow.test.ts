@@ -1,14 +1,8 @@
 /**
- * `db migrate` with the real wrangler on a real local database (goals/drizzle, step 2). After it, the local ledger names
- * each of the fourteen re-housed migrations both by its folder's path and by its old flat file, with one applied time,
- * so the configuration from before the re-housing (flat files, all fourteen) and the one after (folders) both find
- * nothing to apply: on a fresh database; on one wrangler made from all fourteen flat files; on one made from the flat
- * files through 0012, where the last two are applied under their folders and then get their flat rows in the same run;
- * on a half-done ledger; on one the earlier build of this step renamed to folder rows only; and on a second run of each,
- * which adds and applies nothing. Each case runs on a copy of the app's wrangler configuration, migrations and seeds
- * in a folder of its own, with a database folder of its own (`INVENTORY_LOCAL_STATE`), so the app's own `.wrangler`
- * and `.dev.vars` are never touched. The flat database is made as the commit before the re-housing made it: the same
- * configuration without `migrations_pattern`, and each folder's `migration.sql` as the flat file it was.
+ * Exercises the migration ledger with Wrangler and isolated local databases. Each migrated row must be readable
+ * under both its flat filename and folder name with the same application time. Cases cover fresh state, complete
+ * and partial flat histories, partially paired rows, and folder-only histories. A second run must apply nothing.
+ * Each fixture has its own Wrangler configuration, migrations, seeds and state directory.
  *
  * @packageDocumentation
  */
@@ -29,6 +23,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestConsole from "effect/testing/TestConsole"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -54,9 +50,15 @@ class StatementRows extends S.Opaque<StatementRows, { readonly brand: unique sym
   S.Struct({
     results: S.Array(S.Record(S.String, S.Unknown)).pipe(S.annotateKey({ description: "The statement's rows" }))
   }).annotate({ description: "One statement's answer from wrangler d1 execute --json" })
-) {}
-
-const Rows = StatementRows.pipe(S.Array, S.fromJsonString)
+) {
+  static readonly Collection = S.Array(StatementRows).pipe(
+    withStatics((rows) => ({
+      FromJson: S.fromJsonString(rows).pipe(
+        withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+      )
+    }))
+  )
+}
 
 /** One row of wrangler's ledger, as a case reads it back. */
 class LedgerRow extends S.Opaque<LedgerRow, { readonly brand: unique symbol }>()(
@@ -65,7 +67,11 @@ class LedgerRow extends S.Opaque<LedgerRow, { readonly brand: unique symbol }>()
     name: S.String.pipe(S.annotateKey({ description: "The migration's name in the ledger" })),
     applied_at: S.String.pipe(S.annotateKey({ description: "When the migration was applied" }))
   }).annotate({ description: "One row of wrangler's d1_migrations" })
-) {}
+) {
+  static readonly Collection = S.Array(LedgerRow).pipe(
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
 
 /** The app's own folder, its wrangler configuration and its migrations, read once for each case. */
 const appFiles = Effect.gen(function* () {
@@ -153,7 +159,7 @@ const wranglerOn = (input: { readonly app: AppShape; readonly wrangler: string; 
 /** The rows of one query, read with wrangler. */
 const queried = (wrangler: (args: ReadonlyArray<string>) => Effect.Effect<string>) => (sql: string) =>
   wrangler(["execute", "--json", "--command", sql]).pipe(
-    Effect.flatMap(S.decodeUnknownEffect(Rows)),
+    Effect.flatMap(StatementRows.Collection.FromJson.decodeUnknownEffect),
     Effect.map((answers) => A.flatMap(answers, (answer) => answer.results)),
     Effect.orDie
   )
@@ -161,7 +167,7 @@ const queried = (wrangler: (args: ReadonlyArray<string>) => Effect.Effect<string
 /** The ledger's rows, oldest first. */
 const ledger = (wrangler: (args: ReadonlyArray<string>) => Effect.Effect<string>) =>
   queried(wrangler)("SELECT id, name, applied_at FROM d1_migrations ORDER BY id").pipe(
-    Effect.flatMap(S.decodeUnknownEffect(S.Array(LedgerRow))),
+    Effect.flatMap(LedgerRow.Collection.decodeUnknownEffect),
     Effect.orDie
   )
 
@@ -212,7 +218,7 @@ const started = Effect.fnUntraced(function* (): Effect.fn.Return<
 
 const folderPaths = A.map(rehousedFolders, folderName)
 
-/** The statement the earlier build of step 2 ran: each flat row renamed to its folder's path, none left. */
+/** Constructs a folder-only ledger by renaming every flat row to its corresponding folder path. */
 const earlierRename = A.join(
   [
     "UPDATE d1_migrations SET name = CASE name",

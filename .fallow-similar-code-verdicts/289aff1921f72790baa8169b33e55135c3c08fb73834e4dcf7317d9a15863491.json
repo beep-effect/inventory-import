@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:289aff1921f72790baa8169b33e55135c3c08fb73834e4dcf7317d9a15863491",
+  "review_key": "similar-code:review:v1:92bc6cd63aeb22f2f00654b00c087436a7b98ee3dcb7779f259559aec7bc7a64",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerPortal (drawer.tsx) renders `drawer-portal` as <DrawerPrimitive.Portal>; SheetPortal (sheet.tsx) renders `sheet-portal` as <SheetPrimitive.Portal>. The same Portal wrapper over two different primitives (DrawerPrimitive.Portal, SheetPrimitive.Portal), kept as shadcn ships them."
+}

@@ -1,26 +1,51 @@
 /**
- * Services shared by the model Worker's HTTP API and confirm-plan sweep.
+ * Services shared by the model Worker's HTTP API, its confirm-plan sweep and its item seed: the one session lookup,
+ * the catalog's stores and the access model's.
  *
  * @packageDocumentation
  */
 
+import * as Config from "effect/Config"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 
 import { WorkerEnvironment } from "@alchemy.run/cloudflare"
+import * as Domain from "@alchemy.run/domain"
 
+import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import type { MemberRowStoreShape } from "@inventory/access-domain/People/MemberRowStore.port"
+import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
+import type { PeopleListShape } from "@inventory/access-domain/People/PeopleList.port"
+import { PeopleList } from "@inventory/access-domain/People/PeopleList.port"
+import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { OrganizationMirrorBetterAuth } from "@inventory/access-host/OrganizationMirrorBetterAuth"
+import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
+import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
+import { Invariant } from "@inventory/kernel/Invariant"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import { boundDatabase } from "./Bindings.rules.ts"
+import { AccessStoresD1 } from "./Access.host.ts"
+import { boundDatabase, receiptKeyBinding } from "./Bindings.rules.ts"
 import { CatalogStoresD1 } from "./Catalog.host.ts"
 import { modelD1 } from "./Database.layer.ts"
 import { modelsOn } from "./Models.host.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
-import { ModelObservability } from "./Telemetry.layer.ts"
+import { ModelLogging, ModelObservability } from "./Telemetry.layer.ts"
 
 /**
  * The directory and the Catalog's stores, confirm plans among them, capture one deferred client; the sweep reads the
- * same stores the models write. Better Auth creates its Drizzle connection from the same binding for each execution.
+ * same stores the models write. The access model's stores are built beside each session lookup, on its Better Auth.
+ * Better Auth creates its Drizzle connection from the same binding for each execution.
+ *
+ * @category constructors
  */
 export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
   Layer.unwrap(
@@ -29,11 +54,85 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
       const secureCookies = yield* secureCookiesSetting
       const database = boundDatabase(env)
       const sql = modelD1(database)
+      // The session lookup and the access model's stores, over the site's database, or over the authentication
+      // trial's when the stage binds one; each call is judged by the binding read then, so both answer alike.
+      const signedIn = Layer.effectContext(
+        Effect.gen(function* () {
+          const primaryContext = yield* Layer.build(
+            sessionsOver({
+              auth: authDatabaseOver(database),
+              directory: MemberDirectoryD1,
+              secureCookies
+            })
+          )
+          const connection = trialConnection(
+            Effect.suspend(() => {
+              const binding = env["AUTH_DATABASE"]
+              return P.hasProperty(binding, "connectionString") && P.isString(binding.connectionString)
+                ? Effect.succeed(binding.connectionString)
+                : Effect.die(Invariant.make({ message: "The authentication trial has no PostgreSQL connection." }))
+            })
+          )
+          const integratedContext = yield* Layer.build(
+            sessionsOver({
+              auth: trialBrowserDatabaseLayer({ connection, database }),
+              directory: trialDirectory(connection),
+              secureCookies
+            })
+          )
+          // The access model's stores name people through the Better Auth each lookup was built on.
+          const primaryAccess = yield* Layer.build(
+            AccessStoresD1.pipe(
+              Layer.provide(OrganizationMirror.none),
+              Layer.provide(Layer.succeedContext(primaryContext))
+            )
+          )
+          const integratedAccess = yield* Layer.build(
+            AccessStoresD1.pipe(
+              Layer.provide(OrganizationMirrorBetterAuth),
+              Layer.provide(Layer.succeedContext(integratedContext))
+            )
+          )
+          const primary = Context.merge(primaryContext, primaryAccess)
+          const integrated = Context.merge(integratedContext, integratedAccess)
+          const current = () => (O.isSome(R.get(env, "AUTH_DATABASE")) ? integrated : primary)
+          const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")((headers) =>
+            Context.get(current(), SessionLookup).verdictOf(headers)
+          )
+          const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")((member) =>
+            Context.get(current(), SessionLookup).memberNow(member)
+          )
+          const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")((headers) =>
+            Context.get(current(), SessionLookup).operatorOf(headers)
+          )
+          const write: MemberRowStoreShape["write"] = Effect.fn("MemberRowStore.write")((change) =>
+            Context.get(current(), MemberRowStore).write(change)
+          )
+          const list: PeopleListShape["list"] = Effect.fn("PeopleList.list")((organization) =>
+            Context.get(current(), PeopleList).list(organization)
+          )
+          const recent: AuditTrailStoreShape["recent"] = Effect.fn("AuditTrailStore.recent")((query) =>
+            Context.get(current(), AuditTrailStore).recent(query)
+          )
+          const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrailStore.count")((organization) =>
+            Context.get(current(), AuditTrailStore).count(organization)
+          )
+          return Context.make(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf })).pipe(
+            Context.add(MemberRowStore, MemberRowStore.of({ write })),
+            Context.add(PeopleList, PeopleList.of({ list })),
+            Context.add(AuditTrailStore, AuditTrailStore.of({ recent, count }))
+          )
+        })
+      ).pipe(Layer.provide(ModelLogging))
       const models = modelsOn({
         platform,
-        sessions: sessionsOver({ auth: authDatabaseOver(database), directory: MemberDirectoryD1, secureCookies }),
-        catalogStores: CatalogStoresD1
+        sessions: signedIn,
+        catalogStores: CatalogStoresD1,
+        accessStores: signedIn,
+        // Every isolate of the Worker signs with the stack's one secret, so a receipt one signs, another checks.
+        receipts: Domain.SecretReceiptKey(Config.Redacted(receiptKeyBinding))
       })
-      return Layer.mergeAll(models, CatalogStoresD1, ModelObservability).pipe(Layer.provide(sql))
+      // The item seed's cron reads the items stored before the model from the same database the models write.
+      return Layer.mergeAll(models, CatalogStoresD1, ItemsBeforeTheModelD1, ModelObservability).pipe(Layer.provide(sql))
     })
   )

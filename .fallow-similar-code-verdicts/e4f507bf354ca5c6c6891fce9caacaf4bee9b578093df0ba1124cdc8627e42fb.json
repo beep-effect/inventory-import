@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e4f507bf354ca5c6c6891fce9caacaf4bee9b578093df0ba1124cdc8627e42fb",
+  "review_key": "similar-code:review:v1:f1296882c597c36ca8e52149e7b22d00f77d8cb1a47b3b69c95ae3b7aeba2c99",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheRow requires the decided row's change unchanged when the act changes nothing; Undoing.NothingIsBelowWhatWasTheLastKept requires an empty below after undoing a decision with nothing kept below. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

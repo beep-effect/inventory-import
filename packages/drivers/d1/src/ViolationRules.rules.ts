@@ -60,7 +60,7 @@ export const encodedRules = (source: {
 /**
  * Include every union case when deriving a column's allowed values.
  *
- * @category getters
+ * @category converting
  */
 export const rowRules = (source: {
   readonly table: SQLiteTable
@@ -68,17 +68,21 @@ export const rowRules = (source: {
 }): ReadonlyArray<Result.Result<ViolationRule, string>> => {
   const { name: table, columns, checks } = getTableConfig(source.table)
   const dialect = new SQLiteDialect()
+  const encoded = encodedRules({ table, columns, row: source.row })
+  // A table that declares its encoded checks holds each under the encoded rule's own name: counted once, as that rule.
+  const encodedNames = A.map(A.getSuccesses(encoded), ({ name }) => name)
   return [
     ...A.map(
-      encodedRules({ table, columns, row: source.row }),
+      encoded,
       Result.map(({ name, value }) => ({
         table,
         name,
         predicate: dialect.sqlToQuery(value).sql
       }))
     ),
-    ...A.map(checks, (check) =>
-      Result.succeed({ table, name: check.name, predicate: dialect.sqlToQuery(check.value).sql })
+    ...A.map(
+      A.filter(checks, (check) => !A.contains(encodedNames, check.name)),
+      (check) => Result.succeed({ table, name: check.name, predicate: dialect.sqlToQuery(check.value).sql })
     )
   ]
 }
@@ -90,7 +94,10 @@ export const rowRules = (source: {
  * @category getters
  */
 export const columnChecks = (predicates: ReadonlyArray<{ readonly name: string; readonly value: SQL }>) =>
-  A.map(R.values(A.groupBy(predicates, ({ name }) => Str.replace(name, /_[^_]+$/, ""))), (group) => {
-    const [first] = group
-    return check(first.name, group.length === 1 ? first.value : allOf(A.map(group, (rule) => rule.value)))
-  })
+  R.collect(
+    A.groupBy(predicates, ({ name }) => Str.replace(name, /_[^_]+$/, "")),
+    (_, group) => {
+      const [first] = group
+      return check(first.name, group.length === 1 ? first.value : allOf(A.map(group, (rule) => rule.value)))
+    }
+  )

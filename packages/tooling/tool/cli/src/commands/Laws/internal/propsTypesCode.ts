@@ -1,9 +1,11 @@
 /**
  * What the props-types law (`PropsTypes.check.ts`) reads in one `.tsx` file, from its syntax tree: each component the
  * file exports (`uiComponentsCode.ts`, the one finder) whose first parameter has a type, held to the rule that the type
- * is named `<Component>Props` and declared in the same file, as a type alias or an interface, exported or not
- * (explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md: "an exported
- * component's props are a named type `<Component>Props` in the same file").
+ * is named `<Component>Props` and declared in the same file, as a type alias or an interface, exported or not.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-four-smaller-conventions-join-the-ui-grammar
  *
  * - The component's name is the one it is declared under, whatever it is exported as (`export { Later as Shown }`
  *   takes `LaterProps`); a default export is read as a named one is.
@@ -13,7 +15,7 @@
  *   second type argument when the function's parameter has no type (the finder's reading).
  * - A component the file does not export is not read: the decision is about an exported component's props, and the
  *   names of the components a file declares are `component-names`' rule, not this one's.
- * - A re-export (`export { Panel } from "./Panel.component.tsx"`) is the other file's component, read there.
+ * - A re-export (`export { Panel }` from another file) is the other file's component, read there.
  *
  * Five faults: an inline type literal (`{ readonly at: number }`), another type written in place (an intersection or a
  * union, `XProps & { … }`), a type of another name (`GridProps`, `Omit<…>`, `React.ComponentProps<"div">`, an imported
@@ -36,41 +38,42 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
-import { linesOf } from "./lines.ts"
+import { LawRead } from "./budget.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
-import type { UiComponent } from "./uiComponentsCode.ts"
-import { PropsType, uiComponentsOf } from "./uiComponentsCode.ts"
+import { child, declarationOf, lawReadOf, nameOf, nodes } from "./tryCode.ts"
+import type { UiComponent, UiComponentWithProps } from "./uiComponentsCode.ts"
+import { PropsType, uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
+ * What is wrong with an exported component's props type
+ *
+ * **Details**
+ *
  * What is wrong with an exported component's props type: an inline type literal, another type written in place, a
  * type of another name, `<Component>Props` declared in another file, or a component with no name to give its type.
  *
- * @category schemas
+ * @category models
  */
 export const PropsFault = LiteralKit(["Inline", "Written", "Misnamed", "Elsewhere", "Anonymous"]).pipe(
   $I.annotate("PropsFault", { description: "What is wrong with an exported component's props type" })
 )
 
-/**
- * The decoded value of `PropsFault`.
- *
- * @category models
- */
 export type PropsFault = typeof PropsFault.Type
 
-/**
- * `PropsFault` as it is written.
- *
- * @category models
- */
 export declare namespace PropsFault {
+  /**
+   * `PropsFault` encodes as `"Inline"`, `"Written"`, `"Misnamed"`, `"Elsewhere"`, or `"Anonymous"`.
+   *
+   * @category models
+   */
   export type Encoded = "Inline" | "Written" | "Misnamed" | "Elsewhere" | "Anonymous"
 }
 
-/** One exported component whose props type breaks the rule: its line, from 1, its name, the fault, the type as written. */
+/**
+ * One exported component whose props type breaks the rule: its line, from 1, its name, the fault, the type as written.
+ *
+ * @category models
+ */
 export interface PropsTypesAt {
   readonly line: number
   readonly component: string
@@ -78,35 +81,53 @@ export interface PropsTypesAt {
   readonly written: string
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type PropsTypesRead = LawRead<PropsTypesAt>
 
 /**
  * The name a component's props type must have.
  *
- * @example propsNameOf("PageHeader") // "PageHeaderProps"
+ * **Example** (The name a component's props type must have)
+ *
+ * ```ts
+ * import { propsNameOf } from "./propsTypesCode.ts"
+ *
+ * propsNameOf("PageHeader") // => "PageHeaderProps"
+ * ```
+ *
+ * @category getters
  */
 export const propsNameOf = (component: string): string => `${component}Props`
 
 /** The type a top-level statement declares, bare or exported: a type alias's or an interface's name. */
-const typeDeclaredBy = (statement: Node): O.Option<string> => {
-  const declaration =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? child(statement, "declaration")
-      : O.some(statement)
-  return O.flatMap(
-    O.filter(
-      declaration,
-      (declared) => declared.type === "TSTypeAliasDeclaration" || declared.type === "TSInterfaceDeclaration"
-    ),
-    (declared) => O.map(child(declared, "id"), nameOf)
+const typeDeclaredBy = (statement: Node): O.Option<string> =>
+  declarationOf(statement).pipe(
+    O.filter((declared) => declared.type === "TSTypeAliasDeclaration" || declared.type === "TSInterfaceDeclaration"),
+    O.flatMap((declared) => O.map(child(declared, "id"), nameOf))
   )
-}
 
 /**
  * The names of the types a module declares at its top, exported or not: type aliases and interfaces.
  *
- * @example typesDeclaredIn(program) // ["PanelProps", "Row"]
+ * **Example** (Listing a local interface and a type alias)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { typesDeclaredIn } from "./propsTypesCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "interface PanelProps {}\ntype Row = string"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * typesDeclaredIn(program) // => ["PanelProps", "Row"]
+ * ```
+ *
+ * @category getters
  */
 export const typesDeclaredIn = (program: Node): ReadonlyArray<string> =>
   A.filterMap(nodes(program["body"]), Filter.fromPredicateOption(typeDeclaredBy))
@@ -115,7 +136,20 @@ export const typesDeclaredIn = (program: Node): ReadonlyArray<string> =>
  * What an exported component's props type breaks, given the types its file declares; none when it holds or the
  * component is not exported.
  *
- * @example faultOf({ component, declared: ["PanelProps"] }) // O.none() for Panel(props: PanelProps)
+ * **Example** (Accepting a component with its own named props type)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { uiComponentsIn } from "./uiComponentsCode.ts"
+ * import { faultOf } from "./propsTypesCode.ts"
+ *
+ * const items = Result.getOrThrow(uiComponentsIn({ file: "Panel.tsx", source: "export function Panel(props: PanelProps) { return <p /> }" }))
+ * A.map(items, (component) => faultOf({ component, declared: ["PanelProps"] })) // => [O.none()]
+ * ```
+ *
+ * @category getters
  */
 export const faultOf = ({
   component,
@@ -152,29 +186,78 @@ export const faultOf = ({
 }
 
 /**
+ * One exported component whose props type breaks the rule: the place, and what the finder read of the component in
+ * the tree (`UiComponentWithProps`), which a fix rewrites from.
+ *
+ * @category models
+ */
+export interface PropsTypesFound {
+  readonly at: PropsTypesAt
+  readonly read: UiComponentWithProps
+}
+
+/**
+ * Every exported component of a parsed module whose props type breaks the rule, in the order they are declared: the
+ * one reading the law's run and its fix share.
+ *
+ * **Example** (Reading the place and the type node of inline props)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { propsTypesIn } from "./propsTypesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "export const A = (p: { a: number }) => <b />"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.tsx", source }).program)
+ * A.map(propsTypesIn({ program, source }), (found) => [found.at.component, found.at.fault]) // => [["A", "Inline"]]
+ * ```
+ *
+ * @category getters
+ */
+export const propsTypesIn = ({
+  program,
+  source
+}: {
+  readonly program: Node
+  readonly source: string
+}): ReadonlyArray<PropsTypesFound> => {
+  const declared = typesDeclaredIn(program)
+  return A.filterMap(uiComponentsWithPropsOf({ program, source }), (read) =>
+    O.match(faultOf({ component: read.component, declared }), {
+      onNone: () => Result.failVoid,
+      onSome: ({ fault, written }): Result.Result<PropsTypesFound, void> =>
+        Result.succeed({
+          at: { line: read.component.line, component: read.component.name, fault, written },
+          read
+        })
+    })
+  )
+}
+
+/**
  * Every exported component in `source` whose props type breaks the rule, or where and why the file was not read.
  *
- * @example readPropsTypes({ file: "a.tsx", source: "export const A = (p: { a: number }) => <b />" }).found // [{ line: 1, component: "A", fault: "Inline", … }]
+ * **Example** (Finding an anonymous props type on a named component)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readPropsTypes } from "./propsTypesCode.ts"
+ *
+ * const report = readPropsTypes({ file: "sample.tsx", source: "export const A = (p: { a: number }) => <b />" })
+ * const places = report._tag === "Read" ? report.found : []
+ * A.map(places, (p) => [p.line, p.component, p.fault]) // => [[1, "A", "Inline"]]
+ * ```
+ *
+ * @category getters
  */
 export const readPropsTypes = (input: { readonly file: string; readonly source: string }): PropsTypesRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PropsTypesRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const program = whole.program.value
-  const declared = typesDeclaredIn(program)
-  const found = A.filterMap(uiComponentsOf({ program, source }), (component) =>
-    O.match(faultOf({ component, declared }), {
-      onNone: () => Result.failVoid,
-      onSome: ({ fault, written }): Result.Result<PropsTypesAt, void> =>
-        Result.succeed({ line: component.line, component: component.name, fault, written })
-    })
-  )
-  return LawRead.Read({ found })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): PropsTypesRead => LawRead.Stopped(at),
+    read: ({ program }): PropsTypesRead =>
+      LawRead.Read({ found: A.map(propsTypesIn({ program, source }), (one) => one.at) })
+  })
 }

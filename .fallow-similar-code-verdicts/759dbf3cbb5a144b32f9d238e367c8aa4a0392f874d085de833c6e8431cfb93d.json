@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:759dbf3cbb5a144b32f9d238e367c8aa4a0392f874d085de833c6e8431cfb93d",
+  "review_key": "similar-code:review:v1:c30f4c6d9290ccda723c2cf8e35ee80704a8deba80204c74f6437d14c9efd71b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectItemText (select.tsx) renders <SelectItemTextPart> with \"[&_mark]:bg-transparent [&_mark]:font-semibold\"; CommandItemText (command.tsx) renders <CommandItemTextPart> with \"truncate [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-current\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

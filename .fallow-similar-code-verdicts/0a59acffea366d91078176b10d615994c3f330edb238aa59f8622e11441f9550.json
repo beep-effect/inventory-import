@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a59acffea366d91078176b10d615994c3f330edb238aa59f8622e11441f9550",
+  "review_key": "similar-code:review:v1:b10bfea8701ca32e494a424937af860e680f0ebb5ad032731dc214bc7c2a6f18",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UploadProgress line words the upload's progress for each state; Upload progressOf computes done and total numbers. One reads the other."
+}

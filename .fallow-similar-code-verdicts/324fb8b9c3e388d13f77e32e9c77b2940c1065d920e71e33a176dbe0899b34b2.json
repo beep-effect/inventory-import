@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:324fb8b9c3e388d13f77e32e9c77b2940c1065d920e71e33a176dbe0899b34b2",
+  "review_key": "similar-code:review:v1:00439587ad230e466bcb3c1cbf877e61b90f35e8cd1a7f45dacb06ff9e56f95c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTitle (popover.tsx) renders <PopoverTitlePart> with \"font-medium\"; AlertDialogTitle (alert-dialog.tsx) renders <AlertDialogTitlePart> with \"text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

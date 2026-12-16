@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/LiteralKit/internal/builders.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/src/LiteralKit/internal/builders.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Runtime builders shared by `LiteralKit` and `MappedLiteralKit`: helper-key
  * derivation, keyed record construction, dispatch, and static attachment.
@@ -18,8 +18,8 @@ import * as R from "@beep/utils/Record";
 import { identity } from "effect/Function";
 import * as HashMap from "effect/HashMap";
 import * as O from "effect/Option";
+import * as S from "effect/Schema";
 import { LiteralKitKeyCollisionError, LiteralKitUnhandledCaseError } from "../LiteralKit.errors.ts";
-import type * as S from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
 
 type LiteralValue = SchemaAST.LiteralValue;
@@ -154,6 +154,35 @@ export const makeMatchOrElse = (literals: Literals): Dispatcher =>
     }
     return dispatch(literals, args[1] as Cases, args[0] as LiteralValue, O.some(args[2] as Handler));
   };
+
+/**
+ * Attach the per-literal guards to a fresh function which tests the schema.
+ *
+ * Function names such as `name` and `length` are legal literals. Removing
+ * the arrow's own properties leaves only the keyed guards visible to
+ * enumeration and spreading.
+ *
+ * @internal
+ * @category constructors
+ * @since 0.0.0
+ */
+export const withKeyedGuards = <Schema extends S.Constraint, Guards extends object>({
+  schema,
+  guards,
+}: {
+  readonly schema: Schema;
+  readonly guards: Guards;
+}): (<I>(input: I) => input is I & Schema["Type"]) & Guards => {
+  const accepts = S.is(schema);
+  const guard = <I>(input: I): input is I & Schema["Type"] => accepts(input);
+  Reflect.deleteProperty(guard, "length");
+  Reflect.deleteProperty(guard, "name");
+  // The kit's own keys may be named like inherited function accessors.
+  Object.setPrototypeOf(guard, null);
+  const keyed = Object.assign(guard, guards);
+  Object.setPrototypeOf(keyed, Function.prototype);
+  return keyed;
+};
 
 /**
  * Multi-argument builders, grouped as methods so each has one call shape.

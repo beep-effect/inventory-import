@@ -1,6 +1,6 @@
 /**
- * `laws internals`, the reader of goals/public-surface (an app's `cli/` folder is read too): one case of each rule of docs/standards/internals.md it
- * reads, what a `null` entry closes, and what it prints of a workspace and a file. Owned breaks fail the command.
+ * `laws internals` (an app's `cli/` folder is read too): one case of each rule of the standard "Public surface and
+ * internals" it reads, what a `null` entry closes, and what it prints of a workspace and a file. Owned breaks fail the command.
  *
  * @packageDocumentation
  */
@@ -15,7 +15,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import type { InternalsOptions } from "../src/commands/Laws/Internals.check.ts"
 import { internals } from "../src/commands/Laws/Internals.check.ts"
-import { InternalsRule, internalsSentence } from "../src/commands/Laws/Internals.schema.ts"
+import { InternalsFinding, InternalsRule } from "../src/commands/Laws/Internals.schema.ts"
 import { captureOf, nameFormOf, openedBy, waysInto } from "../src/commands/Laws/internal/internalsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -24,7 +24,7 @@ const everything: InternalsOptions = { rule: O.none(), workspaces: false, files:
 
 const only = (rule: InternalsRule): InternalsOptions => ({ ...everything, rule: O.some(rule) })
 
-const report = (options: InternalsOptions) => Effect.map(internals(options), render(internalsSentence))
+const report = (options: InternalsOptions) => Effect.map(internals(options), render(InternalsFinding.internalsSentence))
 
 const identity = "export const id = 1\n"
 

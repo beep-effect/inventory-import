@@ -35,6 +35,11 @@ export const MessageText = S.String.check(S.makeFilter(readable, { expected: "Me
 )
 export type MessageText = typeof MessageText.Type
 export declare namespace MessageText {
+  /**
+   * A MessageFormat 2 message as it is stored in a catalog.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -51,6 +56,11 @@ export const SourceHash = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
 )
 export type SourceHash = typeof SourceHash.Type
 export declare namespace SourceHash {
+  /**
+   * The lowercase hexadecimal digest of the English source message.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -68,6 +78,10 @@ export const sourceHashOf = (english: string): SourceHash =>
   SourceHash.make(bytesToHex(sha256(utf8ToBytes(Str.normalize("NFC")(english)))))
 
 const fromDayText = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
+// The day an instant at midnight UTC falls on, made through `CalendarDay`, so the written day carries its brand.
+const dayTextOf = SchemaGetter.transformEffect((at: DateTime.Utc) =>
+  at.pipe(DateTime.formatIsoDateUtc, (day) => CalendarDay.makeEffect(day))
+)
 const utcDay = S.DateTimeUtc.check(
   S.makeFilter(
     (at) =>
@@ -78,16 +92,16 @@ const utcDay = S.DateTimeUtc.check(
   toCodecArbitrary: () =>
     S.link<DateTime.Utc>()(CalendarDay, {
       decode: SchemaGetter.transform(fromDayText),
-      encode: SchemaGetter.transform(DateTime.formatIsoDateUtc)
+      encode: dayTextOf
     })
 })
 
 const authoringDay = CalendarDay.pipe(
   S.decodeTo(
     utcDay,
-    SchemaTransformation.transform({
-      decode: fromDayText,
-      encode: DateTime.formatIsoDateUtc
+    SchemaTransformation.makeTransformation({
+      decode: SchemaGetter.transform(fromDayText),
+      encode: dayTextOf
     })
   )
 )
@@ -108,20 +122,55 @@ export const Made = S.TaggedUnion({
 }).pipe($I.annotate("Made", { description: "How an entry was made: written by a person, or by a model on a day" }))
 export type Made = typeof Made.Type
 export declare namespace Made {
+  /**
+   * A translation written by a person.
+   *
+   * @category models
+   */
   export type Written = Extract<Made, { readonly _tag: "Written" }>
+  /**
+   * The encoded provenance marker for a manually written translation.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The tag recording that a person wrote the translation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
     }
   }
+  /**
+   * A translation produced by a model with its provenance.
+   *
+   * @category models
+   */
   export type Model = Extract<Made, { readonly _tag: "Model" }>
+  /**
+   * The encoded provenance fields for a model translation.
+   *
+   * @category models
+   */
   export namespace Model {
+    /**
+     * The model and generation information recorded for a translation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Model"
       readonly model: string
       readonly on: string
     }
   }
+  /**
+   * The provenance of a translation, whether manually written or model-produced.
+   *
+   * @category models
+   */
   export type Encoded = Written.Encoded | Model.Encoded
 }
 
@@ -139,6 +188,11 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Entry", { description: "One translated entry of a catalog" }))
 ) {}
 export declare namespace Entry {
+  /**
+   * A translated message, its source hash and its recorded provenance.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: MessageText.Encoded
     readonly sourceHash: SourceHash.Encoded

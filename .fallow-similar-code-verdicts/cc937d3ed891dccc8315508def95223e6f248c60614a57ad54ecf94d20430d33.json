@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc937d3ed891dccc8315508def95223e6f248c60614a57ad54ecf94d20430d33",
+  "review_key": "similar-code:review:v1:0e497686795f4d943401f054513483be9811e8a0bd40679b097d0566c176e6e9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holds asks whether any violation is of one case; casesAre asks whether the violations are exactly the listed cases, in order and count. An existence test versus an exact sequence match."
+}

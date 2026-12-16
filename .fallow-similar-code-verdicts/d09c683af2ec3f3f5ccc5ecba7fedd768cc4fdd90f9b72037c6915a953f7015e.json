@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d09c683af2ec3f3f5ccc5ecba7fedd768cc4fdd90f9b72037c6915a953f7015e",
+  "review_key": "similar-code:review:v1:42d028561385bfa6d8a48df53721c0d56e83b827121f84c414d6531601305a0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxLabel and ComboboxGroup are two parts of combobox.tsx: ComboboxLabel renders <ComboboxLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\"; ComboboxGroup renders <ComboboxGroupPart>. Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3390d4223c3c5b17a2c46ee867f558bad348c440ea30af4be1ab4645c6a99a2c",
+  "review_key": "similar-code:review:v1:42c35b5a5ac9ed804fbac3c05f28d2c228fbc68603ba951c9aee30c5d39a4170",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "widestFree finds the widest unpinned column; heldTotal sums the pinned columns. Different reductions."
+}

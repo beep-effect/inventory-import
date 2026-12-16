@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e19f42163694c0326a137a38a03e05c8d86b4c3939713138f7b04b74787a97d5",
+  "review_key": "similar-code:review:v1:357363220a05da54e7fc7839f5be7af9311178ced824c5fdf69a495b3552322e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnTheGroupToo says a decided group carries the change number the import counted last; ANewDayStartsAtOne says the allowance's count on a new day is 1. A catalog decision rule and a usage aggregate rule over unrelated state."
+}

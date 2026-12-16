@@ -16,6 +16,7 @@ import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -26,14 +27,15 @@ import { Member } from "@inventory/kernel/Member"
 import { TestFetch, inMemoryApp, noNetwork, send, testOrigin, testSettings } from "./support/app.ts"
 import { dana, priya } from "./support/members.ts"
 import { dyingModel } from "./support/model.ts"
+import { viewRequest } from "./support/view.ts"
 
 /** A model whose every call dies: a bug inside a handler, as the handler meets it. */
 const DyingModel = dyingModel(Invariant.make({ message: "the model client broke" }))
 
 /** The in-memory app acting as `member`, its model dying, logging JSON into one test console the test reads too. */
 const appAs = (member: Member) =>
-  Layer.unwrap(
-    Effect.map(TestConsole.make, (console) => {
+  TestConsole.make.pipe(
+    Effect.map((console) => {
       const captured = Layer.succeed(Console.Console)(console)
       const app = inMemoryApp({
         docs: false,
@@ -43,7 +45,8 @@ const appAs = (member: Member) =>
         ai: DyingModel
       }).pipe(Layer.provideMerge(captured))
       return Layer.merge(TestFetch.layer(app), captured)
-    })
+    }),
+    Layer.unwrap
   )
 
 /** The lines the app wrote for a defect, one string each. */
@@ -60,10 +63,10 @@ layer(appAs(dana))("a handler that dies", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const answer = yield* send({
         method: "POST",
-        path: "/api/v1/system/ai-check",
+        path: "/api/v1/assistant/view",
         actingAs: O.some("mem_dana"),
-        body: O.some({}),
-        headers: { origin: testOrigin }
+        body: O.some(viewRequest("sort by name")),
+        headers: R.singleton("origin", testOrigin)
       })
       expect(answer.status).toBe(500)
       expect(answer.text).toBe("")

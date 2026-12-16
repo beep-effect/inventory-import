@@ -8,10 +8,9 @@
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { NewOrganization } from "@beep/better-auth/ClientSchema"
+import { NewOrganization, readLastLoginMethod } from "@beep/better-auth/ClientSchema"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -27,19 +26,44 @@ import { signInFormsFor } from "./SignIn.form.ts"
 import { OrganizationNameField, organizationMissing, refusedOf } from "./SignIn.form.ts"
 import { OrganizationNameRefused } from "./values/OrganizationNameRefused.value.ts"
 import type { ShownForm } from "./values/ShownForm.value.ts"
+import type { SignInView } from "./values/SignInView.value.ts"
 
 /**
  * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A client
  * that does not come is logged at Debug; the press that needs it says so, with Reload.
+ *
+ * @category programs
  */
-export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
+export const preloadAuth = Atom.fn(() => withPageContext(auth.preload))
 
-/** Which of the page's two forms is shown. */
+/**
+ * The method on this browser when the signed-out page mounts.
+ *
+ * @category constants
+ */
+export const previousLogin = Atom.make(() =>
+  O.flatMap(O.fromNullishOr(globalThis.document?.cookie), readLastLoginMethod)
+)
+
+/**
+ * Which of the page's two forms is shown.
+ *
+ * @category constants
+ */
 export const shownForm = Atom.make<ShownForm>("SignIn")
+
+/**
+ * Which way of signing in the sign-in form shows: the password form, or one other way with a way back.
+ *
+ * @category constants
+ */
+export const signInView = Atom.make<SignInView>("Password")
 
 /**
  * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
  * none once the form's own button is pressed.
+ *
+ * @category constants
  */
 export const accountPressed = Atom.make<O.Option<AccountEmail>>(O.none())
 
@@ -49,13 +73,17 @@ const pressSignIn = reportFormPress("The sign-in form stopped before it was sent
  * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the form, not a
  * function: a setter given a function calls it as an updater and passes its result on, so the press would arrive as
  * TanStack's promise and fail every time.
+ *
+ * @category programs
  */
 export const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSignIn(() => form.handleSubmit())))
 
-/** The name typed on the page that creates a first organization, kept as typed after a refusal. */
+/**
+ * The name typed on the page that creates a first organization, kept as typed after a refusal.
+ *
+ * @category constants
+ */
 export const organizationName = Atom.make("")
-
-const readName = S.decodeEffect(OrganizationNameField)
 
 /**
  * Creates the first organization under the name typed, read as sign-up reads it: trimmed, and refused with "Give the
@@ -66,7 +94,7 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
   readonly name: string
   readonly onCreated: () => void
 }): Effect.fn.Return<void, SignInRefused | OrganizationNameRefused | ChunkNotLoaded> {
-  const name = yield* readName(sent.name).pipe(
+  const name = yield* OrganizationNameField.decodeEffect(sent.name).pipe(
     Effect.mapError(() => OrganizationNameRefused.make({ message: organizationMissing }))
   )
   const slug = yield* organizationSlug(name)
@@ -76,7 +104,11 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
   yield* Effect.sync(sent.onCreated)
 })
 
-/** Creates the organization, then asks the shell to follow the new session. */
+/**
+ * Creates the organization, then asks the shell to follow the new session.
+ *
+ * @category programs
+ */
 export const createOrganization = Atom.fn((sent: Parameters<typeof createFirstOrganization>[0]) =>
   withPageContext(createFirstOrganization(sent))
 )

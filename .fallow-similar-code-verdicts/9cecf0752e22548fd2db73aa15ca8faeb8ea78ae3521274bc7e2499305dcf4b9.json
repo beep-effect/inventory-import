@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9cecf0752e22548fd2db73aa15ca8faeb8ea78ae3521274bc7e2499305dcf4b9",
+  "review_key": "similar-code:review:v1:d8fa5e606c9e6ef4bb578921c6c26091f335c03c52e759d6ed29168424b0affe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableColumnHeader adds Format and Group by submenus, move and pin, and type icons over the query's view; vendored DataTableColumnHeaderMenu offers sort and hide on a TanStack column."
+}

@@ -1,8 +1,10 @@
 /**
- * Cuts a release, as Benjamin decided (2026-11-22, "releases and deploys"): work lands on `main`; a release is a
+ * Cuts a release: work lands on `main`; a release is a
  * branch `release/<major>.<minor>` cut from `main`, and a tag `v<major>.<minor>.<patch>` on that branch is what
  * deploys production. A fix to a released version lands on `main` first and is cherry-picked onto its branch, then
- * tagged with the next patch. One version, the app's (`apps/inventory/package.json`); the packages are internal.
+ * tagged with the next patch. One version, the inventory app's (its `package.json`); the packages are internal.
+ *
+ * **Details**
  *
  * Must not break: a tag is made only on a `release/*` branch whose major and minor are the tag's; a version only goes
  * up; nothing is made on a tree with changes or after a red check; a major or minor release is cut from `main` exactly
@@ -34,6 +36,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { RawChanges, readCherryPickedFrom, readStatusPaths } from "../../GitAnswer.schema.ts"
@@ -65,23 +68,62 @@ import {
 } from "./ReleaseVersion.rules.ts"
 
 // What the test and the command import from this path, which keeps serving them.
-export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
+/**
+ * Decode a Git cherry comparison or identify the first unrecognized line.
+ *
+ * @category converting
+ */
+export { comparedOf } from "./ReleaseVersion.rules.ts"
 
 /**
+ * Group the release’s commit subjects into release notes.
+ *
+ * @category formatting
+ */
+export { notesOf } from "./ReleaseVersion.rules.ts"
+
+/**
+ * Parse a version with or without the leading tag prefix.
+ *
+ * @category converting
+ */
+export { versionOf } from "./ReleaseVersion.rules.ts"
+
+/**
+ * A commit's full hash
+ *
+ * **Details**
+ *
  * A commit's full hash, as the deploy workflow hands it: forty lowercase hexadecimal digits.
  *
- * @example S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // true
- * @category schemas
+ * **Example** (A commit's full hash)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { CommitSha } from "./Release.task.ts"
+ *
+ * S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // => true
+ * ```
+ *
+ * @category models
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
-).pipe($I.annotate("ReleaseCommitSha", { description: "A commit's full hash" }))
+).pipe(
+  $I.annotate("ReleaseCommitSha", { description: "A commit's full hash" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
-/** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
 
-/** The encoded value of `CommitSha`, written out. */
 export declare namespace CommitSha {
+  /**
+   * The encoded value of `CommitSha`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -89,24 +131,27 @@ export declare namespace CommitSha {
 const originMain = "refs/remotes/origin/main"
 
 /**
+ * Which part of the version a release moves
+ *
+ * **Details**
+ *
  * Which part of the version a release moves: a major or a minor release cuts a new branch from `main`; a patch is
  * tagged on the release branch it is run on.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep release cut <kind>`)
 export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
   $I.annotate("ReleaseKind", { description: "Which part of the version a release moves" })
 )
 
-/**
- * The decoded value of `ReleaseKind`.
- *
- * @category models
- */
 export type ReleaseKind = typeof ReleaseKind.Type
-/** `ReleaseKind` on the wire. */
 export declare namespace ReleaseKind {
+  /**
+   * `ReleaseKind` encodes as `"major"`, `"minor"`, or `"patch"`.
+   *
+   * @category models
+   */
   export type Encoded = "major" | "minor" | "patch"
 }
 
@@ -121,7 +166,17 @@ const byVersion: Order.Order<Version> = Order.combineAll([
  * The next version: a major or a minor release after the highest version anywhere; a patch after the highest on its
  * own branch.
  *
- * @example next({ kind: "minor", from: { major: 0, minor: 6, patch: 1 } }) // { major: 0, minor: 7, patch: 0 }
+ * **Example** (Starting a new minor version at patch zero)
+ *
+ * ```ts
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ * import { next } from "./Release.task.ts"
+ *
+ * const from = computedVersion({ major: 0, minor: 6, patch: 1 })
+ * next({ kind: "minor", from }) // => computedVersion({ major: 0, minor: 7, patch: 0 })
+ * ```
+ *
+ * @category combinators
  */
 export const next = (input: { readonly kind: ReleaseKind; readonly from: Version }): Version =>
   ReleaseKind.match(input.kind, {
@@ -131,9 +186,13 @@ export const next = (input: { readonly kind: ReleaseKind; readonly from: Version
   })
 
 /**
+ * The release made, or why none was
+ *
+ * **Details**
+ *
  * What `release` finds: the release it made, or why it made none.
  *
- * @category schemas
+ * @category models
  */
 export const ReleaseFinding = S.TaggedUnion({
   Released: {
@@ -186,18 +245,97 @@ export const ReleaseFinding = S.TaggedUnion({
     step: S.String.pipe(S.annotateKey({ description: "What git was asked to do" })),
     said: S.String.pipe(S.annotateKey({ description: "What git said" }))
   }
-}).pipe($I.annotate("ReleaseFinding", { description: "The release made, or why none was" }))
+}).pipe(
+  $I.annotate("ReleaseFinding", { description: "The release made, or why none was" }),
+  withStatics((schema) => ({
+    /**
+     * What each finding prints: one line, several for a list.
+     *
+     * @category rendering
+     */
+    releaseSentence: schema.match({
+      Released: ({ branch, changed, cut, tag }) =>
+        out(
+          A.join(
+            [
+              `release OK  ${tag} is tagged on ${branch}${cut ? ", a new branch from main" : ""}. Nothing was pushed.`,
+              ...pickedLines(changed),
+              "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
+              `  BEEP_KEPT_PUSH=1 git push --atomic origin ${branch} ${tag}`
+            ],
+            "\n"
+          )
+        ),
+      Dirty: ({ files }) =>
+        refused([
+          "the tree has changes not committed, so nothing was made: commit them or set them aside first",
+          ...files
+        ]),
+      WrongBranch: ({ branch, kind }) =>
+        refused([
+          ReleaseKind.is.patch(kind)
+            ? `a patch is tagged on its release branch (release/<major>.<minor>), and this is ${branch}: switch to it`
+            : `a ${kind} release is cut from main, and ${branch} is not where main is: run it on main, with no release branch of that version left behind`
+        ]),
+      NotHigher: ({ highest, version }) =>
+        refused([`v${version} is not above v${highest}, already released: a version only goes up`]),
+      NoPatchBase: ({ branch }) =>
+        refused([
+          `${branch} has no release tag yet, so there is nothing to patch: its first release is a minor or major one`
+        ]),
+      NothingNew: ({ tag }) =>
+        refused([`nothing has landed on this branch since ${tag}: cherry-pick a fix from main first`]),
+      NotOnMain: ({ commits }) =>
+        refused([
+          "a patch carries only fixes already on origin/main, and these are not (land each on main, then `git cherry-pick -x` it here):",
+          ...commits
+        ]),
+      Merged: ({ commits }) =>
+        refused([
+          "a patch is made of cherry-picks, and these are merges, whose changes cannot be compared with main's (take them off the branch, then `git cherry-pick -x` each fix):",
+          ...commits
+        ]),
+      NotOriginMain: ({ here, there }) =>
+        refused([
+          `main here (${here}) is not where origin/main is (${there}): a release is cut from main as the remote holds it. Pull, or land what is only here through a pull request, then run it again`
+        ]),
+      Behind: ({ branch, tag }) =>
+        refused([
+          `${branch} here does not hold ${tag}, the last release of its line: pull the branch, then run it again`
+        ]),
+      CheckFailed: ({ code }) =>
+        refused([
+          `\`bun run check:full\` failed (exit ${code}), so nothing was made: a release is cut only from a green check`
+        ]),
+      BaseRefused: ({ tag, why }) =>
+        refused([
+          `${tag}, the release this patch would stand on, is not one that may deploy, so nothing on top of it may. If it was never pushed, push it with its branch; if it was made by hand, an admin deletes or replaces it. Then run it again. The deploy guard says:`,
+          ...why
+        ]),
+      GitFailed: ({ said, step }) => refused([`git could not ${step}: ${said}`])
+    })
+  }))
+)
 
-/**
- * The decoded value of `ReleaseFinding`.
- *
- * @category models
- */
 export type ReleaseFinding = typeof ReleaseFinding.Type
-/** `ReleaseFinding` on the wire. */
 export declare namespace ReleaseFinding {
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Released"`.
+   *
+   * @category models
+   */
   export type Released = Extract<ReleaseFinding, { readonly _tag: "Released" }>
+  /**
+   * The wire representation of the `Released` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Released {
+    /**
+     * The `Released` case of `ReleaseFinding` in its serialized form, with `branch`, `cut`, `changed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Released"
       readonly tag: string
@@ -206,96 +344,281 @@ export declare namespace ReleaseFinding {
       readonly changed: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Dirty"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Dirty = Extract<ReleaseFinding, { readonly _tag: "Dirty" }>
+  /**
+   * The wire representation of the `Dirty` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Dirty {
+    /**
+     * The `Dirty` case of `ReleaseFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Dirty"
       readonly files: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"WrongBranch"`.
+   *
+   * @category models
+   */
   export type WrongBranch = Extract<ReleaseFinding, { readonly _tag: "WrongBranch" }>
+  /**
+   * The wire representation of the `WrongBranch` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongBranch {
+    /**
+     * The `WrongBranch` case of `ReleaseFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongBranch"
       readonly branch: string
       readonly kind: ReleaseKind.Encoded
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotHigher"`.
+   *
+   * @category models
+   */
   export type NotHigher = Extract<ReleaseFinding, { readonly _tag: "NotHigher" }>
+  /**
+   * The wire representation of the `NotHigher` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotHigher {
+    /**
+     * The `NotHigher` case of `ReleaseFinding` in its serialized form, with `version`, `highest`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotHigher"
       readonly version: string
       readonly highest: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NoPatchBase"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type NoPatchBase = Extract<ReleaseFinding, { readonly _tag: "NoPatchBase" }>
+  /**
+   * The wire representation of the `NoPatchBase` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoPatchBase {
+    /**
+     * The `NoPatchBase` case of `ReleaseFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoPatchBase"
       readonly branch: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NothingNew"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NothingNew = Extract<ReleaseFinding, { readonly _tag: "NothingNew" }>
+  /**
+   * The wire representation of the `NothingNew` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NothingNew {
+    /**
+     * The `NothingNew` case of `ReleaseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NothingNew"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotOnMain"`. Read the decoded payload from `commits`.
+   *
+   * @category models
+   */
   export type NotOnMain = Extract<ReleaseFinding, { readonly _tag: "NotOnMain" }>
+  /**
+   * The wire representation of the `NotOnMain` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOnMain {
+    /**
+     * The `NotOnMain` case of `ReleaseFinding` in its serialized form, with `commits`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOnMain"
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Merged"`. Read the decoded payload from `commits`.
+   *
+   * @category models
+   */
   export type Merged = Extract<ReleaseFinding, { readonly _tag: "Merged" }>
+  /**
+   * The wire representation of the `Merged` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Merged {
+    /**
+     * The `Merged` case of `ReleaseFinding` in its serialized form, with `commits`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Merged"
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotOriginMain"`.
+   *
+   * @category models
+   */
   export type NotOriginMain = Extract<ReleaseFinding, { readonly _tag: "NotOriginMain" }>
+  /**
+   * The wire representation of the `NotOriginMain` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOriginMain {
+    /**
+     * The `NotOriginMain` case of `ReleaseFinding` in its serialized form, with `here`, `there`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOriginMain"
       readonly here: string
       readonly there: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Behind"`.
+   *
+   * @category models
+   */
   export type Behind = Extract<ReleaseFinding, { readonly _tag: "Behind" }>
+  /**
+   * The wire representation of the `Behind` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Behind {
+    /**
+     * The `Behind` case of `ReleaseFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Behind"
       readonly branch: string
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"CheckFailed"`. Read the decoded payload from `code`.
+   *
+   * @category models
+   */
   export type CheckFailed = Extract<ReleaseFinding, { readonly _tag: "CheckFailed" }>
+  /**
+   * The wire representation of the `CheckFailed` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CheckFailed {
+    /**
+     * The `CheckFailed` case of `ReleaseFinding` in its serialized form, with `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CheckFailed"
       readonly code: number
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"BaseRefused"`.
+   *
+   * @category models
+   */
   export type BaseRefused = Extract<ReleaseFinding, { readonly _tag: "BaseRefused" }>
+  /**
+   * The wire representation of the `BaseRefused` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaseRefused {
+    /**
+     * The `BaseRefused` case of `ReleaseFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaseRefused"
       readonly tag: string
       readonly why: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"GitFailed"`.
+   *
+   * @category models
+   */
   export type GitFailed = Extract<ReleaseFinding, { readonly _tag: "GitFailed" }>
+  /**
+   * The wire representation of the `GitFailed` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace GitFailed {
+    /**
+     * The `GitFailed` case of `ReleaseFinding` in its serialized form, with `step`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "GitFailed"
       readonly step: string
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `ReleaseFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Released.Encoded
     | Dirty.Encoded
@@ -330,73 +653,19 @@ const pickedLines = (changed: ReadonlyArray<string>) =>
     : []
 
 /**
- * What each finding prints: one line, several for a list.
+ * The full check at the pre-write release gate.
  *
- * @category rendering
+ * @category services
  */
-export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding.match({
-  Released: ({ branch, changed, cut, tag }) =>
-    out(
-      A.join(
-        [
-          `release OK  ${tag} is tagged on ${branch}${cut ? ", a new branch from main" : ""}. Nothing was pushed.`,
-          ...pickedLines(changed),
-          "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
-          `  git push --atomic origin ${branch} ${tag}`
-        ],
-        "\n"
-      )
-    ),
-  Dirty: ({ files }) =>
-    refused(["the tree has changes not committed, so nothing was made: commit them or set them aside first", ...files]),
-  WrongBranch: ({ branch, kind }) =>
-    refused([
-      ReleaseKind.is.patch(kind)
-        ? `a patch is tagged on its release branch (release/<major>.<minor>), and this is ${branch}: switch to it`
-        : `a ${kind} release is cut from main, and ${branch} is not where main is: run it on main, with no release branch of that version left behind`
-    ]),
-  NotHigher: ({ highest, version }) =>
-    refused([`v${version} is not above v${highest}, already released: a version only goes up`]),
-  NoPatchBase: ({ branch }) =>
-    refused([
-      `${branch} has no release tag yet, so there is nothing to patch: its first release is a minor or major one`
-    ]),
-  NothingNew: ({ tag }) =>
-    refused([`nothing has landed on this branch since ${tag}: cherry-pick a fix from main first`]),
-  NotOnMain: ({ commits }) =>
-    refused([
-      "a patch carries only fixes already on origin/main, and these are not (land each on main, then `git cherry-pick -x` it here):",
-      ...commits
-    ]),
-  Merged: ({ commits }) =>
-    refused([
-      "a patch is made of cherry-picks, and these are merges, whose changes cannot be compared with main's (take them off the branch, then `git cherry-pick -x` each fix):",
-      ...commits
-    ]),
-  NotOriginMain: ({ here, there }) =>
-    refused([
-      `main here (${here}) is not where origin/main is (${there}): a release is cut from main as the remote holds it. Pull, or land what is only here through a pull request, then run it again`
-    ]),
-  Behind: ({ branch, tag }) =>
-    refused([`${branch} here does not hold ${tag}, the last release of its line: pull the branch, then run it again`]),
-  CheckFailed: ({ code }) =>
-    refused([
-      `\`bun run check:full\` failed (exit ${code}), so nothing was made: a release is cut only from a green check`
-    ]),
-  BaseRefused: ({ tag, why }) =>
-    refused([
-      `${tag}, the release this patch would stand on, is not one that may deploy, so nothing on top of it may. If it was never pushed, push it with its branch; if it was made by hand, an admin deletes or replaces it. Then run it again. The deploy guard says:`,
-      ...why
-    ]),
-  GitFailed: ({ said, step }) => refused([`git could not ${step}: ${said}`])
-})
-
-/** The full check at the pre-write release gate. */
 export interface ReleaseCheckShape {
   readonly run: Effect.Effect<number, RepoError>
 }
 
-/** The check a release must pass on its source commit before anything is written. */
+/**
+ * The check a release must pass on its source commit before anything is written.
+ *
+ * @category services
+ */
 export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShape>()($I.id("ReleaseCheck")) {
   /** Runs the full check from the repository root with both streams attached to the terminal. */
   static readonly layer = Layer.effect(
@@ -421,6 +690,10 @@ export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShap
 }
 
 /**
+ * A release that a guard stopped
+ *
+ * **Details**
+ *
  * A release that stopped, with the finding that says why. Each guard fails with one; `release` turns it into what it
  * prints, so nothing after a refused guard runs.
  *
@@ -433,8 +706,12 @@ export class ReleaseStopped extends S.TaggedError<ReleaseStopped, { readonly bra
   { finding: ReleaseFinding.pipe(S.annotateKey({ description: "Why the release stopped" })) },
   { description: "A release that a guard stopped" }
 ) {}
-/** `ReleaseStopped` on the wire. */
 export declare namespace ReleaseStopped {
+  /**
+   * `ReleaseStopped` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ReleaseStopped"
     readonly finding: ReleaseFinding.Encoded
@@ -548,8 +825,8 @@ interface Beyond {
  * - `missing`: a commit whose change main does not hold and that names no commit of main. Always refused.
  * - `changed`: a commit whose change differs from main's (`git cherry` compares each commit's change, so a pick that
  *   applied as it was is not here) and whose message carries `git cherry-pick -x`'s line naming a commit that is on
- *   `origin/main`. By Benjamin's decision of 2026-11-22 ("Accept, and name it") it counts, and is named wherever
- *   the release is. What is checked is that line and nothing else: the commit it names is on main, and the
+ *   `origin/main`. It counts, and is named wherever the release is, so a pick that needed a hand is accepted and
+ *   still seen. What is checked is that line and nothing else: the commit it names is on main, and the
  *   line stands alone on a line of the message, as `-x` writes it. Nothing compares the two changes, so a release
  *   says that a commit differs and which commit of main it names, and the approver reads the commit itself.
  */
@@ -597,6 +874,23 @@ const beyondMain: {
   })
 )
 
+/** A reviewed summary belongs to one version on main. Read the committed file, including on a sparse checkout. */
+const releaseSubjects = Effect.fn("Release.subjects")(function* (input: {
+  readonly last: O.Option<string>
+  readonly version: Version
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError | ReleaseStopped, Repo> {
+  const path = `releases/v${written(input.version)}.txt`
+  const tracked = yield* git("look for reviewed release notes", ["ls-tree", "--name-only", "HEAD", "--", path])
+  if (Str.isEmpty(tracked)) return yield* mainReleaseSubjects(input.last)
+  const summary = yield* git("read the reviewed release notes", ["show", `HEAD:${path}`])
+  if (Str.isEmpty(summary)) {
+    return yield* stop(
+      ReleaseFinding.cases.GitFailed.make({ step: "read the reviewed release notes", said: `${path} is empty` })
+    )
+  }
+  return linesOf(summary)
+})
+
 const mainReleaseSubjects = Effect.fnUntraced(function* (
   last: O.Option<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError | ReleaseStopped, Repo> {
@@ -610,6 +904,33 @@ const mainReleaseSubjects = Effect.fnUntraced(function* (
       ? yield* git("read the commits", ["log", "--no-walk=unsorted", "--format=%s", ...A.map(fresh, (one) => one.sha)])
       : ""
   return linesOf(listed)
+})
+
+/**
+ * Whether the release branch is already there. A branch left by a run that stopped is taken up again when it is still
+ * exactly where main is, and refused otherwise.
+ */
+const leftBranch = Effect.fn("Release.leftBranch")(function* (planned: {
+  readonly target: string
+  readonly kind: ReleaseKind
+}): Effect.fn.Return<boolean, RepoError | ReleaseStopped, Repo> {
+  const { target, kind } = planned
+  const exists = yield* holds(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`])
+  if (!exists) return false
+  const behind = yield* isAncestor({ ancestor: target, of: "HEAD" })
+  const ahead = yield* isAncestor({ ancestor: "HEAD", of: target })
+  if (!behind || !ahead) return yield* stop(ReleaseFinding.cases.WrongBranch.make({ branch: target, kind }))
+  return true
+})
+
+/** The notes file the last release's tag holds, when there is a last release and git can show its file. */
+const olderNotes = Effect.fn("Release.olderNotes")(function* (
+  last: O.Option<string>
+): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+  if (O.isNone(last)) return O.none()
+  const repo = yield* Repo
+  const kept = yield* repo.run("git", ["show", `${last.value}:${notesFile}`])
+  return kept.code === 0 ? O.some(kept.stdout) : O.none()
 })
 
 /** A major or a minor release, from `main`: the next version after the highest anywhere, on a new branch. */
@@ -647,31 +968,45 @@ const fromMain: {
       from: O.getOrElse(highest(everything), () => computedVersion({ major: 0, minor: 0, patch: 0 }))
     })
     const target = branchOf(version)
-    // A branch left by a run that stopped is taken up again when it is still exactly where main is.
-    const exists = yield* holds(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`])
-    if (exists) {
-      const behind = yield* isAncestor({ ancestor: target, of: "HEAD" })
-      const ahead = yield* isAncestor({ ancestor: "HEAD", of: target })
-      if (!behind || !ahead) return yield* stop(ReleaseFinding.cases.WrongBranch.make({ branch: target, kind }))
-    }
+    const exists = yield* leftBranch({ target, kind })
     // The notes list what the highest release does not carry. Its tag is not on main, and a fix it shipped as a patch
     // is on main under another hash, so the commits are compared by their change: a fix that release carries as it
     // landed is not listed again. One it carries with changes, or one an older line released later, is.
     const last = O.map(highest(A.map(tags, (one) => one.version)), (one) => `v${written(one)}`)
-    const subjects = yield* mainReleaseSubjects(last)
-    const repo = yield* Repo
-    const kept = O.isSome(last) ? yield* repo.run("git", ["show", `${last.value}:${notesFile}`]) : undefined
+    const subjects = yield* releaseSubjects({ last, version })
+    const older = yield* olderNotes(last)
     const planned: Planned = {
       version,
       branch: target,
       cut: !exists,
       subjects,
-      older: kept !== undefined && kept.code === 0 ? O.some(kept.stdout) : O.none(),
+      older,
       changed: []
     }
     return planned
   })
 )
+
+/**
+ * What the commits since a patch's base tag carry beyond main, refused when there is none, when one is a merge or when
+ * one's change main does not hold.
+ */
+const sinceBase = Effect.fn("Release.sinceBase")(function* (
+  lastTag: string
+): Effect.fn.Return<Beyond, RepoError | ReleaseStopped, Repo> {
+  const since = yield* git("list the commits since the last tag", ["rev-list", `${lastTag}..HEAD`])
+  if (A.isReadonlyArrayEmpty(linesOf(since))) {
+    return yield* stop(ReleaseFinding.cases.NothingNew.make({ tag: lastTag }))
+  }
+  const beyond = yield* beyondMain(lastTag, "HEAD")
+  if (A.isReadonlyArrayNonEmpty(beyond.merges)) {
+    return yield* stop(ReleaseFinding.cases.Merged.make({ commits: beyond.merges }))
+  }
+  if (A.isReadonlyArrayNonEmpty(beyond.missing)) {
+    return yield* stop(ReleaseFinding.cases.NotOnMain.make({ commits: beyond.missing }))
+  }
+  return beyond
+})
 
 /**
  * A patch, on the release branch it is run on: the next patch after that branch's last tag, which the branch here
@@ -705,20 +1040,13 @@ const onReleaseBranch: {
     const base = yield* verifyTag(lastTag)
     if (O.isNone(deployable(base))) {
       return yield* stop(
-        ReleaseFinding.cases.BaseRefused.make({ tag: lastTag, why: A.map(base, (one) => tagSentence(one).text) })
+        ReleaseFinding.cases.BaseRefused.make({
+          tag: lastTag,
+          why: A.map(base, (one) => TagFinding.tagSentence(one).text)
+        })
       )
     }
-    const since = yield* git("list the commits since the last tag", ["rev-list", `${lastTag}..HEAD`])
-    if (A.isReadonlyArrayEmpty(linesOf(since))) {
-      return yield* stop(ReleaseFinding.cases.NothingNew.make({ tag: lastTag }))
-    }
-    const beyond = yield* beyondMain(lastTag, "HEAD")
-    if (A.isReadonlyArrayNonEmpty(beyond.merges)) {
-      return yield* stop(ReleaseFinding.cases.Merged.make({ commits: beyond.merges }))
-    }
-    if (A.isReadonlyArrayNonEmpty(beyond.missing)) {
-      return yield* stop(ReleaseFinding.cases.NotOnMain.make({ commits: beyond.missing }))
-    }
+    const beyond = yield* sinceBase(lastTag)
     const subjects = yield* git("read the commits since the last release", ["log", "--format=%s", `${lastTag}..HEAD`])
     const planned: Planned = {
       version: next({ kind: "patch", from: own.value }),
@@ -733,12 +1061,61 @@ const onReleaseBranch: {
 )
 
 /**
+ * A version only goes up: above every release for a major or minor one, above its own line's for a patch. A major
+ * or minor version is worked out as the next above all of them, so only a patch can be refused here: when the
+ * app's file on the branch already says a version at or above the next patch.
+ */
+const refuseNotHigher = Effect.fn("Release.refuseNotHigher")(function* (input: {
+  readonly kind: ReleaseKind
+  readonly everything: ReadonlyArray<Version>
+  readonly version: Version
+}): Effect.fn.Return<void, ReleaseStopped> {
+  const { kind, everything, version } = input
+  const compared = ReleaseKind.is.patch(kind)
+    ? A.filter(everything, (one) => one.major === version.major && one.minor === version.minor)
+    : everything
+  const top = highest(compared)
+  if (O.isSome(top) && !Order.isGreaterThan(byVersion)(version, top.value)) {
+    return yield* stop(ReleaseFinding.cases.NotHigher.make({ version: written(version), highest: written(top.value) }))
+  }
+})
+
+/** Writes the release's version into the lockfile's copy of the app, when there is a lockfile; whether there is. */
+const writeLockVersion = Effect.fn("Release.writeLockVersion")(function* (
+  version: Version
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  const lockPath = repo.join(repo.root, lockFile)
+  const locked = yield* repo.exists(lockPath)
+  if (locked) {
+    const lockText = yield* repo.text(lockPath)
+    yield* repo.write(lockPath, lockWithVersion(lockText, version))
+  }
+  return locked
+})
+
+/** Writes the release's notes under the heading, above the older notes: the last release's, or the branch's own. */
+const writeNotes = Effect.fn("Release.writeNotes")(function* (input: {
+  readonly kept: O.Option<string>
+  readonly notes: string
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const { kept, notes } = input
+  const repo = yield* Repo
+  const notesPath = repo.join(repo.root, notesFile)
+  const onBranch = (yield* repo.exists(notesPath)) ? yield* repo.text(notesPath) : "# Releases\n"
+  const before = O.getOrElse(kept, () => onBranch)
+  const [heading, ...rest] = Str.split("\n")(before)
+  const older = Str.trim(A.join(rest, "\n"))
+  yield* repo.write(notesPath, `${heading}\n\n${notes}${Str.isNonEmpty(older) ? `\n${older}\n` : ""}`)
+})
+
+/**
  * Cuts a release: a major or minor one from `main` (on a new branch), a patch on the release branch it is run on. It
  * fetches from the remote first, holds the guards, runs the check on the commit the release is made from, and only
  * then writes: the app's version, the lockfile's copy of it and the notes, in one commit that changes nothing else
  * (`release verify` holds that), with an annotated tag on it. Nothing is pushed.
  *
- * @category rules
+ * @category programs
  */
 export const release = Effect.fn("Release.release")(function* (
   kind: ReleaseKind
@@ -768,18 +1145,7 @@ export const release = Effect.fn("Release.release")(function* (
 
     // The tag goes on a release branch whose major and minor are its own by how the plan is made: a major or minor's
     // branch is named from its version, and a patch's version is the next on the branch it is run on.
-    // A version only goes up: above every release for a major or minor one, above its own line's for a patch. A major
-    // or minor version is worked out as the next above all of them, so only a patch can be refused here: when the
-    // app's file on the branch already says a version at or above the next patch.
-    const compared = ReleaseKind.is.patch(kind)
-      ? A.filter(everything, (one) => one.major === planned.version.major && one.minor === planned.version.minor)
-      : everything
-    const top = highest(compared)
-    if (O.isSome(top) && !Order.isGreaterThan(byVersion)(planned.version, top.value)) {
-      return yield* stop(
-        ReleaseFinding.cases.NotHigher.make({ version: written(planned.version), highest: written(top.value) })
-      )
-    }
+    yield* refuseNotHigher({ kind, everything, version: planned.version })
 
     // The check runs on the commit the release is made from, before anything is made.
     const check = yield* ReleaseCheck
@@ -794,18 +1160,8 @@ export const release = Effect.fn("Release.release")(function* (
     const date = yield* Effect.map(DateTime.now, DateTime.startOf("day"))
     const notes = notesOf({ tag, date, subjects: planned.subjects, changed: planned.changed })
     yield* repo.write(repo.join(repo.root, versionFile), withVersion(appText, planned.version))
-    const lockPath = repo.join(repo.root, lockFile)
-    const locked = yield* repo.exists(lockPath)
-    if (locked) {
-      const lockText = yield* repo.text(lockPath)
-      yield* repo.write(lockPath, lockWithVersion(lockText, planned.version))
-    }
-    const notesPath = repo.join(repo.root, notesFile)
-    const onBranch = (yield* repo.exists(notesPath)) ? yield* repo.text(notesPath) : "# Releases\n"
-    const before = O.getOrElse(planned.older, () => onBranch)
-    const [heading, ...rest] = Str.split("\n")(before)
-    const older = Str.trim(A.join(rest, "\n"))
-    yield* repo.write(notesPath, `${heading}\n\n${notes}${Str.isNonEmpty(older) ? `\n${older}\n` : ""}`)
+    const locked = yield* writeLockVersion(planned.version)
+    yield* writeNotes({ kept: planned.older, notes })
     yield* git("stage the version and the notes", ["add", versionFile, notesFile, ...(locked ? [lockFile] : [])])
     yield* git("commit the release", ["commit", "-m", `chore: release ${tag}`])
     yield* git(`make the tag ${tag}`, ["tag", "-a", tag, "-m", `${tag}\n\n${notes}`])
@@ -817,9 +1173,13 @@ export const release = Effect.fn("Release.release")(function* (
 })
 
 /**
- * What `release verify` finds about a tag a deploy was started from: that it may deploy production, or why not.
+ * Whether a tag may deploy production
  *
- * @category schemas
+ * **Details**
+ *
+ * What `release verify` finds about a release tag or the release branch commit CI passed on: that the tag may deploy production, that nothing deploys, or why it may not.
+ *
+ * @category models
  */
 export const TagFinding = S.TaggedUnion({
   MayDeploy: {
@@ -871,18 +1231,86 @@ export const TagFinding = S.TaggedUnion({
     tag: S.String.pipe(S.annotateKey({ description: "The tag" })),
     said: S.String.pipe(S.annotateKey({ description: "What git was asked and what it said" }))
   }
-}).pipe($I.annotate("TagFinding", { description: "Whether a tag may deploy production" }))
+}).pipe(
+  $I.annotate("TagFinding", { description: "Whether a tag may deploy production" }),
+  withStatics((schema) => ({
+    /**
+     * What each tag finding prints.
+     *
+     * @category rendering
+     */
+    tagSentence: schema.match({
+      MayDeploy: ({ branch, changed, tag }) =>
+        out(
+          A.join([`release verify OK  ${tag} is an annotated release tag on ${branch}`, ...pickedLines(changed)], "\n")
+        ),
+      NoTag: ({ branch, commit }) =>
+        out(
+          `release verify NONE  ${branch} is at ${commit}, which carries no release tag: nothing deploys. A release is pushed as branch and tag together`
+        ),
+      Moved: ({ branch, commit }) =>
+        out(`release verify NONE  ${commit} is no longer the head of ${branch}: nothing deploys for it`),
+      NotAReleaseBranch: ({ branch }) =>
+        refused([
+          `"${branch}" is not a release branch (release/<major>.<minor>): only a release branch deploys production`
+        ]),
+      SeveralTags: ({ commit, tags }) =>
+        refused([
+          `${commit} carries more than one release tag, and a release commit carries one: ${A.join(tags, ", ")}`
+        ]),
+      NotAVersion: ({ tag }) =>
+        refused([`"${tag}" is not a release tag (v<major>.<minor>.<patch>): only a release tag deploys production`]),
+      NotAnnotated: ({ tag }) =>
+        refused([
+          `${tag} is a lightweight tag: \`bun run beep release cut\` makes an annotated one, and only that deploys`
+        ]),
+      NotOnBranch: ({ branch, tag }) =>
+        refused([
+          `${tag} is not on ${branch} as the remote holds it: a release tag deploys only from its own release branch, never from main`
+        ]),
+      OnMain: ({ tag }) =>
+        refused([
+          `${tag} is on a commit main holds: main never deploys production, and a release commit is on its release branch only`
+        ]),
+      NotAReleaseCommit: ({ tag, why }) =>
+        refused([`${tag} is not on a release commit as \`bun run beep release cut\` makes one: ${why}`]),
+      OtherLine: ({ branch, tag }) =>
+        refused([
+          `${tag} is not a release of ${branch}, the branch CI passed on: a release deploys only from the head of its own line's branch`
+        ]),
+      CarriesMore: ({ commits, tag }) =>
+        refused([
+          `${tag} carries what origin/main does not hold, and a release carries only what landed on main:`,
+          ...commits
+        ]),
+      UnderRefused: ({ before, tag }) =>
+        refused([
+          `${tag} stands on ${before}, which is not a release that may deploy (the next line says why), so ${tag} may not either: an admin deletes or replaces ${before}`
+        ]),
+      CannotTell: ({ said, tag }) => refused([`whether ${tag} may deploy could not be told, so it may not: ${said}`])
+    })
+  }))
+)
 
-/**
- * The decoded value of `TagFinding`.
- *
- * @category models
- */
 export type TagFinding = typeof TagFinding.Type
-/** `TagFinding` on the wire. */
 export declare namespace TagFinding {
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"MayDeploy"`.
+   *
+   * @category models
+   */
   export type MayDeploy = Extract<TagFinding, { readonly _tag: "MayDeploy" }>
+  /**
+   * The wire representation of the `MayDeploy` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MayDeploy {
+    /**
+     * The `MayDeploy` case of `TagFinding` in its serialized form, with `branch`, `changed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MayDeploy"
       readonly tag: string
@@ -890,106 +1318,306 @@ export declare namespace TagFinding {
       readonly changed: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NoTag"`.
+   *
+   * @category models
+   */
   export type NoTag = Extract<TagFinding, { readonly _tag: "NoTag" }>
+  /**
+   * The wire representation of the `NoTag` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoTag {
+    /**
+     * The `NoTag` case of `TagFinding` in its serialized form, with `branch`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoTag"
       readonly branch: string
       readonly commit: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"Moved"`.
+   *
+   * @category models
+   */
   export type Moved = Extract<TagFinding, { readonly _tag: "Moved" }>
+  /**
+   * The wire representation of the `Moved` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Moved {
+    /**
+     * The `Moved` case of `TagFinding` in its serialized form, with `branch`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Moved"
       readonly branch: string
       readonly commit: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAReleaseBranch"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type NotAReleaseBranch = Extract<TagFinding, { readonly _tag: "NotAReleaseBranch" }>
+  /**
+   * The wire representation of the `NotAReleaseBranch` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAReleaseBranch {
+    /**
+     * The `NotAReleaseBranch` case of `TagFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAReleaseBranch"
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"SeveralTags"`.
+   *
+   * @category models
+   */
   export type SeveralTags = Extract<TagFinding, { readonly _tag: "SeveralTags" }>
+  /**
+   * The wire representation of the `SeveralTags` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SeveralTags {
+    /**
+     * The `SeveralTags` case of `TagFinding` in its serialized form, with `commit`, `tags`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SeveralTags"
       readonly commit: string
       readonly tags: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAVersion"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NotAVersion = Extract<TagFinding, { readonly _tag: "NotAVersion" }>
+  /**
+   * The wire representation of the `NotAVersion` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAVersion {
+    /**
+     * The `NotAVersion` case of `TagFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAVersion"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAnnotated"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NotAnnotated = Extract<TagFinding, { readonly _tag: "NotAnnotated" }>
+  /**
+   * The wire representation of the `NotAnnotated` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAnnotated {
+    /**
+     * The `NotAnnotated` case of `TagFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAnnotated"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotOnBranch"`.
+   *
+   * @category models
+   */
   export type NotOnBranch = Extract<TagFinding, { readonly _tag: "NotOnBranch" }>
+  /**
+   * The wire representation of the `NotOnBranch` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOnBranch {
+    /**
+     * The `NotOnBranch` case of `TagFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOnBranch"
       readonly tag: string
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"OnMain"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type OnMain = Extract<TagFinding, { readonly _tag: "OnMain" }>
+  /**
+   * The wire representation of the `OnMain` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OnMain {
+    /**
+     * The `OnMain` case of `TagFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OnMain"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAReleaseCommit"`.
+   *
+   * @category models
+   */
   export type NotAReleaseCommit = Extract<TagFinding, { readonly _tag: "NotAReleaseCommit" }>
+  /**
+   * The wire representation of the `NotAReleaseCommit` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAReleaseCommit {
+    /**
+     * The `NotAReleaseCommit` case of `TagFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAReleaseCommit"
       readonly tag: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"OtherLine"`.
+   *
+   * @category models
+   */
   export type OtherLine = Extract<TagFinding, { readonly _tag: "OtherLine" }>
+  /**
+   * The wire representation of the `OtherLine` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OtherLine {
+    /**
+     * The `OtherLine` case of `TagFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OtherLine"
       readonly tag: string
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"CarriesMore"`.
+   *
+   * @category models
+   */
   export type CarriesMore = Extract<TagFinding, { readonly _tag: "CarriesMore" }>
+  /**
+   * The wire representation of the `CarriesMore` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CarriesMore {
+    /**
+     * The `CarriesMore` case of `TagFinding` in its serialized form, with `commits`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CarriesMore"
       readonly tag: string
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"UnderRefused"`.
+   *
+   * @category models
+   */
   export type UnderRefused = Extract<TagFinding, { readonly _tag: "UnderRefused" }>
+  /**
+   * The wire representation of the `UnderRefused` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnderRefused {
+    /**
+     * The `UnderRefused` case of `TagFinding` in its serialized form, with `before`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnderRefused"
       readonly tag: string
       readonly before: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"CannotTell"`.
+   *
+   * @category models
+   */
   export type CannotTell = Extract<TagFinding, { readonly _tag: "CannotTell" }>
+  /**
+   * The wire representation of the `CannotTell` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CannotTell {
+    /**
+     * The `CannotTell` case of `TagFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CannotTell"
       readonly tag: string
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `TagFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | MayDeploy.Encoded
     | NoTag.Encoded
@@ -1006,58 +1634,6 @@ export declare namespace TagFinding {
     | UnderRefused.Encoded
     | CannotTell.Encoded
 }
-
-/**
- * What each tag finding prints.
- *
- * @category rendering
- */
-export const tagSentence: (finding: TagFinding) => Line = TagFinding.match({
-  MayDeploy: ({ branch, changed, tag }) =>
-    out(A.join([`release verify OK  ${tag} is an annotated release tag on ${branch}`, ...pickedLines(changed)], "\n")),
-  NoTag: ({ branch, commit }) =>
-    out(
-      `release verify NONE  ${branch} is at ${commit}, which carries no release tag: nothing deploys. A release is pushed as branch and tag together`
-    ),
-  Moved: ({ branch, commit }) =>
-    out(`release verify NONE  ${commit} is no longer the head of ${branch}: nothing deploys for it`),
-  NotAReleaseBranch: ({ branch }) =>
-    refused([
-      `"${branch}" is not a release branch (release/<major>.<minor>): only a release branch deploys production`
-    ]),
-  SeveralTags: ({ commit, tags }) =>
-    refused([`${commit} carries more than one release tag, and a release commit carries one: ${A.join(tags, ", ")}`]),
-  NotAVersion: ({ tag }) =>
-    refused([`"${tag}" is not a release tag (v<major>.<minor>.<patch>): only a release tag deploys production`]),
-  NotAnnotated: ({ tag }) =>
-    refused([
-      `${tag} is a lightweight tag: \`bun run beep release cut\` makes an annotated one, and only that deploys`
-    ]),
-  NotOnBranch: ({ branch, tag }) =>
-    refused([
-      `${tag} is not on ${branch} as the remote holds it: a release tag deploys only from its own release branch, never from main`
-    ]),
-  OnMain: ({ tag }) =>
-    refused([
-      `${tag} is on a commit main holds: main never deploys production, and a release commit is on its release branch only`
-    ]),
-  NotAReleaseCommit: ({ tag, why }) =>
-    refused([`${tag} is not on a release commit as \`bun run beep release cut\` makes one: ${why}`]),
-  OtherLine: ({ branch, tag }) =>
-    refused([
-      `${tag} is not a release of ${branch}, the branch CI passed on: a release deploys only from the head of its own line's branch`
-    ]),
-  CarriesMore: ({ commits, tag }) =>
-    refused([
-      `${tag} carries what origin/main does not hold, and a release carries only what landed on main:`,
-      ...commits
-    ]),
-  UnderRefused: ({ before, tag }) =>
-    refused([
-      `${tag} stands on ${before}, which is not a release that may deploy (the next line says why), so ${tag} may not either: an admin deletes or replaces ${before}`
-    ]),
-  CannotTell: ({ said, tag }) => refused([`whether ${tag} may deploy could not be told, so it may not: ${said}`])
-})
 
 /** One question to git in `release verify`: its exit code, what it printed and what it said. */
 const asked = Effect.fn("Release.asked")(function* (
@@ -1149,7 +1725,7 @@ const tagPathProblem = Effect.fnUntraced(function* ({
   // a NUL, so no file name can be read as another. Only the three files `release` writes, each still a plain file.
   const changes = yield* asked(["diff", "--no-renames", "--raw", "--no-abbrev", "-z", under, commit])
   if (changes.code !== 0) return O.some(cannotReadTag(tag)("read what the commit changes", changes.said))
-  const read = yield* S.decodeEffect(RawChanges)(changes.raw).pipe(Effect.option)
+  const read = yield* RawChanges.decodeEffect(changes.raw).pipe(Effect.option)
   if (O.isNone(read))
     return O.some(cannotReadTag(tag)("read what the commit changes", "a line of its answer is no change"))
   const changed = read.value
@@ -1185,6 +1761,23 @@ interface TaggedCommit {
   readonly version: Version
 }
 
+/** The lockfile at the tag, refused unless it is its parent's with only the app's version moved. */
+const lockVersionProblem = Effect.fnUntraced(function* ({
+  tag,
+  under,
+  commit,
+  version
+}: TaggedCommit): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
+  const before = yield* asked(["show", `${under}:${lockFile}`])
+  const after = yield* asked(["show", `${commit}:${lockFile}`])
+  if (before.code !== 0 || after.code !== 0)
+    return O.some(cannotReadTag(tag)(`read ${lockFile}`, `${before.said}${after.said}`))
+  if (lockWithVersion(before.raw, version) !== after.raw) {
+    return O.some(notReleaseCommit(tag)(`${lockFile} there differs from its parent's in more than the app's version`))
+  }
+  return O.none()
+})
+
 const tagLockProblem = Effect.fnUntraced(function* ({
   tag,
   under,
@@ -1197,16 +1790,22 @@ const tagLockProblem = Effect.fnUntraced(function* ({
     return O.some(cannotReadTag(tag)(`look for ${lockFile}`, "git ls-tree failed"))
   if (lockWas.value !== lockIs.value)
     return O.some(notReleaseCommit(tag)(`${lockFile} is there on one side of the commit only`))
-  if (lockIs.value) {
-    const before = yield* asked(["show", `${under}:${lockFile}`])
-    const after = yield* asked(["show", `${commit}:${lockFile}`])
-    if (before.code !== 0 || after.code !== 0)
-      return O.some(cannotReadTag(tag)(`read ${lockFile}`, `${before.said}${after.said}`))
-    if (lockWithVersion(before.raw, version) !== after.raw) {
-      return O.some(notReleaseCommit(tag)(`${lockFile} there differs from its parent's in more than the app's version`))
-    }
-  }
+  return lockIs.value ? yield* lockVersionProblem({ tag, under, commit, version }) : O.none()
+})
 
+/** The tag's commit refused unless it has exactly one parent, as a release commit has. */
+const tagParentProblem = Effect.fnUntraced(function* ({
+  tag,
+  commit
+}: {
+  readonly tag: string
+  readonly commit: string
+}): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
+  const parents = yield* asked(["rev-list", "--parents", "-n", "1", commit])
+  if (parents.code !== 0) return O.some(cannotReadTag(tag)("read the commit's parents", parents.said))
+  if (A.length(Str.split(" ")(parents.printed)) !== 2) {
+    return O.some(notReleaseCommit(tag)("its commit is a merge or has no parent, and a release commit has exactly one"))
+  }
   return O.none()
 })
 
@@ -1217,11 +1816,8 @@ const tagCommitProblem = Effect.fnUntraced(function* ({
   version
 }: TaggedCommit): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
   // The commit itself: what `release` commits, and nothing more.
-  const parents = yield* asked(["rev-list", "--parents", "-n", "1", commit])
-  if (parents.code !== 0) return O.some(cannotReadTag(tag)("read the commit's parents", parents.said))
-  if (A.length(Str.split(" ")(parents.printed)) !== 2) {
-    return O.some(notReleaseCommit(tag)("its commit is a merge or has no parent, and a release commit has exactly one"))
-  }
+  const parentProblem = yield* tagParentProblem({ tag, commit })
+  if (O.isSome(parentProblem)) return parentProblem
   const file = yield* asked(["show", `${commit}:${versionFile}`])
   if (file.code !== 0) return O.some(cannotReadTag(tag)(`read ${versionFile} at the tag`, file.said))
   const says = versionInFile(file.printed)
@@ -1340,6 +1936,8 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
  * Whether a tag may deploy production. Every rule `release` holds when it makes a tag is held here again on the
  * tagged commit, against the remote's refs:
  *
+ * **Details**
+ *
  * - it is a version, and annotated;
  * - its commit is on the release branch of its major and minor (`origin/release/<major>.<minor>`) and is not one
  *   `origin/main` holds: a release branch is cut from main, so main's commits are on it too, and a release commit
@@ -1356,7 +1954,7 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
  *
  * The deploy job runs `main`'s copy of this, never the tagged commit's (`verifyHead` below is what it calls).
  *
- * @category rules
+ * @category programs
  */
 export const verifyTag = Effect.fn("Release.verifyTag")(function* (
   tag: string
@@ -1374,9 +1972,11 @@ export const verifyTag = Effect.fn("Release.verifyTag")(function* (
 })
 
 /**
- * Whether the commit CI just passed on, on a release branch, may deploy production (Benjamin's decision of
- * 2026-11-22, "After CI on the release branch"). The deploy workflow runs this from `main`'s copy of the code, so a
+ * Whether the commit CI just passed on, on a release branch, may deploy production: production deploys only after
+ * CI on the release branch. The deploy workflow runs this from `main`'s copy of the code, so a
  * release branch cannot bring its own guard:
+ *
+ * **Details**
  *
  * - the branch is `release/<major>.<minor>` and the commit is still its head as the remote holds it (an older
  *   commit's turn has passed: nothing deploys for it);
@@ -1384,7 +1984,7 @@ export const verifyTag = Effect.fn("Release.verifyTag")(function* (
  *   are pushed to a release branch before they are tagged, and nothing deploys until the tag is on the head;
  * - that tag passes `verifyTag`.
  *
- * @category rules
+ * @category programs
  */
 export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   readonly branch: string
@@ -1393,20 +1993,34 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   const { branch } = input
   if (O.isNone(releaseLineOf(branch))) return A.of<TagFinding>(TagFinding.cases.NotAReleaseBranch.make({ branch }))
   const commit = short(input.commit)
-  const cannotTell: {
-    (said: string): (step: string) => A.NonEmptyArray<TagFinding>
-    (step: string, said: string): A.NonEmptyArray<TagFinding>
-  } = dual(2, (step: string, said: string) =>
-    A.of<TagFinding>(TagFinding.cases.CannotTell.make({ tag: commit, said: `git could not ${step}: ${said}` }))
-  )
-  if (!S.is(CommitSha)(input.commit)) {
-    return cannotTell("read the commit", `"${input.commit}" is not a commit's full hash`)
+  if (!CommitSha.is(input.commit)) {
+    return headCannotTell({ commit, step: "read the commit", said: `"${input.commit}" is not a commit's full hash` })
   }
   const head = yield* asked(["rev-parse", "--verify", `refs/remotes/origin/${branch}^{commit}`])
-  if (head.code !== 0) return cannotTell(`read where origin/${branch} is`, head.said)
+  if (head.code !== 0) return headCannotTell({ commit, step: `read where origin/${branch} is`, said: head.said })
   if (head.printed !== input.commit) return A.of<TagFinding>(TagFinding.cases.Moved.make({ branch, commit }))
+  return yield* headTagFindings({ branch, commit: input.commit })
+})
+
+/** A finding that git could not answer a step of `release verify-head` about a commit, shown by its short hash. */
+const headCannotTell = (problem: {
+  readonly commit: string
+  readonly step: string
+  readonly said: string
+}): A.NonEmptyArray<TagFinding> =>
+  A.of<TagFinding>(
+    TagFinding.cases.CannotTell.make({ tag: problem.commit, said: `git could not ${problem.step}: ${problem.said}` })
+  )
+
+/** The one `v*` tag on a release branch's head, judged by `verifyTag` when it is a release of the branch's own line. */
+const headTagFindings = Effect.fnUntraced(function* (input: {
+  readonly branch: string
+  readonly commit: string
+}): Effect.fn.Return<A.NonEmptyArray<TagFinding>, RepoError, Repo> {
+  const { branch } = input
+  const commit = short(input.commit)
   const listed = yield* asked(["tag", "--points-at", input.commit, "--list", "v*"])
-  if (listed.code !== 0) return cannotTell("list the tags on the commit", listed.said)
+  if (listed.code !== 0) return headCannotTell({ commit, step: "list the tags on the commit", said: listed.said })
   const tags = linesOf(listed.printed)
   const [tag, ...more] = tags
   if (tag === undefined) return A.of<TagFinding>(TagFinding.cases.NoTag.make({ branch, commit }))
@@ -1422,7 +2036,7 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
 /**
  * The tag that may deploy, when the findings say one may.
  *
- * @category rules
+ * @category getters
  */
 export const deployable = (findings: ReadonlyArray<TagFinding>): O.Option<string> =>
   O.map(A.findFirst(findings, TagFinding.guards.MayDeploy), (found) => found.tag)

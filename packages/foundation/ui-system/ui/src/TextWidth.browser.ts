@@ -20,8 +20,9 @@ class FontFamilies extends S.Opaque<FontFamilies, { readonly brand: unique symbo
     sans: fontFamilyWithDefault("sans-serif").annotateKey({ description: "Computed sans-serif font stack" }),
     mono: fontFamilyWithDefault("monospace").annotateKey({ description: "Computed monospace font stack" })
   }).pipe($I.annotate("FontFamilies", { description: "Font stacks used when measuring a table cell." }))
-) {}
-const readFamilies = S.decodeOption(FontFamilies)
+) {
+  static readonly decodeOption = S.decodeOption(FontFamilies)
+}
 
 // The outer Option distinguishes not initialized from a browser that has no 2D context.
 let context: O.Option<O.Option<CanvasRenderingContext2D>> = O.none()
@@ -42,7 +43,7 @@ const fontFamilies = (): O.Option<FontFamilies> =>
     onSome: O.some,
     onNone: () => {
       const style = getComputedStyle(document.documentElement)
-      const read = readFamilies({
+      const read = FontFamilies.decodeOption({
         sans: style.getPropertyValue("--font-sans"),
         mono: style.getPropertyValue("--font-mono")
       })
@@ -60,31 +61,69 @@ type TextWidthOptions = { readonly medium: boolean; readonly mono: boolean }
 /**
  * The width of `text` in the table's face: the text face, or the mono face a SKU is set in; `medium` is the weight
  * a proposed value's chip uses. The same text is measured once.
+ *
+ * @category getters
  */
 export const textWidth: {
+  /**
+   * Data-last. Estimating SKU width without a canvas.
+   *
+   * **Example** (Estimating SKU width without a canvas)
+   *
+   * ```ts
+   * import { textWidth } from "@inventory/ui/TextWidth.browser"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
+   * const measure = textWidth({ medium: true, mono: true })
+   * measure("A123") // => 30
+   * ```
+   */
   (options: TextWidthOptions): (text: string) => number
+  /**
+   * Data-first. Giving an empty label zero width.
+   *
+   * **Example** (Giving an empty label zero width)
+   *
+   * ```ts
+   * import { textWidth } from "@inventory/ui/TextWidth.browser"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
+   * textWidth("", { medium: false, mono: false }) // => 0
+   * ```
+   */
   (text: string, options: TextWidthOptions): number
 } = dual(2, (text: string, options: TextWidthOptions): number => {
   const medium = options.medium
   const mono = options.mono
   const key = `${medium ? "m" : "r"}${mono ? "c" : "t"}${text}`
-  return O.match(MutableHashMap.get(cache, key), {
-    onSome: (known) => known,
-    onNone: () =>
-      O.match(canvasContext(), {
-        onNone: () => text.length * 7.5,
-        onSome: (context) => {
-          const font = O.map(fontFamilies(), (families) => (mono ? families.mono : families.sans))
-          return O.match(font, {
-            onNone: () => text.length * 7.5,
-            onSome: (family) => {
-              context.font = `${medium ? 500 : 400} ${tableTextSize}px ${family}`
-              const width = context.measureText(text).width
-              MutableHashMap.set(cache, key, width)
-              return width
-            }
-          })
-        }
-      })
-  })
+  return cache.pipe(
+    MutableHashMap.get(key),
+    O.match({
+      onSome: (known) => known,
+      onNone: () =>
+        O.match(canvasContext(), {
+          onNone: () => text.length * 7.5,
+          onSome: (context) => {
+            const font = O.map(fontFamilies(), (families) => (mono ? families.mono : families.sans))
+            return O.match(font, {
+              onNone: () => text.length * 7.5,
+              onSome: (family) => {
+                context.font = `${medium ? 500 : 400} ${tableTextSize}px ${family}`
+                const width = context.measureText(text).width
+                MutableHashMap.set(cache, key, width)
+                return width
+              }
+            })
+          }
+        })
+    })
+  )
 })

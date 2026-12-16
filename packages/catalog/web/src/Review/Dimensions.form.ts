@@ -26,7 +26,11 @@ import { $I } from "../internal/identity.ts"
 import { dimensionsCell } from "./CellDrafts.rules.ts"
 import type { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
 
-/** Dimensions as the cell's JSON text: what Save writes once every box reads. */
+/**
+ * Dimensions as the cell's JSON text: what Save writes once every box reads.
+ *
+ * @category formatting
+ */
 export const dimensionsText = (sizes: Dimensions): string =>
   stringify({ length: sizes.length, width: sizes.width, height: sizes.height, unit: sizes.unit })
 
@@ -66,7 +70,11 @@ const dimensionsBoxesFor = (words: WordsShape) =>
     )
   })
 
-/** The dimensions popover's boxes, each read as the import reads the cell */
+/**
+ * The dimensions popover's boxes, each read as the import reads the cell
+ *
+ * @category models
+ */
 export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
   dimensionsBoxesFor(englishWords).pipe(
     $I.annotate("DimensionsBoxes", {
@@ -75,8 +83,12 @@ export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand:
   )
 ) {}
 
-/** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
 export declare namespace DimensionsBoxes {
+  /**
+   * What the dimensions popover holds as typed: the text of each measurement and the unit chosen.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly length: string
     readonly width: string
@@ -93,6 +105,8 @@ export declare namespace DimensionsBoxes {
  *
  * The contract checks the dimensions after the form decodes its boxes.
  *
+ * The item's dimensions the popover's boxes read into.
+ *
  * @category models
  */
 export const DimensionsForm = DimensionsBoxes.pipe(
@@ -100,11 +114,14 @@ export const DimensionsForm = DimensionsBoxes.pipe(
   $I.annotate("DimensionsForm", { description: "The popover's boxes read into an item's checked dimensions" })
 )
 
-/** The item's dimensions the popover's boxes read into. */
 export type DimensionsForm = typeof DimensionsForm.Type
 
-/** What the dimensions popover holds as typed: the text of each measurement and the unit chosen. */
 export declare namespace DimensionsForm {
+  /**
+   * What the dimensions popover holds as typed: the text of each measurement and the unit chosen.
+   *
+   * @category models
+   */
   export type Encoded = DimensionsBoxes.Encoded
 }
 
@@ -121,5 +138,9 @@ export const dimensionsFormFor = (words: WordsShape) =>
     )
   })
 
-/** The English form for editing a dimensions cell. */
+/**
+ * The English form for editing a dimensions cell.
+ *
+ * @category constants
+ */
 export const dimensionsForm = dimensionsFormFor(englishWords)

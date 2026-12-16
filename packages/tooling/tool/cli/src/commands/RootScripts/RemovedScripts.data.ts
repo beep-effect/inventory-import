@@ -12,7 +12,7 @@ import { RemovedScript } from "./RootScripts.schema.ts"
 /**
  * The root scripts that go, by name.
  *
- * @category data
+ * @category constants
  */
 export const removedScripts: ReadonlyArray<RemovedScript> = [
   RemovedScript.make({ name: "alchemy:check", command: "bun run beep vendor alchemy check", passesDashes: false }),

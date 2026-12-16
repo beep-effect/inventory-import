@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:857d22d6a0d113428d11c5d89243f620d13d773a57e6784d55adcd60c71fdda4",
+  "review_key": "similar-code:review:v1:dcf47ee07f0160e5f55731e8ef345ba4ac84f972ca7b911d82f0e7817e5298c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterValueInput picks a value box from a TanStack column's meta and a ColumnFilterItem's operator; the package's picks one from a FilterMenuColumn's kind and a row draft's operator. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

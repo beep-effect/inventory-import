@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:faf1b886d5fb4b2aa86505d6207bb97a2aa6125491a8db0281da6a7207597c43",
+  "review_key": "similar-code:review:v1:6fa481b65e33f9bed06d8907a1db6ef42e6ff0acd2796449b54512700229bda4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderEntries draws the menu's entries for a heading; DataTableColumnHeader decides whether there is a menu at all and draws the trigger around them. Part versus whole."
+}

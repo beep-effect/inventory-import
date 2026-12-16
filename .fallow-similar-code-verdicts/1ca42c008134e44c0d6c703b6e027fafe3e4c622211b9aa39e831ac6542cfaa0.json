@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ca42c008134e44c0d6c703b6e027fafe3e4c622211b9aa39e831ac6542cfaa0",
+  "review_key": "similar-code:review:v1:380fba88fbd4df7757cd98c54b0ba122694513a42d20c70ce56f257680096b4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyHeader (empty.tsx) renders <div> (slot `empty-header`) with \"flex max-w-sm flex-col items-center gap-2 text-center\"; TourHeader (tour.tsx) renders <div> (slot `tour-header`) with \"flex flex-col gap-1.5 pe-6 text-start\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

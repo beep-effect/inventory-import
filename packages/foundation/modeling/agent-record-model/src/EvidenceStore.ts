@@ -14,6 +14,10 @@ import { ObjectKey, Tombstone } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * One object to keep
+ *
+ * **Details**
+ *
  * One object to keep: its key and its bytes.
  *
  * @category models
@@ -25,8 +29,12 @@ export class StoredObject extends S.Opaque<StoredObject, { readonly brand: uniqu
   }).pipe($I.annotate("StoredObject", { description: "One object to keep" }))
 ) {}
 
-/** `StoredObject` on the wire. */
 export declare namespace StoredObject {
+  /**
+   * `StoredObject` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly bytes: Uint8Array
@@ -34,6 +42,10 @@ export declare namespace StoredObject {
 }
 
 /**
+ * The objects to delete, and their tombstone
+ *
+ * **Details**
+ *
  * An erase: the objects to delete, and the tombstone that says what went and why.
  *
  * @category models
@@ -45,8 +57,12 @@ export class EraseRequest extends S.Opaque<EraseRequest, { readonly brand: uniqu
   }).pipe($I.annotate("EraseRequest", { description: "The objects to delete, and their tombstone" }))
 ) {}
 
-/** `EraseRequest` on the wire. */
 export declare namespace EraseRequest {
+  /**
+   * `EraseRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly keys: ReadonlyArray<string>
     readonly tombstone: Tombstone.Encoded

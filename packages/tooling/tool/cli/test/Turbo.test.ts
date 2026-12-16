@@ -1,5 +1,5 @@
 /**
- * The turbo codecs of schema-and-unions step 7 (C09): a task key and an input, each read into its union as the hand
+ * The turbo codecs (C09): a task key and an input, each read into its union as the hand
  * code it replaces read it, and written back as it was.
  *
  * @packageDocumentation
@@ -9,7 +9,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { TurboGlob, TurboInput, TurboInputText, TurboTask, TurboTaskKey, rootTaskOf } from "../src/Turbo.schema.ts"
@@ -63,9 +62,7 @@ describe("a turbo input", () => {
           TurboInput.cases.TakesOut.make({ files: TurboGlob.cases.FromRoot.make({ glob: "dist/**" }) })
         )
       A.forEach(["$TURBO_DEFAULT$", "$TURBO_ROOT$/a.ts", "src/**", "!$TURBO_DEFAULT$", "!!x"], (written) => {
-        expect(O.flatMap(S.decodeOption(TurboInputText)(written), S.encodeOption(TurboInputText))).toEqual(
-          O.some(written)
-        )
+        expect(O.flatMap(TurboInputText.decodeOption(written), TurboInputText.encodeOption)).toEqual(O.some(written))
       })
     })
   )

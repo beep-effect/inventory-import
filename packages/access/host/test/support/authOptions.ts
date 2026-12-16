@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -31,6 +31,13 @@ export declare namespace AuthCallFailed {
 /** Keep an unexpected Better Auth rejection in the test's error channel. */
 export const rejectedAuthCall = (cause: unknown) => AuthCallFailed.make({ cause })
 
+/** A response's JSON body read as `schema`: an unreadable or unexpected body fails the test. */
+export const readJson = <A, I>(schema: S.Codec<A, I>) =>
+  Effect.fnUntraced(function* (response: Response): Effect.fn.Return<A, AuthCallFailed> {
+    const body = yield* Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall })
+    return yield* S.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(rejectedAuthCall))
+  })
+
 export const choices = {
   baseURL: O.none(),
   secureCookies: false,
@@ -38,7 +45,6 @@ export const choices = {
   rateLimit: true,
   mayCreateAccount: O.none(),
   passwordToVerify: O.none(),
-  backgroundTasks: O.none(),
-  logContext: Context.empty()
+  backgroundTasks: O.none()
 }
 export const secret = Redacted.make("a-test-secret-long-enough-for-better-auth")

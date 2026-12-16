@@ -3,6 +3,8 @@ type: Decision
 title: "`@beep/csv` against `effect/encoding/Csv`: the engine stays, the channels go"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/EffectIdioms/EffectModuleNeeds.data.ts#BEEP_MODULE_OVERLAY
 ---
 
 I asked how much of `packages/foundation/modeling/csv` Effect's own `effect/encoding/Csv` could replace. The agent read

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b9c487334cc18f4d3e0d46fec68628750f2bc8c0eb3c4b3758f1289d4ad5d37",
+  "review_key": "similar-code:review:v1:74e234e474a0f511c82c76721cdca513bea43f89013ad5bf7ddb874508d61728",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithAConfirmStandingIsTakenBack and OnlyOnePassRunsAtATime are separate proved rules of the import's transitions: each guards a different command and states a different condition on before and after. They share only the shape every Rule has (a guard on the command and state, then the condition), and merging them would lose which rule the prover names when one fails."
+}

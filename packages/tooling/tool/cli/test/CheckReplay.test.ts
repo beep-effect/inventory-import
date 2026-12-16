@@ -1,5 +1,5 @@
 /**
- * `check replay` (goals/change-classification, step 3): how a job's check on a commit is read from GitHub's answer,
+ * `check replay`: how a job's check on a commit is read from GitHub's answer,
  * and how the runs the profile would skip are counted beside the red ones.
  *
  * @packageDocumentation
@@ -29,6 +29,7 @@ import {
   replayLines,
   replaySentence
 } from "../src/commands/Check/CheckReplay.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 
 const run: {
   (conclusion: O.Option<string>, completed_at: O.Option<string>): (name: string) => CheckRun
@@ -42,12 +43,25 @@ const row: {
 } = dual(4, (job: ProfileJob, pull: number, skips: boolean, conclusion: O.Option<string>): ReplayRow =>
   ReplayRow.make({ pull, commit: `${pull}abcdef0123456789`, job, skips, conclusion })
 )
+const resolvedRow = (input: {
+  readonly job: ProfileJob
+  readonly pull: number
+  readonly resolvedBy: string
+}): ReplayRow =>
+  ReplayRow.make({
+    pull: input.pull,
+    commit: `${input.pull}abcdef0123456789`,
+    job: input.job,
+    skips: true,
+    conclusion: O.some("failure"),
+    resolvedBy: O.some(input.resolvedBy)
+  })
 
 describe("a job's check on a commit", () => {
   it.effect(
     "is decoded from a page of GitHub's answer, a check still running among them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const page = yield* S.decodeEffect(S.fromJsonString(CheckRunsPage))(
+      const page = yield* CheckRunsPage.FromJson.decodeEffect(
         '{"total_count":2,"check_runs":[{"name":"Preview","conclusion":"failure","completed_at":"2026-11-29T10:00:00Z","id":1},{"name":"Fallow audit","conclusion":null,"completed_at":null}]}'
       )
       expect(A.map(page.check_runs, (each) => each.conclusion)).toEqual([O.some("failure"), O.none()])
@@ -63,6 +77,15 @@ describe("a job's check on a commit", () => {
     expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("success"))
     expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "prove" })).toEqual(O.none())
+  })
+  it("reads a run that CI's plan packed with another partition as the run of each it names", () => {
+    const packed = `${jobCheckNames["two-reviewers"]} + ${jobCheckNames.web}`
+    const runs = [run(packed, O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
+    expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("failure"))
+    expect(lastConclusion({ runs, job: "two-reviewers" })).toEqual(O.some("failure"))
+    expect(lastConclusion({ runs, job: "slow" })).toEqual(O.none())
+    const fleetRuns = [run(`Fleet / ${jobCheckNames.rest}`, O.some("success"), O.some("2026-11-29T10:30:00Z"))]
+    expect(lastConclusion({ runs: fleetRuns, job: "rest" })).toEqual(O.some("success"))
   })
   it("has a name for every job, no two the same", () => {
     const names = A.map(ProfileJob.literals, (job) => jobCheckNames[job])
@@ -98,23 +121,46 @@ describe("the replay's lines", () => {
       O.some("web: 4 runs, 2 red; 2 would be skipped, 1 of them red (#3@3abcdef0)")
     )
   })
+  it("clears skipped reds resolved by a later passing commit into skippedFlake while leaving unresolved ones in skippedRed", () => {
+    const withFlake = [
+      ...rows,
+      resolvedRow({
+        job: "two-reviewers",
+        pull: 1341,
+        resolvedBy: "769ae892f217fdf73a7f749709f364af02b6d781"
+      }),
+      row("two-reviewers", 1341, true, O.some("success")),
+      row("two-reviewers", 1342, true, O.some("failure"))
+    ]
+    const found = A.findFirst(replayLines(withFlake), (each) => each.job === "two-reviewers")
+    expect(O.map(found, (each) => [each.ended, each.red, each.wouldSkip, each.skippedRed, each.skippedFlake])).toEqual(
+      O.some([3, 2, 3, ["#1342@1342abcd"], ["#1341@1341abcd"]])
+    )
+    expect(O.map(found, replaySentence)).toEqual(
+      O.some(
+        "two-reviewers: 3 runs, 2 red; 3 would be skipped, 1 of them red (#1342@1342abcd); 1 flake cleared by a later pass (#1341@1341abcd)"
+      )
+    )
+  })
 })
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("on this repository", (it) => {
   it.effect(
-    "each job's check name is a job's name in a workflow, so a renamed job is not read as never run",
+    "each job's check name is a partition's name in the table or a job's name in a workflow, so a renamed job is not read as never run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const texts = yield* Effect.forEach(
-        ["ci.yml", "deploy.yml", "fallow.yml"],
+        ["fleet-deploy.yml", "fleet-fallow.yml"],
         (file) => repo.text(repo.join(repo.root, ".github/workflows", file)),
         { concurrency: 1 }
       )
       const all = A.join(texts, "\n")
+      const partitionNames = A.map(partitions, (partition) => partition.name)
       for (const job of ProfileJob.literals) {
-        expect(Str.includes(`name: ${jobCheckNames[job]}\n`)(all), job).toBe(true)
+        const name = jobCheckNames[job]
+        expect(A.contains(partitionNames, name) || Str.includes(`name: ${name}\n`)(all), job).toBe(true)
       }
     })
   )

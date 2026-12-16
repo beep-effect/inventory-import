@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f8ecc936d1398a68033b0473b2ad5e9777c3651cc5d2b200aceaa64b14b811b",
+  "review_key": "similar-code:review:v1:8420447d637826603dcfc270b948587ded325bba1491150c90f39316228843d9",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jsonl Properties.test.ts returns a reusable Effect.fnUntraced check function for callers to compose, while markdown Markdown.property.test.ts registers an it.effect.prop test case directly."
+}

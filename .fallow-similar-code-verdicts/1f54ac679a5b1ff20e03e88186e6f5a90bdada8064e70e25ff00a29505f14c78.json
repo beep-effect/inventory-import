@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f54ac679a5b1ff20e03e88186e6f5a90bdada8064e70e25ff00a29505f14c78",
+  "review_key": "similar-code:review:v1:bb158bfd8bef29dfc55f864b0fd5994a592102d17d98fe4fc9d622e1f2fc9d8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetHeader (sheet.tsx) renders `sheet-header` as <div> with \"flex flex-col gap-1.5 p-4\"; DrawerHeader (drawer.tsx) renders `drawer-header` as <div> with \"flex flex-col gap-0.5 p-4\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

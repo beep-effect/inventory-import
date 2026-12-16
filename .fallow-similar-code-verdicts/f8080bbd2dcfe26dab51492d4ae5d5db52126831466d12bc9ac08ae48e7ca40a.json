@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8080bbd2dcfe26dab51492d4ae5d5db52126831466d12bc9ac08ae48e7ca40a",
+  "review_key": "similar-code:review:v1:368d7c5d045c5fa0aa730aff2fa4d4a508707f2721feef058c9ba90d25976395",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The ActivityTrail test's line builds a fixture Activity for the trail's merge rules from a number id, a fixed organization and member and a millisecond, so a test reads as ids and instants; memoryState's line is the catalog twin's constructor of the confirm's line from the write's own id, member, name and detail. A test fixture and a production constructor, each over Activity.make."
+}

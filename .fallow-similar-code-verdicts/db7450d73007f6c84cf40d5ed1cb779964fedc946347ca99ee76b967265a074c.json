@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db7450d73007f6c84cf40d5ed1cb779964fedc946347ca99ee76b967265a074c",
+  "review_key": "similar-code:review:v1:114a99c299852917f02cd974f6fcf81a48f2c46ed8f572f0d063288a5c72f7a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

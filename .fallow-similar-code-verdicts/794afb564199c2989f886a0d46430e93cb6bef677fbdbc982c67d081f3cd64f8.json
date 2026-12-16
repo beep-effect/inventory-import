@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:794afb564199c2989f886a0d46430e93cb6bef677fbdbc982c67d081f3cd64f8",
+  "review_key": "similar-code:review:v1:d73b9e13fa16f1e996833806954ff42adb94acd4dcfd489a39923bf722b01ad2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "uiComponentsCode withStatement pairs each declaration found with its statement; shapesCode declaredAt lists the functions and variable declarators a statement declares. Only a walk over a statement is alike."
+}

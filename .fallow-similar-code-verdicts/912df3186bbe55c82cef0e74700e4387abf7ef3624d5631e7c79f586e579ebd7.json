@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:912df3186bbe55c82cef0e74700e4387abf7ef3624d5631e7c79f586e579ebd7",
+  "review_key": "similar-code:review:v1:290a10c6f33da254ba9a3adfc10a5a07fc040a7513a3945ea752da48e35190cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inLineRange takes a shared-line tag and adjacent spaces; ownLineRange recognizes a tag occupying its own line and includes its line break."
+}

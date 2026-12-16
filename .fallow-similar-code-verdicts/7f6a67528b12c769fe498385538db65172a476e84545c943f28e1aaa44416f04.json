@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f6a67528b12c769fe498385538db65172a476e84545c943f28e1aaa44416f04",
+  "review_key": "similar-code:review:v1:1e41811584f91b5837ab3c7c8ec6361a44d2f7eb6f3d8045ac29ba59e3358dd0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableViewOptionsColumns and ReorderedColumns are distinct sibling components with different props and responsibilities."
+}

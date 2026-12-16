@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c91e6c33aea08945cc4d33241e3e1d6526a59843043e9ee070af4f6b4ebee825",
+  "review_key": "similar-code:review:v1:35f0c3b065a8a0d358d194c853e626195264612dbc2ad7b96349f671d9dac3fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Forbidden matches HTTP 403, AuthorizationFault and permission codes 5020 or 120. Authentication matches HTTP 401, AuthenticationFault and credential codes 100, 110 or 3200. The caller dispatches them to distinct typed errors."
+}

@@ -1,6 +1,5 @@
 /**
- * The region's own part: what the run did, behind the toolbar's Activity button.
- * `ReviewRegion.component.tsx` draws it. Moved from `internal/region/ActivityPanel.tsx`.
+ * Shows what the import run did when the person opens Activity from the review toolbar.
  *
  * @packageDocumentation
  */
@@ -12,14 +11,18 @@ import { CheckIcon } from "lucide-react"
 import * as React from "react"
 
 import { AgentRun } from "@inventory/ui/AgentRun.component"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@inventory/ui/components/drawer"
 
 import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
 import { RegionControl } from "./RegionControls.catalog.ts"
 import { useControls } from "./RegionReader.hook.ts"
 import type { Activity } from "./values/Activity.value.ts"
 
-/** What the activity panel is given: the run, whether it is open, and where focus goes back to. */
+/**
+ * What the activity panel is given: the run, whether it is open, and where focus goes back to.
+ *
+ * @category models
+ */
 export type ActivityPanelProps = {
   readonly activity: Activity
   readonly open: boolean
@@ -28,7 +31,11 @@ export type ActivityPanelProps = {
   readonly returnFocus: React.RefObject<HTMLButtonElement | null>
 }
 
-/** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */
+/**
+ * What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost.
+ *
+ * @category constructors
+ */
 export function ActivityPanel(props: ActivityPanelProps) {
   const say = useControls()
   const c = RegionControl.cases
@@ -72,17 +79,14 @@ export function ActivityPanel(props: ActivityPanelProps) {
     </div>
   )
   // Opened from a plain button, so the panel has no trigger of its own to give focus back to.
-  const giveBack = (event: Event) => {
-    event.preventDefault()
-    props.returnFocus.current?.focus()
-  }
+  const giveBack = () => props.returnFocus.current
   if (props.narrow) {
     return (
       <React.Suspense fallback={null}>
         <PhoneDrawerLazy
           open={props.open}
           onOpenChange={props.onOpenChange}
-          onCloseAutoFocus={giveBack}
+          finalFocus={giveBack}
           title={title}
           description={description}
           quietDescription
@@ -93,14 +97,14 @@ export function ActivityPanel(props: ActivityPanelProps) {
     )
   }
   return (
-    <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent onCloseAutoFocus={giveBack} closeLabel={say(c.Close.make({}))}>
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription className="sr-only">{description}</SheetDescription>
-        </SheetHeader>
+    <Drawer side="right" open={props.open} onOpenChange={props.onOpenChange}>
+      <DrawerContent finalFocus={giveBack} closeLabel={say(c.Close.make({}))}>
+        <DrawerHeader>
+          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerDescription className="sr-only">{description}</DrawerDescription>
+        </DrawerHeader>
         {body}
-      </SheetContent>
-    </Sheet>
+      </DrawerContent>
+    </Drawer>
   )
 }

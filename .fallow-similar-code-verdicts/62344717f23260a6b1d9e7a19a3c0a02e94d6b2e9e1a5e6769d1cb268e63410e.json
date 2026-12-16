@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:62344717f23260a6b1d9e7a19a3c0a02e94d6b2e9e1a5e6769d1cb268e63410e",
+  "review_key": "similar-code:review:v1:acdb6b82827a7bb0b69832234ff39bb8e4398f0724261be639499893a19a0582",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "exactly takes one length and calls between with it as both ends; between takes two. One is already written in terms of the other."
+}

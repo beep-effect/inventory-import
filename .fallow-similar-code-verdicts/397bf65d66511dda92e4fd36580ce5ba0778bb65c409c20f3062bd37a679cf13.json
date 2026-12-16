@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:397bf65d66511dda92e4fd36580ce5ba0778bb65c409c20f3062bd37a679cf13",
+  "review_key": "similar-code:review:v1:c6eec002d0c368be54cea3de111abc7ad202bebde1cbe8293deae7655e182b0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "before annotates the current span; onRequest also writes the attributes to the serving request. Different targets."
+}

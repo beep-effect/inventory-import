@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cd2581fad7f0d87a77c6c5e042c8ea9258867e13e273ddaa1f42c6a848a7041",
+  "review_key": "similar-code:review:v1:f5ff2162572ab6549917572a3fe0f047a332a82e6e4246825a6b21cc57741fcf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeOutput is a test helper decoding a tool result as an Effect; decodeInputSync is the vendored Fn schema's synchronous input decoder. A test probe and a library internal of another package."
+}

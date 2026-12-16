@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:66079b10eaa304a293f5cd2c4335aa1cdb99d0c59d84c7f63e001596f3436c70",
+  "review_key": "similar-code:review:v1:410fb370f2eea49bff10a082aa25be2d407eb5d938191472b6aa8fcd6e5b3dee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportReview.rules toServerDecision turns the screen's ReviewDecision into a server RowDecision with its stored answer; Review firstDecisions computes the first held-back decisions from a review."
+}

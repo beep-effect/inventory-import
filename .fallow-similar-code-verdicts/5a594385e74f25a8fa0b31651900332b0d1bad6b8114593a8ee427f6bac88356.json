@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a594385e74f25a8fa0b31651900332b0d1bad6b8114593a8ee427f6bac88356",
+  "review_key": "similar-code:review:v1:557eb5a90207a92f70bc62c07d9af78831b79ab976290cb5849401990f135551",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Mapping matchColumns picks a column per field from choices and headings and samples examples; ReviewChoices choicesAt rebuilds the person's MappingChoices from the matching history. Different inputs and outputs."
+}

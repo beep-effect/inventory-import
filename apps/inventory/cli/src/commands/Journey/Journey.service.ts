@@ -7,12 +7,12 @@
  */
 
 import * as BunSocketServer from "@effect/platform-bun/BunSocketServer"
-import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -22,17 +22,22 @@ import * as NetAddress from "effect/net/NetAddress"
 import type { Browser } from "playwright-core"
 import { chromium } from "playwright-core"
 
+import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import type { Running } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
-import type { CommandFailed, ToolUnstarted } from "../../Cli.errors.ts"
+import type { ToolUnstarted } from "../../Cli.errors.ts"
+import { CommandFailed } from "../../Cli.errors.ts"
+import type { JourneyFailed } from "./Journey.errors.ts"
 import { BrowserMissing, ServerLate, ServerStopped, StepThrew } from "./Journey.errors.ts"
-import { browserPlaces, catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
+import { catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
+import { lateWords, noBrowser, stoppedWords } from "./TwoReviewers.rules.ts"
 
 /** What the development server is started with: its port, and the variables it gets beside the process's own. */
 export interface ServerRun {
   readonly port: number
-  readonly env: Readonly<Record<string, string>>
+  readonly env: R.ReadonlyRecord<string, string>
 }
 
 /**
@@ -58,9 +63,6 @@ export interface JourneyShape {
   readonly launched: (executablePath: string) => Effect.Effect<Browser, StepThrew, Scope.Scope>
 }
 
-/** What a step threw, kept whole for the journey to word. */
-const threw = (thrown: unknown) => StepThrew.make({ thrown })
-
 /**
  * Wait for this process's ready message while continuing to drain its output for the whole scope.
  *
@@ -83,7 +85,12 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
             onSome: (origin) => Deferred.succeed(ready, origin).pipe(Effect.asVoid)
           })
         ),
-        Effect.when(Effect.map(Deferred.isDone(ready), (done) => !done))
+        Effect.when(
+          ready.pipe(
+            Deferred.isDone,
+            Effect.map((done) => !done)
+          )
+        )
       )
     ),
     Effect.forkScoped
@@ -107,16 +114,11 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
 const make = Effect.gen(function* () {
   const app = yield* App
 
-  const browser: JourneyShape["browser"] = Effect.gen(function* () {
-    const named = yield* Config.option(Config.String("CHROME_PATH")).pipe(Effect.orElseSucceed(O.none))
-    const places = browserPlaces(named)
-    const found = yield* Effect.findFirst(places, (place) => app.exists(place))
-    return yield* Effect.fromOption(found).pipe(Effect.mapError(() => BrowserMissing.make({ places })))
-  })
+  const browser: JourneyShape["browser"] = findSystemChrome(app.exists).pipe(BrowserMissing.mapError())
 
   const freePort: JourneyShape["freePort"] = Effect.scoped(
     Effect.gen(function* () {
-      const probe = yield* BunSocketServer.make({ port: 0, host: "127.0.0.1" }).pipe(Effect.mapError(threw))
+      const probe = yield* BunSocketServer.make({ port: 0, host: "127.0.0.1" }).pipe(StepThrew.mapError())
       return NetAddress.isInetAddress(probe.address)
         ? probe.address.port
         : yield* StepThrew.make({ thrown: "the system gave no port" })
@@ -150,7 +152,10 @@ const make = Effect.gen(function* () {
 
   const launched: JourneyShape["launched"] = (executablePath) =>
     Effect.acquireRelease(
-      Effect.tryPromise({ try: () => chromium.launch({ executablePath, args: ["--no-sandbox"] }), catch: threw }),
+      Effect.tryPromise({
+        try: () => chromium.launch({ executablePath, args: ["--no-sandbox"] }),
+        catch: StepThrew.fromCause
+      }),
       (opened) => Effect.promise(() => opened.close())
     )
 
@@ -165,4 +170,52 @@ const make = Effect.gen(function* () {
 export class Journey extends Context.Service<Journey, JourneyShape>()($I.id("Journey")) {
   /** The journey's ground, on the app around the CLI. */
   static readonly layer = Layer.effect(Journey, make)
+}
+
+/**
+ * One step of a journey in the browser: the page's promise, failing as `CommandFailed` with the sentence `message` when
+ * it rejects. The rejection itself is dropped, since a Playwright error can include the text typed into the page.
+ *
+ * @category constructors
+ */
+export const step =
+  (message: string) =>
+  <A>(run: Parameters<typeof Effect.promise<A>>[0]): Effect.Effect<A, CommandFailed> =>
+    Effect.tryPromise({ try: run, catch: () => CommandFailed.make({ message }) })
+
+/**
+ * The disposable Inventory site served and Chromium launched on it: where a journey that signs in on the site starts.
+ *
+ * @category programs
+ */
+export const servedInChromium: Effect.Effect<
+  { readonly origin: string; readonly browser: Browser },
+  ServerStopped | ServerLate | ToolUnstarted | BrowserMissing | StepThrew,
+  Journey | Scope.Scope
+> = Effect.gen(function* () {
+  const journey = yield* Journey
+  const origin = yield* journey.servedCatalog
+  const executable = yield* journey.browser
+  const browser = yield* journey.launched(executable)
+  return { origin, browser }
+})
+
+/**
+ * Translate browser and Dev server failures for a named journey. Each command controls which browser
+ * details are safe to include in its diagnostic.
+ *
+ * @category constructors
+ */
+export const journeyFailures = (input: {
+  readonly name: string
+  readonly stepMessage: (error: StepThrew) => string
+}) => {
+  const failed = (words: string) => Effect.fail(CommandFailed.make({ message: `${input.name} FAIL  ${words}` }))
+  return {
+    BrowserMissing: (error: BrowserMissing) => failed(noBrowser(error.places)),
+    StepThrew: (error: StepThrew) => error.pipe(input.stepMessage, failed),
+    JourneyFailed: (error: JourneyFailed) => failed(error.message),
+    ServerStopped: (error: ServerStopped) => error.pipe(stoppedWords, failed),
+    ServerLate: (error: ServerLate) => error.pipe(lateWords, failed)
+  }
 }

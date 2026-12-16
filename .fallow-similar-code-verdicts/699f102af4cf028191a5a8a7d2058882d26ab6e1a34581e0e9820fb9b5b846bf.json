@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:699f102af4cf028191a5a8a7d2058882d26ab6e1a34581e0e9820fb9b5b846bf",
+  "review_key": "similar-code:review:v1:3f14acb8d71086b1e157b496628aa1ba2d5afb6b39bcaa9d86fadfbfe4959317",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7de28448da201155c748b6119c3d8fd1130c3f302ce43631abf1bd47e333424f",
+  "review_key": "similar-code:review:v1:e676fe97d7724b4ccec06b1951f629ec4db174232942d25067fb699ba40ba47f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "startOfYear sets month 1 day 1; startOfMonth keeps the month and sets day 1. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

@@ -12,6 +12,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { SignUpRule } from "./SignUpRule.value.ts"
 
@@ -44,7 +46,10 @@ const SignUpCodec = SignUpWords.pipe(
         : { kind: "Invited", emails: words.length === 1 && words[0] === "closed" ? [] : A.dedupe(words) }
     ),
     encode: SchemaGetter.transformEffect(encodeWords)
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 const GeneratedSettingText = S.Union([
@@ -53,25 +58,41 @@ const GeneratedSettingText = S.Union([
   S.String.check(S.isPattern(/^[a-z]{1,32}@example\.test$/))
 ])
 
-/** Decodes the SIGN_UP setting into its complete admission rule. */
+/**
+ * The SIGN_UP setting decoded into an account admission rule
+ *
+ * **Details**
+ *
+ * Decodes the SIGN_UP setting into its complete admission rule.
+ *
+ * @category models
+ */
 export const SignUpSetting = SignUpCodec.pipe(
   S.decodeTo(
-    S.declare(S.is(SignUpRule), {
+    S.declare(SignUpRule.is, {
       toCodecArbitrary: () =>
         S.link<SignUpRule>()(GeneratedSettingText, {
           decode: SchemaGetter.transformEffect((text) =>
-            S.decodeEffect(SignUpCodec)(text).pipe(Effect.mapError((error) => error.issue))
+            SignUpCodec.decodeEffect(text).pipe(Effect.mapError((error) => error.issue))
           ),
           encode: SchemaGetter.forbiddenEncoding
         })
     })
   ),
-  $I.annotate("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" })
+  $I.annotate("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeResult: S.decodeResult(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
-/** The decoded value of `SignUpSetting`: a `SignUpRule`. */
 export type SignUpSetting = typeof SignUpSetting.Type
-/** The encoded value of `SignUpSetting`, written out: the setting's words as it holds them. */
 export declare namespace SignUpSetting {
+  /**
+   * The environment setting's written form before it is decoded to an admission rule.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

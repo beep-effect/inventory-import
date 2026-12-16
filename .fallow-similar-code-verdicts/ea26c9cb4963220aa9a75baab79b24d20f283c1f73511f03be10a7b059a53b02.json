@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea26c9cb4963220aa9a75baab79b24d20f283c1f73511f03be10a7b059a53b02",
+  "review_key": "similar-code:review:v1:9d7b7ce50de32f3cacb6a70e7c6bd45df38a42cdba2a3715ab1885cc8f88b735",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "calleeName in DocFacets.rules answers a callee's name over the TypeScript API; memberCall in failuresCode answers the MemberExpression callee of an oxc call node."
+}

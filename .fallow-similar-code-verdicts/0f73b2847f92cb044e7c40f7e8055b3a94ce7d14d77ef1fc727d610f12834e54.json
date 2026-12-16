@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f73b2847f92cb044e7c40f7e8055b3a94ce7d14d77ef1fc727d610f12834e54",
+  "review_key": "similar-code:review:v1:d6ecea2e83a5900b8c3c6e8aa4ffea12e92367b05bd11aa566448e1d46232d02",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parsePrimitive parses one operator and partial version; parseRangeComparators parses a whole comparator set, trying a hyphen range first and then a space-separated list of simple comparators."
+}

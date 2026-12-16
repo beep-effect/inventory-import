@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa1167e36a611e13449cbe219ee096f0b2934612cce9e68ee1bf8da14740a4b2",
+  "review_key": "similar-code:review:v1:640af128bdee3f5abd2819df0997a0290f22ed5e77545466f014591f7f092cf2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Passkey.slow.test.ts:makeHandler mounts passkeySite on raw memoryAdapter across D1/Postgres and returns .handler, whereas Sso.slow.test.ts:makeAuth wraps memoryAdapter in uniqueVerificationDatabase for reserveVerificationValue collision rejection, configures mayCreateAccount, trustedOrigins, and Postgres only, and returns the full betterAuth instance."
+}

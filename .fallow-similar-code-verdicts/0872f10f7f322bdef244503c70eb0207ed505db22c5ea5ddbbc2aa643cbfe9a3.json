@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0872f10f7f322bdef244503c70eb0207ed505db22c5ea5ddbbc2aa643cbfe9a3",
+  "review_key": "similar-code:review:v1:d034431acea998a2ccd088a5f9124b9cd1826a0fd8187ea18d7efa5d722fbaed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LongTextCell (vendored data-grid-cell-variants.tsx) edits text in a popover textarea with a save timer; useEditableText is the inline contentEditable text hook the short-text and number cells use. Different editors."
+}

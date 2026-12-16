@@ -1,5 +1,5 @@
 /**
- * Why an admin's "add a person" could not add them, with the two kinds of reason.
+ * Why an admin's "add a person" could not add them, with the three kinds of reason.
  *
  * @packageDocumentation
  */
@@ -13,33 +13,43 @@ import { Sentence } from "@inventory/kernel/Text"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The two reasons an add comes to nothing: nobody signed up with the email, or they are already a member.
+ * Nobody has signed up with the email, they are already a member with another role, or they were removed a moment ago
  *
- * @category schemas
- */
-export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember"]).pipe(
-  $I.annotate("AddPersonProblemKind", {
-    description: "Nobody has signed up with the email, or they are already a member with another role"
-  })
-)
-
-/**
- * The decoded value of `AddPersonProblemKind`.
+ * **Details**
+ *
+ * The three reasons an add comes to nothing: nobody signed up with the email, they are already a member, or, in an
+ * organization the access model holds, the member another admin had just added them as was removed meanwhile, so the
+ * add is held for the admin to send again.
  *
  * @category models
  */
+export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember", "RemovedMeanwhile"]).pipe(
+  $I.annotate("AddPersonProblemKind", {
+    description:
+      "Nobody has signed up with the email, they are already a member with another role, or they were removed a moment ago"
+  })
+)
+
 export type AddPersonProblemKind = typeof AddPersonProblemKind.Type
-/** The encoded value of `AddPersonProblemKind`, written out. */
 export declare namespace AddPersonProblemKind {
-  export type Encoded = "NoAccount" | "AlreadyMember"
+  /**
+   * Whether the email has no account or the account is already a member.
+   *
+   * @category models
+   */
+  export type Encoded = "NoAccount" | "AlreadyMember" | "RemovedMeanwhile"
 }
 
 /**
+ * Why a person could not be added, as data the form shows beside the email typed
+ *
+ * **Details**
+ *
  * Why an admin's "add a person" could not add them, as data the form shows beside the email typed: nobody has
  * signed up with that email (`noAccount`), or they are already in the organization with another role
  * (`alreadyMember`). A problem with what the person typed, so never a request error.
  *
- * @category schemas
+ * @category models
  */
 export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly brand: unique symbol }>()(
   S.TaggedStruct("AddPersonProblem", {
@@ -56,9 +66,15 @@ export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly bran
       description: "Why a person could not be added, as data the form shows beside the email typed"
     })
   )
-) {}
-/** The encoded value of `AddPersonProblem`, written out. */
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace AddPersonProblem {
+  /**
+   * A reason and an action for the add-person form, with the problem kind.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AddPersonProblem"
     readonly kind: AddPersonProblemKind.Encoded

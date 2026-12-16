@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2c5a0ff1fe5ff632181f8beb7eae4ab5c4554ff7a4191aec9038f260effd3f6",
+  "review_key": "similar-code:review:v1:e11f3d5c18b2806a9f408aad60fe0799236ffcc124cd4a4cebca6016af791935",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

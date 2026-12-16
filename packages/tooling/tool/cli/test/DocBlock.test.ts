@@ -13,9 +13,10 @@ import * as Str from "effect/String"
 
 import { Project } from "ts-morph"
 
-import { blockLines, fenceStretches, readBlock } from "../src/commands/Docs/DocBlock.rules.ts"
+import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
+
+import { blockLines, fenceStretches, readBlock, rewriteCategories } from "../src/commands/Docs/DocBlock.rules.ts"
 import { isUrlTarget, linkResolver, writtenLink, writtenLinks } from "../src/commands/Docs/DocLinks.rules.ts"
-import { DocLinkResolution } from "../src/commands/Docs/DocModel.schema.ts"
 import { readSource, unresolvedLink } from "../src/commands/Docs/DocSource.rules.ts"
 
 const block = (lines: ReadonlyArray<string>): string =>
@@ -37,6 +38,11 @@ const sourceOf = (source: string) => {
 }
 
 describe("a doc block", () => {
+  it("preserves CRLF when a category value continues onto the closing line", () => {
+    const raw = "/**\r\n * A layer.\r\n * @category old\r\n * obsolete */"
+    expect(rewriteCategories("layers")(raw)).toEqual(O.some("/**\r\n * A layer.\r\n * @category layers\r\n */"))
+  })
+
   it("reports real tags outside quoted, list and indented code blocks", () => {
     for (const example of [
       ["> ```text", "> @returns literal", "> ```"],
@@ -200,6 +206,45 @@ describe("a doc block", () => {
       gotchas: "Mind the gap."
     })
     expect(codes(tight)).toEqual(["invalid-spacing"])
+  })
+
+  it("keeps both example bodies and the first section while reporting problems in reading order", () => {
+    const raw = block([
+      "A description.",
+      "",
+      "**Example** (Adding)",
+      "",
+      "```ts",
+      "1",
+      "```",
+      "",
+      "**Example** (adding)",
+      "",
+      "```ts",
+      "2",
+      "```",
+      "",
+      "**Details**",
+      "",
+      "First details.",
+      "",
+      "**Details**",
+      "",
+      "Other details."
+    ])
+    const read = readBlock(raw)
+    expect(A.map(read.examples, (example) => [example.title, example.code])).toEqual([
+      ["Adding", "1"],
+      ["adding", "2"]
+    ])
+    expect(read.description.details).toBe("First details.")
+    expect(A.map(read.problems, ({ code, range }) => [code, Str.slice(...range)(raw)])).toEqual([
+      ["duplicate-example", "**Example** (adding)"],
+      ["section-after-example", "**Details**"],
+      ["section-after-example", "**Details**"],
+      ["section-out-of-order", "**Details**"],
+      ["duplicate-section", "**Details**"]
+    ])
   })
 
   it("finds the stretch of each fence, so a link inside one is no link", () => {

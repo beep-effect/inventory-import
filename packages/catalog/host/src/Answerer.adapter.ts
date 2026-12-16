@@ -13,17 +13,16 @@ import * as S from "effect/Schema"
 
 import * as Span from "@beep/observability/Span"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelAnswered, ModelPrompt, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
-import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
+import { ownValue } from "@inventory/kernel/Invariant"
 
 import { $I } from "./internal/identity.ts"
-import { ownValue } from "./internal/ownValue.ts"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
 type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
@@ -39,21 +38,33 @@ const aiAnswer = <A>(codec: S.Codec<A, Record<string, unknown>>) => {
   return Answer
 }
 
-/** A structured answer, and which model gave it (the screen says which one answered). */
+/**
+ * A structured answer, and which model gave it (the screen says which one answered).
+ *
+ * @category models
+ */
 export type AiAnswer<A> = ReturnType<typeof aiAnswer<A>>["Type"]
 
-/** True when a model can be asked; with none, a feature goes straight to its rules and takes no call. */
+/**
+ * True when a model can be asked; with none, a feature goes straight to its rules and takes no call.
+ *
+ * @category predicates
+ */
 export const modelIsOn = (status: ModelStatus): boolean => ModelStatus.guards.On(status)
 
-/** Who answered, in the contract's words. */
+/**
+ * Who answered, in the contract's words.
+ *
+ * @category converting
+ */
 export const answeredByModel = (answered: ModelAnswered): AiAnswer<unknown>["answeredBy"] =>
   AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: answered.model, fallback: answered.fallback })
 
-/** A failure as the contract words it: the trouble, its sentence (`modelSentences`), and whether trying again helps. */
-export const aiUnavailableOf = (error: ModelUnavailable): AiUnavailable =>
-  aiUnavailable({ kind: error.trouble, retryable: error.retryable })
-
-/** What a model is asked through `askModel`: the question, the schema its answer decodes through, and its limits. */
+/**
+ * What a model is asked through `askModel`: the question, the schema its answer decodes through, and its limits.
+ *
+ * @category models
+ */
 export type AskOptions<Sc extends AnswerSchema> = ModelPrompt.Encoded & { readonly schema: Sc }
 
 // Its span says which of our fixed prompts was asked and who answered. Never the prompt's text or the answer.
@@ -66,7 +77,7 @@ const requestAnswer = Effect.fn("Model.ask")(
   }): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
     const { router, prompt, schema } = request
     const question = yield* prompt
-    const answer = yield* router.generateObject(question, schema).pipe(Effect.mapError(aiUnavailableOf))
+    const answer = yield* router.generateObject(question, schema).pipe(AiUnavailable.mapError)
     return aiAnswer<Sc["Type"]>(schema).make({ value: answer.value, answeredBy: answeredByModel(answer.answered) })
   },
   <A, E, R>(effect: Effect.Effect<AiAnswer<A>, E, R>, request: { readonly name: string }) =>
@@ -77,11 +88,63 @@ const requestAnswer = Effect.fn("Model.ask")(
     )
 )
 
-/** One structured answer from the model, worded for the contract. Pass a `S.Struct`: models answer with an object. */
+/**
+ * One structured answer from the model, worded for the contract. Pass a `S.Struct`: models answer with an object.
+ *
+ * @category programs
+ */
 export const askModel: {
+  /**
+   * Data-last. Supply the options before the input.
+   *
+   * **Example** (Reporting a missing provider key)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+   * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+   * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+   * import { askModel } from "@inventory/catalog-host/Model"
+   *
+   * const options = { name: "greeting", prompt: "Say hello.", schema: S.Struct({ greeting: S.String }) }
+   * const refusal = Effect.gen(function* () {
+   *   const driver = yield* OpenRouter
+   *   return yield* Effect.flip(askModel(options)(driver))
+   * })
+   * const offline = OpenRouterTest.off("NoKey", ModelId.make("scripted/primary"))
+   * const result = await Effect.runPromise(refusal.pipe(Effect.provide(offline)))
+   * result.kind // => "NoKey"
+   * result.retryable // => false
+   * ```
+   */
   <Sc extends AnswerSchema>(
     options: AskOptions<Sc>
   ): (self: OpenRouter["Service"]) => Effect.Effect<AiAnswer<Sc["Type"]>, AiUnavailable>
+  /**
+   * Data-first. Supply both arguments together.
+   *
+   * **Example** (Reporting a disabled model)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+   * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+   * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+   * import { askModel } from "@inventory/catalog-host/Model"
+   *
+   * const options = { name: "greeting", prompt: "Say hello.", schema: S.Struct({ greeting: S.String }) }
+   * const refusal = Effect.gen(function* () {
+   *   const driver = yield* OpenRouter
+   *   return yield* Effect.flip(askModel(driver, options))
+   * })
+   * const offline = OpenRouterTest.off("Disabled", ModelId.make("scripted/primary"))
+   * const result = await Effect.runPromise(refusal.pipe(Effect.provide(offline)))
+   * result.kind // => "Off"
+   * result.retryable // => false
+   * ```
+   */
   <Sc extends AnswerSchema>(
     self: OpenRouter["Service"],
     options: AskOptions<Sc>
@@ -90,14 +153,18 @@ export const askModel: {
   requestAnswer({
     router: self,
     name: options.name,
-    prompt: S.decodeEffect(ModelPrompt)(options).pipe(
+    prompt: ModelPrompt.decodeEffect(options).pipe(
       ownValue(`askModel: the question "${options.name}" did not read as the model's prompt`)
     ),
     schema: options.schema
   })
 )
 
-/** `Answerer` on the app's model service: OpenRouter, through the driver's one retry policy. */
+/**
+ * `Answerer` on the app's model service: OpenRouter, through the driver's one retry policy.
+ *
+ * @category layers
+ */
 export const AnswererOpenRouter = Layer.effect(
   Answerer,
   Effect.gen(function* () {

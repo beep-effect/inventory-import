@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:79f0f9ef68cf0b186a943ddd736de9285b1f8ff2dd012b8a3587749adec91e7c",
+  "review_key": "similar-code:review:v1:348d8a049cc93f9806ad8eae796aefe8a5b1398b16e037f9064ce22c5e413f4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ComboboxChips (combobox.tsx) renders `combobox-chips` as <ComboboxPrimitive.Chips> with \"flex min-h-9 flex-wrap items-center\"; ComboboxChipsInput (combobox.tsx) renders `combobox-chip-input` as <ComboboxPrimitive.Input> with \"min-w-16 flex-1 outline-none\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

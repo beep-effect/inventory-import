@@ -9,10 +9,12 @@ import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizz
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * The latest projected outcome for a source row and part.
  *
- * @category tables
+ * @category models
  */
 export const importOutcomeRow = sqliteTable(
   "importOutcomeRow",
@@ -29,6 +31,7 @@ export const importOutcomeRow = sqliteTable(
     reasonFormat: text("reasonFormat")
   },
   (t) => [
+    ...catalogChecks({ table: "importOutcomeRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.importId, t.rowNumber, t.part] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     check("importOutcomeRow_rowNumber_count", sql`${t.rowNumber} >= 1`),

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70f7738d84e2f501412d55f857d9d31c5720e42edb440f55bc6b5a5e22a2ac6a",
+  "review_key": "similar-code:review:v1:140e5170f8227a2fa7e0baa7ee9da69f5eaf58ffc1aa643b9ba5da2776218ba8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DayPicker is the calendar button beside a day's box, opening the calendar and saving a picked day. BoxEditor is the whole typed editor, and draws DayPicker when the kind is a day. One renders the other."
+}

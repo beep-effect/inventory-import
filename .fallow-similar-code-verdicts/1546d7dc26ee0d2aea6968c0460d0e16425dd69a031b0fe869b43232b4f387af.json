@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1546d7dc26ee0d2aea6968c0460d0e16425dd69a031b0fe869b43232b4f387af",
+  "review_key": "similar-code:review:v1:095e10932bd46ae89e161b12bfee5704a4deab15aa22a4574750104feff2950d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "managed-section scan.ts lineStarts splits only on LF without memoization; yaml composer state.ts getLineStarts handles CR, CRLF, and LF with single-entry caching across an independent package."
+}

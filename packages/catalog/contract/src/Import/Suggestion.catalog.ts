@@ -12,7 +12,11 @@ import { modelTroubles } from "../Answer/AiUnavailable.rejection.ts"
 import { SuggestionAnswer, SuggestionFallback } from "./values/SuggestionAnswer.value.ts"
 import { SuggestionLine } from "./values/SuggestionLine.value.ts"
 
-/** The fallback cause, worded for the reader. */
+/**
+ * The fallback cause, worded for the reader.
+ *
+ * @category constants
+ */
 export const suggestionFallback = {
   cases: SuggestionFallback,
   en: {
@@ -65,7 +69,11 @@ export const suggestionFallback = {
   parameters: { kind: ({ value, say }) => say(value, modelTroubles) }
 } satisfies Book<typeof SuggestionFallback>
 
-/** The attribution shown after a suggestion request. */
+/**
+ * The attribution shown after a suggestion request.
+ *
+ * @category constants
+ */
 export const suggestionAnswer = {
   cases: SuggestionAnswer,
   en: {
@@ -92,7 +100,11 @@ export const suggestionAnswer = {
   parameters: { cause: ({ value, say }) => say(value, suggestionFallback) }
 } satisfies Book<typeof SuggestionAnswer>
 
-/** What was suggested, refused or left for the person. */
+/**
+ * What was suggested, refused or left for the person.
+ *
+ * @category constants
+ */
 export const suggestionLine = {
   cases: SuggestionLine,
   en: {
@@ -172,8 +184,16 @@ export const suggestionLine = {
   "es-MX": {}
 } satisfies Book<typeof SuggestionLine>
 
-/** Today's English explanation of a suggestion request. */
+/**
+ * Today's English explanation of a suggestion request.
+ *
+ * @category formatting
+ */
 export const englishSuggestionAnswer = English.words.say(suggestionAnswer)
 
-/** Today's English result line of a suggestion request. */
+/**
+ * Today's English result line of a suggestion request.
+ *
+ * @category formatting
+ */
 export const englishSuggestionLine = English.words.say(suggestionLine)

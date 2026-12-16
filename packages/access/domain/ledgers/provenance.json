@@ -1,5 +1,0 @@
-{
-  "packages/access/domain/src/Session/SignUp.rules.ts": 1,
-  "packages/access/domain/src/Session/StagePassword.rules.ts": 1,
-  "packages/access/domain/src/Session/values/SignUpRule.value.ts": 1
-}

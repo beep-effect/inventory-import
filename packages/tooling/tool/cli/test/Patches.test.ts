@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -27,17 +26,13 @@ import {
   patchReadGuards
 } from "../src/commands/Patches/Patches.schema.ts"
 import { PatchKey, patchKeyText, readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
-import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.task.ts"
-import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.task.ts"
-import { patchesCheck, patchesCheckSentence, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
+import { PatchesBuildFinding, patchesBuild } from "../src/commands/Patches/PatchesBuild.task.ts"
+import { PatchesCarryFinding, patchesCarry } from "../src/commands/Patches/PatchesCarry.task.ts"
+import { PatchesCheckFinding, patchesCheck, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
+import { PatchesInstalledFinding, packageOf, patchesInstalled } from "../src/commands/Patches/PatchesInstalled.check.ts"
 import {
-  packageOf,
-  patchesInstalled,
-  patchesInstalledSentence
-} from "../src/commands/Patches/PatchesInstalled.check.ts"
-import {
+  PatchesProveFinding,
   patchesProve,
-  patchesProveSentence,
   withoutPatches,
   withoutSome
 } from "../src/commands/Patches/PatchesProve.task.ts"
@@ -45,7 +40,7 @@ import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/comm
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 
-type HeaderOptions = { readonly fields?: Readonly<Record<string, string>> }
+type HeaderOptions = { readonly fields?: R.ReadonlyRecord<string, string> }
 
 const header: {
   (options: HeaderOptions): (appliesTo: string) => string
@@ -88,7 +83,7 @@ const otherDiff: {
 )
 
 /** `left@1.0.0` from a registry, patched to say b, installed patched. */
-const registry = (files: Tree = {}): Tree => ({
+const registry = (files: Tree = R.empty<string, string>()): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
@@ -107,13 +102,13 @@ type KeptOptions = { readonly files?: Tree }
 
 /** `left` kept as `vendor/left-<commit>.tgz`, each made by tar from a folder that says what its commit says. */
 const kept: {
-  (options: KeptOptions): (commits: Readonly<Record<string, string>>) => Tree
-  (commits: Readonly<Record<string, string>>, options: KeptOptions): Tree
-} = dual(2, (commits: Readonly<Record<string, string>>, { files = {} }: KeptOptions): Tree => ({
+  (options: KeptOptions): (commits: R.ReadonlyRecord<string, string>) => Tree
+  (commits: R.ReadonlyRecord<string, string>, options: KeptOptions): Tree
+} = dual(2, (commits: R.ReadonlyRecord<string, string>, { files = R.empty<string, string>() }: KeptOptions): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
-    overrides: { left: "file:vendor/left-aaa.tgz" },
+    overrides: R.singleton("left", "file:vendor/left-aaa.tgz"),
     patchedDependencies: { "left@vendor/left-aaa.tgz": "packages/patches/left.patch" }
   }),
   "bun.lock": '{ "packages": { "left": ["left@vendor/left-aaa.tgz", {}, "sha512-x"] } }\n',
@@ -123,7 +118,7 @@ const kept: {
   "packages/patches/test/left/SaysB.test.ts": "",
   "node_modules/left/index.js": says("b"),
   "vendor/.keep": "",
-  ...R.fromEntries(A.map(R.toEntries(commits), ([commit, what]) => [`stage/${commit}/package/index.js`, says(what)])),
+  ...R.mapEntries(commits, (what, commit) => [`stage/${commit}/package/index.js`, says(what)]),
   ...files
 }))
 
@@ -152,7 +147,9 @@ const packed: {
   })
 )
 
-const checked = Effect.map(patchesCheck(), (findings) => printed(render(patchesCheckSentence)(findings)))
+const checked = Effect.map(patchesCheck(), (findings) =>
+  printed(render(PatchesCheckFinding.patchesCheckSentence)(findings))
+)
 
 describe("a patch's header", () => {
   it.effect(
@@ -284,12 +281,12 @@ describe("patches check", () => {
   it.effect(
     "refuses a task that does not wait for what is installed to be read, in the root's turbo.json or a package's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const turbo = (tasks: Readonly<Record<string, unknown>>) =>
+      const turbo = (tasks: R.ReadonlyRecord<string, unknown>) =>
         `{\n  // which task waits for which\n  "tasks": ${json(tasks)}\n}\n`
       const wired = {
-        transit: { dependsOn: ["^transit", "@beep/repo-cli#patches:installed"] },
+        transit: { dependsOn: ["^transit", "@inventory/patches#patches:installed"] },
         test: { dependsOn: ["transit"], outputs: [] },
-        prove: { dependsOn: ["@beep/repo-cli#patches:installed"] },
+        prove: { dependsOn: ["@inventory/patches#patches:installed"] },
         "//#docs:check": {}
       }
       const held = yield* inTree(registry({ "turbo.json": turbo(wired) }), checked)
@@ -307,7 +304,7 @@ describe("patches check", () => {
       } = dual(
         2,
         (file: string, task: string) =>
-          `err: ${file}: the task "${task}" does not wait for @beep/repo-cli#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "@beep/repo-cli#patches:installed" to its dependsOn, or to a task it depends on`
+          `err: ${file}: the task "${task}" does not wait for @inventory/patches#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "@inventory/patches#patches:installed" to its dependsOn, or to a task it depends on`
       )
       expect(lines).toEqual([
         notWaiting("turbo.json", "prove"),
@@ -319,7 +316,12 @@ describe("patches check", () => {
   )
 
   it("follows a task to the one it waits for, through the tasks between, and stops at a circle", () => {
-    const root = { transit: ["^transit", "@beep/repo-cli#patches:installed"], test: ["transit"], a: ["b"], b: ["a"] }
+    const root = {
+      transit: ["^transit", "@inventory/patches#patches:installed"],
+      test: ["transit"],
+      a: ["b"],
+      b: ["a"]
+    }
     expect([waits(root)(["transit"]), waits(root)(["test"]), waits(root)(["a"]), waits(root)([])]).toEqual([
       true,
       true,
@@ -406,9 +408,9 @@ describe("patches build", () => {
           const text = yield* repo.text(repo.join(repo.root, "packages/patches/left.patch"))
           const next = yield* patchesBuild()
           return [
-            printed(render(patchesBuildSentence)(first)),
+            printed(render(PatchesBuildFinding.patchesBuildSentence)(first)),
             text,
-            printed(render(patchesBuildSentence)(next))
+            printed(render(PatchesBuildFinding.patchesBuildSentence)(next))
           ] as const
         })
       )
@@ -420,11 +422,11 @@ describe("patches build", () => {
 })
 
 describe("patches carry", () => {
-  const moved = (files: Tree = {}) => ({
+  const moved = (files: Tree = R.empty<string, string>()) => ({
     "package.json": json({
       name: "root",
       workspaces: ["packages/*"],
-      overrides: { left: "file:vendor/left-bbb.tgz" },
+      overrides: R.singleton("left", "file:vendor/left-bbb.tgz"),
       patchedDependencies: { "left@vendor/left-aaa.tgz": "packages/patches/left.patch" }
     }),
     ...files
@@ -432,7 +434,7 @@ describe("patches carry", () => {
   const after = Effect.gen(function* () {
     const repo = yield* Repo
     const carried = yield* patchesCarry()
-    const lines = printed(render(patchesCarrySentence)(carried))
+    const lines = printed(render(PatchesCarryFinding.patchesCarrySentence)(carried))
     const manifest = yield* repo.text(repo.join(repo.root, "package.json"))
     const { sets } = yield* readPatches()
     const built = yield* repo.text(repo.join(repo.root, "packages/patches/left.patch"))
@@ -485,7 +487,9 @@ describe("patches carry", () => {
 })
 
 describe("patches installed", () => {
-  const installed = Effect.map(patchesInstalled(), (findings) => printed(render(patchesInstalledSentence)(findings)))
+  const installed = Effect.map(patchesInstalled(), (findings) =>
+    printed(render(PatchesInstalledFinding.patchesInstalledSentence)(findings))
+  )
 
   it("reads the package from a key of patchedDependencies, a scoped one too", () => {
     expect([packageOf("left@1.0.0"), packageOf("@x/left@vendor/x-left-aaa.tgz")]).toEqual(["left", "@x/left"])
@@ -493,8 +497,8 @@ describe("patches installed", () => {
 
   it("reads a key of patchedDependencies into its package and resolution, and writes it back", () => {
     const key = "@x/left@vendor/x-left-aaa.tgz"
-    expect(O.map(S.decodeOption(PatchKey)(key), patchKeyText)).toEqual(O.some(key))
-    expect(S.decodeOption(PatchKey)("left")).toEqual(O.none())
+    expect(O.map(PatchKey.decodeOption(key), patchKeyText)).toEqual(O.some(key))
+    expect(PatchKey.decodeOption("left")).toEqual(O.none())
   })
 
   it.effect(
@@ -524,7 +528,7 @@ describe("patches prove", () => {
     const repo = yield* Repo
     yield* repo.run("ln", ["-s", vitest, repo.join(repo.root, "node_modules/vitest")])
     const findings = yield* patchesProve()
-    return printed(render(patchesProveSentence)(findings))
+    return printed(render(PatchesProveFinding.patchesProveSentence)(findings))
   })
   const expects: {
     // literal-case: vitest's matcher names, written into generated test text
@@ -637,7 +641,7 @@ describe("a package with one patch left out, for a proof", () => {
     const repo = yield* Repo
     const { sets } = yield* readPatches()
     const into = repo.join(repo.root, "proof/node_modules/left")
-    const made = yield* withoutSome(O.getOrThrow(A.head(sets)), "left", "vendor/left-aaa.tgz", [out], into)
+    const made = yield* A.head(sets).pipe(O.getOrThrow, withoutSome("left", "vendor/left-aaa.tgz", [out], into))
     const index = yield* repo.text(repo.join(into, "index.js"))
     const other = yield* repo.text(repo.join(into, "other.js"))
     return [
@@ -687,7 +691,7 @@ describe("a package without its patches, for a proof", () => {
     const repo = yield* Repo
     const { sets } = yield* readPatches()
     const into = repo.join(repo.root, "proof/node_modules/left")
-    const refused = yield* withoutPatches(O.getOrThrow(A.head(sets)), "left", appliesTo, into)
+    const refused = yield* A.head(sets).pipe(O.getOrThrow, withoutPatches("left", appliesTo, into))
     const text = yield* repo.text(repo.join(into, "index.js"))
     return [O.isNone(refused), text] as const
   })

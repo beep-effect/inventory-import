@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64f2490765966f5573369508f9b11b192f50b3b7235221aad22dc7c9844d667d",
+  "review_key": "similar-code:review:v1:185c0f0503b595566e922471bc71c25e1724888ae2ebd8873cdf8600074bb110",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "formatBytes (vendored file-upload.tsx) goes up to TB and prints KB with a fixed decimal ('1.0 KB'); formatFileSize (vendored data-grid-utils.ts) stops at GB, guards non-finite input and drops a trailing .0. Two registries' own formatters, both vendored."
+}

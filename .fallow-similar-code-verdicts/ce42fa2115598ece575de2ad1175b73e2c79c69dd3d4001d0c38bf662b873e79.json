@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce42fa2115598ece575de2ad1175b73e2c79c69dd3d4001d0c38bf662b873e79",
+  "review_key": "similar-code:review:v1:f4a3970ca8c5eb626659f7d7cf2db59e7138f0f32216ec0c32947c942ca3b9f4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jobsFor lists the matrix jobs a plan gives any work, by asking allocatedTo for each; allocatedTo lists one job's allocated partitions. The caller and the function it calls."
+}

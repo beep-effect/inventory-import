@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8d24359b2cf1436befd2de487686bc2afaa5d8226160cd38fcb7a0fba7ff9ae",
+  "review_key": "similar-code:review:v1:cab3d5c2f9d1c9000cb276f146b73a8d782bf70b48caf3c347f0f476ff11672e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "batchLinks adds the foreign key to importBatch on top of draftLinks; draftLinks links a row to its importDraft and organization. One builds on the other."
+}

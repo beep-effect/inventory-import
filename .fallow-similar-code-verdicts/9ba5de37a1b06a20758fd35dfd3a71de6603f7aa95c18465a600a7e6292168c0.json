@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ba5de37a1b06a20758fd35dfd3a71de6603f7aa95c18465a600a7e6292168c0",
+  "review_key": "similar-code:review:v1:e4c609f32b6e34b3a1e9fc3a31820e8530d2d5b4ea96de8830cb28725801fc6b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIndicator (menu.tsx) renders <MenuItemIndicatorPart> with \"flex items-center justify-center\"; NavigationMenuIndicator (navigation-menu.tsx) renders <NavigationMenuIndicatorPart> with \"absolute top-[calc(var(--active-item-top)+var(--active-item-height))] left-(--active-item-left) z-[1] flex h-1.5 ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -11,7 +11,6 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { createColumnHelper } from "@tanstack/react-table"
 
@@ -27,6 +26,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import {
   ItemCellActive,
   ItemCellAdded,
+  ItemCellAisleLabel,
   ItemCellCategory,
   ItemCellDimensions,
   ItemCellDiscontinued,
@@ -51,6 +51,8 @@ import { dimensionsText } from "./ItemText.rules.ts"
 /**
  * Which columns show when the table opens in `room` pixels: all of them when they fit, else the queue steps aside
  * one by one until the rest do, so the table opens without a sideways scroll. "View" brings any of them back.
+ *
+ * @category constructors
  */
 export const fitting = (room: number): Partial<Record<ColumnId, boolean>> => {
   const all = aroundTable + editWidth + A.reduce(columnIds, 0, (sum, id) => sum + widths[id][0])
@@ -119,12 +121,24 @@ const catalogColumn: {
 /** One facet's entries, as the facets read decodes them. */
 type Counted = O.Option<ItemFacets["category"]>
 const valuesOf = (listed: Counted) =>
-  A.take(
-    A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => entry.value),
-    100
+  listed.pipe(
+    O.match({ onNone: A.empty, onSome: (entries) => entries }),
+    A.map((entry) => entry.value),
+    A.take(100)
   )
-export const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
 
+/**
+ * Display the catalog label for a known category, or the original text for an older value.
+ *
+ * @category formatting
+ */
+export const categoryLabel = (value: string): string => (Category.is(value) ? categoryWords[value] : value)
+
+/**
+ * Build the item column catalog using the filter values available for the current results.
+ *
+ * @category constructors
+ */
 export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
   catalogColumn("name", "Name", "Text", { sortable: true, hideable: false, filterable: true, values: [] }),
   catalogColumn("sku", "SKU", "Text", { sortable: true, hideable: true, filterable: true, values: [] }),
@@ -132,13 +146,20 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
     sortable: true,
     hideable: true,
     filterable: true,
-    values: A.map(valuesOf(O.map(facets, (found) => found.category)), categoryLabel)
+    values: facets.pipe(
+      O.map((found) => found.category),
+      valuesOf,
+      A.map(categoryLabel)
+    )
   }),
   catalogColumn("uom", "UoM", "Select", {
     sortable: true,
     hideable: true,
     filterable: true,
-    values: valuesOf(O.map(facets, (found) => found.uom))
+    values: facets.pipe(
+      O.map((found) => found.uom),
+      valuesOf
+    )
   }),
   catalogColumn("unitCost", "Unit cost", "Number", { sortable: true, hideable: true, filterable: true, values: [] }),
   catalogColumn("quantityOnHand", "Qty on hand", "Number", {
@@ -149,6 +170,12 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
   }),
   catalogColumn("reorderPoint", "Reorder point", "Text", {
     sortable: true,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
+  catalogColumn("aisleLabel", "Aisle label", "Text", {
+    sortable: false,
     hideable: true,
     filterable: false,
     values: []
@@ -192,6 +219,8 @@ const range = (
 /**
  * The columns of the Items table for an editor or a viewer, made once when the page's code loads. What the Filter
  * menu offers is not in them (`withFilterValues`); the two toolbar filters read theirs from an atom (`ItemsTableQuickFilters`).
+ *
+ * @category constructors
  */
 export const buildColumns = (canImport: boolean) => {
   // An editor can change an item, from the pencil at the end of its row. A changed item stays if the import
@@ -252,6 +281,13 @@ export const buildColumns = (canImport: boolean) => {
       cell: ItemCellReorderPoint,
       meta: { label: labels.reorderPoint },
       size: widths.reorderPoint[0]
+    }),
+    col.accessor("aisleLabel", {
+      id: "aisleLabel",
+      header: labels.aisleLabel,
+      cell: ItemCellAisleLabel,
+      meta: { label: labels.aisleLabel },
+      size: widths.aisleLabel[0]
     }),
     col.accessor((item) => isActive(item.stocking), {
       id: "isActive",
@@ -314,32 +350,78 @@ export const buildColumns = (canImport: boolean) => {
     ...edit
   ])
 }
+/**
+ * Turn counted facet values into labeled filter options, returning no options until counts arrive.
+ *
+ * @category converting
+ */
 export const options = (text: (value: string) => string) => (listed: Counted) =>
-  A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
-    label: text(entry.value),
-    value: text(entry.value),
-    count: entry.count
-  }))
+  listed.pipe(
+    O.match({ onNone: A.empty, onSome: (entries) => entries }),
+    A.map((entry) => ({
+      label: text(entry.value),
+      value: text(entry.value),
+      count: entry.count
+    }))
+  )
 // A flag is stored as "true" or "false" and read as Yes or No, as its cells say.
 const flagOptions = (listed: Counted) =>
-  A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
-    label: entry.value === "true" ? "Yes" : "No",
-    value: entry.value,
-    count: entry.count
-  }))
+  listed.pipe(
+    O.match({ onNone: A.empty, onSome: (entries) => entries }),
+    A.map((entry) => ({
+      label: entry.value === "true" ? "Yes" : "No",
+      value: entry.value,
+      count: entry.count
+    }))
+  )
 
 /**
  * The columns with what the Filter menu offers now: the values a list filter lists and the ends of a range. The data
  * table copies a column's meta when it takes the columns (`applyColumnConfig`), so the Filter menu can read them only
  * from the column it is given; the two toolbar filters read theirs from `quickFilterOptions` instead. Each column here
  * is the column made once with another meta: its cell, its heading and its pencil are the same components.
+ *
+ * @category combinators
  */
 export const withFilterValues: {
+  /**
+   * Data-last. Preserving the SKU column when applying filter choices.
+   *
+   * **Example** (Preserving the SKU column when applying filter choices)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { withFilterValues, buildColumns } from "@inventory/catalog-web/Items/ItemColumns.rules"
+   * import * as O from "effect/Option"
+   *
+   * const columns = buildColumns(false)
+   *
+   * const enriched = withFilterValues(O.none())(columns)
+   * const original = O.getOrThrow(A.findFirst(columns, (column) => column.id === "sku"))
+   * O.getOrThrow(A.findFirst(enriched, (column) => column.id === "sku")) === original // => true
+   * ```
+   */
   (
     found: O.Option<ItemFacets>
   ): (
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>
   ) => ReadonlyArray<ReturnType<typeof buildColumns>[number]>
+  /**
+   * Data-first. Showing an empty category menu before facets arrive.
+   *
+   * **Example** (Showing an empty category menu before facets arrive)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { withFilterValues, buildColumns } from "@inventory/catalog-web/Items/ItemColumns.rules"
+   * import * as O from "effect/Option"
+   *
+   * const columns = buildColumns(false)
+   *
+   * const enriched = withFilterValues(columns, O.none())
+   * O.getOrThrow(A.findFirst(enriched, (column) => column.id === "category")).meta?.options // => []
+   * ```
+   */
   (
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>,
     found: O.Option<ItemFacets>
@@ -350,14 +432,40 @@ export const withFilterValues: {
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>,
     found: O.Option<ItemFacets>
   ): ReadonlyArray<ReturnType<typeof buildColumns>[number]> => {
-    const values: Readonly<Record<string, object>> = {
-      category: { options: options(categoryLabel)(O.map(found, (facets) => facets.category)) },
-      uom: { options: options(identity)(O.map(found, (facets) => facets.uom)) },
-      isActive: { options: flagOptions(O.map(found, (facets) => facets.isActive)) },
-      lotTracked: { options: flagOptions(O.map(found, (facets) => facets.lotTracked)) },
+    const values: R.ReadonlyRecord<string, object> = {
+      category: {
+        options: found.pipe(
+          O.map((facets) => facets.category),
+          options(categoryLabel)
+        )
+      },
+      uom: {
+        options: found.pipe(
+          O.map((facets) => facets.uom),
+          options(identity)
+        )
+      },
+      isActive: {
+        options: found.pipe(
+          O.map((facets) => facets.isActive),
+          flagOptions
+        )
+      },
+      lotTracked: {
+        options: found.pipe(
+          O.map((facets) => facets.lotTracked),
+          flagOptions
+        )
+      },
       // A range in whole numbers, wide enough to hold the lowest and the highest value there is.
-      unitCost: range(O.map(found, (facets) => facets.unitCost)),
-      quantityOnHand: range(O.map(found, (facets) => facets.quantityOnHand))
+      unitCost: found.pipe(
+        O.map((facets) => facets.unitCost),
+        range
+      ),
+      quantityOnHand: found.pipe(
+        O.map((facets) => facets.quantityOnHand),
+        range
+      )
     }
     const withValues = <C extends ReturnType<typeof buildColumns>[number]>(column: C): C => {
       const extra = O.flatMap(O.fromUndefinedOr(column.id), (id) => R.get<string, object>(values, id))

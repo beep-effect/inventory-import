@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37877008205e7d0a9b1987ae7dbe809d207d54414b6af02f6fb0d2ff2766faf7",
+  "review_key": "similar-code:review:v1:eb94b1427d32cf1d3638a9f588154feac45ae41848697a8602db6bebb2259aa1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StepperItem (stepper.tsx) renders `stepper-item` as <ScopeContext.Provider> with \"relative flex items-center not-last:flex-1\"; Stepper (stepper.tsx) renders `stepper` as <ScopeContext.Provider> with \"flex gap-6\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

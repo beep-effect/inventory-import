@@ -68,13 +68,16 @@ describe("the reader worker, started from the page", () => {
       yield* Effect.repeat(Effect.yieldNow, { until: () => A.isReadonlyArrayNonEmpty(started), times: 100 })
       const [worker] = started
       assertDefined(worker)
-      const sent = O.map(MutableRef.get(worker.told), (tell) => {
-        tell({ data: ReadMessage.Progress({ rowsRead: 3, rowsAbout: 12, exact: false }) })
-        tell({ data: ReadMessage.Progress({ rowsRead: -1, rowsAbout: null, exact: true }) })
-        tell({ data: ReadMessage.Progress({ rowsRead: 4, rowsAbout: 10, exact: true }) })
-        tell({ data: R.remove(ReadMessage.Chunk({ seq: 0, rows: [] }), "rows") })
-        return true
-      })
+      const sent = worker.told.pipe(
+        MutableRef.get,
+        O.map((tell) => {
+          tell({ data: ReadMessage.Progress({ rowsRead: 3, rowsAbout: 12, exact: false }) })
+          tell({ data: ReadMessage.Progress({ rowsRead: -1, rowsAbout: null, exact: true }) })
+          tell({ data: ReadMessage.Progress({ rowsRead: 4, rowsAbout: 10, exact: true }) })
+          tell({ data: R.remove(ReadMessage.Chunk({ seq: 0, rows: [] }), "rows") })
+          return true
+        })
+      )
       assertSome(sent, true)
       const messages = yield* Fiber.join(reading)
       expect(messages).toEqual([
@@ -105,10 +108,13 @@ describe("the reader worker, started from the page", () => {
       expect(A.contains(entries, worker.url)).toBe(true)
       expect(worker.options).toEqual({ type: "module", name: "spreadsheet-reader" })
       expect(MutableRef.get(worker.asked)).toEqual([{ file, sheet: null }])
-      const done = O.map(MutableRef.get(worker.told), (told) => {
-        told({ data: ReadMessage.Done() })
-        return true
-      })
+      const done = worker.told.pipe(
+        MutableRef.get,
+        O.map((told) => {
+          told({ data: ReadMessage.Done() })
+          return true
+        })
+      )
       assertSome(done, true)
       const said = yield* Fiber.join(reading)
       expect(said).toEqual([ReadMessage.Done()])

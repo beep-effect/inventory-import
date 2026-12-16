@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:894b4879e86c7b58c83483d2414cf9473716e2ad04cd0885e4939506d7668eab",
+  "review_key": "similar-code:review:v1:747020bb35e3f0220aeb305f7ce3e69b581bbd982c29e09e3485fbd90fe09236",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportActivity matchActivityFact builds the structured Matched fact from fields and take-back counts; matchedLine builds the whole activity line, wording each field's column and calling matchActivityFact."
+}

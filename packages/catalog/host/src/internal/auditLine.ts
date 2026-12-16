@@ -8,22 +8,32 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
+
+import type { SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 
 import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { Drizzle } from "@beep/d1/Drizzle"
 
 import { activity } from "@inventory/access-host/Activity.table"
-import { Activity } from "@inventory/kernel/Activity"
+import { Activity, withActingOperator } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { ActingOperator } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 
 import { $I } from "./identity.ts"
 
-/** One audit line as the activity table holds it. */
+/**
+ * One audit line as the activity table holds it
+ *
+ * @category models
+ */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ActivityId,
@@ -33,12 +43,17 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     action: S.String,
     detail: S.String,
     agent: S.OptionFromNullOr(S.String),
+    operator: S.OptionFromNullOr(S.String),
     reference: S.OptionFromNullOr(TraceId),
     at: D1Instant
   }).pipe($I.annotate("Line", { description: "One audit line as the activity table holds it" }))
 ) {}
-/** `Line` as the statement sends it. */
 export declare namespace Line {
+  /**
+   * The audit event columns bound to the insert statement.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: ActivityId.Encoded
     readonly org: OrganizationId.Encoded
@@ -47,6 +62,7 @@ export declare namespace Line {
     readonly action: string
     readonly detail: string
     readonly agent: string | null
+    readonly operator: string | null
     readonly reference: TraceId.Encoded | null
     readonly at: D1Instant.Encoded
   }
@@ -62,6 +78,7 @@ const lineOf = (activity: Activity): Line =>
     action: activity.action,
     detail: activity.detail,
     agent: activity.agent,
+    operator: activity.operator,
     reference: activity.reference,
     at: activity.createdAt
   })
@@ -76,28 +93,145 @@ const activityOf = (line: Line): Activity =>
     action: line.action,
     detail: line.detail,
     agent: line.agent,
+    operator: line.operator,
     reference: line.reference,
     createdAt: line.at
   })
 
 /**
+ * An activity as the activity table holds it
+ *
+ * **Details**
+ *
  * An `Activity` as the activity table holds it: the statement takes the record a handler made and writes its columns,
  * with no hand mapping at the caller.
+ *
+ * @category models
  */
 export const ActivityLine = Line.pipe(
   S.decodeTo(S.toType(Activity), SchemaTransformation.transform({ decode: activityOf, encode: lineOf })),
   $I.annotate("ActivityLine", { description: "An activity as the activity table holds it" })
 )
 
-/** The decoded value of `ActivityLine`. */
 export type ActivityLine = typeof ActivityLine.Type
 
-/** `ActivityLine` as the statement sends it. */
 export declare namespace ActivityLine {
+  /**
+   * The stored audit line returned by an activity query.
+   *
+   * @category models
+   */
   export type Encoded = Line.Encoded
 }
 
-/** The two original columns of a historical line, or the code of the fact recorded today. */
+/**
+ * The operator's name while this session is signed in as the person, or none when the person signed in.
+ *
+ * @category programs
+ */
+export const actingOperatorName: Effect.Effect<O.Option<string>> = Effect.serviceOption(ActingOperator).pipe(
+  Effect.map(O.map((acting) => acting.name))
+)
+
+interface ActivityWho {
+  readonly activity: string
+  readonly org: string
+  readonly actor: string
+  readonly name: string
+  readonly operator: string | null
+  readonly at: string
+}
+
+interface ActivityWhat {
+  readonly action: SQL | SQL.Aliased
+  readonly detail: SQL | SQL.Aliased
+  readonly fact: SQL | SQL.Aliased
+}
+
+// A type literal, not an interface: Drizzle's select takes a record with an index signature, which only a type
+// literal is given implicitly.
+type ActivityColumns = {
+  readonly id: SQL.Aliased
+  readonly organizationId: SQL.Aliased
+  readonly actorId: SQL.Aliased
+  readonly actorName: SQL.Aliased
+  readonly operator: SQL.Aliased
+  readonly action: SQL | SQL.Aliased
+  readonly detail: SQL | SQL.Aliased
+  readonly createdAt: SQL.Aliased
+  readonly fact: SQL | SQL.Aliased
+}
+
+/**
+ * The activity columns every catalog insert shares: who, the operator beside them, and what happened.
+ *
+ * @category constructors
+ */
+export const activityColumns: {
+  /**
+   * Data-last: the what first, for a pipe.
+   *
+   * **Example** (Piping who the line is about)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { sql } from "drizzle-orm"
+   *
+   * import { activityColumns } from "./auditLine.ts"
+   *
+   * const what = { action: sql`action`, detail: sql`detail`, fact: sql`fact` }
+   * const who = {
+   *   activity: "act_1",
+   *   org: "org_1",
+   *   actor: "mem_1",
+   *   name: "Ada",
+   *   operator: null,
+   *   at: "2026-01-01T00:00:00.000Z"
+   * }
+   * pipe(who, activityColumns(what)).id
+   * ```
+   */
+  (rest: ActivityWhat): (line: ActivityWho) => ActivityColumns
+  /**
+   * Data-first: who the line is about, then what happened.
+   *
+   * **Example** (Naming the actor column)
+   *
+   * ```ts
+   * import { sql } from "drizzle-orm"
+   *
+   * import { activityColumns } from "./auditLine.ts"
+   *
+   * const who = {
+   *   activity: "act_1",
+   *   org: "org_1",
+   *   actor: "mem_1",
+   *   name: "Ada",
+   *   operator: null,
+   *   at: "2026-01-01T00:00:00.000Z"
+   * }
+   * activityColumns(who, { action: sql`action`, detail: sql`detail`, fact: sql`fact` }).actorId
+   * ```
+   */
+  (line: ActivityWho, rest: ActivityWhat): ActivityColumns
+} = dual(2, (line: ActivityWho, rest: ActivityWhat): ActivityColumns => ({
+  id: sql`${line.activity}`.as("id"),
+  organizationId: sql`${line.org}`.as("organizationId"),
+  actorId: sql`${line.actor}`.as("actorId"),
+  actorName: sql`${line.name}`.as("actorName"),
+  operator: sql`${line.operator}`.as("operator"),
+  action: rest.action,
+  detail: rest.detail,
+  createdAt: sql`${line.at}`.as("createdAt"),
+  fact: rest.fact
+}))
+
+/**
+ * The two original columns of a historical line, or the code of the fact recorded today.
+ *
+ * @category converting
+ */
 export const auditColumns = (entry: {
   readonly action: string
   readonly detail: string
@@ -108,7 +242,11 @@ export const auditColumns = (entry: {
     onSome: (fact) => ({ action: fact._tag, detail: "" })
   })
 
-/** The insert of one audit line. */
+/**
+ * The insert of one audit line.
+ *
+ * @category constructors
+ */
 export const auditLine = Effect.gen(function* () {
   const insert = yield* Drizzle.statement({
     Request: S.Struct({
@@ -128,10 +266,13 @@ export const auditLine = Effect.gen(function* () {
         detail,
         createdAt: r.at,
         agent: r.agent,
+        operator: r.operator,
         reference: r.reference,
         fact
       })
   })
   return (entry: { readonly line: Activity; readonly fact: O.Option<ActivityFact> }) =>
-    insert({ ...entry, ...auditColumns({ ...entry.line, fact: entry.fact }) })
+    withActingOperator(entry.line).pipe(
+      Effect.flatMap((line) => insert({ ...entry, line, ...auditColumns(Struct.assign(line, { fact: entry.fact })) }))
+    )
 })

@@ -16,6 +16,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { JsonValue } from "@beep/schema/Wire"
+
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { BrowserFile } from "@inventory/catalog-web/Reading/values/BrowserFile.value"
@@ -42,9 +44,9 @@ describe("a chunk of rows crossing from the reader to the page", () => {
   it.effect(
     "decodes to the same rows after the copy, when it crosses in the wire's form",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const wire = yield* S.encodeEffect(StagedRows)(rows)
+      const wire = yield* StagedRows.encodeEffect(rows)
       expect(wire.length).toBe(2)
-      const crossed = yield* S.decodeEffect(StagedRows)(structuredClone(wire))
+      const crossed = yield* StagedRows.decodeEffect(structuredClone(wire))
       deepStrictEqual(crossed, rows)
     })
   )
@@ -52,7 +54,7 @@ describe("a chunk of rows crossing from the reader to the page", () => {
   it.effect(
     "is refused by the wire when the decoded rows cross as they are",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const error = yield* Effect.flip(S.encodeUnknownEffect(StagedRows)(structuredClone(rows))).pipe(Effect.orDie)
+      const error = yield* Effect.flip(StagedRows.encodeUnknownEffect(structuredClone(rows))).pipe(Effect.orDie)
       expect(error).toBeInstanceOf(S.SchemaError)
     })
   )
@@ -89,10 +91,10 @@ describe("a read request crossing from the page to the reader", () => {
     }: {
       readonly request: ReadRequest
     }): Effect.fn.Return<void, S.SchemaError> {
-      const wire = yield* S.encodeEffect(ReadRequest)(request)
+      const wire = yield* ReadRequest.encodeEffect(request)
       // The sheet is copied; the file is handed on as it is. Node's structured clone gives a File back as a Blob
       // without its name, where the browser's keeps the File, so the copy of the file is the browser's to hold.
-      const crossed = yield* S.decodeEffect(ReadRequest)({ file: wire.file, sheet: structuredClone(wire.sheet) })
+      const crossed = yield* ReadRequest.decodeEffect({ file: wire.file, sheet: structuredClone(wire.sheet) })
       deepStrictEqual(crossed.sheet, request.sheet)
       deepStrictEqual(crossed.file, request.file)
     })
@@ -126,7 +128,7 @@ describe("the reader wire's schemas", () => {
     "keep their encoded shapes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const file = new File(["sku\n"], "items.csv")
-      const fileOnWire = yield* S.encodeEffect(BrowserFile)(file)
+      const fileOnWire = yield* BrowserFile.encodeEffect(file)
       expect(fileOnWire).toBe(file)
       const progress = { rowsRead: 3, rowsAbout: null, exact: false }
       const progressOnWire = yield* writtenBack({ schema: ReaderProgress, encoded: progress })
@@ -139,15 +141,15 @@ describe("the reader wire's schemas", () => {
       expect(detailsOnWire).toEqual(workbook)
       const workbookOnWire = yield* writtenBack({ schema: ReaderWorkbook, encoded: workbook })
       expect(workbookOnWire).toEqual(workbook)
-      const noWorkbook = yield* S.encodeEffect(ReaderWorkbook)(O.none())
+      const noWorkbook = yield* ReaderWorkbook.encodeEffect(O.none())
       expect(noWorkbook).toBeNull()
-      const rowsOnWire = yield* S.encodeEffect(StagedRows)(rows)
+      const rowsOnWire = yield* StagedRows.encodeEffect(rows)
       expect(rowsOnWire).toEqual([
         { rowNumber: 2, cells: [{ text: "BLT-0042" }, { text: "45306", shown: "2024-01-15" }] },
         { rowNumber: 3, cells: [{ text: "NUT-0007" }] }
       ])
-      const causeOnWire = yield* S.encodeEffect(ReaderCause)(Cause.fail({ message: "The reader broke" }))
-      const causeText = yield* S.encodeEffect(S.fromJsonString(S.Json))(causeOnWire)
+      const causeOnWire = yield* ReaderCause.encodeEffect(Cause.fail({ message: "The reader broke" }))
+      const causeText = yield* JsonValue.FromJson.encodeEffect(causeOnWire)
       expect(causeText).toBe('[{"_tag":"Fail","error":{"message":"The reader broke"}}]')
     })
   )
@@ -172,7 +174,7 @@ describe("the reader wire's schemas", () => {
 // negative count, never reaches the screen as "unknown".
 describe("the reader's progress at receipt", () => {
   const rowsOfProgress = (encoded: unknown) =>
-    O.map(S.decodeUnknownOption(ReaderProgress)(encoded), (progress) => progress.rows)
+    O.map(ReaderProgress.decodeUnknownOption(encoded), (progress) => progress.rows)
 
   it("decodes to nothing yet, an estimate or a count", () => {
     deepStrictEqual(

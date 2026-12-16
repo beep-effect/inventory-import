@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f7581b07b1e21cef092623c6da1972bfeb687cf182ebf4b30326fb2cfb2911a",
+  "review_key": "similar-code:review:v1:405508c3cdb55bec0790fb8109d842d2712b9a99ecf4b8a977f5889ca5cbaeca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "descriptionSpacing checks blank-line spacing and stray prose between JSDoc sections; descriptionLead reads the one-paragraph lead and reports a missing or multi-paragraph lead."
+}

@@ -1,7 +1,8 @@
 /**
  * The pre-push hook among the host's check runs (`PrePushPlan.task.ts`, `PrePush.task.ts`): every turbo step goes
  * through the check's runner with ceilings in place of exact widths, and checks every task it checked before; a step
- * runs with the clone's home, the push's budget file and run, and nothing else of the shell's; its first line says
+ * runs with the clone's home, the push's budget file and run, the shell's shared turbo cache read only, and nothing
+ * else of the shell's; each step and the push's receipt say how many tasks were replayed; its first line says
  * where it is counted; a push joins the host once; a step's runner inside the push's recording records nothing and
  * samples nothing of its own, and counts as the push; and the draft path still refuses a failing step by name.
  *
@@ -12,7 +13,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -32,72 +32,106 @@ import { vi } from "vitest"
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkRunCommand } from "../src/commands/Check/Check.command.ts"
+import type { LocalStage } from "../src/commands/Check/CheckChanged.schema.ts"
+import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
+import { TurboCounts } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
-import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
+import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
+import { Allocation, CiPlan, LeftOut, LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
 import {
   Ceilings,
   HostBudgetFile,
   HostReadings,
   HostRun,
   PushHost,
+  Width,
   ceilingsEnv,
-  runWidths,
-  widthText
+  runWidths
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
-import { draftVerdict } from "../src/commands/Ci/PrePush.task.ts"
+import { checkGreenSteps, draftVerdict } from "../src/commands/Ci/PrePush.task.ts"
+import { PushCache, pushCacheOf, pushReplayLine, stepReplayLine } from "../src/commands/Ci/PrePushCache.schema.ts"
 import type { PrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import {
   CurrentPush,
   asPush,
+  prePushCache,
   prePushPlan,
   prePushStepEnv,
   prePushStepLine,
+  prepareStepCache,
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { tableInMemory } from "./support/proc.ts"
+import { planLine } from "./support/plan.ts"
+import { withEnv } from "./support/pr.ts"
+import { meminfoText, tableInMemory } from "./support/proc.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** What a test here may fail with: the repository, a variable, the platform. */
 type Failure = RepoError | Config.ConfigError | PlatformError | S.SchemaError | CheckRunFailed | CliError.CliError
 
-/** The environment a run starts in: nothing set but what the test names. */
-const withEnvironment =
-  (env: Readonly<Record<string, string>>) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    Effect.provideService(effect, ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env))
-
-/** The plan a push makes when every CI profile selects its job, the documents' selection as `documents` says. */
-const planWith = (documents: boolean) =>
-  inTree(
+/**
+ * The plan a push makes when every CI profile selects its job, the documents' selection as `documents` says: CI's
+ * plan allocates every partition, but the package checks a documents-only change leaves out.
+ */
+const planWith = Effect.fn("planWith")(function* ({
+  documents,
+  stage
+}: {
+  readonly documents: boolean
+  readonly stage: LocalStage
+}): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError | Config.ConfigError | PlatformError> {
+  const ids = A.map(partitions, (partition) => partition.id)
+  const plan = yield* planLine({
+    allocated: documents
+      ? A.filter(
+          ids,
+          (id) =>
+            !A.contains(
+              [
+                "rest-longest",
+                "rest-drivers",
+                "rest-modeling-heavy",
+                "rest-modeling",
+                "rest-others",
+                "rest-docs",
+                "rest-app"
+              ],
+              id
+            )
+        )
+      : ids,
+    reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
+  })
+  return yield* inTree(
     {
-      // A stand-in bun answers every `check profile` the plan asks with the selection the test names.
-      "bin/bun": "#!/bin/sh\ncat profile.txt\n",
-      "profile.txt": `run=true\ndocuments=${documents}\n`
+      // A stand-in bun answers only `ci plan` with the plan the test names, failing if `check profile` is asked.
+      "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+      "profile.txt": `${plan}\n`
     },
     Effect.gen(function* () {
       const repo = yield* Repo
       const fs = yield* FileSystem.FileSystem
       yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
-      return yield* prePushPlan({ cwd: repo.root, base: "0123abc" }).pipe(
-        withEnvironment({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+      return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage }).pipe(
+        withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
       )
     })
   )
+})
 
 /** What a step checks, without its widths: the words after `turbo` (or after `beep` for a check command). */
 const checkedWords = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const from = O.getOrElse(
-    O.orElse(
-      A.findFirstIndex(args, (arg) => arg === "turbo"),
-      () => A.findFirstIndex(args, (arg) => arg === "beep")
-    ),
-    () => -1
+  const from = A.findFirstIndex(args, (arg) => arg === "turbo").pipe(
+    O.orElse(() => A.findFirstIndex(args, (arg) => arg === "beep")),
+    O.getOrElse(() => -1)
   )
   const words = A.filter(A.drop(args, from + 1), (arg) => !Str.startsWith("--concurrency")(arg))
   return O.contains(A.last(words), "--") ? A.dropRight(words, 1) : words
@@ -110,26 +144,65 @@ const checked = (step: PrePushStep) => ({
   env: R.remove(step.env ?? {}, "VITEST_MAX_WORKERS")
 })
 
+/**
+ * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's four
+ * and the documentation's one.
+ */
+const todaysLaws: ReadonlyArray<PrePushStep> = [
+  {
+    name: "CI documentation laws",
+    args: [
+      "run",
+      "--silent",
+      "beep",
+      "check",
+      "laws",
+      "--shard",
+      "documentation",
+      "--part",
+      "laws-documentation",
+      "--",
+      "--concurrency=2"
+    ],
+    env: R.singleton("VITEST_MAX_WORKERS", "1")
+  },
+  {
+    name: "CI root laws",
+    args: [
+      "run",
+      "--silent",
+      "beep",
+      "check",
+      "laws",
+      "--shard",
+      "root",
+      "--part",
+      "laws-ledgers",
+      "--part",
+      "laws-scratch",
+      "--part",
+      "laws-heavy",
+      "--part",
+      "laws-root",
+      "--",
+      "--concurrency=10"
+    ],
+    env: R.singleton("VITEST_MAX_WORKERS", "1")
+  }
+]
+
 /** Today's plan before this change, word for word, with every profile selected. */
 const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   const turbo = (args: ReadonlyArray<string>) => ["x", "--no-install", "turbo", "run", ...args]
   const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...args]
   const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
   const slowOptions = [...packageOptions, "--", "--no-cache"]
-  const remaining = A.filter(tierTasks("loop"), (task) =>
-    task === "prove" ? false : documents || !A.contains(["check", "lint", "test"], task)
+  const remaining = A.filter(CheckTier.tierTasks("loop"), (task) =>
+    task === "prove" ? false : documents || !A.contains(["check", "lint", "test", "test:second"], task)
   )
   return [
-    {
-      name: "CI documentation laws",
-      args: beep("check", "laws", "--shard", "documentation", "--", "--concurrency=2"),
-      env: { VITEST_MAX_WORKERS: "1" }
-    },
-    {
-      name: "CI root laws",
-      args: beep("check", "laws", "--shard", "root", "--", "--concurrency=10"),
-      env: { VITEST_MAX_WORKERS: "1" }
-    },
+    ...todaysLaws,
+    { name: "CI domain verification", args: beep("check", "verification", "--base", "0123abc") },
     ...(documents
       ? []
       : [
@@ -143,6 +216,77 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/catalog-domain",
               ...packageOptions
             ),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI CLI tests (second set)",
+            args: turbo(["test:second", "--filter=@beep/repo-cli", ...packageOptions]),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (the app and the longest tests)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=@inventory/app",
+              "--filter=@beep/agent-record",
+              "--filter=@inventory/model-app",
+              "--filter=@inventory/patches",
+              "--filter=@inventory/review",
+              "--filter=@inventory/client",
+              "--filter=@beep/vocabulary",
+              "--filter=@inventory/catalog-contract",
+              ...packageOptions
+            ),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (documentation site)",
+            args: beep("check", "packages", "--", "--filter=@inventory/docs", ...packageOptions),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (drivers)",
+            args: beep("check", "packages", "--", "--filter=./packages/drivers/**", ...packageOptions),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI packages (heaviest modeling packages)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=@beep/yaml",
+              "--filter=@beep/markdown",
+              "--filter=@beep/glob",
+              "--filter=@beep/annotation",
+              "--filter=@beep/rdf",
+              "--filter=@beep/lockfiles",
+              "--filter=@beep/toml",
+              "--filter=@beep/epistemics",
+              ...packageOptions
+            ),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI packages (modeling packages)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=./packages/foundation/modeling/**",
+              "--filter=!@beep/vocabulary",
+              "--filter=!@beep/yaml",
+              "--filter=!@beep/markdown",
+              "--filter=!@beep/glob",
+              "--filter=!@beep/annotation",
+              "--filter=!@beep/rdf",
+              "--filter=!@beep/lockfiles",
+              "--filter=!@beep/toml",
+              "--filter=!@beep/epistemics",
+              ...packageOptions
+            ),
             env: { VITEST_MAX_WORKERS: "1" }
           },
           {
@@ -154,15 +298,28 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/catalog-web",
               "--filter=!@beep/repo-cli",
               "--filter=!@inventory/catalog-domain",
+              "--filter=!@inventory/docs",
+              "--filter=!@inventory/app",
+              "--filter=!@beep/agent-record",
+              "--filter=!@inventory/model-app",
+              "--filter=!@inventory/patches",
+              "--filter=!@inventory/review",
+              "--filter=!@inventory/client",
+              "--filter=!@beep/vocabulary",
+              "--filter=!@inventory/catalog-contract",
+              "--filter=!./packages/drivers/**",
+              "--filter=!./packages/foundation/modeling/**",
               ...packageOptions
             ),
-            env: { VITEST_MAX_WORKERS: "1" }
-          }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] },
+          { name: "CI kit and Result controls", args: beep("app", "journey", "ui-verification") }
         ]),
     {
       name: "CI catalog web",
       args: turbo(["check", "lint", "test", "--filter=@inventory/catalog-web", ...packageOptions]),
-      env: { VITEST_MAX_WORKERS: "1" }
+      env: R.singleton("VITEST_MAX_WORKERS", "1")
     },
     {
       name: "CI slow tests (1/2)",
@@ -171,24 +328,44 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     },
     {
       name: "CI slow tests (2/2)",
-      args: turbo(["test:slow", ...slowOptions]),
+      args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
       env: { VITEST_MAX_WORKERS: "2", SLOW_SHARD: "2/2" }
+    },
+    {
+      name: "CI slow tests (other workspaces)",
+      args: turbo(["test:slow", "--filter=!@inventory/app", ...slowOptions]),
+      env: R.singleton("VITEST_MAX_WORKERS", "2")
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
+    { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
+    { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
+    { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
+    { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
+    { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] },
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
-    {
-      name: "CI model search",
-      args: turbo(["verify", "--concurrency=2", "--summarize"]),
-      env: { PROPERTY_RUNS: "short" }
-    },
+    { name: "CI model search", args: turbo(["verify", "--concurrency=2", "--summarize"]) },
     { name: "CI model fold", args: turbo(["fold", "--concurrency=2", "--summarize"]) },
     { name: "CI model mutants", args: turbo(["mutants:sample", "--concurrency=2", "--summarize"]) },
     { name: "CI vocabulary reasoner", args: turbo(["reason", "--filter=@inventory/ontology"]) },
     {
       name: "Fallow audit",
-      args: ["x", "--no-install", "fallow", "--config", ".fallowrc.jsonc", "audit", "--changed-since", "0123abc"]
+      args: [
+        "x",
+        "--no-install",
+        "fallow",
+        "--config",
+        ".fallowrc.jsonc",
+        "audit",
+        "--changed-since",
+        "0123abc",
+        "--format",
+        "json",
+        "--output-file",
+        "fallow-results.json"
+      ]
     },
+    { name: "Fallow test functions", args: beep("ci", "fallow-tests", "fallow-results.json") },
     { name: "Fallow security candidates (advisory findings)", args: beep("ci", "security", "0123abc") },
     {
       name: "Preview production bundle",
@@ -197,14 +374,14 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     {
       name: "Preview Wrangler bundle dry run",
       args: ["x", "--no-install", "wrangler", "deploy", "--dry-run", "--outdir", ".scratch/wrangler-preflight"],
-      env: { WRANGLER_SEND_METRICS: "false" }
+      env: R.singleton("WRANGLER_SEND_METRICS", "false")
     },
     ...(A.isReadonlyArrayNonEmpty(remaining)
       ? [
           {
             name: "Remaining workstation check tasks",
             args: turbo([...remaining, ...packageOptions]),
-            env: { VITEST_MAX_WORKERS: "1" }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
           }
         ]
       : [])
@@ -212,14 +389,21 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
 }
 
 /** Each step's widths before this change, now its ceilings: turbo's, and vitest's when the step bounded it. */
-const todaysWidths: Readonly<Record<string, readonly [number, number | undefined]>> = {
+const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefined]> = {
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
   "CI packages (CLI and catalog domain)": [2, 1],
+  "CI CLI tests (second set)": [2, 1],
+  "CI packages (the app and the longest tests)": [2, 1],
+  "CI packages (documentation site)": [2, 1],
+  "CI packages (drivers)": [2, 1],
+  "CI packages (heaviest modeling packages)": [2, 1],
+  "CI packages (modeling packages)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
   "CI slow tests (1/2)": [2, 2],
   "CI slow tests (2/2)": [2, 2],
+  "CI slow tests (other workspaces)": [2, 2],
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
   "CI model fold": [2, undefined],
@@ -251,6 +435,7 @@ const shownVariables = [
   "BEEP_TURBO_CEILING",
   "BEEP_VITEST_CEILING",
   "TURBO_CONCURRENCY",
+  "TURBO_CACHE",
   "TURBO_CACHE_DIR",
   "VITEST_MAX_WORKERS"
 ]
@@ -269,7 +454,10 @@ describe("the push's plan", () => {
   it.effect(
     "runs every turbo step through the check's runner with today's widths as its ceilings",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const plans = [yield* planWith(false), yield* planWith(true)]
+      const plans = [
+        yield* planWith({ documents: false, stage: "reached" }),
+        yield* planWith({ documents: true, stage: "reached" })
+      ]
       A.forEach(plans, (plan) =>
         A.forEach(plan, (step) => {
           const turbo = A.contains(step.args, "turbo") || step.ceilings !== undefined
@@ -309,10 +497,26 @@ describe("the push's plan", () => {
   )
 
   it.effect(
+    "runs the first stage alone for the hook, the laws, and names every other step CI selects as CI's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      for (const documents of [false, true]) {
+        const mark = yield* consoleMark
+        const first = yield* planWith({ documents, stage: "first" })
+        const [logs] = yield* linesSince(mark)
+        expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
+        const theirs = A.filter(today(documents), (step) => !A.some(todaysLaws, (law) => law.name === step.name))
+        expect(A.filter(A.map(logs, String), Str.startsWith("CI ONLY: "))).toEqual(
+          A.map(theirs, (step) => `CI ONLY: ${step.name}`)
+        )
+      }
+    })
+  )
+
+  it.effect(
     "checks every task it checked before, the shards, the property runs and the slow tests' --no-cache too",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const without = yield* planWith(false)
-      const withDocuments = yield* planWith(true)
+      const without = yield* planWith({ documents: false, stage: "reached" })
+      const withDocuments = yield* planWith({ documents: true, stage: "reached" })
       expect(A.map(without, checked)).toEqual(A.map(today(false), checked))
       expect(A.map(withDocuments, checked)).toEqual(A.map(today(true), checked))
       // The slow tests' own words still reach vitest, after turbo's -- and past the runner's.
@@ -338,11 +542,97 @@ describe("the push's plan", () => {
       )
     })
   )
+
+  it.effect(
+    "agrees with ci plan on a single-package change, printing the plan in the hook's receipt and selecting only what it allocates",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const checks: ReadonlyArray<string> = ["check", "lint", "test"]
+      const rows: ReadonlyArray<readonly [string, string, ReadonlyArray<string>, ReadonlyArray<string>]> = [
+        ["@inventory/ontology", "packages/ontology", [...checks, "reason"], []],
+        ["@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:slow"], []],
+        ["@inventory/catalog-contract", "packages/catalog/contract", [...checks, "mutants:sample"], []],
+        [
+          "@inventory/catalog-domain",
+          "packages/catalog/domain",
+          [...checks, "prove", "verify", "mutants:sample"],
+          ["@inventory/catalog-contract"]
+        ],
+        ["@inventory/catalog-host", "packages/catalog/host", [...checks, "test:slow"], ["@inventory/catalog-domain"]],
+        ["@inventory/catalog-web", "packages/catalog/web", [...checks, "fold"], ["@inventory/catalog-domain"]],
+        ["@inventory/access-contract", "packages/access/contract", checks, []],
+        ["@inventory/access-domain", "packages/access/domain", checks, []],
+        ["@inventory/access-host", "packages/access/host", checks, []],
+        ["@inventory/access-web", "packages/access/web", checks, []],
+        ["@inventory/review", "packages/review", [...checks, "mutants:sample"], []],
+        ["@inventory/model-app", "apps/model", checks, []],
+        ["@beep/infra", "packages/infra", checks, []],
+        [
+          "@inventory/app",
+          "apps/inventory",
+          [...checks, "build", "test:slow", "test:live"],
+          ["@inventory/catalog-web", "@inventory/catalog-host", "@inventory/review"]
+        ]
+      ]
+      const ontologyPackages = A.map(rows, ([name, dir, scripts, dependencies]) =>
+        ProfilePackage.make({ name, dir, scripts, dependencies })
+      )
+      const change = ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages: ontologyPackages,
+        taskReads: [],
+        changedFiles: ["packages/ontology/src/Vocabulary.ts"]
+      })
+      const realPlan = planFor({ event: "pull_request", change, table: partitions })
+      const encoded = yield* CiPlan.FromJson.encodeEffect(realPlan)
+      const rendered = A.join([...planLines({ plan: realPlan, table: partitions }), `plan=${encoded}`], "\n")
+      const mark = yield* consoleMark
+      const first = yield* inTree(
+        {
+          "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+          "profile.txt": `${rendered}\n`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+          return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage: "first" }).pipe(
+            withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+          )
+        })
+      )
+      const [logs] = yield* linesSince(mark)
+      const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
+      expect(printed).toContain("ci plan (pull_request): 16 of 26 partitions allocated")
+      expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
+      expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
+        "CI ONLY: CI domain verification",
+        "CI ONLY: CI packages (CLI and catalog domain)",
+        "CI ONLY: CI CLI tests (second set)",
+        "CI ONLY: CI packages (the app and the longest tests)",
+        "CI ONLY: CI packages (documentation site)",
+        "CI ONLY: CI packages (drivers)",
+        "CI ONLY: CI packages (heaviest modeling packages)",
+        "CI ONLY: CI packages (modeling packages)",
+        "CI ONLY: CI packages (other workspaces)",
+        "CI ONLY: CI static reference",
+        "CI ONLY: CI kit and Result controls",
+        "CI ONLY: Workstation check for catalog web",
+        "CI ONLY: CI vocabulary reasoner",
+        "CI ONLY: Fallow audit",
+        "CI ONLY: Fallow test functions",
+        "CI ONLY: Fallow security candidates (advisory findings)",
+        "CI ONLY: Remaining workstation check tasks"
+      ])
+    })
+  )
 })
 
 describe("a step's environment", () => {
-  it("is the clone's home, the push's budget file and run, and the step's ceilings, whatever tries to set HOME", () => {
-    const step: PrePushStep = { ...rootLaws, env: { HOME: "/elsewhere", SLOW_SHARD: "1/2" } }
+  it("keeps the clone home, short lease TMPDIR and read-only shared cache when a step requests overrides", () => {
+    const step: PrePushStep = {
+      ...rootLaws,
+      env: { HOME: "/elsewhere", TMPDIR: "/elsewhere/tmp", TURBO_CACHE: "local:rw", SLOW_SHARD: "1/2" }
+    }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
       env: { BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json", HOME: "/also-elsewhere" }
@@ -351,21 +641,78 @@ describe("a step's environment", () => {
       prePushStepEnv({
         step,
         home: "/clone/.scratch/preflight-home",
+        tmp: "/cache/beep/t/k3",
         push: O.some(push),
-        recordedBy: { BEEP_CHECK_RECORD: "0" }
+        recordedBy: { BEEP_CHECK_RECORD: "0" },
+        cacheEnv: { TURBO_CACHE: "local:r", TURBO_CACHE_DIR: "/cache/beep/t/k3/turbo-test" }
       })
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
+      TMPDIR: "/cache/beep/t/k3",
       SLOW_SHARD: "1/2",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",
       BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json",
-      BEEP_CHECK_RECORD: "0"
+      BEEP_CHECK_RECORD: "0",
+      TURBO_CACHE: "local:r",
+      TURBO_CACHE_DIR: "/cache/beep/t/k3/turbo-test"
     })
   })
 
+  it("names a step's turbo the shared folder to read and never write, or the clone's own when the shell names none", () => {
+    expect(pushCacheOf(O.some("/people/u/.cache/beep/turbo"))).toEqual(
+      PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" })
+    )
+    // A relative folder would be read from the clone's root, which the clone removes: no shared folder.
+    expect(pushCacheOf(O.some(".cache/turbo"))).toEqual(PushCache.cases.Own.make({}))
+    expect(pushCacheOf(O.some(""))).toEqual(PushCache.cases.Own.make({}))
+    expect(pushCacheOf(O.none())).toEqual(PushCache.cases.Own.make({}))
+  })
+
   it.effect(
-    "reaches the step's process with nothing of the shell's widths or turbo cache",
+    "reads the machine's shared folder under HOME when the shell names none, as the check runner names it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const unnamed = yield* prePushCache().pipe(withEnv({ HOME: "/people/u" }))
+      expect(unnamed).toEqual(PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" }))
+      const named = yield* prePushCache().pipe(withEnv({ HOME: "/people/u", TURBO_CACHE_DIR: "/shared" }))
+      expect(named).toEqual(PushCache.cases.Shared.make({ folder: "/shared" }))
+      const nowhere = yield* prePushCache().pipe(withEnv({}))
+      expect(nowhere).toEqual(PushCache.cases.Own.make({}))
+    })
+  )
+
+  it.effect(
+    "reads the seeded archive and metadata while restore manifests stay private to the lease",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const hash = "1234567890abcdef"
+      yield* inTree(
+        {
+          [`shared/${hash}.tar.zst`]: "archive",
+          [`shared/${hash}-meta.json`]: "duration",
+          [`shared/${hash}-manifest.json`]: "original"
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const shared = repo.join(repo.root, "shared")
+          const env = yield* prepareStepCache(repo.root).pipe(withEnv({ TURBO_CACHE_DIR: shared }))
+          const view = env["TURBO_CACHE_DIR"]
+          const archive = yield* fs.readFileString(`${view}/${hash}.tar.zst`)
+          expect(archive).toBe("archive")
+          const metadata = yield* fs.readFileString(`${view}/${hash}-meta.json`)
+          expect(metadata).toBe("duration")
+          const hasPrivateManifest = yield* fs.exists(`${view}/${hash}-manifest.json`)
+          expect(hasPrivateManifest).toBe(false)
+          yield* fs.writeFileString(`${view}/${hash}-manifest.json`, "restored")
+          const sharedManifest = yield* fs.readFileString(`${shared}/${hash}-manifest.json`)
+          expect(sharedManifest).toBe("original")
+        })
+      )
+    })
+  )
+
+  it.effect(
+    "reaches the step's process with the shell's turbo cache read only and nothing of the shell's widths",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const said = yield* inTree(
         {},
@@ -374,6 +721,7 @@ describe("a step's environment", () => {
           const path = yield* Config.String("PATH")
           const answer = yield* runPrePushStep({
             cwd: repo.root,
+            tmp: repo.root,
             step: {
               name: "Shows its environment",
               args: ["-e", showsEnvironment],
@@ -382,7 +730,7 @@ describe("a step's environment", () => {
             capture: true
           }).pipe(
             Effect.provideService(CurrentPush, pushAt(runFile)),
-            withEnvironment({ PATH: path, TURBO_CONCURRENCY: "9", TURBO_CACHE_DIR: "/shared", VITEST_MAX_WORKERS: "9" })
+            withEnv({ PATH: path, TURBO_CONCURRENCY: "9", TURBO_CACHE_DIR: "/shared", VITEST_MAX_WORKERS: "9" })
           )
           return { answer, root: repo.root }
         })
@@ -396,10 +744,94 @@ describe("a step's environment", () => {
         BEEP_TURBO_CEILING: "2",
         BEEP_VITEST_CEILING: "2",
         TURBO_CONCURRENCY: null,
-        TURBO_CACHE_DIR: null,
+        TURBO_CACHE: "local:r",
+        TURBO_CACHE_DIR: expect.stringContaining(`${said.root}/turbo-`),
         VITEST_MAX_WORKERS: null
       })
     })
+  )
+
+  it.effect(
+    "reaches the step's process with the clone's own cache, read and written, when the shell names no shared folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const said = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const path = yield* Config.String("PATH")
+          return yield* runPrePushStep({
+            cwd: repo.root,
+            tmp: repo.root,
+            step: { name: "Shows its environment", args: ["-e", showsEnvironment] },
+            capture: true
+          }).pipe(withEnv({ PATH: path }))
+        })
+      )
+      expect(said.code).toBe(0)
+      const shown = yield* S.decodeEffect(S.fromJsonString(S.Record(S.String, S.NullOr(S.String))))(said.stdout)
+      expect([shown["TURBO_CACHE"], shown["TURBO_CACHE_DIR"]]).toEqual(["local:rw", null])
+    })
+  )
+})
+
+describe("what the push replayed", () => {
+  it("says it for a step and for the push, naming the cache", () => {
+    const shared = PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" })
+    expect(
+      stepReplayLine({
+        step: "CI root laws",
+        counts: TurboCounts.make({ attempted: 87, cached: 40, failed: 0 }),
+        cache: shared
+      })
+    ).toBe(
+      "REPLAYED CI root laws: 40 of 87 tasks from the shared cache /people/u/.cache/beep/turbo, which the hook reads and never writes."
+    )
+    expect(
+      pushReplayLine({ counts: O.some(TurboCounts.make({ attempted: 680, cached: 210, failed: 0 })), cache: shared })
+    ).toBe(
+      "REPLAYED 210 of 680 tasks in this push from the shared cache /people/u/.cache/beep/turbo, which the hook reads and never writes."
+    )
+    expect(pushReplayLine({ counts: O.none(), cache: PushCache.cases.Own.make({}) })).toBe(
+      "REPLAYED nothing: no step wrote a turbo run summary. The cache was the clone's own cache, removed with the clone (TURBO_CACHE_DIR names no shared folder)."
+    )
+  })
+
+  it.effect("sums the run summaries every step wrote, and each step says its own", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = yield* Config.String("PATH")
+        // A step's turbo run summary, as turbo writes it under the checkout's .turbo/runs.
+        const summary = (written: { readonly name: string; readonly attempted: number; readonly cached: number }) =>
+          `require("fs").mkdirSync(".turbo/runs",{recursive:true});require("fs").writeFileSync(".turbo/runs/${written.name}.json",` +
+          `JSON.stringify({execution:{attempted:${written.attempted},cached:${written.cached},failed:0}}));`
+        const mark = yield* consoleMark
+        const total = yield* checkGreenSteps({
+          cwd: repo.root,
+          root: repo.root,
+          head: "abc",
+          tmp: repo.root,
+          steps: [
+            {
+              name: "Writes two summaries",
+              args: [
+                "-e",
+                `${summary({ name: "a", attempted: 3, cached: 1 })}${summary({ name: "b", attempted: 2, cached: 2 })}`
+              ]
+            },
+            { name: "Starts no turbo", args: ["-e", "0"] },
+            { name: "Writes one summary", args: ["-e", summary({ name: "c", attempted: 4, cached: 0 })] }
+          ]
+        }).pipe(withEnv({ PATH: path, TURBO_CACHE_DIR: "/shared" }))
+        expect(total).toEqual(O.some(TurboCounts.make({ attempted: 9, cached: 3, failed: 0 })))
+        const [logs] = yield* linesSince(mark)
+        expect(A.filter(A.map(logs, String), Str.startsWith("REPLAYED"))).toEqual([
+          "REPLAYED Writes two summaries: 3 of 5 tasks from the shared cache /shared, which the hook reads and never writes.",
+          "REPLAYED Writes one summary: 0 of 4 tasks from the shared cache /shared, which the hook reads and never writes."
+        ])
+      })
+    )
   )
 })
 
@@ -447,9 +879,10 @@ describe("a step's first line", () => {
           const mark = yield* consoleMark
           yield* runPrePushStep({
             cwd: repo.root,
+            tmp: repo.root,
             step: { name: "Says nothing", args: ["-e", "0"] },
             capture: true
-          }).pipe(Effect.provideService(CurrentPush, pushAt(runFile)), withEnvironment({ PATH: path }))
+          }).pipe(Effect.provideService(CurrentPush, pushAt(runFile)), withEnv({ PATH: path }))
           const [logs] = yield* linesSince(mark)
           return logs
         })
@@ -484,7 +917,7 @@ describe("a push among the host's check runs", () => {
               const again = yield* CurrentPush
               return { push, again, names: yield* names }
             }).pipe(asPush)
-          ).pipe(Effect.provideService(HostBudget, host), withEnvironment({ HOME: repo.root }))
+          ).pipe(Effect.provideService(HostBudget, host), withEnv({ HOME: repo.root }))
           return { ...during, after: yield* names, root: repo.root }
         })
       )
@@ -511,6 +944,7 @@ describe("a push among the host's check runs", () => {
         inTree(
           {
             ".turbo/runs/.keep": "",
+            "proc/meminfo": meminfoText({ total: 134217728, available: 104857600, swapTotal: 0, swapFree: 0 }),
             "host/budget.json": json({
               schema: "fleet-host-budget/v1",
               budget: { turbo_concurrency: 4, vitest_max_workers: 4 }
@@ -532,7 +966,7 @@ describe("a push among the host's check runs", () => {
             const fs = yield* FileSystem.FileSystem
             yield* fs.chmod(repo.join(repo.root, "bin/turbo"), 0o755)
             const runs = repo.join(repo.root, "home/.cache/beep/host-runs")
-            const built = yield* Layer.build(HostBudget.layer)
+            const built = yield* Layer.build(HostBudget.layerAt({ procRoot: repo.join(repo.root, "proc") }))
             const host = Context.get(built, HostBudget)
             const listings = yield* Ref.make(0)
             const records = repo.join(repo.root, "records")
@@ -557,7 +991,7 @@ describe("a push among the host's check runs", () => {
                   Effect.provideService(CheckRecorder, recorder),
                   Effect.provideService(HostBudget, host),
                   // The step's environment as the hook gives it: the clone's home, the push's run and budget file.
-                  withEnvironment({
+                  withEnv({
                     HOME: repo.join(repo.root, "clone-home"),
                     BEEP_HOST_BUDGET: repo.join(repo.root, "host/budget.json"),
                     BEEP_HOST_RUN: repo.join(runs, push),
@@ -643,7 +1077,7 @@ describe("the draft path", () => {
   it.effect(
     "lets a draft carry only the laws and packages steps, which reached it through the runner before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const plan = yield* planWith(false)
+      const plan = yield* planWith({ documents: false, stage: "reached" })
       expect(
         A.map(
           A.filter(plan, (step) => step.draftable === true),
@@ -653,6 +1087,12 @@ describe("the draft path", () => {
         "CI documentation laws",
         "CI root laws",
         "CI packages (CLI and catalog domain)",
+        "CI CLI tests (second set)",
+        "CI packages (the app and the longest tests)",
+        "CI packages (documentation site)",
+        "CI packages (drivers)",
+        "CI packages (heaviest modeling packages)",
+        "CI packages (modeling packages)",
         "CI packages (other workspaces)"
       ])
     })
@@ -772,13 +1212,13 @@ describe("the push's widths on this host's budget", () => {
       run: HostRun.make({ runs, file: O.none() }),
       lanes: step.name === "CI root laws" ? 2 : 1
     })
-    return `${widthText(widths.turbo)}x${widthText(widths.vitest)}`
+    return `${Width.widthText(widths.turbo)}x${Width.widthText(widths.vitest)}`
   }
 
   it.effect(
     "never go above the budget file or the step's ceilings, alone or beside one other run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const plan = yield* planWith(false)
+      const plan = yield* planWith({ documents: false, stage: "reached" })
       const table = A.map(plan, (step) =>
         step.ceilings === undefined && !A.contains(step.args, "turbo")
           ? [step.name, "no turbo", "no turbo"]
@@ -788,13 +1228,28 @@ describe("the push's widths on this host's budget", () => {
         ["CI documentation laws", "2x1", "2x1"],
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
+        ["CI domain verification", "no turbo", "no turbo"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
+        ["CI CLI tests (second set)", "2x1", "2x1"],
+        ["CI packages (the app and the longest tests)", "2x1", "2x1"],
+        ["CI packages (documentation site)", "2x1", "2x1"],
+        ["CI packages (drivers)", "2x1", "2x1"],
+        ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
+        ["CI packages (modeling packages)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
+        ["CI static reference", "no turbo", "no turbo"],
+        ["CI kit and Result controls", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
         ["CI slow tests (1/2)", "2x2", "2x2"],
         ["CI slow tests (2/2)", "2x2", "2x2"],
+        ["CI slow tests (other workspaces)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
+        ["CI API reference", "no turbo", "no turbo"],
+        ["CI browser accounts", "no turbo", "no turbo"],
+        ["CI username", "no turbo", "no turbo"],
+        ["CI browser handoff", "no turbo", "no turbo"],
+        ["CI import series", "no turbo", "no turbo"],
         // Vitest's own default reached these before: no VITEST_MAX_WORKERS was given them.
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],
@@ -802,10 +1257,92 @@ describe("the push's widths on this host's budget", () => {
         ["CI model mutants", "2x4", "2x2"],
         ["CI vocabulary reasoner", "4x4", "3x2"],
         ["Fallow audit", "no turbo", "no turbo"],
+        ["Fallow test functions", "no turbo", "no turbo"],
         ["Fallow security candidates (advisory findings)", "no turbo", "no turbo"],
         ["Preview production bundle", "2x4", "2x2"],
         ["Preview Wrangler bundle dry run", "no turbo", "no turbo"]
       ])
+    })
+  )
+
+  it.effect(
+    "runs only narrowed tasks in `prePushPlan` and omits `CI static reference` and `cli-tests-second` when excluded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const lintIds: ReadonlyArray<(typeof partitions)[number]["id"]> = [
+        "rest-longest",
+        "rest-drivers",
+        "rest-modeling-heavy",
+        "rest-modeling",
+        "rest-others",
+        "rest-docs",
+        "rest-app",
+        "laws-ledgers",
+        "laws-scratch",
+        "laws-heavy",
+        "laws-root",
+        "web"
+      ]
+      const narrowedPlan = CiPlan.make({
+        event: "pull_request",
+        allocated: A.map(lintIds, (partition) =>
+          Allocation.make({
+            partition,
+            why: "lint only",
+            tasks: A.contains(
+              [
+                "rest-longest",
+                "rest-drivers",
+                "rest-modeling-heavy",
+                "rest-modeling",
+                "rest-others",
+                "rest-docs",
+                "rest-app",
+                "web"
+              ],
+              partition
+            )
+              ? O.some(["lint"])
+              : O.none()
+          })
+        ),
+        leftOut: A.map(
+          A.filter(
+            A.map(partitions, (partition) => partition.id),
+            (id) => !A.contains(lintIds, id)
+          ),
+          (partition) =>
+            LeftOut.make({
+              partition,
+              reason: LeftOutReason.cases.NotReached.make({ sentence: "not reached" })
+            })
+        )
+      })
+      const encoded = yield* CiPlan.FromJson.encodeEffect(narrowedPlan)
+      const steps = yield* inTree(
+        {
+          "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+          "profile.txt": `plan=${encoded}\n`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+          return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage: "reached" }).pipe(
+            withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+          )
+        })
+      )
+      const names = A.map(steps, (step) => step.name)
+      expect(names).not.toContain("CI CLI tests (second set)")
+      expect(names).not.toContain("CI static reference")
+      const docsStep = A.findFirst(steps, (step) => step.name === "CI packages (documentation site)")
+      expect(O.map(docsStep, (step) => checkedWords(step.args))).toEqual(
+        O.some(["run", "lint", "--filter=@inventory/docs", "--summarize", "--continue"])
+      )
+      const webStep = A.findFirst(steps, (step) => step.name === "CI catalog web")
+      expect(O.map(webStep, (step) => checkedWords(step.args))).toEqual(
+        O.some(["run", "lint", "--filter=@inventory/catalog-web", "--summarize", "--continue"])
+      )
     })
   )
 })

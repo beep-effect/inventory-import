@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -30,18 +31,19 @@ import { D1 } from "@beep/d1/D1"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   ImportNotFound,
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -52,16 +54,24 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
+import { itemsTakenBack } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
+import { storedItems } from "./support/stored.ts"
+import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
 class AnswerLost extends S.TaggedError<AnswerLost, { readonly brand: unique symbol }>()("AnswerLost", {
   message: S.String
-}) {}
+}) {
+  static readonly is = S.is(AnswerLost)
+}
 declare namespace AnswerLost {
   export interface Encoded {
     readonly _tag: "AnswerLost"
@@ -160,17 +170,19 @@ const Around = Layer.effect(
     const inner = yield* ImportStore
     const begin = (at: BatchAt) =>
       Effect.sync(() =>
-        O.match(
-          O.filter(MutableRef.get(armed), (armedFor) => armedFor.at === at),
-          {
+        armed.pipe(
+          MutableRef.get,
+          O.filter((armedFor) => armedFor.at === at),
+          O.match({
             onNone: () => undefined,
             onSome: (waiting) => {
               MutableRef.set(armed, O.none())
               MutableRef.set(nextBatch, O.some(waiting.how))
             }
-          }
+          })
         )
       )
+    const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
     const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
@@ -182,9 +194,7 @@ const Around = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = inner.listPast
     const remove: ImportStoreShape["remove"] = inner.remove
     const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const decide: ImportStoreShape["decide"] = inner.decide
     const choices: ImportStoreShape["choices"] = inner.choices
-    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
     const changes: ImportStoreShape["changes"] = inner.changes
@@ -203,6 +213,7 @@ const Around = Layer.effect(
     const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
       recordDownload,
+      startedUpload,
       beginUpload,
       findUpload,
       putChunk,
@@ -214,9 +225,7 @@ const Around = Layer.effect(
       listPast,
       remove,
       decisions,
-      decide,
       choices,
-      matchColumn,
       createdRows,
       reopen,
       changes,
@@ -239,7 +248,7 @@ const Around = Layer.effect(
 const App = testAppAround(Around)
 
 /** The refusal an exit fails with: what the caller receives when the batch itself failed in D1. */
-const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pipe(O.filter(S.is(StorageUnavailable)))
+const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pipe(O.filter(StorageUnavailable.is))
 
 /** A new press of Confirm on what `view` shows, naming `revision`. */
 const confirmOf: {
@@ -264,21 +273,23 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const itemsBefore = yield* client.items.list().pipe(marcus)
+      const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "Commit", how: "Midway" })
       const exit = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
@@ -294,7 +305,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       expect(A.map(failed, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
       // The batch ran up to the failing statement and was rolled back: no item, no line for an import, the import
       // open at the revision it had.
-      const itemsAfter = yield* client.items.list().pipe(marcus)
+      const itemsAfter = yield* storedItems("org_prairie")
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([
         itemsAfter.length,
@@ -342,16 +353,20 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       expect(
         Exit.findDefect(exit).pipe(
           Result.getSuccess,
-          O.filter(S.is(AnswerLost)),
+          O.filter(AnswerLost.is),
           O.map((lost) => lost.message)
         )
       ).toEqual(O.some("the batch's answer was lost"))
-      const trail = yield* client.activity.recent().pipe(marcus)
+      // The model took the press and its batch landed in D1: the model's line says it, once the items are written.
+      const landed = (line: (typeof before)[number]) =>
+        line.action === "ImportedItems" && Str.includes("landed.csv")(line.detail)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, landed)
+      })
       const failedCount = (lines: typeof trail) => A.filter(lines, (line) => Str.includes("failed")(line.action)).length
       expect(failedCount(trail)).toBe(failedCount(before))
-      expect(
-        A.filter(trail, (line) => line.action === "ImportedItems" && Str.includes("landed.csv")(line.detail)).length
-      ).toBe(1)
+      expect(A.filter(trail, landed).length).toBe(1)
       const still = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       expect(still.status).toBe("Imported")
     })
@@ -371,15 +386,17 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -388,7 +405,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const confirmed = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus)
-      const itemsBefore = yield* client.items.list().pipe(marcus)
+      const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "TakeBack", how: "Midway" })
       const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
       expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
@@ -398,9 +415,13 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         ["taken.csv", "Marcus Oyelaran", true]
       ])
       expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
-      const itemsAfter = yield* client.items.list().pipe(marcus)
-      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
+      const itemsAfter = yield* storedItems("org_prairie")
+      expect(itemsAfter.length).toBe(itemsBefore.length)
+      // The model took the import back before D1's batch failed: once its walk is recorded, the next read finishes
+      // D1's take-back as a take-back cut off between the two (decision "a cut-off take-back is finished and said").
+      yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+      const finished = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+      expect(finished.status).toBe("TakenBack")
     })
   )
 
@@ -419,31 +440,28 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports">
+      Models | TestApiNeeds<"activity" | "imports">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
-      const set = { "row-2": decisionFromFlags({ out: true }) }
-      yield* client.imports
-        .decide({
-          params,
-          payload: SaveRequest.make({ over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] })
-        })
-        .pipe(as("mem_dana"))
+      // Dana decides a row Marcus's screen has not shown: the import's record moves on by one act.
+      const set = { "row-2": RowDecision.fromFlags({ out: true }) }
+      yield* savedBy({ who: Members.dana, id: staged.id, set })
       const before = yield* client.activity.recent().pipe(marcus)
       const moved = yield* Effect.flip(
         client.imports.commit({ params, payload: confirmOf(staged, staged.revision) }).pipe(marcus)
       )
-      expect(S.is(DraftMoved)(moved)).toBe(true)
+      expect(DraftMoved.is(moved)).toBe(true)
       const viewer = as("mem_priya")
       const forbidden = yield* Effect.flip(
         client.imports.commit({ params, payload: confirmOf(staged, staged.revision + 1) }).pipe(viewer)
@@ -451,7 +469,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const backForbidden = yield* Effect.flip(
         client.imports.takeBack({ params, payload: takeBackOf(staged) }).pipe(viewer)
       )
-      expect([S.is(Forbidden)(forbidden), S.is(Forbidden)(backForbidden)]).toEqual([true, true])
+      expect([Forbidden.is(forbidden), Forbidden.is(backForbidden)]).toEqual([true, true])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(trail.length).toBe(before.length)
     })

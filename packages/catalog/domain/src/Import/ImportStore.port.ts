@@ -10,10 +10,8 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
@@ -24,7 +22,6 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { Activity } from "@inventory/kernel/Activity"
@@ -34,15 +31,11 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import type { CompareAtMatch } from "./Rematch.rules.ts"
-import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
 import type { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
 import type { Confirmed } from "./values/Confirmed.value.ts"
-import type { Decided } from "./values/Decided.value.ts"
 import type { Draft } from "./values/Draft.value.ts"
 import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
-import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
 import type { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
 import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
@@ -51,50 +44,20 @@ import type { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
 
 /**
- * The draft revision and save count a waited save was compared at.
- *
- * **Details**
- *
- * What a save whose rows waited was compared at: the draft's revision and how many saves had named a row of it. Its
- * write lands only while both are still so: a save between that changed nothing moved no revision, and may still be
- * somebody's decision of a row that waited.
- *
- * @category models
- */
-export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique symbol }>()(
-  S.Struct({ revision: S.Natural, saves: S.Natural }).pipe(
-    $I.annotate("ComparedAt", {
-      description: "The draft revision and save count a waited save was compared at."
-    })
-  )
-) {}
-export declare namespace ComparedAt {
-  /**
-   * The `ComparedAt` shape as it is encoded.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly revision: number
-    readonly saves: number
-  }
-}
-
-/**
  * How many times a request worked out against a draft as read is tried before it gives up with nothing written: a
- * match, in either store; a save, checked against the draft's column choices, what its judgement read, and when it has
- * rows that waited the draft's revision; and a confirm, checked against what its judgement read. Each try that is
- * overtaken (somebody saved or matched in between, or an item, a created row or a suggestion the judgement read changed)
- * reads the draft again; a request overtaken
- * this many times running is answered as busy (`DraftBusy`, saying which kept changing), never retried without end and
- * never a server error.
+ * match, in either store, and a confirm, checked against what its judgement read. Each try that is overtaken
+ * (somebody matched in between, or an item, a created row or a suggestion the judgement read changed) reads the draft
+ * again; a request overtaken this many times running is answered as busy (`DraftBusy`, saying which kept changing),
+ * never retried without end and never a server error.
  *
  * @category constants
  */
 export const draftTries = 6
 
 /**
- * What the import store does, member by member.
+ * Storage for the import lifecycle: staging an upload in chunks, reading drafts and their decisions, writing a
+ * confirm or take-back in one atomic batch, and recording writes that failed. Every member fails only with
+ * `StorageUnavailable`.
  *
  * @category services
  */
@@ -105,10 +68,19 @@ export interface ImportStoreShape {
     readonly fact: DownloadFact
   }) => Effect.Effect<boolean, StorageUnavailable>
   /**
+   * The unfinished upload this member already began under `key`, if there is one: the id a repeated begin names, so
+   * the record of its beginning is found again and not made twice.
+   */
+  readonly startedUpload: (asked: {
+    readonly key: UploadKey
+    readonly actor: Member
+  }) => Effect.Effect<O.Option<ImportId>, StorageUnavailable>
+  /**
    * Starts an upload: stores the file's head and how many rows will follow, and answers its id. A begin with a key
-   * the same person already used answers that upload instead of starting a second. Deletes the organization's
-   * uploads that were left unfinished for over an hour. A head too large to store is the file's problem, answered
-   * as one (`tooLarge`), and nothing is stored.
+   * the same person already used answers that upload instead of starting a second. The upload takes `id` where the
+   * caller gives one (the id it recorded the upload's beginning under), and a fresh id otherwise. A head too large to
+   * store is the file's problem, answered as one (`tooLarge`), and nothing is stored. It deletes nothing: an upload
+   * left unfinished ends by its own deadline.
    */
   readonly beginUpload: {
     /**
@@ -151,7 +123,7 @@ export interface ImportStoreShape {
     (
       actor: Member,
       key: UploadKey,
-      counts: { readonly rowCount: number; readonly chunkCount: number }
+      counts: { readonly rowCount: number; readonly chunkCount: number; readonly id?: ImportId }
     ): (self: StagedHead) => Effect.Effect<Result.Result<ImportId, FileProblem>, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
@@ -194,7 +166,7 @@ export interface ImportStoreShape {
       self: StagedHead,
       actor: Member,
       key: UploadKey,
-      counts: { readonly rowCount: number; readonly chunkCount: number }
+      counts: { readonly rowCount: number; readonly chunkCount: number; readonly id?: ImportId }
     ): Effect.Effect<Result.Result<ImportId, FileProblem>, StorageUnavailable>
   }
   /** The caller's own unfinished upload with this id. Another member's, or one that finished, is none. */
@@ -914,244 +886,8 @@ export interface ImportStoreShape {
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<StoredDecisions, StorageUnavailable>
   }
-  /**
-   * Saves what changed in the draft, row by row, under the member's name, and answers the draft's revision and
-   * whether this save moved it. A delta that changes nothing (the same save sent again, or rows somebody else
-   * decided the same way) writes nothing, leaves the revision as it is and answers `changed: false`. Nothing is
-   * saved when the import is no longer open (`closed`); when its column choices are no longer `draft`'s
-   * (`rematched`): each of the delta's decisions that rests on a column (an accept, an undone fix, a Replace or
-   * Keep-stored, a keep of one of two) was judged against those choices, and a match since may have made it stale;
-   * or when the stored items, created rows or suggestions `read` names are no longer as it read them
-   * (`itemsChanged`): a Replace or Keep-stored across a re-match was judged against them. `expected` is what the rows
-   * that waited were compared at, when the save has any: nothing is saved, and no revision answered, once the draft is
-   * at another revision or another save has named a row since (`moved`), an empty delta included. Every row the save
-   * names records who saved it and the revision the save was made on, changed or not. Every check is part of the save's own write, so no match,
-   * no save and no item change can fall between the judgement and the write. A save that read nothing passes
-   * `noItemsRead`, and one that holds to no revision passes `O.none()` as `expected`.
-   */
-  readonly decide: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Leave the revision alone for an empty save)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
-     * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   const delta = DecisionDelta.make({ set: {}, clear: [] })
-     *   const saved = yield* service.decide(actor, delta, noItemsRead, O.none())(draft)
-     *   return saved.kind === "Saved" && saved.changed
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => false
-     * ```
-     */
-    (
-      actor: Member,
-      delta: DecisionDelta,
-      read: ItemsAsRead,
-      expected: O.Option<ComparedAt>
-    ): (self: Draft) => Effect.Effect<Decided, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Leave the revision alone for an empty save)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
-     * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   const delta = DecisionDelta.make({ set: {}, clear: [] })
-     *   const saved = yield* service.decide(draft, actor, delta, noItemsRead, O.none())
-     *   return saved.kind === "Saved" && saved.changed
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => false
-     * ```
-     */
-    (
-      self: Draft,
-      actor: Member,
-      delta: DecisionDelta,
-      read: ItemsAsRead,
-      expected: O.Option<ComparedAt>
-    ): Effect.Effect<Decided, StorageUnavailable>
-  }
   /** The columns people chose for fields, as stored with the draft. */
   readonly choices: (draft: Draft) => Effect.Effect<ReadonlyArray<MappingChoice>, StorageUnavailable>
-  /**
-   * Points one field at a file column (or at none, `column` null), in one atomic write with five parts: the choice,
-   * stamped with the revision this write moves the draft to when the field reads another column by it (a decision
-   * made on an earlier one was made before the field read this column; a pick of the column it already reads keeps
-   * the stamp it had, moves nothing and takes nothing back); a move for every field that reads another column after
-   * the match, the field itself or one moved off its column (`movesOfMatch`), stamped the same; every stored decision
-   * the match takes back (`withoutStaleDecisions`, as if
-   * each was made on the revision before the match), whoever made it: accepts and undone fixes of a moved field,
-   * and when the SKU moved every Replace, Keep-stored and keep-one-of-two, and the Replaces and Keep-storeds whose
-   * comparison `compare` says the match changed; what it took back, kept with the draft by field and kind
-   * (`takenBackOfMatch`); and the audit line, which counts what it took back by kind. It is worked out from the
-   * draft, its decisions and what `compare` read (stored items, created rows, suggestions) as they are when it writes,
-   * not as `draft` read them: a save, a match or a change to what `compare` read that lands first makes it be worked
-   * out again, at most `draftTries` times
-   * (`busy`, nothing written). The same choice again writes nothing (`same`); an import no longer open writes
-   * nothing (`closed`).
-   */
-  readonly matchColumn: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Save a hand-picked column)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   return yield* service.matchColumn(actor, { field: "name", column: O.some(0) }, "Match Name", noComparison)(draft)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => "Saved"
-     * ```
-     */
-    (
-      actor: Member,
-      choice: { readonly field: Field; readonly column: O.Option<number> },
-      detail: string,
-      compare: CompareAtMatch
-    ): (self: Draft) => Effect.Effect<ChoicesSaved, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Save a hand-picked column)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   return yield* service.matchColumn(draft, actor, { field: "name", column: O.some(0) }, "Match Name", noComparison)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => "Saved"
-     * ```
-     */
-    (
-      self: Draft,
-      actor: Member,
-      choice: { readonly field: Field; readonly column: O.Option<number> },
-      detail: string,
-      compare: CompareAtMatch
-    ): Effect.Effect<ChoicesSaved, StorageUnavailable>
-  }
   /**
    * The items of the file an earlier confirm of this import created and still has, by row and part (0 when the
    * row is one item).
@@ -1585,7 +1321,9 @@ export interface ImportStoreShape {
    * Writes a confirm: the confirming person's unsaved decisions, the close of the import (one revision on, with what
    * its matches took back let go: there is nothing left to name), its new items, the stored items it replaces (each with a kept copy), every row's outcome, the changed values and the
    * audit line, in one atomic batch, and only while the draft is open at `expected` and the stored items, created
-   * rows and suggestions `read` names are as the confirm's judgement read them. `closed` when the import was no longer open, `moved` when its
+   * rows and suggestions `read` names are as the confirm's judgement read them. The audit line is written only when the
+   * write's `line` says it is kept with the write; when the catalog's model took the confirm, Activity reads its line
+   * from the model's import lines instead. `closed` when the import was no longer open, `moved` when its
    * draft is at another revision, `itemsChanged` when one of those items changed (the confirm is judged again): in
    * each nothing was written.
    */
@@ -1594,7 +1332,8 @@ export interface ImportStoreShape {
    * Takes back the confirms named that are still in force, in one atomic batch: removes their items nobody has
    * changed since, puts back the stored items they replaced that nobody has changed since, keeps the ones someone
    * changed, marks the rows of the removed and restored items, records who took them back with the counts, and
-   * writes the audit line. `nothingInForce`, having written nothing, when none of them is in force any more.
+   * writes the audit line when the write's `line` says it is kept with the write (the catalog's model keeps it when it
+   * recorded the take-back). `nothingInForce`, having written nothing, when none of them is in force any more.
    */
   readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack, StorageUnavailable>
   /**

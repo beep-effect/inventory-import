@@ -7,6 +7,9 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { codecStatics } from "@beep/schema/Wire"
+
 import { $I } from "../../internal/identity.ts"
 import { patchVocabulary } from "../../internal/pascalReviewText.ts"
 import { Patch } from "./Patch.value.ts"
@@ -25,7 +28,8 @@ export const GroupPatches = S.String.pipe(
   S.decodeTo(Patch.pipe(S.Array, S.fromJsonString)),
   $I.annotate("GroupPatches", {
     description: "A group's distinct patches, as the text the group holds"
-  })
+  }),
+  withStatics(codecStatics)
 )
 export type GroupPatches = typeof GroupPatches.Type
 export declare namespace GroupPatches {

@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -42,8 +43,17 @@ const fixture = Effect.gen(function* () {
   for (const file of [
     ...sources,
     "packages/access/host/src/internal",
+    "packages/catalog/host/src/internal",
     ...A.map(
-      ["cli/src", "src/build", "src/internal/identity.ts", "package.json", "migrations", "drizzle.config.ts"],
+      [
+        "cli/src",
+        "src/api/v1",
+        "src/build",
+        "src/internal/identity.ts",
+        "package.json",
+        "migrations",
+        "drizzle.config.ts"
+      ],
       (f) => path.join(inventory, f)
     )
   ]) {
@@ -59,7 +69,7 @@ const fixture = Effect.gen(function* () {
     app.capture({
       command: "bun",
       args: ["cli/src/bin.main.ts", "db", ...args],
-      env: { XDG_CONFIG_HOME: path.join(root, "config") }
+      env: R.singleton("XDG_CONFIG_HOME", path.join(root, "config"))
     })
   return { run, app, fs, root, path }
 })
@@ -85,25 +95,35 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
             const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
             db.exec(migration)
           }
+          db.exec("ALTER TABLE user ADD COLUMN username TEXT")
+          // The sign-in migrations after the username only add columns and tables, so they leave the rows unchecked.
+          for (const folder of A.filter(folders, (name) => name > "20261205090436_sign_in_username")) {
+            const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
+            db.exec(migration)
+          }
           db.exec(`INSERT INTO rateLimit (rowid, id, key, count, lastRequest) VALUES
             (9007199254740994, 'bad-two', 'private-two', -1, 0),
             (9007199254740993, 'bad-one', 'private-one', -2, 0),
             (1, 'valid', 'private-three', 0, 0);
-            INSERT INTO user (rowid, id, name, email, emailVerified, createdAt, updatedAt)
-            VALUES (7, 'bad id', 'Fixture', 'PRIVATE@example.test', 2, '2026-02-30T12:00:00.000Z', '2026-12-03T12:00:00.000Z');
+            INSERT INTO user (rowid, id, name, email, emailVerified, createdAt, updatedAt, username)
+            VALUES (7, 'bad id', 'Fixture', 'PRIVATE@example.test', 2, '2026-02-30T12:00:00.000Z', '2026-12-03T12:00:00.000Z', CAST('private-username' AS BLOB));
             INSERT INTO verification (rowid, id, identifier, value, expiresAt, createdAt, updatedAt)
             VALUES (9, 'valid-id', 'private-id', 'private-value', '2026-12-02T12:00:00.000Z',
               '2026-12-03T12:00:00.000Z', '2026-12-03T12:00:00.000Z')`)
         }
         const before = yield* fs.readFile(file)
         const report = yield* run("violations", "--database", file)
-        expect(report.code, report.stderr).toBe(0)
+        expect(
+          report.code,
+          `If the audit reports a missing column, add that column to this fixture with ALTER TABLE before running db violations. Keep the enforcement migrations unapplied so the fixture can still store invalid rows.\n${report.stderr}`
+        ).toBe(0)
         expect(report.stdout).toContain("rateLimit_count_encoded\t2\t9007199254740993")
         expect(report.stdout).toContain("rateLimit_id_shape\t0\t-")
         for (const name of ["id_shape", "email_lower", "emailVerified_encoded", "createdAt_instant"]) {
           expect(report.stdout).toContain(`user_${name}\t1\t7`)
         }
         expect(report.stdout).toContain("user_updatedAt_instant\t0\t-")
+        expect(report.stdout).toContain("user_username_encoded\t1\t7")
         expect(report.stdout).toContain("verification_expiresAt_afterCreation\t1\t9")
         expect(report.stdout).not.toContain("private-")
         const after = yield* fs.readFile(file)
@@ -145,9 +165,9 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           expect(result.code).toBe(1)
         }
         yield* fs.writeFileString(file, original)
-        const fkFile = app.file("migrations", name, "migration.sql")
+        const fkFile = app.file("migrations", "20261205011753_rest_checks", "migration.sql")
         const fk = yield* fs.readFileString(fkFile)
-        yield* fs.writeFileString(fkFile, Str.replace("DEFERRABLE INITIALLY DEFERRED", "")(fk))
+        yield* fs.writeFileString(fkFile, Str.replace("CASCADE DEFERRABLE INITIALLY DEFERRED", "CASCADE")(fk))
         expect((yield* run("make-migrations", "--check")).stderr).toContain("DEFERRABLE INITIALLY DEFERRED")
         yield* fs.writeFileString(fkFile, fk)
         const snapshot = app.file("migrations", name, "snapshot.json")
@@ -174,7 +194,12 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           extra,
           'import {sqliteTable,text} from "drizzle-orm/sqlite-core"; export const probe = sqliteTable("probe",{id:text("id")})'
         )
-        expect((yield* run("make-migrations", "--check")).stderr).toContain("probe")
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("Give probe.id a named check")
+        yield* fs.writeFileString(
+          extra,
+          'import {sql} from "drizzle-orm"; import {check,sqliteTable,text} from "drizzle-orm/sqlite-core"; export const probe = sqliteTable("probe",{id:text("id")},()=>[check("probe_id",sql`id IS NOT NULL`)])'
+        )
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("Name the check probe_id of probe")
         yield* fs.remove(extra)
         const user = path.join(root, "packages/access/host/src/User.table.ts")
         const source = yield* fs.readFileString(user)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f62633daa86da401e3a5f171f4d44ddd36263a389badd51b1f374184933e107",
+  "review_key": "similar-code:review:v1:94c8bfca18c834a22bcb1c5277c417d7e34f7a85f9b4f31dfa7f186abf848c9e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

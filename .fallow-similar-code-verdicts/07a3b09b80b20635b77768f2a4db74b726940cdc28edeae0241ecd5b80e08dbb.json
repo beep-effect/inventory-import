@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:07a3b09b80b20635b77768f2a4db74b726940cdc28edeae0241ecd5b80e08dbb",
+  "review_key": "similar-code:review:v1:b50e09cf132b02bff5adfc02c10ef63db9532fd347de803192dacfce5eea8d5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode plainHelpersNotDual reads only top-level declared helpers; innerNotDual reads nested functions, object-literal members and class members at any depth."
+}

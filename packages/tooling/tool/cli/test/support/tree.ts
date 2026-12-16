@@ -19,14 +19,17 @@ import * as Path from "effect/Path"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
 import { Stream } from "../../src/Report.schema.ts"
+import { CacheEnvironment, CacheInputs, MachineFile, TokenReading } from "../../src/commands/Cache/TurboCache.schema.ts"
+import { TurboCache } from "../../src/commands/Cache/TurboCache.service.ts"
 import { CheckRecorder } from "../../src/commands/Check/CheckRecorder.service.ts"
 import { HostReadings } from "../../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../../src/commands/Check/HostBudget.service.ts"
@@ -45,15 +48,38 @@ export const testHost = HostReadings.make({
   memoryBytes: 16 * 1024 ** 3
 })
 
+/**
+ * The cache every test's turbo run is planned with: CI's, so the runner adds nothing and reads nothing of the host. A
+ * test of the cache's plan provides its own.
+ */
+export const testCache = TurboCache.layerOf({
+  inputs: CacheInputs.make({
+    environment: CacheEnvironment.make({
+      ci: true,
+      turboCache: O.none(),
+      turboCacheDir: O.none(),
+      api: O.none(),
+      team: O.none(),
+      token: O.none(),
+      home: O.none(),
+      configHome: O.none()
+    }),
+    machine: MachineFile.cases.Absent.make({ file: O.none() }),
+    args: [],
+    pins: [],
+    reading: TokenReading.cases.NotAsked.make({})
+  }),
+  reading: TokenReading.cases.NotAsked.make({})
+})
+
 /** File contents by path from the repository's root. */
-export type Tree = Readonly<Record<string, string>>
+export type Tree = R.ReadonlyRecord<string, string>
 
 /** JSON text for a file in a tree, written before any Effect runs: a value a test gives is always JSON. */
 /** A law's ledger file, for a test of a law that has one: a law with none has "", which no test writes. */
 export const ledgerOf = (spec: { readonly ledger: O.Option<string> }): string => O.getOrElse(spec.ledger, () => "")
 
-export const json = (value: unknown): string =>
-  S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
+export const json = (value: unknown): string => UnknownValue.FromJson.encodeUnknownResult(value).pipe(Result.getOrThrow)
 
 /** What a rule may ask for: the repository, and a process of its own. */
 type Rule<A, E, R> = Effect.Effect<A, E, R>
@@ -62,7 +88,10 @@ export type TreeResult<A, E, R> = Effect.Effect<
   A,
   E | RepoError,
   Exclude<
-    Exclude<R, Repo | HostBudget | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices>,
+    Exclude<
+      R,
+      Repo | HostBudget | TurboCache | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices
+    >,
     Scope.Scope
   >
 >
@@ -84,7 +113,10 @@ export const inTree: {
     A,
     E | RepoError,
     | Scope.Scope
-    | Exclude<R, Repo | HostBudget | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices>
+    | Exclude<
+        R,
+        Repo | HostBudget | TurboCache | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices
+      >
   > {
     const platform = yield* Layer.build(NodeServices.layer)
     const fs = Context.get(platform, FileSystem.FileSystem)
@@ -103,13 +135,14 @@ export const inTree: {
       Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto))
     ).pipe(Effect.provideContext(platform))
     const host = yield* Layer.build(HostBudget.layerOf(testHost))
+    const cache = yield* Layer.build(testCache)
     // A command that records runs as it is and prints no record line: the recorder's own tests give it a folder.
     const recorder = yield* Layer.build(CheckRecorder.layerNone)
     // A meter that measures nothing, and a process table over a /proc the tree does not have: no test reads the host's.
     const processes = yield* Layer.build(
       Layer.mergeAll(ProcessMeter.layerNone, ProcessTable.layerAt({ procRoot: path.join(root, ".no-proc"), self: 1 }))
     ).pipe(Effect.provideContext(platform))
-    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host, recorder, processes))
+    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host, cache, recorder, processes))
   }, Effect.scoped)
 )
 
@@ -117,14 +150,14 @@ export const inTree: {
 export const repoRunLayer = (
   run: (...input: Parameters<Repo["Service"]["run"]>) => ReturnType<Repo["Service"]["run"]>
 ) =>
-  Layer.effect(
-    Repo,
-    Effect.map(Repo, (repo) =>
+  Repo.pipe(
+    Effect.map((repo) =>
       Repo.of({
         ...repo,
         run: dual((args) => P.isString(args[0]), run)
       })
-    )
+    ),
+    Layer.effect(Repo)
   )
 
 /** The word a test writes before a line for the stream it goes to. */
@@ -212,4 +245,45 @@ export const mergedTwice = Effect.fn("mergedTwice")(function* <E, R>(input: {
   yield* git(["checkout", "-q", "main"])
   yield* mergeWork("2099-01-01T12:51:00Z")
   yield* git(["checkout", "-q", "--detach", Str.trim(pull.stdout)])
+})
+
+/** Commits everything in the tree on the branch HEAD is on, with a test's name and no signature. */
+export const committed = Effect.fn("committed")(function* (message: string): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  yield* repo.run("git", ["add", "--all"])
+  yield* repo.run("git", [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.test",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    message
+  ])
+})
+
+/**
+ * Builds the checkout of a merge group's run from the branch `onMain` leaves: the group queued ahead commits what
+ * `earlier` writes on top of the `main` it left, which `main` does not hold yet; HEAD then moves to a branch named by
+ * `branch` from that commit's hash, as GitHub names a group's branch for the commit it built the group on, and this
+ * pull request's change, what `ours` writes, is committed there. Gives back the earlier group's commit.
+ */
+export const queuedBehind = Effect.fn("queuedBehind")(function* <E, R>(input: {
+  readonly earlier: Effect.Effect<void, E, R>
+  readonly ours: Effect.Effect<void, E, R>
+  readonly branch: (earlier: string) => string
+}): Effect.fn.Return<string, E | RepoError, R | Repo> {
+  const repo = yield* Repo
+  yield* input.earlier
+  yield* committed("the group queued ahead")
+  const ahead = yield* repo.run("git", ["rev-parse", "HEAD"])
+  const earlier = Str.trim(ahead.stdout)
+  yield* repo.run("git", ["checkout", "-q", "-b", input.branch(earlier)])
+  yield* input.ours
+  yield* committed("this pull request")
+  return earlier
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02db0798298e2a6adb4e71faba5a6832c246c4234486d2b8a0acd7996cc8962b",
+  "review_key": "similar-code:review:v1:6f2d445ba3813d1246f8307e3c2003068868bf5fb10cb894b000ec9b5a58763f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct schema-field builders in statics.ts returning runtime dependency fields versus peerDependenciesMeta."
+}

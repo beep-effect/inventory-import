@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f92fed54355d248f68fd4c2e4d47953630ce5bed6574e2bb48e8cfe9114aac8",
+  "review_key": "similar-code:review:v1:b6bf34779af9bd87ea7ad429d664ea9a30d9b0cbd917f5d46570256466a1c14d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both classes expose a 1-line cursor match delegating to shared matchFrom(this, pattern); merging ReferenceScanner and InlineParser would couple link-reference scanning to inline delimiter and bracket stacks."
+}

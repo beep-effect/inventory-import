@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c09ec892288c316eb2be294fd36914f8cd87f77c672a3f95e9e24cf4c7f76b52",
+  "review_key": "similar-code:review:v1:1bda5ad35457db1957c686493064df04970dd1bb5d10e3a40c589fef49c75e44",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "atomNamesCode isMemberOf matches `obj.prop` for given object names and one property, while defaultsCode propRead matches any member read whose key is a name or string literal; different predicates."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5364ac5066d9eceb717acdf05ca54afd398ace7f062ec5bcc2137d47c67f55c1",
+  "review_key": "similar-code:review:v1:556143d4aa397f37adf2b146c6d6d15e51eb088a18cc6c4a2fe9bb89155bebb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Collapsible (collapsible.tsx) renders `collapsible` as <CollapsiblePrimitive.Root>; Accordion (accordion.tsx) renders `accordion` as <AccordionPrimitive.Root>. The same Root wrapper over two different primitives (CollapsiblePrimitive.Root, AccordionPrimitive.Root), kept as shadcn ships them."
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["effecttsgo"],
+  "categories": { "correctness": "off" },
+  "rules": { "effecttsgo/missed-pipeable-opportunity": "error" },
+  // These copies receive fixes through their upstream sync. The compiler still checks them.
+  "ignorePatterns": [
+    "vendor/**",
+    "packages/foundation/primitive/types/**",
+    "packages/foundation/modeling/identity/**",
+    "packages/foundation/modeling/schema/**",
+    "packages/foundation/modeling/utils/**",
+    ".agents/skills/ontology-foundational-auditor/scripts/validate_artifacts*.ts"
+  ]
+}

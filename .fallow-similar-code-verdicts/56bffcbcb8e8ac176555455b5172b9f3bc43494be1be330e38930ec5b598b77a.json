@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:56bffcbcb8e8ac176555455b5172b9f3bc43494be1be330e38930ec5b598b77a",
+  "review_key": "similar-code:review:v1:17bb0f0dccffdb9b4912a38ce61e5994fe1c75949cf73890cc87bee0f56e88a2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parse asserts SectionDocument.parseResult succeeded and returns the parsed SectionDocument, while parseFailure asserts the opposite outcome and returns SectionParseError; they have opposite assertion polarity and return types."
+}

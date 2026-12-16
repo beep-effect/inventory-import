@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e51adcc1683da729d15c72fcf4f6b70cdf398e5ef351ea1c9525860e8e75f159",
+  "review_key": "similar-code:review:v1:89cb1a1ce100dc856829bedbed7b851ac658ff40e2d92099e71c02aed7ec57fb",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalLineStart reconstructs the full line across text siblings to check ordered markers in literal escape mode, while canonicalLineStart uses cursor.orderedMarker and unconditional LINE_START_ESCAPE checks."
+}

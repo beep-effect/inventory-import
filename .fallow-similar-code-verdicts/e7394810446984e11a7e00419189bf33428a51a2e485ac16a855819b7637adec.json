@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7394810446984e11a7e00419189bf33428a51a2e485ac16a855819b7637adec",
+  "review_key": "similar-code:review:v1:f10b223294f58cc3b0cdb3cf8eb6e5282cef780745abda3d8998da8f93ff0d42",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\"; PopoverDescription (popover.tsx) renders `popover-description` as <p>. The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

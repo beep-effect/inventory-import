@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:81458a95c6425fe7ee2d19f83a26d1657a8ce79dde7f0f935b3af5b5a3d2b956",
+  "review_key": "similar-code:review:v1:893cc8b715227cb2ec8a75ad9867323a6abbbc76cb4f4edf07d634fabf4f2a45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemTitle (item.tsx) renders `item-title` as <div> with \"flex w-fit items-center gap-2\"; EmptyTitle (empty.tsx) renders `empty-title` as <div> with \"text-lg font-medium tracking-tight\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

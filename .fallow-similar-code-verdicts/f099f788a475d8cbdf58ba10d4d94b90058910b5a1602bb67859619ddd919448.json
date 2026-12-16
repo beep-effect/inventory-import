@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f099f788a475d8cbdf58ba10d4d94b90058910b5a1602bb67859619ddd919448",
+  "review_key": "similar-code:review:v1:a67e1b0db831b3fdc6b7697a2abda8974f163b8ec4cdc915ce748e210a46f4c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode isGuards matches any dotted `.guards` member, while atomNamesCode isMemberOf matches a dotted member of a given property on one of the named identifier objects."
+}

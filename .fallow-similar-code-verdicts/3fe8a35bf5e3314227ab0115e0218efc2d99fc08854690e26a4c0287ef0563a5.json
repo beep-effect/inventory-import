@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3fe8a35bf5e3314227ab0115e0218efc2d99fc08854690e26a4c0287ef0563a5",
+  "review_key": "similar-code:review:v1:46dfc7ac96431efcf9ac3061894d7f6e37a1d9e9d22bf6bf1e01a84ce264cec2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Passkey.slow.test.ts makeHandler enables passkeySite on a caller-selected AuthStore and returns the request handler, while Sso.slow.test.ts makeAuth disables passkeys, enables mayCreateAccount, trusts the test OIDC issuer origin, and returns the full Better Auth instance."
+}

@@ -7,8 +7,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { Repo } from "../src/Repo.service.ts"
 import { docsUnits } from "../src/commands/Docs/Units.task.ts"
@@ -54,7 +55,7 @@ describe("units from committed documents", () => {
         )
         const read = docsUnits({ repository, enrollment, merge: O.none() })
         const output = yield* read
-        const decoded = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(output)
+        const decoded = yield* UnknownValue.FromJson.decodeEffect(output)
         expect(decoded).toMatchObject({
           repository,
           units: [
@@ -69,7 +70,7 @@ describe("units from committed documents", () => {
         expect(again).toBe(output)
         const root = yield* git("rev-parse", "main")
         const initial = yield* docsUnits({ repository, enrollment, merge: O.some(Str.trim(root.stdout)) }).pipe(
-          Effect.flatMap(S.decodeEffect(S.fromJsonString(S.Unknown)))
+          Effect.flatMap(UnknownValue.FromJson.decodeEffect)
         )
         expect(initial).toMatchObject({
           touched: ["explorations/intake", "goals/forms", "goals/forms#6", "goals/forms#7"]
@@ -94,7 +95,7 @@ describe("units from committed documents", () => {
         )
         expect(outside.message).toContain("outside first-parent main")
         yield* git("update-ref", "refs/remotes/origin/main", "HEAD")
-        const untouched = yield* read.pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(S.Unknown))))
+        const untouched = yield* read.pipe(Effect.flatMap(UnknownValue.FromJson.decodeEffect))
         expect(untouched).toMatchObject({ touched: [] })
         const refused = yield* docsUnits({ repository: "other/example", enrollment, merge: O.none() }).pipe(Effect.flip)
         expect(refused.message).toContain("outside enrollment")

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c4e1c42d22eeba919fdf455aceadd5a0cbb9ad85b16ffe62116db7789f7ae29",
+  "review_key": "similar-code:review:v1:09218993647f068e2cea13d206d6b0e8495e4fb784a1f69d00ea2c6eb88512b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "median takes the upper middle of the drawn rows' distances in the table package; nearestRank takes any percentile by nearest rank in the repo CLI, the lower middle at 50 for an even count. Different answers in two unrelated packages."
+}

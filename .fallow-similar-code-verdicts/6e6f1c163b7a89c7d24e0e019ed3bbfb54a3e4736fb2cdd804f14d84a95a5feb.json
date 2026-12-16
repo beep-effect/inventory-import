@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e6f1c163b7a89c7d24e0e019ed3bbfb54a3e4736fb2cdd804f14d84a95a5feb",
+  "review_key": "similar-code:review:v1:06840bcffb5e920aeecc8a23ce18411af84a959be1a42213b08fcd24357f5f24",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode memberProperty names the property of a member expression (x.then, x[\"then\"]). processExitsCode keyName names the key of an object property or pattern property, and also accepts a literal key written without brackets. Different nodes and different fields."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c75e29d2c832a85f060c2d0937645f2c30dafeba11106511413d2fc0d5385d0",
+  "review_key": "similar-code:review:v1:7c60a71de1cf663f09a94021bb04440a91c64becb13528af42798af2b653677b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode writtenKey turns a bracketed number literal into text, refuses a bracketed template and reads a dotted name with nameOf, while tryCode memberProperty refuses a number key, accepts a template with nothing put into it and needs an identifier after a dot."
+}

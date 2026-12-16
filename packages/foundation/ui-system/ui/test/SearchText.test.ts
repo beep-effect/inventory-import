@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { SearchText, searchTextOf } from "../src/values/SearchText.value.ts"
+import { SearchText } from "../src/values/SearchText.value.ts"
 
 describe("search text", () => {
   it.effect(
@@ -16,10 +16,10 @@ describe("search text", () => {
   )
 
   it("reads a cell or a search that is neither text nor a number as no text", () => {
-    expect(searchTextOf("SHH-9574")).toBe("SHH-9574")
-    expect(searchTextOf(40)).toBe("40")
-    expect(searchTextOf(Number.NaN)).toBe("")
-    expect(searchTextOf(undefined)).toBe("")
-    expect(searchTextOf({ text: "x" })).toBe("")
+    expect(SearchText.fromUnknown("SHH-9574")).toBe("SHH-9574")
+    expect(SearchText.fromUnknown(40)).toBe("40")
+    expect(SearchText.fromUnknown(Number.NaN)).toBe("")
+    expect(SearchText.fromUnknown(undefined)).toBe("")
+    expect(SearchText.fromUnknown({ text: "x" })).toBe("")
   })
 })

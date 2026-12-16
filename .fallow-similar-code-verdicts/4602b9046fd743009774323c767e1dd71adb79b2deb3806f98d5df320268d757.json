@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4602b9046fd743009774323c767e1dd71adb79b2deb3806f98d5df320268d757",
+  "review_key": "similar-code:review:v1:83846be6db8fdda1e23b423c59781d53efd34c0f9a127c53965534a7a8214077",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderEntries renders the full column header dropdown menu (sorting, pinning, grouping, hiding); DataTableColumnHeaderSort renders only the sort section rendered inside it. Parent and child components."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21a76f7d0816c9404c01d12964d916a463f2129ca3a34a86c39ed9158fac2b8d",
+  "review_key": "similar-code:review:v1:4ed289f8afad81a6bc1474d0485310472c96131b29a6611c64e153543d16308e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogTrigger and AlertDialog are two parts of alert-dialog.tsx: AlertDialogTrigger renders <AlertDialogTriggerPart>; AlertDialog renders <AlertDialogPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0562a54e5e5e5d36e5a2df5c0c8cd408492dfbd9f3738ddad8ff0e7632807b8f",
+  "review_key": "similar-code:review:v1:9d8646dde28cba53815595d3fa42b86ca7111d6e7b970d9b3d61d378a14ecd34",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c7 checks a class's identity criterion against its tag; c11 checks only that a role has a local parent. Different vocabulary rules."
+}

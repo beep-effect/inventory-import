@@ -14,6 +14,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -21,6 +22,7 @@ import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/Stage
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
@@ -28,11 +30,9 @@ import { MemDraft, MemUpload } from "../CatalogRows.memory.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { Upload } from "../Import/values/Upload.value.ts"
-import { abandonedAfter } from "../Staging/Upload.rules.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
-import { ownValue } from "./ownValue.ts"
 
 /**
  * Build the in-memory operations for receiving and staging file pieces.
@@ -44,7 +44,7 @@ export const memoryUploads = ({
   random
 }: TwinParts): Pick<
   ImportStoreShape,
-  "beginUpload" | "findUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
+  "startedUpload" | "beginUpload" | "findUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
 > => {
   const uploadOf: {
     (actor: Member, id: string): (state: CatalogState) => O.Option<MemUpload>
@@ -65,17 +65,35 @@ export const memoryUploads = ({
       chunkCount: upload.chunkCount
     })
 
+  const startedBy: {
+    (actor: Member, key: UploadKey): (state: CatalogState) => O.Option<MemUpload>
+    (state: CatalogState, actor: Member, key: UploadKey): O.Option<MemUpload>
+  } = dual(3, (state: CatalogState, actor: Member, key: UploadKey): O.Option<MemUpload> =>
+    A.findFirst(
+      state.uploads,
+      (upload) => upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.key === key
+    )
+  )
+
+  const startedUpload: ImportStoreShape["startedUpload"] = Effect.fn("ImportStore.startedUpload")(function* (asked: {
+    readonly key: UploadKey
+    readonly actor: Member
+  }): Effect.fn.Return<O.Option<ImportId>> {
+    const state = yield* Ref.get(ref)
+    return O.map(startedBy(state, asked.actor, asked.key), (upload) => upload.id)
+  })
+
   const beginUploadBy: {
     (
       key: UploadKey,
       head: StagedHead,
-      counts: { readonly rowCount: number; readonly chunkCount: number }
+      counts: { readonly rowCount: number; readonly chunkCount: number; readonly id?: ImportId }
     ): (actor: Member) => Effect.Effect<Result.Result<ImportId, FileProblem>>
     (
       actor: Member,
       key: UploadKey,
       head: StagedHead,
-      counts: { readonly rowCount: number; readonly chunkCount: number }
+      counts: { readonly rowCount: number; readonly chunkCount: number; readonly id?: ImportId }
     ): Effect.Effect<Result.Result<ImportId, FileProblem>>
   } = dual(
     4,
@@ -83,31 +101,24 @@ export const memoryUploads = ({
       actor: Member,
       key: UploadKey,
       head: StagedHead,
-      counts: { readonly rowCount: number; readonly chunkCount: number }
+      counts: { readonly rowCount: number; readonly chunkCount: number; readonly id?: ImportId }
     ): Effect.fn.Return<Result.Result<ImportId, FileProblem>, S.SchemaError> {
-      const made = yield* random.uuidV4()
+      // The id the caller recorded the upload's beginning under, or a fresh one where no record is kept.
+      const made = yield* O.match(O.fromUndefinedOr(counts.id), {
+        onNone: () => Effect.map(random.uuidV4(), (fresh) => ImportId.make(fresh)),
+        onSome: (given) => Effect.succeed(given)
+      })
       const now = yield* DateTime.now
-      const before = DateTime.subtractDuration(now, abandonedAfter)
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(head)
+      const headJson = yield* StagedHeadJson.encodeEffect(head)
       const id = yield* Ref.modify(ref, (state): readonly [ImportId, CatalogState] => {
-        // An upload left unfinished for an hour is gone before the next one of its organization starts.
-        const kept = A.filter(
-          state.uploads,
-          (upload) =>
-            upload.organizationId !== actor.organizationId || DateTime.isGreaterThanOrEqualTo(upload.createdAt, before)
-        )
-        const same = A.findFirst(
-          kept,
-          (upload) =>
-            upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.key === key
-        )
-        if (O.isSome(same)) return [same.value.id, { ...state, uploads: kept }]
+        const same = startedBy(state, actor, key)
+        if (O.isSome(same)) return [same.value.id, state]
         const upload = MemUpload.make({
           organizationId: actor.organizationId,
           actorId: actor.id,
           actorName: actor.name,
           key,
-          id: ImportId.make(made),
+          id: made,
           head,
           headJson,
           rowCount: counts.rowCount,
@@ -115,7 +126,7 @@ export const memoryUploads = ({
           createdAt: now,
           chunks: []
         })
-        return [upload.id, { ...state, uploads: A.append(kept, upload) }]
+        return [upload.id, Struct.assign(state, { uploads: A.append(state.uploads, upload) })]
       })
       const answer: Result.Result<ImportId, FileProblem> = Result.succeed(id)
       return answer
@@ -142,18 +153,19 @@ export const memoryUploads = ({
       seq: number,
       rows: ReadonlyArray<StagedRow>
     ): Effect.fn.Return<Result.Result<void, FileProblem>> {
-      yield* Ref.update(ref, (state) => ({
-        ...state,
-        uploads: A.map(state.uploads, (entry) =>
-          entry.organizationId === actor.organizationId &&
-          entry.actorId === actor.id &&
-          entry.id === upload.id &&
-          // The first copy of a piece stays.
-          !A.some(entry.chunks, (chunk) => chunk.seq === seq)
-            ? { ...entry, chunks: A.append(entry.chunks, { seq, rows }) }
-            : entry
-        )
-      }))
+      yield* Ref.update(ref, (state) =>
+        Struct.assign(state, {
+          uploads: A.map(state.uploads, (entry) =>
+            entry.organizationId === actor.organizationId &&
+            entry.actorId === actor.id &&
+            entry.id === upload.id &&
+            // The first copy of a piece stays.
+            !A.some(entry.chunks, (chunk) => chunk.seq === seq)
+              ? Struct.assign(entry, { chunks: A.append(entry.chunks, { seq, rows }) })
+              : entry
+          )
+        })
+      )
       const answer: Result.Result<void, FileProblem> = Result.succeed(undefined)
       return answer
     })
@@ -201,8 +213,7 @@ export const memoryUploads = ({
         })
         return [
           true,
-          {
-            ...state,
+          Struct.assign(state, {
             uploads: A.filter(state.uploads, (entry) => entry !== staged),
             drafts: A.append(state.drafts, draft),
             activity: A.append(
@@ -216,7 +227,7 @@ export const memoryUploads = ({
                 at
               })
             )
-          }
+          })
         ]
       })
     })
@@ -228,7 +239,7 @@ export const memoryUploads = ({
       self: StagedHead,
       actor: Member,
       key: UploadKey,
-      counts: { readonly rowCount: number; readonly chunkCount: number }
+      counts: { readonly rowCount: number; readonly chunkCount: number; readonly id?: ImportId }
     ) => beginUploadBy(actor, key, self, counts)
   )
   const findUpload: ImportStoreShape["findUpload"] = dual(2, (self: string, actor: Member) => {
@@ -291,12 +302,15 @@ export const memoryUploads = ({
         return yield* Ref.modify(ref, (state): readonly [boolean, CatalogState] =>
           O.match(uploadOf(state, actor, id), {
             onNone: () => [false, state],
-            onSome: (found) => [true, { ...state, uploads: A.filter(state.uploads, (entry) => entry !== found) }]
+            onSome: (found) => [
+              true,
+              Struct.assign(state, { uploads: A.filter(state.uploads, (entry) => entry !== found) })
+            ]
           })
         )
       })
     )
     return perform(actor, self)
   })
-  return { beginUpload, findUpload, putChunk, uploadChunks, finishUpload, discardUpload }
+  return { startedUpload, beginUpload, findUpload, putChunk, uploadChunks, finishUpload, discardUpload }
 }

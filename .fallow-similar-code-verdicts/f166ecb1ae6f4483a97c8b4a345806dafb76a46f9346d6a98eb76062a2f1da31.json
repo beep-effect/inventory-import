@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f166ecb1ae6f4483a97c8b4a345806dafb76a46f9346d6a98eb76062a2f1da31",
+  "review_key": "similar-code:review:v1:6105497f4c5036572b60218cb5fea863a720c35f1afc7e3cf38cc92f16445e85",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortItem renders a sort row with field selector and Asc/Desc direction select; GroupItem renders a grouping row with field selector only and no direction control. Different domain controls."
+}

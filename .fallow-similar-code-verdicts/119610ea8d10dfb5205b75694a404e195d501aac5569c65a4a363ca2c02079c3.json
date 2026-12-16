@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:119610ea8d10dfb5205b75694a404e195d501aac5569c65a4a363ca2c02079c3",
+  "review_key": "similar-code:review:v1:663ccb27e05b374e832a6060fd4803153db977fc488390c4c20ecf9dd5e39cf2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemTitle (item.tsx) renders `item-title` as <div> with \"flex w-fit items-center gap-2\"; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

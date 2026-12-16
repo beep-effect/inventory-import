@@ -11,6 +11,8 @@ options:
   - "Everything, inline editing too"
 recommended: "The reading set"
 answer: "The reading set"
+superseded_by:
+  - "explorations/data-table/decisions/2026-12-04-the-table-edits-a-value-in-its-cell#nothing that writes, as far as editing a value in its cell"
 ---
 
 Question: which interactions does the experiment's screen have beyond the five features (cell values, a faceted

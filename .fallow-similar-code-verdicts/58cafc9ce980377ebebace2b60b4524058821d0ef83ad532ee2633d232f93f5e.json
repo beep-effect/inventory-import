@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:58cafc9ce980377ebebace2b60b4524058821d0ef83ad532ee2633d232f93f5e",
+  "review_key": "similar-code:review:v1:57650fc552dfa07700e307a7c6f56ed39a9aaefa551278c0400767bb2e0ebef5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signIn wires one D1-backed BetterAuth.layer for production and development Workers; trialSignIn builds per-request Postgres browser and SCIM directory instances, mounts Agent Auth with an organization items reader, enforces directoryApplied intent fencing against D1, gates pluginRoutes, and builds an unmounted sessionsFrom API layer."
+}

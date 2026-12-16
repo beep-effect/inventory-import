@@ -41,6 +41,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
 }): Effect.fn.Return<
   {
     readonly enrolled: EnrolledRepository
+    readonly tables: string
     readonly tip: Merge["merge"]
     readonly sessions: ReadonlyArray<WitnessSession>
     readonly report: ReturnType<typeof sessionMergeLinks>
@@ -63,7 +64,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
     program: "beep-cli",
     args: ["pr", "opener-claims", input.repository, "--enrollment", input.file]
   })
-  const pulls = yield* S.decodeEffect(PullEvidence.pipe(S.Array, S.fromJsonString))(raw)
+  const pulls = yield* PullEvidence.Collection.FromJson.decodeEffect(raw)
   const bySha = A.groupBy(pulls, (pull): string => pull.merge)
   const observations = yield* Effect.forEach(
     Str.split(log, "\n"),
@@ -73,7 +74,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
         O.filter((rows) => rows.length === 1),
         O.map(A.headNonEmpty)
       )
-      return S.decodeUnknownEffect(Merge)({
+      return Merge.decodeUnknownEffect({
         kind: "Merge",
         repository: input.repository,
         merge: sha,
@@ -96,13 +97,13 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
   const current = yield* fs.realPath(pointer)
   if (current !== tables)
     return yield* TransferStopped.make({ reason: "Witness generation changed during the read. Retry the command." })
-  return { enrolled: enrolled.value, tip, sessions, report: sessionMergeLinks({ observations, sessions }) }
+  return { enrolled: enrolled.value, tables, tip, sessions, report: sessionMergeLinks({ observations, sessions }) }
 })
 
 /**
  * Describe link coverage over the enrolled repository's first-parent history.
  *
- * @category getters
+ * @category formatting
  */
 export const coverageLine = (report: ReturnType<typeof sessionMergeLinks>): string =>
   `Coverage: ${report.witnessed}/${report.total} first-parent commits have session Git evidence; ${report.claimedOnly} additional commits have only an opener claim.`
@@ -120,7 +121,7 @@ export const mergeLinks = Effect.fn("agents.links")(function* (
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const { report } = yield* mergeLinkEvidence(input)
-  const links = yield* Effect.forEach(report.links, (link) => S.encodeEffect(S.fromJsonString(Link))(link), {
+  const links = yield* Effect.forEach(report.links, (link) => Link.FromJson.encodeEffect(link), {
     concurrency: 1
   })
   return [coverageLine(report), ...links]

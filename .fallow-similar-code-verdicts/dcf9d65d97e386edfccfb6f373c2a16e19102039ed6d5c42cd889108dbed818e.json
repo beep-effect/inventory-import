@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dcf9d65d97e386edfccfb6f373c2a16e19102039ed6d5c42cd889108dbed818e",
+  "review_key": "similar-code:review:v1:1e83e938d79fde6f644182502c8f6e82e8a4d2bfe6cda57ea86ae5592df30339",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rdf.ts formOfParts classifies LiteralParts into a Result<LiteralForm, LiteralFormRefused>; Literal.fromParts.test.ts outcome is a test helper that calls Literal.fromParts and maps the result to a short tag string for assertions."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e071122cf56556da8b7be13e3a8eb75f0784e75eedb890f353593833ee8f4ae3",
+  "review_key": "similar-code:review:v1:10d5f28f12662db5f40fd68676df1bc8df88a58bff8c50e5032238ca6239e8da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemSeparator (item.tsx) renders `item-separator` as <Separator>; ComboboxSeparator (combobox.tsx) renders `combobox-separator` as <ComboboxPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

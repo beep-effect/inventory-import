@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10642401a8f4de497cbedee08f43579bf0d36a80350b6a8643319a2db73ee9c4",
+  "review_key": "similar-code:review:v1:590f824b3d25eac2efb71ca7271e0e37a454160137fcc76e8122b110bcb4682e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "after annotates the current span from the result; under annotates every span opened inside with annotateSpans. Different spans."
+}

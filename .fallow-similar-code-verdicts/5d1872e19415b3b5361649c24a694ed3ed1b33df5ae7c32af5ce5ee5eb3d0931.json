@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d1872e19415b3b5361649c24a694ed3ed1b33df5ae7c32af5ce5ee5eb3d0931",
+  "review_key": "similar-code:review:v1:664672e319d25612cc38bcc3ba3e1459f679eacc3b980748c37495eef4e21959",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.OnlyAnEditChangesTheAisleLabel requires a stored item's aisle label to change only under EditItem; Item.AReplaceIsOnlyOfAStoredItemOnTheVersionItNames checks ReplaceItem against command.expect and its new fields and version. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf511b92bbcd77addc7919566d055d4b991ab68c67414720851b10c53bfbb253",
+  "review_key": "similar-code:review:v1:6d0fcefc842a4612f8cb5df414ff7f5ed9fba50cc4e4dfc1210514749966c047",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "turtleProperty writes a property expression in Turtle and returns None for an inverse, which Turtle cannot state inline. property in Manchester.ts writes every form, inverse included. Different syntaxes, and one can fail."
+}

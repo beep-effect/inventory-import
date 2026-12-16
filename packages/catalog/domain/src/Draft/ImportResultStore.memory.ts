@@ -23,6 +23,8 @@ import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKi
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
 import type { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
+import { importListsMemory } from "../Import/ImportListStore.memory.ts"
+import type { ImportListStore } from "../Import/ImportListStore.port.ts"
 import { takeBackPreviewMemory } from "../Import/TakeBackPreviewStore.memory.ts"
 import type { TakeBackPreviewStore } from "../Import/TakeBackPreviewStore.port.ts"
 import type { ImportBatchesState } from "./ImportBatchStore.memory.ts"
@@ -81,7 +83,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
       O.match(newest(state, asked), {
         onNone: () => A.empty(),
         onSome: () =>
-          O.match(HashMap.get(state.outcomes, asked.importId), { onNone: () => A.empty(), onSome: A.sort(byRow) })
+          state.outcomes.pipe(HashMap.get(asked.importId), O.match({ onNone: () => A.empty(), onSome: A.sort(byRow) }))
       })
     )
     // What the form-only rules changed in the rows the confirm in force wrote, as `findFixed` counts it on D1: a
@@ -146,15 +148,20 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
 
 /**
  * The batches' twin and the Result step's reads, in one: what a test that hosts the catalog's model gives for
- * `ImportBatchStore`, `ImportResultStore` and `TakeBackPreviewStore`, each test its own. It reads the plan store the
+ * `ImportBatchStore`, `ImportResultStore`, `TakeBackPreviewStore` and `ImportListStore`, each test its own. It reads the plan store the
  * same build gives it, which must be the one the model's confirm stages its plans in. What a take-back would do now is
  * read from a state of today's tables of its own (`takeBackPreviewMemory`), which nothing here writes: a test that asks
- * it after writing those tables gives the model `TakeBackPreviewStoreMemory` over their state.
+ * it after writing those tables gives the model `TakeBackPreviewStoreMemory` over their state. The lists of confirmed
+ * imports and of the values imports wrote are read the same way (`importListsMemory`, `ImportListStoreMemory`).
  *
  * @category layers
  */
 export const importResultsMemory: Layer.Layer<
-  ImportResultStore | ImportBatchStore | ImportBatchesMemory | TakeBackPreviewStore,
+  ImportResultStore | ImportBatchStore | ImportBatchesMemory | TakeBackPreviewStore | ImportListStore,
   never,
   ConfirmPlanStore
-> = Layer.merge(ImportResultStoreMemory.pipe(Layer.provideMerge(importBatchesMemory)), takeBackPreviewMemory)
+> = Layer.mergeAll(
+  ImportResultStoreMemory.pipe(Layer.provideMerge(importBatchesMemory)),
+  takeBackPreviewMemory,
+  importListsMemory
+)

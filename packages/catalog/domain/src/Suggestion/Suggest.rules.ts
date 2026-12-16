@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -54,6 +55,13 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
  * @category constants
  */
 export const suggestCap = 20
+
+/**
+ * How long after a press of Suggest fixes a pass that never reported back is ended, so the person can press again.
+ *
+ * @category constants
+ */
+export const passEndsAfter: Duration.Duration = Duration.minutes(10)
 
 /**
  * The import as the suggestions see it: the staged file, its review as it stands, and what was suggested before.
@@ -105,7 +113,11 @@ export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: uni
     fieldsWithoutColumn: S.Array(S.Struct({ field: Field, label: S.String })),
     unusedHeadings: S.Array(S.Struct({ heading: S.String, filled: S.Natural, examples: S.Array(S.String) }))
   }).pipe($I.annotate("SuggestDigest", { description: "Open questions about one import, sent to the model." }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
+}
 
 export declare namespace SuggestDigest {
   /**
@@ -303,7 +315,14 @@ export declare namespace ProposedSuggestion {
     | Omit<Suggestion.Column.Encoded, "id">
 }
 
-const readSuggestedName = S.decodeResult(S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLength)))
+const SuggestedName = S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLength)).pipe(
+  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+)
+type SuggestedName = typeof SuggestedName.Type
+declare namespace SuggestedName {
+  /** A suggested name as text, before the length check. */
+  export type Encoded = string
+}
 
 /**
  * Checks every answer before it is stored, and keeps only what the file supports: a name for a row that was asked
@@ -355,6 +374,73 @@ export const guard = (input: {
     (what: string, why: string): Judged
   } = dual(2, (what: string, why: string): Judged => Result.fail(Refused.make({ what, why })))
 
+  /** A name that passed the guard, proposed with how much of it the row's description says. */
+  const proposedName = (named: { readonly row: ReviewedRow; readonly to: SuggestedName }): ProposedName => {
+    const { row, to } = named
+    const description = cellValue(row.file.description)
+    const told = wordsIn(description)
+    // Medium only when every word of the name is a word of the description: then it says nothing the file does not.
+    const drawn = SuggestionBy.guards.Model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
+    return ProposedName.make({
+      rowId: row.id,
+      rowNumber: row.rowNumber,
+      from: row.file.name,
+      to,
+      by,
+      confidence: drawn ? "Medium" : "Low",
+      basis: (SuggestionBy.guards.Rule(by)
+        ? ProposalEvidence.cases.NameFirstWords
+        : drawn
+          ? ProposalEvidence.cases.NameFromDescription
+          : ProposalEvidence.cases.NameOtherWords
+      ).make({ row: row.rowNumber, description: Str.slice(0, 200)(description) })
+    })
+  }
+
+  /** A category that passed the guard, proposed with what the rows whose name starts the same way say. */
+  const proposedCategory = (pick: {
+    readonly row: ReviewedRow
+    readonly picked: Category
+    readonly to: string
+  }): ProposedCategory => {
+    const { row, picked, to } = pick
+    // The evidence a person would look at: the other rows whose name starts with the same word, and what they say.
+    const first = A.head(wordsIn(row.values.name))
+    const kin = A.filter(
+      rows,
+      (other) =>
+        other.id !== row.id
+        && O.exists(first, (word) => O.exists(A.head(wordsIn(other.values.name)), (theirs) => theirs === word))
+        && isCategory(other.values.category)
+    )
+    const agree = A.filter(kin, (other) => other.values.category === to).length
+    const written = cellValue(row.file.category)
+    return ProposedCategory.make({
+      rowId: row.id,
+      rowNumber: row.rowNumber,
+      from: row.file.category,
+      to: picked,
+      by,
+      confidence: kin.length >= 2 && agree * 2 > kin.length ? "Medium" : "Low",
+      basis:
+        O.isNone(first) || A.isReadonlyArrayEmpty(kin)
+          ? ProposalEvidence.cases.CategoryNoPeers.make({
+              written,
+              row: row.rowNumber,
+              count: categories.length
+            })
+          : ProposalEvidence.cases.CategoryPeers.make({
+              written,
+              row: row.rowNumber,
+              count: categories.length,
+              agree,
+              peers: kin.length,
+              first: first.value,
+              to
+            })
+    })
+  }
+
   const names = A.map(
     A.dedupeWith(input.answer.names, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
@@ -363,7 +449,7 @@ export const guard = (input: {
         A.some(asked.rowsWithoutName, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row with an empty name and a description.")
-      const name = readSuggestedName(entry.name)
+      const name = SuggestedName.decodeResult(entry.name)
       if (Result.isFailure(name)) {
         return no(
           what,
@@ -374,33 +460,14 @@ export const guard = (input: {
       }
       const to = name.success
       if (!suggestionFits({ kind: "Name", to, file: row.value.file })) return no(what, "The row has a name.")
-      const description = cellValue(row.value.file.description)
-      const told = wordsIn(description)
-      // Medium only when every word of the name is a word of the description: then it says nothing the file does not.
-      const drawn = SuggestionBy.guards.Model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
-      return Result.succeed(
-        ProposedName.make({
-          rowId: row.value.id,
-          rowNumber: row.value.rowNumber,
-          from: row.value.file.name,
-          to,
-          by,
-          confidence: drawn ? "Medium" : "Low",
-          basis: (SuggestionBy.guards.Rule(by)
-            ? ProposalEvidence.cases.NameFirstWords
-            : drawn
-              ? ProposalEvidence.cases.NameFromDescription
-              : ProposalEvidence.cases.NameOtherWords
-          ).make({ row: row.value.rowNumber, description: Str.slice(0, 200)(description) })
-        })
-      )
+      return Result.succeed(proposedName({ row: row.value, to }))
     }
   )
 
   const cats = A.map(
     A.dedupeWith(input.answer.categories, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
-      const picked = S.is(Category)(entry.category) ? O.some(entry.category) : categoryFromWord(entry.category)
+      const picked = Category.is(entry.category) ? O.some(entry.category) : categoryFromWord(entry.category)
       const to = O.match(picked, { onNone: () => entry.category, onSome: (category) => categoryWords[category] })
       const what = `Category "${Str.slice(0, 60)(to)}" for row ${entry.rowNumber}`
       const row = O.filter(rowOf(entry.rowNumber), (found) =>
@@ -410,43 +477,7 @@ export const guard = (input: {
       if (O.isNone(picked) || !suggestionFits({ kind: "Category", to: picked.value, file: row.value.file })) {
         return no(what, `It is not one of the ${categories.length} categories.`)
       }
-      // The evidence a person would look at: the other rows whose name starts with the same word, and what they say.
-      const first = A.head(wordsIn(row.value.values.name))
-      const kin = A.filter(
-        rows,
-        (other) =>
-          other.id !== row.value.id
-          && O.exists(first, (word) => O.exists(A.head(wordsIn(other.values.name)), (theirs) => theirs === word))
-          && isCategory(other.values.category)
-      )
-      const agree = A.filter(kin, (other) => other.values.category === to).length
-      const written = cellValue(row.value.file.category)
-      return Result.succeed(
-        ProposedCategory.make({
-          rowId: row.value.id,
-          rowNumber: row.value.rowNumber,
-          from: row.value.file.category,
-          to: picked.value,
-          by,
-          confidence: kin.length >= 2 && agree * 2 > kin.length ? "Medium" : "Low",
-          basis:
-            O.isNone(first) || A.isReadonlyArrayEmpty(kin)
-              ? ProposalEvidence.cases.CategoryNoPeers.make({
-                  written,
-                  row: row.value.rowNumber,
-                  count: categories.length
-                })
-              : ProposalEvidence.cases.CategoryPeers.make({
-                  written,
-                  row: row.value.rowNumber,
-                  count: categories.length,
-                  agree,
-                  peers: kin.length,
-                  first: first.value,
-                  to
-                })
-        })
-      )
+      return Result.succeed(proposedCategory({ row: row.value, picked: picked.value, to }))
     }
   )
 
@@ -455,7 +486,7 @@ export const guard = (input: {
     (entry): Judged => {
       const what = `Column "${Str.slice(0, 60)(entry.heading)}" for ${entry.field}`
       const field = entry.field
-      if (!S.is(Field)(field) || !A.some(asked.fieldsWithoutColumn, (open) => open.field === field)) {
+      if (!Field.is(field) || !A.some(asked.fieldsWithoutColumn, (open) => open.field === field)) {
         return no(what, "That field already has a column, or is not a field.")
       }
       const unused = source.review.unusedColumns
@@ -492,9 +523,29 @@ export const guard = (input: {
 }
 
 /**
+ * The lines for what a request made, kind by kind, each only when it made one: the names (worded for the rules when
+ * they made them), the categories and the columns; one line saying it made none otherwise.
+ */
+const madeLines = (made: {
+  readonly names: number
+  readonly categories: number
+  readonly columns: number
+  readonly byRules: boolean
+}): A.NonEmptyReadonlyArray<SuggestionLine> => {
+  const c = SuggestionLine.cases
+  const nameLine = made.byRules ? c.NamesFromDescription : c.Names
+  const lines: ReadonlyArray<SuggestionLine> = [
+    ...(made.names > 0 ? [nameLine.make({ count: made.names })] : []),
+    ...(made.categories > 0 ? [c.Categories.make({ count: made.categories })] : []),
+    ...(made.columns > 0 ? [c.Columns.make({ count: made.columns })] : [])
+  ]
+  return A.isReadonlyArrayNonEmpty(lines) ? lines : A.of(c.NoSuggestions.make({}))
+}
+
+/**
  * What the request made, what the guard refused, and which categories the fixed rules left for the person.
  *
- * @category combinators
+ * @category getters
  */
 export const suggestLines = (input: {
   readonly made: ReadonlyArray<NewSuggestion>
@@ -508,13 +559,7 @@ export const suggestLines = (input: {
   const columns = count("Column")
   const byRules = SuggestionByKind.is.Rule(input.by)
   const c = SuggestionLine.cases
-  const nameLine = byRules ? c.NamesFromDescription : c.Names
-  const made: ReadonlyArray<SuggestionLine> = [
-    ...(names > 0 ? [nameLine.make({ count: names })] : []),
-    ...(categories > 0 ? [c.Categories.make({ count: categories })] : []),
-    ...(columns > 0 ? [c.Columns.make({ count: columns })] : [])
-  ]
-  const result = A.isReadonlyArrayNonEmpty(made) ? made : A.of(c.NoSuggestions.make({}))
+  const result = madeLines({ names, categories, columns, byRules })
   const left = input.asked.rowsWithoutCategory.length - categories
   return [
     ...result,
@@ -549,3 +594,4 @@ export const offersSuggestions = (
   review.cannot > 0
   || (A.isReadonlyArrayNonEmpty(review.unusedColumns)
     && A.some(review.mapping, (match) => O.isNone(matchedColumn(match))))
+import { withStatics } from "@beep/schema/SchemaUtils"

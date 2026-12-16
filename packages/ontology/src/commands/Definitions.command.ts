@@ -17,7 +17,7 @@ import { example } from "../Door.data.ts"
 /**
  * Prints each independently named entry's definition. Concepts are scoped to their scheme.
  *
- * @category commands
+ * @category programs
  */
 export const definitionsCommand = Command.make("definitions", {}, () => {
   const entries = {

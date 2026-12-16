@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3c12dc6bbe2c047193460acf56004128bd95855289466e163be593be64963d06",
+  "review_key": "similar-code:review:v1:2f303e7d59fbcfb5ff2803d74b92eec2763a3620d9b4dbe346b4cb6c037ca555",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The svgToPdf test's countOf counts a pattern's matches in a text; the comments law's offsetsIn lists where each match starts. A count versus positions, in unrelated packages."
+}

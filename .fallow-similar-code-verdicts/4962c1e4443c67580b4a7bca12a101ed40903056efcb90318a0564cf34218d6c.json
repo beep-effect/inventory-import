@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4962c1e4443c67580b4a7bca12a101ed40903056efcb90318a0564cf34218d6c",
+  "review_key": "similar-code:review:v1:ebf101ed8fd3d11950c6d7a9623c1817411e854f2040b10bf3d8ad8ed85b1262",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryGetOp runs a query and returns a page. readNoIdOp reads one singleton entity and returns its envelope. A query page and an entity read."
+}

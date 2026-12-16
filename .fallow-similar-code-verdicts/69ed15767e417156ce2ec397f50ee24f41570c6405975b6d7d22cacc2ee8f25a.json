@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69ed15767e417156ce2ec397f50ee24f41570c6405975b6d7d22cacc2ee8f25a",
+  "review_key": "similar-code:review:v1:c691268417472ae0a801c415690d98640c1a88d39d6f2e819c72f81f83f00bfb",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "markdown block-pass.test.ts sliceOf slices source text using an mdast node's nested position.start/end.offset, while repo-cli fixImports.ts textOf is a curried slicer over a flat import Span."
+}

@@ -11,6 +11,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
@@ -18,20 +19,27 @@ import type { SCIMOptions } from "@better-auth/scim"
 import { getSchema } from "better-auth/db"
 import { getMigrations } from "better-auth/db/migration"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
+import { getTableColumns } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { UnknownValue } from "@beep/schema/Wire"
 
+import { agentAccess } from "@inventory/access-host/AgentAuth"
+import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
+import { authPlugins } from "@inventory/access-host/AuthPlugins"
+import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { postgresDatabaseOver } from "@inventory/access-host/TrialPostgres"
+import * as schema from "@inventory/access-host/TrialSchema"
 
+import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import { ModelsInMemory, TestDatabase, noNetwork, settingsLayer, testOrigin, testSettings } from "./support/app.ts"
 import { trialOptions } from "./support/scim/options.ts"
-import { trialPostgres } from "./support/scim/postgres.ts"
-import * as schema from "./support/scim/schema.ts"
 
 const coreUser = "urn:ietf:params:scim:schemas:core:2.0:User"
 const coreGroup = "urn:ietf:params:scim:schemas:core:2.0:Group"
@@ -41,8 +49,12 @@ const userBody = (name: string) => ({ schemas: [coreUser], userName: name, email
 layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
   it.effect(
     "provisions an organization-scoped directory through the site and rolls back a failed PostgreSQL commit",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, FileSystem.FileSystem | Scope.Scope> {
-      const pool = yield* trialPostgres
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+      FileSystem.FileSystem | Scope.Scope
+    > {
+      const pool = yield* temporaryPostgres
       const [empty, declared] = yield* Effect.all(
         [Effect.promise(() => generateDrizzleJson({})), Effect.promise(() => generateDrizzleJson(schema))],
         { concurrency: 2 }
@@ -78,7 +90,19 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         }
       }
       const secret = Redacted.make(SecureRandom.uuidV4Unsafe())
-      const options = trialOptions({ database: pool, secret, baseURL: O.some(testOrigin), directory })
+      // The directory and browser handlers share this database. Check both handlers' stored plugin fields.
+      const options = composeAuth({
+        rules: trialOptions({ database: pool, secret, baseURL: O.some(testOrigin), directory }),
+        store: AuthStore.Enum.Postgres,
+        declared: authPlugins({
+          agent: agentAccess({ readItems: O.none() }),
+          passkeySite: O.some(new URL(testOrigin)),
+          challenge: O.none(),
+          usernames: O.none(),
+          signInCodes: O.none(),
+          directory: O.none()
+        })
+      })
       const requested = getSchema(options)
       const columns = yield* Effect.promise(() =>
         pool.query<{ readonly table_name: string; readonly column_name: string }>(
@@ -91,8 +115,35 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           A.map(["id", ...R.keys(shape.fields)], (column) => table + "." + column)
         )
       )
-      expect(R.keys(requested)).toHaveLength(15)
-      expect(Eq.equals(actual, expected)).toBe(true)
+      expect(R.size(requested)).toBe(36)
+      // Inventory owns the account recovery history. Better Auth only declares the fields it reads. Billing is off here,
+      // and its subscription table and customer columns are stored whether it is on or not.
+      const billing = HashSet.fromIterable([
+        "user.stripeCustomerId",
+        "organization.stripeCustomerId",
+        ...A.map(R.keys(getTableColumns(schema.subscription)), (column) => "subscription." + column)
+      ])
+      const stored = expected.pipe(
+        HashSet.union(billing),
+        HashSet.union(
+          HashSet.make(
+            "user.username",
+            "accountRecovery.id",
+            "accountRecovery.memberId",
+            "accountRecovery.operatorId",
+            "accountRecovery.operatorName",
+            "accountRecovery.createdAt",
+            "operatorActivity.id",
+            "operatorActivity.operatorId",
+            "operatorActivity.operatorName",
+            "operatorActivity.memberId",
+            "operatorActivity.memberName",
+            "operatorActivity.action",
+            "operatorActivity.createdAt"
+          )
+        )
+      )
+      expect(Eq.equals(actual, stored)).toBe(true)
       const plan = yield* Effect.promise(() => getMigrations(options, { throwOnUnsafe: false }))
       expect(plan.toBeCreated).toEqual([])
       expect(plan.toBeAdded).toEqual([])
@@ -100,6 +151,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
       expect(plan.schemaProblems).toEqual([])
 
       const app = makeApp({
+        access: AccessLive,
         database: TestDatabase,
         identity: SessionIdentityLive,
         sessions: SessionLookupLive,
@@ -110,8 +162,11 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
             production: false
           }),
           (resolved) =>
-            trialOptions({ database: adapter, secret: resolved.secret, baseURL: resolved.baseURL, directory })
-        ),
+            Struct.omit(
+              trialOptions({ database: adapter, secret: resolved.secret, baseURL: resolved.baseURL, directory }),
+              ["database", "secret"]
+            )
+        ).pipe(Layer.provide(postgresDatabaseOver(adapter))),
         models: ModelsInMemory,
         production: false,
         docs: false,
@@ -133,8 +188,9 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         readonly token: string
         readonly body?: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
-        const encoded = yield* Effect.transposeOption(
-          O.map(O.fromUndefinedOr(body), S.encodeEffect(S.fromJsonString(S.Unknown)))
+        const encoded = yield* O.fromUndefinedOr(body).pipe(
+          O.map(UnknownValue.FromJson.encodeEffect),
+          Effect.transposeOption
         )
         return yield* site.serve(
           new Request(testOrigin + "/api/auth/scim/v2/" + resource, {
@@ -160,7 +216,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         new Request(testOrigin + "/api/auth/sign-up/email", {
           method: "POST",
           headers: { "content-type": "application/json", origin: testOrigin },
-          body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+          body: yield* UnknownValue.FromJson.encodeEffect({
             name: "Trial Editor",
             email: "editor@example.test",
             password: SecureRandom.uuidV4Unsafe()

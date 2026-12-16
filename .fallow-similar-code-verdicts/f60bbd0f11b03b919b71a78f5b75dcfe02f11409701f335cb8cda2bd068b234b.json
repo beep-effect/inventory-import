@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f60bbd0f11b03b919b71a78f5b75dcfe02f11409701f335cb8cda2bd068b234b",
+  "review_key": "similar-code:review:v1:68d1fab2edffbd57575f2ed77aea6d6994e35982c008f3e590768b948aba5957",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterValueInput drives TanStack Table; @inventory/data-table's FilterValueInput drives the schema-driven table package's own query and view state. Different packages and state models."
+}

@@ -23,6 +23,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -58,7 +59,13 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { itemEditForm } from "../../src/Items/ItemEdit.form.ts"
-import { emptyFacets, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import {
+  itemOnTheModel,
+  itemsModelStart,
+  itemsModelWith,
+  registryOnTestClock,
+  registryStart
+} from "../support/catalog.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the
 // page is taken to is kept, and so is every toast, so the test can press the button a failed save offers.
@@ -88,23 +95,27 @@ const page = vi.hoisted(() => {
   })
   return state
 })
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, {
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(() => "1", {
     dismiss: () => undefined,
-    success: () => 0,
+    success: () => "1",
     error: (
       title: string,
-      options?: { readonly description?: string; readonly action?: { readonly onClick: () => void } }
+      options?: { readonly description?: string; readonly action?: { readonly onAction: () => void } }
     ) => {
       page.toasts.push({
         title,
         description: O.fromUndefinedOr(options?.description),
-        again: O.fromUndefinedOr(options?.action?.onClick)
+        again: O.fromUndefinedOr(options?.action?.onAction)
       })
-      return 0
+      return "1"
     }
-  })
+  }),
+  Toaster: () => null
 }))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 // Hex bolt M6 as the API sends it, read through its own schema: a refusal that carries the item (`ItemChanged`) is
 // built with its constructor, which checks the item it is given.
@@ -142,7 +153,7 @@ const typed = itemEditForm.blank({
   firstReceivedOn: "",
   discontinuedOn: ""
 })
-const edit = ItemEdit.make({ ...item, name: "Hex bolt M6 × 16", revision: 3 })
+const edit = ItemEdit.make(Struct.assign(item, { name: "Hex bolt M6 × 16", revision: 3 }))
 const opened = { ...typed, name: item.name, unitCost: "0.19" }
 const save = ItemSave.make({ base: item, edit, opened, typed })
 
@@ -166,22 +177,28 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
   // Whether each save went as the browser keeps it when the page is left (`keepalive`).
   const keptAlive: Array<boolean> = []
   const server = MutableRef.make(item)
+  const model = yield* itemsModelWith({
+    ...itemsModelStart,
+    page: () => Effect.sync(() => ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 }))
+  })
   const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
       items: {
         edit: ({ payload }) =>
-          Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-            requests.push(payload)
-            keptAlive.push(O.exists(init, (given) => given.keepalive === true))
-            const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
-            answers.push(answer)
-            return Deferred.await(answer)
-          }),
-        page: () => Effect.succeed(ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 })),
-        facets: () => Effect.succeed(emptyFacets)
+          FetchHttpClient.RequestInit.pipe(
+            Effect.serviceOption,
+            Effect.flatMap((init) => {
+              requests.push(payload)
+              keptAlive.push(O.exists(init, (given) => given.keepalive === true))
+              const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
+              answers.push(answer)
+              return Deferred.await(answer)
+            })
+          )
       }
     },
+    model: O.some(model),
     idleTTL: O.some(20)
   })
   /** The save that is out. */
@@ -216,17 +233,17 @@ const openForm = (registry: AtomRegistry.AtomRegistry) => {
   return { form, name }
 }
 
-// The idle sweep uses Date.now and setTimeout in effect/reactivity/AtomRegistry.ts:681,688.
+// The atom registry schedules its idle sweep against the wall clock with Date.now and setTimeout.
 const afterIdle = libraryTimePasses("80 millis")
 
 it.effect(
   "keeps the item save identifier and both encoded form snapshots",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     expect(S.resolveAnnotations(ItemSave)?.identifier).toBe("@inventory/catalog-web/ItemSave")
-    const encoded = yield* S.encodeEffect(ItemSave)(save)
+    const encoded = yield* ItemSave.encodeEffect(save)
     expect(encoded).toEqual({
-      base: yield* S.encodeEffect(StoredItem)(item),
-      edit: yield* S.encodeEffect(ItemEdit)(edit),
+      base: yield* StoredItem.encodeEffect(item),
+      edit: yield* ItemEdit.encodeEffect(edit),
       opened,
       typed
     })
@@ -250,7 +267,11 @@ describe("Save, Edit again, then Save", () => {
       )
       const answered = Effect.exit(AtomRegistry.getResult(registry, editItemOf(itemId), { suspendOnWaiting: true }))
 
-      const shown = () => O.flatMap(AsyncResult.value(registry.get(itemsPage)), (page) => A.head(page.data))
+      const shown = () =>
+        registry.get(itemsPage).pipe(
+          AsyncResult.value,
+          O.flatMap((page) => A.head(page.data))
+        )
       registry.set(openEditorOf(itemId), item)
       const { form: first } = openForm(registry)
       first.setFieldValue("name", typed.name)
@@ -291,12 +312,13 @@ describe("Save, Edit again, then Save", () => {
       expect(registry.get(saveOutOf(itemId))).toBe(true)
       MutableRef.set(
         server,
-        StoredItem.make({
-          ...item,
-          name: typed.name,
-          unitCost: BigDecimal.make(22n, 2),
-          revision: 4
-        })
+        StoredItem.make(
+          Struct.assign(item, {
+            name: typed.name,
+            unitCost: BigDecimal.make(22n, 2),
+            revision: 4
+          })
+        )
       )
       yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
@@ -317,11 +339,14 @@ describe("a save of an item and the page being left", () => {
       t.registry.mount(editItemOf(itemId))
       t.registry.set(editItemOf(itemId), save)
       yield* settle
-      yield* Deferred.succeed(t.out(), { ...item, revision: 4 })
+      yield* Deferred.succeed(t.out(), Struct.assign(item, { revision: 4 }))
       yield* settle
       // 20,000 characters of "é" are 40,000 bytes on the wire, over the 32 KiB a kept request is given here.
-      const long = ItemEdit.make({ ...edit, revision: 4, description: O.some(Str.repeat(20_000)("é")) })
-      t.registry.set(editItemOf(itemId), ItemSave.make({ ...save, base: { ...item, revision: 4 }, edit: long }))
+      const long = ItemEdit.make(Struct.assign(edit, { revision: 4, description: O.some(Str.repeat(20_000)("é")) }))
+      t.registry.set(
+        editItemOf(itemId),
+        ItemSave.make(Struct.assign(save, { base: Struct.assign(item, { revision: 4 }), edit: long }))
+      )
       yield* settle
       expect(t.keptAlive).toEqual([true, false])
     })
@@ -346,7 +371,7 @@ describe("a save of an item whose row has left the screen", () => {
       // knows of no press; that a save of the item is out is still known, so Edit waits.
       expect(t.registry.get(editItemOf(itemId)).waiting).toBe(false)
       expect(t.registry.get(saveOutOf(itemId))).toBe(true)
-      yield* Deferred.succeed(t.out(), { ...item, revision: 4 })
+      yield* Deferred.succeed(t.out(), Struct.assign(item, { revision: 4 }))
       yield* settle
       expect(t.registry.get(saveOutOf(itemId))).toBe(false)
     })
@@ -417,7 +442,7 @@ describe("a save of an item whose row has left the screen", () => {
       registry.set(itemEditForm.pressOf(first), first)
       yield* pending
       expect(requests).toMatchObject([{ revision: 3, quantityOnHand: 500 }])
-      const theirs = StoredItem.make({ ...item, quantityOnHand: 501, revision: 4 })
+      const theirs = StoredItem.make(Struct.assign(item, { quantityOnHand: 501, revision: 4 }))
       MutableRef.set(server, theirs)
       yield* Deferred.fail(
         out(),
@@ -453,7 +478,7 @@ describe("a save of an item whose row has left the screen", () => {
       })
       MutableRef.set(
         server,
-        StoredItem.make({ ...theirs, name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 })
+        StoredItem.make(Struct.assign(theirs, { name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 }))
       )
       yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
@@ -466,48 +491,28 @@ describe("an item edited again after its save has answered, before the table is 
   it.effect(
     "is saved on the revision the first save made, not refused as someone else's change",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The server keeps the item and refuses an edit on any revision but the stored one, as the real one does, a
-      // moment after the request (an answer is never in the same tick as the press). The table's first read answers
-      // at once; every read after it (the one a save asks for) answers when the test says.
-      const server = MutableRef.make(item)
+      // The item is the catalog's real model's, in memory: `Item` takes an edit only on the version of the revision it
+      // was made on, and refuses any other as changed since. The server answers a moment after the request (an answer
+      // is never in the same tick as the press). The table's first read answers at once; every read after it (the one
+      // a save asks for) waits until the test lets it through.
+      const held = yield* itemOnTheModel(item)
       const reads = MutableRef.make(0)
       const late = Deferred.makeUnsafe<void>()
-      const pageOf = (row: StoredItem) => ItemPage.make({ data: [row], total: 1, pageCount: 1 })
+      const { member } = held
+      const model: typeof member = {
+        ...member,
+        ItemsPage: (input, options) =>
+          Effect.suspend(() =>
+            MutableRef.incrementAndGet(reads) === 1
+              ? member.ItemsPage(input, options)
+              : Deferred.await(late).pipe(Effect.andThen(member.ItemsPage(input, options)))
+          ),
+        ImportStatus: { ...member.ImportStatus, watch: itemsModelStart.status }
+      }
       const registry = yield* registryOnTestClock({
         ...registryStart,
-        endpoints: {
-          items: {
-            edit: (request: { readonly payload: ItemEdit }) =>
-              answersAfter("1 millis")(
-                Effect.suspend(() =>
-                  request.payload.revision === MutableRef.get(server).revision
-                    ? Effect.sync(() => {
-                        const { revision: _revision, ...values } = request.payload
-                        MutableRef.set(
-                          server,
-                          StoredItem.make({
-                            ...MutableRef.get(server),
-                            ...values,
-                            revision: MutableRef.get(server).revision + 1
-                          })
-                        )
-                        return MutableRef.get(server)
-                      })
-                    : Effect.fail(
-                        ItemChanged.make({
-                          reason: "Someone changed this item since you opened it.",
-                          item: MutableRef.get(server)
-                        })
-                      )
-                )
-              ),
-            page: () =>
-              MutableRef.incrementAndGet(reads) === 1
-                ? Effect.succeed(server.pipe(MutableRef.get, pageOf))
-                : Deferred.await(late).pipe(Effect.map(() => server.pipe(MutableRef.get, pageOf))),
-            facets: () => Effect.succeed(emptyFacets)
-          }
-        }
+        endpoints: { items: { edit: (request) => answersAfter("1 millis")(held.edit(request)) } },
+        model: O.some(model)
       })
       const rowShown = () => {
         const expectedSome2 = registry.get(itemsPage).pipe(
@@ -520,24 +525,44 @@ describe("an item edited again after its save has answered, before the table is 
         )
         return expectedSome2.value
       }
+      // Each answer goes through the model's client in process: waited for by what it changes, not by turns.
+      const pageRead = Effect.exit(AtomRegistry.getResult(registry, itemsPage, { suspendOnWaiting: true }))
       registry.mount(itemsPage)
-      registry.mount(editItemOf(itemId))
-      yield* settle
+      yield* pageRead
+      // The model names the item by its own id, and counts its revisions from 1 as created.
+      const first = rowShown()
+      expect(first).toMatchObject({ sku: item.sku, name: item.name, revision: 1 })
+      const id = first.id
+      registry.mount(editItemOf(id))
       const toastsBefore = page.toasts.length
+      const saveOut = (out: boolean) =>
+        AtomRegistry.toStream(registry, saveOutOf(id)).pipe(
+          Stream.filter((saving) => saving === out),
+          Stream.runHead
+        )
 
-      registry.set(editItemOf(itemId), ItemSave.make({ ...save, base: rowShown() }))
-      yield* settle
-      expect(registry.get(saveOutOf(itemId))).toBe(true)
+      registry.set(
+        editItemOf(id),
+        ItemSave.make({
+          base: first,
+          edit: ItemEdit.make(Struct.assign(first, { name: "Hex bolt M6 × 16", revision: first.revision })),
+          opened,
+          typed
+        })
+      )
+      yield* saveOut(true)
+      expect(registry.get(saveOutOf(id))).toBe(true)
       yield* TestClock.adjust("1 millis")
+      yield* saveOut(false)
       yield* settle
       // The save has answered and is no longer out, so Edit is offered; the table has not been read again, and its
       // row shows the saved values on the revision before the save.
-      expect(registry.get(saveOutOf(itemId))).toBe(false)
-      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 16", revision: 3 })
+      expect(registry.get(saveOutOf(id))).toBe(false)
+      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 16", revision: 1 })
 
       // The person opens the editor from that row, as the pencil does, and saves again on the editor's base.
       registry.set(
-        itemEditorOf(itemId),
+        itemEditorOf(id),
         ItemEditorState.Message.cases.Reopened.make({
           editor: ItemEditorState.State.cases.Open.make({
             base: rowShown(),
@@ -548,24 +573,26 @@ describe("an item edited again after its save has answered, before the table is 
           })
         })
       )
-      const base = yield* ItemEditorState.State.match(registry.get(itemEditorOf(itemId)), {
+      const base = yield* ItemEditorState.State.match(registry.get(itemEditorOf(id)), {
         Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
-      const again = ItemEdit.make({ ...base, name: "Hex bolt M6 × 20", revision: base.revision })
-      registry.set(editItemOf(itemId), ItemSave.make({ ...save, base: StoredItem.make(base), edit: again }))
-      yield* settle
+      const again = ItemEdit.make(Struct.assign(base, { name: "Hex bolt M6 × 20", revision: base.revision }))
+      registry.set(editItemOf(id), ItemSave.make({ base: StoredItem.make(base), edit: again, opened, typed }))
+      yield* saveOut(true)
       yield* TestClock.adjust("1 millis")
+      yield* saveOut(false)
       yield* settle
 
-      // Nobody else touched the item: the second save is kept, on the revision the first one made.
+      // Nobody else touched the item: the model kept the second save, on the revision the first one made.
       const refused = A.filter(A.drop(page.toasts, toastsBefore), (said) => said.title === "Changed by someone else")
       expect(refused).toEqual([])
-      expect(MutableRef.get(server)).toMatchObject({ name: "Hex bolt M6 × 20", revision: 5 })
+      const kept = yield* held.stored
+      expect(kept).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
 
       yield* Deferred.succeed(late, undefined)
-      yield* settle
-      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 20", revision: 5 })
+      yield* pageRead
+      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
     })
   )
 })
@@ -589,15 +616,18 @@ describe("an open editor and the server's answers to the item saves", () => {
         )
       )
       const who = Atom.make(member("mem_dana", "org_prairie"))
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+      })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
           items: {
-            edit: () => Effect.succeed({ ...item, revision: 4 }),
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
-            facets: () => Effect.succeed(emptyFacets)
+            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
           }
         },
+        model: O.some(model),
         signedIn: O.some(who)
       })
       registry.mount(editItemOf(itemId))
@@ -659,6 +689,10 @@ describe("an open editor and the server's answers to the item saves", () => {
         )
       )
       const who = Atom.make(member("mem_dana", "org_prairie"))
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+      })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
@@ -673,11 +707,10 @@ describe("an open editor and the server's answers to the item saves", () => {
                   }),
                   required: "editor"
                 })
-              ),
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
-            facets: () => Effect.succeed(emptyFacets)
+              )
           }
         },
+        model: O.some(model),
         signedIn: O.some(who)
       })
       registry.mount(editItemOf(itemId))
@@ -719,15 +752,18 @@ describe("the answer of an item's last save", () => {
         )
       )
       const who = Atom.make(member("mem_dana", "org_prairie"))
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
+      })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
           items: {
-            edit: () => Effect.succeed({ ...item, revision: 4 }),
-            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
-            facets: () => Effect.succeed(emptyFacets)
+            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
           }
         },
+        model: O.some(model),
         signedIn: O.some(who),
         idleTTL: O.some(20)
       })

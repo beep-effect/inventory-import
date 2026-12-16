@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:23d56aff4022c1f3b45ecab2dd8be0b79cf3c80561c819903eb57faee8618398",
+  "review_key": "similar-code:review:v1:d9928f6da2090541b902b7c7859f3dd7cf07fbcbb3e0c30971e0066be9c74ed5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two field sets of different finding cases: a place with the reason a law stopped reading, and what a ledger says."
+}

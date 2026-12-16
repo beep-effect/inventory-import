@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dea9c696ca28d129d993e312bcc22f588ab4ede07eab49e3f155e5996c14a43d",
+  "review_key": "similar-code:review:v1:e72e1ecade8766554943ab1c303436294d472cfbb8a246598ed7c0867cc579d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt; UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

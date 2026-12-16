@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:afe85c315e4842a908ed08c58078f7d8a4cfcebaf49062544bbbd36019639a68",
+  "review_key": "similar-code:review:v1:c57d4ae6809a225b200fd17cd81ef53c7c585fbda75eb5d87d371ae9fb989635",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "seedFixture seeds a small portable table, a KV value and an alarm; seed writes a richer SQL/KV fixture in one transaction and syncs. Different fixtures for different rehearsal tests."
+}

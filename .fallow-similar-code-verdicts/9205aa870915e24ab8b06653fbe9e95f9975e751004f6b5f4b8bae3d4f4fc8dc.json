@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9205aa870915e24ab8b06653fbe9e95f9975e751004f6b5f4b8bae3d4f4fc8dc",
+  "review_key": "similar-code:review:v1:c77b60cc327e814024cc53ff34a464fed942ce5169a26ec0145213f4cab3251a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIndexExtract statementExportNames reads exported names through ts-morph nodes, while blocksCode exportedBy reads the ESTree program and also counts local `export { a }` specifiers; different parsers and coverage."
+}

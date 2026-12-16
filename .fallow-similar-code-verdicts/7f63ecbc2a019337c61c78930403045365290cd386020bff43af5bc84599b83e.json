@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f63ecbc2a019337c61c78930403045365290cd386020bff43af5bc84599b83e",
+  "review_key": "similar-code:review:v1:c33263da73e2094b4975a58d801dff4d2f793ab11461a44d5162197fe877269c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mcp-kit's makeRecordingTracer records every attribute written to a span; the app's recordingTracer records the spans themselves, calls onStart and offers a layer. Different packages recording different things."
+}

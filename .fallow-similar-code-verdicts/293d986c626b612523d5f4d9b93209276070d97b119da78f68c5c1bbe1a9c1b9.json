@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:293d986c626b612523d5f4d9b93209276070d97b119da78f68c5c1bbe1a9c1b9",
+  "review_key": "similar-code:review:v1:c03cba7524606f47769559589734fc7332cc908104ffdf49bbcd817babe7bbb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Menu and MenuGroup are two parts of menu.tsx: Menu renders <MenuPart>; MenuGroup renders <MenuGroupPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

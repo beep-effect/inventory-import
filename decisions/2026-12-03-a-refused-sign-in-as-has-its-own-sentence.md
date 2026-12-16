@@ -3,6 +3,8 @@ type: Decision
 title: "A test account refused from the menu's \"sign in as\" has its own sentence"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/access/web/src/Access/AuthWords.data.ts#signInAsRefused
 ---
 
 **Question (row 37, PR #742):** when signing in as a test account from the person's menu is refused, is it said in the

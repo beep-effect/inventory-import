@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b47d885064a466507abff70bc3ddd027f4eb761ddc04519dfda62565f781367",
+  "review_key": "similar-code:review:v1:f46c46e5a9e3e949968942b4eb3ade3c877900e8926fe47d30352626932c79c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints bindingsAt names what a declaration, function, catch clause or import binds by dispatching on the declaring node and calling IdiomHook bindingNames, which only walks one binding pattern; bindingsAt is the caller, not a second copy."
+}

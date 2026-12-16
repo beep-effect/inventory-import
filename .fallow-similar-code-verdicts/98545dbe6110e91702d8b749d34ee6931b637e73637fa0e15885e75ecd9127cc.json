@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98545dbe6110e91702d8b749d34ee6931b637e73637fa0e15885e75ecd9127cc",
+  "review_key": "similar-code:review:v1:ef7e9e939a070cb3f13bf9105b00ee2396b6537bd10d35c90decb2c0a8cb6c10",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Command and CommandList are two parts of command.tsx: Command renders <CommandPart> with \"flex h-full w-full flex-col overflow-hidden rounded-md ...\"; CommandList renders <CommandListPart> with \"max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

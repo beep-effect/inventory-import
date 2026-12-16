@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94e408fe6670b6322bb018b5f32980b23cd002bf8d722246be738f0f024f7fe2",
+  "review_key": "similar-code:review:v1:0e209496c0d87e5633a6ce3cb7173bd3b88cebe59d5f9927e096311e242a6c25",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableFilterMenuContent renders the TanStack filter popover; the scratchpad's FilterMenuRows (DataTableMenus.component.tsx) binds the query's conditions and facets into rows for its own DataTableFilterMenu."
+}

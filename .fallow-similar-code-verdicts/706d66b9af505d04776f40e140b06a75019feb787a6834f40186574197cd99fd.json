@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:706d66b9af505d04776f40e140b06a75019feb787a6834f40186574197cd99fd",
+  "review_key": "similar-code:review:v1:1b9f86b11dfe40d7a2950389ff36c9bda55b9eb72a291dcf902e0afab20cfa89",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getOptionsCellValue (vendored data-grid-utils.ts) keeps the strings of an array; optionValuesOf (vendored data-grid-cell-variants.tsx) caches that result per object in a WeakMap for stable identity. Cache over the parser."
+}

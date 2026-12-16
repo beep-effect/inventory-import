@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as Csv from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
@@ -88,19 +89,20 @@ describe("the Result step's file of rows not imported", () => {
   })
 
   it("keeps leading zeros from the spreadsheet's displayed cell", () => {
-    const workbook = StagedTable.make({
-      ...table,
-      rows: [
-        StagedRow.make({
-          rowNumber: 2,
-          cells: [
-            StagedCell.make({ text: "123", shown: O.some("00123") }),
-            StagedCell.make({ text: "Bracket", shown: O.none() }),
-            StagedCell.make({ text: "1", shown: O.none() })
-          ]
-        })
-      ]
-    })
+    const workbook = StagedTable.make(
+      Struct.assign(table, {
+        rows: [
+          StagedRow.make({
+            rowNumber: 2,
+            cells: [
+              StagedCell.make({ text: "123", shown: O.some("00123") }),
+              StagedCell.make({ text: "Bracket", shown: O.none() }),
+              StagedCell.make({ text: "1", shown: O.none() })
+            ]
+          })
+        ]
+      })
+    )
     const exported = notImportedCsv({
       words: English.words,
       table: workbook,

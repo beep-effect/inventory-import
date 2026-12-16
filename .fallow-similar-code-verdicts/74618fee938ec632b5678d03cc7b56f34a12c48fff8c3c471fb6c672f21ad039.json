@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74618fee938ec632b5678d03cc7b56f34a12c48fff8c3c471fb6c672f21ad039",
+  "review_key": "similar-code:review:v1:5bed7e5b17d62af9145e0e9a8c3003a56f7997ca72c06b914466059388019d5a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\"; SidebarHeader (sidebar.tsx) renders `sidebar-header` as <div> with \"flex flex-col gap-2 p-2\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

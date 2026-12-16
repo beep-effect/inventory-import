@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac1ee018c608604f802f25ccb769f44a3f9ece3c94e2eace53f11d1f1e13319e",
+  "review_key": "similar-code:review:v1:c7071b001c83d71c28f9967ced724cc0c6865d3c1afe7376d0987487580e8a23",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "editButton is the phone card's labelled Edit button; pencilButton is the table row's icon button with a title. Two triggers of one dialog on different surfaces."
+}

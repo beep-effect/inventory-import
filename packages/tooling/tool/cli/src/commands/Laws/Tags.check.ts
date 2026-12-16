@@ -6,6 +6,8 @@
  * A hand-written tag names a case as a string the compiler checks only where it narrows. An object built by hand skips what the constructor
  * checks and brands.
  *
+ * **Details**
+ *
  * What is refused: `x._tag === "A"` with any of `===`, `!==`, `==`, `!=`, on either side, through `?.` and brackets;
  * the same through anything the tag flows into: a name it was read or assigned into (`const
  * tag = x._tag`, `const { _tag } = x`, `const { _tag: kind } = x`, `const tag = x._tag ?? ""`, `t = x._tag`), a place
@@ -24,15 +26,13 @@
  * and a sentence that names one handed on as words (a message, a key, the message an expectation says when it fails).
  *
  * A file whose names lead into each other past the steps its length allows, one nested too deep, one too large, or
- * one the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in
+ * one the parser reads with errors (`budget.ts`) is refused as a whole, once, at the line being read, in
  * words that say which: never read without end, never passed in silence.
  *
  * Where: every file of our own code and every test, the screens' and the server's, the model's, the host's and the
  * repository's own commands alike. The vendored kit (its components and hooks, and each package a `vendor.json`
  * copies from beep-effect) keeps its own. No file is excepted, and none is held to a count: a count lets one
- * hand-written tag be swapped for another and pass. One folder is left out by name, the scratchpad (`scratchpad/`):
- * an experiment is tried there under the type-checker only, and this law applies to it when its code graduates into
- * a package.
+ * hand-written tag be swapped for another and pass. Experiments and their tests follow the same rule.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -44,28 +44,30 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLines } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
-import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
+import { Unread } from "./internal/budget.ts"
+import { listedWithVendor, ownListedFiles, unlistedCase } from "./internal/listed.ts"
 import { HowKind, TagsRead, readTags } from "./internal/tagsCode.ts"
 import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
 /**
- * Our own code and every test; the vendored components and the agents' skills left out, and the scratchpad, which
- * the patterns below never reach and which is named here so that it stays out if they widen: an experiment is held
- * to this when it graduates into a package. Each is a glob pathspec:
+ * Our own code and every test, including experiments. Each is a glob pathspec:
  * without the magic git reads `**` as `*`, so a pattern missed every file straight under its folder
- * (`apps/inventory/src/web/Shell/App.component.tsx`).
+ * (the app shell's `App.component.tsx`).
  */
 const ownCode = A.appendAll(
   A.map(
     [
+      "scratchpad/**/*.ts",
+      "scratchpad/**/*.tsx",
+      "scratchpad/**/*.mts",
+      "scratchpad/**/*.cts",
       "apps/*/src/**/*.ts",
       "apps/*/src/**/*.tsx",
       "apps/*/test/**/*.ts",
@@ -83,20 +85,22 @@ const ownCode = A.appendAll(
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [...vendoredPathspecs, ":!.agents", `:!${scratchpadFolder}`]
+  [...vendoredPathspecs, ":!.agents"]
 )
 
 /**
+ * No `_tag` is told apart or built by hand, or a refusal and each place one is
+ *
+ * **Details**
+ *
  * What `laws tags` finds: nothing, or a refusal and each place a `_tag` is told apart or built by hand.
  *
- * @category schemas
+ * @category models
  */
 export const TagsFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     how: HowKind.pipe(
@@ -113,90 +117,151 @@ export const TagsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TagsFinding", {
     description: "No `_tag` is told apart or built by hand, or a refusal and each place one is"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    tagsSentence: schema.match({
+      Clean: () => out("tags:check OK  no _tag is told apart or built by hand"),
+      Refused: () =>
+        err(
+          "tags:check FAIL  a _tag told apart or built by hand. Use what the type gives: O.isSome or O.match, AsyncResult.isFailure, a tagged enum's $is or $match, a schema union's guards, isAnyOf or match, S.is of one class; build a case with its constructor or .make:"
+        ),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ how, place }) => err(`${place}  ${HowKind.sayHow(how)}`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `TagsFinding`.
- *
- * @category models
- */
 export type TagsFinding = typeof TagsFinding.Type
 
-/** The encoded value of `TagsFinding`, written out, and each of its cases. */
 export declare namespace TagsFinding {
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TagsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TagsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TagsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TagsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<TagsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `TagsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<TagsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TagsFinding` in its serialized form, with `place`, `how`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly how: HowKind.Encoded
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<TagsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `TagsFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `TagsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
-
-/** The words for each way a tag is told apart by hand; a comparison is said with its operator. */
-const sayHow: (how: HowKind) => string = HowKind.match({
-  "===": (how) => `_tag ${how}`,
-  "!==": (how) => `_tag ${how}`,
-  "==": (how) => `_tag ${how}`,
-  "!=": (how) => `_tag ${how}`,
-  Argument: () => "a _tag handed to a call",
-  Method: () => "a method called on a _tag",
-  Key: () => "a record read by a _tag",
-  ObjectLiteral: () => "an object built with a _tag key: use the case's own constructor or .make",
-  IsTagged: () =>
-    "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
-})
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const tagsSentence: (finding: TagsFinding) => Line = TagsFinding.match({
-  Clean: () => out("tags:check OK  no _tag is told apart or built by hand"),
-  Refused: () =>
-    err(
-      "tags:check FAIL  a _tag told apart or built by hand. Use what the type gives: O.isSome or O.match, AsyncResult.isFailure, a tagged enum's $is or $match, a schema union's guards, isAnyOf or match, S.is of one class; build a case with its constructor or .make:"
-    ),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ how, place }) => err(`${place}  ${sayHow(how)}`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
 
 /**
  * Reads every file of our own code and every test from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
   const repo = yield* Repo
@@ -222,7 +287,7 @@ export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<Readon
           Read: ({ found }) =>
             A.map(found, (byHand) => TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })),
           Stopped: ({ line, unread }) =>
-            A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+            A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) }))
         })
       }),
     { concurrency: 1 }

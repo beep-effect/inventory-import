@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2565dc1e6a8b327e4ba2f1af2db1d6869ac8de15890df0af976eef1d9bcd157",
+  "review_key": "similar-code:review:v1:ac7344c1ce1070a56bc65dd92d8886474dff9004278c5f769e8bcc3b32d75066",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode memberProperty reads a member expression's property, computed or named; literalCaseCode keyOf reads a property key, refusing a computed one, with where it starts. Different nodes and rules for computed names."
+}

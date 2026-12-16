@@ -1,13 +1,13 @@
 /**
- * Two edits of one item in flight, the second answered first: the screen shows both at once, ends with both after the
- * server has answered, and reads the item again once, not twice (goals/atoms/PLAN.md, "two writes in flight"). A
- * refused edit is taken back the moment it is refused while the other keeps showing (Benjamin: "Take it back at
- * once"), and the screen ends at the server's word; two refused edits end where the screen started, unread.
+ * Checks overlapping edits to one item when the second answer arrives first. Both edits appear immediately.
+ * Refusing either edit removes just that change. Once both writes settle, accepted edits trigger one fresh read.
+ * If both are refused, the screen returns to its starting value without another read.
  *
- * On the test's clock (`./TestWorld.fixture`): the server answers when the test says so, and what a write starts runs
- * with time standing still (`settle`). One test crosses a time a library reads from the wall clock: the registry's
- * idle sweep (`setTimeout` and `Date.now()` in `effect/reactivity/AtomRegistry.ts`), which lets the write of a row that
- * left the screen go. It fakes that clock with vi for its own run (`libraryClockFaked`) and moves it by hand.
+ * **Details**
+ *
+ * The test chooses when each answer arrives and uses `settle` to run pending work without advancing time.
+ * The case where a row leaves the screen also advances the registry's wall clock with `libraryClockFaked`
+ * so its idle sweep releases the write.
  *
  * @packageDocumentation
  */
@@ -36,12 +36,9 @@ import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
 
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
-import { assertedValue } from "./support"
+import { assertedValue, memberOf } from "./support"
 
 class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
   S.Struct({ name: S.String, unit: S.String }).annotate({
@@ -84,13 +81,13 @@ const toast = vi.hoisted(() =>
       title: string,
       options: {
         readonly description: string
-        readonly action?: { readonly label: string; readonly onClick: () => void }
+        readonly action?: { readonly label: string; readonly onAction: () => void }
       }
     ) => void
   >()
 )
 
-vi.mock("sonner", () => ({ toast: { error: toast } }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: { error: toast } }))
 
 beforeEach(() => {
   toast.mockClear()
@@ -105,21 +102,11 @@ interface ServerShape {
 }
 class Server extends Context.Service<Server, ServerShape>()("@inventory/client/test/Optimistic.atoms.test/Server") {}
 
-const memberOf = (organization: string) =>
-  O.some(
-    Member.make({
-      id: MemberId.make("mem_dana"),
-      name: DisplayName.make("Dana Whitfield"),
-      role: "admin",
-      organizationId: OrganizationId.make(organization),
-      organizationName: DisplayName.make(organization)
-    })
-  )
-
 const worldStart = {
   idleTTL: O.none<number>(),
   readAgainAfterRefusal: false,
   handlesRefusal: true,
+  disposeOnAnswer: false,
   trackSettled: false
 }
 const dependentKeys = ["editor:dependent"] as const
@@ -169,7 +156,7 @@ const world = Effect.fnUntraced(function* (
     ["org_prairie", Item.make({ name: "Bolt", unit: "each" })],
     ["org_lakeside", Item.make({ name: "Washer", unit: "bag" })]
   ])
-  const stored = (at: string) => assertedValue(MutableHashMap.get(items, at))
+  const stored = (at: string) => items.pipe(MutableHashMap.get(at), assertedValue)
   let dependentAnswer = "before"
   let dependentReads = 0
   let reads = 0
@@ -240,6 +227,7 @@ const world = Effect.fnUntraced(function* (
     failed: () => "The item was not saved.",
     onAnswer: dual(3, (answer: Item, input: Edit, registry: AtomRegistry.AtomRegistry): void => {
       answered.push([answer, input, registry])
+      if (options.disposeOnAnswer) registry.dispose()
     }),
     onRefused: dual(
       3,
@@ -252,7 +240,7 @@ const world = Effect.fnUntraced(function* (
       3,
       (input: Edit, _registry: AtomRegistry.AtomRegistry, _cause: Cause.Cause<NotSentElsewhere | Refused>) => ({
         label: "Edit again",
-        onClick: () => {
+        onAction: () => {
           retried.push(input)
         }
       })
@@ -322,6 +310,35 @@ const world = Effect.fnUntraced(function* (
     retried,
     answered,
     refused
+  }
+})
+
+describe("a successful write whose refreshed read has no value", () => {
+  for (const result of [
+    AsyncResult.initial<Item, Refused>(),
+    AsyncResult.fail(Refused.make({ reason: "Unavailable" }))
+  ]) {
+    it.effect(
+      `clears the pending edit and leaves ${result._tag} on the read`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const { registry } = yield* world({})
+        const read = shown(Atom.make<AsyncResult.AsyncResult<Item, Refused>>(result))
+        const save = optimisticWrite({
+          send: (input: Edit) => Effect.succeed(input),
+          changes: [optimisticChange<Item, Refused, Edit>(read, Item.applyEdit)],
+          failed: () => "The item was not saved.",
+          settled: O.none()
+        })
+        registry.mount(save)
+        registry.set(save, Edit.make({ name: O.some("Hex bolt") }))
+        yield* settle
+        expect(AsyncResult.isSuccess(registry.get(save))).toBe(true)
+        expect(registry.get(save).waiting).toBe(false)
+        expect(registry.get(read.pending)).toEqual([])
+        expect(registry.get(read)).toBe(result)
+        expect(toast).not.toHaveBeenCalled()
+      })
+    )
   }
 })
 
@@ -492,6 +509,26 @@ describe("an optimistic edit that answers after the person switched organization
   )
 
   it.effect(
+    "reports a refusal from the previous organization without refreshing or reopening an editor in the current one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world({ readAgainAfterRefusal: true, handlesRefusal: true })
+      yield* settle
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
+      yield* settle
+      t.switchTo("org_lakeside")
+      yield* settle
+      const reads = t.reads()
+      yield* t.refuse(0, O.none())
+      yield* settle
+      expect(t.reads()).toBe(reads)
+      expect(t.refused).toHaveLength(0)
+      expect(toast).toHaveBeenCalledExactlyOnceWith("That did not work", {
+        description: "The item was not saved. This item was changed by someone else."
+      })
+    })
+  )
+
+  it.effect(
     "still reads again what the person signed in now saved, when an older save for another answers last",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
@@ -594,13 +631,13 @@ it.effect(
     expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
     expect(toast).toHaveBeenCalledExactlyOnceWith("That did not work", {
       description: "The item was not saved. This item was changed by someone else.",
-      action: { label: "Edit again", onClick: expect.any(Function) }
+      action: { label: "Edit again", onAction: expect.any(Function) }
     })
     expect(t.retried).toEqual([])
     const call = toast.mock.calls[0]
     assertDefined(call)
     assertDefined(call[1].action)
-    call[1].action.onClick()
+    call[1].action.onAction()
     expect(t.retried).toEqual([rejected])
   })
 )
@@ -615,6 +652,22 @@ it.effect("decodes omitted edit fields as absent", () =>
     ],
     { concurrency: 1 }
   )
+)
+
+it.effect(
+  "skips reconciliation when the answer callback closes the registry",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* world({ disposeOnAnswer: true })
+    yield* settle
+    t.press(Edit.make({ name: O.some("Hex bolt") }))
+    yield* settle
+    const get = vi.spyOn(t.registry, "get")
+    yield* t.answer(0, O.none())
+    yield* settle
+    expect(t.answered).toHaveLength(1)
+    expect(get.mock.results).not.toContainEqual(expect.objectContaining({ type: "throw" }))
+    expect(t.reads()).toBe(1)
+  })
 )
 
 it.effect(

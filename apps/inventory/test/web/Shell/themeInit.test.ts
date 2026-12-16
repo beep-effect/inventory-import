@@ -1,5 +1,5 @@
 /**
- * The theme is read twice from the browser: by public/theme-init.js before the first paint, and by the kit's Theme
+ * The theme is read twice from the browser: by the theme initialization script before the first paint, and by the kit's Theme
  * once React draws. Both read the key theme in localStorage, and both must read each word stored there the same way.
  * The rule that would hurt if wrong: a moved or split file that changes the key or a word makes the page flash the
  * other theme on every load, or forget the person's choice.

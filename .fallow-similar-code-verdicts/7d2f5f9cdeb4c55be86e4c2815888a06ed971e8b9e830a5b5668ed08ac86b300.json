@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d2f5f9cdeb4c55be86e4c2815888a06ed971e8b9e830a5b5668ed08ac86b300",
+  "review_key": "similar-code:review:v1:46fd10ea5fd4a9c64c438eab07b211f57c3251d782072990bd175bc73b2f1358",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "containerMaterializer forwards materialized child blocks to the builder, while leafMaterializer discards children and accepts a 2-argument leaf builder."
+}

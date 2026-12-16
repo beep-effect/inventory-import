@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:389c340c65fd2a79f14197ce060b9aa92705acbfcfd8387ec26f55c73c97338c",
+  "review_key": "similar-code:review:v1:a05186bd4058a8148ed30ac476cc687dcbfb5532a27bd4057d01c5a425b2ad08",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readUnchecked and readLiteralCase share the lawReadOf frame, but readUnchecked reports disableChecks outside decode/toEncoded.make calls while readLiteralCase reports literal unions without a marked why."
+}

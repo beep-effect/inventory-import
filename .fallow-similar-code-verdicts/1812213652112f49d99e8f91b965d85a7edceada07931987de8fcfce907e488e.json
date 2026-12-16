@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1812213652112f49d99e8f91b965d85a7edceada07931987de8fcfce907e488e",
+  "review_key": "similar-code:review:v1:cacc0ddadcea8ba1811fa01bd46fecb4b4f0c52c22384fab7b924719ba5e6cae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftReview reviewDraft runs the review of a stored draft with its carried decisions; Review firstDecisions reviews with no decisions to hold back lossless fixes nobody took. Different inputs and results."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67c761c66374e385814720005ac74842b988ce8be52cd8934bd7c3002bb052fe",
+  "review_key": "similar-code:review:v1:0c1977529984eadd4c1d6f47ae5ab45b567ae962a521a45d05a8918d6f7cf250",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The @inventory/data-table DataTableSortItem drives the schema-driven table package's query state; the kit's data-table-sort-menu DataTableSortItem drives TanStack Table. Different packages and state models."
+}

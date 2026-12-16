@@ -6,20 +6,29 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 import { $I } from "../../internal/identity.ts"
 
-/** One decision of one row, the person's, that the server is not known to have. */
+/**
+ * One decision of the person's that the server is not known to hold
+ *
+ * **Details**
+ *
+ * One decision of one row, the person's, that the server is not known to have.
+ *
+ * @category models
+ */
 export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
   S.Struct({
     decision: S.Option(DecisionValue).annotateKey({ description: "The person's decision, or its take-back" }),
     madeOn: S.Int.annotateKey({ description: "The draft revision this decision was made on" }),
     dates: S.Record(S.String, S.Int).pipe(
       S.annotateKey({ description: "Parts made on other revisions" }),
-      S.withConstructorDefault(Effect.succeed({}))
+      S.withConstructorDefault(Effect.succeed(R.empty<string, number>()))
     ),
     seen: DecisionValue.pipe(
       S.Option,
@@ -42,10 +51,15 @@ export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
   }
 }
 export declare namespace Side {
+  /**
+   * The encoded form accepted by the `Side` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decision: O.Option<DecisionValue.Encoded>
     readonly madeOn: number
-    readonly dates: Readonly<Record<string, number>>
+    readonly dates: R.ReadonlyRecord<string, number>
     readonly seen: ReadonlyArray<O.Option<DecisionValue.Encoded>>
     readonly live: boolean
     readonly here: boolean
@@ -54,5 +68,9 @@ export declare namespace Side {
   }
 }
 
-/** The person's decisions, one a row. */
-export type Sides = Readonly<Record<string, Side>>
+/**
+ * The person's decisions, one a row.
+ *
+ * @category models
+ */
+export type Sides = R.ReadonlyRecord<string, Side>

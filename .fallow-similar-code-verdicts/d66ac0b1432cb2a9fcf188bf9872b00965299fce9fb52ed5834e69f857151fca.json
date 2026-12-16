@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d66ac0b1432cb2a9fcf188bf9872b00965299fce9fb52ed5834e69f857151fca",
+  "review_key": "similar-code:review:v1:b1d8ffb27452f21ddfa8fb6789adb9ea0969d15852943bc53156282e6c6a6cf6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lawRows builds a LawRow per law command from a laws command, and lawRowsOf finds the 'laws' subcommand in the root and delegates to lawRows; the second is a lookup wrapper over the first, not a copy."
+}

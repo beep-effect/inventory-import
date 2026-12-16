@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4d8e349208ffc15a83775cf06c542b60785857af9a5f13cffef5013772f352e8",
+  "review_key": "similar-code:review:v1:f8e1200261333de5d3b5e3b8f66b74d07e789a403e570903b25c837feafb4937",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StickyTableColumn is a sticky header cell, pinned at either end with an optional flush; StickyTableCell is a body cell, pinned at the end only, with a danger tone. Two parts of one table, with different pins and classes."
+}

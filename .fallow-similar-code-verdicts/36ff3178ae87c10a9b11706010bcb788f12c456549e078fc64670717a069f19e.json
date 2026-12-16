@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36ff3178ae87c10a9b11706010bcb788f12c456549e078fc64670717a069f19e",
+  "review_key": "similar-code:review:v1:c8bf70471d036884bb1150816052cb4078225213b42118f20b69ddf265e5ea1a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Format-specific ResolvedPackage emitters for npm regular packages versus pnpm snapshot entries with different resolution rules."
+}

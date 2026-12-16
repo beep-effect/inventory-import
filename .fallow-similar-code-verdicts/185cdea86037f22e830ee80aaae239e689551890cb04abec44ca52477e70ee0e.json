@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:185cdea86037f22e830ee80aaae239e689551890cb04abec44ca52477e70ee0e",
+  "review_key": "similar-code:review:v1:8b16d6af008d2527245303844610025da804f82f3e4911da83a640a2327de9b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "traceOf returns trace and span ids; referenceOf returns only a TraceId reference. Different outputs."
+}

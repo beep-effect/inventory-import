@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d8c7746a73b33b7954e7a26f066d2e30582d3aff3408d153256b82237b04743",
+  "review_key": "similar-code:review:v1:7c293dab98b4bfb9ac6aa928f87e09cb40bca6b56ecd63dc99db46eed5a000e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "docOverloads checks dual APIs' overload docs and reports overload diagnostics, while docLinks reports unresolved links and link diagnostics; different law checks over the doc model."
+}

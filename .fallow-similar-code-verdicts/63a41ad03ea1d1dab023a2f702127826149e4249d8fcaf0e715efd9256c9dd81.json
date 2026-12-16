@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63a41ad03ea1d1dab023a2f702127826149e4249d8fcaf0e715efd9256c9dd81",
+  "review_key": "similar-code:review:v1:4cf8d89c8ebd7fba66265dd515f18f2dceac3f28f90ac80d20dbe267f3e03f28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CarouselItem and Carousel are two parts of carousel.tsx: CarouselItem renders <CarouselItemPart> with \"min-w-0 shrink-0 grow-0 basis-full\"; Carousel renders <CarouselPart> with \"group/carousel relative\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

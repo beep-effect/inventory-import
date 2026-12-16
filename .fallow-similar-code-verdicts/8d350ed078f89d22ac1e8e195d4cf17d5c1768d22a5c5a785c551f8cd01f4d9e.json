@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d350ed078f89d22ac1e8e195d4cf17d5c1768d22a5c5a785c551f8cd01f4d9e",
+  "review_key": "similar-code:review:v1:e69d461f9bcc935e401cea8d13fb71fa1eb70753f5cff1c2a631e8f2cb2f6317",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "verdictLine prints the result and timing of one law; runLine summarizes which laws failed across a run."
+}

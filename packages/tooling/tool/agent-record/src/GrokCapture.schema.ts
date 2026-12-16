@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -14,7 +16,10 @@ import { $I } from "./internal/identity.ts"
  * @category models
  */
 export const GrokSessionId = S.String.check(S.isPattern(/^[A-Za-z0-9_-]+$/)).pipe(
-  $I.annotate("GrokSessionId", { description: "A Grok session identifier safe in a relative evidence path" })
+  $I.annotate("GrokSessionId", { description: "A Grok session identifier safe in a relative evidence path" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type GrokSessionId = typeof GrokSessionId.Type
 export declare namespace GrokSessionId {
@@ -51,7 +56,11 @@ class GrokSummaryData extends S.Opaque<GrokSummaryData, { readonly brand: unique
  */
 export const GrokSummary = GrokSummaryData.pipe(
   S.fromJsonString,
-  $I.annotate("GrokSummary", { description: "Native Grok Build summary with start time and working directory" })
+  $I.annotate("GrokSummary", { description: "Native Grok Build summary with start time and working directory" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type GrokSummary = typeof GrokSummary.Type
 export declare namespace GrokSummary {

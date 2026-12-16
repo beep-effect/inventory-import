@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0477d9b103c62ce36ff4faa682e3830144740ed4bf3d222da0d9458495ace547",
+  "review_key": "similar-code:review:v1:c814f1e1452a2cef014396ab6cc1004644ae923237f3be3ac820ba79b9eb21f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxGroupLabel (combobox.tsx) renders <ComboboxGroupLabelPart> with \"px-2 py-1.5 text-xs text-muted-foreground pointer-coarse:px-3 pointer-coarse:py-2 ...\"; CommandGroupLabel (command.tsx) renders <CommandGroupLabelPart> with \"px-2 py-1.5 text-xs font-medium text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

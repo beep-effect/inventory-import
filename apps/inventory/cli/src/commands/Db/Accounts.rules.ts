@@ -1,7 +1,7 @@
 /**
- * The SQL of `seeds/accounts.sql`: for each seeded person a user, a credential account with the password's hash, and
+ * The local account seed creates a user for each seeded person, a credential account with the password's hash, and
  * the memberships that link them to the seeded organizations. Re-applying it changes nothing (INSERT OR IGNORE, and
- * an UPDATE guarded by `userId IS NULL`).
+ * an UPDATE guarded by `userId IS NULL AND removedAt IS NULL`, so a removed member is never linked again).
  *
  * @packageDocumentation
  */
@@ -17,10 +17,7 @@ import { MembershipAction } from "@inventory/access-host/TestAccounts"
 const at = "2026-11-13T00:00:00.000Z"
 
 /**
- * A value as an SQL string literal, its quotes doubled.
- *
- * @example
- * quoted("O'Neil") // "'O''Neil'"
+ * A value as an SQL string literal, its quotes doubled: `O'Neil` becomes `'O''Neil'`.
  *
  * @category rules
  */
@@ -43,9 +40,9 @@ export const accountsSql = (input: {
     ...A.map(
       account.memberships,
       MembershipAction.match({
-        // One of the people seeds/organizations.sql holds: link the existing member row to the account.
+        // Link the member row created by the organization seed to the matching sign-in account.
         LinkExisting: ({ memberId }) =>
-          `UPDATE member SET userId = ${quoted(account.userId)} WHERE id = ${quoted(memberId)} AND userId IS NULL;`,
+          `UPDATE member SET userId = ${quoted(account.userId)} WHERE id = ${quoted(memberId)} AND userId IS NULL AND removedAt IS NULL;`,
         // A second organization for the same person, joined after the first, so a new session still opens in the first.
         CreateMembership: ({ memberId, organizationId, role }) =>
           `INSERT OR IGNORE INTO member (id, organizationId, name, role, userId, createdAt) VALUES (${quoted(memberId)}, ${quoted(organizationId)}, ${quoted(account.name)}, ${quoted(role)}, ${quoted(account.userId)}, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));`

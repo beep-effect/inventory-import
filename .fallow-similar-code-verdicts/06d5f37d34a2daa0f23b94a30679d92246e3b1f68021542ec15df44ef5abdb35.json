@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:06d5f37d34a2daa0f23b94a30679d92246e3b1f68021542ec15df44ef5abdb35",
+  "review_key": "similar-code:review:v1:d0536be5de71ceee1be6da673a38a8bd2d22451754f56d00cdb6e95952cb3f86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The group rule preserves the timestamp of an undone decision. The claim rule preserves the member ID across two held states."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f4f074282e9e72820ee89af7dab85e23b2bbead58f9d8b909e1d951851f30a7",
+  "review_key": "similar-code:review:v1:1434fcfa73412dfb2455a12e16dfdac8c9372ccd2a458b5a391de72df6d5db6c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LeftOver namedSentenceFor joins named rows' lines into one sentence; linesAskFor words the asked groups' counts. Different inputs and sentences."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36b5bc756f3832131e8e2d537ed429fd729c4a4cbc44c8d318ec3c283b034dea",
+  "review_key": "similar-code:review:v1:88534ce46f561dac6f8d31d40b82de003b49dc07c33220b5c7f16d5c354cdaa6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "xlsx ooxml.ts attribute extracts an XML attribute from an OOXML tag; managed-section SectionDialect.ts invalidAttribute validates a Record of section attributes and returns the first invalid attribute name."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e4446f83261462f263884a638711af5c5a8d4f04477f91a938b08457210f7b7",
+  "review_key": "similar-code:review:v1:3d2cc2bf4a9b4b8d79bdbc6c04f726f7174fe0621efe523a1de285b5eff437a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isPipeCall asks whether a call is any pipe; pipesIn asks whether a node is piped as a later argument of one. Different questions, different syntax readers."
+}

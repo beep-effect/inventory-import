@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Edits the active table filters. Each condition uses a column, an operator supported by that column and the
+ * value that operator requires.
  *
  * @packageDocumentation
  */
@@ -10,6 +11,7 @@ import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -18,17 +20,19 @@ import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 import * as React from "react"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { dateOfIsoDay, isoDayOf } from "@inventory/ui/Dates.rules"
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { DataTableRangeFilter } from "@inventory/ui/components/data-table/data-table-range-filter"
-import type {
-  ColumnFilterItem,
-  FilterOperator,
-  JoinOperator
-} from "@inventory/ui/components/data-table/data-table-types"
+import type { ColumnFilterItem, JoinOperator } from "@inventory/ui/components/data-table/data-table-types"
 import {
+  FilterOperators,
   FilterVariants,
   JOIN_OPERATORS,
   coerceFilterValue,
@@ -67,13 +71,9 @@ import {
   SelectTrigger,
   SelectValue
 } from "@inventory/ui/components/select"
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay
-} from "@inventory/ui/components/sortable"
+import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
+
+const JoinOperators = LiteralKit(JOIN_OPERATORS)
 
 const FILTER_SHORTCUT_KEY = "f"
 const REMOVE_FILTER_SHORTCUTS = ["backspace", "delete"]
@@ -124,6 +124,11 @@ interface DataTableFilterMenuProps<TData extends RowData> extends React.Componen
   disabled?: boolean
 }
 
+/**
+ * Create and manage the conditions used to filter the table.
+ *
+ * @category constructors
+ */
 export function DataTableFilterMenu<TData extends RowData>({ table, ...props }: DataTableFilterMenuProps<TData>) {
   return (
     <table.Subscribe
@@ -208,22 +213,22 @@ function DataTableFilterMenuContent<TData extends RowData>({
       getItemValue={(item) => item.filterId}
     >
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled}>
-            <ListFilter className="text-muted-foreground" />
-            Filter
-            {hasFilters && (
-              <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
-                {filters.length}
-              </Badge>
-            )}
-          </Button>
+        <PopoverTrigger
+          render={<Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled} />}
+        >
+          <ListFilter className={tableParts.DataTableFilterMenuContent.className} />
+          Filter
+          {hasFilters && (
+            <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
+              {filters.length}
+            </Badge>
+          )}
         </PopoverTrigger>
         <PopoverContent
           dir={dir}
           aria-describedby={descriptionId}
           aria-labelledby={labelId}
-          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
+          className="flex w-full max-w-(--available-width) flex-col gap-3.5 p-4 sm:min-w-95"
           {...props}
         >
           <div className="flex flex-col gap-1">
@@ -235,25 +240,27 @@ function DataTableFilterMenuContent<TData extends RowData>({
             </p>
           </div>
           {hasFilters && (
-            <SortableContent asChild>
-              <div
-                role="list"
-                className="grid max-h-75 grid-cols-[minmax(4.5rem,auto)_auto_8rem_minmax(10rem,max-content)_auto_auto] gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-[60svh] max-md:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_auto_auto] max-md:gap-y-4"
-              >
-                {A.map(filters, (filter, index) => (
-                  <DataTableFilterItem<TData>
-                    key={filter.filterId}
-                    filter={filter}
-                    index={index}
-                    filterItemId={`${id}-filter-${filter.filterId}`}
-                    joinOperator={joinOperator}
-                    columns={columns}
-                    onJoinOperatorChange={(value) => table.setJoinOperator(value)}
-                    onFilterUpdate={onFilterUpdate}
-                    onFilterRemove={onFilterRemove}
-                  />
-                ))}
-              </div>
+            <SortableContent
+              render={
+                <div
+                  role="list"
+                  className="grid max-h-75 grid-cols-[minmax(4.5rem,auto)_auto_8rem_minmax(10rem,max-content)_auto_auto] gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-[60svh] max-md:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_auto_auto] max-md:gap-y-4"
+                />
+              }
+            >
+              {A.map(filters, (filter, index) => (
+                <DataTableFilterItem<TData>
+                  key={filter.filterId}
+                  filter={filter}
+                  index={index}
+                  filterItemId={`${id}-filter-${filter.filterId}`}
+                  joinOperator={joinOperator}
+                  columns={columns}
+                  onJoinOperatorChange={(value) => table.setJoinOperator(value)}
+                  onFilterUpdate={onFilterUpdate}
+                  onFilterRemove={onFilterRemove}
+                />
+              ))}
             </SortableContent>
           )}
           <div className="flex w-full items-center gap-2">
@@ -268,19 +275,6 @@ function DataTableFilterMenuContent<TData extends RowData>({
           </div>
         </PopoverContent>
       </Popover>
-      <SortableOverlay>
-        <div
-          dir={dir}
-          className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2"
-        >
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="size-8 rounded-lg bg-primary/10" />
-          <div className="size-8 rounded-lg bg-primary/10" />
-        </div>
-      </SortableOverlay>
     </Sortable>
   )
 }
@@ -336,61 +330,59 @@ function DataTableFilterItem<TData extends RowData>({
   }
 
   return (
-    <SortableItem id={filterItemId} value={filter.filterId} asChild>
-      <div
-        role="listitem"
-        tabIndex={-1}
-        className="col-span-full grid grid-cols-subgrid items-center gap-y-2"
-        onKeyDown={onItemKeyDown}
-      >
-        <div className="min-w-18 text-center">
-          <FilterJoinOperator
-            index={index}
-            joinOperator={joinOperator}
-            listboxId={`${filterItemId}-join-operator-listbox`}
-            onJoinOperatorChange={onJoinOperatorChange}
-          />
-        </div>
-        <FilterFieldSelector
+    <SortableItem
+      value={filter.filterId}
+      render={
+        <div
+          id={filterItemId}
+          role="listitem"
+          tabIndex={-1}
+          className={tableParts.DataTableFilterItem.className}
+          onKeyDown={onItemKeyDown}
+        />
+      }
+    >
+      <div className="min-w-18 text-center">
+        <FilterJoinOperator index={index} joinOperator={joinOperator} onJoinOperatorChange={onJoinOperatorChange} />
+      </div>
+      <FilterFieldSelector
+        filter={filter}
+        column={column}
+        columns={columns}
+        onFilterUpdate={onFilterUpdate}
+        {...getSelectorProps("field")}
+      />
+      <FilterOperatorSelector
+        filter={filter}
+        label={label}
+        onFilterUpdate={onFilterUpdate}
+        {...getSelectorProps("operator")}
+      />
+      <div className="w-full min-w-0 max-md:col-span-3 max-md:col-start-2 max-md:row-start-3">
+        <FilterValueInput
           filter={filter}
           column={column}
-          columns={columns}
-          listboxId={`${filterItemId}-field-listbox`}
+          inputId={`${filterItemId}-input`}
           onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps("field")}
+          {...getSelectorProps("value")}
         />
-        <FilterOperatorSelector
-          filter={filter}
-          label={label}
-          listboxId={`${filterItemId}-operator-listbox`}
-          onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps("operator")}
-        />
-        <div className="w-full min-w-0 max-md:col-span-3 max-md:col-start-2 max-md:row-start-3">
-          <FilterValueInput
-            filter={filter}
-            column={column}
-            inputId={`${filterItemId}-input`}
-            onFilterUpdate={onFilterUpdate}
-            {...getSelectorProps("value")}
-          />
-        </div>
-        <Button
-          aria-controls={filterItemId}
-          aria-label={`Remove ${label} filter`}
-          variant="outline"
-          size="icon"
-          className="max-md:col-start-3 max-md:row-start-1"
-          onClick={() => onFilterRemove(filter.filterId)}
-        >
-          <Trash2 />
-        </Button>
-        <SortableItemHandle aria-label={`Reorder ${label} filter`} asChild>
-          <Button variant="outline" size="icon" className="max-md:col-start-4 max-md:row-start-1">
-            <GripVertical />
-          </Button>
-        </SortableItemHandle>
       </div>
+      <Button
+        aria-controls={filterItemId}
+        aria-label={`Remove ${label} filter`}
+        variant="outline"
+        size="icon"
+        className="max-md:col-start-3 max-md:row-start-1"
+        onClick={() => onFilterRemove(filter.filterId)}
+      >
+        <Trash2 />
+      </Button>
+      <SortableItemHandle
+        aria-label={`Reorder ${label} filter`}
+        render={<Button variant="outline" size="icon" className="max-md:col-start-4 max-md:row-start-1" />}
+      >
+        <GripVertical />
+      </SortableItemHandle>
     </SortableItem>
   )
 }
@@ -398,13 +390,12 @@ function DataTableFilterItem<TData extends RowData>({
 interface FilterJoinOperatorProps {
   index: number
   joinOperator: JoinOperator
-  listboxId: string
   onJoinOperatorChange: (value: JoinOperator) => void
 }
 
-function FilterJoinOperator({ index, joinOperator, listboxId, onJoinOperatorChange }: FilterJoinOperatorProps) {
+function FilterJoinOperator({ index, joinOperator, onJoinOperatorChange }: FilterJoinOperatorProps) {
   if (index === 0) {
-    return <span className="text-sm text-muted-foreground">Where</span>
+    return <span className={tableParts.FilterJoinOperator.className}>{tableParts.FilterJoinOperator.text}</span>
   }
 
   if (index > 1) {
@@ -412,11 +403,17 @@ function FilterJoinOperator({ index, joinOperator, listboxId, onJoinOperatorChan
   }
 
   return (
-    <Select value={joinOperator} onValueChange={onJoinOperatorChange}>
-      <SelectTrigger aria-label="Select join operator" aria-controls={listboxId} className="lowercase">
+    <Select
+      value={joinOperator}
+      items={[...JOIN_OPERATORS]}
+      onValueChange={(value) => {
+        if (JoinOperators.is(value)) onJoinOperatorChange(value)
+      }}
+    >
+      <SelectTrigger aria-label={kitActions.SelectJoinOperator.label} className="lowercase">
         <SelectValue placeholder={joinOperator} />
       </SelectTrigger>
-      <SelectContent id={listboxId} position="popper" className="min-w-(--radix-select-trigger-width) lowercase">
+      <SelectContent alignItemWithTrigger={false} className="min-w-(--anchor-width) lowercase">
         <SelectGroup>
           {A.map(JOIN_OPERATORS, (joinOperator) => (
             <SelectItem key={joinOperator} value={joinOperator}>
@@ -442,24 +439,24 @@ interface FilterSelectorProps {
 interface FilterFieldSelectorProps<TData extends RowData> extends FilterSelectorProps {
   column: Column<DataTableFeatures, TData>
   columns: Column<DataTableFeatures, TData>[]
-  listboxId: string
 }
 
 function FilterFieldSelector<TData extends RowData>({
   filter,
   column,
   columns,
-  listboxId,
   open,
   onOpenChange,
   onFilterUpdate
 }: FilterFieldSelectorProps<TData>) {
   const dir = useDirection()
+  const label = column.columnDef.meta?.label ?? column.id
   return (
     <Faceted
       open={open}
       onOpenChange={onOpenChange}
       value={filter.id}
+      items={A.map(columns, (column) => ({ value: column.id, label: column.columnDef.meta?.label ?? column.id }))}
       onValueChange={(columnId) => {
         const column = O.getOrUndefined(A.findFirst(columns, (column) => column.id === columnId))
         if (column !== undefined) {
@@ -467,21 +464,23 @@ function FilterFieldSelector<TData extends RowData>({
         }
       }}
     >
-      <FacetedTrigger asChild>
-        <Button
-          aria-controls={listboxId}
-          variant="outline"
-          title={column.columnDef.meta?.label}
-          className="w-full max-w-48 min-w-32 max-md:min-w-0"
-        >
-          <bdi className="truncate">{column.columnDef.meta?.label ?? "Select field"}</bdi>
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
+      <FacetedTrigger
+        aria-label={`${label} filter field`}
+        render={
+          <Button
+            variant="outline"
+            title={column.columnDef.meta?.label}
+            className={tableParts.FilterFieldSelector.className}
+          />
+        }
+      >
+        <bdi className="truncate">{label}</bdi>
+        <ChevronsUpDown className="opacity-50" />
       </FacetedTrigger>
-      <FacetedContent dir={dir} id={listboxId} className="w-auto max-w-80 min-w-40">
+      <FacetedContent dir={dir} className="w-auto max-w-80 min-w-40">
         <FacetedInput placeholder="Search fields..." />
+        <FacetedEmpty>No fields found.</FacetedEmpty>
         <FacetedList>
-          <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedGroup>
             {A.map(columns, (column) => (
               <FacetedItem key={column.id} value={column.id}>
@@ -498,39 +497,32 @@ function FilterFieldSelector<TData extends RowData>({
 
 interface FilterOperatorSelectorProps extends FilterSelectorProps {
   label: string
-  listboxId: string
 }
 
-function FilterOperatorSelector({
-  filter,
-  label,
-  listboxId,
-  open,
-  onOpenChange,
-  onFilterUpdate
-}: FilterOperatorSelectorProps) {
+function FilterOperatorSelector({ filter, label, open, onOpenChange, onFilterUpdate }: FilterOperatorSelectorProps) {
   return (
     <Select
       open={open}
       onOpenChange={onOpenChange}
       value={filter.operator}
-      onValueChange={(operator: FilterOperator) =>
+      items={A.map(getFilterOperators(filter.variant), ({ value, label: operatorLabel }) => ({
+        value,
+        label: operatorLabel
+      }))}
+      onValueChange={(operator) => {
+        if (!FilterOperators.is(operator)) return
         onFilterUpdate(filter.filterId, {
           operator,
           value: coerceFilterValue(filter.value, operator)
         })
-      }
+      }}
     >
-      <SelectTrigger
-        aria-controls={listboxId}
-        aria-label={`${label} filter operator`}
-        className="w-32 lowercase max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
-      >
+      <SelectTrigger aria-label={`${label} filter operator`} className={tableParts.FilterOperatorSelector.className}>
         <div className="truncate">
           <SelectValue placeholder={filter.operator} />
         </div>
       </SelectTrigger>
-      <SelectContent id={listboxId}>
+      <SelectContent>
         <SelectGroup>
           {A.map(getFilterOperators(filter.variant), (operator) => (
             <SelectItem key={operator.value} value={operator.value} className="lowercase">
@@ -561,7 +553,7 @@ function FilterValueInput<TData extends RowData>(props: FilterValueInputProps<TD
           filter.operator === "isEmpty" ? "empty" : "not empty"
         }`}
         aria-live="polite"
-        className="h-8 w-full rounded-lg border border-dashed border-input bg-transparent dark:bg-input/30"
+        className={tableParts.FilterValueInput.className}
       />
     )
   }
@@ -582,7 +574,7 @@ function FilterValueInput<TData extends RowData>(props: FilterValueInputProps<TD
         aria-label={`${columnMeta?.label ?? column.id} filter value`}
         inputMode={filter.variant === "text" ? undefined : "numeric"}
         placeholder={columnMeta?.placeholder ?? "Enter a value..."}
-        defaultValue={typeof filter.value === "string" ? filter.value : undefined}
+        {...(typeof filter.value === "string" ? { defaultValue: filter.value } : {})}
         onChange={(event) => onFilterUpdate(filter.filterId, { value: event.target.value })}
       />
     )
@@ -605,24 +597,24 @@ function BooleanFilterValue<TData extends RowData>({
   onOpenChange,
   onFilterUpdate
 }: FilterValueInputProps<TData>) {
-  const listboxId = `${inputId}-listbox`
-
   return (
     <Select
       open={open}
       onOpenChange={onOpenChange}
-      value={typeof filter.value === "string" ? filter.value : undefined}
-      onValueChange={(value) => onFilterUpdate(filter.filterId, { value })}
+      value={typeof filter.value === "string" ? filter.value : null}
+      items={booleanItems}
+      onValueChange={(value) => {
+        if (P.isString(value)) onFilterUpdate(filter.filterId, { value })
+      }}
     >
       <SelectTrigger
         id={inputId}
-        aria-controls={listboxId}
         aria-label={`${column.columnDef.meta?.label ?? column.id} boolean filter`}
-        className="w-full"
+        className={tableParts.BooleanFilterValue.className}
       >
         <SelectValue placeholder="Select value" />
       </SelectTrigger>
-      <SelectContent id={listboxId}>
+      <SelectContent>
         <SelectGroup>
           {/* Local change: "Yes" and "No", the words this app shows for these values everywhere else. */}
           <SelectItem value="true">Yes</SelectItem>
@@ -642,37 +634,32 @@ function SelectFilterValue<TData extends RowData>({
   onFilterUpdate
 }: FilterValueInputProps<TData>) {
   const dir = useDirection()
-  const listboxId = `${inputId}-listbox`
   const columnMeta = column.columnDef.meta
   const multiple = filter.operator === "inArray" || filter.operator === "notInArray"
 
-  return (
-    <Faceted
-      open={open}
-      onOpenChange={onOpenChange}
-      value={getSelectFilterValue(filter)}
-      onValueChange={(value) => onFilterUpdate(filter.filterId, { value: value ?? "" })}
-      items={getColumnSelectOptions(columnMeta)}
-      multiple={multiple}
-    >
-      <FacetedTrigger asChild>
-        <Button
-          id={inputId}
-          aria-controls={listboxId}
-          aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
-          variant="outline"
-          className="w-full hover:bg-muted/50 aria-expanded:bg-background dark:aria-expanded:bg-input/30"
-        >
-          <FacetedValue placeholder={columnMeta?.placeholder ?? `Select option${multiple ? "s" : ""}...`} />
-        </Button>
+  const selected = getSelectFilterValue(filter)
+  // One body for both kinds: ui-sdk's Select types `value` by `multiple`, so each kind gets its own root.
+  const facetedBody = (
+    <>
+      <FacetedTrigger
+        render={
+          <Button
+            id={inputId}
+            aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
+            variant="outline"
+            className={tableParts.SelectFilterValue.className}
+          />
+        }
+      >
+        <FacetedValue placeholder={columnMeta?.placeholder ?? `Select option${multiple ? "s" : ""}...`} />
       </FacetedTrigger>
-      <FacetedContent dir={dir} id={listboxId} className="w-50">
+      <FacetedContent dir={dir} className="w-50">
         <FacetedInput
           aria-label={`Search ${columnMeta?.label ?? column.id} options`}
           placeholder={columnMeta?.placeholder ?? "Search options..."}
         />
+        <FacetedEmpty>No options found.</FacetedEmpty>
         <FacetedList>
-          <FacetedEmpty>No options found.</FacetedEmpty>
           <FacetedGroup>
             {A.map(getColumnSelectOptions(columnMeta), (option) => (
               <FacetedItem key={option.value} value={option.value}>
@@ -684,6 +671,39 @@ function SelectFilterValue<TData extends RowData>({
           </FacetedGroup>
         </FacetedList>
       </FacetedContent>
+    </>
+  )
+
+  return multiple ? (
+    <Faceted
+      multiple
+      value={A.isArray(selected) ? selected : []}
+      open={open}
+      onOpenChange={onOpenChange}
+      // An array with `multiple`, one value or `null` without; nothing chosen is the empty text, as before.
+      onValueChange={(value: unknown) =>
+        onFilterUpdate(filter.filterId, {
+          value: A.isArray(value) ? A.filter(value, P.isString) : P.isString(value) ? value : ""
+        })
+      }
+      items={A.map(getColumnSelectOptions(columnMeta), ({ value, label }) => ({ value, label }))}
+    >
+      {facetedBody}
+    </Faceted>
+  ) : (
+    <Faceted
+      value={P.isString(selected) ? selected : null}
+      open={open}
+      onOpenChange={onOpenChange}
+      // An array with `multiple`, one value or `null` without; nothing chosen is the empty text, as before.
+      onValueChange={(value: unknown) =>
+        onFilterUpdate(filter.filterId, {
+          value: A.isArray(value) ? A.filter(value, P.isString) : P.isString(value) ? value : ""
+        })
+      }
+      items={A.map(getColumnSelectOptions(columnMeta), ({ value, label }) => ({ value, label }))}
+    >
+      {facetedBody}
     </Faceted>
   )
 }
@@ -697,48 +717,52 @@ function DateFilterValue<TData extends RowData>({
   onFilterUpdate
 }: FilterValueInputProps<TData>) {
   const dir = useDirection()
-  const listboxId = `${inputId}-listbox`
   const label = column.columnDef.meta?.label ?? column.id
   const [startDate, endDate] = getFilterDates(filter.value)
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          id={inputId}
-          aria-controls={listboxId}
-          aria-label={`${label} date filter`}
-          variant="outline"
-          className={cn("w-full justify-start text-start", startDate === undefined && "text-muted-foreground")}
-        >
-          <CalendarIcon />
-          <bdi className="truncate">{getDateFilterLabel(filter) ?? "Pick a date"}</bdi>
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            id={inputId}
+            aria-label={`${label} date filter`}
+            variant="outline"
+            className={cn(tableParts.DateFilterValue.className, startDate === undefined && "text-muted-foreground")}
+          />
+        }
+      >
+        <CalendarIcon />
+        <bdi className="truncate">{getDateFilterLabel(filter) ?? "Pick a date"}</bdi>
       </PopoverTrigger>
-      <PopoverContent dir={dir} id={listboxId} align="start" className="w-auto p-0">
+      <PopoverContent
+        dir={dir}
+        align="start"
+        className="w-auto p-0"
+        // The calendar's day with the tab stop (the chosen day, else today) takes focus on open, as `autoFocus` did.
+        initialFocus="[data-slot=calendar-day][tabindex='0']"
+      >
         {filter.operator === "isBetween" ? (
           <Calendar
             aria-label={`Select ${label} date range`}
-            autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={startDate === undefined ? undefined : { from: startDate, to: endDate }}
-            onSelect={(range) =>
+            value={startDate === undefined ? null : [isoDayOf(startDate), isoDayOf(endDate ?? startDate)]}
+            onValueChange={(range) =>
               onFilterUpdate(filter.filterId, {
-                value: range === undefined ? [] : [getFilterDateValue(range.from), getFilterDateValue(range.to)]
+                value: A.isArray(range) ? A.map(range, (day) => getFilterDateValue(dateOfDay(day))) : []
               })
             }
           />
         ) : (
           <Calendar
             aria-label={`Select ${label} date`}
-            autoFocus
             captionLayout="dropdown"
             mode="single"
-            selected={startDate}
-            onSelect={(date) => {
+            value={startDate === undefined ? null : isoDayOf(startDate)}
+            onValueChange={(day) => {
               onFilterUpdate(filter.filterId, {
-                value: getFilterDateValue(date)
+                value: getFilterDateValue(dateOfDay(day))
               })
               onOpenChange(false)
             }}
@@ -748,3 +772,14 @@ function DateFilterValue<TData extends RowData>({
     </Popover>
   )
 }
+
+// The local date of a calendar's ISO day; anything else (`null`, text that is not a day) is no date.
+function dateOfDay(day: unknown): Date | undefined {
+  return P.isString(day) ? O.getOrUndefined(dateOfIsoDay(day)) : undefined
+}
+
+// Local change: "Yes" and "No", the words this app shows for these values everywhere else.
+const booleanItems = [
+  { value: "true", label: "Yes" },
+  { value: "false", label: "No" }
+]

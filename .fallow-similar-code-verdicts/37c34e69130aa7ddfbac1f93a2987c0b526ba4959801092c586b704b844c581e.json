@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37c34e69130aa7ddfbac1f93a2987c0b526ba4959801092c586b704b844c581e",
+  "review_key": "similar-code:review:v1:fc442e031f503adc2c968a05c95c6cd00d46d59e0e4acb996dde225b7c350299",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectGroup and SelectItemIcon are two parts of select.tsx: SelectGroup renders <SelectGroupPart>; SelectItemIcon renders <SelectItemIconPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

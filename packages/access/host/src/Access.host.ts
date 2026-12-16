@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { AuditTrailStoreD1 } from "./AuditTrailStore.adapter.ts"
+import { GroupStoreD1 } from "./GroupStore.adapter.ts"
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 import { PeopleStoreD1 } from "./PeopleStore.adapter.ts"
 import { ReaderPreferencesD1 } from "./ReaderPreferences.adapter.ts"
@@ -20,7 +21,13 @@ import { Sessions } from "./SessionIdentity.adapter.ts"
  *
  * @category layers
  */
-export const AccessAdaptersD1 = Layer.mergeAll(MemberDirectoryD1, PeopleStoreD1, AuditTrailStoreD1, ReaderPreferencesD1)
+export const AccessAdaptersD1 = Layer.mergeAll(
+  MemberDirectoryD1,
+  PeopleStoreD1,
+  GroupStoreD1,
+  AuditTrailStoreD1,
+  ReaderPreferencesD1
+)
 
 /**
  * The session answer over whatever provides the ports: the D1 adapters in the Worker, the in-memory
@@ -28,8 +35,14 @@ export const AccessAdaptersD1 = Layer.mergeAll(MemberDirectoryD1, PeopleStoreD1,
  *
  * @category layers
  */
-export const accessServices = (build: { readonly production: boolean }) =>
-  Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
+export const accessServices = (build: {
+  readonly production: boolean
+  readonly passkey?: boolean
+  readonly authenticator?: boolean
+  readonly emailCode?: boolean
+  readonly sso?: boolean
+  readonly widgetSiteKey?: string | undefined
+}) => Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /**
  * The access context on D1 and Better Auth, for a build. The `Identity` middleware is not in it: the app chooses
@@ -38,5 +51,11 @@ export const accessServices = (build: { readonly production: boolean }) =>
  *
  * @category layers
  */
-export const AccessLive = (build: { readonly production: boolean }) =>
-  accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))
+export const AccessLive = (build: {
+  readonly production: boolean
+  readonly passkey?: boolean
+  readonly authenticator?: boolean
+  readonly emailCode?: boolean
+  readonly sso?: boolean
+  readonly widgetSiteKey?: string | undefined
+}) => accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))

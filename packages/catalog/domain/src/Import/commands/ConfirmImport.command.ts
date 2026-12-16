@@ -43,7 +43,9 @@ export class PlanBehind extends Domain.Rejection(
   "PlanBehind",
   { last: Change },
   $I.named("PlanBehind", { description: "The confirm's plan was built before the import's last change" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The confirm would do something else than its button said
@@ -158,6 +160,22 @@ export type Refusal =
   | StillBeingTakenBack
 
 /**
+ * The confirm's counts against the open import: its outcomes add up to the file's rows, and what it creates puts no
+ * more items in force than the file has rows. Refuses `CountsDoNotAddUp` when either does not hold.
+ */
+const countsHold = Effect.fnUntraced(function* (act: {
+  readonly s: ImportState.Open
+  readonly cmd: Command
+}): Effect.fn.Return<void, CountsDoNotAddUp> {
+  const { s, cmd } = act
+  if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
+    return yield* CountsDoNotAddUp.make({})
+  }
+  // No more is ever in force than the file has rows.
+  if (s.inForce + cmd.created > s.rows) return yield* CountsDoNotAddUp.make({})
+})
+
+/**
  * Confirms an open import whose sender has received every change and whose plan is the one shown, recording one
  * `ImportConfirmed` at the next change number.
  *
@@ -188,7 +206,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), planId: "plan-1", seen: 0, planAt: 0, shown: "same", plan: "same", created: 2, updated: 0, already: 0, notImported: 0 })
-   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.created // => 2
    * after[0]?.change // => 1
@@ -211,7 +229,7 @@ export const decide: {
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
    * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), planId: "plan-1", seen: 0, planAt: 0, shown: "same", plan: "same", created: 2, updated: 0, already: 0, notImported: 0 })
-   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.created // => 2
    * after[0]?.change // => 1
@@ -232,11 +250,7 @@ export const decide: {
     }
     if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
-    if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
-      return yield* CountsDoNotAddUp.make({})
-    }
-    // No more is ever in force than the file has rows.
-    if (s.inForce + cmd.created > s.rows) return yield* CountsDoNotAddUp.make({})
+    yield* countsHold({ s, cmd })
     return [
       ImportConfirmed.Event.make({
         change: s.changes + 1,
@@ -245,7 +259,8 @@ export const decide: {
         updated: cmd.updated,
         already: cmd.already,
         notImported: cmd.notImported,
-        by: actor.memberId
+        by: actor.memberId,
+        operator: actor.operator
       })
     ]
   })

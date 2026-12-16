@@ -1,13 +1,14 @@
 /**
- * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6; goals/schema-and-unions,
- * step 3). Two forms, each a place at its line:
+ * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6). Two forms, each a place at its line:
+ *
+ * **Details**
  *
  * - `Compare`: a discriminator compared by hand with a word: `x.kind === "a"` or `!==` (`==` and `!=` too, and `x?.kind`),
  *   for a property named `kind`, `type`, `status`, `state`, `mode`, `variant`, `step` or `outcome`, against a string
  *   or a template with no `${}`, on either side. The file hands back each with its word, and the words its own schemas
  *   declare as members (`LiteralKit([...])`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag); the law keeps
  *   a compare only when a schema of some file it reads declares the word. Parser readers use ESTree constants where a node type
- *   has the same spelling as a domain member (PLAN.md, step 3).
+ *   has the same spelling as a domain member.
  * - `Union`: an `S.Union([...])` with a struct or class member that no `S.toTaggedUnion` closes. A member is a struct
  *   or a class when it is written as one there (`S.Struct`, `S.TaggedStruct`, `S.Class`, `S.TaggedClass`,
  *   `S.ErrorClass`, `S.TaggedErrorClass`, each with its `.pipe(…)`), or a name the file declares as one (a class, or a
@@ -33,24 +34,25 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import type { Unread } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
-import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, lawReadOf, nodes, textOf } from "./tryCode.ts"
 
 /**
+ * A discriminator compared by hand or an S.Union of structs with no toTaggedUnion
+ *
+ * **Details**
+ *
  * Which form a place has: a discriminator compared by hand or a union of structs left open.
  *
- * @category schemas
+ * @category models
  */
 export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
   $I.annotate("UnionsForm", {
@@ -58,23 +60,22 @@ export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
   })
 )
 
-/**
- * The decoded value of `UnionsForm`.
- *
- * @category models
- */
 export type UnionsForm = typeof UnionsForm.Type
 
-/**
- * The encoded value of `UnionsForm`, written out.
- *
- * @category models
- */
 export declare namespace UnionsForm {
+  /**
+   * `UnionsForm` encodes as `"Compare"` or `"Union"`.
+   *
+   * @category models
+   */
   export type Encoded = "Compare" | "Union"
 }
 
-/** One place: its line, from 1, and its form. */
+/**
+ * One place: its line, from 1, and its form.
+ *
+ * @category models
+ */
 export interface UnionsPlace {
   readonly line: number
   readonly form: UnionsForm
@@ -84,7 +85,11 @@ export interface UnionsPlace {
   readonly words: ReadonlyArray<string>
 }
 
-/** What reading one file gives: its places, or where and why the law stopped. */
+/**
+ * What reading one file gives: its places, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface UnionsRead {
   /** Each place, in order of line; none when the law stopped. */
   readonly found: ReadonlyArray<UnionsPlace>
@@ -94,7 +99,11 @@ export interface UnionsRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
-/** The property names a discriminator goes by (SF-6). */
+/**
+ * The property names a discriminator goes by (SF-6).
+ *
+ * @category constants
+ */
 export const discriminators: ReadonlyArray<string> = [
   "kind",
   "type",
@@ -118,18 +127,11 @@ const structCalls: ReadonlyArray<string> = [
 
 const comparisons: ReadonlyArray<string> = ["===", "!==", "==", "!="]
 
-const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) &&
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
-  P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
-
 /** A member read by name (`a.b`, not `a[b]`): its owner and the name read. */
 const memberOf = (node: unknown): O.Option<{ readonly owner: unknown; readonly name: string }> => {
   const member = bare(node)
   return isNode(member) && member.type === "MemberExpression" && member["computed"] !== true
-    ? O.map(nameOf(member["property"]), (name) => ({ owner: member["object"], name }))
+    ? O.map(identifierName(member["property"]), (name) => ({ owner: member["object"], name }))
     : O.none()
 }
 
@@ -137,7 +139,7 @@ const memberOf = (node: unknown): O.Option<{ readonly owner: unknown; readonly n
 const isSchemaCall = (at: { readonly callee: unknown; readonly names: ReadonlyArray<string> }): boolean =>
   O.exists(
     memberOf(at.callee),
-    ({ owner, name }) => A.contains(at.names, name) && O.exists(nameOf(bare(owner)), (o) => o === "S")
+    ({ owner, name }) => A.contains(at.names, name) && O.exists(identifierName(bare(owner)), (o) => o === "S")
   )
 
 /** A call node, with what is inside any `.pipe(…)` on it taken off: `S.Struct({}).pipe(x)` is `S.Struct({})`. */
@@ -165,21 +167,14 @@ const isStructWritten = (node: unknown): boolean => {
 }
 
 /** The word a string, or a template with no `${}`, says. */
-const wordOf = (node: unknown): O.Option<string> => {
-  const value = bare(node)
-  if (!isNode(value)) return O.none()
-  if (value.type === syntaxNodeTypes.Literal) return O.liftPredicate(value["value"], P.isString)
-  if (value.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(nodes(value["expressions"]))) return O.none()
-  return O.flatMap(A.head(nodes(value["quasis"])), (quasi) =>
-    P.isObject(quasi["value"]) ? O.liftPredicate(quasi["value"]["cooked"], P.isString) : O.none()
-  )
-}
+const wordOf = (node: unknown): O.Option<string> => O.flatMap(O.liftPredicate(bare(node), isNode), textOf)
 
 /** The calls whose words are a union's members: `S.Literal`, `S.Literals`, `S.tag` and `S.TaggedStruct`'s tag. */
 const wordCalls: ReadonlyArray<string> = ["Literal", "Literals", "tag", "TaggedStruct"]
 
 /** Whether a call is `LiteralKit(…)`. */
-const isLiteralKit = (call: Node): boolean => O.exists(nameOf(bare(call["callee"])), (name) => name === "LiteralKit")
+const isLiteralKit = (call: Node): boolean =>
+  O.exists(identifierName(bare(call["callee"])), (name) => name === "LiteralKit")
 
 /**
  * The words a call declares as members: each string of `LiteralKit([...])`'s list, of `S.Literals([...])`, and the
@@ -198,124 +193,140 @@ const declaredBy = (call: Node): ReadonlyArray<string> => {
 const isDiscriminator = (node: unknown): boolean =>
   O.exists(memberOf(node), ({ name }) => A.contains(discriminators, name))
 
+/** Whether a comparison sets a discriminator against a word, on either side. */
+const comparesTag = (node: Node): boolean =>
+  (isDiscriminator(node["left"]) && O.isSome(wordOf(node["right"]))) ||
+  (isDiscriminator(node["right"]) && O.isSome(wordOf(node["left"])))
+
 const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: UnionsPlace) => place.line)
 
 /**
  * Every place in `source` that tells a union's cases by hand or leaves a union of structs open, or where and why it was
  * not read.
  *
- * @example readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // [{ line: 1, form: "Compare" }]
+ * **Example** (Finding a manual comparison of a union tag)
+ *
+ * ```ts
+ * import { readUnions } from "./unionsCode.ts"
+ *
+ * readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // => [{ line: 1, form: "Compare", words: ["a"] }]
+ * ```
+ *
+ * @category getters
  */
 export const readUnions = (input: { readonly file: string; readonly source: string }): UnionsRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): UnionsRead => ({
-    found: [],
-    declared: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const all = nodesOf(whole.program.value)
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): UnionsRead => ({
+      found: [],
+      declared: [],
+      unread: O.some(at)
+    }),
+    read: ({ program, lineAt }): UnionsRead => {
+      const all = nodesOf(program)
 
-  // The names this file declares as a struct or a class.
-  const structNames: ReadonlyArray<string> = A.filterMap(all, (node) => {
-    if (node.type === "ClassDeclaration") return Result.fromOption(nameOf(node["id"]), () => undefined)
-    if (node.type === "VariableDeclarator" && isStructWritten(node["init"]))
-      return Result.fromOption(nameOf(node["id"]), () => undefined)
-    return Result.failVoid
-  })
-  const isStructMember = (node: unknown): boolean =>
-    isStructWritten(node) || O.exists(nameOf(bare(node)), (name) => A.contains(structNames, name))
-
-  // Where each union closed by `S.toTaggedUnion` starts and ends.
-  const closed: ReadonlyArray<{ readonly start: number; readonly end: number }> = A.filterMap(all, (node) => {
-    if (node.type !== "CallExpression") return Result.failVoid
-    const callee = bare(node["callee"])
-    // `S.toTaggedUnion(tag)(U)`
-    if (
-      isNode(callee) &&
-      callee.type === "CallExpression" &&
-      isSchemaCall({ callee: callee["callee"], names: ["toTaggedUnion"] })
-    ) {
-      return O.match(A.head(nodes(node["arguments"])), {
-        onNone: () => Result.failVoid,
-        onSome: (first) => {
-          const union = bare(first)
-          return isNode(union) ? Result.succeed({ start: union.start, end: union.end }) : Result.failVoid
-        }
+      // The names this file declares as a struct or a class.
+      const structNames: ReadonlyArray<string> = A.filterMap(all, (node) => {
+        if (node.type === "ClassDeclaration") return Result.fromOption(identifierName(node["id"]), () => undefined)
+        if (node.type === "VariableDeclarator" && isStructWritten(node["init"]))
+          return Result.fromOption(identifierName(node["id"]), () => undefined)
+        return Result.failVoid
       })
-    }
-    // `U.pipe(…, S.toTaggedUnion(tag), …)`
-    return O.match(memberOf(callee), {
-      onNone: () => Result.failVoid,
-      onSome: ({ owner, name }) => {
-        const on = bare(owner)
-        return name === "pipe" &&
-          isNode(on) &&
-          A.some(nodes(node["arguments"]), (argument) => {
-            const step = bare(argument)
-            return (
-              isNode(step) &&
-              step.type === "CallExpression" &&
-              isSchemaCall({ callee: step["callee"], names: ["toTaggedUnion"] })
-            )
+      const isStructMember = (node: unknown): boolean =>
+        isStructWritten(node) || O.exists(identifierName(bare(node)), (name) => A.contains(structNames, name))
+
+      // Where each union closed by `S.toTaggedUnion` starts and ends.
+      const closed: ReadonlyArray<{ readonly start: number; readonly end: number }> = A.filterMap(all, (node) => {
+        if (node.type !== "CallExpression") return Result.failVoid
+        const callee = bare(node["callee"])
+        // `S.toTaggedUnion(tag)(U)`
+        if (
+          isNode(callee) &&
+          callee.type === "CallExpression" &&
+          isSchemaCall({ callee: callee["callee"], names: ["toTaggedUnion"] })
+        ) {
+          return O.match(A.head(nodes(node["arguments"])), {
+            onNone: () => Result.failVoid,
+            onSome: (first) => {
+              const union = bare(first)
+              return isNode(union) ? Result.succeed({ start: union.start, end: union.end }) : Result.failVoid
+            }
           })
-          ? Result.succeed({ start: on.start, end: on.end })
+        }
+        // `U.pipe(…, S.toTaggedUnion(tag), …)`
+        return O.match(memberOf(callee), {
+          onNone: () => Result.failVoid,
+          onSome: ({ owner, name }) => {
+            const on = bare(owner)
+            return name === "pipe" &&
+              isNode(on) &&
+              A.some(nodes(node["arguments"]), (argument) => {
+                const step = bare(argument)
+                return (
+                  isNode(step) &&
+                  step.type === "CallExpression" &&
+                  isSchemaCall({ callee: step["callee"], names: ["toTaggedUnion"] })
+                )
+              })
+              ? Result.succeed({ start: on.start, end: on.end })
+              : Result.failVoid
+          }
+        })
+      })
+      const isClosed = (node: Node) => A.some(closed, (range) => range.start === node.start && range.end === node.end)
+
+      // A comparison of a discriminator with a word: the union's cases told by hand.
+      const comparePlace = (node: Node): Result.Result<UnionsPlace, void> =>
+        A.contains(comparisons, node["operator"]) && comparesTag(node)
+          ? Result.succeed({
+              line: lineAt(node.start),
+              form: UnionsForm.Enum.Compare,
+              words: wordOf(node["right"]).pipe(
+                O.orElse(() => wordOf(node["left"])),
+                A.fromOption
+              )
+            })
+          : Result.failVoid
+      // A union of two or more members, a struct among them, left open by `S.toTaggedUnion`.
+      const unionPlace = (node: Node): Result.Result<UnionsPlace, void> => {
+        if (!isSchemaCall({ callee: node["callee"], names: ["Union"] }) || isClosed(node)) return Result.failVoid
+        const members = O.match(A.head(nodes(node["arguments"])), {
+          onNone: () => A.empty<Node>(),
+          onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
+        })
+        // A primitive has no property to use as a tag. Imported schemas may still be structs.
+        const candidates = A.filter(
+          members,
+          (member) =>
+            !isSchemaCall({
+              callee: member,
+              names: ["String", "Number", "Boolean", "BigInt", "Symbol", "Null", "Undefined"]
+            })
+        )
+        return candidates.length > 1 && A.some(candidates, isStructMember)
+          ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Union, words: A.empty<string>() })
           : Result.failVoid
       }
-    })
-  })
-  const isClosed = (node: Node) => A.some(closed, (range) => range.start === node.start && range.end === node.end)
 
-  const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> => {
-    if (
-      node.type === "BinaryExpression" &&
-      A.contains(comparisons, node["operator"]) &&
-      ((isDiscriminator(node["left"]) && O.isSome(wordOf(node["right"]))) ||
-        (isDiscriminator(node["right"]) && O.isSome(wordOf(node["left"]))))
-    )
-      return Result.succeed({
-        line: lineAt(node.start),
-        form: UnionsForm.Enum.Compare,
-        words: A.fromOption(O.orElse(wordOf(node["right"]), () => wordOf(node["left"])))
-      })
-    if (
-      node.type === "CallExpression" &&
-      isSchemaCall({ callee: node["callee"], names: ["Union"] }) &&
-      !isClosed(node)
-    ) {
-      const members = O.match(A.head(nodes(node["arguments"])), {
-        onNone: () => A.empty<Node>(),
-        onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
-      })
-      // A primitive has no property to use as a tag. Imported schemas may still be structs.
-      const candidates = A.filter(
-        members,
-        (member) =>
-          !isSchemaCall({
-            callee: member,
-            names: ["String", "Number", "Boolean", "BigInt", "Symbol", "Null", "Undefined"]
-          })
+      const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> =>
+        node.type === "BinaryExpression"
+          ? comparePlace(node)
+          : node.type === "CallExpression"
+            ? unionPlace(node)
+            : Result.failVoid
       )
-      return candidates.length > 1 && A.some(candidates, isStructMember)
-        ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Union, words: A.empty<string>() })
-        : Result.failVoid
+      const declared = A.sort(
+        A.dedupe(
+          A.flatMap(
+            A.filter(all, (node) => node.type === "CallExpression"),
+            declaredBy
+          )
+        ),
+        Order.String
+      )
+      return { found: A.sort(found, byLine), declared, unread: O.none() }
     }
-    return Result.failVoid
   })
-  const declared = A.sort(
-    A.dedupe(
-      A.flatMap(
-        A.filter(all, (node) => node.type === "CallExpression"),
-        declaredBy
-      )
-    ),
-    Order.String
-  )
-  return { found: A.sort(found, byLine), declared, unread: O.none() }
 }

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ffe376d742c0d08361616bb5160c1104277b6ace5623936bfd0314bf32403c67",
+  "review_key": "similar-code:review:v1:102ad2856266c32937c39f51821b151c9f81355ec6bf3a8741da02e8848e334f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFacetedFilter is the toolbar's faceted filter; SelectFilterValue is a filter row's value picker. Different controls."
+}

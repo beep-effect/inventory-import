@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:975050050481da3502d659286a6a207b5af3cbcc429ee691f54782c3a5805f74",
+  "review_key": "similar-code:review:v1:f450b7f1e4de76581f482715f64c208898396a5590cac76662c291f8305a3579",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "multiLineQuotedDrop strips the document start before a quoted root holding a line break, while singleQuotedDashesDrop strips it before a single-line single-quoted root that begins with three dashes; they are two separate libyaml canonical-emitter rules."
+}

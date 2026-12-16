@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ed813a96e4b4bff59d3cb443279ff90164ac087783c97a93518e798e9358d6e",
+  "review_key": "similar-code:review:v1:f448315a4294dc56137f552fc8de45fabd74fa120bc7bc7362f2a7feb8c831b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Carousel and CarouselContent are two parts of carousel.tsx: Carousel renders <CarouselPart> with \"group/carousel relative\"; CarouselContent renders <CarouselViewportPart> with \"flex gap-4 data-[orientation=vertical]:flex-col\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

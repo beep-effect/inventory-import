@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b1ce21186e1f60f9b3f85d6b531e765fad1dca6468575a3888f2d87ae23cc52",
+  "review_key": "similar-code:review:v1:7b0fc22a2ec7afebe57f0e44ee5006b1f1bbe5b8dcaac4ad96d4a5b311a13a28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepLine locates a numbered step and detects ambiguity; resolveIdentifier checks the document kind and calls stepLine for the target."
+}

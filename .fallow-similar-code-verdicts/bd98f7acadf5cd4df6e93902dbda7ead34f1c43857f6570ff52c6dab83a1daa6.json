@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd98f7acadf5cd4df6e93902dbda7ead34f1c43857f6570ff52c6dab83a1daa6",
+  "review_key": "similar-code:review:v1:91ce13c813bb8e4e2bf31a707aef9e942d1ff615f865d79ef481aa7da4378732",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "schemaOperationsCode unwrapped peels parentheses, satisfies and as on TypeScript compiler nodes, while TemporalIdioms unwrapped peels oxc nodes and also non-null and angle-bracket assertions; different ASTs and different wrapper sets."
+}

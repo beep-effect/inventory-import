@@ -1,6 +1,6 @@
 /**
  * Coming back to a screen shows what was there at once, marked waiting, and swaps in the fresh answer: no skeleton on
- * a return (Benjamin: "Old rows at once, refreshed behind").
+ * a return.
  *
  * @packageDocumentation
  */

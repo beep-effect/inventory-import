@@ -28,6 +28,7 @@ import { D1CheckRefused, D1Error, D1TooManyValues, DrizzleAnswerRefused } from "
 import type { DrizzleBuilders, DrizzleBuilt, DrizzleReads, DrizzleShape } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 
+import { reasonsOf } from "./fixtures/Causes.ts"
 import { checked } from "./fixtures/Checked.ts"
 
 /** D1's message, as local workerd gives it, for a check named `name`. */
@@ -43,12 +44,6 @@ const asSqlError = (message: string) => ({
 /** A failure as the driver holds one: `D1Error`, then `SqlError`, its `reason`, and the error D1 threw. */
 const asD1Error = (message: string): D1Error =>
   D1Error.make({ stage: "Execute", statement: 0, cause: asSqlError(message) })
-
-/** The defects and the failures a Cause holds, in order. */
-const reasonsOf = <E>(cause: Cause.Cause<E>) => ({
-  defects: A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect),
-  failures: A.map(A.filter(cause.reasons, Cause.isFailReason), (reason) => reason.error)
-})
 
 /** A D1Client that counts every read of it and answers none: `Object.create(null)` has no members of its own. */
 const countingClient = (reads: MutableHashSet.MutableHashSet<string | symbol>) =>
@@ -68,7 +63,7 @@ const refusalOf = Effect.fnUntraced(function* ({
   readonly build: (db: DrizzleBuilders) => DrizzleBuilt
 }): Effect.fn.Return<D1Error, Statement.Statement<unknown>, Scope.Scope> {
   const built = yield* Layer.build(
-    Drizzle.layer.pipe(Layer.provide(Layer.succeed(D1Client.D1Client, countingClient(reads))))
+    Drizzle.layer.pipe(Layer.provide(reads.pipe(countingClient, Layer.succeed(D1Client.D1Client))))
   )
   return yield* Context.get(built, Drizzle).prepare(build).pipe(Effect.flip)
 })
@@ -135,7 +130,7 @@ describe("Drizzle without a database", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const reads = MutableHashSet.empty<string | symbol>()
       const built = yield* Layer.build(
-        Drizzle.layer.pipe(Layer.provide(Layer.succeed(D1Client.D1Client, countingClient(reads))))
+        Drizzle.layer.pipe(Layer.provide(reads.pipe(countingClient, Layer.succeed(D1Client.D1Client))))
       )
       const db = Context.get(built, Drizzle)
       const query = db.reads.select().from(checked).toSQL()
@@ -184,7 +179,7 @@ describe("Drizzle without a database", () => {
       })
       expect(reasonsOf(cause)).toEqual({ defects: [refused], failures: [] })
       expect(refused.message).toBe("D1 refused a write by the check item_quantityOnHand_count on item")
-      const encoded = yield* S.encodeEffect(D1CheckRefused)(refused)
+      const encoded = yield* D1CheckRefused.encodeEffect(refused)
       expect(encoded.check).toBe("item_quantityOnHand_count")
       expect(encoded.table).toBe("item")
     })

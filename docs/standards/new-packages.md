@@ -21,17 +21,68 @@ and [a new module's first file is its data file](../../explorations/ideal-archit
 In a fresh clone, run `bun install --frozen-lockfile` from the repository root before the first
 `bun run beep create-package` invocation. The dry run also loads the repository CLI and needs its dependencies.
 
+## Create or adopt a public module in an existing package
+
+Give the registered workspace name and a file path relative to `src/`, including its extension. Preview first.
+These examples assume the first file is missing and the second already exists.
+
+```sh
+bun run beep create-package @beep/config-file --public-module ConfigSnapshot.ts --dry-run
+bun run beep create-package @beep/config-file --public-module ConfigSnapshot.ts
+bun run beep create-package @inventory/access-domain --public-module People/Invite.rules.ts --adopt --dry-run
+bun run beep create-package @inventory/access-domain --public-module People/Invite.rules.ts --adopt
+```
+
+Creation writes an empty TypeScript module and adds `"./ConfigSnapshot": "./src/ConfigSnapshot.ts"`.
+Adoption leaves the source bytes alone. The existing `./*.rules` pattern already exposes
+`@inventory/access-domain/People/Invite.rules`, so adopting it again leaves the tree unchanged.
+Use `--module` only when creating a package with its first module folder.
+
+The preview shows the proposed import, source and manifest change. If a new kind pattern opens other files,
+review every path listed. To approve them, repeat the command without `--dry-run` and add
+`--accept-exposure <digest>` using the value printed by that preview. A changed set or changed contents requires a
+new preview. Consent cannot open an internal file or forbidden kind. A new UI pattern needs a concrete import
+from another workspace. Resolve stale exports and ambiguous aliases before trying again.
+
+A successful write prints the verified import and source. The command checks TypeScript resolution and usage
+from a simulated server app, including that a private sibling stays private. A failed verification restores the
+original manifest and removes files and directories created by that run. It does not run module code or install
+dependencies. Follow the [public surface rules](internals.md) when filling in the new module.
+
+## Write the guide with the package
+
+Supply `--description` with one sentence saying when to use the package. The command uses it for both the
+manifest description and the opening paragraph of `README.md`. For example, from the repository root run
+`bun run beep create-package money --family foundation --kind modeling --description "Represent amounts with their currency." --dry-run`.
+
+Each workspace starts with its exact manifest name as the only H1 and a short purpose paragraph. Keep these
+H2 headings once each, in order. Add detail where the reader needs it, including trust assumptions or provenance.
+
+- **Use** shows an import from a public entry, a binary invocation or the app's launch command. Until a package
+  exports more than metadata or provides a binary, say it has no public API and show its local `bun run test`.
+- **Boundaries** says what belongs elsewhere and what callers must supply or trust.
+- **Verify** gives a local check and what it proves. Run commands in the workspace unless the guide specifies
+  the repository root with `--cwd`.
+- **Related docs** links to the most useful next source, standard or guide.
+
+The root opens with the product outcome and a preview. Its ordered H2 tasks are **Run it**, **Find your workspace**,
+**Verify a change** and **Help and security**. Keep operating rules in the agent instructions.
+
+Run `bun run beep docs check` at the root. It checks structure, placeholders, local destinations, example
+presence, workspace import paths and Bun script names without running examples. Review meaning, safety and
+accuracy in the rendered diff. A script can exist and still be the wrong command for the task.
+
 ## Which package it makes
 
 | Family | Command | Package | Folder |
 | --- | --- | --- | --- |
-| A context's layer | `create-package pricing --family context --layer contract\|domain\|host` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
-| A context's web layer | `create-package pricing --family context --layer web --module Prices` | `@inventory/pricing-web` | `packages/pricing/web` |
-| A driver | `create-package stripe --family drivers` | `@beep/stripe` | `packages/drivers/stripe` |
-| A foundation library | `create-package money --family foundation --kind browser\|modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
-| A tool | `create-package release-notes --family tooling` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
-| A review package | `create-package charts --family ui-system --layer review --module Charts` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
-| A design-system library | `create-package gauges --family ui-system --layer library` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
+| A context's layer | `create-package pricing --family context --layer contract\|domain\|host --description "Define pricing rules."` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
+| A context's web layer | `create-package pricing --family context --layer web --module Prices --description "Edit prices in the browser."` | `@inventory/pricing-web` | `packages/pricing/web` |
+| A driver | `create-package stripe --family drivers --description "Charge cards through Stripe."` | `@beep/stripe` | `packages/drivers/stripe` |
+| A foundation library | `create-package money --family foundation --kind browser\|capability\|modeling\|primitive\|testing\|typing --description "Represent amounts with currency."` | `@beep/money` | `packages/foundation/<kind>/money` |
+| A tool | `create-package release-notes --family tooling --description "Prepare release notes."` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
+| A review package | `create-package charts --family ui-system --layer review --module Charts --description "Review data as charts."` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
+| A design-system library | `create-package gauges --family ui-system --layer library --description "Show measurements."` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
 
 A name starts with a letter and is small letters and digits in words joined by single hyphens, at most 40 characters.
 The kernel, infra, ontology and web-kit have one package each, and the command makes no second; an app is a design of
@@ -53,10 +104,20 @@ name is written as given. A refused run writes nothing.
   module's name under a name that is an identifier whatever the module is called) and puts the test at
   `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
   file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system
-  package) adds `components.json` and `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
+  package) adds `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
   and has no screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach
   a Node global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser
-  lint and the atoms rule), and it is in neither of the app's screen lists. A domain adds the three-project vitest
+  lint and the atoms rule), and it is in neither of the app's screen lists. A foundation package of the kind
+  `capability` is a technical capability with behaviour at run time, made under `packages/foundation/capability/`
+  with the shell of a package that runs on Node. It may run in any runtime, the Worker included (`@beep/same-origin`
+  is one); one whose code uses Node is never imported by Worker or browser code. No law reads that line: a goal that
+  ports Node capability packages checks it with its acceptance grep
+  ([the decision](../../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)).
+  A package that runs on Node has two
+  projects with the same options, so its `check` type-checks `tsconfig.test.json` alone, one program holding the source
+  and its tests; `bun run beep laws boundaries` holds what the source's own program proved (nothing under `src`
+  reaches `test`, and no test declares a global or a module the source would see). A browser or screens package keeps
+  both programs. A domain adds the three-project vitest
   config and a `turbo.json` naming the prove and verify inputs, and has no `prove` or `verify` script until its first
   proof: vitest fails a project that matches no file (round four).
 - **The registration:**
@@ -70,7 +131,7 @@ name is written as given. A refused run writes nothing.
   - a context's wiring in the app;
   - a CI `--filter` line, only for a job of its own;
   - the `docs/architecture.md` Layout block and the family's table;
-  - the description;
+  - a public example in the README when the first entry is added;
   - a domain's proof scripts;
   - in a package with module folders, its module's first screen or component in `src/<Module>/`, beside the data
     file, and each further module as a folder of its own listed in `beep.modules`.
@@ -81,7 +142,7 @@ family the command does not offer is a design question for Benjamin, not a copy.
 ## The check
 
 - `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
-  every family and layer or kind (thirteen packages) in a temporary repository, through the command's own task, and
+  every family and layer or kind (fourteen packages) in a temporary repository, through the command's own task, and
   runs the 35 laws it lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`,
   `component-names`, `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands
   later joins the list), `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test`
@@ -102,3 +163,43 @@ the command makes needs an edit by hand, and the slow test runs its laws over th
 set aside.
 
 What no check sees: a package made by copying. Its laws still run on it, but nothing says it was copied.
+
+## Verifying a domain
+
+When a package changes business records, give the next agent a way to reproduce a bad outcome.
+Start with a real example and run the existing suite against the fault first. Record the revision,
+what caught it and what passed despite it. If the fault survives, add a test that fails on the
+broken behavior and passes on the unchanged implementation.
+
+1. Make the shell with `bun run beep create-package pricing --family context --layer domain --description "Calculate prices before tax."`.
+   Add the rules and their tests. Use examples for known failures, properties for families of inputs
+   and proofs for invariants the prover can read. A proof of one aggregate leaves the storage adapter
+   and its recovery behavior to integration tests.
+2. In the package's `test/verification.json`, supply `invariant`, `refusal`, `recovery` and `mutant` as in
+   [workflow](../../packages/foundation/modeling/workflow/test/verification.json) or
+   [catalog](../../packages/catalog/domain/test/verification.json). Each of the three cases needs a
+   failing `example`, the repository-relative `test` file, its exact Vitest `title` without suite
+   prefixes and nonempty `inputs` naming source or fixture files. Check the stored result after a
+   refusal. Interrupt a write, retry, and count the side effects after recovery. The host test can
+   live in a different workspace.
+3. Set `mutant` to a key in the package's `mutants/mutants.json`. The
+   [workflow example](../../packages/foundation/modeling/workflow/mutants/mutants.json) changes one
+   expression and names a test that should catch it. Run `bun run beep mutants packages/pricing/domain --only <key>`.
+   The original must pass in a clean copy. A survived mutation, an edit that no longer applies,
+   a timeout alone or a test file that cannot load needs repair.
+4. From the root run `bun run beep check verification --enroll packages/pricing/domain`. Commit the
+   package files and the resulting change to [the registry](../../verification/domains.json).
+   The command adds the folder only after the tests and control pass. Recheck all packages with
+   `bun run beep check verification`.
+
+The command prints the package, requirement, example, command and title before running the cases.
+The test workspace must provide `test`, `prove` for a `.prove.test.ts` file, or `test:slow` for a
+`.slow.test.ts` file. An absent case or a skipped one cannot pass on the strength of another test
+in that file. The title must appear exactly once across all suites in the file. If you rename a
+case, update its declaration too.
+
+For a pull request, CI passes `--base HEAD^1` on the prospective merge. It inventories every
+package, rejects lost enrollment, and selects cases when their package, test workspace, dependency,
+declared input or checker changes. Unknown files outside a workspace trigger the full run unless
+the repository recognizes them as documents. Merge groups, pushes and nightly runs check every
+enrollment. The ordinary suites and proof jobs still run under their existing selection rules.

@@ -13,10 +13,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A name the root package.json keeps
+ *
+ * **Details**
+ *
  * The names the root `package.json` keeps: the closed list `scripts:check` holds, every other command reached as
  * `bun run beep <group> <command>`.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: script names in package.json, typed on the command line
 export const KeptScript = LiteralKit([
@@ -40,19 +44,14 @@ export const KeptScript = LiteralKit([
   "version-sync"
 ]).pipe($I.annotate("KeptScript", { description: "A name the root package.json keeps" }))
 
-/**
- * The decoded value of `KeptScript`.
- *
- * @category models
- */
 export type KeptScript = typeof KeptScript.Type
 
-/**
- * `KeptScript` as it is written.
- *
- * @category models
- */
 export declare namespace KeptScript {
+  /**
+   * The encoded form accepted by the `KeptScript` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "beep"
     | "build"
@@ -74,7 +73,15 @@ export declare namespace KeptScript {
     | "version-sync"
 }
 
-/** One root script that goes: its name, and the line that runs its command from the root. */
+/**
+ * A root script that goes, with its command
+ *
+ * **Details**
+ *
+ * One root script that goes: its name, and the line that runs its command from the root.
+ *
+ * @category models
+ */
 export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The root script's name (`docs:check`)" })),
@@ -89,8 +96,12 @@ export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: uni
     )
   }).pipe($I.annotate("RemovedScript", { description: "A root script that goes, with its command" }))
 ) {}
-/** `RemovedScript` as it is written. */
 export declare namespace RemovedScript {
+  /**
+   * `RemovedScript` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly command: string
@@ -98,15 +109,27 @@ export declare namespace RemovedScript {
   }
 }
 
-/** A text with every mention of a removed script rewritten, and how many there were. */
+/**
+ * A text with its mentions of removed scripts rewritten
+ *
+ * **Details**
+ *
+ * A text with every mention of a removed script rewritten, and how many there were.
+ *
+ * @category models
+ */
 export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The text, each mention naming its command" })),
     mentions: S.Int.pipe(S.annotateKey({ description: "How many mentions were rewritten" }))
   }).pipe($I.annotate("Rewritten", { description: "A text with its mentions of removed scripts rewritten" }))
 ) {}
-/** `Rewritten` as it is written. */
 export declare namespace Rewritten {
+  /**
+   * `Rewritten` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly mentions: number
@@ -114,10 +137,14 @@ export declare namespace Rewritten {
 }
 
 /**
+ * What a rewrite of mentions of removed scripts finds
+ *
+ * **Details**
+ *
  * What `scripts rewrite` finds: a file it rewrote, a file it would rewrite without `--write`, or no mention in any
  * file it was given.
  *
- * @category schemas
+ * @category models
  */
 export const RewriteFinding = S.TaggedUnion({
   Wrote: {
@@ -133,30 +160,79 @@ export const RewriteFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("RewriteFinding", { description: "What a rewrite of mentions of removed scripts finds" }))
 export type RewriteFinding = typeof RewriteFinding.Type
-/** Each case of `RewriteFinding`, and the encoded values written out. */
 export declare namespace RewriteFinding {
+  /**
+   * Narrows `RewriteFinding` to records whose `_tag` is `"Wrote"`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<RewriteFinding, { readonly _tag: "Wrote" }>
+  /**
+   * The wire representation of the `Wrote` case of `RewriteFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wrote {
+    /**
+     * The `Wrote` case of `RewriteFinding` in its serialized form, with `file`, `mentions`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wrote"
       readonly file: string
       readonly mentions: number
     }
   }
+  /**
+   * Narrows `RewriteFinding` to records whose `_tag` is `"Would"`.
+   *
+   * @category models
+   */
   export type Would = Extract<RewriteFinding, { readonly _tag: "Would" }>
+  /**
+   * The wire representation of the `Would` case of `RewriteFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Would {
+    /**
+     * The `Would` case of `RewriteFinding` in its serialized form, with `file`, `mentions`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Would"
       readonly file: string
       readonly mentions: number
     }
   }
+  /**
+   * Narrows `RewriteFinding` to records whose `_tag` is `"Clean"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Clean = Extract<RewriteFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `RewriteFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `RewriteFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly files: number
     }
   }
+  /**
+   * The encoded form accepted by the `RewriteFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Wrote.Encoded | Would.Encoded | Clean.Encoded
 }

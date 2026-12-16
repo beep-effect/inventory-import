@@ -3,6 +3,8 @@ type: Decision
 title: "how an atom is named: no suffix, a noun to read, a verb to write, Of for a keyed one, Scope for a scoped one"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/atomNamesCode.ts
 ---
 
 Raised by Benjamin's question of 2026-11-29 on the consistency of the UI packages. Counted that day: 232 of 243 atoms

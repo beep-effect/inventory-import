@@ -7,6 +7,9 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { codecStatics } from "@beep/schema/Wire"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -24,7 +27,8 @@ export const GroupRows = S.String.pipe(
   S.fromJsonString,
   $I.annotate("GroupRows", {
     description: "The rows that got each of a group's patches, as the text the group holds"
-  })
+  }),
+  withStatics(codecStatics)
 )
 export type GroupRows = typeof GroupRows.Type
 export declare namespace GroupRows {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2bdff6f7bc795ba036c103f2596195a6705abb823bc8adac66159d4032a2950",
+  "review_key": "similar-code:review:v1:fdce03088d1c438a76e3615a93104eed61b1694aaf1f2dad85e2b6a4b3486762",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "generatorsWrapped and plainHelpersNotDual are different rules: wrapped generators versus plain helpers."
+}

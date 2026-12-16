@@ -8,14 +8,23 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { DecisionFlags, decisionFromFlags, flagsFromDecision } from "./DecisionFlags.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 
 /**
+ * A decision, stored as the flags drafts hold
+ *
+ * **Details**
+ *
  * A decision read from and written to its stored flags: the codec a saved draft uses.
  *
- * @category schemas
+ * Decoding reads `DecisionFlags` into a `ReviewDecision`. Encoding fails with a typed error when the flags refuse the
+ * decision.
+ *
+ * @category models
  */
 export const ReviewDecisionFromFlags = DecisionFlags.pipe(
   S.decodeTo(
@@ -28,20 +37,19 @@ export const ReviewDecisionFromFlags = DecisionFlags.pipe(
       )
     })
   ),
-  $I.annotate("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" })
+  $I.annotate("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
-/**
- * The decoded value of `ReviewDecisionFromFlags`: a decision.
- *
- * @category models
- */
 export type ReviewDecisionFromFlags = typeof ReviewDecisionFromFlags.Type
-/**
- * `ReviewDecisionFromFlags` as it is stored: the decision's flags.
- *
- * @category models
- */
 export declare namespace ReviewDecisionFromFlags {
+  /**
+   * The encoded form accepted by the `ReviewDecisionFromFlags` schema.
+   *
+   * @category models
+   */
   export type Encoded = DecisionFlags.Encoded
 }

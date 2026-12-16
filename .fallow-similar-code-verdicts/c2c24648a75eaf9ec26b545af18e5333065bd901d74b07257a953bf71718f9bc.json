@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2c24648a75eaf9ec26b545af18e5333065bd901d74b07257a953bf71718f9bc",
+  "review_key": "similar-code:review:v1:63999832bcbb165bb8bff5887ac257533e81dc5150ab897932742dcb602f45d1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scanDelimiterMarker parses a GFM table alignment delimiter cell (:---+:) returning -1 on mismatch, while skipSpaceChars only advances past horizontal whitespace."
+}

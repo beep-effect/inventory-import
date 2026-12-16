@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a4aae8ab5e9e0f1d1827e5f8912a9abbbad07c2c686849c57c1b83dbf972ea2",
+  "review_key": "similar-code:review:v1:ad6761cfedd55628b067839e92d05bb3f8f984bf862f71f66f183656fd410c5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourTitle (tour.tsx) renders `tour-title` as <TitlePrimitive> with \"text-base leading-snug font-semibold tracking-tight\"; StepperTitle (stepper.tsx) renders `title` as <TitlePrimitive> with \"text-sm font-medium\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5449cb64abd0961c2244f2aeb5e46662f013b73bc4e02204b48e6c7a4731c90a",
+  "review_key": "similar-code:review:v1:d2dd0074549a9d3672e85c5ed2b6fbf6b4a8de747c490d40ebdfce6d66aedb15",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandSeparator (command.tsx) renders <CommandSeparatorPart> with \"-mx-1 h-px bg-border\"; ComboboxSeparator (combobox.tsx) renders <ComboboxSeparatorPart> with \"-mx-1 my-1 h-px bg-border\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

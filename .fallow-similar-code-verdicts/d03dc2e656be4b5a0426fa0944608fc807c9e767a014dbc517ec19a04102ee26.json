@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d03dc2e656be4b5a0426fa0944608fc807c9e767a014dbc517ec19a04102ee26",
+  "review_key": "similar-code:review:v1:9721bf74ce277ffee8cd460c82258675aaca7e2006272add6a935cb935ebd017",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuTrigger and MenuSub are two parts of menu.tsx: MenuTrigger renders <MenuTriggerPart>; MenuSub renders <MenuSubPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

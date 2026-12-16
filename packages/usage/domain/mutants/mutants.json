@@ -1,5 +1,10 @@
 {
-  "stories": ["test/Allowance.story.test.ts", "test/AllowanceLeft.test.ts", "test/UsageApi.test.ts"],
+  "stories": [
+    "test/Allowance.story.test.ts",
+    "test/AllowanceDays.story.test.ts",
+    "test/AllowanceLeft.test.ts",
+    "test/UsageApi.test.ts"
+  ],
   "sample": [
     {
       "key": "takecall-limit",
@@ -10,8 +15,20 @@
       "why": "field, rule: who asked, on a day's first call; EveryCallSaysWhoAndWhatFor breaks"
     },
     {
+      "key": "evolve-sameday",
+      "why": "check, rule: carrying a full closed day's count into the next day breaks NeverMoreThanFortyInADay"
+    },
+    {
+      "key": "evolve-newday-taken",
+      "why": "field, rule: counting the first call after midnight as zero breaks ANewDayStartsAtOne and NeverMoreThanFortyInADay"
+    },
+    {
+      "key": "evolve-newday-day",
+      "why": "field, story: moving the first call after midnight one day ahead gives the wrong date in the midnight story"
+    },
+    {
       "key": "evolve-newday-organization",
-      "why": "field, rule: a new day taking the event's organization; AnAllowanceNeverChangesOrganization breaks, and no story sees it"
+      "why": "field, rule: a new day, opened from the closed one, taking the event's organization; AnAllowanceNeverChangesOrganization breaks, and no story sees it"
     },
     {
       "key": "takecall-first-nothing",
@@ -39,9 +56,9 @@
       "expect": "Rule",
       "trialRules": ["AViewerTakesOnlyTheAssistantsCall"],
       "trialStories": [
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
-        "Allowance: a viewer of another organization asking for the check's call is told the role first, as the catalog asks",
-        "UsageApi: a viewer is refused the check's call NotPermitted, with the role it needs"
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
+        "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
       ]
     },
     {
@@ -56,7 +73,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
     },
@@ -72,9 +89,9 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
-        "Allowance: a viewer of another organization asking for the check's call is told the role first, as the catalog asks",
-        "UsageApi: a viewer is refused the check's call NotPermitted, with the role it needs"
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
+        "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
       ]
     },
     {
@@ -105,7 +122,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: a viewer of another organization asking for the check's call is told the role first, as the catalog asks"
+        "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks"
       ]
     },
     {
@@ -185,7 +202,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
         "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
@@ -236,7 +253,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
       ]
     },
@@ -257,7 +274,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
       ]
     },
@@ -278,7 +295,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
       ]
     },
@@ -308,8 +325,8 @@
       "file": "src/Allowance/commands/TakeCall.command.ts",
       "anchors": ["Effect.fn(\"Allowance.TakeCall\")", "DateTime.isGreaterThan(today, s.day)) {"],
       "until": "if (s.taken >= dailyModelCalls)",
-      "old": "    return [",
-      "new": "    return []\n    return [",
+      "old": "    return A.appendAll(",
+      "new": "    return []\n    return A.appendAll(",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
@@ -318,7 +335,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
@@ -410,8 +427,8 @@
       "target": "evolve",
       "kind": "Check",
       "file": "src/Allowance/events/CallTaken.event.ts",
-      "anchors": ["export const evolve"],
-      "old": "DateTime.Equivalence(counting.day, e.day)",
+      "anchors": ["export const evolve", "Closed: (closed) =>"],
+      "old": "DateTime.Equivalence(closed.day, e.day)",
       "new": "true",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
@@ -456,7 +473,7 @@
       "target": "evolve",
       "kind": "Field",
       "file": "src/Allowance/events/CallTaken.event.ts",
-      "anchors": ["export const evolve", "Fresh: () =>"],
+      "anchors": ["AllowanceState.State.match(s, {", "Fresh: () => AllowanceState.Counting.make("],
       "until": "\n",
       "old": "taken: 1",
       "new": "taken: 0",
@@ -475,9 +492,9 @@
       "target": "evolve",
       "kind": "Field",
       "file": "src/Allowance/events/CallTaken.event.ts",
-      "anchors": ["export const evolve"],
-      "old": "taken: 1\n",
-      "new": "taken: 0\n",
+      "anchors": ["export const evolve", "Closed: (closed) =>"],
+      "old": "closed.taken + 1 : 1",
+      "new": "closed.taken + 1 : 0",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["NeverMoreThanFortyInADay", "ANewDayStartsAtOne"],
@@ -493,9 +510,9 @@
       "target": "evolve",
       "kind": "Field",
       "file": "src/Allowance/events/CallTaken.event.ts",
-      "anchors": ["export const evolve", ": AllowanceState.Counting.make({"],
-      "old": "day: e.day,",
-      "new": "day: DateTime.add(e.day, { days: 1 }),",
+      "anchors": ["export const evolve", "Closed: (closed) =>"],
+      "old": "day: e.day",
+      "new": "day: DateTime.add(e.day, { days: 1 })",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
@@ -512,8 +529,8 @@
       "target": "evolve",
       "kind": "Field",
       "file": "src/Allowance/events/CallTaken.event.ts",
-      "anchors": ["export const evolve", ": AllowanceState.Counting.make({"],
-      "old": "organizationId: counting.organizationId,",
+      "anchors": ["export const evolve", "Closed: (closed) =>"],
+      "old": "organizationId: closed.organizationId,",
       "new": "organizationId: e.organizationId,",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
@@ -526,7 +543,7 @@
       "kind": "Check",
       "file": "src/Allowance/AllowanceToday.view.ts",
       "anchors": ["  static readonly countCallOn:"],
-      "until": "/** `AllowanceTodayState` on the wire. */",
+      "until": "export declare namespace AllowanceTodayState {",
       "old": "(DateTime.Equivalence(day, s.day) ?",
       "new": "(true ?",
       "proof": "test/Allowance.prove.test.ts",
@@ -537,7 +554,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's"
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's"
       ]
     },
     {
@@ -546,7 +563,7 @@
       "kind": "Field",
       "file": "src/Allowance/AllowanceToday.view.ts",
       "anchors": ["  static readonly countCallOn:"],
-      "until": "/** `AllowanceTodayState` on the wire. */",
+      "until": "export declare namespace AllowanceTodayState {",
       "old": "taken: s.taken + 1 }",
       "new": "taken: s.taken }",
       "proof": "test/Allowance.prove.test.ts",
@@ -564,7 +581,7 @@
       "kind": "Field",
       "file": "src/Allowance/AllowanceToday.view.ts",
       "anchors": ["  static readonly countCallOn:"],
-      "until": "/** `AllowanceTodayState` on the wire. */",
+      "until": "export declare namespace AllowanceTodayState {",
       "old": "taken: 1 })",
       "new": "taken: 0 })",
       "proof": "test/Allowance.prove.test.ts",
@@ -575,7 +592,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
     },
@@ -585,7 +602,7 @@
       "kind": "Field",
       "file": "src/Allowance/AllowanceToday.view.ts",
       "anchors": ["  static readonly countCallOn:"],
-      "until": "/** `AllowanceTodayState` on the wire. */",
+      "until": "export declare namespace AllowanceTodayState {",
       "old": "{ day, taken: 1 }",
       "new": "{ day: s.day, taken: 1 }",
       "proof": "test/Allowance.prove.test.ts",
@@ -596,7 +613,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
     },
@@ -605,14 +622,45 @@
       "target": "AllowanceToday",
       "kind": "Check",
       "file": "src/Allowance/AllowanceToday.view.ts",
-      "anchors": ["Effect.fn(\"AllowanceToday.validate\")"],
-      "old": "      if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})\n",
+      "anchors": ["Effect.fn(\"Allowance.memberReading\")"],
+      "old": "    if (organizationId !== actor.organizationId) return yield* AllowanceNotFound.make({})\n",
       "new": "",
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
+        "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own"
+      ]
+    },
+    {
+      "key": "days-validate-admin",
+      "target": "AllowanceDays",
+      "kind": "Check",
+      "file": "src/Allowance/AllowanceDays.view.ts",
+      "anchors": ["Effect.fn(\"AllowanceDays.validate\")"],
+      "old": "      if (!Member.allows(member, \"admin\")) {\n",
+      "new": "      if (!Member.allows(member, \"viewer\")) {\n",
+      "proof": "test/Allowance.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role"
+      ]
+    },
+    {
+      "key": "days-kept",
+      "target": "AllowanceDays",
+      "kind": "Check",
+      "file": "src/Allowance/AllowanceDays.view.ts",
+      "anchors": ["static readonly close"],
+      "old": "          : A.append(s.days, closed),\n        daysKept\n",
+      "new": "          : A.append(s.days, closed),\n        daysKept + 1\n",
+      "proof": "test/Allowance.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it"
       ]
     },
     {

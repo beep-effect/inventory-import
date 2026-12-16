@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f9c8b2a2b82edcd738bf979fb11cf00f53b049fd8f3084bd176eec41e788b59",
+  "review_key": "similar-code:review:v1:11affe42b6ba796ae1e66b44df055d5d9f7e58dcdef1357fb1da2f1a396e22d7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.max and SemVer.min already share the extremeBy helper and differ only in the predicate passed (gt versus lt); they return opposite extremes."
+}

@@ -21,7 +21,7 @@ import { WitnessRow } from "@beep/agent-record-model/Witness"
 import type { SpanKey } from "@beep/observability/Keys"
 
 type OtlpSpan = OtlpTracer.ScopeSpan["spans"][number]
-type Attributes = { readonly [K in SpanKey]?: string | number }
+type Attributes = Partial<R.ReadonlyRecord<SpanKey, string | number>>
 type Event = WitnessTurn | WitnessModelCall | WitnessToolCall
 
 const nanos = (at: DateTime.Utc) => (BigInt(DateTime.toEpochMillis(at)) * 1_000_000n).toString()
@@ -47,7 +47,11 @@ const attributesOf = (row: Event): Attributes => {
   }
 }
 
-/** Represent calls as point spans because Witness records their timestamp only. */
+/**
+ * Represent calls as point spans because Witness records their timestamp only.
+ *
+ * @category converting
+ */
 export const sessionTrace = (input: {
   readonly traceId: string
   readonly session: WitnessSession
@@ -68,7 +72,7 @@ export const sessionTrace = (input: {
     kind: 1,
     startTimeUnixNano: nanos(props.at),
     endTimeUnixNano: nanos(props.through),
-    attributes: A.map(R.toEntries<string, string | number>(props.attributes), ([key, value]) => ({
+    attributes: R.collect(props.attributes, (key: string, value: string | number) => ({
       key,
       value: P.isNumber(value) ? { intValue: value.toString() } : { stringValue: value }
     })),

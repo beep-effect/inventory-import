@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34e1afa3025495087c76a213eca1585efe3a3ef0ebcfefca8475ede08bc4d81f",
+  "review_key": "similar-code:review:v1:ea726699c30bc33d05ee493dd8155ce96fa852f381f5f99863be10f041308610",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identityCode readIdentityFile judges an internal/identity.ts file's text against the one allowed statement, while identityFix fixIdentity rewrites a source file's identity calls to use the composer and fixes the package name; they share only the parse and line helpers."
+}

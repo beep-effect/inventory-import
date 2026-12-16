@@ -43,11 +43,15 @@ import { checksIn, indexPartsIn, sqlText } from "./internal/sqlText.ts"
 const emptySeeds = Effect.sync(A.empty<URL>)
 
 /**
+ * The migrations and seeds a test database is built from
+ *
+ * **Details**
+ *
  * What a test database is built from: a folder of migrations, applied in name order, and seed files applied after
  * them, each in order. The folder is read as Alchemy reads it: one migration a folder (drizzle-kit's
- * `<14 digits>_<name>/migration.sql`) when it holds one such folder, and otherwise one migration a `.sql` file.
+ * a timestamped directory containing `migration.sql`) when it holds one such folder, and otherwise one migration a `.sql` file.
  *
- * @category schemas
+ * @category models
  */
 export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -62,14 +66,16 @@ export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: uni
       S.withDecodingDefaultTypeKey(emptySeeds)
     )
   }).pipe($I.annotate("D1TestOptions", { description: "The migrations and seeds a test database is built from" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
-/**
- * `D1TestOptions` as it is given.
- *
- * @category schemas
- */
 export declare namespace D1TestOptions {
+  /**
+   * The test database configuration and its migration source.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly migrations: URL
     readonly seeds?: ReadonlyArray<URL>
@@ -80,7 +86,7 @@ export declare namespace D1TestOptions {
 const migrationFolder = /^\d{14}_.+/
 
 /**
- * The migration files of a folder, in the order they are applied. Its `<14 digits>_<name>/migration.sql` folders when
+ * The migration files of a folder in application order. It reads `migration.sql` from timestamped directories when
  * it has one, and then its stray `.sql` files are not migrations; otherwise its `.sql` files. The same rule as
  * Alchemy's (`detectLayout` in `@alchemy.run/sql`), so a test database is built from what a deploy applies.
  */
@@ -280,11 +286,13 @@ export class D1Test {
     const columns = yield* rowsOf(ColumnInfo)(sql.unsafe(`PRAGMA table_xinfo(${quoted})`))
     const names = A.map(columns, (column) => column.name)
     const keyColumns = yield* rowsOf(ForeignKeyInfo)(sql.unsafe(`PRAGMA foreign_key_list(${quoted})`))
-    const keys = A.map(R.values(A.groupBy(keyColumns, (column) => `${column.id}`)), (parts) =>
-      A.sort(
-        parts,
-        Order.mapInput(Order.Number, (part: ForeignKeyInfo) => part.seq)
-      )
+    const keys = R.collect(
+      A.groupBy(keyColumns, (column) => `${column.id}`),
+      (_, parts) =>
+        A.sort(
+          parts,
+          Order.mapInput(Order.Number, (part: ForeignKeyInfo) => part.seq)
+        )
     )
     const indexes = yield* rowsOf(IndexInfo)(sql.unsafe(`PRAGMA index_list(${quoted})`))
     const made = A.filter(indexes, (index) => index.origin === "c")
@@ -318,12 +326,13 @@ export class D1Test {
             { concurrency: 1 }
           ),
           ...R.getSomes({
-            where: O.flatMap(
-              O.filter(O.some(statement), () => index.partial === 1),
-              (text) =>
+            where: O.some(statement).pipe(
+              O.filter(() => index.partial === 1),
+              O.flatMap((text) =>
                 O.flatMap(O.fromNullishOr(whereClause.exec(text)), (found) =>
                   O.map(O.fromNullishOr(found[1]), (where) => sqlText(where, names))
                 )
+              )
             )
           })
         }
@@ -373,7 +382,7 @@ export class D1Test {
       })),
       withoutRowid: withoutRowidWords.test(created)
     }
-    return yield* S.decodeUnknownEffect(StoredTable)(read).pipe(
+    return yield* StoredTable.decodeUnknownEffect(read).pipe(
       Effect.mapBoth({ onSuccess: inOrder, onFailure: D1Error.during("Decode", 0) })
     )
   })
@@ -415,7 +424,12 @@ export class D1Test {
       })
     ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
     return Drizzle.layer.pipe(
-      Layer.provideMerge(Layer.unwrap(Effect.map(D1Binding, (db) => D1.layer({ db })))),
+      Layer.provideMerge(
+        D1Binding.pipe(
+          Effect.map((db) => D1.layer({ db })),
+          Layer.unwrap
+        )
+      ),
       Layer.provide(binding),
       Layer.merge(Layer.succeed(Statement.CurrentTransformer, turnAfterIdle()))
     )

@@ -19,6 +19,8 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -45,7 +47,12 @@ class Ledger extends S.Opaque<Ledger, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Ledger", { description: "One package's acknowledged documentation fingerprints" }))
 ) {}
 
-const LedgerJson = S.fromJsonString(Ledger, { space: 2 })
+const LedgerJson = S.fromJsonString(Ledger, { space: 2 }).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const byId: Order.Order<readonly [string, string]> = Order.mapInput(Order.String, ([id]) => id)
 const encoder = new TextEncoder()
 
@@ -134,6 +141,13 @@ const sameExport =
   (candidate: FingerprintSource): boolean =>
     candidate.id === source.id || O.exists(source.alias, (alias) => O.contains(candidate.alias, alias))
 
+/** Where the walk back through a file's history stands: the path it reads, that path's history and the commits left. */
+interface Walk {
+  readonly file: string
+  readonly graph: ReadonlyArray<ReadonlyArray<string>>
+  readonly pending: ReadonlyArray<string>
+}
+
 // Follow the first parent that still has this block. A merge may bring that block in through a later parent.
 const historicalBaseline = (input: {
   readonly pkg: DocPackage
@@ -144,6 +158,15 @@ const historicalBaseline = (input: {
   const { pkg, repo, head, commits } = input
   const graphs = MutableHashMap.empty<string, ReadonlyArray<ReadonlyArray<string>>>()
   const snapshots = MutableHashMap.empty<string, ReadonlyArray<FingerprintSource>>()
+  const parsedByText = MutableHashMap.empty<string, ReadonlyArray<FingerprintSource>>()
+  let activeFile = ""
+  const clearFileCache = (file: string): void => {
+    if (file === activeFile) return
+    activeFile = file
+    MutableHashMap.clear(graphs)
+    MutableHashMap.clear(snapshots)
+    MutableHashMap.clear(parsedByText)
+  }
   const readGraph = Effect.fn("Docs.readFileHistory")(function* (location: {
     readonly start: string
     readonly file: string
@@ -152,11 +175,33 @@ const historicalBaseline = (input: {
     const key = `${start}:${file}`
     const cached = MutableHashMap.get(graphs, key)
     if (O.isSome(cached)) return cached.value
-    const answer = yield* repo.run("git", ["rev-list", "--parents", "--full-history", start, "--", file])
+    const answer = yield* repo.run("git", [
+      "rev-list",
+      "--parents",
+      "--full-history",
+      "--simplify-merges",
+      start,
+      "--",
+      file
+    ])
     if (answer.code !== 0) return yield* RepoError.make({ path: file, message: answer.stderr })
     const graph = A.map(linesOf(answer.stdout), Str.split(" "))
     MutableHashMap.set(graphs, key, graph)
     return graph
+  })
+  const parseSnapshot = Effect.fnUntraced(function* (input: {
+    readonly key: string
+    readonly current: string
+    readonly text: string
+  }): Effect.fn.Return<ReadonlyArray<FingerprintSource>, RepoError> {
+    const reused = MutableHashMap.get(parsedByText, input.text)
+    if (O.isSome(reused)) return reused.value
+    const parsed = yield* Effect.try({
+      try: () => historicalFingerprints({ pkg, root: repo.root, file: input.current, text: input.text }),
+      catch: (cause) => RepoError.make({ path: input.key, message: Formatter.format(cause) })
+    })
+    MutableHashMap.set(parsedByText, input.text, parsed)
+    return parsed
   })
   const readSnapshot = Effect.fn("Docs.readFingerprintSnapshot")(function* (input: {
     readonly commit: string
@@ -168,11 +213,10 @@ const historicalBaseline = (input: {
     const cached = MutableHashMap.get(snapshots, cacheKey)
     if (O.isSome(cached)) return cached.value
     const answer = yield* repo.run("git", ["show", key])
-    if (answer.code !== 0) return []
-    const parsed = yield* Effect.try({
-      try: () => historicalFingerprints({ pkg, root: repo.root, file: input.current, text: answer.stdout }),
-      catch: (cause) => RepoError.make({ path: key, message: Formatter.format(cause) })
-    })
+    const parsed =
+      answer.code === 0
+        ? yield* parseSnapshot({ key, current: input.current, text: answer.stdout })
+        : A.empty<FingerprintSource>()
     MutableHashMap.set(snapshots, cacheKey, parsed)
     return parsed
   })
@@ -182,77 +226,113 @@ const historicalBaseline = (input: {
     const answer = yield* repo.run("git", args)
     if (answer.code !== 0) return yield* RepoError.make({ path: pkg.dir, message: answer.stderr })
     const fields = gitPaths(answer.stdout)
-    const moved = MutableHashMap.empty<string, string>()
-    for (let index = 0; index < fields.length;) {
-      const status = fields[index] ?? ""
-      const old = fields[index + 1]
-      const next = fields[index + 2]
-      if (Str.startsWith("R")(status) && old !== undefined && next !== undefined) {
-        MutableHashMap.set(moved, next, old)
-        index += 3
-      } else {
-        index += 2
+    const moves = function* (): IterableIterator<readonly [string, string]> {
+      for (let index = 0; index < fields.length;) {
+        const status = fields[index] ?? ""
+        const old = fields[index + 1]
+        const next = fields[index + 2]
+        if (Str.startsWith("R")(status) && old !== undefined && next !== undefined) {
+          yield [next, old]
+          index += 3
+        } else {
+          index += 2
+        }
       }
     }
-    return moved
+    return MutableHashMap.fromIterable(moves())
   })
   const headOf = (graph: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> =>
-    O.toArray(O.flatMap(A.head(graph), A.head))
+    A.head(graph).pipe(O.flatMap(A.head), O.toArray)
   let staged = O.none<MutableHashMap.MutableHashMap<string, string>>()
+  const fileAtHead = Effect.fn("Docs.fileAtHead")(function* (file: string): Effect.fn.Return<string, RepoError> {
+    if (O.isNone(staged)) {
+      const moves = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
+      staged = O.some(moves)
+    }
+    return staged.pipe(
+      O.flatMap((paths) => MutableHashMap.get(paths, file)),
+      O.getOrElse(() => file)
+    )
+  })
+  // File-limited history ends at a rename. Continue from its old path in the parent tree.
+  const beforeRename = Effect.fn("Docs.beforeRename")(function* (tip: {
+    readonly commit: string
+    readonly file: string
+  }): Effect.fn.Return<O.Option<{ readonly start: string; readonly file: string }>, RepoError> {
+    const previous = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${tip.commit}^`])
+    if (previous.code !== 0) return O.none()
+    const start = Str.trim(previous.stdout)
+    const moves = yield* movesOf([
+      "diff-tree",
+      "--no-commit-id",
+      "-r",
+      "--find-renames",
+      "--name-status",
+      "-z",
+      start,
+      tip.commit,
+      "--",
+      pkg.dir
+    ])
+    return moves.pipe(
+      MutableHashMap.get(tip.file),
+      O.map((file) => ({ start, file }))
+    )
+  })
+  // The block as this commit held it at this path, when the commit still has it with the same text.
+  const blockAt = Effect.fnUntraced(function* (input: {
+    readonly source: FingerprintSource
+    readonly blockText: string
+    readonly commit: string
+    readonly file: string
+  }): Effect.fn.Return<O.Option<FingerprintSource>, RepoError> {
+    const snapshot = yield* readSnapshot({ commit: input.commit, at: input.file, current: input.source.file })
+    return O.filter(A.findFirst(snapshot, sameExport(input.source)), (candidate) =>
+      O.exists(candidate.block, (block) => block.text === input.blockText)
+    )
+  })
+  // Where the walk goes after a commit that held the block: its other parents, or across the rename that began this
+  // path's history. None when the history ends there.
+  const afterFound = Effect.fnUntraced(function* (input: {
+    readonly graph: ReadonlyArray<ReadonlyArray<string>>
+    readonly commit: string
+    readonly file: string
+  }): Effect.fn.Return<O.Option<Walk>, RepoError> {
+    const { graph, commit, file } = input
+    const pending = A.findFirst(graph, (row) => row[0] === commit).pipe(O.map(A.drop(1)), O.getOrElse(A.empty<string>))
+    if (A.isReadonlyArrayNonEmpty(pending)) return O.some({ file, graph, pending })
+    const old = yield* beforeRename({ commit, file })
+    if (O.isNone(old)) return O.none()
+    const renamed = yield* readGraph(old.value)
+    return O.some({ file: old.value.file, graph: renamed, pending: headOf(renamed) })
+  })
   return Effect.fn("Docs.historicalBaseline")(function* (input: {
     readonly source: FingerprintSource
     readonly savedAt: (file: string) => O.Option<string>
   }): Effect.fn.Return<O.Option<string>, RepoError> {
     const { source, savedAt } = input
     if (O.isNone(source.block)) return O.none()
-    if (O.isNone(staged)) {
-      const moves = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
-      staged = O.some(moves)
-    }
-    let file = O.getOrElse(
-      O.flatMap(staged, (paths) => MutableHashMap.get(paths, source.file)),
-      () => source.file
-    )
+    clearFileCache(source.file)
+    const blockText = source.block.value.text
+    let file = yield* fileAtHead(source.file)
     let graph = yield* readGraph({ start: head, file })
     let pending = headOf(graph)
     let baseline = O.none<string>()
     while (A.isReadonlyArrayNonEmpty(pending)) {
       const [commit, ...rest] = pending
-      const snapshot = yield* readSnapshot({ commit, at: file, current: source.file })
-      const found = A.findFirst(snapshot, sameExport(source))
-      if (O.isNone(found) || O.isNone(found.value.block) || found.value.block.value.text !== source.block.value.text) {
+      const found = yield* blockAt({ source, blockText, commit, file })
+      if (O.isNone(found)) {
         pending = rest
         continue
       }
-      if (!HashSet.has(commits, commit)) {
-        const saved = savedAt(file)
-        if (O.isSome(saved)) return saved
-      }
+      const saved = HashSet.has(commits, commit) ? O.none<string>() : savedAt(file)
+      if (O.isSome(saved)) return saved
       baseline = O.some(found.value.code)
-      const node = A.findFirst(graph, (row) => row[0] === commit)
-      pending = O.getOrElse(O.map(node, A.drop(1)), A.empty<string>)
-      if (A.isReadonlyArrayEmpty(pending)) {
-        const previous = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${commit}^`])
-        if (previous.code !== 0) break
-        const parent = Str.trim(previous.stdout)
-        const moves = yield* movesOf([
-          "diff-tree",
-          "--no-commit-id",
-          "-r",
-          "--find-renames",
-          "--name-status",
-          "-z",
-          parent,
-          commit,
-          "--",
-          pkg.dir
-        ])
-        const old = MutableHashMap.get(moves, file)
-        if (O.isNone(old)) break
-        file = old.value
-        graph = yield* readGraph({ start: parent, file })
-        pending = headOf(graph)
-      }
+      const next = yield* afterFound({ graph, commit, file })
+      if (O.isNone(next)) break
+      file = next.value.file
+      graph = next.value.graph
+      pending = next.value.pending
     }
     return yield* O.match(baseline, {
       onNone: () => Effect.succeed(O.none<string>()),
@@ -277,6 +357,143 @@ interface PackageQueue {
   readonly update: O.Option<{ readonly before: string; readonly after: string }>
 }
 
+type LedgerState = Pick<Ledger, "base" | "exports">
+
+interface QueueRow {
+  readonly row: readonly [string, string]
+  readonly source: FingerprintSource
+  readonly candidate: boolean
+  readonly acknowledged: boolean
+}
+
+const emptyLedger: LedgerState = { base: null, exports: R.empty<string, string>() }
+
+const openLedger = Effect.fn("Docs.openLedger")(function* (input: {
+  readonly file: string
+  readonly output: string
+}): Effect.fn.Return<{ readonly original: string; readonly ledger: LedgerState }, RepoError, Repo> {
+  const repo = yield* Repo
+  const original = yield* repo.text(input.file)
+  const ledger = yield* LedgerJson.decodeEffect(original).pipe(
+    Effect.mapError((cause) => RepoError.make({ path: input.output, message: cause.message }))
+  )
+  return { original, ledger }
+})
+
+const resolvedHead = Effect.fn("Docs.resolvedHead")(function* (): Effect.fn.Return<string | null, RepoError, Repo> {
+  const repo = yield* Repo
+  const resolved = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", "HEAD"])
+  return resolved.code === 0 ? Str.trim(resolved.stdout) : null
+})
+
+// The recorded code digest a source is compared with: the ledger's own entry when it can be trusted as is,
+// otherwise the code that stood beside this documentation block in history.
+const previousCode = (input: {
+  readonly source: FingerprintSource
+  readonly block: string
+  readonly seed: boolean
+  readonly changed: HashSet.HashSet<string>
+  readonly history: O.Option<ReturnType<typeof historicalBaseline>>
+  readonly savedAt: (file: string) => O.Option<string>
+}): Effect.Effect<O.Option<string>, RepoError> => {
+  const { source, history, savedAt } = input
+  const savedCode = savedAt(source.file)
+  const trusted = O.isSome(savedCode) && !HashSet.has(input.changed, source.file)
+  if (input.seed || input.block === "-" || O.isNone(history) || trusted) return Effect.succeed(savedCode)
+  return history.value({ source, savedAt })
+}
+
+const queueRow = Effect.fnUntraced(function* (input: {
+  readonly pkg: DocPackage
+  readonly ledger: LedgerState
+  readonly seed: boolean
+  readonly reviewed: ReadonlyArray<string>
+  readonly changed: HashSet.HashSet<string>
+  readonly history: O.Option<ReturnType<typeof historicalBaseline>>
+  readonly source: FingerprintSource
+}): Effect.fn.Return<QueueRow, RepoError, Repo> {
+  const { pkg, ledger, source } = input
+  const repo = yield* Repo
+  const code = yield* repo.sha256(encoder.encode(source.code))
+  const block = yield* O.match(source.block, {
+    onNone: () => Effect.succeed("-"),
+    onSome: ({ text }) => repo.sha256(encoder.encode(text))
+  })
+  const moduleAt = (file: string) =>
+    moduleOf({
+      packageName: pkg.name,
+      exports: pkg.exports,
+      underSrc: Str.slice(`${pkg.dir}/src/`.length)(file)
+    }).moduleName
+  const savedAt = (file: string) => {
+    const id =
+      file === source.file ? source.id : Str.replace(`:${moduleAt(source.file)}.`, `:${moduleAt(file)}.`)(source.id)
+    return R.get(ledger.exports, id).pipe(O.filter(Str.endsWith(`:${block}`)), O.map(Str.slice(0, 64)))
+  }
+  const previous = yield* previousCode({ ...input, block, savedAt })
+  const stale = O.exists(previous, (prior) => block !== "-" && prior !== code)
+  const acknowledged = stale && A.contains(input.reviewed, source.id)
+  const candidate = stale && !acknowledged
+  const fingerprint = candidate ? `${O.getOrElse(previous, () => code)}:${block}` : `${code}:${block}`
+  return { row: [source.id, fingerprint] as const, source, candidate, acknowledged }
+})
+
+// The ledger text these rows give. The recorded base moves to HEAD whenever an entry changes or is acknowledged.
+const ledgerText = Effect.fn("Docs.ledgerText")(function* (input: {
+  readonly exists: boolean
+  readonly ledger: LedgerState
+  readonly current: ReadonlyArray<QueueRow>
+  readonly head: string | null
+  readonly output: string
+}): Effect.fn.Return<string, RepoError> {
+  const { ledger, current } = input
+  const data = R.fromEntries(
+    A.sort(
+      A.map(current, (one) => one.row),
+      byId
+    )
+  )
+  const unchanged = S.toEquivalence(Ledger.fields.exports)(ledger.exports, data)
+  const keepBase = input.exists && unchanged && !A.some(current, (row) => row.acknowledged)
+  const encoded = yield* LedgerJson.encodeEffect(
+    Ledger.make({ base: keepBase ? ledger.base : input.head, exports: data })
+  ).pipe(Effect.mapError((cause) => RepoError.make({ path: input.output, message: cause.message })))
+  return `${encoded}\n`
+})
+
+const refuseUnknownIds = Effect.fn("Docs.refuseUnknownIds")(function* (input: {
+  readonly reviewed: ReadonlyArray<string>
+  readonly sources: ReadonlyArray<FingerprintSource>
+  readonly output: string
+}): Effect.fn.Return<void, RepoError> {
+  const absent = A.filter(input.reviewed, (id) => !A.some(input.sources, (source) => source.id === id))
+  if (A.isReadonlyArrayNonEmpty(absent))
+    return yield* RepoError.make({
+      path: input.output,
+      message: `no documented export has these IDs: ${A.join(absent, ", ")}`
+    })
+})
+
+// A plain read leaves the ledger alone. A seed, a write or a preview computes its next text.
+const recordsLedger = (input: StaleOptions): boolean => input.seed || input.write || input.preview === true
+
+// A preview reports the update without writing it.
+const saveLedger = Effect.fn("Docs.saveLedger")(function* (input: {
+  readonly queue: PackageQueue
+  readonly seed: boolean
+  readonly write: boolean
+  readonly file: string
+  readonly original: string
+  readonly ledger: Parameters<typeof ledgerText>[0]
+}): Effect.fn.Return<PackageQueue, RepoError, Repo | FileSystem.FileSystem> {
+  const { file, seed } = input
+  const text = yield* ledgerText(input.ledger)
+  if (text === input.original) return input.queue
+  const update = O.some({ before: input.original, after: text })
+  const written = (seed || input.write) && (yield* writeLedger({ file, text, seed }))
+  return { ...input.queue, written, update }
+})
+
 const readQueue = Effect.fn("Docs.readQueue")(function* (
   input: StaleOptions
 ): Effect.fn.Return<PackageQueue, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
@@ -286,87 +503,27 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
   const output = `${pkg.dir}/ledgers/docs-reviewed.json`
   const file = repo.join(repo.root, output)
   const exists = yield* repo.exists(file)
-  if ((exists && seed) || (!exists && !seed))
-    return { candidates: [], output, missing: !exists, written: false, update: O.none() }
+  // Seeding needs a missing ledger, and every other mode needs an existing one.
+  if (exists === seed) return { candidates: [], output, missing: !exists, written: false, update: O.none() }
 
-  const unreadable = (cause: S.SchemaError) => RepoError.make({ path: output, message: cause.message })
-  const original = exists ? yield* repo.text(file) : ""
-  const ledger = exists
-    ? yield* S.decodeEffect(LedgerJson)(original).pipe(Effect.mapError(unreadable))
-    : { base: null, exports: R.empty<string, string>() }
-  const resolved = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", "HEAD"])
-  const head = resolved.code === 0 ? Str.trim(resolved.stdout) : null
+  const { original, ledger } = exists ? yield* openLedger({ file, output }) : { original: "", ledger: emptyLedger }
+  const head = yield* resolvedHead()
   const changed = yield* changedSince({ pkg, base: ledger.base, head })
   const sources = yield* extractor.fingerprintSources(pkg)
   const history = head === null ? O.none() : O.some(historicalBaseline({ pkg, repo, head, commits: changed.commits }))
   const current = yield* Effect.forEach(
     sources,
-    Effect.fnUntraced(function* (source): Effect.fn.Return<
-      {
-        readonly row: readonly [string, string]
-        readonly source: FingerprintSource
-        readonly candidate: boolean
-        readonly acknowledged: boolean
-      },
-      RepoError
-    > {
-      const code = yield* repo.sha256(encoder.encode(source.code))
-      const block = O.isSome(source.block) ? yield* repo.sha256(encoder.encode(source.block.value.text)) : "-"
-      const fingerprint = `${code}:${block}`
-      const moduleAt = (file: string) =>
-        moduleOf({
-          packageName: pkg.name,
-          exports: pkg.exports,
-          underSrc: Str.slice(`${pkg.dir}/src/`.length)(file)
-        }).moduleName
-      const savedAt = (file: string) => {
-        const id =
-          file === source.file ? source.id : Str.replace(`:${moduleAt(source.file)}.`, `:${moduleAt(file)}.`)(source.id)
-        return O.map(O.filter(R.get(ledger.exports, id), Str.endsWith(`:${block}`)), Str.slice(0, 64))
-      }
-      const savedCode = savedAt(source.file)
-      const previous = yield* seed ||
-      block === "-" ||
-      O.isNone(history) ||
-      (O.isSome(savedCode) && !HashSet.has(changed.paths, source.file))
-        ? Effect.succeed(savedCode)
-        : history.value({ source, savedAt })
-      const stale = O.exists(previous, (prior) => block !== "-" && prior !== code)
-      const acknowledged = stale && A.contains(reviewed, source.id)
-      const candidate = stale && !acknowledged
-      const row = [source.id, candidate ? `${O.getOrElse(previous, () => code)}:${block}` : fingerprint] as const
-      return { row, source, candidate, acknowledged }
-    }),
+    (source) => queueRow({ pkg, ledger, seed, reviewed, changed: changed.paths, history, source }),
     { concurrency: 1 }
   )
-  const absent = A.filter(reviewed, (id) => !A.some(sources, (source) => source.id === id))
-  if (A.isReadonlyArrayNonEmpty(absent))
-    return yield* RepoError.make({
-      path: output,
-      message: `no documented export has these IDs: ${A.join(absent, ", ")}`
-    })
+  yield* refuseUnknownIds({ reviewed, sources, output })
   const candidates = A.map(
     A.filter(current, (one) => one.candidate),
     ({ source }) => source
   )
-  if (!seed && !write && input.preview !== true)
-    return { candidates, output, missing: false, written: false, update: O.none() }
-
-  const data = R.fromEntries(
-    A.sort(
-      A.map(current, (one) => one.row),
-      byId
-    )
-  )
-  const unchanged = S.toEquivalence(Ledger.fields.exports)(ledger.exports, data)
-  const base = exists && unchanged && !A.some(current, (row) => row.acknowledged) ? ledger.base : head
-  const encoded = yield* S.encodeEffect(LedgerJson)(Ledger.make({ base, exports: data })).pipe(
-    Effect.mapError(unreadable)
-  )
-  const text = `${encoded}\n`
-  const update = text === original ? O.none() : O.some({ before: original, after: text })
-  const written = (seed || write) && O.isSome(update) && (yield* writeLedger({ file, text, seed }))
-  return { candidates, output, missing: false, written, update }
+  const queue: PackageQueue = { candidates, output, missing: false, written: false, update: O.none() }
+  if (!recordsLedger(input)) return queue
+  return yield* saveLedger({ queue, seed, write, file, original, ledger: { exists, ledger, current, head, output } })
 })
 
 /**
@@ -382,8 +539,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
   const fs = yield* FileSystem.FileSystem
   const directory = repo.join(repo.root, input.pkg.dir, ".data", "docs")
   const lock = repo.join(directory, "review.lock")
-  const unreadable = (cause: { readonly message: string }) => RepoError.make({ path: lock, message: cause.message })
-  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(unreadable))
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(RepoError.fromPathError(lock)))
   return yield* Effect.acquireUseRelease(
     fs.makeDirectory(lock).pipe(
       Effect.retry({
@@ -391,7 +547,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
         times: 600,
         schedule: Schedule.spaced("100 millis")
       }),
-      Effect.mapError(unreadable)
+      Effect.mapError(RepoError.fromPathError(lock))
     ),
     () => readQueue(input),
     () =>
@@ -399,6 +555,25 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
         .remove(lock)
         .pipe(Effect.ignore({ log: "Warn", message: "The documentation review lock could not be released" }))
   )
+})
+
+/** Resolve a package name or directory to one queue. With no selector, visit every package. */
+const queuePackages = Effect.fn("Docs.queuePackages")(function* (
+  asked: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<DocPackage>, RepoError, Repo | DocExtractor> {
+  const extractor = yield* DocExtractor
+  const packages = yield* extractor.packages
+  if (O.isNone(asked)) return packages
+
+  const repo = yield* Repo
+  const name = asked.value
+  const path = repo.relative(repo.resolve(name), repo.root)
+  const chosen = A.filter(packages, (pkg) => pkg.dir === path || pkg.dir === name || pkg.name === name)
+  if (chosen.length === 1) return chosen
+  return yield* RepoError.make({
+    path: name,
+    message: "give the folder or name of one package under apps/ or packages/"
+  })
 })
 
 /**
@@ -418,21 +593,7 @@ export const docsStale = Effect.fn("Docs.stale")(function* (input: {
       path: "docs stale",
       message: "--write needs --package and cannot be combined with --seed. --reviewed needs --write."
     })
-  const repo = yield* Repo
-  const extractor = yield* DocExtractor
-  const packages = yield* extractor.packages
-  const chosen = O.match(asked, {
-    onNone: () => packages,
-    onSome: (name) => {
-      const path = repo.relative(repo.resolve(name), repo.root)
-      return A.filter(packages, (pkg) => pkg.dir === path || pkg.dir === name || pkg.name === name)
-    }
-  })
-  if (O.isSome(asked) && A.length(chosen) !== 1)
-    return yield* RepoError.make({
-      path: asked.value,
-      message: "give the folder or name of one package under apps/ or packages/"
-    })
+  const chosen = yield* queuePackages(asked)
   const queue = yield* Effect.forEach(chosen, (pkg) => stalePackage({ pkg, seed, write, reviewed }), { concurrency: 1 })
   const lines = A.flatMap(queue, (pkg) => [
     ...(pkg.written ? [out(`docs stale  wrote ${pkg.output}`)] : []),

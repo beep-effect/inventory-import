@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:615dd4f5ab270e48cb4e141d4d2a0d39713be2acb67850abc6c3089d0ecc95ee",
+  "review_key": "similar-code:review:v1:799c46bca67658e36a238aa7de7ea5c61530ba916e57b6f0696fe553b03bebe0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with a grid and container query; TourHeader (tour.tsx) renders `tour-header` as <div> with \"flex flex-col gap-1.5 pe-6 text-start\". The same Header part in two vendored components with different classes, kept as the registry ships them."
+}

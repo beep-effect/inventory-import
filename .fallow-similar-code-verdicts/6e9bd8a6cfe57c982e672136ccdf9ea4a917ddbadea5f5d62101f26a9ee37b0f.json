@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e9bd8a6cfe57c982e672136ccdf9ea4a917ddbadea5f5d62101f26a9ee37b0f",
+  "review_key": "similar-code:review:v1:1a0162b752a5fbca844470ef1d1e433de67920be3ba91a6c82266a62f83dd2f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ChoiceEditor and BoxEditor are distinct cell editors/presentations in EditableCell with different input controls, commit semantics, and keyboard handling."
+}

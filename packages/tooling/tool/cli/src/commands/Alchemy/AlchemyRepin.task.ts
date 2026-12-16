@@ -1,7 +1,10 @@
 /**
- * `vendor alchemy repin <commit> [--no-full-check]`: moves the Alchemy packages this repository keeps as files to
- * another commit of the library's `main` ("main" is its head), step for step and sentence for sentence as
- * the Python script it replaced moved them (goals/commands-only, step 7). In order, stopping at the first step that fails:
+ * `vendor alchemy repin <commit> [--no-full-check] [--no-local-proof]`: moves the Alchemy packages this repository
+ * keeps as files to another commit of the library. Passing `main` resolves the tip of its main branch, and
+ * `pr:<number>` the head of one of its pull requests (`pr:<number>:<commit>` names that pull request's commit). The move
+ * stops at the first failed operation.
+ *
+ * **Details**
  *
  * 1. the build of the commit, every package the roots need, each checked against the SHA-256 its address states; a
  *    package that names a sibling written back out with one edit to its manifest (`manifestEdit`), the rest kept as
@@ -9,10 +12,11 @@
  * 2. the root's `overrides` and the version every workspace asks for;
  * 3. `beep patches carry`; 4. `bun install`; 5. each file's hash into `bun.lock`; 6. the README's part that names the
  *    pin; 7. the check; 8. an install of a copy of the tree refused the registry; 9. `beep patches check` and `prove`;
- * 10. `bun run check:full -- --force`, unless `--no-full-check`.
+ * 10. `bun run check:full -- --force`, unless `--no-full-check`. `--no-local-proof` leaves out 9 and 10, for CI to run
+ *    (`patches:prove` and the full check are its laws) while local checks are off.
  *
  * A step from 1 to 9 that fails puts every file it changed back as it was, and runs `bun install` again once
- * `bun install` had run. Step 10 failing leaves the pin moved and says which files to restore; a move that passed
+ * `bun install` had run. A failing full check leaves the pin moved and says which files to restore; a move that passed
  * says the same line, to leave it. The move starts only when every file it rewrites is as committed. Nothing is
  * committed.
  *
@@ -25,36 +29,44 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
+import type * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as FileSystem from "effect/FileSystem"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { readRemoteRefs, readStatusEntries } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import { CommitSha, Pin, PinnedPackage, TarMember } from "./Alchemy.schema.ts"
+import type { PullRequestNumber } from "./Alchemy.schema.ts"
+import { Pin, PinnedPackage, TarMember } from "./Alchemy.schema.ts"
 import { alchemyCheck, integrityOf, readPin, workspaceManifests } from "./AlchemyCheck.check.ts"
 import { inTerminal, installWithoutRegistry } from "./AlchemyInstall.task.ts"
 import {
+  PinTarget,
   addressSha256,
   library,
   lockWritten,
   manifestEdit,
   needs,
   overridesWritten,
+  pinTarget,
   pinnedFile,
   pythonJson,
-  pythonRepr,
   readmeMissing,
   readmeWritten,
   roots,
@@ -69,7 +81,6 @@ import type { RefusingProxy } from "./RefusingProxy.service.ts"
 const cli = "packages/tooling/tool/cli/src/bin.main.ts"
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-const json = S.fromJsonString(S.Unknown)
 
 /** Everything a move needs. */
 type Needs =
@@ -93,7 +104,7 @@ interface Fetched {
   readonly manifest: unknown
 }
 
-/** A package's manifest member: `package/package.json`. */
+/** The manifest entry in a registry tarball. */
 const manifestMember = (members: ReadonlyArray<TarMember>): O.Option<TarMember> =>
   A.findFirst(members, (member) => member.name === "package/package.json")
 
@@ -125,7 +136,7 @@ const fetchOne = Effect.fn("AlchemyRepin.fetchOne")(function* ({
   if (O.isNone(member) || O.isNone(member.value.content))
     return yield* stop(`${name}: its archive holds no package/package.json`)
   const raw = decoder.decode(member.value.content.value)
-  const manifest = yield* S.decodeEffect(json)(raw).pipe(
+  const manifest = yield* UnknownValue.FromJson.decodeEffect(raw).pipe(
     Effect.mapError(() => stop(`${name}: its package.json is not JSON`))
   )
   return { name, address, data, members, raw, manifest }
@@ -136,30 +147,44 @@ const fetchAll = Effect.fn("AlchemyRepin.fetchAll")(function* (
   commit: string
 ): Effect.fn.Return<ReadonlyArray<Fetched>, RepoError, AlchemyRegistry | Deflate | Repo | Digest.Digest> {
   const registryService = yield* AlchemyRegistry
-  const fetched: Array<Fetched> = []
+  const addresses = MutableHashMap.empty<string, string>()
   const waiting: Array<readonly [string, O.Option<string>]> = A.map(roots, (name) => [name, O.none()] as const)
-  while (A.isArrayNonEmpty(waiting)) {
-    const [name, named] = waiting.pop() ?? ["", O.none()]
-    const before = A.findFirst(fetched, (entry) => entry.name === name)
-    if (O.isSome(before)) {
-      if (O.isSome(named) && before.value.address !== named.value)
-        return yield* stop(`${name}: two packages name two builds of it`)
-      continue
-    }
-    const address = O.isSome(named) ? named.value : yield* registryService.tarballAddress({ name, commit })
-    const one = yield* fetchOne({ name, address })
-    fetched.push(one)
-    waiting.push(...A.map(needs(one.manifest), ([sibling, spec]) => [sibling, O.some(spec)] as const))
-  }
-  return fetched
+  return yield* Stream.runCollect(
+    Stream.unfold(
+      undefined,
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        readonly [Fetched, undefined] | undefined,
+        RepoError,
+        AlchemyRegistry | Deflate | Repo
+      > {
+        for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
+          const [name, named] = next
+          const before = MutableHashMap.get(addresses, name)
+          if (O.isSome(before)) {
+            if (O.isSome(named) && before.value !== named.value)
+              return yield* stop(`${name}: two packages name two builds of it`)
+            continue
+          }
+          const address = O.isSome(named) ? named.value : yield* registryService.tarballAddress({ name, commit })
+          const one = yield* fetchOne({ name, address })
+          MutableHashMap.set(addresses, name, address)
+          waiting.push(...A.map(needs(one.manifest), ([sibling, spec]) => [sibling, O.some(spec)] as const))
+          return [one, undefined] as const
+        }
+        return undefined
+      })
+    )
+  )
 })
 
 /** Step 1: replaces the files and `sources.json` with the build of one commit, and returns the new pin. */
 const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
   commit,
+  pullRequest,
   pinnedOn
 }: {
   readonly commit: string
+  readonly pullRequest: O.Option<PullRequestNumber>
   readonly pinnedOn: DateTime.Utc
 }): Effect.fn.Return<Pin, RepoError, AlchemyRegistry | Deflate | Repo | Digest.Digest> {
   const repo = yield* Repo
@@ -174,12 +199,9 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
   const before = (yield* repo.exists(sourcesFile))
     ? A.map((yield* repo.json(Pin)(sourcesFile)).packages, (source) => source.package)
     : []
-  const alchemyVersion = O.getOrElse(
-    O.map(
-      A.findFirst(fetched, (entry) => entry.name === "alchemy"),
-      (entry) => versionOf(entry.manifest)
-    ),
-    () => ""
+  const alchemyVersion = A.findFirst(fetched, (entry) => entry.name === "alchemy").pipe(
+    O.map((entry) => versionOf(entry.manifest)),
+    O.getOrElse(() => "")
   )
   const kept = yield* Effect.forEach(
     fetched,
@@ -194,12 +216,9 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
           raw: entry.raw,
           commit,
           versionOf: (sibling) =>
-            O.getOrElse(
-              O.map(
-                A.findFirst(fetched, (other) => other.name === sibling),
-                (other) => versionOf(other.manifest)
-              ),
-              () => alchemyVersion
+            A.findFirst(fetched, (other) => other.name === sibling).pipe(
+              O.map((other) => versionOf(other.manifest)),
+              O.getOrElse(() => alchemyVersion)
             )
         }),
         { onFailure: (why) => Effect.fail(stop(why)), onSuccess: Effect.succeed }
@@ -207,7 +226,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
       const body = encoder.encode(edit.raw)
       const rewritten = A.map(entry.members, (member) =>
         member.name === "package/package.json"
-          ? TarMember.make({ ...member, size: body.length, content: O.some(body) })
+          ? TarMember.make(Struct.assign(member, { size: body.length, content: O.some(body) }))
           : member
       )
       const raw = edit.rewritten === 0 ? new Uint8Array(0) : tarArchive(rewritten)
@@ -227,7 +246,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
     }),
     { concurrency: 1 }
   )
-  const pin = Pin.make({ commit, pinnedOn, packages: A.map(kept, ({ source }) => source) })
+  const pin = Pin.make({ commit, pullRequest, pinnedOn, packages: A.map(kept, ({ source }) => source) })
   // Every package was read and rewritten without a refusal: only now do the files here change.
   const old = yield* repo.entries(folder)
   yield* Effect.forEach(
@@ -239,7 +258,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
     concurrency: 1,
     discard: true
   })
-  const encoded = yield* S.encodeEffect(Pin)(pin).pipe(
+  const encoded = yield* Pin.encodeEffect(pin).pipe(
     Effect.mapError(() => stop("sources.json: the pin does not encode"))
   )
   yield* repo.write(sourcesFile, `${pythonJson({ value: encoded, indent: 2 })}\n`)
@@ -267,13 +286,18 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
 const licenceOf = (manifest: unknown): string | null =>
   S.is(S.Struct({ license: S.String }))(manifest) ? manifest.license : null
 
-/** Step 2: the root's `overrides` name the new files, and every workspace asks for the new version. */
+/** Step 2: the root's `overrides` name the new files, and the root and every workspace ask for the new version. */
 const wire = Effect.fn("AlchemyRepin.wire")(function* (pin: Pin): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const rootFile = repo.join(repo.root, "package.json")
   const written = overridesWritten({ raw: yield* repo.text(rootFile), pin })
   if (Result.isFailure(written)) return yield* stop(written.failure)
-  yield* repo.write(rootFile, written.success)
+  const rootWritten = workspaceWritten({ raw: written.success, pin })
+  yield* UnknownValue.FromJson.decodeEffect(rootWritten).pipe(
+    Effect.mapError(() => stop("package.json: not JSON once rewritten"))
+  )
+  yield* repo.write(rootFile, rootWritten)
+  if (rootWritten !== written.success) yield* Console.error("  package.json: asks for the new build")
   const paths = yield* workspaceManifests
   yield* Effect.forEach(
     paths,
@@ -282,7 +306,9 @@ const wire = Effect.fn("AlchemyRepin.wire")(function* (pin: Pin): Effect.fn.Retu
       const raw = yield* repo.text(file)
       const changed = workspaceWritten({ raw, pin })
       if (changed === raw) return
-      yield* S.decodeEffect(json)(changed).pipe(Effect.mapError(() => stop(`${path}: not JSON once rewritten`)))
+      yield* UnknownValue.FromJson.decodeEffect(changed).pipe(
+        Effect.mapError(() => stop(`${path}: not JSON once rewritten`))
+      )
       yield* repo.write(file, changed)
       yield* Console.error(`  ${path}: asks for the new build`)
     }),
@@ -452,31 +478,75 @@ const uncommitted = Effect.fn("AlchemyRepin.uncommitted")(function* (
   )
 })
 
-/** The head of the library's `main`. */
-const headOfMain = Effect.gen(function* () {
+/** The commit one of the library's refs names: the head of `main`, or of a pull request. */
+const headOf = Effect.fn("AlchemyRepin.headOf")(function* ({
+  ref,
+  named
+}: {
+  readonly ref: string
+  readonly named: string
+}): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
-  const answer = yield* repo.run("git", ["ls-remote", library, "refs/heads/main"])
+  const answer = yield* repo.run("git", ["ls-remote", library, ref])
   if (answer.code !== 0) return yield* stop(`git ls-remote ${library} failed: ${Str.trim(answer.stderr)}`)
   const refs = yield* readRemoteRefs(answer.stdout)
-  return yield* Effect.fromOption(O.map(A.head(refs), (ref) => ref.commit)).pipe(
-    Effect.mapError(() => stop(`${library}: no main branch was listed`))
+  return yield* A.head(refs).pipe(
+    O.map((one) => one.commit),
+    Effect.fromOption,
+    Effect.mapError(() => stop(`${library}: no ${named} was listed`))
   )
 })
+
+/** The commit a move pins, and the pull request it comes from when it is not a commit of `main`. */
+interface Resolved {
+  readonly commit: string
+  readonly pullRequest: O.Option<PullRequestNumber>
+}
+
+/** A pull request's commit: the one named, or its head; a named commit that is no longer the head is said. */
+const pullRequestCommit = Effect.fn("AlchemyRepin.pullRequestCommit")(function* ({
+  number,
+  commit
+}: Data.TaggedEnum.Value<PinTarget, "PullRequest">): Effect.fn.Return<Resolved, RepoError, Repo> {
+  const head = yield* headOf({ ref: `refs/pull/${number}/head`, named: `pull request #${number}` })
+  const asked = O.getOrElse(commit, () => head)
+  if (!Str.startsWith(asked)(head))
+    yield* Console.error(
+      `Pull request #${number}'s head is now ${Str.slice(0, 7)(head)}; pinning ${asked}, as asked. ${library}/pull/${number}`
+    )
+  return { commit: asked, pullRequest: O.some(number) }
+})
+
+/** What a move is asked for, resolved to a commit. */
+const resolved = (target: PinTarget): Effect.Effect<Resolved, RepoError, Repo> =>
+  PinTarget.$match(target, {
+    Main: (): Effect.Effect<Resolved, RepoError, Repo> =>
+      Effect.map(headOf({ ref: "refs/heads/main", named: "main branch" }), (commit): Resolved => ({
+        commit,
+        pullRequest: O.none()
+      })),
+    Commit: ({ commit }): Effect.Effect<Resolved, RepoError, Repo> => Effect.succeed({ commit, pullRequest: O.none() }),
+    PullRequest: (pull): Effect.Effect<Resolved, RepoError, Repo> => pullRequestCommit(pull)
+  })
 
 /** The first nine steps, each said as it starts. */
 const moved = Effect.fn("AlchemyRepin.moved")(function* ({
   commit,
-  installed
+  pullRequest,
+  installed,
+  localProof
 }: {
   readonly commit: string
+  readonly pullRequest: O.Option<PullRequestNumber>
   readonly installed: Ref.Ref<boolean>
+  readonly localProof: boolean
 }): Effect.fn.Return<void, RepoError, Needs | Scope.Scope> {
   const pinnedOn = yield* Effect.map(DateTime.now, (now) =>
-    DateTime.removeTime(DateTime.setZone(now, DateTime.zoneMakeLocal()))
+    now.pipe(DateTime.setZone(DateTime.zoneMakeLocal()), DateTime.removeTime)
   )
   yield* Console.error(`1. The build of commit ${commit}, checked against the hashes in its addresses`)
-  const pin = yield* fetchPin({ commit, pinnedOn })
-  yield* Console.error("2. The overrides in the root package.json and the version each workspace asks for")
+  const pin = yield* fetchPin({ commit, pullRequest, pinnedOn })
+  yield* Console.error("2. The overrides in the root package.json and the version the root and each workspace ask for")
   yield* wire(pin)
   yield* Console.error("3. The patches to these packages, carried to the new files")
   yield* ran(["bun", cli, "patches", "carry"])
@@ -491,6 +561,10 @@ const moved = Effect.fn("AlchemyRepin.moved")(function* ({
   yield* alchemyCheck(pin)
   yield* Console.error("8. An install of a copy of this tree, with an empty cache, refused the registry")
   yield* installWithoutRegistry(pin)
+  if (!localProof)
+    return yield* Console.error(
+      "9. Left out (--no-local-proof): CI's laws run `beep patches check` and `beep patches prove` on the pull request"
+    )
   yield* Console.error("9. Every patch is installed, and its test still fails without it")
   yield* ran(["bun", cli, "patches", "check"])
   yield* ran(["bun", cli, "patches", "prove"])
@@ -509,10 +583,13 @@ const wentBack = Effect.fn("AlchemyRepin.wentBack")(function* ({
   const repo = yield* Repo
   const changed = yield* changedSince(before)
   yield* putBack(before)
-  yield* O.match(Cause.findErrorOption(cause), {
-    onNone: () => cause.pipe(Cause.pretty, Console.error),
-    onSome: (error) => Console.error(error.message)
-  })
+  yield* cause.pipe(
+    Cause.findErrorOption,
+    O.match({
+      onNone: () => cause.pipe(Cause.pretty, Console.error),
+      onSome: (error) => Console.error(error.message)
+    })
+  )
   if (A.isReadonlyArrayNonEmpty(changed))
     yield* Console.error(`The move stopped, and the ${changed.length} file(s) it had changed are back as they were.`)
   if (yield* Ref.get(installed)) {
@@ -552,25 +629,47 @@ const fullChecked = Effect.fn("AlchemyRepin.fullChecked")(function* ({
   )
 })
 
+/** Reports which proof was run, performing the full check when requested. */
+const reportProof = Effect.fn("AlchemyRepin.reportProof")(function* ({
+  localProof,
+  fullCheck,
+  commit,
+  before
+}: {
+  readonly localProof: boolean
+  readonly fullCheck: boolean
+  readonly commit: string
+  readonly before: Snapshot
+}): Effect.fn.Return<void, RepoError | CheckFailed, Needs> {
+  if (!localProof) yield* Console.error("10. Left out (--no-local-proof): CI runs the full check on the pull request")
+  else if (fullCheck) yield* fullChecked({ commit, before })
+  else yield* Console.error("10. Left out (--no-full-check): run `bun run check:full -- --force` before committing")
+})
+
 /**
- * A move of the pin to `commit` (seven to forty hex characters, or "main"), with the full check at the end unless
- * `fullCheck` is false.
+ * A move of the pin to `commit` (seven to forty hex characters, "main", or a pull request as `pr:<number>` or
+ * `pr:<number>:<commit>`), with the full check at the end unless `fullCheck` is false, and the patches' proof and the
+ * full check left to CI when `localProof` is false.
  *
- * @example yield* alchemyRepin({ commit: "449ba5c", fullCheck: false })
+ * @category programs
  */
 export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
   commit: asked,
-  fullCheck
+  fullCheck,
+  localProof
 }: {
   readonly commit: string
   readonly fullCheck: boolean
+  readonly localProof: boolean
 }): Effect.fn.Return<void, RepoError | CheckFailed, Needs> {
   const repo = yield* Repo
   const sourcesFile = repo.join(repo.root, vendorFolder, "sources.json")
   const pinned = (yield* repo.exists(sourcesFile)) ? O.some((yield* readPin).commit) : O.none()
-  const named = asked === "main" ? yield* headOfMain : asked
-  if (!S.is(CommitSha)(named))
-    return yield* stop(`${pythonRepr(named)} is not a commit: give at least its first seven characters, or "main"`)
+  const target = yield* Result.match(pinTarget(asked), {
+    onFailure: (why) => Effect.fail(stop(why)),
+    onSuccess: Effect.succeed
+  })
+  const { commit: named, pullRequest } = yield* resolved(target)
   const commit = Str.slice(0, 7)(named)
   if (O.isSome(pinned) && pinned.value !== commit)
     yield* Console.error(
@@ -587,13 +686,12 @@ export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
     )
   const before = yield* snapshot
   const installed = yield* Ref.make(false)
-  const exit = yield* moved({ commit, installed }).pipe(Effect.scoped, Effect.exit)
+  const exit = yield* moved({ commit, pullRequest, installed, localProof }).pipe(Effect.scoped, Effect.exit)
   if (Exit.isFailure(exit)) {
     yield* wentBack({ before, installed, cause: exit.cause })
     return yield* CheckFailed.make({})
   }
-  if (fullCheck) yield* fullChecked({ commit, before })
-  else yield* Console.error("10. Left out (--no-full-check): run `bun run check:full -- --force` before committing")
+  yield* reportProof({ localProof, fullCheck, commit, before })
   // A move that passed can still be one to leave: a rehearsal, or a build whose changes are not wanted yet.
   const back = yield* wayBack(before)
   yield* Console.error(

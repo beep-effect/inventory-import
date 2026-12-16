@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ab03dd6b61d567395877853304b9223d5d59e7d3fe891d68a8633efc0497e60",
+  "review_key": "similar-code:review:v1:13cb0d6e018f9eecd0118c4aefed8ba2714001f693616b66b74c27a8703b0531",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuSub and MenuGroup are two parts of menu.tsx: MenuSub renders <MenuSubPart>; MenuGroup renders <MenuGroupPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

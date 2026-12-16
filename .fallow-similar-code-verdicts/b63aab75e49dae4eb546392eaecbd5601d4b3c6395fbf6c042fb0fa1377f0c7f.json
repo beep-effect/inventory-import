@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b63aab75e49dae4eb546392eaecbd5601d4b3c6395fbf6c042fb0fa1377f0c7f",
+  "review_key": "similar-code:review:v1:6b99168e2b5271251074c98234657e7e5d73c3fabd9df0190189c056913705b6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode namesInNow returns bound names with the object-property key they came from and unwraps parameter properties; wordsCode boundIn returns bound names with their start offset and has no property key."
+}

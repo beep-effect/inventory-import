@@ -1,9 +1,11 @@
 /**
  * Absence, starting values and clean-ups are settled by a schema, where a value enters or where its type is declared,
- * never by the code that uses it (`docs/standards/schema-first.md`, SF-3 to SF-5). A
+ * never by the code that uses it (the standard "Schema first", SF-3 to SF-5). A
  * fallback written at a call site is a rule nobody can find, and two call sites can disagree about it.
  *
- * What is counted, each by how it is written and by nothing else (`internal/defaultsCode.ts`): a fallback (`??`, `??=`,
+ * **Details**
+ *
+ * What is counted, each by how it is written and by nothing else (`defaultsCode.ts`): a fallback (`??`, `??=`,
  * `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a default given to a parameter or
  * a destructured name, an `onNone` arrow returning a number, empty string/array/object, null or undefined in
  * contract/domain/host, and direct or piped `Result.getOrThrow`/`Effect.runSync` calls in src outside tests), a
@@ -21,7 +23,7 @@
  * file yet, records the tree as it stands, and so does the first after the reader counts more: the baseline says in
  * `reads` what it was written for). So nobody is asked to clean a file to finish other work, nobody can add a place,
  * and the numbers only fall. A run over the whole tree also holds the baseline against main's, as the bans hold their
- * ledgers (`internal/ledger.ts`): a file main's does not name, or a count above main's, is refused, so a commit that
+ * ledgers (`ledger.ts`): a file main's does not name, or a count above main's, is refused, so a commit that
  * raises the baseline beside the code cannot pass. Main's baseline written for a reader that counted less says nothing
  * of what this one counts, so then each line is held to what this reader finds in the file's code on main instead:
  * code nobody changed passes, and a place written since is still refused. The law is done when the baseline is empty
@@ -37,23 +39,25 @@
  * empty, what stays on purpose is read in one list, and the same code in any other file is still refused. A file an
  * exemption names that is not there fails the run over the whole tree.
  *
- * A split, or a move git does not see as one, is carried by hand, as the ledgers carry it (`internal/ledger.ts`): the
+ * A split, or a move git does not see as one, is carried by hand, as the ledgers carry it (`ledger.ts`): the
  * new file's line names the files main's baseline lists that its places came from, `{ "held": [2, 0, 0, 0], "from":
- * ["packages/x/src/Big.tsx"] }`. Against main, each path in `from` must be one main's baseline names, and the new
+ * ["<the old file, from the root>"] }`. Against main, each path in `from` must be one main's baseline names, and the new
  * files carried from them may hold together no more of each kind than main's lines for them, less what those files
  * still hold. Once main names the new file, its line is held to main's like any other and its `from` is not read.
  * Without `from`, a branch that split files a baseline on another branch named turned main red, since the baseline
  * had no way to say the move.
  *
- * Left alone: the vendored kit and components, `.agents`, the scratchpad and `packages/tooling` (this package reads
+ * Left alone: the vendored kit and components, `.agents` and the tooling packages (this package reads
  * arguments and files, not the business's data).
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -62,28 +66,36 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
-import { complaintOf, defaultsFindingFields, placesIn, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import { DefaultsRead, defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
-import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
+import { listedWithVendor, namedIn, ownListedFiles } from "./internal/listed.ts"
 import { isVendoredUi, vendoredPathspecs } from "./internal/uiPackages.ts"
 
-/** The file the baseline is kept in, from the root. */
+/**
+ * The file the baseline is kept in, from the root.
+ *
+ * @category constants
+ */
 export const baselineFile = "defaults-baseline.json"
 
 /** The order the baseline writes a file's four counts in. */
 const kinds: ReadonlyArray<DefaultsKind> = ["Fallback", "Absence", "Unwrap", "Normalise"]
 
-/** One file whose places of some kinds are where the rule wants them, and why. */
+/**
+ * One file whose places of some kinds are where the rule wants them, and why.
+ *
+ * @category models
+ */
 export interface DefaultsExemption {
   readonly file: string
   readonly kinds: ReadonlyArray<DefaultsKind>
@@ -93,8 +105,10 @@ export interface DefaultsExemption {
 /**
  * The files that keep places on purpose. A cell of a file the person reviews is read by a small function that returns
  * a value or a reason, and its trim or change of case is a proposal shown as before and after, never a silent decode
- * (Benjamin, 2026-11-23: cells keep their readers; no schema decodes a cell to a clean value). Code that reads a cell
+ * (cells keep their readers; no schema decodes a cell to a clean value). Code that reads a cell
  * lives in a file named here, and nowhere else.
+ *
+ * @category constants
  */
 export const exemptions: ReadonlyArray<DefaultsExemption> = [
   {
@@ -204,6 +218,237 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
+    file: "packages/foundation/modeling/semver/src/internal/grammar.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/github-references/src/ClosingList.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/github-references/src/IssueReferences.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/iri/src/Iri.schema.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/jsonc/src/internal/scanner.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/toml/src/internal/scanner.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/yaml/src/internal/lexer.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/ast.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/braceExpressions.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/balancedMatch.ts",
+    kinds: ["Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/minimatch.ts",
+    kinds: ["Fallback", "Absence", "Unwrap", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blockParser.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blockTypes.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/atxHeading.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/code.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/fencedCode.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/footnoteDefinition.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/frontmatter.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/htmlBlock.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/linkReferenceDefinition.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/list.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/setextHeading.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/table.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/thematicBreak.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/entityMap.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlineNode.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlineParser.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlineRegistry.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/autolink.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/autolinkLiteral.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/codeSpan.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/emphasis.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/entity.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/footnoteReference.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/link.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/rawHtml.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/strikethrough.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/text.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/lineIndex.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/patterns.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/preprocess.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/rawInline.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/references.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/segments.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/stringify.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/unescape.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+
+  {
     file: "packages/catalog/domain/src/Reading/values/Cell.value.ts",
     kinds: ["Absence"],
     why: "Cell.shown and Cell.formula stay keys left out because the table crosses the worker by postMessage, where an Option loses its prototype; shownOf and formulaOf read them as Options (Benjamin, 2026-11-25)"
@@ -259,7 +504,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "the search's words: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/domain/src/Catalog.memory.ts",
+    file: "packages/catalog/domain/src/Item/ItemPage.rules.ts",
     kinds: ["Normalise"],
     why: "the in-memory twin's search and filters, as the D1 adapter reads them: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
@@ -380,7 +625,13 @@ const CountsHeader = S.Union([
 const heldOf = (line: BaselineLine): Held => line.held
 
 /**
+ * For each file, how many fallbacks, absence checks, unwraps and clean-ups it may still hold
+ *
+ * **Details**
+ *
  * The baseline as it is stored. A file it does not name holds nothing, which is the state every file ends in.
+ *
+ * @category models
  */
 export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -404,8 +655,12 @@ export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly bran
   )
 ) {}
 
-/** The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it. */
 export declare namespace DefaultsBaseline {
+  /**
+   * The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly counts:
       | readonly ["Fallback", "Absence", "Unwrap", "Normalise"]
@@ -423,6 +678,8 @@ const readsAsNow = (reads: ReadonlyArray<string>): boolean => A.join(reads, "\n"
 const ownCode = A.appendAll(
   A.map(
     [
+      "scratchpad/**/*.ts",
+      "scratchpad/**/*.tsx",
       "apps/*/src/**/*.ts",
       "apps/*/src/**/*.tsx",
       "apps/*/test/**/*.ts",
@@ -440,30 +697,47 @@ const ownCode = A.appendAll(
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [...vendoredPathspecs, ":!packages/tooling", ":!.agents", `:!${scratchpadFolder}`]
+  [...vendoredPathspecs, ":!packages/tooling", ":!.agents"]
 )
 
 /**
  * Whether the law reads a file, from the root: `ownCode` asked of one path. A law that reads where this one does not
- * asks it (`option-identity:check`, decision of 2026-12-01, "an O.match identity is a fallback"), and
- * `test/Defaults.test.ts` holds it to a table of paths `ownCode` takes and leaves. Change the two together.
+ * asks it (`option-identity:check`), and
+ * `Defaults.test.ts` holds it to a table of paths `ownCode` takes and leaves. Change the two together.
  *
- * @example defaultsReads("apps/inventory/src/web/a.tsx") // true
- * @example defaultsReads("packages/tooling/tool/cli/src/a.ts") // false
+ * **Details**
+ *
+ * decision: 2026-12-01-an-option-match-identity-is-a-fallback
+ *
+ * **Example** (Whether the law reads a file, from the root: ownCode asked of one path)
+ *
+ * ```ts
+ * import { defaultsReads } from "./Defaults.check.ts"
+ *
+ * defaultsReads("apps/inventory/src/web/a.tsx") // => true
+ * defaultsReads("packages/tooling/tool/cli/src/a.ts") // => false
+ * ```
+ *
+ * @category predicates
  */
 export const defaultsReads = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&
   !Str.startsWith("packages/tooling/")(file) &&
   !Str.startsWith(".agents/")(file) &&
-  !Str.startsWith(`${scratchpadFolder}/`)(file) &&
   !isVendoredUi(file) &&
-  /^(?:apps\/[^/]+\/(?:src|test)\/|packages\/(?:.+\/)?(?:src|test)\/|packages\/(?:client|review|foundation\/ui-system\/ui)\/)/.test(
+  /^(?:scratchpad\/|apps\/[^/]+\/(?:src|test)\/|packages\/(?:.+\/)?(?:src|test)\/|packages\/(?:client|review|foundation\/ui-system\/ui)\/)/.test(
     file
   )
 
 /**
+ * The tree holds to the defaults baseline, or each file over it and the places to change
+ *
+ * **Details**
+ *
  * What the law says: the tree holds to the baseline, the baseline was lowered, or each file that holds more than it
  * may with the places to change.
+ *
+ * @category models
  */
 export const DefaultsFinding = S.TaggedUnion({
   Clean: {
@@ -503,74 +777,242 @@ export const DefaultsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("DefaultsFinding", {
     description: "The tree holds to the defaults baseline, or each file over it and the places to change"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     */
+    defaultsSentence: schema.match({
+      Clean: ({ files, held }) =>
+        files === 0
+          ? out("defaults:check OK  no file named is one the law reads")
+          : out(
+              `defaults:check OK  ${files} files hold to the baseline (still held: ${A.join(
+                A.map(A.zip(kinds, held), ([kind, count]) => `${count} ${defaultsWords[kind]}`),
+                ", "
+              )})`
+            ),
+      Below: ({ files }) =>
+        out(`${files} files hold fewer places than their baseline: bun run beep laws defaults --write lowers it`),
+      Wrote: ({ files }) => out(`defaults:check OK  ${baselineFile} lowered: it names ${files} files`),
+      NoWrite: () =>
+        err(
+          `--write lowers the baseline for the whole tree and takes no file, and never raises it: nothing was written`
+        ),
+      Refused: ({ broken }) =>
+        broken
+          ? err(
+              `defaults:check FAIL  code that settles absence, a starting value or a clean-up by itself. A schema settles it, where the value enters (docs/standards/schema-first.md):`
+            )
+          : err(`defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`),
+      Ledger: ({ said }) => err(said),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      Unread: ({ file, why }) => err(`${file}  not read: ${why}`),
+      Over: ({ file, kind, may, now, test }) =>
+        err(`${file}  holds ${now} ${defaultsWords[kind]}, and may hold ${may}: ${(test ? testRemedy : remedy)[kind]}`),
+      At: ({ code, place }) => err(`  ${place}  ${shown(code)}`)
+    })
+  }))
 )
 
-/** The decoded value of `DefaultsFinding`. */
 export type DefaultsFinding = typeof DefaultsFinding.Type
 
-/** The encoded value of `DefaultsFinding`, written out, and each of its cases. */
 export declare namespace DefaultsFinding {
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DefaultsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `DefaultsFinding` in its serialized form, with `files`, `held`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly files: number
       readonly held: readonly [number, number, number, number]
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Below"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Below = Extract<DefaultsFinding, { readonly _tag: "Below" }>
+  /**
+   * The wire representation of the `Below` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Below {
+    /**
+     * The `Below` case of `DefaultsFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Below"
       readonly files: number
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Wrote"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<DefaultsFinding, { readonly _tag: "Wrote" }>
+  /**
+   * The wire representation of the `Wrote` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wrote {
+    /**
+     * The `Wrote` case of `DefaultsFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wrote"
       readonly files: number
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"NoWrite"`.
+   *
+   * @category models
+   */
   export type NoWrite = Extract<DefaultsFinding, { readonly _tag: "NoWrite" }>
+  /**
+   * The wire representation of the `NoWrite` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoWrite {
+    /**
+     * The `NoWrite` case of `DefaultsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoWrite"
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `broken`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DefaultsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `DefaultsFinding` in its serialized form, with `broken`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly broken: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Ledger"`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<DefaultsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `DefaultsFinding` in its serialized form, with `said`, `grew`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
       readonly grew: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DefaultsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `DefaultsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<DefaultsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `DefaultsFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Over"`.
+   *
+   * @category models
+   */
   export type Over = Extract<DefaultsFinding, { readonly _tag: "Over" }>
+  /**
+   * The wire representation of the `Over` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Over {
+    /**
+     * The `Over` case of `DefaultsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Over"
       readonly file: string
@@ -580,14 +1022,34 @@ export declare namespace DefaultsFinding {
       readonly test: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<DefaultsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `DefaultsFinding` in its serialized form, with `place`, `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly code: string
     }
   }
+  /**
+   * The encoded form accepted by the `DefaultsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Below.Encoded
@@ -602,7 +1064,7 @@ export declare namespace DefaultsFinding {
 }
 
 /** Each kind as a finding line counts it. */
-const defaultsWords: Readonly<Record<DefaultsKind, string>> = {
+const defaultsWords: R.ReadonlyRecord<DefaultsKind, string> = {
   Fallback: "fallback",
   Absence: "absence",
   Unwrap: "unwrap",
@@ -610,9 +1072,9 @@ const defaultsWords: Readonly<Record<DefaultsKind, string>> = {
 }
 
 /** What to write instead, for each kind: the line an agent reads the moment it wrote the place. */
-const remedy: Readonly<Record<DefaultsKind, string>> = {
+const remedy: R.ReadonlyRecord<DefaultsKind, string> = {
   Fallback:
-    "a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, or a default on a parameter or a destructured name supplies a value the type should already hold. Put the starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode the absence to an Option where the value enters and O.match it where it is drawn, both cases said (SF-5)",
+    "Keep an existing Option through to the renderer and use O.match there to render Some and None. Set a starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode missing input to an Option at the boundary (SF-5). The flagged patterns include a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, and a default on a parameter or a destructured name.",
   Absence:
     "a comparison with null or undefined, or an unwrapped S.optionalKey in contract/domain/host. Give the optional key an OptionFrom*, a decoding default, absentAsNone or emptyWhenLeftOut wrapper. Decode the value where it enters (S.OptionFromOptionalKey, S.OptionFromNullOr, S.OptionFromNullishOr), then O.match, O.map or O.isSome; if it tells two cases apart, the type is a tagged union (SF-4, SF-6)",
   Unwrap:
@@ -620,7 +1082,7 @@ const remedy: Readonly<Record<DefaultsKind, string>> = {
   Normalise:
     "a trim or a change of case in code. Make it a transformation on the schema (S.decodeTo with SchemaTransformation.trim(), SchemaGetter.toUpperCase()), so the decoded type is already clean (SF-3)"
 }
-const testRemedy: Readonly<Record<DefaultsKind, string>> = {
+const testRemedy: R.ReadonlyRecord<DefaultsKind, string> = {
   ...remedy,
   Fallback:
     "a `??`, a getOrElse or an O.match whose onSome gives its value back in a test hides a value that is missing. Narrow with assertSome, assertDefined or assertSuccess from @effect/vitest/utils, which fail with the value",
@@ -633,38 +1095,6 @@ const shown = (code: string): string => {
   const first = A.headNonEmpty(Str.split("\n")(code))
   return first.length > 80 ? `${Str.slice(0, 77)(first)}...` : first
 }
-
-/**
- * The line each finding prints.
- */
-export const defaultsSentence: (finding: DefaultsFinding) => Line = DefaultsFinding.match({
-  Clean: ({ files, held }) =>
-    files === 0
-      ? out("defaults:check OK  no file named is one the law reads")
-      : out(
-          `defaults:check OK  ${files} files hold to the baseline (still held: ${A.join(
-            A.map(A.zip(kinds, held), ([kind, count]) => `${count} ${defaultsWords[kind]}`),
-            ", "
-          )})`
-        ),
-  Below: ({ files }) =>
-    out(`${files} files hold fewer places than their baseline: bun run beep laws defaults --write lowers it`),
-  Wrote: ({ files }) => out(`defaults:check OK  ${baselineFile} lowered: it names ${files} files`),
-  NoWrite: () =>
-    err(`--write lowers the baseline for the whole tree and takes no file, and never raises it: nothing was written`),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `defaults:check FAIL  code that settles absence, a starting value or a clean-up by itself. A schema settles it, where the value enters (docs/standards/schema-first.md):`
-        )
-      : err(`defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`),
-  Ledger: ({ said }) => err(said),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  Unread: ({ file, why }) => err(`${file}  not read: ${why}`),
-  Over: ({ file, kind, may, now, test }) =>
-    err(`${file}  holds ${now} ${defaultsWords[kind]}, and may hold ${may}: ${(test ? testRemedy : remedy)[kind]}`),
-  At: ({ code, place }) => err(`  ${place}  ${shown(code)}`)
-})
 
 const countOf = (places: ReadonlyArray<DefaultsPlace>): Held => {
   const of = (kind: DefaultsKind): number => A.filter(places, (place) => place.kind === kind).length
@@ -692,19 +1122,34 @@ const added: {
   (before: ReadonlyArray<DefaultsPlace>): (now: ReadonlyArray<DefaultsPlace>) => ReadonlyArray<DefaultsPlace>
   (now: ReadonlyArray<DefaultsPlace>, before: ReadonlyArray<DefaultsPlace>): ReadonlyArray<DefaultsPlace>
 } = dual(2, (now: ReadonlyArray<DefaultsPlace>, before: ReadonlyArray<DefaultsPlace>): ReadonlyArray<DefaultsPlace> => {
-  const left = A.map(before, (place) => place.code)
-  const fresh: Array<DefaultsPlace> = []
-  for (const place of now) {
-    const known = A.findFirstIndex(left, (code) => code === place.code)
-    if (O.isSome(known)) left.splice(known.value, 1)
-    else fresh.push(place)
-  }
-  return fresh
+  const remaining = A.reduce(before, HashMap.empty<string, number>(), (counts, place) =>
+    HashMap.modifyAt(counts, place.code, (count) => O.some(O.getOrElse(count, () => 0) + 1))
+  )
+  const { fresh } = A.reduce(now, { remaining, fresh: Chunk.empty<DefaultsPlace>() }, (state, place) =>
+    state.remaining.pipe(
+      HashMap.get(place.code),
+      O.match({
+        onNone: () => ({ ...state, fresh: Chunk.append(state.fresh, place) }),
+        onSome: (count) => ({
+          ...state,
+          remaining:
+            count === 1
+              ? HashMap.remove(state.remaining, place.code)
+              : HashMap.set(state.remaining, place.code, count - 1)
+        })
+      })
+    )
+  )
+  return Chunk.toReadonlyArray(fresh)
 })
 
 const encodeKey = S.encodeEffect(S.fromJsonString(S.String))
 
-const BaselineJson = S.fromJsonString(DefaultsBaseline)
+const BaselineJson = S.fromJsonString(DefaultsBaseline).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * The files the law read at `commit`, or what git said when it could not list them: every file the commit holds,
@@ -758,26 +1203,14 @@ const readScope = Effect.fn("Defaults.readScope")(function* (
 /** One thing the baseline says against the files or main's, and whether it is code that breaks the rule. */
 const Said = DefaultsFinding.cases.Ledger
 
-/**
- * What the baseline says against the files there are and against main's (`base`: where this branch left it; on a
- * push, the commit CI names): each file it names that is not there, so a new file at that path inherits no allowance
- * (unless `--write` is about to take its line off, or move it to the file it was renamed to); each file main's does
- * not name, under the name it had there; and each count above main's. Main with no baseline yet is not compared.
- *
- * Main's baseline written for what the reader counted before it counted more (its `reads`) holds numbers of fewer
- * things, so its lines say nothing of these. Then each line is held instead to what this reader finds in the file as
- * it stood at the base, kind by kind: code nobody changed passes, and a place written since is refused, in the same
- * push that widens the reader.
- */
-const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
-  readonly now: Readonly<Record<string, Held>>
-  readonly carried: Readonly<Record<string, Carried["from"]>>
+/** The baseline's lines for files the law reads no more: each named, with where the file moved when git saw it move. */
+const missingLines = (input: {
+  readonly now: R.ReadonlyRecord<string, Held>
   readonly write: boolean
   readonly base: AtBase
   readonly inScope: ReadonlyArray<string>
   readonly present: ReadonlyArray<string>
-}): Effect.fn.Return<ReadonlyArray<DefaultsFinding.Ledger>, RepoError, Repo> {
-  const repo = yield* Repo
+}): ReadonlyArray<DefaultsFinding.Ledger> => {
   const { base, now } = input
   // Gone is what the law's list does not hold, as the rename credit reads it: a stray file git ignores at that path is
   // no file of the law's, here and in CI alike.
@@ -791,7 +1224,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
       A.contains(input.inScope, to) ? Result.succeed([from, to] as const) : Result.failVoid
     )
   )
-  const missing = A.map(gone, (file) =>
+  return A.map(gone, (file) =>
     Said.make({
       said: O.match(R.get(movedTo, file), {
         onNone: () =>
@@ -802,9 +1235,72 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
       grew: false
     })
   )
+}
+
+/** Counts as a line of the baseline writes them: `[1, 0, 0, 2]`. */
+const told = (counts: Held) => `[${A.join(A.map(counts, String), ", ")}]`
+
+/** The carried lines, said once together, when they take more of a kind than main's lines for their sources leave. */
+const overCreditOf = ({
+  carried,
+  demand,
+  credit,
+  sources
+}: {
+  readonly carried: ReadonlyArray<string>
+  readonly demand: Held
+  readonly credit: Held
+  readonly sources: ReadonlyArray<string>
+}): ReadonlyArray<DefaultsFinding.Ledger> =>
+  A.isReadonlyArrayNonEmpty(carried) && A.some(A.zip(demand, credit), ([want, has]) => want > has)
+    ? [
+        Said.make({
+          said: `${A.join(
+            carried,
+            ", "
+          )}  are carried at ${told(demand)} in ${baselineFile}, above the ${told(credit)} main's lines for ${A.join(sources, ", ")} leave: a carried line takes no more than its files held`,
+          grew: true
+        })
+      ]
+    : []
+
+/** The files the law read at the base: none needed when main's baseline was written by this reader. */
+const scopeAt = Effect.fnUntraced(function* ({
+  sameReader,
+  commit
+}: {
+  readonly sameReader: boolean
+  readonly commit: string
+}): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+  if (sameReader) return Result.succeed([])
+  return yield* readScope(commit)
+})
+
+/**
+ * What the baseline says against the files there are and against main's (`base`: where this branch left it; on a
+ * push, the commit CI names): each file it names that is not there, so a new file at that path inherits no allowance
+ * (unless `--write` is about to take its line off, or move it to the file it was renamed to); each file main's does
+ * not name, under the name it had there; and each count above main's. Main with no baseline yet is not compared.
+ *
+ * Main's baseline written for what the reader counted before it counted more (its `reads`) holds numbers of fewer
+ * things, so its lines say nothing of these. Then each line is held instead to what this reader finds in the file as
+ * it stood at the base, kind by kind: code nobody changed passes, and a place written since is refused, in the same
+ * push that widens the reader.
+ */
+const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
+  readonly now: R.ReadonlyRecord<string, Held>
+  readonly carried: R.ReadonlyRecord<string, Carried["from"]>
+  readonly write: boolean
+  readonly base: AtBase
+  readonly inScope: ReadonlyArray<string>
+  readonly present: ReadonlyArray<string>
+}): Effect.fn.Return<ReadonlyArray<DefaultsFinding.Ledger>, RepoError, Repo> {
+  const repo = yield* Repo
+  const { base, now } = input
+  const missing = missingLines(input)
   if (atBaseIs.Refused(base)) return A.append(missing, Said.make({ said: base.problem, grew: false }))
   if (atBaseIs.NoBase(base) || O.isNone(base.text)) return missing
-  const was = S.decodeOption(BaselineJson)(base.text.value)
+  const was = BaselineJson.decodeOption(base.text.value)
   if (O.isNone(was)) {
     return A.append(
       missing,
@@ -814,9 +1310,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   const sameReader = readsAsNow(was.value.reads)
   // With another reader, only a file the law read at the base is held to what it held there: one that came in from
   // the kit, the registry's components or the tooling holds places nobody counted, and is new to the law.
-  const scopeThere: Result.Result<ReadonlyArray<string>, string> = sameReader
-    ? Result.succeed([])
-    : yield* readScope(base.commit)
+  const scopeThere = yield* scopeAt({ sameReader, commit: base.commit })
   if (Result.isFailure(scopeThere)) {
     return A.append(
       missing,
@@ -834,15 +1328,17 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     if (!A.contains(scopeThere.success, old)) return O.none<Held>()
     const shown = yield* repo.run("git", ["show", `${base.commit}:${old}`], { cwd: repo.root })
     return shown.code === 0
-      ? O.some(countOf(placesIn(readDefaults({ file: old, source: shown.stdout }))))
+      ? O.some(countOf(DefaultsRead.placesIn(readDefaults({ file: old, source: shown.stdout }))))
       : O.none<Held>()
   })
-  const told = (counts: Held) => `[${A.join(A.map(counts, String), ", ")}]`
   const compared = yield* Effect.forEach(
     R.toEntries(now),
     Effect.fnUntraced(function* ([file, counts]): Effect.fn.Return<ReadonlyArray<DefaultsFinding.Ledger>, RepoError> {
       // A file renamed since then is held at what main held it under its old name.
-      const there = yield* heldThere(O.getOrElse(R.get(base.renamed, file), () => file))
+      const there = yield* R.get(base.renamed, file).pipe(
+        O.getOrElse(() => file),
+        heldThere
+      )
       return O.match(there, {
         onNone: () =>
           R.has(input.carried, file)
@@ -876,8 +1372,13 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   // The lines main does not name that say where their places came from: together they take no more of each kind than
   // main's lines for those files held, less what those files still hold here.
   const newlyCarried = yield* Effect.filter(
-    A.filter(R.toEntries(input.carried), ([file]) => R.has(now, file)),
-    ([file]) => Effect.map(heldThere(O.getOrElse(R.get(base.renamed, file), () => file)), O.isNone),
+    R.toEntries(R.intersection(input.carried, now, (from) => from)),
+    ([file]) =>
+      R.get(base.renamed, file).pipe(
+        O.getOrElse(() => file),
+        heldThere,
+        Effect.map(O.isNone)
+      ),
     { concurrency: 1 }
   )
   const sources = A.dedupe(A.flatMap(newlyCarried, ([, from]) => from))
@@ -900,11 +1401,11 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   // A source still holds its own line here, and the line of each file git sees as renamed from it, which takes the
   // source's allowance already: neither is lent again.
   const stillHeld = (from: string): Held =>
-    A.reduce(
-      A.filter(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, was]) => was === from && to !== from),
-      holdsNow(from),
-      (total, [to]) => sum(total, holdsNow(to))
-    )
+    atBaseIs.Found(base)
+      ? R.reduce(base.renamed, holdsNow(from), (total, was, to) =>
+          was === from && to !== from ? sum(total, holdsNow(to)) : total
+        )
+      : holdsNow(from)
   const credit = A.reduce(sourceHeld, none, (total, { from, there }) =>
     O.match(there, {
       onNone: () => total,
@@ -912,34 +1413,186 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     })
   )
   const demand = A.reduce(newlyCarried, none, (total, [file]) => sum(total, holdsNow(file)))
-  const overCredit =
-    A.isReadonlyArrayNonEmpty(newlyCarried) && A.some(A.zip(demand, credit), ([want, has]) => want > has)
-      ? [
-          Said.make({
-            said: `${A.join(
-              A.map(newlyCarried, ([file]) => file),
-              ", "
-            )}  are carried at ${told(demand)} in ${baselineFile}, above the ${told(credit)} main's lines for ${A.join(sources, ", ")} leave: a carried line takes no more than its files held`,
-            grew: true
-          })
-        ]
-      : []
+  const overCredit = overCreditOf({ carried: A.map(newlyCarried, ([file]) => file), demand, credit, sources })
   return A.flatten([missing, A.flatten(compared), unnamed, overCredit])
 })
+
+/** Where this branch left main, read only when a baseline is kept. */
+const baseOf = ({
+  kept,
+  present
+}: {
+  readonly kept: boolean
+  readonly present: ReadonlyArray<string>
+}): Effect.Effect<AtBase, RepoError, Repo> => (kept ? atBase(baselineFile, present) : Effect.succeed(noBase))
+
+/** What the whole tree's run holds the baseline to: main's, or a word that it was written for fewer things. */
+const againstWhen = Effect.fnUntraced(function* (input: {
+  readonly kept: boolean
+  readonly narrowed: boolean
+  readonly stale: boolean
+  readonly main: Parameters<typeof againstMain>[0]
+}): Effect.fn.Return<ReadonlyArray<DefaultsFinding.Ledger>, RepoError, Repo> {
+  if (!input.kept || input.narrowed) return []
+  if (!input.stale) return yield* againstMain(input.main)
+  if (input.main.write) return []
+  return [
+    Said.make({
+      said: `${baselineFile} was written before the law counted what it counts now (${A.join(whatIsCounted, ", ")}): bun run beep laws defaults --write records the tree anew`,
+      grew: false
+    })
+  ]
+})
+
+/** The exemptions that name no file the law reads, said only by a run over the whole tree. */
+const orphanedOf = ({
+  narrowed,
+  exempt,
+  files
+}: {
+  readonly narrowed: boolean
+  readonly exempt: ReadonlyArray<DefaultsExemption>
+  readonly files: ReadonlyArray<string>
+}): ReadonlyArray<string> =>
+  narrowed
+    ? []
+    : A.map(
+        A.filter(exempt, (one) => !A.contains(files, one.file)),
+        (one) =>
+          `${one.file}  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)`
+      )
+
+/** The files over what they may hold, none while a first `--write` records the tree. */
+const overOf = <Counted extends { readonly count: Held; readonly may: Held }>({
+  write,
+  kept,
+  stale,
+  counted
+}: {
+  readonly write: boolean
+  readonly kept: boolean
+  readonly stale: boolean
+  readonly counted: ReadonlyArray<Counted>
+}): ReadonlyArray<Counted> => {
+  // The first `--write`, with no baseline file yet, records the tree as it stands: nothing can be over nothing kept.
+  const starting = write && (!kept || stale)
+  return starting ? [] : A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now > may))
+}
+
+/** Whether the run is broken: a place over its line, or a baseline that grew against main's. */
+const isBroken = ({
+  places,
+  against
+}: {
+  readonly places: ReadonlyArray<DefaultsFinding>
+  readonly against: ReadonlyArray<DefaultsFinding.Ledger>
+}): boolean => A.isReadonlyArrayNonEmpty(places) || A.some(against, (one) => one.grew)
+
+/** Writes the baseline anew from the files that hold places, each carried line with its sources. */
+const writeBaseline = Effect.fnUntraced(function* ({
+  holding,
+  carried,
+  baselinePath
+}: {
+  readonly holding: ReadonlyArray<{ readonly file: string; readonly count: Held }>
+  readonly carried: R.ReadonlyRecord<string, Carried["from"]>
+  readonly baselinePath: string
+}): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo> {
+  const repo = yield* Repo
+  const lines = yield* Effect.forEach(
+    A.sortWith(
+      holding,
+      (one) => one.file,
+      (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+    ),
+    Effect.fnUntraced(function* (one): Effect.fn.Return<string, S.SchemaError> {
+      const key = yield* encodeKey(one.file)
+      const counts = `[${A.join(A.map(one.count, String), ", ")}]`
+      const from = R.get(carried, one.file)
+      if (O.isNone(from)) return `    ${key}: ${counts}`
+      const paths = yield* Effect.forEach(from.value, (path) => encodeKey(path), { concurrency: 1 })
+      // As the formatter lays it out, so a written baseline passes the format check.
+      return `    ${key}: {\n      "held": ${counts},\n      "from": [${A.join(paths, ", ")}]\n    }`
+    }),
+    { concurrency: 1 }
+  )
+  const reads = yield* Effect.forEach(whatIsCounted, (one) => encodeKey(one), { concurrency: 1 })
+  const body = A.isArrayNonEmpty(lines) ? `{\n${A.join(lines, ",\n")}\n  }` : "{}"
+  yield* repo.write(
+    baselinePath,
+    `{\n  "counts": ["Fallback", "Absence", "Unwrap", "Normalise"],\n  "reads": [\n    ${A.join(reads, ",\n    ")}\n  ],\n  "files": ${body}\n}\n`
+  )
+  return A.of<DefaultsFinding>(DefaultsFinding.cases.Wrote.make({ files: holding.length }))
+})
+
+/** A clean run: the files read and what they hold, and how many hold fewer than their line allows. */
+const settled = (input: {
+  readonly counted: ReadonlyArray<{ readonly count: Held; readonly may: Held }>
+  readonly files: number
+}): ReadonlyArray<DefaultsFinding> => {
+  const below = A.filter(input.counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now < may)).length
+  const clean = DefaultsFinding.cases.Clean.make({
+    files: input.files,
+    held: A.reduce(input.counted, none, (total, one) => sum(total, one.count))
+  })
+  return below > 0
+    ? A.make<[DefaultsFinding, DefaultsFinding]>(clean, DefaultsFinding.cases.Below.make({ files: below }))
+    : A.of<DefaultsFinding>(clean)
+}
 
 /**
  * Checks the files against the baseline, or with `write` lowers the baseline to what the tree holds.
  *
- * @param only The files to read, from the root or from the folder the command runs in; every file when none is named.
- * @param options `write` lowers the baseline: refused with files named, and when any file is over its baseline.
- *   `exempt` is the files that keep places on purpose: the command passes `exemptions`. It has no default, so a test
- *   in a made-up tree says which it means and is not failed for a file of this repository that its tree lacks.
+ * **Details**
+ *
+ * File names resolve from the root or the current folder. Omitting them scans every file. Writing a lower baseline
+ * requires a full scan and fails if any file exceeds its allowance. The caller supplies the exemptions explicitly,
+ * so a test can name the files in its own tree.
+ *
+ * @category programs
  */
 export const defaults: {
+  /**
+   * Data-last. Refusing to rewrite a workspace baseline from one file.
+   *
+   * **Example** (Refusing to rewrite a workspace baseline from one file)
+   *
+   * ```ts
+   * import * as R from "effect/Record"
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults({ write: true, exempt: [] })([file])
+   * const findings = await Effect.runPromise(inGitTree(R.singleton(file, "export const count = 1"), run))
+   * A.map(findings, (finding) => finding._tag) // => ["NoWrite"]
+   * ```
+   */
   (options: {
     readonly write: boolean
     readonly exempt: ReadonlyArray<DefaultsExemption>
   }): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
+  /**
+   * Data-first. Counting a clean file in the requested scope.
+   *
+   * **Example** (Counting a clean file in the requested scope)
+   *
+   * ```ts
+   * import * as R from "effect/Record"
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults([file], { write: false, exempt: [] })
+   * const findings = await Effect.runPromise(inGitTree(R.singleton(file, "export const count = 1"), run))
+   * const files = A.flatMap(findings, (finding) => finding._tag === "Clean" ? [finding.files] : [])
+   * files // => [1]
+   * ```
+   */
   (
     self: ReadonlyArray<string>,
     options: { readonly write: boolean; readonly exempt: ReadonlyArray<DefaultsExemption> }
@@ -965,13 +1618,13 @@ export const defaults: {
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
     const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
-    const files = A.isReadonlyArrayNonEmpty(asked) ? A.filter(present, (file) => A.contains(asked, file)) : present
+    const files = namedIn({ asked, listed: present })
     const baselinePath = repo.join(repo.root, baselineFile)
     const kept = yield* repo.exists(baselinePath)
     const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
     const lines = O.match(stored, { onNone: (): DefaultsBaseline["files"] => ({}), onSome: (one) => one.files })
-    const baseline: Readonly<Record<string, Held>> = R.map(lines, heldOf)
-    const carried: Readonly<Record<string, Carried["from"]>> = R.filterMap(lines, (line) =>
+    const baseline: R.ReadonlyRecord<string, Held> = R.map(lines, heldOf)
+    const carried: R.ReadonlyRecord<string, Carried["from"]> = R.filterMap(lines, (line) =>
       BaselineLine.guards.Carried(line) ? Result.succeed(line.from) : Result.failVoid
     )
     // A baseline written before the reader counted more holds numbers of fewer things: every file would be over it for
@@ -979,21 +1632,14 @@ export const defaults: {
     const stale = O.exists(stored, (one) => !readsAsNow(one.reads))
     // The base is read once: the whole tree's run holds the baseline against it, and every run follows a file renamed
     // since, so a file moved with `git mv` keeps its line's allowance and `--write` moves the line.
-    const base: AtBase = kept ? yield* atBase(baselineFile, present) : noBase
+    const base = yield* baseOf({ kept, present })
     // Given files, the law leaves the baseline to the run over the whole tree.
-    const against: ReadonlyArray<DefaultsFinding.Ledger> =
-      !kept || A.isReadonlyArrayNonEmpty(only)
-        ? []
-        : !stale
-          ? yield* againstMain({ now: baseline, carried, write, base, inScope, present })
-          : write
-            ? []
-            : [
-                Said.make({
-                  said: `${baselineFile} was written before the law counted what it counts now (${A.join(whatIsCounted, ", ")}): bun run beep laws defaults --write records the tree anew`,
-                  grew: false
-                })
-              ]
+    const against = yield* againstWhen({
+      kept,
+      narrowed: A.isReadonlyArrayNonEmpty(only),
+      stale,
+      main: { now: baseline, carried, write, base, inScope, present }
+    })
     const isExempt: {
       (kind: DefaultsKind): (file: string) => boolean
       (file: string, kind: DefaultsKind): boolean
@@ -1002,13 +1648,7 @@ export const defaults: {
     )
     // An exemption outlives its file only by mistake, and a new file at that path would inherit it.
     // Held against the files that are there, not git's list: a file deleted and not yet staged is still in the index.
-    const orphaned = A.isReadonlyArrayNonEmpty(only)
-      ? []
-      : A.map(
-          A.filter(exempt, (one) => !A.contains(files, one.file)),
-          (one) =>
-            `${one.file}  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)`
-        )
+    const orphaned = orphanedOf({ narrowed: A.isReadonlyArrayNonEmpty(only), exempt, files })
     const read = yield* Effect.forEach(
       files,
       (file) =>
@@ -1016,8 +1656,8 @@ export const defaults: {
           const one = readDefaults({ file, source })
           return {
             file,
-            unread: complaintOf(one),
-            found: A.filter(placesIn(one), (place) => !isExempt(file, place.kind))
+            unread: DefaultsRead.complaintOf(one),
+            found: A.filter(DefaultsRead.placesIn(one), (place) => !isExempt(file, place.kind))
           }
         }),
       { concurrency: 1 }
@@ -1033,24 +1673,21 @@ export const defaults: {
       count: countOf(one.found),
       // A file the baseline names holds to its line; a renamed one to its old name's (atBase keeps only a move whose old
       // name the law lists no file at); any other may hold none.
-      may: O.match(
-        O.orElse(R.get(baseline, one.file), () =>
+      may: R.get(baseline, one.file).pipe(
+        O.orElse(() =>
           O.flatMap(atBaseIs.Found(base) ? R.get(base.renamed, one.file) : O.none(), (was) => R.get(baseline, was))
         ),
-        { onNone: () => none, onSome: identity }
+        O.getOrElse(() => none)
       )
     }))
-    // The first `--write`, with no baseline file yet, records the tree as it stands: nothing can be over nothing kept.
-    const starting = write && (!kept || stale)
-    const over = starting
-      ? []
-      : A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now > may))
+    const over = overOf({ write, kept, stale, counted })
     const problems = yield* Effect.forEach(
       over,
       Effect.fnUntraced(function* (one): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError> {
         // What the file held when it was last committed says which places are new; a file never committed has none.
         const committed = yield* repo.run("git", ["show", `HEAD:${one.file}`], { cwd: repo.root })
-        const before = committed.code === 0 ? placesIn(readDefaults({ file: one.file, source: committed.stdout })) : []
+        const before =
+          committed.code === 0 ? DefaultsRead.placesIn(readDefaults({ file: one.file, source: committed.stdout })) : []
         const overs = A.flatMap(A.zip(kinds, A.zip(one.count, one.may)), ([kind, [now, may]]) => {
           if (now <= may) return []
           const ofKind = A.filter(one.found, (place) => place.kind === kind)
@@ -1097,45 +1734,11 @@ export const defaults: {
     if (A.isReadonlyArrayNonEmpty(failures)) {
       return A.prepend<DefaultsFinding, DefaultsFinding>(
         failures,
-        DefaultsFinding.cases.Refused.make({
-          broken: A.isReadonlyArrayNonEmpty(places) || A.some(against, (one) => one.grew)
-        })
+        DefaultsFinding.cases.Refused.make({ broken: isBroken({ places, against }) })
       )
     }
     const holding = A.filter(counted, (one) => A.some(one.count, (count) => count > 0))
-    if (write) {
-      const lines = yield* Effect.forEach(
-        A.sortWith(
-          holding,
-          (one) => one.file,
-          (a, b) => (a < b ? -1 : a > b ? 1 : 0)
-        ),
-        Effect.fnUntraced(function* (one): Effect.fn.Return<string, S.SchemaError> {
-          const key = yield* encodeKey(one.file)
-          const counts = `[${A.join(A.map(one.count, String), ", ")}]`
-          const from = R.get(carried, one.file)
-          if (O.isNone(from)) return `    ${key}: ${counts}`
-          const paths = yield* Effect.forEach(from.value, (path) => encodeKey(path), { concurrency: 1 })
-          // As the formatter lays it out, so a written baseline passes the format check.
-          return `    ${key}: {\n      "held": ${counts},\n      "from": [${A.join(paths, ", ")}]\n    }`
-        }),
-        { concurrency: 1 }
-      )
-      const reads = yield* Effect.forEach(whatIsCounted, (one) => encodeKey(one), { concurrency: 1 })
-      const body = A.isArrayNonEmpty(lines) ? `{\n${A.join(lines, ",\n")}\n  }` : "{}"
-      yield* repo.write(
-        baselinePath,
-        `{\n  "counts": ["Fallback", "Absence", "Unwrap", "Normalise"],\n  "reads": [\n    ${A.join(reads, ",\n    ")}\n  ],\n  "files": ${body}\n}\n`
-      )
-      return A.of<DefaultsFinding>(DefaultsFinding.cases.Wrote.make({ files: holding.length }))
-    }
-    const below = A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now < may)).length
-    const clean = DefaultsFinding.cases.Clean.make({
-      files: files.length,
-      held: A.reduce(counted, none, (total, one) => sum(total, one.count))
-    })
-    return below > 0
-      ? A.make<[DefaultsFinding, DefaultsFinding]>(clean, DefaultsFinding.cases.Below.make({ files: below }))
-      : A.of<DefaultsFinding>(clean)
+    if (write) return yield* writeBaseline({ holding, carried, baselinePath })
+    return settled({ counted, files: files.length })
   })
 )

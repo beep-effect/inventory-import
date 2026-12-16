@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01a734d33ccedbe30b19d095eac41b793cb4ca6375fe31f87aa02793b8449700",
+  "review_key": "similar-code:review:v1:db85f8a6e287830f453f5c0f15c7ad73d53bdfdf6d236fc6f9d4ce05ac13561d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ofAConfirmThatCloses is a guard family for a ConfirmImport closing an open import; Import.ofAMatch is a guard family for a MatchColumn on an import open before and after. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

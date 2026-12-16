@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f753fdbf4c10e43222f7f555329b7f8719e07950fc02ec9d4d194935f1796a8a",
+  "review_key": "similar-code:review:v1:ac464de9a520db7e9c9d632c7272dd4963901a1ce1528bc99fa5866d779d3b8f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parsePrimitive parses a partial X-range and desugars it into several comparators; parseComparatorCore requires a full version, rejects a repeated operator and builds one comparator defaulting to `=`."
+}

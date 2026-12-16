@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:545c78d75d7d69ffb499ff438d32f6409f65af475c513ce51c584fb0ee6a9129",
+  "review_key": "similar-code:review:v1:fa91cbafcffa0780144bca545d482a87015abc405f691af0bbcca2d5babd1e60",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lsTreeEntryOf reads `<mode> <type> <oid>\\t<path>` and checks the object type; lsFilesEntryOf reads `<mode> <oid> <stage>\\t<path>` and decodes the stage 0..3. Two git record formats with different fields and refusals."
+}

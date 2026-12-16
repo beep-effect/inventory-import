@@ -56,12 +56,11 @@ interface Marked {
 
 /** The lines of a text, numbered from 1, each marked in or out of a code block. */
 const markedLines = (text: string): ReadonlyArray<Marked> =>
-  A.reduce(Str.split("\n")(text), { lines: A.empty<Marked>(), open: false }, ({ lines, open }, text, index) => {
+  A.mapAccum(Str.split("\n")(text), false, (open, text, index): readonly [boolean, Marked] => {
     const at = StandardLine.make({ line: index + 1, text })
-    return fence.test(text)
-      ? { lines: A.append(lines, { at, code: true }), open: !open }
-      : { lines: A.append(lines, { at, code: open }), open }
-  }).lines
+    const toggles = fence.test(text)
+    return [toggles ? !open : open, { at, code: toggles || open }]
+  })[1]
 
 /** The level of a heading outside a code block: its number of hashes; none for any other line. */
 const levelOf = (marked: Marked): O.Option<number> =>
@@ -88,9 +87,14 @@ const ruleOf = (marked: Marked): O.Option<{ readonly id: string; readonly level:
  * the next heading of its level or above. Of those lines it keeps each that starts `Check:` or `Judged:` outside a code
  * block, and the last that is not blank.
  *
- * @param text - The standard's text.
- * @returns Its numbered rules, in the order they are written.
- * @category rules
+ * **Details**
+ *
+ * `text` — The standard's text.
+ *
+ * Returns its numbered rules, in the order they are written.
+ *
+ *
+ * @category getters
  */
 export const numberedRules = (text: string): ReadonlyArray<NumberedRule> => {
   const lines = markedLines(text)
@@ -124,9 +128,14 @@ export const numberedRules = (text: string): ReadonlyArray<NumberedRule> => {
  * A closing line read: a `Check:` naming each command between backticks, separated by `, `, or a `Judged:` naming
  * who; none when the line is of neither form.
  *
- * @param text - The line.
- * @returns What it says, or none.
- * @category rules
+ * **Details**
+ *
+ * `text` — The line.
+ *
+ * Returns what it says, or none.
+ *
+ *
+ * @category getters
  */
 export const closingOf = (text: string): O.Option<RuleClosing> =>
   pipe(
@@ -150,10 +159,16 @@ export const closingOf = (text: string): O.Option<RuleClosing> =>
 /**
  * The commands a `Check:` may name: the root's scripts, and the path after the root of each command of `beep`'s help.
  *
- * @param options.scripts - The root's scripts, by name.
- * @param options.commands - The commands of `beep`'s help, the root first.
- * @returns The commands.
- * @category rules
+ * **Details**
+ *
+ * `options.scripts` — The root's scripts, by name.
+ *
+ * `options.commands` — The commands of `beep`'s help, the root first.
+ *
+ * Returns the commands.
+ *
+ *
+ * @category getters
  */
 export const knownCommandsOf = (options: {
   readonly scripts: R.ReadonlyRecord<string, string>
@@ -169,10 +184,16 @@ export const knownCommandsOf = (options: {
  * `bun run beep`, the words that follow up to the first that is no command's word (a flag, a file, an argument) are
  * the path of a command of `beep`'s help.
  *
- * @param options.command - The command, as the `Check:` writes it.
- * @param options.known - The root's scripts and `beep`'s commands.
- * @returns Whether it is one there is.
- * @category rules
+ * **Details**
+ *
+ * `options.command` — The command, as the `Check:` writes it.
+ *
+ * `options.known` — The root's scripts and `beep`'s commands.
+ *
+ * Returns whether it is one there is.
+ *
+ *
+ * @category predicates
  */
 export const isKnownCommand = (options: { readonly command: string; readonly known: KnownCommands }): boolean => {
   const words = A.filter(Str.split(" ")(Str.trim(options.command)), Str.isNonEmpty)
@@ -195,10 +216,16 @@ export const isKnownCommand = (options: { readonly command: string; readonly kno
  * A rule's one closing line, read: refused when the rule has none, has more than one, has one that is not its last
  * line, or has one of neither form.
  *
- * @param options.file - The standard, from the root.
- * @param options.rule - The rule.
- * @returns What the closing line says, with its line, or the refusal.
- * @category rules
+ * **Details**
+ *
+ * `options.file` — The standard, from the root.
+ *
+ * `options.rule` — The rule.
+ *
+ * Returns what the closing line says, with its line, or the refusal.
+ *
+ *
+ * @category getters
  */
 export const closingOfRule = (options: {
   readonly file: string
@@ -235,10 +262,16 @@ export const closingOfRule = (options: {
  * Every numbered rule of the standards against its closing line: each refusal, or, with none, how many standards hold
  * numbered rules and how many rules end with a `Check:` and with a `Judged:`.
  *
- * @param options.standards - Each standard, from the root, with its text.
- * @param options.known - The commands a `Check:` may name.
- * @returns The findings.
- * @category rules
+ * **Details**
+ *
+ * `options.standards` — Each standard, from the root, with its text.
+ *
+ * `options.known` — The commands a `Check:` may name.
+ *
+ * Returns the findings.
+ *
+ *
+ * @category getters
  */
 export const ruleChecksOf = (options: {
   readonly standards: ReadonlyArray<{ readonly file: string; readonly text: string }>
@@ -273,7 +306,7 @@ export const ruleChecksOf = (options: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const ruleChecksSentence: (finding: RuleChecksFinding) => Line = RuleChecksFinding.match({
   Missing: ({ file, line, rule }) =>

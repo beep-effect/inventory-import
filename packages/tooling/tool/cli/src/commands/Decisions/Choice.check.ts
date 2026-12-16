@@ -3,6 +3,8 @@
  * `asked`, `options`, `recommended` and `answer` once answered, and `options` and `recommended` only while open; every
  * decision that carries any of them carries it in its shape.
  *
+ * **Details**
+ *
  * A decision is new when the merge base holds neither its path nor a frozen answer uniquely matched to it. This also
  * checks Markdown-only branches. A missing main or shallow history fails the comparison. Outside Git, without
  * shared history, or with a resolvable main but no HEAD in a full checkout, only field shapes are checked.
@@ -39,7 +41,7 @@ const decided =
 /**
  * The five fields as an answered decision writes them, under `state:`.
  *
- * @category rendering
+ * @category constants
  */
 export const answeredExample: string = A.join(
   [
@@ -57,7 +59,7 @@ export const answeredExample: string = A.join(
 /**
  * The two fields as an open decision writes them, under `state: open`.
  *
- * @category rendering
+ * @category constants
  */
 export const openExample: string = A.join(
   [
@@ -90,7 +92,7 @@ const listed = (keys: ReadonlyArray<ChoiceKey>): string => {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const choiceSentence: (finding: ChoiceFinding) => Line = ChoiceFinding.match({
   Missing: ({ file, line, state, keys }) =>
@@ -145,7 +147,7 @@ export const choiceSentence: (finding: ChoiceFinding) => Line = ChoiceFinding.ma
 /**
  * Every decision file's who-chose fields: each new one complete, every one in shape.
  *
- * @category rules
+ * @category programs
  */
 export const choices = Effect.fn("Decisions.choices")(function* (
   comparison?: DecisionComparison

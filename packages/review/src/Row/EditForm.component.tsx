@@ -22,8 +22,13 @@ import type { CellEditor } from "../Region/ReviewRegion.rules.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 import { EditScope } from "./EditForm.atoms.ts"
 import { Overlay } from "./Overlay.component.tsx"
-import { readEdit, tooLong } from "./values/EditText.value.ts"
+import { EditText } from "./values/EditText.value.ts"
 
+/**
+ * The field label, current text, button size and callbacks for a cell edit.
+ *
+ * @category models
+ */
 export type EditFormProps = {
   readonly label: string
   readonly value: string
@@ -32,16 +37,20 @@ export type EditFormProps = {
   readonly onSave: (value: string) => void
 }
 
-/** One field for the value that is wrong. Enter saves; the row is checked again by the caller's rule. */
+/**
+ * One field for the value that is wrong. Enter saves; the row is checked again by the caller's rule.
+ *
+ * @category constructors
+ */
 export function EditForm(props: EditFormProps) {
   return (
     <EditScope.Provider value={props.value}>
-      <EditBody {...props} />
+      <EditBody label={props.label} size={props.size} onSave={props.onSave} />
     </EditScope.Provider>
   )
 }
 
-function EditBody(props: EditFormProps) {
+function EditBody(props: Omit<EditFormProps, "value">) {
   const say = useControls()
   const id = React.useId()
   const [value, setValue] = useAtom(EditScope.use())
@@ -61,10 +70,10 @@ function EditBody(props: EditFormProps) {
           autoFocus
           autoComplete="off"
           className="max-md:h-11"
-          aria-invalid={tooLong(value) || undefined}
-          onChange={(event) => setValue(readEdit(event.target.value))}
+          aria-invalid={EditText.shape.tooLong(value) || undefined}
+          onChange={(event) => setValue(EditText.codec.read(event.target.value))}
         />
-        {tooLong(value) ? (
+        {EditText.shape.tooLong(value) ? (
           <FieldError>{say(RegionControl.cases.MaxCell.make({ count: cellTextMax }))}</FieldError>
         ) : null}
       </Field>
@@ -91,7 +100,7 @@ export type EditFormPanelProps = EditFormProps & {
 /**
  * The editor for a row, in a popover on a wide screen and a sheet on a phone.
  *
- * @category formatting
+ * @category constructors
  */
 export function EditFormPanel(props: EditFormPanelProps) {
   const { name, label: field, own, ask, guess, size, value, onSave, onAccept } = props

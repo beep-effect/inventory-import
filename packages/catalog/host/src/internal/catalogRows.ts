@@ -35,16 +35,16 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { DisplayName } from "@inventory/kernel/Text"
 
-import { StoredOutcome } from "../ImportBatchStore.adapter.ts"
 import { storedChange } from "./changeInsert.ts"
 import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
 import { JournalEntry } from "./draftJournal.ts"
-import { copyFields, heldItemRows } from "./heldItemRows.ts"
 import { $I } from "./identity.ts"
 import { ListName, batchReadFields, listCodecs } from "./importKit.ts"
 import { currentOutcomeFields, earlierOutcomeFields } from "./importRows.ts"
-import { itemReadFields } from "./itemRow.ts"
+import { itemFamilyRows } from "./itemStorageRows.ts"
+import { currentStoredOutcome, earlierStoredOutcome } from "./storedOutcome.ts"
 import { suggestionRows } from "./storedSuggestion.ts"
 
 /** A row of `importUploadChunk` under its stored names. */
@@ -289,6 +289,10 @@ class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly bra
     importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
     confirmedById: MemberId.pipe(S.annotateKey({ description: "Member who confirmed the import" })),
     confirmedByName: S.String.pipe(S.annotateKey({ description: "Name of the member at confirm" })),
+    confirmedOperator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who confirmed" }),
+      S.OptionFromNullOr
+    ),
     confirmedAt: D1Instant.pipe(S.annotateKey({ description: "When the member confirmed" })),
     created: S.Natural.pipe(
       S.annotateKey({ description: "Number of items created after writing completes" }),
@@ -310,6 +314,10 @@ class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly bra
       S.OptionFromNullOr
     ),
     takenBackByName: S.String.pipe(S.annotateKey({ description: "Name recorded at take-back" }), S.OptionFromNullOr),
+    takenBackOperator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who took the import back" }),
+      S.OptionFromNullOr
+    ),
     takenBackAt: D1Instant.pipe(S.annotateKey({ description: "When the take-back was recorded" }), S.OptionFromNullOr),
     removed: S.Natural.pipe(
       S.annotateKey({ description: "Number of items removed by the take-back" }),
@@ -321,9 +329,11 @@ class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly bra
     ),
     kept: S.Natural.pipe(S.annotateKey({ description: "Number of items kept by the take-back" }), S.OptionFromNullOr)
   }).pipe($I.annotate("ImportBatchRowFields", { description: "A row of `importBatchRow` under its stored names." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 type ImportBatchRowValues = S.Struct.Type<typeof ImportBatchRowFields.fields>
-const GeneratedImportBatchRow = S.declare<ImportBatchRowValues>(S.is(ImportBatchRowFields), {
+const GeneratedImportBatchRow = S.declare<ImportBatchRowValues>(ImportBatchRowFields.is, {
   description: "A projected batch with complete confirmation and take-back groups",
   toCodecArbitrary: () =>
     S.link<ImportBatchRowValues>()(ImportBatchRowFields, {
@@ -388,9 +398,11 @@ class ImportChangeRowFields extends S.Opaque<ImportChangeRowFields, { readonly b
     ),
     at: D1Instant.pipe(S.annotateKey({ description: "When the change was written" }))
   }).pipe($I.annotate("ImportChangeRowFields", { description: "A row of `importChangeRow` under its stored names." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 type ImportChangeRowValues = S.Struct.Type<typeof ImportChangeRowFields.fields>
-const GeneratedImportChangeRow = S.declare<ImportChangeRowValues>(S.is(ImportChangeRowFields), {
+const GeneratedImportChangeRow = S.declare<ImportChangeRowValues>(ImportChangeRowFields.is, {
   description: "A projected change indexed by its own field and method",
   toCodecArbitrary: () =>
     S.link<ImportChangeRowValues>()(ImportChangeRowFields, {
@@ -419,10 +431,15 @@ class ImportLineRowRecord extends S.Opaque<ImportLineRowRecord, { readonly brand
     id: BatchLine.fields.id,
     actorId: BatchLine.fields.by,
     actorName: BatchLine.fields.byName,
+    operator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who acted" }),
+      S.OptionFromNullOr
+    ),
     action: S.Union([BatchLine.fields.action, S.Literals(["Imported", "TookBack"])]),
     fact: ActivityFact.pipe(S.fromJsonString, S.NullOr),
     detail: BatchLine.fields.detail,
-    createdAt: D1Instant.pipe(S.annotateKey({ description: "When the change was recorded" }))
+    createdAt: D1Instant.pipe(S.annotateKey({ description: "When the change was recorded" })),
+    pressId: BatchLine.fields.press.pipe(S.NullOr)
   }).pipe($I.annotate("ImportLineRowRecord", { description: "The stored row of importLineRow" }))
 ) {}
 
@@ -489,17 +506,6 @@ const ImportDraftFactStorageRow = S.Union([
   $I.annotate("ImportDraftFactStorageRow", { description: "The complete stored row of importDraftFact" })
 )
 
-/** All stored columns of `itemRowCopy`, including those omitted from the reader. */
-class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...copyFields,
-    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
-    stream: S.String.annotateKey({ description: "Journal stream that produced the row" }),
-    seq: S.Int.annotateKey({ description: "Sequence within the stream" }),
-    restored: S.BooleanFromBit.annotateKey({ description: "Whether this stored copy has been restored" })
-  }).pipe($I.annotate("ItemRowCopyStorageRow", { description: "The complete stored row of itemRowCopy" }))
-) {}
-
 /** All stored columns of `importOutcome`, including those omitted from the reader. */
 const ImportOutcomeStorageRow = S.Union([
   S.Struct({ ...currentOutcomeFields, ...scope }),
@@ -513,9 +519,10 @@ const ImportOutcomeStorageRow = S.Union([
 const batchOutcomeScope = {
   organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" })
 }
+// The outcome as `StoredOutcome` reads it, with the organization the row is kept under.
 const ImportOutcomeRowStorageRow = S.Union([
-  S.Struct({ ...StoredOutcome.members[0].fields, ...batchOutcomeScope }),
-  S.Struct({ ...StoredOutcome.members[1].fields, ...batchOutcomeScope })
+  S.Struct({ ...currentStoredOutcome(), ...batchOutcomeScope }),
+  S.Struct({ ...earlierStoredOutcome(), ...batchOutcomeScope })
 ]).pipe(
   S.toTaggedUnion("reasonFormat"),
   $I.annotate("ImportOutcomeRowStorageRow", { description: "The complete stored row of importOutcomeRow" })
@@ -535,22 +542,6 @@ const ImportSuggestionStorageRow = S.Union([
   $I.annotate("ImportSuggestionStorageRow", { description: "The complete stored row of importSuggestion" })
 )
 
-/** All stored columns of `item`, including those omitted from the reader. */
-class ItemStorageRow extends S.Opaque<ItemStorageRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...itemReadFields,
-    ...scope,
-    skuKey: S.String.annotateKey({ description: "Normalized stock code used for lookup" }),
-    batchId: S.String.annotateKey({ description: "Confirm that produced the item" }),
-    sourceRow: S.Int.annotateKey({ description: "Row number in the imported file" }),
-    sourcePart: S.Int.annotateKey({ description: "Part of the source row" }),
-    createdById: MemberId.annotateKey({ description: "Member who created the item" }),
-    updatedById: nullableMember.annotateKey({ description: "Member who last updated the item" }),
-    updatedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at the last item update" }),
-    updatedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the row was last updated" })
-  }).pipe($I.annotate("ItemStorageRow", { description: "The complete stored row of item" }))
-) {}
-
 /** All stored columns of `importBatch`, including those omitted from the reader. */
 class ImportBatchStorageRow extends S.Opaque<ImportBatchStorageRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -561,6 +552,10 @@ class ImportBatchStorageRow extends S.Opaque<ImportBatchStorageRow, { readonly b
     ),
     catalogHash: SourceHash.pipe(
       S.annotateKey({ description: "The edition of the catalogs at Confirm" }),
+      S.OptionFromNullOr
+    ),
+    confirmedOperator: DisplayName.pipe(
+      S.annotateKey({ description: "Operator signed in as the member who confirmed" }),
       S.OptionFromNullOr
     ),
     ...scope,
@@ -589,18 +584,22 @@ class ImportDecisionStorageRow extends S.Opaque<ImportDecisionStorageRow, { read
   }).pipe($I.annotate("ImportDecisionStorageRow", { description: "The complete stored row of importDecision" }))
 ) {}
 
-/** Row codecs by stored table name. */
+/**
+ * Row codecs by stored table name.
+ *
+ * @category constants
+ */
 export const catalogRows = {
   importUpload: ImportUploadStorageRow,
   importDraft: ImportDraftStorageRow,
   confirmPlan: ConfirmPlanStorageRow,
   importDraftFact: ImportDraftFactStorageRow,
-  itemRow: heldItemRows.created,
-  itemRowCopy: ItemRowCopyStorageRow,
+  itemRow: itemFamilyRows.itemRow,
+  itemRowCopy: itemFamilyRows.itemRowCopy,
   importOutcome: ImportOutcomeStorageRow,
   importOutcomeRow: ImportOutcomeRowStorageRow,
   importSuggestion: ImportSuggestionStorageRow,
-  item: ItemStorageRow,
+  item: itemFamilyRows.item,
   importBatch: ImportBatchStorageRow,
   importDecision: ImportDecisionStorageRow,
   importUploadChunk: ImportUploadChunkRecord,

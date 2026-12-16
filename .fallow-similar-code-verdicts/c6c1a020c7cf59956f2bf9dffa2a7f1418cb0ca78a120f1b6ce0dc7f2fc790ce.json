@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c6c1a020c7cf59956f2bf9dffa2a7f1418cb0ca78a120f1b6ce0dc7f2fc790ce",
+  "review_key": "similar-code:review:v1:3b25f50084c92a031f58d9de46db08ffba702f7574b8ee51ea8ef9a3adfa85d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "attributesOf returns the attributes of every span with a name; linesOf returns the events of the last such span. Different parts of the recording."
+}

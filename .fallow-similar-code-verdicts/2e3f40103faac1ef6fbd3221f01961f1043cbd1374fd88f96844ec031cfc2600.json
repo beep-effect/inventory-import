@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e3f40103faac1ef6fbd3221f01961f1043cbd1374fd88f96844ec031cfc2600",
+  "review_key": "similar-code:review:v1:e347298c78012241f494787f7b380e445281ea4435db020bf22fc0046eb2910d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test undo makes an UndoRowStep command; Group.story.test undoneToNothing makes the ActCounted event of an undo that leaves nothing. Command vs event."
+}

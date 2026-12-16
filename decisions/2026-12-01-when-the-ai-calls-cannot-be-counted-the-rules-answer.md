@@ -3,6 +3,12 @@ type: Decision
 title: "When the day's AI calls cannot be counted, the model is not asked and the rules answer"
 date: 2026-12-01
 state: answered
+governs:
+  - apps/inventory/test/server/WorkerFaults.slow.test.ts
+  - apps/inventory/src/server/Models.service.ts#ModelAllowanceOverUsage
+  - apps/model/src/CallAllowance.layer.ts#CallAllowanceOverUsage
+  - packages/usage/contract/src/Allowance/ModelAllowance.port.ts#uncountedSentence
+  - packages/usage/contract/src/Allowance/values/AllowanceAnswer.value.ts#AllowanceAnswer
 ---
 
 **Decision:** Every AI feature (the table assistant, the suggestions, the check that the key works) takes one of the

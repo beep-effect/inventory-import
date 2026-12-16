@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { SchemaError } from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -27,6 +28,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
+  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -35,7 +37,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -58,8 +60,11 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { savedBy, savedIn } from "./support/saved.ts"
+import { pageIdOf, pastImportsOf, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a take-back after two confirms", (it) => {
@@ -77,15 +82,17 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -109,36 +116,44 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const firstResult = firstResultOption.value
       expect(firstResult.created).toBe(155)
       // Listed among the past imports at once, its items counted from what is stored.
-      const listed = yield* client.imports.past().pipe(marcus)
-      expect(A.map(listed.imports, (past) => [past.id, past.status, past.items, past.notImported])).toEqual([
+      const listed = yield* pastImportsOf("org_prairie")
+      expect(A.map(listed, (past) => [past.id, past.status, past.items, past.notImported])).toEqual([
         [staged.id, "Imported", 155, 45]
       ])
       // Opened again, one answer given (the decimal comma on row 55), confirmed again: one more item.
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
+      yield* client.imports.reopen({ params }).pipe(marcus)
+      // The answer is sent as the screen sends an act, in the import's second opening, before the press.
+      yield* savedIn({
+        who: Members.marcus,
+        id: staged.id,
+        set: { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) },
+        opening: 1
+      })
+      const answered = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       const second = yield* client.imports
         .commit({
           params,
           payload: ConfirmRequest.make({
-            ...pressed(reopened),
-            revision: reopened.revision,
-            madeOn: { "row-55": reopened.revision },
-            set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
+            ...pressed(answered),
+            revision: answered.revision,
+            madeOn: {},
+            set: {},
             clear: []
           })
         })
         .pipe(marcus)
       expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(156)
+      expect((yield* storedItems("org_prairie")).length).toBe(156)
 
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const back = yield* client.imports.takeBack({ params, payload: takeBackOf(second) }).pipe(marcus)
       const takeBacks = A.filter(back.history, ImportEvent.guards.TakenBack)
       expect(A.map(takeBacks, (event) => [event.removed, event.kept])).toEqual([[156, 0]])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+      expect((yield* storedItems("org_prairie")).length).toBe(0)
       // Still listed, so its result stays one click away, with nothing of it left in the system.
-      const after = yield* client.imports.past().pipe(marcus)
-      expect(A.map(after.imports, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
+      const after = yield* pastImportsOf("org_prairie")
+      expect(A.map(after, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
       const trail = yield* client.activity.recent().pipe(marcus)
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
@@ -185,14 +200,16 @@ layer(TypedApp)("vendor cost from the file to Items", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
-      TestApiNeeds<"imports" | "items"> | Models
+      | HttpClientError
+      | StorageUnavailable,
+      TestApiNeeds<"imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -214,7 +231,7 @@ layer(TypedApp)("vendor cost from the file to Items", (it) => {
         })
         .pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const items = yield* client.items.list().pipe(marcus)
+      const items = yield* storedItems("org_prairie")
       const stored = A.findFirst(items, (item) => item.sku === "ZZZ-9999")
       expect(O.map(stored, (item) => A.map(item.vendors, (vendor) => digits(vendor.unitCost)))).toEqual(
         O.some(["999999999999.0003"])
@@ -237,9 +254,11 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   Replacement,
   | Effect.Error<ReturnType<typeof upload>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
-  | Effect.Error<ReturnType<TestClient["items"]["list"]>>,
+  | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+  | SchemaError
+  | StorageUnavailable,
   // literal-case: HttpApi group names.
-  TestApiNeeds<"imports" | "items" | "activity">
+  TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
   const marcus = as("mem_marcus")
@@ -250,6 +269,10 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
       payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
+  // The second confirm replaces SHH-9574 on the version `ItemRows` holds when its plan is staged. The first confirm's
+  // items reach the model a moment after its press (on the fixture's clock, only as a test moves it), and a confirm
+  // pressed before then is refused as still writing.
+  yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
   const source = createAlso ? Str.replace("GZN-1338,", "AAA-0002,")(clean) : clean
   const copy = Str.replace(
     "SHH-9574,Oak Foam Insert,Oak foam insert for general use.,packaging,EA,12.33,",
@@ -257,23 +280,21 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   )(source)
   expect(copy).not.toBe(source)
   const second = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
+  // Replace is chosen as the screen chooses it, an act sent to the model before the press, and the press names the
+  // review that act made. A confirm carrying a choice of its own (`set`) is refused: the choice is saved first.
+  yield* savedBy({ who: Members.marcus, id: second.id, set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) } })
+  const chosen = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
   const replaced = yield* client.imports
     .commit({
       params: { id: second.id },
-      payload: ConfirmRequest.make({
-        ...pressed(second),
-        revision: second.revision,
-        madeOn: { "row-2": second.revision },
-        set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
-        clear: []
-      })
+      payload: ConfirmRequest.make({ ...pressed(chosen), revision: chosen.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
   const replacedResultOption = replaced.result
   assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
   const replacedResult = replacedResultOption.value
   expect([replacedResult.updated, replacedResult.created]).toEqual([1, createAlso ? 1 : 0])
-  const stored = yield* client.items.list().pipe(marcus)
+  const stored = yield* storedItems("org_prairie")
   const insertOption = A.findFirst(stored, (item) => item.sku === "SHH-9574")
   assertTrue(O.isSome(insertOption), "expected insert to be present")
   const insert = insertOption.value
@@ -298,15 +319,17 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports" | "activity"> | Models
+      TestApiNeeds<"items" | "imports" | "activity"> | Models | ImportStore
     > {
       const { client, marcus, first, second, replaced } = yield* replaceRow2()
       expect([replaced.takeBack.removable, replaced.takeBack.restorable, replaced.takeBack.changedCount]).toEqual([
@@ -324,7 +347,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       assertTrue(O.isSome(backResultOption), "expected backResult to be present")
       const backResult = backResultOption.value
       expect([back.status, backResult.updated, backResult.takenBack]).toEqual(["TakenBack", 0, 1])
-      const after = yield* client.items.list().pipe(marcus)
+      const after = yield* storedItems("org_prairie")
       const insertOption = A.findFirst(after, (item) => item.sku === "SHH-9574")
       assertTrue(O.isSome(insertOption), "expected insert to be present")
       const insert = insertOption.value
@@ -365,6 +388,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | ItemNotFound
@@ -373,16 +397,19 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports" | "activity"> | Models
+      TestApiNeeds<"items" | "imports" | "activity"> | Models | ImportStore
     > {
       const { client, marcus, second, insert } = yield* replaceRow2()
+      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
       yield* client.items
         .edit({
-          params: { id: insert.id },
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
           payload: ItemEdit.make({
             revision: insert.revision,
+            sku: insert.sku,
             name: "Oak Foam Insert, edited",
             description: insert.description,
             category: insert.category,
@@ -392,14 +419,14 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
             reorderPoint: insert.reorderPoint,
             stocking: insert.stocking,
             lotTracked: insert.lotTracked,
-            firstReceivedOn: insert.firstReceivedOn
+            firstReceivedOn: insert.firstReceivedOn,
+            aisleLabel: insert.aisleLabel
           })
         })
         .pipe(marcus)
       const before = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
       expect([before.takeBack.restorable, before.takeBack.changedCount]).toEqual([0, 1])
       expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["SHH-9574"])
-      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: second.id }, payload: takeBackOf(before) })
         .pipe(marcus)
@@ -412,7 +439,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       const backResult = backResultOption.value
       expect([backResult.updated, backResult.takenBack]).toEqual([1, 0])
       expect([back.takeBack.keptCount, A.map(back.takeBack.kept, (item) => item.sku)]).toEqual([1, ["SHH-9574"]])
-      const stored = yield* client.items.list().pipe(marcus)
+      const stored = yield* storedItems("org_prairie")
       const afterOption = A.findFirst(stored, (item) => item.sku === "SHH-9574")
       assertTrue(O.isSome(afterOption), "expected after to be present")
       const after = afterOption.value
@@ -431,21 +458,24 @@ layer(TypedApp)("take-back counts from D1", (it) => {
     "counts one edited replacement and one edited creation in their own fields",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Effect.Error<ReturnType<typeof importWithReplacement>> | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+      | Effect.Error<ReturnType<typeof importWithReplacement>>
+      | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items" | "activity"> | ImportStore
+      TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
     > {
       const { client, marcus, second, insert } = yield* importWithReplacement(true)
       const store = yield* ImportStore
       const org = OrganizationId.make("org_prairie")
-      const stored = yield* client.items.list().pipe(marcus)
+      const stored = yield* storedItems("org_prairie")
       const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
       assertTrue(O.isSome(created), "expected created to be present")
+      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
 
       yield* client.items
         .edit({
-          params: { id: insert.id },
-          payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert XL, edited" })
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
+          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
         })
         .pipe(marcus)
       const replacementOnly = yield* store.takeBackCounts(second.id, org)
@@ -453,8 +483,8 @@ layer(TypedApp)("take-back counts from D1", (it) => {
 
       yield* client.items
         .edit({
-          params: { id: created.value.id },
-          payload: ItemEdit.make({ ...created.value, name: "Poly Label Roll, edited" })
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: created.value.sku }) },
+          payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
         })
         .pipe(marcus)
       const bothEdited = yield* store.takeBackCounts(second.id, org)
@@ -470,9 +500,11 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
       "names and counts the edited creation and the edited replacement in one batch, its counts adding up, as takeBackState reads them",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Effect.Error<ReturnType<typeof importWithReplacement>> | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+        | Effect.Error<ReturnType<typeof importWithReplacement>>
+        | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
+        | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items" | "activity"> | ImportStore | TakeBackPreviewStore
+        TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore | TakeBackPreviewStore
       > {
         const { client, marcus, second, insert } = yield* importWithReplacement(true)
         const store = yield* ImportStore
@@ -480,19 +512,20 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         const previews = yield* TakeBackPreviewStore
         const previewOf = previews.preview(second.id, org)
         const before = yield* previewOf
-        const stored = yield* client.items.list().pipe(marcus)
+        const stored = yield* storedItems("org_prairie")
         const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
         assertTrue(O.isSome(created), "expected created to be present")
+        yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
         yield* client.items
           .edit({
-            params: { id: insert.id },
-            payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert XL, edited" })
+            params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
+            payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
           })
           .pipe(marcus)
         yield* client.items
           .edit({
-            params: { id: created.value.id },
-            payload: ItemEdit.make({ ...created.value, name: "Poly Label Roll, edited" })
+            params: { id: pageIdOf({ organizationId: "org_prairie", sku: created.value.sku }) },
+            payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
           })
           .pipe(marcus)
         const after = yield* previewOf
@@ -540,6 +573,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | ItemNotFound
@@ -548,9 +582,10 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports" | "activity"> | Models
+      TestApiNeeds<"items" | "imports" | "activity"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -567,21 +602,24 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
           })
         })
         .pipe(marcus)
-      const stored = yield* client.items.list().pipe(marcus)
+      const stored = yield* storedItems("org_prairie")
       const firstOption = A.head(stored)
       assertTrue(O.isSome(firstOption), "expected a stored item")
       const first = firstOption.value
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       yield* client.items
-        .edit({ params: { id: first.id }, payload: ItemEdit.make({ ...first, name: `${first.name}, edited` }) })
+        .edit({
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
+          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+        })
         .pipe(marcus)
 
       const shown = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(shown) })
         .pipe(marcus)
-      // The walk then records `ItemsTakenBack` with the model's own counts (the edit reached only D1, so they differ
-      // and the difference is logged); `ImportTakenBack` keeps what D1 counted.
+      // The walk then records `ItemsTakenBack` with the model's own counts (the model took the edit, and D1's row
+      // followed it); `ImportTakenBack` keeps what D1 counted.
       const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       assertTrue(O.isSome(walked), "expected the model to hold the import")
       expect(walked.value).toMatchObject({ status: "TakenBack" })
@@ -610,7 +648,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
         back.revision,
         back.history.length
       ])
-      const left = yield* client.items.list().pipe(marcus)
+      const left = yield* storedItems("org_prairie")
       expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(trail, (entry) => entry.action === "TookBackAnImport")).toHaveLength(1)
@@ -635,15 +673,17 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | AlreadyImported
       | DraftBusy
       | RevisionAhead
+      | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models
+      TestApiNeeds<"imports" | "items"> | Models | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -678,76 +718,84 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
         "ItemsTakenBack",
         "ImportReopened"
       ])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+      expect((yield* storedItems("org_prairie")).length).toBe(0)
     })
   )
 })
 
-layer(TypedApp)("an item edited on the Items page, then a take-back walked by the model (catalog-22)", (it) => {
-  it.effect(
-    "D1 keeps the edited item, the walk removes it in the model, and the disagreement is logged once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | SchemaError
-      | FileProblem
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | UploadNotFound
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | RevisionAhead
-      | DraftMoved
-      | AcceptsTakenBack
-      | ItemNotFound
-      | ItemChanged
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models
-    > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
-      const marcus = as("mem_marcus")
-      const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
-      const params = { id: staged.id }
-      const confirmed = yield* client.imports
-        .commit({
-          params,
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
+layer(TypedApp)(
+  "an item edited on the Items page, then a take-back walked by the model (catalog-22, catalog-31)",
+  (it) => {
+    it.effect(
+      "D1 keeps the edited item, the model was told of the edit and its walk keeps it too, and no disagreement is logged",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | SchemaError
+        | FileProblem
+        | Forbidden
+        | NotSignedIn
+        | StorageUnavailable
+        | UploadNotFound
+        | ImportNotFound
+        | AlreadyImported
+        | DraftBusy
+        | RevisionAhead
+        | DecisionsInConfirm
+        | DraftMoved
+        | AcceptsTakenBack
+        | ItemNotFound
+        | ItemChanged
+        | BadRequestProblem
+        | RequestRejected
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError
+        | StorageUnavailable,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"imports" | "items"> | Models | ImportStore
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+        const marcus = as("mem_marcus")
+        const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
+        const params = { id: staged.id }
+        const confirmed = yield* client.imports
+          .commit({
+            params,
+            payload: ConfirmRequest.make({
+              ...pressed(staged),
+              revision: staged.revision,
+              madeOn: {},
+              set: {},
+              clear: []
+            })
           })
-        })
-        .pipe(marcus)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const stored = yield* client.items.list().pipe(marcus)
-      const firstOption = A.head(stored)
-      assertTrue(O.isSome(firstOption), "expected the import to have written an item")
-      const first = firstOption.value
-      // An edit on the Items page reaches only D1 until EditItem (catalog-31, move 4).
-      yield* client.items
-        .edit({ params: { id: first.id }, payload: ItemEdit.make({ ...first, name: `${first.name}, edited` }) })
-        .pipe(marcus)
-      const mark = yield* logMark
-      const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)
-      const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
-      const logged = yield* loggedSince(mark)
-      // What the person reads is D1's: one item kept and named.
-      expect([back.takeBack.keptCount, A.map(back.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
-      const left = yield* client.items.list().pipe(marcus)
-      expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
-      // The model never saw the edit: its walk removed every item it held.
-      assertTrue(O.isSome(walked), "expected the model to hold the import")
-      expect(walked.value).toMatchObject({ status: "TakenBack", removed: 155, kept: 0, inForce: 0 })
-      expect(Str.split("The catalog's model and D1 disagree")(logged)).toHaveLength(2)
-      expect(logged).toContain(staged.id)
-    })
-  )
-})
+          .pipe(marcus)
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        const stored = yield* storedItems("org_prairie")
+        const firstOption = A.head(stored)
+        assertTrue(O.isSome(firstOption), "expected the import to have written an item")
+        const first = firstOption.value
+        // An edit on the Items page is the model's EditItem, and D1's row follows it before the endpoint answers.
+        yield* client.items
+          .edit({
+            params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
+            payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+          })
+          .pipe(marcus)
+        const mark = yield* logMark
+        const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)
+        const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+        const logged = yield* loggedSince(mark)
+        // What the person reads is D1's: one item kept and named.
+        expect([back.takeBack.keptCount, A.map(back.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
+        const left = yield* storedItems("org_prairie")
+        expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
+        // The model holds the edit: its walk keeps the one item the edit changed, as D1 does.
+        assertTrue(O.isSome(walked), "expected the model to hold the import")
+        expect(walked.value).toMatchObject({ status: "TakenBack", removed: 154, kept: 1 })
+        expect(Str.split("The catalog's model and D1 disagree")(logged)).toHaveLength(1)
+        expect(Str.split("the model's edit stands")(logged)).toHaveLength(1)
+      })
+    )
+  }
+)

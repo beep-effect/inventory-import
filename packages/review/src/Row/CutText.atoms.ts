@@ -13,6 +13,8 @@ import { refCallback } from "@beep/browser/Dom"
 /**
  * One cut text's own: whether it is cut and its card open, and the ref callback for its span, the same for as long as
  * the text is drawn: it measures the span when it appears and again whenever its box changes size.
+ *
+ * @category constants
  */
 export const CutScope = ScopedAtom.make(() =>
   Atom.readable((get) => {

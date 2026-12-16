@@ -5,6 +5,7 @@ import * as A from "effect/Array"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import { FlexRender } from "@tanstack/react-table"
 
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 /*
@@ -31,6 +32,11 @@ interface DataTableCardsProps<TData extends RowData> {
   actions?: (row: TData) => React.ReactNode
 }
 
+/**
+ * Browse table records in a card layout.
+ *
+ * @category constructors
+ */
 export function DataTableCards<TData extends RowData>({
   table,
   label,
@@ -52,12 +58,7 @@ export function DataTableCards<TData extends RowData>({
         const rows = table.getRowModel().rows
         return (
           // `relative` keeps visually hidden text (absolutely placed) inside this scroller, not the page.
-          <div
-            role="region"
-            aria-label={label}
-            tabIndex={0}
-            className="relative min-h-0 flex-1 overflow-y-auto border-y"
-          >
+          <div role="region" aria-label={label} tabIndex={0} className={tableParts.DataTableCards.className}>
             {A.isReadonlyArrayEmpty(rows) ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">{empty}</p>
             ) : (

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac4eb620c811b7a42f46355a039f3aee5b0756b741c1f935a375b31099276b82",
+  "review_key": "similar-code:review:v1:1635f0c32eefe82cf561befaaed2240c9822699c2387474dacdca3a7c9b95d1d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterMenuContent (vendored data-table-filter-menu.tsx) is the whole filter popover with add/reset and its shortcut; DataTableFilterItem draws one filter row (join word, field, operator, value, remove)."
+}

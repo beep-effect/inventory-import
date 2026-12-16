@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:759625aad2973044d02e8b356c1a23849df27828a0155afae85a3c8e0c0adc51",
+  "review_key": "similar-code:review:v1:b86d27b8f42b3a3597063ed53d8415106e79d5063ec9a8d25468a67492c5a834",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

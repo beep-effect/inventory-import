@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:843d8b5363b4a099f540ec5c91ee8a360db5e45e26ad520fda2066ad0ec0e5b0",
+  "review_key": "similar-code:review:v1:ed7219c6495a51ab4dea88d856d0e2e4a4414acb4372c55e8b0afcf157889343",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "refCallbacksCode elementCallback finds the callback and list of an iterator call like A.map(list, fn) or list.map(fn); SchemaIdiomHints computedReceiver returns the call a computed member callee is taken from. Only the callee inspection is alike."
+}

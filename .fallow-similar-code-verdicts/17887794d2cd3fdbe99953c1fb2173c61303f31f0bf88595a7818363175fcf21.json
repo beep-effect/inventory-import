@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17887794d2cd3fdbe99953c1fb2173c61303f31f0bf88595a7818363175fcf21",
+  "review_key": "similar-code:review:v1:99d83559d219fc89209fb7fe05c668fb1d74947fbe56c16cc9a69d4753f2b92c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeInternalToolError decides whether a cause is an internal error or is re-raised; reportInternalToolError logs and reports it and returns the boundary failure. Caller and callee."
+}

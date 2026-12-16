@@ -1,8 +1,10 @@
 /**
  * What every part of the import store is handed: the row schemas its statements share, what cuts a long list into
- * pieces, and the layer's clients (SQL, Drizzle's reads, D1's batch and run, randomness). `ImportStoreD1` builds its
+ * pieces, and the layer's clients (Drizzle's reads, D1's batch and run, randomness). `ImportStoreD1` builds its
  * parts on it, and so does an adapter that reads with the same statements (`TakeBackPreviewStoreD1`), so a statement
  * is defined once.
+ *
+ * **Gotchas**
  *
  * The one thing not to break: each schema here is the shape a statement binds or reads; a change to one changes the
  * SQL parameters of every part that reads it.
@@ -10,7 +12,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -19,12 +20,11 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
@@ -52,11 +52,10 @@ import { ChangeInsert, currentChange, previousChange } from "./changeInsert.ts"
 import { $I } from "./identity.ts"
 import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
-import { drizzleReads } from "./reads.ts"
 
-const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
+const RowsJson = StagedRow.Collection.FromJson
 const DecisionJson = S.fromJsonString(RowDecision)
-const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString)
+const ChoicesJson = MappingChoice.Collection.FromJson
 // One stored item a question to the review read, at its revision.
 class ItemRead extends S.Opaque<ItemRead, { readonly brand: unique symbol }>()(
   S.Struct({ id: ItemId, revision: S.Int }).pipe(
@@ -73,7 +72,15 @@ const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
   description: "Ids or keys bound as one JSON parameter and read with json_each"
 })
 
-/** The organization and id a statement uses to find one import. */
+/**
+ * One row of one organization, by id
+ *
+ * **Details**
+ *
+ * The organization and id a statement uses to find one import.
+ *
+ * @category models
+ */
 export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, id: S.String }).pipe(
     $I.annotate("Scope", {
@@ -81,8 +88,12 @@ export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
-/** The SQL parameters bound by the import scope. */
 export declare namespace Scope {
+  /**
+   * The SQL parameters that restrict an import operation to its scope.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly id: string
@@ -98,6 +109,11 @@ class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique sym
   )
 ) {}
 
+/**
+ * Which list of values a save, match or confirm stages for its batch
+ *
+ * @category models
+ */
 export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created", "Suggestions"]).pipe(
   $I.annotate("ListName", {
     description: "Which list of values a save, match or confirm stages for its batch"
@@ -105,9 +121,19 @@ export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created"
 )
 export type ListName = typeof ListName.Type
 export declare namespace ListName {
+  /**
+   * The name selecting which list of import records a statement reads or writes.
+   *
+   * @category models
+   */
   export type Encoded = "Sets" | "Clears" | "Keys" | "Items" | "Created" | "Suggestions"
 }
 
+/**
+ * The codecs for the stored lists that make up an import.
+ *
+ * @category constants
+ */
 export const listCodecs = {
   Sets: piece(DecisionEntry),
   Clears: piece(S.String),
@@ -128,8 +154,8 @@ const outcomePieces = jsonPieces({ of: OutcomeInsert, most: chunkRows })
 const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
 
 /** Decisions as they travel to SQL, in pieces. */
-const decisionPieces = (set: Readonly<Record<string, RowDecision>>) =>
-  decisionEntryPieces(A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json })))
+const decisionPieces = (set: R.ReadonlyRecord<string, RowDecision>) =>
+  decisionEntryPieces(R.collect(set, (rowId, json) => DecisionEntry.make({ rowId, json })))
 
 const changeReadFields = {
   importId: ImportId,
@@ -161,7 +187,7 @@ const ChangeRow = StoredChangeRow.pipe(
           "takenBack"
         ]),
         recordedHow: StoredChangeRow.guards.Legacy(row)
-          ? O.some(S.is(ChangeHowWords)(row.how) ? row.how : changeHowWords[row.how])
+          ? O.some(ChangeHowWords.is(row.how) ? row.how : changeHowWords[row.how])
           : O.none(),
         change: changeFromStored(row)
       })
@@ -198,9 +224,19 @@ const batchColumns = {
   restored: S.Int.pipe(
     $I.annotate("Restored", { description: "The count of replaced items restored by a take-back." })
   ),
-  kept: S.Int.pipe($I.annotate("Kept", { description: "The count of items left in force by a take-back." }))
+  kept: S.Int.pipe($I.annotate("Kept", { description: "The count of items left in force by a take-back." })),
+  takenBackLate: S.BooleanFromBit.pipe(
+    $I.annotate("TakenBackLate", {
+      description:
+        "Whether the server finished this confirm's take-back on a read or a reopen, after its request was cut off between the catalog's model and D1."
+    })
+  )
 }
-/** The stored columns selected for confirm history. */
+/**
+ * The stored columns selected for confirm history.
+ *
+ * @category constants
+ */
 export const batchReadFields = {
   ...batchColumns,
   takenBackByName: S.OptionFromNullOr(S.String).pipe(
@@ -276,6 +312,11 @@ export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique sy
   )
 ) {}
 export declare namespace ItemsGuard {
+  /**
+   * The write marker and row counts compared when saving a draft.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly write: string
     readonly asked: 0 | 1
@@ -285,20 +326,14 @@ export declare namespace ItemsGuard {
   }
 }
 
-// One save: the rows it sets and clears are its lists.
-class SaveWrite extends S.Opaque<SaveWrite, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, id: S.String, choices: S.String, ...ItemsGuard.fields }).pipe(
-    $I.annotate("SaveWrite", { description: "The import and choices to save with the counts that guard the write." })
-  )
-) {}
-
 class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Acting.fields,
     id: S.String,
     activity: S.String,
     fact: S.fromJsonString(ActivityFact),
-    at: D1Instant
+    at: D1Instant,
+    operator: S.OptionFromNullOr(S.String)
   }).pipe(
     $I.annotate("ReopenRequest", {
       description: "The import to reopen and the actor, activity and fact recorded with it."
@@ -312,26 +347,11 @@ class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique sym
     id: S.String,
     activity: S.String,
     fact: S.fromJsonString(ActivityFact),
-    at: D1Instant
+    at: D1Instant,
+    operator: S.OptionFromNullOr(S.String)
   }).pipe(
     $I.annotate("RemoveRequest", {
       description: "The import to remove and the actor, activity and fact recorded with it."
-    })
-  )
-) {}
-
-class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...Acting.fields,
-    id: S.String,
-    revision: S.Int,
-    before: S.String,
-    activity: S.String,
-    fact: S.fromJsonString(ActivityFact),
-    at: D1Instant
-  }).pipe(
-    $I.annotate("MatchRequest", {
-      description: "The import and revision to rematch, with the choices and activity recorded with it."
     })
   )
 ) {}
@@ -348,7 +368,8 @@ class TakeBackScope extends S.Opaque<TakeBackScope, { readonly brand: unique sym
     id: S.String,
     takeBack: S.String,
     confirms: IdList,
-    at: D1Instant
+    at: D1Instant,
+    late: S.BooleanFromBit
   }).pipe(
     $I.annotate("TakeBackScope", { description: "The import and confirms to take back, with the actor and time." })
   )
@@ -381,17 +402,18 @@ const shared = {
   now,
   UploadScope,
   ItemsGuard,
-  SaveWrite,
   ReopenRequest,
   RemoveRequest,
-  MatchRequest,
   CommitScope,
   TakeBackScope
 }
 
-/** What a part of the store is handed: the shared schemas and the layer's clients. */
+/**
+ * What a part of the store is handed: the shared schemas and the layer's clients.
+ *
+ * @category models
+ */
 export type ImportStoreKit = typeof shared & {
-  readonly sql: SqlClient.SqlClient
   readonly query: Effect.Success<typeof drizzleReads>
   readonly batch: D1Shape["batch"]
   readonly run: D1Shape["run"]
@@ -399,20 +421,18 @@ export type ImportStoreKit = typeof shared & {
 }
 
 /**
- * What every part of the store is handed, built from the layer's clients: the shared schemas, SQL, Drizzle's reads,
+ * What every part of the store is handed, built from the layer's clients: the shared schemas, Drizzle's reads,
  * D1's batch and run, and randomness. A part that writes with Drizzle resolves its statements from the `Drizzle` in
  * context. `ImportStoreD1` builds its parts on it, and so does an adapter that
  * reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ *
+ * @category programs
  */
-export const importStoreKit: Effect.Effect<
-  ImportStoreKit,
-  never,
-  SqlClient.SqlClient | D1 | Drizzle | SecureRandom.SecureRandom
-> = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient
-  const query = yield* drizzleReads
-  const d1 = yield* D1
-  const { batch, run } = d1
-  const random = yield* SecureRandom.SecureRandom
-  return { ...shared, sql, query, batch, run, random }
-})
+export const importStoreKit: Effect.Effect<ImportStoreKit, never, D1 | Drizzle | SecureRandom.SecureRandom> =
+  Effect.gen(function* () {
+    const query = yield* drizzleReads
+    const d1 = yield* D1
+    const { batch, run } = d1
+    const random = yield* SecureRandom.SecureRandom
+    return { ...shared, query, batch, run, random }
+  })

@@ -14,11 +14,16 @@ import type * as React from "react"
 
 import { sourceWordsFor } from "./ProposalSource.rules.ts"
 import { changeStateWords } from "./ProposedValue.data.ts"
+import { screenParts } from "./ScreenParts.data.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
 import { ChangeState } from "./values/ChangeState.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
 
-/** What `ProposedValueSource` takes: the source the caller names, or none. */
+/**
+ * What `ProposedValueSource` takes: an optional source and overrides for the screen-reader text and hover tip.
+ *
+ * @category models
+ */
 export type ProposedValueSourceProps = {
   readonly source: ProposalSource | undefined
   readonly words?: { readonly hidden: string; readonly tip?: string } | undefined
@@ -26,8 +31,10 @@ export type ProposedValueSourceProps = {
 
 /**
  * The mark beside a proposed value that says who is behind it, with the words on hover and for a screen reader: a
- * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and nothing to see for a
- * fixed rule (its words are still read out). The words come from the source the caller passes, never assumed.
+ * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and screen-reader text alone for a
+ * fixed rule or a person's proposal. The caller can replace the default screen-reader text and optionally the hover tip.
+ *
+ * @category constructors
  */
 export function ProposedValueSource(props: ProposedValueSourceProps) {
   const source = O.fromUndefinedOr(props.source)
@@ -40,14 +47,13 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
         onSome: (translatedTip) => ({ hidden, tip: translatedTip })
       })
   })
-  const hidden = <span className="sr-only"> ({copy.hidden})</span>
+  const hidden = <span className={screenParts.ProposedValueSource.className}> ({copy.hidden})</span>
   const shown = (icon: React.ReactNode) => (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="inline-flex shrink-0 items-center">
-          {icon}
-          {hidden}
-        </span>
+    // The hidden words name the mark; the tip adds to them, from the first server-rendered HTML on.
+    <Tooltip type="description">
+      <TooltipTrigger render={<span className="inline-flex shrink-0 items-center" />}>
+        {icon}
+        {hidden}
       </TooltipTrigger>
       <TooltipContent>{copy.tip}</TooltipContent>
     </Tooltip>
@@ -62,7 +68,11 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
   })
 }
 
-/** What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken. */
+/**
+ * What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken.
+ *
+ * @category models
+ */
 export type ProposedValueChipProps = {
   readonly children: React.ReactNode
   readonly state?: Exclude<ChangeState, "Applied">
@@ -72,10 +82,12 @@ export type ProposedValueChipProps = {
  * The new value of a change, in one of its states. `Proposed` is not applied yet: an outlined chip, no colour.
  * `Accepted` is what the person took: green with a tick. Never colour alone: the outline, the tick and the hidden
  * word differ too.
+ *
+ * @category constructors
  */
 export function ProposedValueChip(props: ProposedValueChipProps) {
   return O.exists(O.fromUndefinedOr(props.state), ChangeState.is.Accepted) ? (
-    <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-chip bg-success px-1.5 font-medium text-success-foreground">
+    <span className={screenParts.ProposedValueChip.className}>
       <span className="truncate">{props.children}</span>
       <CheckIcon aria-hidden className="size-3 shrink-0" />
     </span>
@@ -87,7 +99,11 @@ export function ProposedValueChip(props: ProposedValueChipProps) {
   )
 }
 
-/** What `ProposedValue` takes: the file's value, the value that would be imported, and how the change stands. */
+/**
+ * What `ProposedValue` takes: the file's value, the value that would be imported, and how the change stands.
+ *
+ * @category models
+ */
 export type ProposedValueProps = {
   readonly from: React.ReactNode
   readonly to: React.ReactNode
@@ -106,15 +122,19 @@ export type ProposedValueProps = {
  * `<del>` and `<ins>`, with hidden "was" and "now" because most screen readers do not announce those elements.
  * It only shows the change; accepting or rejecting happens in a row action or a group heading.
  *
+ * **Details**
+ *
  * `state` picks the look a review table uses: `Proposed` waits for the person (an outlined chip after an arrow),
  * `Applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`ProposedValueSource`): a
  * sparkle only when the caller says a model made it.
+ *
+ * @category constructors
  */
 export function ProposedValue(props: ProposedValueProps) {
   const mark = props.source === undefined ? null : <ProposedValueSource source={props.source} />
   const chip = (state: Exclude<ChangeState, "Applied">) => (
     <>
-      <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+      <ArrowRightIcon aria-hidden className={screenParts.ProposedValue.className} />
       <ins className="shrink-0 no-underline">
         <span className="sr-only">{changeStateWords[state]} </span>
         <ProposedValueChip state={state}>

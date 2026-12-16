@@ -1,8 +1,5 @@
 /**
- * `decisions list [packet...]`, `decisions move` and `decisions supersede [file...]`: a decision is one file,
- * `decisions/<date>-<slug>.md`, and the logs that came before are frozen (goals/merge-conflicts, step 1); a decision is
- * frozen once answered, and a new one that supersedes it is answered on the old file by the command. `docs check`
- * holds all of it.
+ * Lists decisions, moves new entries out of frozen logs and records which decision supersedes an earlier answer.
  *
  * @packageDocumentation
  */
@@ -21,7 +18,11 @@ import { PacketFolder } from "./Decisions.schema.ts"
 import { listAgainst, listDecisions, listUnconfirmed, moveDecisions, moveSentence } from "./Decisions.task.ts"
 import { supersedeDecisions, supersedeSentence } from "./Supersede.task.ts"
 
-/** `decisions list`. */
+/**
+ * `decisions list`.
+ *
+ * @category programs
+ */
 export const decisionsListCommand = Command.make(
   "list",
   {
@@ -81,7 +82,11 @@ export const decisionsListCommand = Command.make(
   ])
 )
 
-/** `decisions move`. */
+/**
+ * `decisions move`.
+ *
+ * @category programs
+ */
 export const decisionsMoveCommand = Command.make(
   "move",
   {
@@ -98,7 +103,11 @@ export const decisionsMoveCommand = Command.make(
   example({ does: "Moves the entries this branch added to a frozen log into decision files, and puts the log back" })
 )
 
-/** `decisions supersede`. */
+/**
+ * `decisions supersede`.
+ *
+ * @category programs
+ */
 export const decisionsSupersedeCommand = Command.make(
   "supersede",
   {
@@ -126,7 +135,11 @@ export const decisionsSupersedeCommand = Command.make(
   ])
 )
 
-/** The `decisions` group. */
+/**
+ * The `decisions` group.
+ *
+ * @category programs
+ */
 export const decisionsCommand = Command.make("decisions").pipe(
   Command.withDescription("Decisions as one file each, and the logs frozen before them"),
   example({ words: "--help", does: "Lists the decisions commands" }),

@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as Struct from "effect/Struct"
 
 import * as English from "@beep/locale/English"
 import * as Formatters from "@beep/locale/Formatters"
@@ -16,7 +17,9 @@ import { proposalEvidence } from "@inventory/catalog-contract/Import/ProposalEvi
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 
-const spanish = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag: readerTags.spanish })))
+const spanish = wordsFor(
+  Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish })))
+)
 const dates = ProposalEvidence.cases
 
 it.each([

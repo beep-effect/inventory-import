@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:267e244f63588c3819713fa42961fa899da4f3a4c9f8979489777720791977b4",
+  "review_key": "similar-code:review:v1:bec7e720db68b93208efd45d9d11d6ccb90329a6c4c47665249504ad27f4a86d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "apps/inventory/cli test support built and @beep/tool-cli's Hook.task within both build a layer for one run and provide it, but the app's tests may not import tool-cli source (its package exports only ./Root), and Effect.provide with a layer, the library's own form, is refused by the strictEffectProvide diagnostic, so no shared owner both may reach exists."
+}

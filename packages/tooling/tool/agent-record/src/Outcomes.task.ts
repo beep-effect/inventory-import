@@ -78,25 +78,30 @@ export const mainTip = Effect.fn("outcomes.mainTip")(function* (
   if ((yield* git("rev-parse", "--is-shallow-repository")) !== "false")
     return yield* stopped("Use a full clone for the outcome sweep.")
   yield* git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
-  return yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.flatMap(S.decodeEffect(CommitId)))
+  return yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.flatMap(CommitId.decodeEffect))
 })
 
-const forgeFor = (enrolled: EnrolledRepository) => {
+/**
+ * Read the merge outcome and the check runs used by the scheduled sweep.
+ *
+ * @category programs
+ */
+export const forgeFor = (enrolled: EnrolledRepository) => {
   const cwd = enrolled.clones[0]
   const repository = enrolled.repository
   const api = ({ endpoint, query }: { readonly endpoint: string; readonly query: string }) =>
     runOutcomeReader({
       cwd,
       program: "gh",
-      args: ["api", "--hostname", "github.com", "--paginate", "--slurp", endpoint, "--jq", query]
-    })
+      args: ["api", "--hostname", "github.com", "--paginate", endpoint, "--jq", `${query} | @json`]
+    }).pipe(Effect.map((text) => `[${A.join(A.filter(Str.split(text, "\n"), Str.isNonEmpty), ",")}]`))
   const checks = (scope: string) => (sha: string) =>
     api({
       endpoint: `repos/${repository}/commits/${sha}/check-runs?per_page=100&filter=all`,
       query:
-        '[.[].check_runs[] | {name, conclusion: ({success:"Success", failure:"Failure", timed_out:"Failure", action_required:"Failure", startup_failure:"Failure", cancelled:"Cancelled", skipped:"Skipped"}[.conclusion // ""] // "Unknown")}]'
+        '.check_runs[] | {name, conclusion: ({success:"Success", failure:"Failure", timed_out:"Failure", action_required:"Failure", startup_failure:"Failure", cancelled:"Cancelled", skipped:"Skipped"}[.conclusion // ""] // "Unknown")}'
     }).pipe(
-      Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Array(CheckRun)))),
+      Effect.flatMap(CheckRun.Collection.FromJson.decodeUnknownEffect),
       Effect.map((rows) =>
         A.isReadonlyArrayNonEmpty(rows)
           ? A.map(rows, (row) => ({ name: `${scope}: ${row.name}`, conclusion: row.conclusion }))
@@ -109,7 +114,7 @@ const forgeFor = (enrolled: EnrolledRepository) => {
   ): Effect.fn.Return<Pick<Merge.Encoded, "pullRequest" | "checks">, Failure, ProcessServices> {
     const pr = yield* api({
       endpoint: `repos/${repository}/commits/${merge}/pulls?per_page=100`,
-      query: `[.[][] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == "${merge}") | [.number,.head.sha]]`
+      query: `.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == "${merge}") | [.number,.head.sha]`
     }).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Array(S.Tuple([S.Int, CommitId]))))), Effect.option)
     if (O.isNone(pr) || pr.value.length > 1) return { checks: missing("PR") }
     const linked = A.head(pr.value)
@@ -124,7 +129,7 @@ const forgeFor = (enrolled: EnrolledRepository) => {
   }): Effect.fn.Return<Merge, Failure, ProcessServices> {
     const pull = yield* pullRequest(commit.merge)
     const main = yield* checks("main")(commit.merge)
-    return yield* S.decodeEffect(Merge)({
+    return yield* Merge.decodeEffect({
       kind: "Merge",
       repository,
       ...commit,
@@ -168,7 +173,7 @@ const readCommit = Effect.fn("outcomes.readCommit")(function* (input: {
   if (mergedAt === undefined) return yield* stopped("Git did not return a commit timestamp.")
   const first = Str.isNonEmpty(parents) ? Str.split(parents, " ")[0] : null
   if (first !== input.previous) return yield* stopped("The checkpoint is outside first-parent main.")
-  const merge = yield* S.decodeEffect(CommitId)(sha)
+  const merge = yield* CommitId.decodeEffect(sha)
   return { merge, mergedAt }
 })
 
@@ -183,31 +188,43 @@ const sweepRepository = Effect.fn("outcomes.sweepRepository")(function* (input: 
   const git = gitAt(enrolled.clones[0])
   const { observe } = forgeFor(enrolled)
   const tip = yield* mainTip(enrolled)
-  let written = 0
-  let previous = yield* client
+  const checkpoint = yield* client
     .checkpoint({ query: { repository } })
     .pipe(Effect.mapError(() => stopped("Could not read the outcome checkpoint.")))
-  const pending = yield* pendingHistory({ git, previous, tip })
-  for (const line of pending) {
-    const commit = yield* readCommit({ line, previous })
-    const payload = yield* observe(commit)
-    const created = yield* client
-      .record({ query: previous === null ? {} : { previous }, payload })
-      .pipe(Effect.mapError(() => stopped("Could not confirm the outcome checkpoint. Run the sweep again.")))
-    previous = commit.merge
-    if (created) written++
-  }
+  const pending = yield* pendingHistory({ git, previous: checkpoint, tip })
+  const { written } = yield* Effect.reduce(
+    pending,
+    () => ({ previous: checkpoint, written: 0 }),
+    Effect.fnUntraced(function* (
+      { previous, written },
+      line
+    ): Effect.fn.Return<{ readonly previous: CommitId | null; readonly written: number }, Failure, ProcessServices> {
+      const commit = yield* readCommit({ line, previous })
+      const payload = yield* observe(commit)
+      const created = yield* client
+        .record({ query: previous === null ? {} : { previous }, payload })
+        .pipe(Effect.mapError(() => stopped("Could not confirm the outcome checkpoint. Run the sweep again.")))
+      return { previous: commit.merge, written: written + (created ? 1 : 0) }
+    })
+  )
   return written
 })
 
-/** Record each first-parent merge in order, advancing only after its write is acknowledged. */
+/**
+ * Record each first-parent merge in order, advancing only after its write is acknowledged.
+ *
+ * @category programs
+ */
 export const sweep = Effect.fn("outcomes.sweep")(function* (input: {
   readonly enrollment: LocalEnrollment
   readonly url: string
 }): Effect.fn.Return<string, Failure | Config.ConfigError, HttpClient.HttpClient | ProcessServices> {
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const client = (yield* remote({ url: input.url, credential })).rebuild
-  let written = 0
-  for (const enrolled of input.enrollment.repositories) written += yield* sweepRepository({ enrolled, client })
+  const written = yield* Effect.reduce(
+    input.enrollment.repositories,
+    () => 0,
+    (total, enrolled) => Effect.map(sweepRepository({ enrolled, client }), (count) => total + count)
+  )
   return written === 0 ? "No new outcome records." : `Recorded ${written} new merge outcome${written === 1 ? "" : "s"}.`
 })

@@ -5,16 +5,23 @@
  */
 
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 import { Side } from "./Side.value.ts"
 
 /**
+ * A save that stopped being awaited and the rows it still owes
+ *
+ * **Details**
+ *
  * A save nobody waits for any more: the rows it carried as they were sent (each on the revision it was made on), and
  * the rows of it nothing else accounts for. The draft that closed with it out named every row of it but those the
  * closed picture held as sent (`owed`, with that picture's revision `closedAt`); a row she decides again since is
  * accounted for by that decision. Its answer accounts for an owed row only: a decision is named or on a line once.
+ *
+ * @category models
  */
 export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -24,8 +31,13 @@ export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Stray", { description: "A save that stopped being awaited and the rows it still owes" }))
 ) {}
 export declare namespace Stray {
+  /**
+   * The encoded form accepted by the `Stray` schema, with `rows`, `owed`, `closedAt`.
+   *
+   * @category models
+   */
   export interface Encoded {
-    readonly rows: Readonly<Record<string, Side.Encoded>>
+    readonly rows: R.ReadonlyRecord<string, Side.Encoded>
     readonly owed: ReadonlyArray<string>
     readonly closedAt: number
   }

@@ -58,9 +58,9 @@ describe("what a decision must say of whose act it records", () => {
     ])
   })
   it("finds in the table of docs/verify.md the lock's own counts, by whose rule each is", () => {
-    // The first eight add up, with the two relations, to the rules that must stay proved (`Catalog.verify.test.ts`).
+    // The first ten add up, with the three relations, to the rules that must stay proved (`Catalog.verify.test.ts`).
     // A rule's name starts with whose it is; the model's own start with its name, and are told by their kind.
-    const owners = A.map(R.toEntries(lock.rules.Catalog), ([name, rule]) => {
+    const owners = R.collect(lock.rules.Catalog, (name, rule) => {
       const owner = A.headNonEmpty(Str.split(".")(name))
       return owner === "Catalog" ? rule.kind : owner
     })
@@ -82,12 +82,15 @@ describe("what a decision must say of whose act it records", () => {
       `The row's own (\`Row\`): ${count("Row")}`,
       `An act on a group's own (\`Group\`): ${count("Group")}`,
       `The item's own (\`Item\`): ${count("Item")}`,
+      `The upload's own (\`Upload\`): ${count("Upload")}`,
+      `A file staged from its upload (\`StageImport\`): ${count("StageImport")}`,
       `An act on a row (\`DecideRow\`): ${count("DecideRow")}`,
       `Its undo (\`UndoRowStep\`): ${count("UndoRowStep")}`,
       `An act on a group (\`DecideGroup\`): ${count("DecideGroup")}`,
       `Its undo (\`UndoGroup\`): ${count("UndoGroup")}`,
-      `Between an import and one row, or one group: ${count("relation")}`,
+      `Between an import and one row, one group, or its upload: ${count("relation")}`,
       `Over every import, row and group at once: ${count("model invariant")}`,
+      `That every upload begun ends: ${count("eventually")}`,
       `That each command can be taken: ${count("sometimes")}`
     ])
     // Every rule of the lock is in one row of the table.
@@ -98,12 +101,15 @@ describe("what a decision must say of whose act it records", () => {
           "Row",
           "Group",
           "Item",
+          "Upload",
+          "StageImport",
           "DecideRow",
           "UndoRowStep",
           "DecideGroup",
           "UndoGroup",
           "relation",
           "model invariant",
+          "eventually",
           "sometimes"
         ],
         0,

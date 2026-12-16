@@ -14,11 +14,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import {
-  conflictMarkers,
-  conflictMarkersSentence,
-  markdownMarkers
-} from "../src/commands/Laws/ConflictMarkers.check.ts"
+import { ConflictMarkersFinding, conflictMarkers, markdownMarkers } from "../src/commands/Laws/ConflictMarkers.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 // Put together at run time, so this file holds none of the lines it tests.
@@ -33,7 +29,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* conflictMarkers()
-  return render(conflictMarkersSentence)(found)
+  return render(ConflictMarkersFinding.conflictMarkersSentence)(found)
 })
 
 const refused =

@@ -1,6 +1,6 @@
 /**
  * The download of the rows not imported, with their reasons: the writer is its own chunk, fetched at the press, and
- * each way the download can fail is said in the app's words (docs/standards/errors.md). A writer chunk that did not
+ * each way the download can fail is said in the app's words. A writer chunk that did not
  * load (a deploy replaced it) says a newer version is out, with Reload; a failure of the writer or of the browser's
  * download is logged once with its whole cause and said as a defect; an interruption says nothing.
  *
@@ -13,37 +13,59 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { toast } from "sonner"
-
 import type { WordsShape } from "@beep/locale/Words"
 
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import type * as HeldCsv from "../Draft/HeldCsv.rules.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
 import { $I } from "../internal/identity.ts"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 
-/** The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter. */
+/**
+ * The chunk of the not-imported rows' writer that the browser could not load
+ *
+ * **Details**
+ *
+ * The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter.
+ *
+ * @category errors
+ */
 export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { readonly brand: unique symbol }>(
   $I.id("HeldWriterNotLoaded")
 )(
   "HeldWriterNotLoaded",
   { cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" }) },
   { description: "The chunk of the not-imported rows' writer that the browser could not load" }
-) {}
-/** `HeldWriterNotLoaded` as it is encoded. */
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => HeldWriterNotLoaded.make({ cause })
+}
 export declare namespace HeldWriterNotLoaded {
+  /**
+   * `HeldWriterNotLoaded` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HeldWriterNotLoaded"
     readonly cause: S.Json
   }
 }
 
-/** What the writer is given: the rows as they stand at the press, with the words their reasons are said in. */
+/**
+ * What the writer is given: the rows as they stand at the press, with the words their reasons are said in.
+ *
+ * @category models
+ */
 export type HeldInput = Parameters<typeof HeldCsv.heldCsv>[0]
 
-/** The writer's one function the download calls. */
+/**
+ * The writer's one function the download calls.
+ *
+ * @category models
+ */
 export type HeldWriter = Pick<typeof HeldCsv, "heldCsv">
 
 /**
@@ -57,19 +79,29 @@ export type DeliverHeldCsv = (file: {
   readonly rows: number
 }) => Effect.Effect<void>
 
-/** What fetches the writer's chunk: the platform's `() => import("../Draft/HeldCsv.rules.ts")`. */
+/**
+ * Loads the CSV writer on demand when the person requests a download.
+ *
+ * @category models
+ */
 export type HeldWriterLoad = Extract<
   Parameters<typeof Effect.tryPromise<HeldWriter, HeldWriterNotLoaded>>[0],
   { readonly try: unknown }
 >["try"]
 
-/** Fetches the writer's chunk: the writer, or `HeldWriterNotLoaded` where the browser could not fetch or run it. */
+/**
+ * Fetches the writer's chunk: the writer, or `HeldWriterNotLoaded` where the browser could not fetch or run it.
+ *
+ * @category programs
+ */
 export const loadHeldWriter = (load: HeldWriterLoad): Effect.Effect<HeldWriter, HeldWriterNotLoaded> =>
-  Effect.tryPromise({ try: load, catch: (cause) => HeldWriterNotLoaded.make({ cause }) })
+  Effect.tryPromise({ try: load, catch: HeldWriterNotLoaded.fromCause })
 
 /**
  * Fetches the writer, writes the rows not imported to `fileName` and hands the file to the browser. Never fails: a
- * missing chunk and a defect are each said in a toast, and the defect's whole cause is logged once.
+ * missing chunk and a defect are each said in a toast, and any other failure is treated as a defect, logged by its kind without the cause.
+ *
+ * @category programs
  */
 export const saveHeldRows = Effect.fn("review.saveHeldRows")(function* (input: {
   readonly fileName: string
@@ -81,7 +113,7 @@ export const saveHeldRows = Effect.fn("review.saveHeldRows")(function* (input: {
 }): Effect.fn.Return<void> {
   const c = RegionControl.cases
   const say = input.reader.say(regionControls)
-  const reload = { label: say(c.ReloadButton.make({})), onClick: () => window.location.reload() }
+  const reload = { label: say(c.ReloadButton.make({})), onAction: () => window.location.reload() }
   yield* input.writer.pipe(
     Effect.flatMap((writer) => Effect.sync(() => writer.heldCsv({ ...input.held, reader: input.reader }))),
     Effect.flatMap((csv) =>

@@ -1,7 +1,6 @@
 /**
- * The codecs the gates read text through (goals/schema-and-unions, lane i): a CURIE and a concept's local name split
- * into their parts and joined back, a boolean read as the word the files write, words held to NFC, the version a
- * Java names in what `java -version` prints, and the outcome a reasoner's result comes to.
+ * Checks how the ontology gates decode identifiers, boolean literals, NFC text, Java versions and reasoner results.
+ * The identifier tests also encode the parsed parts back to their original spelling.
  *
  * @packageDocumentation
  */

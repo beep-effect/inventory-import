@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:199e224794a294b25db78b89a72d620c4912cfe9b20311af56aa351a84e26017",
+  "review_key": "similar-code:review:v1:5a41079208be24942d1aa79450989ba2e02774e1a26bebcfbbae1558c2e878dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SortableItemHandle and SortableItem are two parts of sortable.tsx: SortableItemHandle renders <ItemHandlePart> with \"cursor-grab select-none disabled:pointer-events-none disabled:opacity-50 data-dragging:cursor-grabbing\"; SortableItem renders <ItemPart> with \"focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden data-dragging:opacity-50 data-disabled:pointer-events-none ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -4,6 +4,8 @@ title: "TestClock wherever our code reads Clock; vi's fake timers only for tests
 date: 2026-11-29
 state: answered
 reversal: "Amend engineering.md to allow vi's fake timers in any atom test, or to allow a short real wait across the sweep with the realTime retries kept for those packages."
+governs:
+  - packages/client/test/TestWorld.fixture.ts
 ---
 
 Question: the atom registry's idle sweep runs on `setTimeout` and `Date.now` inside Effect

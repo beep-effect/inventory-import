@@ -1,0 +1,9 @@
+PREFIX stock: <https://example.org/stock#>
+PREFIX rdfs:  <http://www.w3.org/2000/01/rdf-schema#>
+
+# Client records carry labels. Keep shelves with no observed count in the result.
+SELECT ?location ?label ?units WHERE {
+  ?location rdfs:label ?label ; a stock:Shelf .
+  OPTIONAL { ?location stock:unitsOnHand ?units }
+}
+ORDER BY ?location

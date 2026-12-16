@@ -26,7 +26,7 @@ const unreadable = () => refuse("DuckDB could not run a read-only SELECT. Check 
  *
  * The server supplies the path to a snapshot containing only rows it may serve.
  *
- * @category layers
+ * @category constructors
  */
 export const witnessSqlLayer = (snapshot: string) => {
   const query: WitnessSqlShape["query"] = Effect.fn("WitnessSql.query")(function* ({

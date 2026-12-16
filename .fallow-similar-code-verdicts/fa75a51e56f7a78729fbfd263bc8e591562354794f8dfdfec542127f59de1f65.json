@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa75a51e56f7a78729fbfd263bc8e591562354794f8dfdfec542127f59de1f65",
+  "review_key": "similar-code:review:v1:c5b8a851d4bcb0f3e1a51d74bc868b3e5a8a04a8f895153e9515f48465caafcd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuTrigger (context-menu.tsx) renders `context-menu-trigger` as <ContextMenuPrimitive.Trigger>; DrawerTrigger (drawer.tsx) renders `drawer-trigger` as <DrawerPrimitive.Trigger>. The same Trigger wrapper over two different primitives (ContextMenuPrimitive.Trigger, DrawerPrimitive.Trigger), kept as shadcn ships them."
+}

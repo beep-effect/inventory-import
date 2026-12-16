@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b44732b7571b36b991558848339ebb364f8059f94289e6cfab277f9612ced410",
+  "review_key": "similar-code:review:v1:3cb2b57eb467963a24b663777e87028ee0adac4a7fd5b3a2bf818dd464524023",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isEmptySourceScalar checks for a widthless scalar with an empty value, while isCoercedFreshScalar11 checks for a widthless untagged plain string that YAML 1.1 would resolve to another type or a merge key."
+}

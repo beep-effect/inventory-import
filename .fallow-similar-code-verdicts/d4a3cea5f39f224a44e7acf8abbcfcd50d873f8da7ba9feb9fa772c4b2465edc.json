@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4a3cea5f39f224a44e7acf8abbcfcd50d873f8da7ba9feb9fa772c4b2465edc",
+  "review_key": "similar-code:review:v1:424b001be84eb99147211a29deb6026e2f6d91abc9188dc99ec99d8b701d4efa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FormTextField draws a one-line Input (with its touch height and type); FormLongTextField draws a Textarea. Both bind a string box the same way, but the controls and their props differ."
+}

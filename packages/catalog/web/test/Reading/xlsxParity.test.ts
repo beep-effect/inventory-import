@@ -1,10 +1,7 @@
 /**
- * The definition of done for moving workbook reading onto @beep/xlsx: the reader gives exactly the table (cells with
- * their type, text, displayed text and formula, row numbers, Notes, the sheet list and the sheet chosen) or exactly
- * the problem the SheetJS reader gave, for every workbook fixture and every sheet of it, and for files built by
- * hand. The SheetJS reader's results were recorded in test/fixtures/xlsx-expected/ while it was still installed;
- * the comparison reads those. `bun cli/src/bin.main.ts parity record xlsx` (from apps/inventory) writes current-reader
- * snapshots only for an intentional change of the table's wire shape.
+ * Compares each workbook sheet and hand-built case with recorded SheetJS results. The comparison covers cell type,
+ * raw and displayed text, formulas, row numbers, notes, sheet selection and reader failures. The inventory CLI’s
+ * `parity record xlsx` command updates snapshots for an intended format change.
  *
  * @packageDocumentation
  */
@@ -15,10 +12,12 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { readXlsx } from "@inventory/catalog-web/Reading/Xlsx.rules"
 
-import { Json, asRecorded, readBytes, readText } from "../support/fixture.ts"
+import { asRecorded, readBytes, readText } from "../support/fixture.ts"
 import { lyingExtent } from "../xlsxCorpus.ts"
 import { xlsxParityCases } from "../xlsxParityCases.ts"
 
@@ -34,7 +33,7 @@ describe("@beep/xlsx reads every workbook as the SheetJS reader did", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const bytes = yield* item.bytes
         const fileName = item.name
-        const expected = yield* S.decodeEffect(Json)(readText(expectedUrl(item.name)))
+        const expected = yield* UnknownValue.FromJson.decodeEffect(readText(expectedUrl(item.name)))
         const next = yield* readXlsx({ onProgress: () => {}, fileName, bytes, sheet: item.sheet, notes: [] }).pipe(
           Effect.result
         )

@@ -10,6 +10,7 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
@@ -234,7 +235,7 @@ describe("a filter on a column the table does not describe", () => {
 
 describe("a search the assistant puts in the box", () => {
   it("is listed, and removing it gives the box back what it held before", () => {
-    const searching = ViewState.make({ ...before, search: "bracket" })
+    const searching = ViewState.make(Struct.assign(before, { search: "bracket" }))
     const search: ViewChange = SearchChange.make({ kind: "Search", text: "steel brackets" })
     const after = applyAll({ state: searching, changes: [search], columns: records, opened })
     expect(after.state.search).toBe("steel brackets")

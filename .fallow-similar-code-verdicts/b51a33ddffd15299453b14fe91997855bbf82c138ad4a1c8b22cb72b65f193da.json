@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b51a33ddffd15299453b14fe91997855bbf82c138ad4a1c8b22cb72b65f193da",
+  "review_key": "similar-code:review:v1:43d47581dfbbff37240e59135dd61514db60c12feab393d1f3fbce964c6cd4b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch judgeRow strips one row's stale accepts/undos/stored answer and records what it took; withoutStaleDecisions applies judgeRow to every saved decision with a lookup of changed comparisons."
+}

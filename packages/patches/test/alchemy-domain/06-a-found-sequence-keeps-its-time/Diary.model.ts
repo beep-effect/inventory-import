@@ -1,7 +1,6 @@
 /**
- * A diary that writes down the UTC day of its last entry: the smallest model whose `decide` reads `now` and records
- * what it read. Verify's search runs every command of a short sequence at one time, the solver's first, and a story
- * starts at 2026-01-01; the day written is what tells the two apart.
+ * Records the UTC day of each diary entry. The model reads the clock when deciding a command so a replay that starts
+ * on a different day from the search produces a different event.
  *
  * @packageDocumentation
  */
@@ -16,7 +15,7 @@ import * as Domain from "@alchemy.run/domain"
 /** A UTC day, in milliseconds. */
 const dayMs = Duration.toMillis(Duration.days(1))
 
-/** An entry was written on this UTC day, as days since 1970-01-01. */
+/** An entry was written on this UTC day, as days since the Unix epoch. */
 export class EntryWritten extends Domain.Event("EntryWritten", { day: S.Int }) {}
 
 /** Write an entry today. */
@@ -30,13 +29,8 @@ export class Diary extends Domain.Aggregate("Diary", {
   commands: [WriteEntry],
   keyOf: () => "diary",
   decide: {
-    WriteEntry: Effect.fn("Diary.WriteEntry")(function* (
-      _s,
-      _cmd,
-      { now }
-    ): Effect.fn.Return<ReadonlyArray<EntryWritten>> {
-      return [EntryWritten.make({ day: Math.floor(DateTime.toEpochMillis(now) / dayMs) })]
-    })
+    WriteEntry: (_s, _cmd, { now }): Effect.Effect<ReadonlyArray<EntryWritten>> =>
+      Effect.succeed([EntryWritten.make({ day: Math.floor(DateTime.toEpochMillis(now) / dayMs) })])
   },
   evolve: {
     EntryWritten: (_s, e) => ({ day: e.day })

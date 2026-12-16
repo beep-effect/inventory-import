@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75909366623d4948542af211a2132d83b4ab87fc938636b5763728f566daeedc",
+  "review_key": "similar-code:review:v1:ebb3c397febaf4ffea06467c8f5a555ff4725a2e2ee1834ae24b9e25e55de28c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.equal and SemVer.gt are public comparison methods testing different outcomes of compare (0 versus 1)."
+}

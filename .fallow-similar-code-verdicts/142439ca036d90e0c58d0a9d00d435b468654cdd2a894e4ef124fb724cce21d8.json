@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:142439ca036d90e0c58d0a9d00d435b468654cdd2a894e4ef124fb724cce21d8",
+  "review_key": "similar-code:review:v1:71a50609ce66b5bb27f917bcbbe69345d4c3fa83ebd27829b793d7892c8fd26f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseAbsoluteIriEnd reads scheme, hierarchical part and query (RFC 3987 absolute-IRI), while parseRelativeIriReferenceEnd reads a relative part, query and fragment with no scheme; each follows its own grammar production."
+}

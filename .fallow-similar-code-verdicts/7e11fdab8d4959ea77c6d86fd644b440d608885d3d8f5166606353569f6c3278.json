@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e11fdab8d4959ea77c6d86fd644b440d608885d3d8f5166606353569f6c3278",
+  "review_key": "similar-code:review:v1:5d62d0bfdd5afaa02714835e90b7f5663c13c90bc6c03937db477910a2b7342d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "field in app-map Records.fixture returns the value or undefined after an isObject check; readField in cli PlanCheck.test returns an Option. Different contracts in two packages' tests."
+}

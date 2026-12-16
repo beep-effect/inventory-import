@@ -65,7 +65,11 @@ const Stored = S.Union([S.Struct(current), S.Struct(earlier)]).pipe(
 
 const storedNames = { from: "fromValue", to: "toValue", column: "columnIndex", by: "madeBy" } as const
 
-/** The same columns under their SQL aliases and under their stored names. */
+/**
+ * The same columns under their SQL aliases and under their stored names.
+ *
+ * @category constants
+ */
 export const suggestionRows = {
   selected: Stored,
   current,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3076429b0b103c32f4f27f255b0ecfd4708959286c567dcb3141aec8d508e52",
+  "review_key": "similar-code:review:v1:e6cd7fb47a0d0edc371c499e37d0790c73fc2216c59864d5801356f93ffac46a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders `tooltip-trigger` as <TooltipPrimitive.Trigger>; AlertDialogTrigger (alert-dialog.tsx) renders `alert-dialog-trigger` as <AlertDialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (TooltipPrimitive.Trigger, AlertDialogPrimitive.Trigger), kept as shadcn ships them."
+}

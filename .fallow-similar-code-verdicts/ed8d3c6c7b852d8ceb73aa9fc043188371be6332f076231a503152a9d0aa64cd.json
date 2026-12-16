@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed8d3c6c7b852d8ceb73aa9fc043188371be6332f076231a503152a9d0aa64cd",
+  "review_key": "similar-code:review:v1:150df63ec9fa053239c3835a8ef324f57152ff5b1eeaed31fe0b79ba4876acf8",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LocalDate.toString returns the vendored schema date's ISO string, while TomlLocalDate.toString writes the TOML date through formatDate; they belong to different packages and value types."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75b3e96883d1690a22bdf3e3791d50f07183095fde6a1aa5523d6dec12bd0bda",
+  "review_key": "similar-code:review:v1:3204bc4a3e509d24d7c44c901d2f60aef18ea3e53160ba4180ecfb39c83f2c7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "createDataTableFilteredRowModel (vendored data-table-filters.ts) memoizes on filters and join operator with page-index reset; createDataGridFilteredRowModel (vendored data-grid-row-models.ts) wraps TanStack's filtered model and skips it while no filter is set. Two registries' row models."
+}

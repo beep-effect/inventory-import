@@ -5,13 +5,13 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableList from "effect/MutableList"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -21,6 +21,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { Claim } from "@beep/agent-record-model/Claim"
@@ -29,6 +30,7 @@ import { Harness as HarnessKind, Sha256, TextSetting, Writer, harnessNames } fro
 import { Segment } from "@beep/agent-record-model/Evidence"
 import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
 import { ParserVersion, WitnessRow, WitnessTable, WitnessUnread } from "@beep/agent-record-model/Witness"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { ObservedFile } from "./Claims.rules.ts"
@@ -56,9 +58,25 @@ const offset = ({ segment }: Located) =>
   })
 const byOffset = Order.mapInput(Num.Order, offset)
 type ObserveUnread = (input: { readonly repository: RepositoryName; readonly source: string }) => void
-const manifestJson = S.fromJsonString(Manifest)
-const receiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
-const rowsJson = WitnessRow.pipe(S.Array, S.fromJsonString)
+const manifestJson = S.fromJsonString(Manifest).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
+const receiptsJson = Receipt.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
+const rowsJson = WitnessRow.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const encodeKey = (values: ReadonlyArray<string>) =>
   A.join(
     A.map(values, (s) => `${s.length}:${s}`),
@@ -117,9 +135,14 @@ const captureDay = ({
   readonly receipts: O.Option<ReadonlyArray<Receipt>>
   readonly run: string
 }) => {
-  const stamp = O.orElse(
-    O.map(manifest, (m) => m.createdAt),
-    () => O.map(O.flatMap(receipts, A.head), (r) => r.ranAt)
+  const stamp = manifest.pipe(
+    O.map((m) => m.createdAt),
+    O.orElse(() =>
+      receipts.pipe(
+        O.flatMap(A.head),
+        O.map((r) => r.ranAt)
+      )
+    )
   )
   return O.isSome(stamp)
     ? DateTime.formatIsoDateUtc(stamp.value)
@@ -150,22 +173,85 @@ const receiptNotices = ({
   readonly receipts: O.Option<ReadonlyArray<Receipt>>
   readonly run: string
 }): ReadonlyArray<WitnessUnread> =>
-  A.filterMap(
-    O.getOrElse(receipts, () => A.empty<Receipt>()),
-    Filter.fromPredicateOption(({ source, coverage }) =>
-      Coverage.guards.Unparsed(coverage)
-        ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
-            WitnessUnread.make({
-              parsedBy,
-              harness: source.harness,
-              file: `${run}/receipts.json`,
-              evidence: [],
-              reason: coverage.reason
-            })
-          )
-        : O.none()
+  receipts.pipe(
+    O.getOrElse(() => A.empty<Receipt>()),
+    A.filterMap(
+      Filter.fromPredicateOption(({ source, coverage }) =>
+        Coverage.guards.Unparsed(coverage)
+          ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
+              WitnessUnread.make({
+                parsedBy,
+                harness: source.harness,
+                file: `${run}/receipts.json`,
+                evidence: [],
+                reason: coverage.reason
+              })
+            )
+          : O.none()
+      )
     )
   )
+
+/** A Claude Code problem with one file of a run, named under the run's folder. */
+const unreadIn = (problem: {
+  readonly run: string
+  readonly file: string
+  readonly reason: string
+  readonly evidence: ReadonlyArray<Sha256>
+}): WitnessUnread =>
+  WitnessUnread.make({
+    reason: problem.reason,
+    evidence: problem.evidence,
+    parsedBy: ParserVersion.make("claude-code@1"),
+    harness: "ClaudeCode",
+    file: `${problem.run}/${problem.file}`
+  })
+
+/** Tells the observer about every receipt of a run whose capture was not parsed. */
+const observeUnparsedReceipts = ({
+  receipts,
+  run,
+  observeUnread
+}: {
+  readonly receipts: O.Option<ReadonlyArray<Receipt>>
+  readonly run: string
+  readonly observeUnread: ObserveUnread | undefined
+}): void => {
+  if (observeUnread === undefined) return
+  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
+    if (!Coverage.guards.Unparsed(receipt.coverage)) continue
+    const { repository, harness, root } = receipt.source
+    observeUnread({ repository, source: encodeKey([run, harness, root]) })
+  }
+}
+
+/** The run's files that are there but could not be read: its receipts, its segment folder or its manifest. */
+const runProblems = ({
+  run,
+  names,
+  entries,
+  manifest,
+  receipts,
+  segmentNames
+}: {
+  readonly run: string
+  readonly names: ReadonlyArray<string>
+  readonly entries: ReadonlyArray<string>
+  readonly manifest: O.Option<Manifest>
+  readonly receipts: O.Option<ReadonlyArray<Receipt>>
+  readonly segmentNames: O.Option<ReadonlyArray<string>>
+}): ReadonlyArray<WitnessUnread> =>
+  A.getSomes([
+    A.contains(names, "receipts.json") && O.isNone(receipts)
+      ? O.some(unreadIn({ run, file: "receipts.json", reason: "unreadable or invalid capture receipts", evidence: [] }))
+      : O.none(),
+    O.isNone(segmentNames) && A.contains(names, "segments")
+      ? O.some(unreadIn({ run, file: "segments", reason: "segment directory cannot be read", evidence: [] }))
+      : O.none(),
+    O.isNone(manifest) && expectsManifest({ names, entries, receipts })
+      ? O.some(unreadIn({ run, file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] }))
+      : O.none()
+  ])
 
 const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
@@ -180,34 +266,15 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { folder, run } = input
-  const rows = MutableList.make<WitnessUnread>()
-  const unread = (problem: {
-    readonly file: string
-    readonly reason: string
-    readonly evidence: ReadonlyArray<Sha256>
-  }) =>
-    MutableList.append(
-      rows,
-      WitnessUnread.make({
-        ...problem,
-        parsedBy: ParserVersion.make("claude-code@1"),
-        harness: "ClaudeCode",
-        file: `${run}/${problem.file}`
-      })
-    )
   const names = yield* fs.readDirectory(folder)
   const manifest = yield* fs
     .readFileString(path.join(folder, "manifest.json"))
-    .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(manifestJson))))
+    .pipe(Effect.option, Effect.map(O.flatMap(manifestJson.decodeOption)))
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
-    .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(receiptsJson))))
-  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
-    if (!Coverage.guards.Unparsed(receipt.coverage)) continue
-    const { repository, harness, root } = receipt.source
-    input.observeUnread?.({ repository, source: encodeKey([run, harness, root]) })
-  }
-  MutableList.appendAll(rows, receiptNotices({ receipts, run }))
+    .pipe(Effect.option, Effect.map(O.flatMap(receiptsJson.decodeOption)))
+  observeUnparsedReceipts({ receipts, run, observeUnread: input.observeUnread })
+  const receiptRows = receiptNotices({ receipts, run })
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
   const segments = O.match(manifest, {
@@ -216,29 +283,34 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
       A.map(m.segments, (segment) => ({
         segment: O.match(input.sender, {
           onNone: () => segment,
-          onSome: (sender) => Segment.make({ ...segment, writer: Writer.make({ ...segment.writer, ...sender }) })
+          onSome: (sender) =>
+            Segment.make(Struct.assign(segment, { writer: Writer.make({ ...segment.writer, ...sender }) }))
         }),
         folder
       }))
   })
   const known = HashSet.fromIterable(A.map(segments, (s) => `${s.segment.sha256}.seg`))
-  if (A.contains(names, "receipts.json") && O.isNone(receipts))
-    unread({ file: "receipts.json", reason: "unreadable or invalid capture receipts", evidence: [] })
-  if (O.isNone(segmentNames) && A.contains(names, "segments"))
-    unread({ file: "segments", reason: "segment directory cannot be read", evidence: [] })
-  if (O.isNone(manifest) && expectsManifest({ names, entries, receipts }))
-    unread({ file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] })
-  for (const name of entries) {
-    if (HashSet.has(known, name)) continue
-    const digest = S.decodeOption(Sha256)(Str.replace(/\.seg$/, "")(name))
-    unread({ file: `segments/${name}`, reason: "segment has no manifest entry", evidence: O.toArray(digest) })
+  const problems = runProblems({ run, names, entries, manifest, receipts, segmentNames })
+  const unknownSegments = A.flatMap(entries, (name) => {
+    if (HashSet.has(known, name)) return []
+    const digest = Sha256.decodeOption(Str.replace(/\.seg$/, "")(name))
+    return [
+      unreadIn({ run, file: `segments/${name}`, reason: "segment has no manifest entry", evidence: O.toArray(digest) })
+    ]
+  })
+  return {
+    segments,
+    notice: { day: captureDay({ manifest, receipts, run }), rows: [...receiptRows, ...problems, ...unknownSegments] }
   }
-  return { segments, notice: { day: captureDay({ manifest, receipts, run }), rows: MutableList.takeAll(rows) } }
 })
 
 interface RebuildInput {
   readonly data: string
   readonly observeUnread?: ObserveUnread
+  readonly keepSegment?: (part: {
+    readonly segment: Segment
+    readonly bytes: Uint8Array
+  }) => Effect.Effect<void, PlatformError.PlatformError>
   readonly publishRepositoryPartition?: (input: {
     readonly repository: RepositoryName
     readonly table: WitnessTable
@@ -252,14 +324,12 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   senders,
   observeUnread
 }: RebuildInput): Effect.fn.Return<
-  { readonly segments: MutableList.MutableList<Located>; readonly notices: MutableList.MutableList<DatedRows> },
+  { readonly segments: ReadonlyArray<Located>; readonly notices: ReadonlyArray<DatedRows> },
   PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path
 > {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const segments = MutableList.make<Located>()
-  const notices = MutableList.make<DatedRows>()
   const queues = yield* Effect.forEach(
     ["outbox", "sent"],
     Effect.fnUntraced(function* (queue): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError> {
@@ -268,30 +338,44 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
     }),
     { concurrency: 1 }
   )
-  for (const run of A.sort(A.dedupe(A.flatten(queues)), Str.Order)) {
-    const sender = senders === undefined ? O.none() : HashMap.get(senders, run)
-    const sent = path.join(data, "sent", run)
-    const evidence = (yield* fs.exists(sent))
-      ? yield* runEvidence({ folder: sent, run, sender, observeUnread })
-      : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread }).pipe(
-          Effect.result,
-          Effect.flatMap((attempt) =>
-            fs
-              .exists(sent)
-              .pipe(
-                Effect.flatMap((moved) =>
-                  moved ? runEvidence({ folder: sent, run, sender, observeUnread }) : Effect.fromResult(attempt)
+  const runs = yield* Effect.forEach(
+    A.sort(A.dedupe(A.flatten(queues)), Str.Order),
+    Effect.fnUntraced(function* (run): Effect.fn.Return<
+      { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
+      PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path
+    > {
+      const sender = senders === undefined ? O.none() : HashMap.get(senders, run)
+      const sent = path.join(data, "sent", run)
+      const evidence = (yield* fs.exists(sent))
+        ? yield* runEvidence({ folder: sent, run, sender, observeUnread })
+        : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread }).pipe(
+            Effect.result,
+            Effect.flatMap((attempt) =>
+              fs
+                .exists(sent)
+                .pipe(
+                  Effect.flatMap((moved) =>
+                    moved ? runEvidence({ folder: sent, run, sender, observeUnread }) : Effect.fromResult(attempt)
+                  )
                 )
-              )
+            )
           )
-        )
-    MutableList.appendAll(segments, evidence.segments)
-    if (A.isReadonlyArrayNonEmpty(evidence.notice.rows)) MutableList.append(notices, evidence.notice)
+      return evidence
+    }),
+    { concurrency: 1 }
+  )
+  return {
+    segments: A.flatMap(runs, (evidence) => evidence.segments),
+    notices: A.flatMap(runs, ({ notice }) => (A.isReadonlyArrayNonEmpty(notice.rows) ? [notice] : []))
   }
-  return { segments, notices }
 })
 
-/** Rebuild from both queues, including runs whose only output was an idle receipt. */
+/**
+ * Rebuild from both queues, including runs whose only output was an idle receipt.
+ *
+ * @category programs
+ */
 export const rebuild = Effect.fn("agents.rebuild")(function* (
   input: RebuildInput
 ): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
@@ -305,15 +389,18 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   const staging = yield* fs.makeTempDirectoryScoped({ directory: data, prefix: ".rebuild-" })
   const tables = path.join(staging, "tables")
   yield* fs.makeDirectory(tables)
-  const counts = R.map(WitnessTable.Enum, (): number => 0)
-  const unreadByHarness = R.map(HarnessKind.Enum, (): number => 0)
-  let witnessedHarnesses = HashSet.empty<Harness>()
+  const initial = {
+    counts: R.map(WitnessTable.Enum, (): number => 0),
+    unreadByHarness: R.map(HarnessKind.Enum, (): number => 0),
+    witnessedHarnesses: HashSet.empty<Harness>()
+  }
   const connection = yield* openParquet()
   const write = Effect.fnUntraced(function* (input: {
+    readonly state: typeof initial
     readonly key: string
     readonly batch: DatedRows
     readonly repository?: RepositoryName
-  }): Effect.fn.Return<void, Failure> {
+  }): Effect.fn.Return<typeof initial, Failure> {
     const { batch, key } = input
     const publication = O.all({
       repository: O.fromUndefinedOr(input.repository),
@@ -322,21 +409,32 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     const grouped = A.groupBy(batch.rows, (row) => row.kind)
     if (input.repository !== undefined && grouped.unread !== undefined)
       observeUnread?.({ repository: input.repository, source: key })
-    for (const row of grouped.session ?? []) {
-      if (WitnessRow.guards.session(row)) witnessedHarnesses = HashSet.add(witnessedHarnesses, row.session.harness)
+    /** The harnesses this batch witnessed and its unread rows counted by harness, added to the state's. */
+    const coverageOfBatch = () => {
+      const witnessedHarnesses = A.reduce(
+        A.filter(grouped.session ?? [], WitnessRow.guards.session),
+        input.state.witnessedHarnesses,
+        (harnesses, row) => HashSet.add(harnesses, row.session.harness)
+      )
+      return A.reduce(
+        A.filter(grouped.unread ?? [], WitnessRow.guards.unread),
+        {
+          witnessedHarnesses,
+          unreadByHarness: input.state.unreadByHarness
+        },
+        (state, row) => ({
+          witnessedHarnesses: HashSet.add(state.witnessedHarnesses, row.harness),
+          unreadByHarness: O.getOrThrow(R.modify(state.unreadByHarness, row.harness, Num.increment))
+        })
+      )
     }
-    for (const row of grouped.unread ?? []) {
-      if (WitnessRow.guards.unread(row)) {
-        witnessedHarnesses = HashSet.add(witnessedHarnesses, row.harness)
-        unreadByHarness[row.harness]++
-      }
-    }
+    const coverage = coverageOfBatch()
     for (const table of WitnessTable.literals) {
       const rows = grouped[table]
       if (rows === undefined) continue
       const directory = path.join(tables, table, `date=${batch.day}`)
       yield* fs.makeDirectory(directory, { recursive: true })
-      const json = yield* S.encodeEffect(rowsJson)(rows)
+      const json = yield* rowsJson.encodeEffect(rows)
       const suffix = yield* hash(new TextEncoder().encode(encodeKey([key, json])))
       const file = path.join(directory, `part-${suffix}.parquet`)
       yield* writePartition({ connection, table, json, file })
@@ -345,71 +443,93 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
         onSome: ({ repository, publish }) =>
           publish({ repository, table, partition: `date=${batch.day}/${path.basename(file)}`, file })
       })
-      counts[table] += rows.length
+    }
+    return {
+      ...coverage,
+      counts: R.map(input.state.counts, (count, table) => count + (grouped[table]?.length ?? 0))
     }
   })
-  for (const [key, batch] of A.map(MutableList.takeAll(notices), (notice, index) => [String(index), notice] as const))
-    yield* write({ key, batch })
-  const observations: Array<ObservedFile> = []
-  let sessionDays = HashMap.empty<string, string>()
-  const unreadFiles = MutableList.make<{ readonly segment: Segment; readonly batch: DatedRows }>()
+  const withNotices = yield* Effect.reduce(
+    notices,
+    () => initial,
+    (state, batch, index) => write({ state, key: String(index), batch })
+  )
   const loadPart = Effect.fnUntraced(function* (
     locations: A.NonEmptyReadonlyArray<Located>
-  ): Effect.fn.Return<TranscriptPart> {
+  ): Effect.fn.Return<TranscriptPart, PlatformError.PlatformError> {
     const { segment } = A.headNonEmpty(locations)
     const file = path.join("segments", `${segment.sha256}.seg`)
-    for (const { folder } of locations) {
-      const sent = path.join(data, "sent", path.basename(folder))
-      for (const directory of A.dedupe([folder, sent])) {
-        const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
-        if (O.isSome(bytes) && (yield* hash(bytes.value)) === segment.sha256) return { segment, bytes }
-      }
+    const replicas = A.flatMap(locations, ({ folder }) => [folder, path.join(data, "sent", path.basename(folder))])
+    for (const directory of A.dedupe(replicas)) {
+      const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
+      if (O.isNone(bytes) || (yield* hash(bytes.value)) !== segment.sha256) continue
+      if (input.keepSegment !== undefined) yield* input.keepSegment({ segment, bytes: bytes.value })
+      return { segment, bytes }
     }
     return { segment, bytes: O.none() }
   })
-  for (const group of R.values(A.groupBy(MutableList.takeAll(segments), fileKey))) {
-    const replicas = A.groupBy(
-      A.sort(group, byOffset),
-      (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
-    )
-    const loaded = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
-    if (A.isArrayNonEmpty(loaded)) {
+  const rebuilt = yield* Effect.reduce(
+    R.values(A.groupBy(segments, fileKey)),
+    () => ({
+      stats: withNotices,
+      observations: Chunk.empty<ObservedFile>(),
+      sessionDays: HashMap.empty<string, string>(),
+      unreadFiles: Chunk.empty<{ readonly segment: Segment; readonly batch: DatedRows }>()
+    }),
+    Effect.fnUntraced(function* (state, group): Effect.fn.Return<
+      {
+        readonly stats: typeof initial
+        readonly observations: Chunk.Chunk<ObservedFile>
+        readonly sessionDays: HashMap.HashMap<string, string>
+        readonly unreadFiles: Chunk.Chunk<{ readonly segment: Segment; readonly batch: DatedRows }>
+      },
+      Failure
+    > {
+      const replicas = A.groupBy(
+        A.sort(group, byOffset),
+        (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
+      )
+      const loaded = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
+      if (!A.isArrayNonEmpty(loaded)) return state
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
-      const adapter = evidenceAdapter(location.segment.source.harness)
+      const { segment } = location
+      const adapter = evidenceAdapter(segment.source.harness)
       const batch = O.match(adapter, {
         onNone: () => parseTranscript(loaded),
         onSome: (reader) => reader.parse(loaded)
       })
-      if (O.isNone(adapter))
-        observations.push(
-          observeFile({
-            key,
-            scope: sourceFile({ segment: location.segment, file: "" }),
-            segment: location.segment,
-            batch
-          })
-        )
-      if (A.some(batch.rows, WitnessRow.guards.session)) {
-        sessionDays = HashMap.set(sessionDays, key, batch.day)
-        yield* write({ key, batch, repository: location.segment.source.repository })
-      } else MutableList.append(unreadFiles, { segment: location.segment, batch })
-    }
-  }
-  for (const { segment, batch } of MutableList.takeAll(unreadFiles)) {
-    const root = A.headNonEmpty(Str.split(segment.file, "/"))
-    const owners = [Str.replace(/\.meta\.json$/, ".jsonl")(segment.file), `${root}.jsonl`]
-    const sessionDay = A.findFirst(owners, (file) => HashMap.get(sessionDays, sourceFile({ segment, file })))
-    yield* write({
-      key: sourceFile({ segment, file: segment.file }),
-      repository: segment.source.repository,
-      batch: { ...batch, day: O.isSome(sessionDay) ? sessionDay.value : batch.day }
+      const observations = O.isNone(adapter)
+        ? Chunk.append(
+            state.observations,
+            observeFile({ key, scope: sourceFile({ segment, file: "" }), segment, batch })
+          )
+        : state.observations
+      if (!A.some(batch.rows, WitnessRow.guards.session))
+        return { ...state, observations, unreadFiles: Chunk.append(state.unreadFiles, { segment, batch }) }
+      const stats = yield* write({ state: state.stats, key, batch, repository: segment.source.repository })
+      return { ...state, stats, observations, sessionDays: HashMap.set(state.sessionDays, key, batch.day) }
     })
-  }
-  const { claims, unmatched } = relateFiles(observations)
+  )
+  const { counts, unreadByHarness, witnessedHarnesses } = yield* Effect.reduce(
+    rebuilt.unreadFiles,
+    () => rebuilt.stats,
+    (state, { segment, batch }) => {
+      const root = A.headNonEmpty(Str.split(segment.file, "/"))
+      const owners = [Str.replace(/\.meta\.json$/, ".jsonl")(segment.file), `${root}.jsonl`]
+      const sessionDay = A.findFirst(owners, (file) => HashMap.get(rebuilt.sessionDays, sourceFile({ segment, file })))
+      return write({
+        state,
+        key: sourceFile({ segment, file: segment.file }),
+        repository: segment.source.repository,
+        batch: { ...batch, day: O.isSome(sessionDay) ? sessionDay.value : batch.day }
+      })
+    }
+  )
+  const { claims, unmatched } = rebuilt.observations.pipe(A.fromIterable, relateFiles)
   for (const [day, entries] of R.toEntries(A.groupBy(claims, (entry) => entry.day))) {
     const rows = A.map(entries, (entry) => entry.claim)
-    const json = yield* S.encodeEffect(Claim.pipe(S.Array, S.fromJsonString))(rows)
+    const json = yield* Claim.Collection.FromJson.encodeEffect(rows)
     const directory = path.join(tables, "claim", `date=${day}`)
     yield* fs.makeDirectory(directory, { recursive: true })
     yield* writePartition({

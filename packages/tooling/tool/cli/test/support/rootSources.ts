@@ -12,17 +12,32 @@ import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaId
 /** Claude Code's settings, where each hook is registered. */
 export const claudeSettingsSource = ".claude/settings.json"
 
-/** The compiler profile copied by the scratch template integration suite. */
+/** The compiler profile copied by the Effect project and scratch integration suites. */
 export const compilerProfileSource = "tsconfig.base.json"
 
 /** The app's stack: the plan guard's test reads the database's name and the model Worker's place in it. */
 export const stackSource = "packages/infra/src/Inventory.stack.ts"
 
-/** The model's Worker: the plan guard's test reads its name, the deploy test the wait its platform is given. */
+/** GitHub's stack: the plan guard's test reads the names of the repository and its environments. */
+export const githubStackSource = "packages/infra/src/GitHub.stack.ts"
+
+/** The hosted trials' stack: the plan guard's test reads the name of its environment. */
+export const trialStackSource = "packages/infra/src/AuthTrialWorkflow.stack.ts"
+
+/** The model's Worker: the plan guard's test reads its name. */
 export const modelWorkerSource = "apps/model/src/ModelWorker.main.ts"
+
+/** The model Worker's runtime, loaded on its first event: the deploy test reads the wait its platform is given. */
+export const modelRuntimeSource = "apps/model/src/ModelRuntime.host.ts"
 
 /** The wait a deploy of the model's Worker allows its new views, which each deploy job must outlast. */
 export const backfillWaitSource = "apps/model/src/BackfillWait.data.ts"
+
+/** The files the waits law excepts, each "waits on a real browser": the waits test counts their places. */
+export const exceptedWaitSources = [
+  "packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts",
+  "packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts"
+] as const
 
 /** The workflows GitHub runs, which the deploy test reads by name. */
 export const workflowsFolder = ".github/workflows"
@@ -51,20 +66,24 @@ export const noticesFolder = "packages/catalog/web/src/Notices"
 export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.component.tsx"
 
 /**
- * Real files rule `state` of `laws block-files` is held to: the draft's files that read its state file whole and nothing
- * of it by name. The Notices module read it so until its shapes moved to `Draft/values/` (goals/ui-grammar, step 12).
+ * Real files rule `state` of `laws block-files` is held to: screens' files that read their state file whole and nothing
+ * of it by name. The draft's files read `Draft.state.ts` so until it was deleted with the old row save (web-19).
  */
-export const draftWholeReaders = [
-  "packages/catalog/web/src/Draft/Draft.atoms.ts",
-  "packages/catalog/web/src/Review/ReviewBody.component.tsx",
-  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts"
+export const stateWholeReaders = [
+  "packages/catalog/web/src/Upload/Upload.atoms.ts",
+  "packages/catalog/web/src/Upload/UploadStep.screen.tsx",
+  "packages/catalog/web/src/Items/ItemEditor.atoms.ts"
 ] as const
 
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
 export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/package.json"] as const
 
+/** Every workspace's Vitest configs, which the census of the run's worker default reads. */
+export const vitestConfigGlobs = ["apps/**/vitest*.config.ts", "packages/**/vitest*.config.ts"] as const
+
 /** Each of them, a file or a folder, as an input of the CLI's test task must cover it. */
 export const rootSources = [
+  { path: compilerProfileSource, folder: false },
   { path: fastRefreshProfileSource, folder: false },
   { path: promisesProfileSource, folder: false },
   { path: sortImportsProfileSource, folder: false },
@@ -72,16 +91,21 @@ export const rootSources = [
   { path: formLintSource, folder: false },
   { path: reviewLintSource, folder: false },
   { path: stackSource, folder: false },
+  { path: githubStackSource, folder: false },
+  { path: trialStackSource, folder: false },
   { path: modelWorkerSource, folder: false },
+  { path: modelRuntimeSource, folder: false },
   { path: backfillWaitSource, folder: false },
+  { path: exceptedWaitSources[0], folder: false },
+  { path: exceptedWaitSources[1], folder: false },
   { path: pageHeaderSource, folder: false },
   { path: addPersonSource, folder: false },
   { path: reviewPropsSource, folder: false },
   { path: viewsSource, folder: false },
   { path: noticesFolder, folder: true },
-  { path: draftWholeReaders[0], folder: false },
-  { path: draftWholeReaders[1], folder: false },
-  { path: draftWholeReaders[2], folder: false },
+  { path: stateWholeReaders[0], folder: false },
+  { path: stateWholeReaders[1], folder: false },
+  { path: stateWholeReaders[2], folder: false },
   { path: workflowsFolder, folder: true },
   { path: claudeSettingsSource, folder: false },
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }

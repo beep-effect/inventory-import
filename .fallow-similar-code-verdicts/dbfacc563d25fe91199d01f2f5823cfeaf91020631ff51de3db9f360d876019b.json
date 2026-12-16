@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbfacc563d25fe91199d01f2f5823cfeaf91020631ff51de3db9f360d876019b",
+  "review_key": "similar-code:review:v1:97518b4f1a6a7cd6116237d57e3b834c6d3612a3282d6e9b43d6a469c2835442",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortItem picks a field and direction; GroupItem picks a field. Different items."
+}

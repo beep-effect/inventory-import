@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e33820006e6d44246abac6ba6855d5128aa42f15e18c03d79fb10b5df759c5b7",
+  "review_key": "similar-code:review:v1:cfdd27c3f51be9211747da020c33732e3f8d0f2057b2c717b3c612d5c7c4b632",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propertyOf in catalog-web's reader reads any property of a worker's error event; textField in the app's test support reads a recorded event's field only when it is text. Different values accepted, a production helper against a test one."
+}

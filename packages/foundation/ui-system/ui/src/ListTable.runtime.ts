@@ -27,7 +27,11 @@ import { createDataTableConfig } from "./components/data-table/data-table-config
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import type { ColumnSelectOption } from "./components/data-table/data-table-types.ts"
 
-/** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */
+/**
+ * One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone.
+ *
+ * @category models
+ */
 export type ListColumn<Row> = {
   readonly id: string
   readonly label: string
@@ -58,7 +62,11 @@ export type ListColumn<Row> = {
   readonly wrap?: boolean
 }
 
-/** How a held list draws the heading and the cell of a column that has a value: the component file's, handed in. */
+/**
+ * How a held list draws the heading and the cell of a column that has a value: the component file's, handed in.
+ *
+ * @category models
+ */
 export type ListDrawing = {
   readonly header: <Row extends RowData>(props: ListTableCellHeaderProps<Row>) => React.ReactNode
   readonly cell: (props: ListTableCellProps) => React.ReactNode
@@ -67,6 +75,8 @@ export type ListDrawing = {
 /**
  * What one list is made from: its columns, its rows, the widest its column of the page can be, and how it draws a
  * heading and a cell.
+ *
+ * @category models
  */
 export type ListInput<Row extends RowData> = {
   readonly columns: Atom.Atom<ReadonlyArray<ListColumn<Row>>>
@@ -98,6 +108,8 @@ const optionsOf: {
  * What one list works out from the columns and the rows it is given: the table's config and its column definitions,
  * each made again only when what it is made from changes, so the vendored table keeps its state (its sort, its page,
  * an open row) while the page around it is drawn again.
+ *
+ * @category constructors
  */
 export const makeList = <Row extends RowData>(input: ListInput<Row>) => {
   // The column without a width takes the room the others leave, never less than `leastFlexible`: only then does

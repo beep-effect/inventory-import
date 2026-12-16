@@ -20,7 +20,7 @@ import { GalleryState } from "./values/GalleryState.value.ts"
 /**
  * Each case as the menu names it.
  *
- * @category constants
+ * @category formatting
  */
 export const stateLabel = GalleryState.match({
   default: () => "Default: 178 rows",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aedf99ab2b03a0b4e3f4511293ed2aaefa7505711c7c28e5ecb57eb18c2c6553",
+  "review_key": "similar-code:review:v1:bec786845858a1dbc2f6391f4cc8abbf541f9705c050eb71bfdc67242e7897f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RangeCalendar binds a column's date range query to the calendar filter, for days or instants; DataTableDateFilter is the calendar filter itself. One renders the other."
+}

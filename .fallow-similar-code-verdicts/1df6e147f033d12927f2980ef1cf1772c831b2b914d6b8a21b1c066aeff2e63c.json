@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1df6e147f033d12927f2980ef1cf1772c831b2b914d6b8a21b1c066aeff2e63c",
+  "review_key": "similar-code:review:v1:aa9cc057f4997530bdbec7b471f08e54894afe20e4c11c2b58615605870b87df",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CheckRecord.test startedOf builds a Started line with a fixed time and an explicit startTicks option; CheckHistory.test startedLine builds one at a given minute with optional subject, worktree, label and pid defaults. Different fixtures for different tests."
+}

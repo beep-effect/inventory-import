@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a956cc490df904c757cd69778b9268cc0e93b21d35c186c58f174c3f2f1fc5d",
+  "review_key": "similar-code:review:v1:71d0a03754591e2eefed769a76063cfc2e0e2fe18155da8271d7134a8fb0c247",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AvatarImage and Avatar are two parts of avatar.tsx: AvatarImage renders <AvatarImagePart> with \"aspect-square size-full\"; Avatar renders <AvatarPart> with \"group/avatar relative flex size-8 shrink-0 overflow-hidden ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eca1c165dbdaff807fdea2f99048d8242d3055f29ff92fa08bbba198cdf2353c",
+  "review_key": "similar-code:review:v1:9c465a625b7ab1cf7385a027ee427e6f32c07b07e8e4fb26860e4068b05b11c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContradictionMatchBasis validates detector versions and disjoint evidence sets. makeContradictionBehavior consumes the validated basis to order belief pairs and hash candidate keys. Combining them would couple schema construction to the operations that depend on it."
+}

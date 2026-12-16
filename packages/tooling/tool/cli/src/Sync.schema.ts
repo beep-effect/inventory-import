@@ -2,6 +2,8 @@
  * What the three sync commands (`version-sync`, `config-sync`, `deps update`) share: a place whose text differs from
  * what it is derived from, the three ways a command can treat it, and the lines it prints.
  *
+ * **Details**
+ *
  * A command first plans: it reads the tree and hands back places and problems, and writes nothing. Only `settle`
  * writes, and only in the `write` mode, so a test reads the plan of a fixture, has it written, and plans again.
  *
@@ -17,39 +19,43 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "./Cli.errors.ts"
 import { Repo } from "./Repo.service.ts"
-import type { Line } from "./Report.schema.ts"
 import { err, out } from "./Report.schema.ts"
 import { $I } from "./internal/identity.ts"
+import { plural } from "./internal/reportFormatting.ts"
 
 /**
+ * Name the places that differ, rewrite them, or say what would be written
+ *
+ * **Details**
+ *
  * What a sync command does with a place that differs: `Check` names it and fails, `Write` rewrites it, `DryRun`
  * says what `Write` would do and changes nothing.
  *
- * @category schemas
+ * @category models
  */
 export const Mode = LiteralKit(["Check", "Write", "DryRun"]).pipe(
   $I.annotate("Mode", { description: "Name the places that differ, rewrite them, or say what would be written" })
 )
 
-/**
- * The decoded value of `Mode`.
- *
- * @category models
- */
 export type Mode = typeof Mode.Type
 
-/** The encoded value of `Mode`, written out. */
 export declare namespace Mode {
+  /**
+   * The encoded value of `Mode`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Check" | "Write" | "DryRun"
 }
 
 /**
  * The mode two flags ask for: `--dry-run` wins over `--write`, and with neither the command only checks.
  *
- * @category rules
+ * @category converting
  */
 export const modeOf = (flags: { readonly write: boolean; readonly dryRun: boolean }): Mode =>
   flags.dryRun ? "DryRun" : flags.write ? "Write" : "Check"
@@ -59,10 +65,14 @@ export const modeOf = (flags: { readonly write: boolean; readonly dryRun: boolea
 const segment = String.raw`(?:[^/\0.][^/\0]*|\.[^/\0.][^/\0]*|\.\.[^/\0]+)`
 
 /**
+ * A file from the repository's root: relative, with no . or .. segment, so it stays inside it
+ *
+ * **Details**
+ *
  * A file named from the repository's root: relative, and with no `.` or `..` segment, so joined to the root it
  * stays inside the repository. `settle` writes to it.
  *
- * @category schemas
+ * @category models
  */
 export const RepoFile = S.String.check(
   S.isMaxLength(1024),
@@ -73,11 +83,14 @@ export const RepoFile = S.String.check(
   })
 )
 
-/** The decoded value of `RepoFile`. */
 export type RepoFile = typeof RepoFile.Type
 
-/** The encoded value of `RepoFile`, written out. */
 export declare namespace RepoFile {
+  /**
+   * The encoded value of `RepoFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -85,11 +98,15 @@ export declare namespace RepoFile {
 const LineNumber = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
 /**
+ * A place whose text differs from its source, and the text that repairs it
+ *
+ * **Details**
+ *
  * One place whose text is not what it is derived from: where it is, what is there, what belongs there, and the
  * stretch of the file to replace. The stretch starts at or before it ends, so a repair never writes a part of the
  * file twice.
  *
- * @category schemas
+ * @category models
  */
 export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.id("Drift"))(
   S.Struct({
@@ -109,10 +126,16 @@ export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.
     })
   ),
   { description: "A place whose text differs from its source, and the text that repairs it" }
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(Drift)
+}
 
-/** The encoded value of `Drift`, written out. */
 export declare namespace Drift {
+  /**
+   * The encoded value of `Drift`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly line: number
@@ -141,10 +164,14 @@ const clash: {
 )
 
 /**
+ * Something the command cannot repair, as a sentence a person can act on
+ *
+ * **Details**
+ *
  * Something a sync command found that it cannot repair itself: two sources that disagree, a path that names
  * nothing, a package no list covers.
  *
- * @category schemas
+ * @category models
  */
 export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>($I.id("Problem"))(
   {
@@ -154,8 +181,12 @@ export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>
   { description: "Something the command cannot repair, as a sentence a person can act on" }
 ) {}
 
-/** The encoded value of `Problem`, written out. */
 export declare namespace Problem {
+  /**
+   * The encoded value of `Problem`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly message: string
@@ -163,9 +194,13 @@ export declare namespace Problem {
 }
 
 /**
+ * The places a sync command compared, those that differ, and what it cannot repair
+ *
+ * **Details**
+ *
  * What a command planned: the places it looked at, the ones that differ, and what it cannot repair.
  *
- * @category schemas
+ * @category models
  */
 export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I.id("Plan"))(
   {
@@ -188,10 +223,16 @@ export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I.id
     )
   },
   { description: "The places a sync command compared, those that differ, and what it cannot repair" }
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(Plan)
+}
 
-/** The encoded value of `Plan`, written out. */
 export declare namespace Plan {
+  /**
+   * The encoded value of `Plan`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly checked: number
     readonly drifts: ReadonlyArray<Drift.Encoded>
@@ -199,7 +240,11 @@ export declare namespace Plan {
   }
 }
 
-/** Several plans as one. */
+/**
+ * Several plans as one.
+ *
+ * @category combinators
+ */
 export const mergePlans = (plans: ReadonlyArray<Plan>): Plan =>
   Plan.make({
     checked: A.reduce(plans, 0, (sum, plan) => sum + plan.checked),
@@ -217,10 +262,14 @@ const place = {
 const command = S.String.pipe(S.annotateKey({ description: "The command's name, as its root script is called" }))
 
 /**
+ * What a sync command found, wrote or would write
+ *
+ * **Details**
+ *
  * What a sync command says: everything agrees, or each place that differs (named, written, or to be written) and
  * each problem it cannot repair.
  *
- * @category schemas
+ * @category models
  */
 export const SyncFinding = S.TaggedUnion({
   Agrees: {
@@ -255,27 +304,87 @@ export const SyncFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file the problem is in" })),
     message: S.String.pipe(S.annotateKey({ description: "What is wrong and what a person does about it" }))
   }
-}).pipe($I.annotate("SyncFinding", { description: "What a sync command found, wrote or would write" }))
+}).pipe(
+  $I.annotate("SyncFinding", { description: "What a sync command found, wrote or would write" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    syncSentence: schema.match({
+      Agrees: ({ command: name, checked }) =>
+        out(
+          `${name} OK  ${plural(checked, "place agrees with what it is", "places agree with what they are")} derived from`
+        ),
+      Refused: ({ command: name, places, problems, repair }) => {
+        const differing = `${plural(places, "place differs from what it is", "places differ from what they are")} derived from (\`${repair}\` writes ${places === 1 ? "it" : "them"})`
+        const needing = `${plural(problems, "problem needs", "problems need")} a person, and no command repairs ${problems === 1 ? "it" : "them"}`
+        return err(
+          `${name} FAIL  ${places > 0 && problems > 0 ? `${differing}; ${needing}` : places > 0 ? differing : needing}`
+        )
+      },
+      Differs: (at) => err(`${placed(at)}: found ${at.found}, expected ${at.expected}`),
+      Wrote: ({ command: name, places, files }) =>
+        out(`${name}  wrote ${plural(places, "place", "places")} in ${plural(files, "file", "files")}`),
+      Written: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
+      WouldWrite: ({ command: name, places, files }) =>
+        out(`${name}  would write ${plural(places, "place", "places")} in ${plural(files, "file", "files")} (dry run)`),
+      Pending: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
+      Installed: ({ command: name }) =>
+        out(`${name}  a package.json changed, so bun install ran: bun.lock follows what the package.json files say`),
+      InstallFailed: ({ command: name, output }) =>
+        err(
+          `${name} FAIL  a package.json changed and bun install did not finish, so bun.lock may not follow it: run \`bun install\` and commit bun.lock with the change. bun said:\n${output}`
+        ),
+      Unrepaired: ({ file, message }) => err(`  ${file}: ${message}`)
+    })
+  }))
+)
 
-/**
- * The decoded value of `SyncFinding`.
- *
- * @category models
- */
 export type SyncFinding = typeof SyncFinding.Type
 
-/** The encoded value of `SyncFinding`, written out, and each of its cases. */
 export declare namespace SyncFinding {
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Agrees"`.
+   *
+   * @category models
+   */
   export type Agrees = Extract<SyncFinding, { readonly _tag: "Agrees" }>
+  /**
+   * The wire representation of the `Agrees` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Agrees {
+    /**
+     * The `Agrees` case of `SyncFinding` in its serialized form, with `command`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Agrees"
       readonly command: string
       readonly checked: number
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<SyncFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly command: string
@@ -284,8 +393,23 @@ export declare namespace SyncFinding {
       readonly repair: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Differs"`.
+   *
+   * @category models
+   */
   export type Differs = Extract<SyncFinding, { readonly _tag: "Differs" }>
+  /**
+   * The wire representation of the `Differs` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Differs {
+    /**
+     * The `Differs` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Differs"
       readonly file: string
@@ -295,8 +419,23 @@ export declare namespace SyncFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Wrote"`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<SyncFinding, { readonly _tag: "Wrote" }>
+  /**
+   * The wire representation of the `Wrote` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wrote {
+    /**
+     * The `Wrote` case of `SyncFinding` in its serialized form, with `command`, `places`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wrote"
       readonly command: string
@@ -304,8 +443,23 @@ export declare namespace SyncFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Written"`.
+   *
+   * @category models
+   */
   export type Written = Extract<SyncFinding, { readonly _tag: "Written" }>
+  /**
+   * The wire representation of the `Written` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly file: string
@@ -315,8 +469,23 @@ export declare namespace SyncFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"WouldWrite"`.
+   *
+   * @category models
+   */
   export type WouldWrite = Extract<SyncFinding, { readonly _tag: "WouldWrite" }>
+  /**
+   * The wire representation of the `WouldWrite` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WouldWrite {
+    /**
+     * The `WouldWrite` case of `SyncFinding` in its serialized form, with `command`, `places`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WouldWrite"
       readonly command: string
@@ -324,8 +493,23 @@ export declare namespace SyncFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Pending"`.
+   *
+   * @category models
+   */
   export type Pending = Extract<SyncFinding, { readonly _tag: "Pending" }>
+  /**
+   * The wire representation of the `Pending` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Pending {
+    /**
+     * The `Pending` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Pending"
       readonly file: string
@@ -335,29 +519,79 @@ export declare namespace SyncFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Installed"`. Read the decoded payload from `command`.
+   *
+   * @category models
+   */
   export type Installed = Extract<SyncFinding, { readonly _tag: "Installed" }>
+  /**
+   * The wire representation of the `Installed` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Installed {
+    /**
+     * The `Installed` case of `SyncFinding` in its serialized form, with `command`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Installed"
       readonly command: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"InstallFailed"`.
+   *
+   * @category models
+   */
   export type InstallFailed = Extract<SyncFinding, { readonly _tag: "InstallFailed" }>
+  /**
+   * The wire representation of the `InstallFailed` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InstallFailed {
+    /**
+     * The `InstallFailed` case of `SyncFinding` in its serialized form, with `command`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InstallFailed"
       readonly command: string
       readonly output: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Unrepaired"`.
+   *
+   * @category models
+   */
   export type Unrepaired = Extract<SyncFinding, { readonly _tag: "Unrepaired" }>
+  /**
+   * The wire representation of the `Unrepaired` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unrepaired {
+    /**
+     * The `Unrepaired` case of `SyncFinding` in its serialized form, with `file`, `message`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unrepaired"
       readonly file: string
       readonly message: string
     }
   }
+  /**
+   * The encoded form accepted by the `SyncFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Agrees.Encoded
     | Refused.Encoded
@@ -373,44 +607,6 @@ export declare namespace SyncFinding {
 
 const placed = (at: { readonly file: string; readonly line: number; readonly what: string }) =>
   `  ${at.file}:${at.line}  ${at.what}`
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const syncSentence: (finding: SyncFinding) => Line = SyncFinding.match({
-  Agrees: ({ command: name, checked }) =>
-    out(
-      `${name} OK  ${plural(checked, "place agrees with what it is", "places agree with what they are")} derived from`
-    ),
-  Refused: ({ command: name, places, problems, repair }) => {
-    const differing = `${plural(places, "place differs from what it is", "places differ from what they are")} derived from (\`${repair}\` writes ${places === 1 ? "it" : "them"})`
-    const needing = `${plural(problems, "problem needs", "problems need")} a person, and no command repairs ${problems === 1 ? "it" : "them"}`
-    return err(
-      `${name} FAIL  ${places > 0 && problems > 0 ? `${differing}; ${needing}` : places > 0 ? differing : needing}`
-    )
-  },
-  Differs: (at) => err(`${placed(at)}: found ${at.found}, expected ${at.expected}`),
-  Wrote: ({ command: name, places, files }) =>
-    out(`${name}  wrote ${plural(places, "place", "places")} in ${plural(files, "file", "files")}`),
-  Written: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
-  WouldWrite: ({ command: name, places, files }) =>
-    out(`${name}  would write ${plural(places, "place", "places")} in ${plural(files, "file", "files")} (dry run)`),
-  Pending: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
-  Installed: ({ command: name }) =>
-    out(`${name}  a package.json changed, so bun install ran: bun.lock follows what the package.json files say`),
-  InstallFailed: ({ command: name, output }) =>
-    err(
-      `${name} FAIL  a package.json changed and bun install did not finish, so bun.lock may not follow it: run \`bun install\` and commit bun.lock with the change. bun said:\n${output}`
-    ),
-  Unrepaired: ({ file, message }) => err(`  ${file}: ${message}`)
-})
-
 const fromTheEnd = Order.mapInput(Order.flip(Order.Number), (drift: Drift) => drift.start)
 const byPlace = Order.combine(
   Order.mapInput(Order.String, (drift: Drift) => drift.file),
@@ -421,7 +617,7 @@ const byPlace = Order.combine(
  * A file's text with its places repaired. Two repairs of the same stretch count once; the last place in the file is
  * written first, so an earlier offset still points where it did.
  *
- * @category rules
+ * @category combinators
  */
 export const repaired =
   (drifts: ReadonlyArray<Drift>) =>
@@ -440,14 +636,48 @@ export const repaired =
  * file once, `DryRun` lists what `Write` would do. A problem is said and fails the command in every mode, since no
  * mode repairs it.
  *
- * @category rules
+ * @category programs
  */
 export const settle: {
+  /**
+   * Data-last. Retaining an unrepaired problem in a dry run.
+   *
+   * **Example** (Retaining an unrepaired problem in a dry run)
+   *
+   * ```ts
+   * import { settle } from "./Sync.schema.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Plan, Problem } from "./Sync.schema.ts"
+   * import { inTree } from "../test/support/tree.ts"
+   *
+   * const plan = Plan.make({ checked: 1, problems: [Problem.make({ file: "items.json", message: "Missing name" })] })
+   * const report = settle({ mode: "DryRun", command: "sync", repair: "add a name" })(plan)
+   * const findings = await Effect.runPromise(inTree({}, report))
+   * findings[1]?._tag // => "Unrepaired"
+   * ```
+   */
   (options: {
     readonly command: string
     readonly repair: string
     readonly mode: Mode
   }): (self: Plan) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting agreement when every place matches.
+   *
+   * **Example** (Reporting agreement when every place matches)
+   *
+   * ```ts
+   * import { settle } from "./Sync.schema.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Plan } from "./Sync.schema.ts"
+   * import { inTree } from "../test/support/tree.ts"
+   *
+   * const plan = Plan.make({ checked: 3 })
+   * const report = settle(plan, { mode: "Check", command: "sync", repair: "edit the source" })
+   * const findings = await Effect.runPromise(inTree({}, report))
+   * findings[0]?._tag // => "Agrees"
+   * ```
+   */
   (
     self: Plan,
     options: { readonly command: string; readonly repair: string; readonly mode: Mode }

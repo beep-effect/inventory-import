@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50ba9795055c2c6bd8ae044e668def1f92c406891911fab08304552c0794a0f1",
+  "review_key": "similar-code:review:v1:6a5526198a686c4e41691b9a1848572f5a6ec19142f131c92ac4e3a609a30652",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "some wraps a value in Some and asserts it; assertedValue unwraps an Option. Opposite directions."
+}

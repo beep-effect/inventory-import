@@ -2,6 +2,8 @@
  * Fails when a vendored file no longer matches what was copied. Every package under `packages/` with a `vendor.json`
  * (written by `vendor sync`) is checked:
  *
+ * **Details**
+ *
  * - each listed file exists and starts with its provenance line, naming the recorded commit and upstream path;
  * - the SHA-256 of the rest of the file equals the recorded one, and, for a file copied without rewrites or patches,
  *   the recorded upstream (source) hash too: a vendored source file is the upstream file, byte for byte, unless
@@ -17,26 +19,34 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { JsonValue } from "@beep/schema/Wire"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { emptyExamplesFile } from "../Docs/Examples.task.ts"
+import { examplesFolder } from "../Docs/Examples.task.ts"
 import { encodedTestFile } from "../Laws/Encoded.check.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
 
 /**
+ * The kit matching its record, or each way a file does not
+ *
+ * **Details**
+ *
  * What `vendor check` finds: every file matching its record (and each file patched on purpose), or each problem and
  * their count.
  *
- * @category schemas
+ * @category models
  */
 export const VendorCheckFinding = S.TaggedUnion({
   Matched: {
@@ -73,18 +83,59 @@ export const VendorCheckFinding = S.TaggedUnion({
   },
   ExportsDiffer: { where: S.String.pipe(S.annotateKey({ description: "The package's folder, from the root" })) },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
-}).pipe($I.annotate("VendorCheckFinding", { description: "The kit matching its record, or each way a file does not" }))
+}).pipe(
+  $I.annotate("VendorCheckFinding", { description: "The kit matching its record, or each way a file does not" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    vendorCheckSentence: schema.match({
+      Matched: ({ files, packages, againstSource }) =>
+        out(
+          `vendor:check: ${files} vendored files in ${packages} packages match their recorded hashes` +
+            (againstSource ? " and beep-effect" : "")
+        ),
+      Patched: ({ file, patches, commit }) =>
+        out(
+          `vendor:check: patched on purpose: ${file} (${patches} patch${patches === 1 ? "" : "es"}, against beep-effect ${commit})`
+        ),
+      Missing: ({ file }) => err(`${file}: listed in vendor.json but missing`),
+      NoProvenance: ({ file, expected }) => err(`${file}: the first line is not its provenance line (${expected} …)`),
+      Changed: ({ file, sha256 }) => err(`${file}: changed since it was vendored (sha256 ${sha256})`),
+      HashDiffers: ({ file }) => err(`${file}: copied without rewrites, yet its hash differs from its source hash`),
+      PatchEqualsUpstream: ({ file }) => err(`${file}: lists a patch, yet equals upstream`),
+      PatchWithoutReason: ({ file }) => err(`${file}: a patch has no reason`),
+      PatchUnsaid: ({ file }) => err(`${file}: patched, but its first line does not say so`),
+      SourceHashWrong: ({ file, commit }) =>
+        err(`${file}: the recorded source hash is not that of beep-effect ${commit}`),
+      Stray: ({ file }) => err(`${file}: not vendored and not a local file`),
+      ExportsDiffer: ({ where }) => err(`${where}/package.json: exports differ from those recorded in vendor.json`),
+      Failed: ({ problems }) => err(`vendor:check failed: ${problems} problem${problems === 1 ? "" : "s"}`)
+    })
+  }))
+)
 
-/**
- * The decoded value of `VendorCheckFinding`.
- *
- * @category models
- */
 export type VendorCheckFinding = typeof VendorCheckFinding.Type
-/** `VendorCheckFinding` on the wire. */
 export declare namespace VendorCheckFinding {
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Matched"`.
+   *
+   * @category models
+   */
   export type Matched = Extract<VendorCheckFinding, { readonly _tag: "Matched" }>
+  /**
+   * The wire representation of the `Matched` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Matched {
+    /**
+     * The `Matched` case of `VendorCheckFinding` in its serialized form, with `files`, `packages`, `againstSource`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Matched"
       readonly files: number
@@ -92,8 +143,23 @@ export declare namespace VendorCheckFinding {
       readonly againstSource: boolean
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Patched"`.
+   *
+   * @category models
+   */
   export type Patched = Extract<VendorCheckFinding, { readonly _tag: "Patched" }>
+  /**
+   * The wire representation of the `Patched` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Patched {
+    /**
+     * The `Patched` case of `VendorCheckFinding` in its serialized form, with `file`, `patches`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Patched"
       readonly file: string
@@ -101,86 +167,256 @@ export declare namespace VendorCheckFinding {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Missing"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Missing = Extract<VendorCheckFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"NoProvenance"`.
+   *
+   * @category models
+   */
   export type NoProvenance = Extract<VendorCheckFinding, { readonly _tag: "NoProvenance" }>
+  /**
+   * The wire representation of the `NoProvenance` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoProvenance {
+    /**
+     * The `NoProvenance` case of `VendorCheckFinding` in its serialized form, with `file`, `expected`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoProvenance"
       readonly file: string
       readonly expected: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Changed"`.
+   *
+   * @category models
+   */
   export type Changed = Extract<VendorCheckFinding, { readonly _tag: "Changed" }>
+  /**
+   * The wire representation of the `Changed` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Changed {
+    /**
+     * The `Changed` case of `VendorCheckFinding` in its serialized form, with `file`, `sha256`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Changed"
       readonly file: string
       readonly sha256: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"HashDiffers"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type HashDiffers = Extract<VendorCheckFinding, { readonly _tag: "HashDiffers" }>
+  /**
+   * The wire representation of the `HashDiffers` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HashDiffers {
+    /**
+     * The `HashDiffers` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HashDiffers"
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"PatchEqualsUpstream"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type PatchEqualsUpstream = Extract<VendorCheckFinding, { readonly _tag: "PatchEqualsUpstream" }>
+  /**
+   * The wire representation of the `PatchEqualsUpstream` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchEqualsUpstream {
+    /**
+     * The `PatchEqualsUpstream` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchEqualsUpstream"
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"PatchWithoutReason"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type PatchWithoutReason = Extract<VendorCheckFinding, { readonly _tag: "PatchWithoutReason" }>
+  /**
+   * The wire representation of the `PatchWithoutReason` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchWithoutReason {
+    /**
+     * The `PatchWithoutReason` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchWithoutReason"
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"PatchUnsaid"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type PatchUnsaid = Extract<VendorCheckFinding, { readonly _tag: "PatchUnsaid" }>
+  /**
+   * The wire representation of the `PatchUnsaid` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchUnsaid {
+    /**
+     * The `PatchUnsaid` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchUnsaid"
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"SourceHashWrong"`.
+   *
+   * @category models
+   */
   export type SourceHashWrong = Extract<VendorCheckFinding, { readonly _tag: "SourceHashWrong" }>
+  /**
+   * The wire representation of the `SourceHashWrong` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SourceHashWrong {
+    /**
+     * The `SourceHashWrong` case of `VendorCheckFinding` in its serialized form, with `file`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SourceHashWrong"
       readonly file: string
       readonly commit: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Stray"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Stray = Extract<VendorCheckFinding, { readonly _tag: "Stray" }>
+  /**
+   * The wire representation of the `Stray` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stray {
+    /**
+     * The `Stray` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stray"
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"ExportsDiffer"`. Read the decoded payload from `where`.
+   *
+   * @category models
+   */
   export type ExportsDiffer = Extract<VendorCheckFinding, { readonly _tag: "ExportsDiffer" }>
+  /**
+   * The wire representation of the `ExportsDiffer` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ExportsDiffer {
+    /**
+     * The `ExportsDiffer` case of `VendorCheckFinding` in its serialized form, with `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ExportsDiffer"
       readonly where: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<VendorCheckFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `VendorCheckFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `VendorCheckFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Matched.Encoded
     | Patched.Encoded
@@ -197,36 +433,7 @@ export declare namespace VendorCheckFinding {
     | Failed.Encoded
 }
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const vendorCheckSentence: (finding: VendorCheckFinding) => Line = VendorCheckFinding.match({
-  Matched: ({ files, packages, againstSource }) =>
-    out(
-      `vendor:check: ${files} vendored files in ${packages} packages match their recorded hashes` +
-        (againstSource ? " and beep-effect" : "")
-    ),
-  Patched: ({ file, patches, commit }) =>
-    out(
-      `vendor:check: patched on purpose: ${file} (${patches} patch${patches === 1 ? "" : "es"}, against beep-effect ${commit})`
-    ),
-  Missing: ({ file }) => err(`${file}: listed in vendor.json but missing`),
-  NoProvenance: ({ file, expected }) => err(`${file}: the first line is not its provenance line (${expected} …)`),
-  Changed: ({ file, sha256 }) => err(`${file}: changed since it was vendored (sha256 ${sha256})`),
-  HashDiffers: ({ file }) => err(`${file}: copied without rewrites, yet its hash differs from its source hash`),
-  PatchEqualsUpstream: ({ file }) => err(`${file}: lists a patch, yet equals upstream`),
-  PatchWithoutReason: ({ file }) => err(`${file}: a patch has no reason`),
-  PatchUnsaid: ({ file }) => err(`${file}: patched, but its first line does not say so`),
-  SourceHashWrong: ({ file, commit }) => err(`${file}: the recorded source hash is not that of beep-effect ${commit}`),
-  Stray: ({ file }) => err(`${file}: not vendored and not a local file`),
-  ExportsDiffer: ({ where }) => err(`${where}/package.json: exports differ from those recorded in vendor.json`),
-  Failed: ({ problems }) => err(`vendor:check failed: ${problems} problem${problems === 1 ? "" : "s"}`)
-})
-
 const decoder = new TextDecoder()
-const asJson = S.encodeEffect(S.fromJsonString(S.Json))
 
 interface Checked {
   readonly problems: ReadonlyArray<VendorCheckFinding>
@@ -254,6 +461,12 @@ const patchHashProblems = ({
   ]
 }
 
+/** A hash difference is unexplained without a rewrite or patch. */
+const unexplainedHashDifference = (entry: VendorFile): boolean =>
+  A.isReadonlyArrayEmpty(entry.rewrites) &&
+  A.isReadonlyArrayEmpty(entry.patches ?? []) &&
+  entry.sha256 !== entry.sourceSha256
+
 const checkHashes = ({
   actual,
   commit,
@@ -275,9 +488,7 @@ const checkHashes = ({
   const none = A.empty<VendorCheckFinding>()
   const problems = A.flatten([
     actual !== entry.sha256 ? one(VendorCheckFinding.cases.Changed.make({ file: name, sha256: actual })) : none,
-    A.isReadonlyArrayEmpty(entry.rewrites) && !hasPatches && entry.sha256 !== entry.sourceSha256
-      ? one(VendorCheckFinding.cases.HashDiffers.make({ file: name }))
-      : none,
+    unexplainedHashDifference(entry) ? one(VendorCheckFinding.cases.HashDiffers.make({ file: name })) : none,
     hasPatches ? patchHashProblems({ entry, patches, first, name }) : none,
     O.exists(upstreamHash, (hash) => hash !== entry.sourceSha256)
       ? one(VendorCheckFinding.cases.SourceHashWrong.make({ file: name, commit }))
@@ -293,13 +504,13 @@ const problem = (finding: VendorCheckFinding): Checked => ({ problems: [finding]
 const merge = (all: ReadonlyArray<Checked>): Checked => ({
   problems: A.flatMap(all, (one) => one.problems),
   patched: A.flatMap(all, (one) => one.patched),
-  counted: A.reduce(all, 0, (sum, one) => sum + one.counted)
+  counted: Num.sumAll(Iterable.map(all, (one) => one.counted))
 })
 
 /**
  * Checks every vendored package; `source` is a beep-effect checkout to prove the recorded source hashes against.
  *
- * @category rules
+ * @category programs
  */
 export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
   source: O.Option<string>
@@ -365,7 +576,9 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
             Effect.map((found) =>
               A.flatMap(found, (file) => {
                 const inside = repo.relative(file, dir)
-                return inside === encodedTestFile || inside === emptyExamplesFile || A.contains(listed, inside)
+                return inside === encodedTestFile ||
+                  Str.startsWith(inside, `${examplesFolder}/`) ||
+                  A.contains(listed, inside)
                   ? A.empty<VendorCheckFinding>()
                   : A.of<VendorCheckFinding>(VendorCheckFinding.cases.Stray.make({ file: `${where}/${inside}` }))
               })
@@ -376,12 +589,14 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
 
       const own = yield* repo.json(ExportsOnly)(repo.join(dir, "package.json"))
       // Compared as written, since key order matters; a package.json with no exports key differs from any record.
-      const ownExports = yield* Effect.transposeOption(O.map(own.exports, asJson)).pipe(
+      const ownExports = yield* own.exports.pipe(
+        O.map(JsonValue.FromJson.encodeEffect),
+        Effect.transposeOption,
         Effect.catchTag("SchemaError", () =>
           Effect.die(Unencodable.make({ message: "the package's own exports did not encode" }))
         )
       )
-      const recorded = yield* asJson(manifest.exports).pipe(
+      const recorded = yield* JsonValue.FromJson.encodeEffect(manifest.exports).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.die(Unencodable.make({ message: "the exports vendor.json records did not encode" }))
         )

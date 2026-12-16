@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc5caf501d6ff619b156ab5eee470e03f6238d9b325173a9dcb22f4c3fba7e83",
+  "review_key": "similar-code:review:v1:dcef073b112b68305ae748750ab43917bab5dc0b8215a03c53e5bcf484b87e57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literal in Manchester.ts writes a string as JSON text and anything else as String(value). keyText in Sql.ts writes every value as JSON text, or \"undefined\" when it cannot, as a SQL key. A literal and a key."
+}

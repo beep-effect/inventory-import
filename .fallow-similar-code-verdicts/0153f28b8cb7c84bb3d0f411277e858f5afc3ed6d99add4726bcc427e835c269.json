@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0153f28b8cb7c84bb3d0f411277e858f5afc3ed6d99add4726bcc427e835c269",
+  "review_key": "similar-code:review:v1:24685ddcf38a6aef41ed0849e59e78a492b22ad9d499f44f2e1c0c5be5b66a73",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "enterFont refuses a cycle or a font graph past its limits and counts the visit; isEmbedded decides whether a font's program is embedded, calling enterFont first. Guard versus the walk."
+}

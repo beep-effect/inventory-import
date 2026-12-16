@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03e0630ab4dc22c9267a32408c18c09f8fec4c972bc3b2d270daa1b796f97f42",
+  "review_key": "similar-code:review:v1:8c42a690fb15ad28e1f6ff10a8a9179f816f4919d55426a9a48f277ae84cbe0d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAssertsFix stillRead asks whether a helper name stays in use, as a helper a place writes or through keptRead; keptRead is the second half. A caller and its helper."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9b3a3e569b8444b90bb1c18b2b386a778637e0d01962b6b8aaa71ac92f9633a",
+  "review_key": "similar-code:review:v1:161fcd87f24f3d5208729d0c4d5178c24aabf979604a84ed1850a622b1271f48",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode memberCalled returns the object and property of a member callee (computed literals allowed); shapesCode calleeName returns only a name and also accepts a bare identifier callee."
+}

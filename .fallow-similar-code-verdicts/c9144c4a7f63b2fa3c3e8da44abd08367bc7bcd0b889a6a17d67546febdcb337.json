@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9144c4a7f63b2fa3c3e8da44abd08367bc7bcd0b889a6a17d67546febdcb337",
+  "review_key": "similar-code:review:v1:88709e662461fe3e11c731935d6b352a899c4fa9125aec374f61dea9dd71af0b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "flowMapIndicatorKeyStart prepends a document start for a flow-sourced map root whose output begins with an explicit-key indicator, while foldedTrailingBlanksDrop removes the document start before a folded scalar root with several trailing blanks."
+}

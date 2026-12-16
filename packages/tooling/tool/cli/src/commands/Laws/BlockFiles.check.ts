@@ -3,6 +3,8 @@
  * inputs can name each kind by its ending, as the library's own layout does (`@alchemy.run/domain`'s skill, its
  * layout reference). Every kind is held.
  *
+ * **Details**
+ *
  * In a workspace whose `beep.layer` is `domain`, every block under `src` sits in a file whose ending keeps its kind:
  * a `Domain.View`, `Query`, `Projection`, `Stream`, `Policy`, `Saga`, `ExternalSystem`, `Api`, `Rewrite` or
  * `Compaction`, and a class extending `RpcMiddleware.Service`, in `.view.ts`, `.query.ts`, `.projection.ts`,
@@ -10,9 +12,9 @@
  * `.middleware.ts`, and a file with one of those endings holds that block alone, but for three second kinds the
  * library's own templates write beside it, each only in a file that holds its block: a `Domain.Event` beside the view
  * that emits it (`Statement.view.ts`, the example in `@alchemy.run/domain/src/View.ts`, "Emitting events") and beside
- * the stream whose entries it is (`AccountCard.stream.ts`, `references/building-blocks.md`, "Stream"), and a
+ * the stream whose entries it is (`AccountCard.stream.ts`, the references' `building-blocks.md`, "Stream"), and a
  * `Domain.Rejection` beside the saga that fails with it (the example in `@alchemy.run/domain/src/Saga.ts`, "Declaring a
- * saga"). No other template does: `src/Decision.ts`'s example writes a whole model in one block of code, and
+ * saga"). No other template does: `Decision.ts`'s example writes a whole model in one block of code, and
  * `building-blocks.md`, "Decision", puts the same in a file each. A `Domain.Model` sits in `.model.ts`, with the
  * `Domain.Relation`s it lists; a `Domain.Aggregate` in `.aggregate.ts`, a `Domain.Decision` in `.decision.ts`; a
  * `Domain.Command`, its `Domain.Event`s and its `Domain.Rejection`s in `.command.ts` (the layout's
@@ -53,14 +55,14 @@
  * ending alone. A library's file with no ending is named for its module and is held, and one vendored from
  * beep-effect is not asked. The registry names no file by its path, so every file outside `internal/` is asked.
  *
- * In a UI package (`internal/uiPackages.ts`: a slice's web package, the client, the review kit, the kit and the form
- * package, and an app's `src/web/` alone) `internal/` is no exemption, and `src/internal/` holds `identity.ts` and
+ * In a UI package (`uiPackages.ts`: a slice's web package, the client, the review kit, the kit and the form
+ * package, and an app's `web` source folder alone) `internal/` is no exemption, and the source's `internal` folder holds `identity.ts` and
  * nothing else: every other file under an `internal/`
  * folder there, a nested one and a nested `identity.ts` included, is refused once and told to move to its module's
  * folder with the ending of its kind. A domain, a contract, a host, the kernel, a driver, a tool, the infrastructure,
- * the ontology and a modeling library keep the exemption, and so do an app's `src/server`, `src/api` and `src/build`.
+ * the ontology and a modeling library keep the exemption, and so do an app's `server`, `api` and `build` source folders.
  *
- * `ledgers/block-files.json`, one part a package (`internal/ledger.ts`), names the files that break the law today,
+ * `block-files.json`, one part a package (`ledger.ts`), names the files that break the law today,
  * each with how many of the law's lines name it; the number only falls, held against the files there are and against
  * main. Every line that names a file counts toward that file's number, whatever rule said it, so a rule added later
  * adds to the same number; a file the parser could not read is never listed, and a folder's line (`foldered`) names
@@ -78,7 +80,7 @@
  * in `values/` by the same rule, each exports the name its file is named for, and an id's file holds one id (decisions
  * 22 and 23c).
  *
- * The blocks are read from each file's syntax tree (`internal/blocksCode.ts`), never from its text, so a comment, a
+ * The blocks are read from each file's syntax tree (`blocksCode.ts`), never from its text, so a comment, a
  * string or a fixture that names one is not taken for it, and a callee is read through what only wraps it
  * (parentheses, `!`, `as`, `satisfies`, an optional chain, a sequence's last expression); a namespace bound by
  * `import Domain = require("@alchemy.run/domain")` is read like `import * as`. Its limits: a maker reached through a
@@ -93,7 +95,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -101,19 +103,32 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import type { Kind } from "./Kinds.schema.ts"
-import { Layer, Placement, UiHolds, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
+import {
+  Layer,
+  Placement,
+  UiHolds,
+  declaredPlace,
+  endingOf,
+  isVendored,
+  kinds,
+  layerOf,
+  place
+} from "./Kinds.schema.ts"
 import type { BlockAt } from "./internal/blocksCode.ts"
 import { BlockKind, BlocksRead, readBlocks } from "./internal/blocksCode.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { ledgerSaidCase, standingFindingFields } from "./internal/listed.ts"
 import type { ModuleImport, NamedPackage } from "./internal/stateFilesCode.ts"
 import {
   ModuleRead,
@@ -128,7 +143,7 @@ import { OwnForm, isHandedOn, refusedIn, uiExportsIn } from "./internal/uiHoldsC
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 /**
- * The ledger's file, from each package's folder (`internal/ledger.ts`).
+ * The ledger's file, from each package's folder (`ledger.ts`).
  *
  * @category constants
  */
@@ -136,8 +151,8 @@ export const blockFilesLedger = ledgerShard("block-files")
 
 /**
  * The rules of the law that its ledger counts, in the order they joined it, handed to the ledger so it says which it
- * was written for (`internal/ledger.ts`, `readsAgainst`): `internal`, a UI package's `internal/` (pull request 404, the
- * ledger's first rule), `state`, a web state file's machine read whole (this file's `machined` and `readWhole`), and
+ * was written for (`ledger.ts`, `readsAgainst`): `internal`, a UI package's `internal/` (the ledger's first
+ * rule), `state`, a web state file's machine read whole (this file's `machined` and `readWhole`), and
  * `holds`, what each UI file exports against its kind's row (`holdsIn`) and a UI library's file with no ending.
  * A rule that adds lines to the ledger is added here, so the ledger's one rise is seen in this file's diff.
  *
@@ -146,9 +161,13 @@ export const blockFilesLedger = ledgerShard("block-files")
 export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "state", "holds"]
 
 /**
+ * Every block of a model in the file its ending names, or each file whose ending is wrong
+ *
+ * **Details**
+ *
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
  *
- * @category schemas
+ * @category models
  */
 export const BlockFilesFinding = S.TaggedUnion({
   Held: {
@@ -200,34 +219,86 @@ export const BlockFilesFinding = S.TaggedUnion({
     holds: S.String.pipe(S.annotateKey({ description: "What a file of its kind holds, as the registry says it" })),
     write: S.String.pipe(S.annotateKey({ description: "Where it goes instead: the file of the kind that holds it" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Standing: standingFindingFields("A listed file whose number of lines moved"),
+  Ledger: ledgerSaidCase()
 }).pipe(
   $I.annotate("BlockFilesFinding", {
     description: "Every block of a model in the file its ending names, or each file whose ending is wrong"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    blockFilesSentence: schema.match({
+      Held: ({ files, packages, listed }) =>
+        out(
+          `block-files:check OK  ${plural(files, "file", "files")} in ${plural(packages, "package", "packages")}, each ending a kind its layer holds and each block in the file its ending names${listed === 0 ? "" : `, but the ${plural(listed, "file", "files")} ${blockFilesLedger} lists, each at its number`}`
+        ),
+      Refused: () =>
+        err(
+          "block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a UI file exports what its kind does not hold, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
+        ),
+      Misplaced: ({ file, line, name, block, write }) =>
+        err(`  ${file}:${line} declares ${name} with ${block}: ${write}`),
+      Unfilled: ({ file, ending, block, write }) =>
+        err(`  ${file} ends ${ending}, which is kept for ${block}, and declares none: ${write}`),
+      Unread: ({ file, why }) => err(`  ${file} could not be read, so its blocks were not checked: ${why}`),
+      Unshaped: ({ file, line, says, write }) => err(`  ${file}:${line} ${says}: ${write}`),
+      Unkind: ({ file, says, write }) => err(`  ${file} ${says}: ${write}`),
+      Unexported: ({ file, name, write }) => err(`  ${file} exports no ${name}: ${write}`),
+      Unheld: ({ file, line, name, is, holds, write }) =>
+        err(
+          `  ${file}:${line} exports ${name}, ${is}, which its kind's file does not hold (it holds ${holds}): ${write}`
+        ),
+      Standing: ({ file, words }) => err(`  ${file}  ${words}`),
+      Ledger: ({ said }) => err(`  ${said}`)
+    }),
+    /**
+     * The file a finding names, which the ledger holds it under: every line that names a file the law reads, whatever
+     * rule said it, so a rule added later adds to the same number. None for a file that could not be read (it is never
+     * listed) and for the lines that are no file's.
+     */
+    counted: schema.match({
+      Held: () => O.none(),
+      Refused: () => O.none(),
+      Misplaced: ({ file }) => O.some(file),
+      Unfilled: ({ file }) => O.some(file),
+      Unread: () => O.none(),
+      Unshaped: ({ file }) => O.some(file),
+      Unkind: ({ file }) => O.some(file),
+      Unexported: ({ file }) => O.some(file),
+      Unheld: ({ file }) => O.some(file),
+      Standing: () => O.none(),
+      Ledger: () => O.none()
+    })
+  }))
 )
 
-/**
- * The decoded value of `BlockFilesFinding`.
- *
- * @category models
- */
 export type BlockFilesFinding = typeof BlockFilesFinding.Type
 
 /** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
 type LedgerStandingEncoded = Standing.Encoded
 
-/** The encoded value of `BlockFilesFinding`, written out, and each of its cases. */
 export declare namespace BlockFilesFinding {
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<BlockFilesFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `BlockFilesFinding` in its serialized form, with `files`, `packages`, `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly files: number
@@ -235,14 +306,44 @@ export declare namespace BlockFilesFinding {
       readonly listed: number
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<BlockFilesFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Misplaced"`.
+   *
+   * @category models
+   */
   export type Misplaced = Extract<BlockFilesFinding, { readonly _tag: "Misplaced" }>
+  /**
+   * The wire representation of the `Misplaced` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Misplaced {
+    /**
+     * The `Misplaced` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Misplaced"
       readonly file: string
@@ -252,8 +353,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unfilled"`.
+   *
+   * @category models
+   */
   export type Unfilled = Extract<BlockFilesFinding, { readonly _tag: "Unfilled" }>
+  /**
+   * The wire representation of the `Unfilled` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unfilled {
+    /**
+     * The `Unfilled` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unfilled"
       readonly file: string
@@ -262,16 +378,46 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<BlockFilesFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `BlockFilesFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unshaped"`.
+   *
+   * @category models
+   */
   export type Unshaped = Extract<BlockFilesFinding, { readonly _tag: "Unshaped" }>
+  /**
+   * The wire representation of the `Unshaped` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unshaped {
+    /**
+     * The `Unshaped` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unshaped"
       readonly file: string
@@ -280,8 +426,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unkind"`.
+   *
+   * @category models
+   */
   export type Unkind = Extract<BlockFilesFinding, { readonly _tag: "Unkind" }>
+  /**
+   * The wire representation of the `Unkind` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unkind {
+    /**
+     * The `Unkind` case of `BlockFilesFinding` in its serialized form, with `file`, `says`, `write`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unkind"
       readonly file: string
@@ -289,8 +450,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unexported"`.
+   *
+   * @category models
+   */
   export type Unexported = Extract<BlockFilesFinding, { readonly _tag: "Unexported" }>
+  /**
+   * The wire representation of the `Unexported` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unexported {
+    /**
+     * The `Unexported` case of `BlockFilesFinding` in its serialized form, with `file`, `name`, `write`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unexported"
       readonly file: string
@@ -298,8 +474,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unheld"`.
+   *
+   * @category models
+   */
   export type Unheld = Extract<BlockFilesFinding, { readonly _tag: "Unheld" }>
+  /**
+   * The wire representation of the `Unheld` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unheld {
+    /**
+     * The `Unheld` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unheld"
       readonly file: string
@@ -310,8 +501,23 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<BlockFilesFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `BlockFilesFinding` in its serialized form, with `file`, `standing`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -319,13 +525,33 @@ export declare namespace BlockFilesFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<BlockFilesFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `BlockFilesFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `BlockFilesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
@@ -340,47 +566,14 @@ export declare namespace BlockFilesFinding {
     | Ledger.Encoded
 }
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFilesFinding.match({
-  Held: ({ files, packages, listed }) =>
-    out(
-      `block-files:check OK  ${plural(files, "file", "files")} in ${plural(packages, "package", "packages")}, each ending a kind its layer holds and each block in the file its ending names${listed === 0 ? "" : `, but the ${plural(listed, "file", "files")} ${blockFilesLedger} lists, each at its number`}`
-    ),
-  Refused: () =>
-    err(
-      "block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a UI file exports what its kind does not hold, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
-    ),
-  Misplaced: ({ file, line, name, block, write }) => err(`  ${file}:${line} declares ${name} with ${block}: ${write}`),
-  Unfilled: ({ file, ending, block, write }) =>
-    err(`  ${file} ends ${ending}, which is kept for ${block}, and declares none: ${write}`),
-  Unread: ({ file, why }) => err(`  ${file} could not be read, so its blocks were not checked: ${why}`),
-  Unshaped: ({ file, line, says, write }) => err(`  ${file}:${line} ${says}: ${write}`),
-  Unkind: ({ file, says, write }) => err(`  ${file} ${says}: ${write}`),
-  Unexported: ({ file, name, write }) => err(`  ${file} exports no ${name}: ${write}`),
-  Unheld: ({ file, line, name, is, holds, write }) =>
-    err(`  ${file}:${line} exports ${name}, ${is}, which its kind's file does not hold (it holds ${holds}): ${write}`),
-  Standing: ({ file, words }) => err(`  ${file}  ${words}`),
-  Ledger: ({ said }) => err(`  ${said}`)
-})
-
-/** A count and its noun, one or many. */
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
-
 /** The registry's kinds that name a block of a model, each with what declares it as a reader writes it. */
-const blocks: Readonly<Record<string, string>> = R.filterMap(
+const blocks: R.ReadonlyRecord<string, string> = R.filterMap(
   kinds,
   Filter.fromPredicateOption((kind) => kind.block)
 )
 
 /** The endings a file must declare the block of: a view's, a policy's, a command's. */
-const alone: Readonly<Record<string, string>> = R.filter(blocks, (_declarer, ending) =>
+const alone: R.ReadonlyRecord<string, string> = R.filter(blocks, (_declarer, ending) =>
   O.exists(R.get(kinds, ending), (kind) => kind.alone)
 )
 
@@ -388,26 +581,24 @@ const alone: Readonly<Record<string, string>> = R.filter(blocks, (_declarer, end
  * The endings a domain or a contract keeps for one block each (decision 32): the ones a file must declare the block
  * of and a contract holds, a command's and an external system's.
  */
-const reserved: Readonly<Record<string, string>> = R.filter(alone, (_declarer, ending) =>
+const reserved: R.ReadonlyRecord<string, string> = R.filter(alone, (_declarer, ending) =>
   O.exists(R.get(kinds, ending), (kind) => A.contains(kind.heldBy, "contract"))
 )
 
 /** What declares a block that no ending names, as a reader writes it. */
-const unplaced: Readonly<Record<string, string>> = {
-  relation: "Domain.Relation"
-}
+const unplaced: R.ReadonlyRecord<string, string> = R.singleton("relation", "Domain.Relation")
 
 /**
  * The two kinds whose file is read as a namespace named for its stem (decision 2), each with the name its block is
  * exported under and what a model's file of it exports beside the block.
  */
-const roles: Readonly<Record<string, { readonly block: string; readonly beside: string }>> = {
+const roles: R.ReadonlyRecord<string, { readonly block: string; readonly beside: string }> = {
   event: { block: "Event", beside: "evolve" },
   command: { block: "Command", beside: "decide" }
 }
 
 /** The kinds that take a folder, each with the folder's name. */
-const folders: Readonly<Record<string, string>> = R.filterMap(
+const folders: R.ReadonlyRecord<string, string> = R.filterMap(
   kinds,
   Filter.fromPredicateOption((kind) => kind.folder)
 )
@@ -417,7 +608,7 @@ const folders: Readonly<Record<string, string>> = R.filterMap(
  * that is not under an ending, nor kept beside its block (`besideItsOwn`), is refused there, and a port, which no
  * ending keeps, is refused under every one of them.
  */
-const holds: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
+const holds: R.ReadonlyRecord<string, ReadonlyArray<string>> = R.filter(
   R.map(kinds, (kind) => kind.holds),
   A.isReadonlyArrayNonEmpty
 )
@@ -427,7 +618,7 @@ const holds: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
  * decider's rejections, and the second kinds the library's templates write beside a view, a
  * stream and a saga.
  */
-const besideItsOwn: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
+const besideItsOwn: R.ReadonlyRecord<string, ReadonlyArray<string>> = R.filter(
   R.map(kinds, (kind) => kind.beside),
   A.isReadonlyArrayNonEmpty
 )
@@ -437,7 +628,6 @@ const notTheLibrarys = R.keys(R.filter(blocks, (declarer) => !Str.startsWith("Do
 
 /** What a contract's `.command.ts` holds beside its command, as a model's does. */
 const BesideItsCommand = BlockKind.pick(["event", "rejection"])
-const isBesideItsCommand = S.is(BesideItsCommand)
 
 /**
  * A file of a package's code: TypeScript under `src` (`.ts`, `.tsx`, `.mts`, `.cts`), not a test (`*.test.ts`,
@@ -448,17 +638,27 @@ const BlockCode = S.String.check(
   S.makeFilter((file: string) => !/\.d\.(m|c)?ts$/.test(file) && !/\.(test|spec)\.(m|c)?tsx?$/.test(file), {
     expected: "neither a declaration nor a test"
   })
-).pipe($I.annotate("BlockCode", { description: "A file of a package's code, as the block-files law reads it" }))
+).pipe(
+  $I.annotate("BlockCode", { description: "A file of a package's code, as the block-files law reads it" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
-const isCode = (file: string): boolean => S.is(BlockCode)(file)
+const isCode = (file: string): boolean => BlockCode.is(file)
 
 /** A file under a domain's `test`: any TypeScript there but a declaration, its support files included. */
 const BlockTest = S.String.check(
   S.isPattern(/\.(m|c)?tsx?$/, { expected: "a TypeScript file" }),
   S.makeFilter((file: string) => !/\.d\.(m|c)?ts$/.test(file), { expected: "not a declaration" })
-).pipe($I.annotate("BlockTest", { description: "A file under a domain's test, as the block-files law reads it" }))
+).pipe(
+  $I.annotate("BlockTest", { description: "A file under a domain's test, as the block-files law reads it" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
-const isTest = (file: string): boolean => S.is(BlockTest)(file)
+const isTest = (file: string): boolean => BlockTest.is(file)
 
 /** The file's name, its folder left out. */
 const baseOf = (file: string): string => A.lastNonEmpty(Str.split("/")(file))
@@ -468,9 +668,9 @@ const stemOf = (file: string): string => A.headNonEmpty(Str.split(".")(baseOf(fi
 
 /** The file's extension, `ts`, `tsx`, `mts` or `cts`, kept when the law names another file for it. */
 const extensionOf = (file: string): string =>
-  O.match(
-    O.flatMap(Str.match(/\.((m|c)?tsx?)$/)(file), (found) => A.get(found, 1)),
-    { onNone: () => "ts", onSome: identity }
+  Str.match(/\.((m|c)?tsx?)$/)(file).pipe(
+    O.flatMap((found) => A.get(found, 1)),
+    O.getOrElse(() => "ts")
   )
 
 const has: {
@@ -480,9 +680,9 @@ const has: {
 
 /** What declares a kind, as a reader writes it. */
 const declarerOf = (kind: string): string =>
-  O.match(
-    O.orElse(R.get(blocks, kind), () => R.get(unplaced, kind)),
-    { onNone: () => kind, onSome: identity }
+  R.get(blocks, kind).pipe(
+    O.orElse(() => R.get(unplaced, kind)),
+    O.getOrElse(() => kind)
   )
 
 /** The ending a kind's file takes: its own, when the registry has one for it, or none (an event, a relation). */
@@ -508,9 +708,7 @@ const keptBy: {
 const nameOf: {
   (block: BlockAt): (file: string) => string
   (file: string, block: BlockAt): string
-} = dual(2, (file: string, block: BlockAt): string =>
-  O.match(block.name, { onNone: () => stemOf(file), onSome: identity })
-)
+} = dual(2, (file: string, block: BlockAt): string => O.getOrElse(block.name, () => stemOf(file)))
 
 /**
  * The stem of the file a block moves to: its tag when its kind's file is named for one (an event's, a command's), and
@@ -538,7 +736,7 @@ const placeFor: {
     A.last,
     O.getOrElse(() => "")
   )
-  const inAKindsFolder = A.contains(R.values(folders), here)
+  const inAKindsFolder = R.some(folders, (folder) => folder === here)
   return O.match(R.get(folders, word), {
     onNone: () => (inAKindsFolder ? `../${name}` : `${name}, beside this file`),
     onSome: (folder) =>
@@ -581,13 +779,15 @@ const renameTo: {
     blocks: ReadonlyArray<BlockAt>,
     alone: boolean
   ): O.Option<string> =>
-    O.filter(
-      O.flatMap(A.head(misplaced), (block) => homeOf(block.kind)),
-      () =>
-        alone &&
-        misplaced.length === blocks.length &&
-        A.dedupe(A.map(blocks, (block) => block.kind)).length === 1 &&
-        !O.exists(ending, (word) => has(blocks, word))
+    A.head(misplaced).pipe(
+      O.flatMap((block) => homeOf(block.kind)),
+      O.filter(
+        () =>
+          alone &&
+          misplaced.length === blocks.length &&
+          A.dedupe(A.map(blocks, (block) => block.kind)).length === 1 &&
+          !O.exists(ending, (word) => has(blocks, word))
+      )
     )
 )
 
@@ -627,17 +827,17 @@ const unkind: {
           "sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else",
           Placement.guards.Held(place({ file: Str.replaceAll("/internal/", "/")(file), layer, ui }))
             ? `move it to the folder of its module, keeping its name ${baseOf(file)}; private means left out of the package's exports`
-            : `move it to the folder of its module and give it the ending of its kind, ${stemOf(file)}.<kind>.${extension} with a kind the registry holds for ${layerWords(layer)} (Kinds.schema.ts); private means left out of the package's exports`
+            : `move it to the folder of its module and give it the ending of its kind, ${stemOf(file)}.<kind>.${extension} with a kind the registry holds for ${Layer.layerWords(layer)} (Kinds.schema.ts); private means left out of the package's exports`
         ),
       NoEnding: () =>
         refused(
           "has no ending, so nothing says what kind of file it is",
-          `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for ${layerWords(layer)} (Kinds.schema.ts)`
+          `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for ${Layer.layerWords(layer)} (Kinds.schema.ts)`
         ),
       Unknown: ({ ending }) =>
         refused(
           `ends .${ending}.${extension}, which is no kind in the registry`,
-          `give it the ending of a kind ${layerWords(layer)} holds, or add the kind to the registry (Kinds.schema.ts)`
+          `give it the ending of a kind ${Layer.layerWords(layer)} holds, or add the kind to the registry (Kinds.schema.ts)`
         ),
       Renamed: ({ ending, to }) =>
         refused(
@@ -649,10 +849,10 @@ const unkind: {
           return refused("ends .main.ts outside the host's CLI entry", "keep the process entry at src/bin.main.ts")
         const ofContext = A.filter(heldBy, (holder) => A.contains(inContext, holder))
         return refused(
-          `ends .${ending}.${extension}, a kind ${layerWords(layer)} does not hold`,
+          `ends .${ending}.${extension}, a kind ${Layer.layerWords(layer)} does not hold`,
           A.contains(inContext, layer) && A.isArrayNonEmpty(ofContext)
             ? `move it to ${holders(ofContext)} package of its context, or give it the ending of what it is`
-            : `give it the ending of what it is: the registry holds .${ending}.${extension} for ${A.join(A.map(heldBy, layerWords), ", ")} (Kinds.schema.ts)`
+            : `give it the ending of what it is: the registry holds .${ending}.${extension} for ${A.join(A.map(heldBy, Layer.layerWords), ", ")} (Kinds.schema.ts)`
         )
       }
     })
@@ -670,9 +870,9 @@ const shaped: {
 } = dual(3, (file: string, read: BlocksRead.Read, inModel: boolean): ReadonlyArray<BlockFilesFinding> => {
   const stem = stemOf(file)
   const extension = extensionOf(file)
-  return O.match(
-    O.flatMap(endingOf(file), (ending) => O.map(R.get(roles, ending), (role) => ({ ending, role }))),
-    {
+  return endingOf(file).pipe(
+    O.flatMap((ending) => O.map(R.get(roles, ending), (role) => ({ ending, role }))),
+    O.match({
       onNone: () => A.empty<BlockFilesFinding>(),
       onSome: ({ ending, role }) => {
         const own = A.filter(read.found, (block) => block.kind === ending)
@@ -719,7 +919,7 @@ const shaped: {
             : []
         return A.appendAll(perBlock, beside)
       }
-    }
+    })
   )
 })
 
@@ -738,14 +938,14 @@ const pickedByName: {
     { tests = false }: { readonly tests?: boolean }
   ): ReadonlyArray<BlockFilesFinding> =>
     A.flatMap(read.picked, (pick) =>
-      O.match(
-        O.filter(endingOf(pick.from), (ending) =>
+      endingOf(pick.from).pipe(
+        O.filter((ending) =>
           O.exists(
             R.get(roles, ending),
             (role) => role.block === pick.imported || (tests && role.beside === pick.imported)
           )
         ),
-        {
+        O.match({
           onNone: () => A.empty<BlockFilesFinding>(),
           onSome: () =>
             A.of<BlockFilesFinding>(
@@ -756,15 +956,18 @@ const pickedByName: {
                 write: `import the file whole, \`import * as ${stemOf(pick.from)} from "${pick.from}"\`, and write ${stemOf(pick.from)}.${pick.imported}`
               })
             )
-        }
+        })
       )
     )
 )
 
 /**
- * What the decision of 2026-11-29 asks of a web `.state.ts` (explorations/module-taxonomy, "a web state file has one
- * shape"): it is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and its own cases and
- * guards beside them, so only a missing name is refused, one line each.
+ * What a web `.state.ts` is held to: it is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`,
+ * and its own cases and guards beside them, so only a missing name is refused, one line each.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-web-state-file-has-one-shape
  */
 const machined: {
   (exported: ReadonlyArray<string>): (file: string) => ReadonlyArray<BlockFilesFinding>
@@ -782,18 +985,58 @@ const machined: {
 })
 
 /**
- * What the same decision asks of every file of a web package, its tests included, that reads a web state file
+ * What the web state file's shape asks of every file of a web package, its tests included, that reads a web state file
  * (`stateOf` says which one a specifier opens): it is read whole, under `<Stem>State`, never by its names, nor handed
- * on by them or flat (`export * from`), each hand-on counting as a named pick (Benjamin, 2026-11-30:
- * explorations/module-taxonomy, "a hand-on of a web state file counts as a named pick"). One line a statement.
+ * on by them or flat (`export * from`), each hand-on counting as a named pick. One line a statement.
  *
- * @category rules
+ * **Details**
+ *
+ * decision: 2026-11-29-a-web-state-file-has-one-shape
+ * decision: 2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick
+ *
+ * @category getters
  */
 export const readWhole: {
+  /**
+   * Data-last. Accepting the state namespace under its module name.
+   *
+   * **Example** (Accepting the state namespace under its module name)
+   *
+   * ```ts
+   * import { readWhole } from "./BlockFiles.check.ts"
+   * import * as O from "effect/Option"
+   * import { readModuleImports } from "./internal/stateFilesCode.ts"
+   *
+   * const file = "View.ts"
+   * const stateOf = (specifier: string) => specifier === "./Draft.state.ts" ? O.some("Draft.state.ts") : O.none()
+   *
+   * const source = "import * as DraftState from \"./Draft.state.ts\""
+   * const imports = O.getOrThrow(readModuleImports({ file, source }))
+   * readWhole(imports, stateOf)(file).length // => 0
+   * ```
+   */
   (
     imports: ReadonlyArray<ModuleImport>,
     stateOf: (specifier: string) => O.Option<string>
   ): (file: string) => ReadonlyArray<BlockFilesFinding>
+  /**
+   * Data-first. Reporting a named pick from a state module.
+   *
+   * **Example** (Reporting a named pick from a state module)
+   *
+   * ```ts
+   * import { readWhole } from "./BlockFiles.check.ts"
+   * import * as O from "effect/Option"
+   * import { readModuleImports } from "./internal/stateFilesCode.ts"
+   *
+   * const file = "View.ts"
+   * const stateOf = (specifier: string) => specifier === "./Draft.state.ts" ? O.some("Draft.state.ts") : O.none()
+   *
+   * const source = "import { initial } from \"./Draft.state.ts\""
+   * const imports = O.getOrThrow(readModuleImports({ file, source }))
+   * readWhole(file, imports, stateOf)[0]?._tag // => "Unshaped"
+   * ```
+   */
   (
     file: string,
     imports: ReadonlyArray<ModuleImport>,
@@ -878,23 +1121,6 @@ const isWords: {
       })
 )
 
-/**
- * The kinds an export of each form goes to, the first one the file's layer holds: a function to a rules file, a
- * constant to a data file, a schema to its own value file (or, in a layer that holds no value, a schema file), a hook and
- * a React context beside one to a hook file, JSX and a component to a component file.
- */
-const homesOf: (form: OwnForm) => ReadonlyArray<string> = OwnForm.match({
-  Function: () => ["rules"],
-  Constant: () => ["data"],
-  Schema: () => ["value", "schema"],
-  Hook: () => ["hook"],
-  Context: () => ["hook"],
-  Jsx: () => ["component"],
-  Component: () => ["component"],
-  Error: () => [],
-  Value: () => []
-})
-
 /** Whether a layer holds a kind, by the registry. */
 const isHeldBy: {
   (layer: Layer): (kind: string) => boolean
@@ -912,9 +1138,13 @@ const maybes: ReadonlyArray<readonly [kind: string, what: string]> = [
 
 /**
  * Where a refused export goes, as its refusal says it: the file of the first kind its layer holds that holds it, beside
- * this one (a shape in its own `values/<Name>.value.ts` of the same module); a hand-on is read where it is declared. None
+ * this one (a shape in its own `<Name>.value.ts`, in the `values` folder of the same module); a hand-on is read where it is declared. None
  * when no kind the layer holds takes it: the refusal then says the layer holds no kind for it, and that it moves to
- * the package that uses it (Benjamin, 2026-11-30, "an export its layer holds no kind for is refused").
+ * the package that uses it.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused
  */
 const goesTo: {
   (at: {
@@ -951,7 +1181,7 @@ const goesTo: {
       )
     }
     const form = exported.form
-    const home = A.findFirst(homesOf(form), isHeldBy(layer))
+    const home = A.findFirst(OwnForm.homesOf(form), isHeldBy(layer))
     return O.map(home, (kind) =>
       OwnForm.is.Function(form) && isHeldBy("browser", layer) && isHeldBy("runtime", layer)
         ? `${to(kind)}, or to the .browser.ts or .runtime.ts beside it when it reaches the browser or works through the registry`
@@ -962,7 +1192,7 @@ const goesTo: {
   }
 )
 
-/** A slice's root runtime file: `src/<Context>.runtime.ts` of a web package, with its context's name. */
+/** A slice's root runtime file: `<Context>.runtime.ts` at a web package's source root, with its context's name. */
 interface RootRuntime {
   readonly file: string
   readonly context: string
@@ -975,8 +1205,19 @@ interface RootRuntime {
  * has no row, or whose layer does not hold its kind (refused for its ending already), is not read; one the parser
  * could not read is said so.
  *
- * @example holdsIn({ file: "packages/x/web/src/Items.rules.ts", source: "export const limit = 3\n", layer: "web", root: O.none() }) // [Unheld limit]
- * @category rules
+ * **Example** (Finding a constant held in a rules file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { holdsIn } from "./BlockFiles.check.ts"
+ *
+ * const file = "packages/x/web/src/Items.rules.ts"
+ * const hits = holdsIn({ file, source: "export const limit = 3", layer: "web", root: O.none() })
+ * A.map(hits, (hit) => hit._tag === "Unheld" ? hit.name : "") // => ["limit"]
+ * ```
+ *
+ * @category getters
  */
 export const holdsIn = ({
   file,
@@ -989,20 +1230,23 @@ export const holdsIn = ({
   readonly layer: Layer
   readonly root: O.Option<RootRuntime>
 }): ReadonlyArray<BlockFilesFinding> =>
-  O.match(
-    O.flatMap(O.filter(endingOf(file), isHeldBy(layer)), (ending) =>
+  endingOf(file).pipe(
+    O.filter(isHeldBy(layer)),
+    O.flatMap((ending) =>
       O.flatMap(R.get(kinds, ending), (kind) =>
-        O.map(
-          O.filter(kind.uiHolds, (holds) => !UiHolds.is.Machine(holds)),
-          (holds) => ({ ending, kind, holds })
+        kind.uiHolds.pipe(
+          O.filter((holds) => !UiHolds.is.Machine(holds)),
+          O.map((holds) => ({ ending, kind, holds }))
         )
       )
     ),
-    {
+    O.match({
       onNone: () => [],
       onSome: ({ ending, kind, holds }) =>
         Result.match(uiExportsIn({ file, source }), {
-          onFailure: (stopped) => [BlockFilesFinding.cases.Unread.make({ file, why: unreadSentence(stopped.unread) })],
+          onFailure: (stopped) => [
+            BlockFilesFinding.cases.Unread.make({ file, why: Unread.unreadSentence(stopped.unread) })
+          ],
           onSuccess: (exported) => {
             const unheld = A.map(A.filter(exported, refusedIn({ holds, ending })), (one) =>
               BlockFilesFinding.cases.Unheld.make({
@@ -1013,7 +1257,7 @@ export const holdsIn = ({
                 holds: declaresIn(kind, layer),
                 write: O.getOrElse(
                   goesTo(one, { file, layer, ending }),
-                  () => `${layerWords(layer)} holds no kind for it: move it to the package that uses it`
+                  () => `${Layer.layerWords(layer)} holds no kind for it: move it to the package that uses it`
                 )
               })
             )
@@ -1029,9 +1273,9 @@ export const holdsIn = ({
                     })
                   ]
                 : []
-            const rooted = O.match(
-              O.filter(root, (one) => one.file === file),
-              {
+            const rooted = root.pipe(
+              O.filter((one) => one.file === file),
+              O.match({
                 onNone: () => [],
                 onSome: ({ context }) => {
                   const named = `${Str.capitalize(context)}Client`
@@ -1046,12 +1290,12 @@ export const holdsIn = ({
                       })
                   )
                 }
-              }
+              })
             )
             return A.flatten([unheld, shape, rooted])
           }
         })
-    }
+    })
   )
 
 /** The endings whose file is named for the one thing it declares: a value and an id (decisions 22 and 23c). */
@@ -1091,9 +1335,9 @@ const named: {
   (exported: ReadonlyArray<string>): (file: string) => ReadonlyArray<BlockFilesFinding>
   (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding>
 } = dual(2, (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding> =>
-  O.match(
-    O.filter(endingOf(file), (ending) => A.contains(namedForIt, ending)),
-    {
+  endingOf(file).pipe(
+    O.filter((ending) => A.contains(namedForIt, ending)),
+    O.match({
       onNone: () => [],
       onSome: (ending) => {
         const stem = stemOf(file)
@@ -1120,7 +1364,7 @@ const named: {
             : []
         )
       }
-    }
+    })
   )
 )
 
@@ -1147,11 +1391,12 @@ const besideInModel: {
       event: () => O.none<string>(),
       rejection: () => withItsCommand,
       relation: () =>
-        O.some(
-          O.match(pkg.model, {
+        pkg.model.pipe(
+          O.match({
             onNone: () => "move it into the relations of the package's .model.ts",
             onSome: (model) => `move it into the relations of the model in ${model}`
-          })
+          }),
+          O.some
         )
     },
     () => O.none<string>()
@@ -1194,14 +1439,12 @@ const inModel: {
           onSome: (word) =>
             `rename the file to ${R.has(roles, word) ? stemFor(file, block) : stemOf(file)}.${word}.${extension}`,
           onNone: () =>
-            O.match(besideInModel(file, block, blocks, pkg), {
-              onSome: identity,
-              onNone: () =>
-                O.match(homeOf(block.kind), {
-                  onSome: (word) => `move it to ${placeFor(file, stemFor(file, block), word, extension)}`,
-                  onNone: () => "move it out"
-                })
-            })
+            O.getOrElse(besideInModel(file, block, blocks, pkg), () =>
+              O.match(homeOf(block.kind), {
+                onSome: (word) => `move it to ${placeFor(file, stemFor(file, block), word, extension)}`,
+                onNone: () => "move it out"
+              })
+            )
         })
       })
     })
@@ -1236,18 +1479,18 @@ const keptByContract: {
   (kind: BlockKind): (ending: O.Option<string>) => boolean
   (ending: O.Option<string>, kind: BlockKind): boolean
 } = dual(2, (ending: O.Option<string>, kind: BlockKind): boolean =>
-  O.match(
-    O.filter(ending, (word) => R.has(reserved, word)),
-    {
+  ending.pipe(
+    O.filter((word) => R.has(reserved, word)),
+    O.match({
       onNone: () => A.contains(notTheLibrarys, kind),
-      onSome: (word) => kind === word || (word === "command" && isBesideItsCommand(kind))
-    }
+      onSome: (word) => kind === word || (word === "command" && BesideItsCommand.is(kind))
+    })
   )
 )
 
 /**
  * The findings of one contract file. `model` is the folder of the domain package beside the contract that the file's
- * own folder matches (`packages/shop/model/src/Basket` for `packages/shop/contract/src/Basket/Watch.view.ts`), when
+ * own folder matches (the model's `Basket` folder for a contract's `Basket` folder's `Watch.view.ts`), when
  * the context has one.
  */
 const inContract: {
@@ -1294,7 +1537,7 @@ const inContract: {
               onSome: (word) => `rename the file to ${stemOf(file)}.${word}.${extension}`,
               onNone: () => `move it to ${placeFor(file, stemFor(file, block), block.kind, extension)}`
             })
-          : isBesideItsCommand(block.kind)
+          : BesideItsCommand.is(block.kind)
             ? O.match(command, {
                 onSome: (one) =>
                   `move it to ${placeFor(file, stemFor(file, one), "command", extension)}, with the command that records it`,
@@ -1308,9 +1551,9 @@ const inContract: {
               })
       })
     })
-    const unfilled = O.match(
-      O.filter(ending, (word) => R.has(reserved, word) && !has(blocks, word) && O.isNone(renamedTo)),
-      {
+    const unfilled = ending.pipe(
+      O.filter((word) => R.has(reserved, word) && !has(blocks, word) && O.isNone(renamedTo)),
+      O.match({
         onNone: () => A.empty<BlockFilesFinding>(),
         onSome: (word) =>
           A.of<BlockFilesFinding>(
@@ -1321,43 +1564,37 @@ const inContract: {
               write: freed(file, blocks)
             })
           )
-      }
+      })
     )
     return A.appendAll(moved, unfilled)
   }
 )
 
 /**
- * The file a finding names, which the ledger holds it under: every line that names a file the law reads, whatever
- * rule said it, so a rule added later adds to the same number. None for a file that could not be read (it is never
- * listed) and for the lines that are no file's.
- */
-const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFinding.match({
-  Held: () => O.none(),
-  Refused: () => O.none(),
-  Misplaced: ({ file }) => O.some(file),
-  Unfilled: ({ file }) => O.some(file),
-  Unread: () => O.none(),
-  Unshaped: ({ file }) => O.some(file),
-  Unkind: ({ file }) => O.some(file),
-  Unexported: ({ file }) => O.some(file),
-  Unheld: ({ file }) => O.some(file),
-  Standing: () => O.none(),
-  Ledger: () => O.none()
-})
-
-/**
  * How many of `findings` name each file, as the ledger counts them (`counted`): the places a rule finds in a file,
  * handed to the ledger so it may rise by a new rule's places alone.
  *
- * @example placesIn([Unkind for a.ts, Unshaped for a.ts, Held]) // { "a.ts": 2 }
- * @category rules
+ * **Example** (Counting two findings for one source file)
+ *
+ * ```ts
+ * import { BlockFilesFinding, placesIn } from "./BlockFiles.check.ts"
+ *
+ * const file = "a.ts"
+ * const findings = [
+ *   BlockFilesFinding.cases.Unkind.make({ file, says: "unknown ending", write: "pick a kind" }),
+ *   BlockFilesFinding.cases.Unshaped.make({ file, line: 1, says: "wrong shape", write: "use the declared form" }),
+ *   BlockFilesFinding.cases.Held.make({ files: 1, packages: 1, listed: 0 })
+ * ]
+ * placesIn(findings) // => { "a.ts": 2 }
+ * ```
+ *
+ * @category getters
  */
-export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<Record<string, number>> =>
+export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): R.ReadonlyRecord<string, number> =>
   A.reduce(findings, R.empty<string, number>(), (places, finding) =>
-    O.match(counted(finding), {
+    O.match(BlockFilesFinding.counted(finding), {
       onNone: () => places,
-      onSome: (file) => ({ ...places, [file]: O.getOrElse(R.get(places, file), () => 0) + 1 })
+      onSome: (file) => R.set(places, file, O.getOrElse(R.get(places, file), () => 0) + 1)
     })
   )
 
@@ -1366,13 +1603,38 @@ export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<R
  * their place when it moved, beside them when it grew, so the new ones are named. A file the ledger does not list
  * keeps its lines. `read` is the files the law read, so a line for a file it did not read is left to `ledgerAgainst`.
  *
- * @category rules
+ * @category combinators
  */
 export const heldToLedger: {
+  /**
+   * Data-last. Leaving unread files to the ledger comparison.
+   *
+   * **Example** (Leaving unread files to the ledger comparison)
+   *
+   * ```ts
+   * import { heldToLedger } from "./BlockFiles.check.ts"
+   *
+   * heldToLedger({ ledger: { "other.ts": 1 }, read: ["parts.ts"] })([]).length // => 0
+   * ```
+   */
   (at: {
     readonly ledger: Ledger
     readonly read: ReadonlyArray<string>
   }): (findings: ReadonlyArray<BlockFilesFinding>) => ReadonlyArray<BlockFilesFinding>
+  /**
+   * Data-first. Identifying an allowance that can be removed.
+   *
+   * **Example** (Identifying an allowance that can be removed)
+   *
+   * ```ts
+   * import * as R from "effect/Record"
+   * import { heldToLedger } from "./BlockFiles.check.ts"
+   *
+   * const file = "parts.ts"
+   * const findings = heldToLedger([], { ledger: R.singleton(file, 1), read: [file] })
+   * findings[0]?._tag // => "Standing"
+   * ```
+   */
   (
     findings: ReadonlyArray<BlockFilesFinding>,
     at: { readonly ledger: Ledger; readonly read: ReadonlyArray<string> }
@@ -1383,21 +1645,20 @@ export const heldToLedger: {
     findings: ReadonlyArray<BlockFilesFinding>,
     { ledger, read }: { readonly ledger: Ledger; readonly read: ReadonlyArray<string> }
   ): ReadonlyArray<BlockFilesFinding> => {
-    const linesOf = (file: string) => A.filter(findings, (finding) => O.contains(counted(finding), file))
+    const linesOf = (file: string) =>
+      A.filter(findings, (finding) => O.contains(BlockFilesFinding.counted(finding), file))
     const listed = A.sort(
       A.filter(R.keys(ledger), (file) => A.contains(read, file)),
       Order.String
     )
     const standings = A.flatMap(listed, (file) =>
-      O.match(
-        O.flatMap(standingOf(ledger, { file, now: linesOf(file).length }), (standing) =>
-          O.map(standingWords(standing, blockFilesLedger), (words) => ({ standing, words }))
-        ),
-        {
+      standingOf(ledger, { file, now: linesOf(file).length }).pipe(
+        O.flatMap((standing) => O.map(standingWords(standing, blockFilesLedger), (words) => ({ standing, words }))),
+        O.match({
           onNone: () => A.empty<BlockFilesFinding>(),
           onSome: ({ standing, words }) =>
             A.of<BlockFilesFinding>(BlockFilesFinding.cases.Standing.make({ file, words, standing }))
-        }
+        })
       )
     )
     const grown = A.filterMap(standings, (finding) =>
@@ -1406,7 +1667,7 @@ export const heldToLedger: {
         : Result.failVoid
     )
     const kept = A.filter(findings, (finding) =>
-      O.match(counted(finding), {
+      O.match(BlockFilesFinding.counted(finding), {
         onNone: () => true,
         onSome: (file) => !A.contains(listed, file) || A.contains(grown, file)
       })
@@ -1416,9 +1677,10 @@ export const heldToLedger: {
 )
 
 /**
- * Reads every file of the domain and contract packages and holds each block to its file's ending.
+ * Reads the source files of every package that has a layer, and the tests of the domain and web packages, and holds
+ * their endings, blocks, state imports and exports to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effect.fn.Return<
   ReadonlyArray<BlockFilesFinding>,
@@ -1430,18 +1692,11 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
   const ui = yield* uiPackages()
   const isUi = isUiFile(ui)
   const layered = A.filterMap(all, (workspace) =>
-    O.match(
-      layerOf({
-        dir: repo.relative(workspace.dir, repo.root),
-        family: O.flatMap(workspace.manifest.beep, (block) => block.family),
-        layer: O.flatMap(workspace.manifest.beep, (block) => block.layer)
-      }),
-      {
-        onNone: () => Result.failVoid,
-        onSome: (layer) =>
-          Result.succeed({ dir: workspace.dir, layer, model: Layer.is.domain(layer), manifest: workspace.manifest })
-      }
-    )
+    O.match(layerOf(declaredPlace({ dir: repo.relative(workspace.dir, repo.root), beep: workspace.manifest.beep })), {
+      onNone: () => Result.failVoid,
+      onSome: (layer) =>
+        Result.succeed({ dir: workspace.dir, layer, model: Layer.is.domain(layer), manifest: workspace.manifest })
+    })
   )
   // The web packages (a slice's), each with its state files and what a specifier may name of it: rule `state`.
   const webs = yield* Effect.forEach(
@@ -1493,21 +1748,19 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       RepoError
     > {
       const src = repo.join(workspace.dir, "src")
-      // A slice's root runtime file, `src/<Context>.runtime.ts` of a web package, for rule `holds`.
-      const root = O.map(
-        O.filter(
-          O.flatMap(workspace.manifest.beep, (block) => block.context),
-          () => Layer.is.web(workspace.layer)
-        ),
-        (context): RootRuntime => ({
+      // A slice's root runtime file, `<Context>.runtime.ts` at a web package's source root, for rule `holds`.
+      const root = workspace.manifest.beep.pipe(
+        O.flatMap((block) => block.context),
+        O.filter(() => Layer.is.web(workspace.layer)),
+        O.map((context): RootRuntime => ({
           file: repo.relative(repo.join(src, `${Str.capitalize(context)}.runtime.ts`), repo.root),
           context
-        })
+        }))
       )
       // A foundation package of the kind browser (`@beep/browser`): every UI package imports its `.browser.ts` and
-      // `.runtime.ts` files, so rule `holds` reads those two kinds of it, though it is a library and no UI package
-      // (Benjamin, 2026-11-30, "rule holds reads the browser package's browser and runtime files").
-      // Known by its folder, `packages/foundation/browser/<name>/`, as create-package places the kind.
+      // `.runtime.ts` files, so rule `holds` reads those two kinds of it, though it is a library and no UI package.
+      // decision: 2026-11-30-rule-holds-reads-the-browser-packages-browser-and-runtime-files
+      // Known by its folder, a package under the foundation's `browser` folder, as the package scaffold places the kind.
       const isBrowserKindFile = (file: string): boolean =>
         /^packages\/foundation\/browser\/[^/]+\/src\/.*\.(browser|runtime)\.ts$/.test(file)
       // Rule `holds`' lines of one file: what a UI file outside internal/ exports against its kind's row.
@@ -1559,7 +1812,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
-      const declares = Layer.is.domain(workspace.layer) || Layer.is.contract(workspace.layer)
+      const declares = A.some([Layer.is.domain, Layer.is.contract], (is) => is(workspace.layer))
       // A web package's state files are one machine, and every file of it reads one whole, its tests too.
       const web = Layer.is.web(workspace.layer)
       const read = yield* Effect.forEach(
@@ -1595,9 +1848,9 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           has(one.blocks.found, "model")
       )
       const pkg: Package = {
-        model: O.map(
-          O.filter(A.head(models), () => models.length === 1),
-          (one) => one.file
+        model: A.head(models).pipe(
+          O.filter(() => models.length === 1),
+          O.map((one) => one.file)
         )
       }
       // The domain package of the same context, for a block a contract moves out: the domain folder beside it.

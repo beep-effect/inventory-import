@@ -1,16 +1,20 @@
 /**
- * What `laws block-files`' rule `state` reads (explorations/module-taxonomy, decisions of 2026-11-29, "a web state
- * file has one shape", and 2026-11-30, "the web state shape is a law from step 6"): a web `.state.ts` is one machine,
+ * What `laws block-files`' rule `state` reads: a web `.state.ts` is one machine,
  * exporting `State`, `Message`, `Intent`, `initial` and `update` at least, the state's own cases and guards beside
- * them, and it is read whole, as `<Stem>State` (`import * as DraftState from "./Draft.state.ts"`, then
+ * them, and it is read whole, as `<Stem>State` (`import * as DraftState` from the draft's state file, then
  * `DraftState.State`), the way the domain reads `ImportState`.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-web-state-file-has-one-shape
+ * decision: 2026-11-30-the-web-state-shape-is-a-law-from-step-6
+ * decision: 2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick
  *
  * From one file's syntax tree alone, every module it reads at its top and how: whole under one name
  * (`import * as X`, `import type * as X`, `export * as X from`), by its names (`import { A }`, `import type { A }`, a
  * default import, read as the name `default`), handed on by its names (`export { A } from`, `export type { A }
  * from`), or handed on flat (`export * from "x"`, every name, so a reader of the barrel picks them by name). Each
- * hand-on counts as a named pick (Benjamin, 2026-11-30: explorations/module-taxonomy, "a hand-on of a web state file
- * counts as a named pick"). A side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
+ * hand-on counts as a named pick. A side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
  * `import("x")`. Which file a specifier opens is resolved without the disk: a relative one
  * from the importer's folder, a package's name through that package's `exports` as node reads it with `resolveExport`.
  *
@@ -19,19 +23,20 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nodes } from "./tryCode.ts"
+import { isNode, nodes, writtenName } from "./tryCode.ts"
 
 /**
  * The names a web state file exports at least, in the order the decision gives them: one machine.
@@ -41,11 +46,17 @@ import { child, isNode, nodes } from "./tryCode.ts"
 export const machineNames: A.NonEmptyReadonlyArray<string> = ["State", "Message", "Intent", "initial", "update"]
 
 /**
+ * How one import or re-export reads a module
+ *
+ * **Details**
+ *
  * How one statement reads a module: whole under one name, by its names, handing its names on, or handing every name
  * on flat (`export * from`), which lets a reader of the barrel pick them by name. Rule `state` counts both hand-ons as
- * it counts a pick (the decision of 2026-11-30, "a hand-on of a web state file counts as a named pick").
+ * it counts a pick.
  *
- * @category schemas
+ * decision: 2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick
+ *
+ * @category models
  */
 export const ModuleRead = S.TaggedUnion({
   Whole: { name: S.String.pipe(S.annotateKey({ description: "The name the module is read under" })) },
@@ -58,50 +69,113 @@ export const ModuleRead = S.TaggedUnion({
   Spread: {}
 }).pipe($I.annotate("ModuleRead", { description: "How one import or re-export reads a module" }))
 
-/**
- * The decoded value of `ModuleRead`.
- *
- * @category models
- */
 export type ModuleRead = typeof ModuleRead.Type
 
-/** The encoded value of `ModuleRead`, written out, and each of its cases. */
 export declare namespace ModuleRead {
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Whole"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Whole = Extract<ModuleRead, { readonly _tag: "Whole" }>
+  /**
+   * The wire representation of the `Whole` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Whole {
+    /**
+     * The `Whole` case of `ModuleRead` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Whole"
       readonly name: string
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Picked"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type Picked = Extract<ModuleRead, { readonly _tag: "Picked" }>
+  /**
+   * The wire representation of the `Picked` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Picked {
+    /**
+     * The `Picked` case of `ModuleRead` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Picked"
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"HandedOn"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type HandedOn = Extract<ModuleRead, { readonly _tag: "HandedOn" }>
+  /**
+   * The wire representation of the `HandedOn` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HandedOn {
+    /**
+     * The `HandedOn` case of `ModuleRead` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HandedOn"
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Spread"`.
+   *
+   * @category models
+   */
   export type Spread = Extract<ModuleRead, { readonly _tag: "Spread" }>
+  /**
+   * The wire representation of the `Spread` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Spread {
+    /**
+     * The `Spread` case of `ModuleRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Spread"
     }
   }
+  /**
+   * The encoded form accepted by the `ModuleRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Whole.Encoded | Picked.Encoded | HandedOn.Encoded | Spread.Encoded
 }
 
 /**
+ * One module a file reads, and how
+ *
+ * **Details**
+ *
  * One module a file reads at its top: the specifier as written, the statement's line, whether it is types only, and
  * how it reads the module.
  *
- * @category schemas
+ * @category models
  */
 export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -112,8 +186,12 @@ export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: uniqu
   }).pipe($I.annotate("ModuleImport", { description: "One module a file reads, and how" }))
 ) {}
 
-/** The encoded value of `ModuleImport`, written out. */
 export declare namespace ModuleImport {
+  /**
+   * The encoded value of `ModuleImport`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: string
     readonly line: number
@@ -122,21 +200,11 @@ export declare namespace ModuleImport {
   }
 }
 
-/** A name a node writes under `key`: an identifier's, or a string's (`export { a as "b" }`). */
-const writtenAt: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> =>
-  O.flatMap(child(node, key), (found) =>
-    O.orElse(O.liftPredicate(found["name"], P.isString), () => O.liftPredicate(found["value"], P.isString))
-  )
-)
-
 /** How one statement at a file's top reads a module, when it names one and reads it by a name. */
 const readOf = (
   statement: Node
 ): O.Option<{ readonly from: string; readonly typeOnly: boolean; readonly read: ModuleRead }> =>
-  O.flatMap(writtenAt(statement, "source"), (from) => {
+  O.flatMap(writtenName(statement, "source"), (from) => {
     const specifiers = nodes(statement["specifiers"])
     if (statement.type === "ImportDeclaration") {
       const typeOnly = statement["importKind"] === "type"
@@ -145,18 +213,18 @@ const readOf = (
         one.type === "ImportDefaultSpecifier"
           ? ["default"]
           : one.type === "ImportSpecifier"
-            ? O.toArray(writtenAt(one, "imported"))
+            ? O.toArray(writtenName(one, "imported"))
             : []
       )
       return A.isReadonlyArrayNonEmpty(picked)
         ? O.some({ from, typeOnly, read: ModuleRead.cases.Picked.make({ names: picked }) })
-        : O.map(
-            O.flatMap(whole, (one) => writtenAt(one, "local")),
-            (name) => ({
+        : whole.pipe(
+            O.flatMap((one) => writtenName(one, "local")),
+            O.map((name) => ({
               from,
               typeOnly,
               read: ModuleRead.cases.Whole.make({ name })
-            })
+            }))
           )
     }
     const typeOnly = statement["exportKind"] === "type"
@@ -164,7 +232,7 @@ const readOf = (
       return O.some({
         from,
         typeOnly,
-        read: O.match(writtenAt(statement, "exported"), {
+        read: O.match(writtenName(statement, "exported"), {
           onNone: () => ModuleRead.cases.Spread.make({}),
           onSome: (name) => ModuleRead.cases.Whole.make({ name })
         })
@@ -172,7 +240,7 @@ const readOf = (
     }
     const handed = A.filterMap(
       specifiers,
-      Filter.fromPredicateOption((one) => writtenAt(one, "local"))
+      Filter.fromPredicateOption((one) => writtenName(one, "local"))
     )
     return statement.type === "ExportNamedDeclaration" && A.isReadonlyArrayNonEmpty(handed)
       ? O.some({ from, typeOnly, read: ModuleRead.cases.HandedOn.make({ names: handed }) })
@@ -182,8 +250,19 @@ const readOf = (
 /**
  * Every module `source` reads at its top by a name, in the order written; none when the parser could not read it.
  *
- * @example readModuleImports({ file: "a.ts", source: 'import * as DraftState from "./Draft.state.ts"\n' }) // O.some([{ from: "./Draft.state.ts", line: 1, typeOnly: false, read: Whole("DraftState") }])
- * @category rules
+ * **Example** (Reading a state module as a whole namespace)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as A from "effect/Array"
+ * import { readModuleImports, ModuleRead } from "./stateFilesCode.ts"
+ *
+ * const source = 'import * as DraftState from "./Draft.state.ts"'
+ * const entries = O.getOrThrow(readModuleImports({ file: "a.ts", source }))
+ * A.map(entries, (entry) => [entry.from, entry.line, entry.typeOnly, entry.read]) // => [["./Draft.state.ts", 1, false, ModuleRead.cases.Whole.make({ name: "DraftState" })]]
+ * ```
+ *
+ * @category getters
  */
 export const readModuleImports = (input: {
   readonly file: string
@@ -202,16 +281,9 @@ export const readModuleImports = (input: {
   )
 }
 
-/** A path from the root with each `.` and `..` worked out: `packages/x/src/a/../b.ts` is `packages/x/src/b.ts`. */
-const normalised = (path: string): string =>
-  A.join(
-    A.reduce(Str.split("/")(path), A.empty<string>(), (kept, part) =>
-      part === "." || Str.isEmpty(part) ? kept : part === ".." ? A.dropRight(kept, 1) : A.append(kept, part)
-    ),
-    "/"
-  )
+/** A path from the root with each `.` and `..` worked out: `b.ts` reached through `a` and `..` is `b.ts` itself. */
 
-/** The folder of a path from the root: `packages/x/src` of `packages/x/src/a.ts`. */
+/** The folder of a path from the root: the path without its last part. */
 const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(path), 1), "/")
 
 /**
@@ -222,15 +294,23 @@ const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(pat
 export interface NamedPackage {
   readonly name: string
   readonly dir: string
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
 }
 
 /**
  * The file, from the root, that `specifier` written in `importer` opens, as written (no extension is tried): a
  * relative one from the importer's folder, a package's name through its `exports`; none for any other.
  *
- * @example resolveModule({ importer: "packages/x/src/a/b.ts", specifier: "../Draft.state.ts", packages: [] }) // O.some("packages/x/src/Draft.state.ts")
- * @category rules
+ * **Example** (Resolving a relative import across source folders)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { resolveModule } from "./stateFilesCode.ts"
+ *
+ * resolveModule({ importer: "packages/x/src/a/b.ts", specifier: "../Draft.state.ts", packages: [] }) // => O.some("packages/x/src/Draft.state.ts")
+ * ```
+ *
+ * @category getters
  */
 export const resolveModule = (input: {
   readonly importer: string
@@ -238,22 +318,19 @@ export const resolveModule = (input: {
   readonly packages: ReadonlyArray<NamedPackage>
 }): O.Option<string> =>
   Str.startsWith("./")(input.specifier) || Str.startsWith("../")(input.specifier)
-    ? O.some(normalised(`${folderOf(input.importer)}/${input.specifier}`))
+    ? O.some(normalizedPath(`${folderOf(input.importer)}/${input.specifier}`))
     : O.flatMap(
         A.findFirst(
           input.packages,
           (one) => input.specifier === one.name || Str.startsWith(`${one.name}/`)(input.specifier)
         ),
         (one) =>
-          O.map(
-            O.filter(
-              resolveExport({
-                exports: one.exports,
-                subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
-              }),
-              P.isString
-            ),
-            (target) => normalised(`${one.dir}/${target}`)
+          resolveExport({
+            exports: one.exports,
+            subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
+          }).pipe(
+            O.filter(P.isString),
+            O.map((target) => normalizedPath(`${one.dir}/${target}`))
           )
       )
 
@@ -261,7 +338,7 @@ export const resolveModule = (input: {
  * The web state file `specifier` opens from `importer`, among `states` (paths from the root): the file as resolved,
  * or with `.ts` or `.tsx` after it.
  *
- * @category rules
+ * @category getters
  */
 export const stateFileOf = (input: {
   readonly importer: string
@@ -276,8 +353,15 @@ export const stateFileOf = (input: {
 /**
  * The name a web state file is read whole under: its stem and `State`, `DraftState` for `Draft.state.ts`.
  *
- * @example wholeNameOf("packages/x/src/Draft.state.ts") // "DraftState"
- * @category rules
+ * **Example** (Naming the whole-module import for a state file)
+ *
+ * ```ts
+ * import { wholeNameOf } from "./stateFilesCode.ts"
+ *
+ * wholeNameOf("packages/x/src/Draft.state.ts") // => "DraftState"
+ * ```
+ *
+ * @category converting
  */
 export const wholeNameOf = (stateFile: string): string =>
   `${A.headNonEmpty(Str.split(".")(A.lastNonEmpty(Str.split("/")(stateFile))))}State`
@@ -285,8 +369,15 @@ export const wholeNameOf = (stateFile: string): string =>
 /**
  * The names of the machine a web state file does not export, in the decision's order.
  *
- * @example missingNames(["State", "update", "Draft"]) // ["Message", "Intent", "initial"]
- * @category rules
+ * **Example** (The names of the machine a web state file does not export, in the decision's order)
+ *
+ * ```ts
+ * import { missingNames } from "./stateFilesCode.ts"
+ *
+ * missingNames(["State", "update", "Draft"]) // => ["Message", "Intent", "initial"]
+ * ```
+ *
+ * @category getters
  */
 export const missingNames = (exported: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.filter(machineNames, (name) => !A.contains(exported, name))

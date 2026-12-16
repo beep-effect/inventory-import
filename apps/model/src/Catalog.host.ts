@@ -1,46 +1,57 @@
 /**
- * The catalog's model as the model's Worker hosts it (host-14): the model's Layer with every handler it asks for
- * (`CatalogHandlers`: the validators of `ImportStatus` and `ImportActs`, the projections `ItemRows`, `DraftRows` and
- * `ImportBatches`, the queries `ImportReview`, `MySteps`, `MyStepUnder`, `ImportResultCounts`, `ImportOutcomes` and `TakeBackPreview`, the confirm's policy and item writer, and the take-back's
- * policy and walk). Its two Apis, which the Worker's `fetch` serves at the catalog's two addresses, `/catalog/member`
- * and `/catalog/server` (`Model.route.ts`), are resolved in `Models.host.ts`, each behind its own session. Like the usage model's, it is
- * written against whatever platform, session and stores it is given: the Worker gives it Durable Objects, its session
- * and the two stores on D1 (`catalogStoresOn`), a test gives it `Domain.InMemory`, a test session and either the D1
- * stores on a test database or their twins. The one thing not to break: a hosted path writes the projections through
- * the D1 adapters, never through a twin, and `ConfirmImport` and the other server commands are served at the server
- * address only.
+ * Hosts the catalog’s member and server APIs with separate sessions. The deployed Worker writes projections through
+ * the D1 adapters. Tests can supply in-memory stores. Confirm and take-back commands require the server API. The
+ * confirm and take-back lines the model keeps are read from here for Activity, by the site and by the access model.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-22-start-model-storage-empty
  *
  * @packageDocumentation
  */
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
+import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1 } from "@beep/d1/D1"
 
+import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/ImportLineSource.port"
+import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ImportBatchStoreD1 } from "@inventory/catalog-host/ImportBatchStoreD1"
+import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
+import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { ModelLineStoreD1 } from "@inventory/catalog-host/ModelLineStoreD1"
+import { SuggesterFromSettings } from "@inventory/catalog-host/Suggester"
+import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 
 /**
- * How the Worker hosts the catalog's model, apart from its handlers:
+ * How the Worker hosts the catalog's model, apart from its handlers.
  *
- * - `legacyData: false`: nothing was hosted under the catalog's names before Domain version 0, so it takes over no
- *   earlier Durable Object class (decision 37, "Start empty"). Its classes are named after the model (`Catalog.` and
- *   the class of each block); the names are open until the first deploy Benjamin keeps.
+ * **Details**
+ *
+ * - `legacyData: false`: the catalog starts without an earlier Durable Object class to adopt.
  * - `lazy`: `ImportStatus` reads one aggregate, the import, and is keyed by it, so each import's status is folded from
  *   its own history the first time it is read, and a deploy that bumps its `version` waits on no backfill for it.
- *   `ImportActs` is a stream, which a deploy does not fill.
+ *   `ImportActs` is a stream, which a deploy does not fill. `ImportHistory` is a stream too, and its writer
+ *   `ImportHistoryWriter` is a projection: the deploy that first carries it waits on the backfill that hands it every
+ *   import's earlier events (`backfillWait`), and nothing is listed here for it.
  * - `telemetry`: no span for each event a view applies. A group act records one event a row, so a span each would be
- *   the busiest span of the Worker (`usageLayerOptions`, host-05, host-13). Commands, decisions and reads are traced
+ *   the busiest span of the Worker for large groups. Commands, decisions and reads are traced
  *   all the same.
+ *
+ * @category constants
  */
 export const catalogLayerOptions = {
   legacyData: false,
@@ -51,9 +62,23 @@ export const catalogLayerOptions = {
 /**
  * The catalog's model hosted, on the platform provided to it, with its handlers on the ports a host gives
  * (`CatalogModelPorts`: the kernel's `SessionLookup`, `DraftStore`, `ItemRowStore`, `ConfirmPlanStore`,
- * `HeldItems`, `ImportBatchStore`, `ImportResultStore` and `TakeBackPreviewStore`).
+ * `HeldItems`, `ImportBatchStore`, `ImportResultStore`, `TakeBackPreviewStore`, `ItemPages` and `ImportListStore`).
+ *
+ * @category layers
  */
 export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
+
+/**
+ * The model a suggestion pass asks, from the Worker's own settings, sent with `fetch`.
+ *
+ * **Details**
+ *
+ * A Worker given no `AI_MODEL` has no model: the rules answer. A setting that does not read is a defect of the
+ * deployment, not a refusal a pass could answer.
+ *
+ * @category layers
+ */
+export const CatalogSuggester = SuggesterFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie)
 
 /**
  * The catalog's stores on D1: `DraftStoreD1` (with the import and
@@ -61,22 +86,52 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
  * take-back's walk reaches through `HeldItemsD1` (read from the rows `ItemRowStoreD1` writes), and what each confirm and
  * take-back did through `ImportBatchStoreD1`, in tables of its own, which `ImportResultStoreD1` reads (the batch store
  * reads the confirm plans through the same `ConfirmPlanStoreD1` it gives the model), and what a take-back would do now
- * through `TakeBackPreviewStoreD1` (today's `item`, `importReplaced` and `importBatch`), on whatever D1 client
- * the context holds: the site's under plain Vite (`bun run --cwd apps/inventory dev`), where the site's Worker hosts
+ * through `TakeBackPreviewStoreD1` (today's `item`, `importReplaced` and `importBatch`), and the Items page's reads of
+ * the rows `ItemRowStoreD1` writes through `ItemPagesD1`, and the lists of confirmed imports and of the values imports
+ * wrote through `ImportListStoreD1` (today's `importDraft`, `importBatch`, `item` and `importChange`), on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
  * the rows the import store writes.
+ *
+ * @category layers
  */
 export const CatalogStoresD1 = Layer.mergeAll(
   DraftStoreD1,
   ItemRowStoreD1,
+  ItemPagesD1,
   HeldItemsD1,
   ImportResultStoreD1,
   TakeBackPreviewStoreD1,
-  ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1))
+  SuggestionStoreD1,
+  ImportListStoreD1,
+  ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1)),
+  CatalogSuggester
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**
  * `CatalogStoresD1` over `database`: the model Worker's D1 client (`modelD1`), or a test database.
+ *
+ * @category constructors
  */
 export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>) =>
   CatalogStoresD1.pipe(Layer.provide(database))
+
+/**
+ * The confirm and take-back lines the catalog's model keeps, as Activity reads them, from `ModelLineStoreD1`: both
+ * speak the kernel's `ImportLines`, so the lines pass as they are stored, with the trail's lines they stand in for.
+ *
+ * **Details**
+ *
+ * The site's audit trail and the access model's `AuditTrail` read it beneath `AuditTrailStoreD1`, so both say what
+ * Activity says.
+ *
+ * @category layers
+ */
+export const ImportLinesFromCatalogD1: Layer.Layer<ImportLineSource, never, D1Client.D1Client> = Layer.effect(
+  ImportLineSource,
+  Effect.gen(function* () {
+    const store = yield* ModelLineStore
+    const recent: ImportLineSourceShape["recent"] = ({ organization, most }) =>
+      store.recent({ organizationId: organization, most })
+    return ImportLineSource.of({ recent })
+  })
+).pipe(Layer.provide(ModelLineStoreD1))

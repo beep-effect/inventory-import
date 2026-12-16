@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:806b9c1289be356bca544c0a609e5af5b001f9c326181764bfffe6c16808dd3d",
+  "review_key": "similar-code:review:v1:8094bf447e664f1e65135036c745c5e56499474f14e62070c99ad0c804ba8f28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectTableState in hooks/use-data-table.ts subscribes to filters, join operator, paging and sorting; selectTableState in vendored use-data-grid.ts subscribes to row height, column layout and undo/redo state. Different slices of different tables."
+}

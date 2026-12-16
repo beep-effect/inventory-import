@@ -9,10 +9,12 @@ import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * The first plan staged for a confirm command, with its generation and expiry state.
  *
- * @category tables
+ * @category models
  */
 export const confirmPlan = sqliteTable(
   "confirmPlan",
@@ -29,6 +31,7 @@ export const confirmPlan = sqliteTable(
     kept: integer("kept").notNull().default(0)
   },
   (t) => [
+    ...catalogChecks({ table: "confirmPlan", columns: t }),
     primaryKey({ columns: [t.organizationId, t.commandId] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("confirmPlanExpiry")

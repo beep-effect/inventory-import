@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94af7d3797dddb6691e87c71c4b292f17a96761bb8c44069a87174ac5201f474",
+  "review_key": "similar-code:review:v1:475e2227657e40a30655aeacfc34a785065fdcb6170d2611d09b3ae5d017c127",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ChoiceEditor and BoxEditor are distinct cell-editor states/parts inside EditableCell (box editor, day calendar, choice command list, or answered/conflicted notice)."
+}

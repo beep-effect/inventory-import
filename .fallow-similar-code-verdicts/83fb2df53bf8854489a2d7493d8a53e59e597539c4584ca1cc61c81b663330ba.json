@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:83fb2df53bf8854489a2d7493d8a53e59e597539c4584ca1cc61c81b663330ba",
+  "review_key": "similar-code:review:v1:eacd6a73b210205fa0b68e1a924c17343abcc353ca7762f4540e8024b7d152ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AJoinedMemberHoldsTheAccountsClaim says the account's claim is held by the member id asked; AJoinedMemberIsInTheOrganizationAndIdAsked says the member is in the organization and under the id asked. Both begin with the empty-events case and read different parts of the state after. Each is a rule the prover and Verify read as written, from the file and line the lock names; the lock holds each rule's own text, so a shared helper would change what is locked and what a failure names."
+}

@@ -36,7 +36,7 @@ before calling a screen done.
 own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
 "effect/http/HttpClient"`), never from `"effect"` or a folder of modules such as `effect/http`; only `pipe`, `flow`,
 `identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
-the line to write; `bun run beep laws imports --write` repairs code. The order of the imports, which path reaches which file, React and the app's `@/` follow
+the line to write; `bun run beep laws imports --write` repairs code, and so do `bun run lint:fix` and the pre-commit hook. The order of the imports, which path reaches which file, React and the app's `@/` follow
 `docs/standards/imports.md` (IM-1 to IM-9).
 
 ## How we work
@@ -50,7 +50,7 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   helper first: the upload's atoms (`startUpload`, `uploadState`, `cancelUpload`: a file read in a worker and sent up
   in pieces, with progress and Cancel), `useSavedProgress` (a refresh loses nothing), the review region's undo,
   `sayError` (words for any failure). A new package of an offered family is made with `bun run beep create-package
-  <name> --family <family>`, never by copying a sibling (`docs/standards/new-packages.md`).
+  <name> --family <family> --description "<when to use it>"`, never by copying a sibling (`docs/standards/new-packages.md`).
   Building a second one is a decision for Benjamin, with the reason the first does not fit.
 - **Commands only, never a script** (Benjamin, 2026-11-29; `docs/standards/commands-only.md`). Anything run is an
   `effect/cli` command in a `*.command.ts` on the `bin.main.ts` of the CLI that owns it: the app's
@@ -58,10 +58,13 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   `scripts/` folder, no `.ts` run directly, no `node -e` in a `package.json`, no inline script in a workflow.
   `bun run check` refuses each (`scripts:check`), wherever it is: the law has no ledger, since `goals/commands-only`
   ported every script it listed. An exception is Benjamin's to give: ask, never add one.
-- **Commit at each working step** with a conventional message (`feat:`, `fix:`, `test:`, `docs:`, `chore:`,
-  `refactor:`) that describes the change to the app. Run `bun run check:changed` before every commit and
-  the [publication checks](docs/publication.md) before publishing. The pre-push hook covers `bun run check` and the
-  checks CI selects for the prospective merge. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
+- **Commit at each working step** with a conventional header such as `fix(repo-cli): install the trailer hook`. The
+  scope names a place (workspace, exploration, `scratch` or `repo`). The `Change-Class:` trailer lists the classes
+  derived from staged paths. Add `doc-comment` for a documentation comment. The hook also fills `Advances: goals/<slug>`
+  on a goal branch. Append `#<step>` to name a numbered plan step. Check with `bun run beep commits check origin/main..HEAD`.
+  CI reports these findings during the observation week. Run `bun run check:changed` before every commit and
+  the [publication checks](docs/publication.md) before publishing. The pre-push hook runs the first stage of CI's plan for the
+  prospective merge, the laws the change touches; the heavier checks are CI's. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
   reason in the commit message.
 - **Prove it, then say it.** Check a change in the running app or with a test before calling it done. Report what you
   checked and what you did not. "Not verified" is an acceptable sentence. A claim you did not check is not.
@@ -70,10 +73,13 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   alone is not enough: it can pass on a field the screen does not use. Where nobody looked, say "not seen on screen".
   Never change stored rows by hand to reach a case: show it from a real import on a fresh database, or write "seen on
   a row edited by hand". Look in the headless browser (`mcp__playwright__*`). Screenshots go to `.scratch/shots/`
-  (git-ignored); what they showed is written down as text.
+  (git-ignored); what they showed is written down as text. For the import's flow (its screens, its counts, its
+  confirm), run the `verify-import` skill first: it drives the sample file from the first screen to the Result step
+  and checks the counts agree; then look by hand at whatever it does not cover.
 - **Decisions by dialog.** Ask Benjamin through the harness's own ask tool (`AskUserQuestion` in Claude Code).
   Ask at most four questions a round, most consequential first, with two to four options each, within the tool's
-  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it. Give the
+  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it, in every question, and
+  mark no other; in Claude Code a hook refuses a question without it (`bun run beep hook ask`). Give the
   reason and what happens to the person's data. A question on the data is one rule about one kind of record, with
   the count of rows it touches and one example. Look in the files before asking how records match. Start everything
   no open decision blocks before asking, and build nothing his answer would change. Write each answer down at once,
@@ -120,10 +126,13 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
 - **Product decisions are Benjamin's.** What a rule means, which outcome a kind of row gets, who may do what, a
   threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
   even one that only holds rows back.
+- **Report to the orchestrator the record names.** The holder is the thread `bun run beep orchestrator who` prints,
+  never one you remember. It reaches an owner with `bun run beep orchestrator route <pr>`. Holding the role follows
+  the `orchestrate` skill (goals/orchestrate).
 - **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
-  never on `main`. Check `git remote get-url --push origin` before the first push. Use the
-  [command for that remote](docs/publication.md#first-push-from-a-fresh-https-clone) so the publication gate checks the branch.
-  A fresh GitHub HTTPS clone uses the `gh` credential helper on its first push. Then open a pull request into
+  never on `main`. Agents publish their current feature branch with `bun run beep push`. The
+  [publication guide](docs/publication.md#push-a-feature-branch) covers credentials and the pre-push check.
+  Then open a pull request into
   `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
   commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
   provenance footer naming the session that owns the pull request. A branch that already has a pull request is
@@ -149,7 +158,8 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   step the plan names as his. Wait for checks and merges inside the turn (the gate's `--wait`, run in the
   background), never by ending it. Where the work left is his, ask him with the ask tool and hold the turn.
 - **Merge through the gate** with `bun run beep pr merge <n> --wait --head <sha>`. The gate refuses while `main` or the
-  pull request's own run is red, and submits at once with `--match-head-commit`; when `main` has moved since that run,
+  pull request's own run is red, and submits that head at once, to `main`'s merge queue with GitHub's enqueue (where
+  `main` has no queue, `gh pr merge --match-head-commit`); when `main` has moved since that run,
   `main`'s merge queue checks the head merged with it before it lands (Benjamin, 2026-12-04; where `main` has no
   queue, the gate checks that merge here first). It deletes the branch. `--auto` is gone: it merged later, on a `main`
   nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.

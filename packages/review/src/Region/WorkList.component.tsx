@@ -9,15 +9,14 @@ import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 import { viewport } from "@beep/browser/Dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { ScrollArea, ScrollBar } from "@inventory/ui/components/scroll-area"
-import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
+import { ScrollArea } from "@inventory/ui/components/scroll-area"
+import { Toggle, ToggleGroup } from "@inventory/ui/components/toggle"
 
 import type { WorkItem } from "../Draft/values/WorkItem.value.ts"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
@@ -26,7 +25,11 @@ import { useControls } from "./RegionReader.hook.ts"
 import { StripScope } from "./WorkList.atoms.ts"
 import { ListMode } from "./values/ListMode.value.ts"
 
-/** What the work list is given: the kinds with their counts, the kind on screen, and how it stands. */
+/**
+ * What the work list is given: the kinds with their counts, the kind on screen, and how it stands.
+ *
+ * @category models
+ */
 export type WorkListProps = {
   readonly items: ReadonlyArray<WorkItem>
   /** The kind the table is showing; none while it shows another view (Ready, All). */
@@ -39,19 +42,21 @@ export type WorkListProps = {
  * The problem kinds as a work list: the person picks the kind to work on, sees how many of each are left, and a tick
  * once a kind is done. One component in two shapes: a narrow `Rail` beside the table where there is room for it, one
  * row of toggle chips above the table where there is not. The arrow keys move along it (a toggle group).
+ *
+ * @category constructors
  */
 export function WorkList(props: WorkListProps) {
   const reader = useAtomValue(ReaderScope.use())
   const say = reader.words.say(regionControls)
   const c = RegionControl.cases
   const items = A.map(props.items, (item) => (
-    <ToggleGroupItem
+    <Toggle
       key={item.kind.id}
       value={item.kind.id}
       aria-label={say(
         item.done ? c.Done.make({ label: item.kind.label }) : c.Left.make({ label: item.kind.label, count: item.left })
       )}
-      className={ListMode.is.Rail(props.mode) ? "w-full justify-between" : undefined}
+      className={ListMode.is.Rail(props.mode) ? "w-full justify-between" : ""}
     >
       <span className="truncate">{item.kind.label}</span>
       {item.done ? (
@@ -59,23 +64,23 @@ export function WorkList(props: WorkListProps) {
       ) : (
         <span className="text-muted-foreground tabular-nums">{reader.formatters.count(item.left)}</span>
       )}
-    </ToggleGroupItem>
+    </Toggle>
   ))
-  // Pressing the kind on screen again keeps it: the table always shows one kind while the person is deciding.
-  const onValueChange = (next: string) => {
-    if (Str.isNonEmpty(next)) props.onPick(next)
-  }
+  // Pressing the kind on screen again keeps it (`deselectable={false}`): the table always shows one kind while the
+  // person is deciding.
+  const onValueChange = (next: ReadonlyArray<string>) => O.map(A.head(next), props.onPick)
   if (ListMode.is.Rail(props.mode)) {
     return (
       <nav aria-label={say(c.Problems.make({}))} className="flex w-44 flex-none flex-col border-r">
-        <ScrollArea className="min-h-0 flex-1">
+        <ScrollArea aria-label={say(c.Problems.make({}))} className="min-h-0 flex-1">
           <div className="p-2">
             <ToggleGroup
-              type="single"
+              aria-label={say(c.Problems.make({}))}
+              deselectable={false}
               orientation="vertical"
               size="sm"
               spacing={1}
-              value={O.match(props.active, { onNone: () => "", onSome: (active) => active })}
+              value={O.toArray(props.active)}
               onValueChange={onValueChange}
               className="w-full flex-col items-stretch"
             >
@@ -89,11 +94,12 @@ export function WorkList(props: WorkListProps) {
   return (
     <Strip label={say(c.Problems.make({}))}>
       <ToggleGroup
-        type="single"
+        aria-label={say(c.Problems.make({}))}
+        deselectable={false}
         variant="outline"
         size="sm"
         spacing={1}
-        value={O.match(props.active, { onNone: () => "", onSome: (active) => active })}
+        value={O.toArray(props.active)}
         onValueChange={onValueChange}
       >
         {items}
@@ -127,10 +133,9 @@ function StripBody(props: { readonly label: string; readonly children: React.Rea
   })
   return (
     <nav ref={strip.follow} aria-label={props.label} className="relative flex-none border-b">
-      <ScrollArea className="w-full">
+      {/* The horizontal scrollbar is mounted so the line scrolls sideways; it is never drawn. */}
+      <ScrollArea aria-label={props.label} className="w-full" scrollbars="horizontal" scrollbarClassName="hidden">
         <div className="w-max px-3 py-2">{props.children}</div>
-        {/* Mounted so the line scrolls sideways; never drawn. */}
-        <ScrollBar orientation="horizontal" className="hidden" />
       </ScrollArea>
       {more.left ? (
         <span className="absolute inset-y-0 left-0 flex items-center bg-linear-to-r from-background from-60% to-transparent pr-6 pl-2">

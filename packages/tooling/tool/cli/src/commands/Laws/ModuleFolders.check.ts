@@ -1,32 +1,18 @@
 /**
- * A package with module folders lists them, and every file sits in one: a web package has module folders named for
- * what the person sees; review and the app get module folders, the client and the kit stay flat; only the context's
- * own files sit at a module package's root; every test of a module package sits in a module's folder, and a flat
- * package's tests stay flat. The law reads paths and `package.json` files alone, never a file's text:
+ * Web packages, the review region and the app's browser code declare their module names in the manifest under
+ * `beep.modules`. An empty list is valid. The client, kit and form package stay flat.
  *
- * 1. A package with module folders is a slice's web package (layer `web`), the review region (layer `review`) and the
- *    app's `src/web/` (`internal/uiPackages.ts` says which workspaces those are). Each lists its modules in its
- *    `package.json` as `"beep": { "modules": ["Notices", …] }`, an empty list while it has none; a list missing there
- *    is refused, and so is a list on any other package: the client, the kit and the form package stay flat, and no
- *    file or test of theirs is read.
- * 2. Every source file (a package's `src/`, the app's `src/web/`) sits in a listed module's folder
- *    (`<Module>/<Stem>.<kind>.<ext>`, `<Module>/values/<Name>.value.ts`), or at the root when its stem is the
- *    package's context (`beep.context`: `Catalog.runtime.ts`) or it is the app's entry (`web.main.tsx`, `index.css`);
- *    a folder that is no listed module (the package's own `values/` included) is refused, as is a file deeper than
- *    that.
- * 3. Every test (`*.test.ts`, `*.test.tsx`) sits in `test/<Module>/` (the app's `test/web/<Module>/`) of a listed
- *    module; a file under `test/` that is no `*.test.ts(x)` (in `test/support/`, `test/fixtures/`, a helper) is no
- *    test and not read, nor is the drift test each package's `encoded:write` writes at `test/Encoded.types.test.ts`,
- *    nor the app's `test/` outside `test/web/`.
+ * **Details**
  *
- * A file under an `internal/` folder is block-files' (`src/internal/` holds `identity.ts` and nothing else) and is not
- * read here, so no file is in two ledgers for one reason. The rule is read from paths alone (`internal/
- * moduleFoldersCode.ts`), so it cannot say which module a file belongs to: a sentence names the folder when the
- * file's stem starts with a listed module's name, and otherwise says to choose the module that shows it.
+ * Each source belongs directly to a declared module, with one additional folder for that module's values.
+ * The context's own files can sit at the root, as can the app's browser entry and stylesheet. Module tests use
+ * the same module name in the test tree. Fixtures, support files, the generated encoded-type drift test and
+ * the app's non-browser tests fall outside this rule. The block-files law handles internal files.
  *
- * `ledgers/module-folders.json`, in each package, names the files that sat out of place when the law came, each at 1;
- * it only shrinks (`internal/ledger.ts`, compared with the ledger where the branch left main), and a file's line
- * comes off in the commit that moves it into its module. A file moved to another wrong place takes its line along.
+ * The check reads manifests and filenames. When a misplaced file's stem starts with a declared module name,
+ * the diagnostic suggests that module. Otherwise the person moving it chooses the module that shows it.
+ * Each misplaced file has one ledger entry. Moving it to another invalid location carries the allowance along.
+ * moving it into its module removes it.
  *
  * @packageDocumentation
  */
@@ -40,24 +26,18 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readFolderPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Layer, layerOf } from "./Kinds.schema.ts"
 import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
-import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import type { LedgerCasesEncoded } from "./internal/listed.ts"
+import { committedFiles, ledgerFindingLines, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
 import {
   ModuleFault,
   ModulePackage,
@@ -73,17 +53,25 @@ import {
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from each package's folder. */
+/**
+ * The ledger's file, from each package's folder.
+ *
+ * @category constants
+ */
 export const moduleFoldersLedger = ledgerShard("module-folders")
 
 /** Where the rule is written, from the root: every sentence points to it. */
 const standard = `docs/architecture.md, "Folders, and one to a file"`
 
 /**
+ * Every file of a package with module folders sits in a listed module, or a refusal and each one that does not
+ *
+ * **Details**
+ *
  * What `laws module-folders` finds: nothing; a refusal and each misplaced file, with what is wrong and where it goes;
  * a package's list of modules that does not hold; a listed file whose standing moved; and what the ledger says.
  *
- * @category schemas
+ * @category models
  */
 export const ModuleFoldersFinding = S.TaggedUnion({
   Clean: {
@@ -103,36 +91,50 @@ export const ModuleFoldersFinding = S.TaggedUnion({
     manifest: S.String.pipe(S.annotateKey({ description: "The package.json whose beep.modules does not hold" })),
     says: S.String.pipe(S.annotateKey({ description: "What is wrong with it, and what to write" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose standing moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  }
+  Standing: standingFindingFields("A listed file whose standing moved")
 }).pipe(
   $I.annotate("ModuleFoldersFinding", {
     description:
       "Every file of a package with module folders sits in a listed module, or a refusal and each one that does not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    moduleFoldersSentence: schema.match({
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
+            : `module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists ${listed === 1 ? "1 file" : `${listed} files`} out of place (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
+        ),
+      Unheld: () => err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ledgerFindingLines.Unlisted,
+      At: ({ file, ...at }) => err(`${file}  ${atWords(at)}`),
+      List: ({ manifest, says }) => err(`${manifest}  ${says}; see ${standard}`),
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
+    })
+  }))
 )
 
-/**
- * The decoded value of `ModuleFoldersFinding`.
- *
- * @category models
- */
 export type ModuleFoldersFinding = typeof ModuleFoldersFinding.Type
 
-/**
- * The encoded value of `ModuleFoldersFinding`, written out.
- *
- * @category models
- */
 export declare namespace ModuleFoldersFinding {
+  /**
+   * The encoded form accepted by the `ModuleFoldersFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
+    | LedgerCasesEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
         readonly file: string
@@ -142,8 +144,6 @@ export declare namespace ModuleFoldersFinding {
         readonly listsNone: boolean
       }
     | { readonly _tag: "List"; readonly manifest: string; readonly says: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
 }
 
 /** What is wrong with where one file sits, and where it goes. */
@@ -172,30 +172,6 @@ const atWords = (at: {
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const moduleFoldersSentence: (finding: ModuleFoldersFinding) => Line = ModuleFoldersFinding.match({
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
-        : `module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists ${listed === 1 ? "1 file" : `${listed} files`} out of place (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
-    ),
-  Unheld: () => err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ file, ...at }) => err(`${file}  ${atWords(at)}`),
-  List: ({ manifest, says }) => err(`${manifest}  ${says}; see ${standard}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said)
-})
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -256,7 +232,7 @@ const modulePackageOf = ({
     sourceRoot,
     testRoot: `${ui.dir}test/${Str.slice(`${ui.dir}src/`.length)(sourceRoot)}`,
     modules,
-    rootStems: O.toArray(O.map(declared.context, contextStem)),
+    rootStems: declared.context.pipe(O.map(contextStem), O.toArray),
     entry: Layer.is.app(ui.layer) ? appEntry : []
   })
 }
@@ -265,7 +241,7 @@ const modulePackageOf = ({
  * Reads where every file of a package with module folders sits, and each package's list of modules, from the
  * repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* (): Effect.fn.Return<
   ReadonlyArray<ModuleFoldersFinding>,
@@ -298,15 +274,15 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
     }),
     { concurrency: 1 }
   )
-  const byDir = R.fromEntries(A.map(declared, (one) => [one.dir, one] as const))
+  const byDir = R.fromIterableBy(declared, (one) => one.dir)
   const ui = yield* uiPackages()
   const modular = A.filter(ui, hasModuleFolders)
   const modularDirs = A.map(modular, (ui) => ui.dir)
   // A package with module folders lists them, an empty list while it has none; no other package lists any.
   const unlisted = A.flatMap(modular, (ui) =>
-    O.match(
-      O.flatMap(R.get(byDir, ui.dir), (one) => one.modules),
-      {
+    R.get(byDir, ui.dir).pipe(
+      O.flatMap((one) => one.modules),
+      O.match({
         onSome: () => [],
         onNone: () => [
           ModuleFoldersFinding.cases.List.make({
@@ -314,7 +290,7 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
             says: `lists no module folders, though its package has them (a slice's web package, the review region, the app's src/web/): write "beep": { "modules": [...] }, each module a folder named for what the person sees, [] while it has none`
           })
         ]
-      }
+      })
     )
   )
   const flat = A.flatMap(

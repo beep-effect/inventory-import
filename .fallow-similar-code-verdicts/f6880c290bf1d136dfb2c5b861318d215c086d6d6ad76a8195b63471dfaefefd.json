@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6880c290bf1d136dfb2c5b861318d215c086d6d6ad76a8195b63471dfaefefd",
+  "review_key": "similar-code:review:v1:1d18b61059ad7136f69dd5ae8b1f08fe34db29ef90516ff0badd809da6ada85f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeSemanticSchemaMetadataResult validates unknown input and returns a Result; makeSemanticSchemaMetadata accepts Encoded input, calls makeSemanticSchemaMetadataResult, and unwraps or throws SchemaError."
+}

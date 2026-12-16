@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc9e329a9f823cf75dd8a759ebf9268abf5b4ec1feb6ee6769af4853aed8e5cc",
+  "review_key": "similar-code:review:v1:f95aa6615ffe012911549344c4304b0e90f8c57e2e821b3f6c3d512b67667029",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "valueSaid in DocumentTypes.check describes a frontmatter value in words for a person ('nothing', 'a list'); pythonRepr in AlchemyPin.rules renders a value as Python source (None, True, quoted text, JSON)."
+}

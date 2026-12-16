@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be034da9b9bfec1371e41870e878f7be5d82d7ea21206617ad40384e22265907",
+  "review_key": "similar-code:review:v1:6fbb02a7d58d64fb6a0ea8079977dd7248aba9e1c4c49ad28a9cb40207d9c4d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerDescription (drawer.tsx) renders <DrawerDescriptionPart> with \"text-sm text-muted-foreground\"; DialogDescription (dialog.tsx) renders <DialogDescriptionPart> with \"text-sm text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

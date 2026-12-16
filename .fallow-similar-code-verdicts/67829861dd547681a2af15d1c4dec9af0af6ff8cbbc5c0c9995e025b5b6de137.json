@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67829861dd547681a2af15d1c4dec9af0af6ff8cbbc5c0c9995e025b5b6de137",
+  "review_key": "similar-code:review:v1:a7e2c6069b2258954ef76ad8cf1a8337c37b978283dd6def12683234b91f1324",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "support/proc statusText writes a /proc status file with memory lines; statLine writes a /proc stat line with times and threads. Two different proc file formats."
+}

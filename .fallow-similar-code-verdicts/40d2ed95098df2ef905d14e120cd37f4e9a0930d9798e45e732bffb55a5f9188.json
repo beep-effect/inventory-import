@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40d2ed95098df2ef905d14e120cd37f4e9a0930d9798e45e732bffb55a5f9188",
+  "review_key": "similar-code:review:v1:cb1a04212fd5ed548b54c3467770304fbee5bc806361ccaa741dc90047dce419",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftRows.test counted names the step from the change, lets holds, actor, label and madeOn vary and sets no actorName; Group.story.test counted always holds its change, names the actor and pins madeOn 0."
+}

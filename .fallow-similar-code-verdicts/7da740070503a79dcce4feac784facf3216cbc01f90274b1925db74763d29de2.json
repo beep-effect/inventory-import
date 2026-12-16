@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7da740070503a79dcce4feac784facf3216cbc01f90274b1925db74763d29de2",
+  "review_key": "similar-code:review:v1:2c22c956ab872d057ae5e99d2bfc9d7d5a801e6cb3a709236bf6b0b349ad2a26",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "clampDelay caps a delay at the maximum. exponentialDelay doubles the base delay per attempt and then calls clampDelay. One calls the other."
+}

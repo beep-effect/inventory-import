@@ -1,6 +1,6 @@
 /**
- * A setting's schema read on both sides: by the server's settings (src/server/Settings.config.ts) and by the page's
- * public flags (src/web/Runtime/Settings.config.ts).
+ * Shares the address decoder used by server settings and public browser flags. Both treat an empty value as
+ * an absent address and require any nonempty value to be a URL.
  *
  * @packageDocumentation
  */
@@ -9,11 +9,21 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "../internal/identity.ts"
 
 /**
+ * An address setting: empty is none, anything else a URL
+ *
+ * **Details**
+ *
  * An address setting decoded straight to its Option: empty is none, anything else must be a URL. Read it with
  * `Config.withDefault(O.none())` so an unset setting is none too.
+ *
+ *
+ *
+ * @category models
  */
 export const OptionalUrl = S.Union([
   S.Literal("").pipe(
@@ -28,12 +38,18 @@ export const OptionalUrl = S.Union([
       encode: SchemaGetter.forbiddenEncoding
     })
   )
-]).pipe($I.annotate("OptionalUrl", { description: "An address setting: empty is none, anything else a URL" }))
+]).pipe(
+  $I.annotate("OptionalUrl", { description: "An address setting: empty is none, anything else a URL" }),
+  withStatics((schema) => ({ decodeExit: S.decodeExit(schema) }))
+)
 
-/** The decoded value of `OptionalUrl`: none, or the address. */
 export type OptionalUrl = typeof OptionalUrl.Type
 
-/** The encoded value of `OptionalUrl`, written out: the setting's text. */
 export declare namespace OptionalUrl {
+  /**
+   * The encoded value of `OptionalUrl`, written out: the setting's text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

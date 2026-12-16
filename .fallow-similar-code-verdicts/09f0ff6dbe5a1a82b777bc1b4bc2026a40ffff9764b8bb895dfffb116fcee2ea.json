@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09f0ff6dbe5a1a82b777bc1b4bc2026a40ffff9764b8bb895dfffb116fcee2ea",
+  "review_key": "similar-code:review:v1:b35f17326fc94deb72bc39ae5b8a0b48ce95ae1c16a9e3d286486b91433281b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ANewDayStartsAtOne is the usage allowance's rule that a new UTC day's count is 1; AGroupIsOneChange is the catalog's rule that deciding a group adds one change to an open import. Different aggregates, different counters, sharing only the guarded-implication shape of a transition rule."
+}

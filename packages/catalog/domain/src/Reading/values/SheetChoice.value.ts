@@ -14,7 +14,8 @@ import { SheetChoiceReason } from "./SheetChoiceReason.value.ts"
  *
  * **Details**
  *
- * Which sheet the table came from and why, stated so the choice is never silent.
+ * `position` is 1-based and never exceeds `sheetCount`, which counts hidden sheets too. `explanation` is one sentence
+ * for the screen that says the `reason` in words.
  *
  * @category models
  */

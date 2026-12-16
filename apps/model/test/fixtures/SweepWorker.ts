@@ -6,6 +6,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Tracer from "effect/Tracer"
@@ -14,19 +15,26 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import type { WorkflowStep } from "@alchemy.run/cloudflare/Workflows"
 import * as Domain from "@alchemy.run/domain"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import { makeConfirmPlanSweep } from "../../src/ConfirmPlanSweep.host.ts"
 import { CatalogTwins, PeopleStillIn } from "../support/binding.ts"
 import { importId, missing, organizationId, second } from "../support/sweepPlans.ts"
 
-const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+const Hosted = modelsOn({
+  platform: Domain.InMemory,
+  sessions: PeopleStillIn,
+  catalogStores: CatalogTwins,
+  accessStores: AccessModelStoresMemory,
+  receipts: processReceiptKey
+})
 
 /** What one sweep run returns: how many authorizations and removals it asked for, and the plans left. */
 interface SweepOutput {
@@ -53,7 +61,7 @@ const makeSweep = Effect.fn("makeSweep")(function* (
       void,
       StorageUnavailable
     > {
-      const attempt = yield* Ref.getAndUpdate(removals, (count) => count + 1)
+      const attempt = yield* Ref.getAndUpdate(removals, Num.increment)
       if (plan.generation === second.generation && attempt < failures) {
         return yield* StorageUnavailable.make({ during: "Write" })
       }
@@ -101,7 +109,7 @@ const entrypoint = Cloudflare.Worker(
   "SweepWorker",
   {},
   Effect.gen(function* () {
-    const services = yield* Layer.build(Layer.merge(Hosted, ConfirmPlanStoreMemory))
+    const services = yield* Hosted.pipe(Layer.merge(ConfirmPlanStoreMemory), Layer.build)
     yield* Sweep.pipe(Effect.provideContext(services))
     yield* SweepD1.pipe(Effect.provideContext(services))
     return {}

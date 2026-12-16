@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21a563993d66d7847bcaa17cb0b2e12d777a85236cdcf7a8a6afe33ff5695513",
+  "review_key": "similar-code:review:v1:fe344e0d6eaffa31d338ecce41cbefabc517bb59677c2af5738a77e2445362c1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectionShell copies a collection's style and fields as written when YamlFormat rebuilds it, while retaggedFields normalises the tag through the document's tag map for the stringifier and has no style."
+}

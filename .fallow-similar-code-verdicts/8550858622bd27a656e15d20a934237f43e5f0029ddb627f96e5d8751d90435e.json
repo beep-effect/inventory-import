@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8550858622bd27a656e15d20a934237f43e5f0029ddb627f96e5d8751d90435e",
+  "review_key": "similar-code:review:v1:a27f06ca18103e720b3b5e5a3f5109ad9c98a5bb3921d4213425927bbd663197",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemFooter (item.tsx) renders `item-footer` as <div> with \"flex basis-full items-center justify-between\"; MessageFooter (message.tsx) renders `message-footer` as <div> with \"flex max-w-full min-w-0 items-center\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

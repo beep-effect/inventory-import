@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3d630850273b6035071cddbffc28788f78909bf156f72ad55745a318dc10769",
+  "review_key": "similar-code:review:v1:9fd44dbc5aee1c3e5b7237521c26bea1c630987bc830ee0c1bb406e1575dedc8",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "github-reporting roundTrips generates samples directly from schema in a package-local test helper, whereas npm-spec roundTripsWith accepts a separate generation schema alongside the codec."
+}

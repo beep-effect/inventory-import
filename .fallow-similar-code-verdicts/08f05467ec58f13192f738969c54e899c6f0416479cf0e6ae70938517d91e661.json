@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08f05467ec58f13192f738969c54e899c6f0416479cf0e6ae70938517d91e661",
+  "review_key": "similar-code:review:v1:2e8bab2d028a0fe8eb62d6d4eeb10f4f0a4d2893fac3c5edfe61269d589a0729",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "keepFromList stops grip keys leaving the list; keepListOpen keeps the list open while dragging. Different handlers."
+}

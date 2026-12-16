@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9956b12736501cd55023442709e4ccf4ab79d8a0cd798f9bf337407a737bd69d",
+  "review_key": "similar-code:review:v1:ff98f980d449d3714d5a22a063dbc84279f1fd4f4aa343081a50310784593cd8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DrawerPortal (drawer.tsx) renders `drawer-portal` as <DrawerPrimitive.Portal>; Drawer (drawer.tsx) renders `drawer` as <DrawerPrimitive.Root>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

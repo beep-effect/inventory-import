@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9bfa780f1f6de86e2ea2c21173438b360b266622b02a972aff025411d004b5ec",
+  "review_key": "similar-code:review:v1:5bcbf6e7092fad705251f7c7743c74c288cfd42f6e3bb5194df467273892243c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TomlOffsetDateTime.toString writes date, time and offset, while TomlLocalDate.toString writes only the date; they spell different value kinds over shared format helpers."
+}

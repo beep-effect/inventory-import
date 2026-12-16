@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70a120ab47bb7007f9f514b5ca9c8e4c0c49a37f21ca912c9b0c4a130c286fa5",
+  "review_key": "similar-code:review:v1:b8556db58a1ba8381f00b6cd588956b80a41cfdea39d0a54742a8aabf0370866",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openRoot builds the app's rootRegistry on the test clock; registryOnTestClock builds a bare AtomRegistry with initial values and idle TTL and mounts apiRuntime. Different registries."
+}

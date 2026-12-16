@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d66421f757e74ee350e00b965b168e8cb18fd1ea2ba2ea0f3ceb0a71a6c14eea",
+  "review_key": "similar-code:review:v1:b2f3865e4a8caf3921e950c586e0344a09957426a1adf90cc98d294610f31947",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerTrigger (drawer.tsx) renders <DrawerTriggerPart>; MenuTrigger (menu.tsx) renders <MenuTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

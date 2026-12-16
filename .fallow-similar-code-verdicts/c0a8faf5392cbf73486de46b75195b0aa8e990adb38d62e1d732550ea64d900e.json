@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c0a8faf5392cbf73486de46b75195b0aa8e990adb38d62e1d732550ea64d900e",
+  "review_key": "similar-code:review:v1:eef46a7f6b73bd2553933016a0f7fd04acf501f8cb3b0e0658ef4773713869e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectEmpty (select.tsx) renders <SelectEmptyPart> with \"py-6 text-center text-sm text-muted-foreground\"; CommandEmpty (command.tsx) renders <CommandEmptyPart> with \"py-6 text-center text-sm\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

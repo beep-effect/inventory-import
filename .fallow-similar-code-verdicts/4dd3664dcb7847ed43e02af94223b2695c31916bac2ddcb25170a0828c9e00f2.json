@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4dd3664dcb7847ed43e02af94223b2695c31916bac2ddcb25170a0828c9e00f2",
+  "review_key": "similar-code:review:v1:feca2234a594e42e7b9520b0f4cce66a63828acddf399e031d783ac19146e3ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stringifyFilterDate (vendored data-table-utils.ts) writes a parsed date as a local day string or ''; stringifyFilterValue writes any value (ISO for a Date, JSON for objects)."
+}

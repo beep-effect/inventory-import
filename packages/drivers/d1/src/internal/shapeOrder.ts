@@ -26,7 +26,7 @@ const byCheck = Order.mapInput(Order.String, (check: StoredTable["checks"][numbe
 /**
  * A shape with its foreign keys, indexes, unique constraints and checks each in one fixed order.
  *
- * @category rules
+ * @category combinators
  */
 export const inOrder = (shape: StoredTable): StoredTable => {
   const { table, columns, withoutRowid } = shape

@@ -9,6 +9,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -26,9 +27,9 @@ import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
-import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
@@ -53,6 +54,7 @@ const itemOf = ({ organizationId, sku }: { readonly organizationId: string; read
     >(3, (seq, importId, row) =>
       ItemRowWrite.cases.Created.make({
         place: at(seq),
+        at: DateTime.makeUnsafe("2026-12-15T00:00:00Z"),
         row: ItemRow.make({
           item,
           organizationId,
@@ -107,7 +109,7 @@ layer(database)("HeldItems on D1, against its twin", (it) => {
     "reads the import's stored creates and its copies not put back, in the order written, of its organization only",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemRowStore | HeldItems | Scope.Scope> {
       const d1 = { rows: yield* ItemRowStore, held: yield* HeldItems }
-      const memory = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
+      const memory = yield* HeldItemsMemory.pipe(Layer.provideMerge(itemRowsMemory), Layer.build)
       const twin = { rows: Context.get(memory, ItemRowStore), held: Context.get(memory, HeldItems) }
       const run = yield* Effect.sync(() => Str.slice(0, 8)(SecureRandom.uuidV4Unsafe()))
       const kept = itemOf({ organizationId: prairie, sku: `KEPT-${run}` })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2a9a1d749c6eb5f167f9d87467bd383f221ecaaf12d8ef7aea5a4fe1ae43296",
+  "review_key": "similar-code:review:v1:e64f856a1adc236e064b86ad42969b6e10e640f0367735e29429ddc8436cc9f1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode helpersNotDual finds helpers not written dual. collectionsCode nativeCollectionsPassedOn finds native collection reads not handed on. Only the scan-all-nodes shape is shared."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2da230ed867eabd6b14c5cf7fe3ad90c010c9a321b6124e3b88093788d1b1ed4",
+  "review_key": "similar-code:review:v1:7fbe12c2279a43f95f95325c2f781badfae6dec2ad3a14c384b70b73faedbf88",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Staging stagingProblem refuses a file with no rows, too many rows or too many columns; Upload chunkProblem refuses an upload whose chunks are missing or out of order. Different checks on different stages."
+}

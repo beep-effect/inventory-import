@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c679bd29e819ad880279e7209cf8fc378380194edfe4048d70fd8db6970b37b",
+  "review_key": "similar-code:review:v1:9954088e487effe7c66fcc9f350fcf2d2d1c74cdfa4f7ec03882581df756cfa6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SPDX roundTrips registers an it.effect.prop test suite over a schema, while JSONL roundTrip returns an Effect for one value; different contracts in two separate modeling packages."
+}

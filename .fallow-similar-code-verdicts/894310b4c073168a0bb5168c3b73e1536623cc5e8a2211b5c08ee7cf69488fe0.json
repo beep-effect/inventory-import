@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:894310b4c073168a0bb5168c3b73e1536623cc5e8a2211b5c08ee7cf69488fe0",
+  "review_key": "similar-code:review:v1:c47704f395165f9891227e855a047568d10db9c9a30d5e99fe845135968df081",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jsonText wraps a schema in a JSON string codec. codecStatics adds Effect and Option operations to the original encoding."
+}

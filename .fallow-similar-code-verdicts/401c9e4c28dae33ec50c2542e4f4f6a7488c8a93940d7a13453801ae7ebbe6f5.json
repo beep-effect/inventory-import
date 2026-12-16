@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:401c9e4c28dae33ec50c2542e4f4f6a7488c8a93940d7a13453801ae7ebbe6f5",
+  "review_key": "similar-code:review:v1:04e13120abd147d5ac032a52b49e2fc38a88a6e690f04e34e6693b2ffab71481",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listed unreadFindingCase builds place/why fields of an unread finding, while grewFindingFields builds file/grew/words fields of a ledger finding; different shapes."
+}

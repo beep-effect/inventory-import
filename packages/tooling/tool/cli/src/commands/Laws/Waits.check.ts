@@ -1,21 +1,24 @@
 /**
  * No test waits in real time, and no source reads the wall clock where `TestClock` cannot reach it
- * (`docs/standards/engineering.md`, "Tests"). A real wait makes a
+ * (the standard "Engineering targets", "Tests"). A real wait makes a
  * test slow, and on a busy machine lets the code's next timer fire first, so a right test fails now and then; a read
  * of the wall clock in source is one no test can set. The law refuses, in every code file git would commit under
  * `apps/` and `packages/`:
+ *
+ * **Details**
  *
  * 1. In a test (its support and fixtures included): `Effect.sleep`, and a call of `setTimeout`, bare or through
  *    `globalThis`, `window` or `self`. vi's fake timers are not refused: they are for a test where a library reads the
  *    real clock (decision "the law has named exceptions"). Each place is 1.
  * 2. In source: `DateTime.nowUnsafe`. Each read is 1.
  *
- * How a file is read, and what that reading cannot see, is in `internal/waitsCode.ts`. Not read: the files of
+ * How a file is read, and what that reading cannot see, is in `waitsCode.ts`. Not read: the files of
  * beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`), its copied tests among them.
  *
  * Two lists. `waitsExceptions`: each path that keeps its waits on purpose, with why; each is given by the repository's
- * owner, and an exception that names no file fails the run. It holds none yet. `ledgers/waits.json`: the files that
- * held places when the law came, each with how many, which only falls (`internal/ledger.ts`, compared with the ledger
+ * owner, and an exception that names no file fails the run; the waits test pins how many places each excepted file
+ * holds, so a further wait in one is refused there. `waits.json`: the files that
+ * held places when the law came, each with how many, which only falls (`ledger.ts`, compared with the ledger
  * where the branch left main); a file not listed is refused for its first place. A file's line comes off in the commit
  * that fixes it.
  *
@@ -26,7 +29,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -35,101 +37,95 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { isCoveredBy } from "../../Text.schema.ts"
+import { splitByExceptions } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import type { Ledger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+  answeredFindings,
+  codeFiles,
+  heldFindings,
+  ledgerLawFindingCases,
+  listedPlaces,
+  placeAtCase
+} from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const waitsLedger = ledgerShard("waits")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/engineering.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
-export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/"]
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
+export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
-/** One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why. */
+/**
+ * One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why.
+ *
+ * @category models
+ */
 export interface WaitsException {
   readonly path: string
   readonly why: string
 }
 
 /**
- * The paths that keep their waits on purpose, each Benjamin's decision: the library that reads the real clock there,
- * or why the wait is the point. None is given yet; the places are put to him in goals/test-services, pull request 4.
+ * The paths that keep their waits on purpose, each the repository owner's decision: the library that reads the real clock there,
+ * or why the wait is the point.
+ *
+ * @category constants
  */
-export const waitsExceptions: ReadonlyArray<WaitsException> = []
-
-/** Whether a path from the root is under an exception. */
-const isExcepted =
-  (exceptions: ReadonlyArray<WaitsException>) =>
-  (file: string): boolean =>
-    A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
+export const waitsExceptions: ReadonlyArray<WaitsException> = [
+  { path: "packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts", why: "waits on a real browser" },
+  { path: "packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts", why: "waits on a real browser" }
+]
 
 /**
+ * No test waits in real time and no source reads the wall clock, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws waits` finds: nothing; a refusal and each place, with its kind; a listed file whose number moved; what the
  * ledger says; and a file or an exception it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const WaitsFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
-  ...ledgerLawCases,
+  Clean: listedPlaces,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase(),
     kind: WaitKind.pipe(S.annotateKey({ description: "What kind of place waits in real time or reads the wall clock" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("WaitsFinding", {
     description: "No test waits in real time and no source reads the wall clock, or a refusal and each place"
   })
 )
 
-/**
- * The decoded value of `WaitsFinding`.
- *
- * @category models
- */
 export type WaitsFinding = typeof WaitsFinding.Type
 
-/**
- * The encoded value of `WaitsFinding`, written out.
- *
- * @category models
- */
 export declare namespace WaitsFinding {
+  /**
+   * The encoded form accepted by the `WaitsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly kind: WaitKind.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each kind of place is, and what to write instead. */
@@ -156,7 +152,7 @@ const notRead = (exceptions: ReadonlyArray<WaitsException>) =>
 /**
  * The line each finding prints, for a law with `exceptions`.
  *
- * @category rendering
+ * @category formatting
  */
 export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((finding: WaitsFinding) => Line) =>
   WaitsFinding.match({
@@ -179,41 +175,6 @@ export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((find
     Unread: ({ place, why }) => err(`${place}  ${why}`)
   })
 
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<WaitsFinding>
-  readonly listed: number
-}): ReadonlyArray<WaitsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            WaitsFinding.guards.At(problem) ||
-            (WaitsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? WaitsFinding.cases.Broken.make({})
-          : WaitsFinding.cases.Unheld.make({})
-      )
-    : A.of(WaitsFinding.cases.Clean.make({ listed: input.listed }))
-
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<WaitsFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, waitsLedger), {
-          onNone: () => A.empty<WaitsFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = WaitsFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<WaitsFinding>(said)
-          }
-        })
-    })
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("Waits.placesIn")(function* (
   file: string
@@ -224,7 +185,9 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
     Read: ({ found }) =>
       A.map(found, ({ kind, line }) => WaitsFinding.cases.At.make({ place: `${file}:${line}`, kind })),
     Stopped: ({ line, unread }) =>
-      A.of<WaitsFinding>(WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+      A.of<WaitsFinding>(
+        WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
+      )
   })
 })
 
@@ -232,7 +195,7 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/`, from the repository's root, but the kit's
  * hashed files and what `exceptions` names: the command passes `waitsExceptions`, a test the ones its tree holds.
  *
- * @category rules
+ * @category programs
  */
 export const waits = Effect.fn("Waits.waits")(function* (
   exceptions: ReadonlyArray<WaitsException>
@@ -248,38 +211,34 @@ export const waits = Effect.fn("Waits.waits")(function* (
   if (Result.isFailure(listed)) {
     return A.make(WaitsFinding.cases.Unheld.make({}), WaitsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
-  const files = listed.success
-  const excepted = isExcepted(exceptions)
-  const stale = A.filterMap(exceptions, ({ path }) =>
-    A.some(files, (file) => isExcepted([{ path, why: "" }])(file))
-      ? Result.failVoid
-      : Result.succeed(
-          WaitsFinding.cases.Unread.make({
-            place: path,
-            why: "is an exception of the law, but no file it reads is there: take it off"
-          })
-        )
+  const split = splitByExceptions(listed.success, exceptions)
+  const read = split.read
+  const stale = A.map(split.stale, (place) =>
+    WaitsFinding.cases.Unread.make({
+      place,
+      why: "is an exception of the law, but no file it reads is there: take it off"
+    })
   )
-  const read = A.filter(files, (file) => !excepted(file))
-  const found = yield* Effect.forEach(
-    read,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that, as `Promises.check.ts` does: its places are unknown, so it is never
-  // held to the ledger, where it would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, WaitsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
-  )
-  const against = yield* ledgerAgainst({ path: waitsLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.appendAll(
-        stale,
-        A.map(against, (said) => WaitsFinding.cases.Ledger.make({ said }))
-      ),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
+  const held = yield* heldFindings({
+    files: read,
+    ledger: ledger.success,
+    path: waitsLedger,
+    read: placesIn,
+    isUnread: WaitsFinding.guards.Unread,
+    report: (at) => WaitsFinding.cases.Standing.make(at)
   })
+  const against = yield* ledgerAgainst({ path: waitsLedger, now: ledger.success, files: read })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.appendAll(
+          stale,
+          A.map(against, (said) => WaitsFinding.cases.Ledger.make({ said }))
+        ),
+        held
+      ),
+      clean: WaitsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    WaitsFinding
+  )
 })

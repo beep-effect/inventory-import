@@ -1,7 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * The checkboxes' handlers were `useCallback`s that go to Radix's checkbox, where nothing compares them by identity, so
- * they are plain functions. The one hook left is `useId`, which ties each checkbox to its hitbox's label.
+ * Provides the grid’s selection checkboxes. Each checkbox has its own ID so its enclosing label targets the
+ * correct control.
  *
  * @packageDocumentation
  */
@@ -15,6 +14,8 @@ import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
+import { kitActions } from "@inventory/ui/KitActions.data"
+import { gridParts } from "@inventory/ui/components/GridParts.data"
 import { Checkbox } from "@inventory/ui/components/checkbox"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
@@ -30,6 +31,11 @@ interface GetDataGridSelectColumnOptions<TData extends RowData> extends Omit<
   debug?: boolean
 }
 
+/**
+ * Build the grid column used to select individual rows.
+ *
+ * @category constructors
+ */
 export function getDataGridSelectColumn<TData extends RowData>({
   size = 40,
   hitboxSize = "default",
@@ -80,19 +86,19 @@ function DataGridSelectHeader<TData extends RowData>({
   readOnly,
   debug
 }: DataGridSelectHeaderProps<TData>) {
-  function onCheckedChange(value: boolean) {
-    table.toggleAllPageRowsSelected(value)
+  function onCheckedChange(checked: boolean | "indeterminate") {
+    table.toggleAllPageRowsSelected(checked === true)
   }
 
   if (readOnly === true) {
-    return <div className="flex translate-y-0.5 items-center ps-1 text-sm text-muted-foreground">#</div>
+    return <div className={gridParts.DataGridSelectHeader.className}>#</div>
   }
 
   return (
     <Subscribe source={table.store} selector={selectSelectAllState}>
       {({ rowSelection }) => (
         <DataGridSelectCheckbox
-          aria-label="Select all"
+          aria-label={kitActions.SelectAllRows.label}
           checked={
             getHasKeys(rowSelection) &&
             (table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate"))
@@ -113,7 +119,10 @@ function selectSelectAllState(state: TableState<DataGridFeatures>) {
   }
 }
 
-interface DataGridSelectCheckboxProps extends Omit<React.ComponentProps<typeof Checkbox>, "id"> {
+interface DataGridSelectCheckboxProps extends Omit<
+  React.ComponentProps<typeof Checkbox>,
+  "id" | "debug" | "rowNumber" | "hitboxSize"
+> {
   rowNumber?: number | undefined
   hitboxSize?: HitboxSize | undefined
   debug?: boolean | undefined
@@ -133,11 +142,8 @@ function DataGridSelectCheckbox({
     return (
       <DataGridSelectHitbox htmlFor={id} size={hitboxSize} debug={debug}>
         <div
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute inset-s-3 top-1.5 flex size-4 translate-y-[3.5px] items-center justify-center text-xs text-muted-foreground tabular-nums group-hover:opacity-0 group-has-focus-visible:opacity-0",
-            checked && "opacity-0"
-          )}
+          aria-hidden={gridParts.DataGridSelectDecoration.hidden}
+          className={cn(gridParts.DataGridSelectDecoration.className, checked && "opacity-0")}
         >
           {rowNumber}
         </div>
@@ -146,10 +152,10 @@ function DataGridSelectCheckbox({
           tabIndex={-1}
           className={cn(
             "relative translate-y-[3.5px] transition-none hover:border-primary/40",
-            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=checked]:opacity-100",
+            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 data-indeterminate:opacity-100",
             className
           )}
-          checked={checked}
+          {...(checked === undefined ? {} : { checked })}
           {...props}
         />
       </DataGridSelectHitbox>
@@ -162,7 +168,7 @@ function DataGridSelectCheckbox({
         id={id}
         tabIndex={-1}
         className={cn("relative translate-y-[3.5px] transition-none hover:border-primary/40", className)}
-        checked={checked}
+        {...(checked === undefined ? {} : { checked })}
         {...props}
       />
     </DataGridSelectHitbox>
@@ -180,7 +186,7 @@ function DataGridSelectHitbox({ htmlFor, size, debug, children }: DataGridSelect
   return (
     <div
       className={cn(
-        "group relative -mt-1.75 -mb-2 h-[calc(100%+0.9375rem)] pt-1.75 pb-2",
+        gridParts.DataGridSelectHitbox.className,
         size === "default" && "-ms-3 -me-2 ps-3 pe-2",
         size === "sm" && "-ms-3 -me-1.5 ps-3 pe-1.5",
         size === "lg" && "-mx-3 px-3"
@@ -230,8 +236,8 @@ function DataGridSelectCell<TData extends RowData>({
     row.getToggleSelectedHandler()({ target: { checked }, shiftKey })
   })
 
-  function onCheckedChange(value: boolean) {
-    onToggle(value, false)
+  function onCheckedChange(checked: boolean | "indeterminate") {
+    onToggle(checked === true, false)
   }
 
   function onClick(event: React.MouseEvent<HTMLButtonElement>) {
@@ -251,9 +257,7 @@ function DataGridSelectCell<TData extends RowData>({
     >
       {({ isSelected, rowNumber }) =>
         readOnly === true ? (
-          <div className="flex items-center ps-1 text-xs text-muted-foreground tabular-nums">
-            {rowNumber ?? row.index + 1}
-          </div>
+          <div className={gridParts.DataGridSelectCell.className}>{rowNumber ?? row.index + 1}</div>
         ) : (
           <DataGridSelectCheckbox
             aria-label={rowNumber !== undefined && rowNumber !== 0 ? `Select row ${rowNumber}` : "Select row"}

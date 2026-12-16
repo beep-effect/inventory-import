@@ -5,6 +5,8 @@
  * key of an `S.TaggedUnion` or a `Data.TaggedEnum`, in every code file git would commit under `apps/` and `packages/`,
  * tests included, with the PascalCase word to write: an acronym as one word, so `CSV` is refused too. Each member is 1.
  *
+ * **Details**
+ *
  * A word a third party defines or reads as written keeps its spelling, and so does a member kept by a decision (one
  * that mirrors a name, a word people write by hand in our documents, a word in an address): the call carries the mark
  * `// literal-case: <why>` on the line above it, so the exception is said where it is made. A mark with no why is
@@ -30,35 +32,42 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import { codeFiles, committedFiles, ownListedFiles, unreadFindingCase } from "./internal/listed.ts"
+import { codeFiles, committedFiles, ownListedFiles, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
 import { isPascalWord, quoted, readLiteralCase } from "./internal/literalCaseCode.ts"
 import { isVendoredUi } from "./internal/uiPackages.ts"
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
-export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/"]
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
+export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
+ * Every literal member and tag is PascalCase or marked with why, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws literal-case` finds: nothing; a refusal and each member; a mark with no why; that git could not list
  * the files; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const LiteralCaseFinding = S.TaggedUnion({
   Clean: {},
   Broken: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line of the member, as file:line" })),
     member: S.String.pipe(S.annotateKey({ description: "The member as it is written" })),
@@ -75,22 +84,46 @@ export const LiteralCaseFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("LiteralCaseFinding", {
     description: "Every literal member and tag is PascalCase or marked with why, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    literalCaseSentence: schema.match({
+      Clean: () =>
+        out(`literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`),
+      Broken: () =>
+        err(
+          `literal-case:check FAIL  a literal member or a tag is not PascalCase. Write what each line says instead (${notRead}):`
+        ),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place, member, word }) =>
+        err(
+          `${place}  ${quoted(member)} is not PascalCase: write ${word} (an acronym as one word), and rename every place that reads it; a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; see ${standard}, SF-12`
+        ),
+      Unworded: ({ place, member }) =>
+        err(
+          `${place}  ${quoted(member)} is not PascalCase, and its letters and digits make no PascalCase word: a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; otherwise name what it means; see ${standard}, SF-12`
+        ),
+      EmptyMark: ({ place }) =>
+        err(
+          `${place}  a literal-case mark says no why: write why the words keep their spelling after "literal-case:" (whose word it is, or the decision that keeps it), or rename them; see ${standard}, SF-12`
+        ),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
-/**
- * The decoded value of `LiteralCaseFinding`.
- *
- * @category models
- */
 export type LiteralCaseFinding = typeof LiteralCaseFinding.Type
 
-/**
- * The encoded value of `LiteralCaseFinding`, written out.
- *
- * @category models
- */
 export declare namespace LiteralCaseFinding {
+  /**
+   * The encoded form accepted by the `LiteralCaseFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Broken" }
@@ -103,33 +136,6 @@ export declare namespace LiteralCaseFinding {
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(literalCaseRead, " and ")} are read, tests included, but the vendored ui components and hooks, the packages with a vendor.json and the kit's hashed files`
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const literalCaseSentence: (finding: LiteralCaseFinding) => Line = LiteralCaseFinding.match({
-  Clean: () => out(`literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`),
-  Broken: () =>
-    err(
-      `literal-case:check FAIL  a literal member or a tag is not PascalCase. Write what each line says instead (${notRead}):`
-    ),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, member, word }) =>
-    err(
-      `${place}  ${quoted(member)} is not PascalCase: write ${word} (an acronym as one word), and rename every place that reads it; a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; see ${standard}, SF-12`
-    ),
-  Unworded: ({ place, member }) =>
-    err(
-      `${place}  ${quoted(member)} is not PascalCase, and its letters and digits make no PascalCase word: a word a third party defines or reads as written, or one a decision keeps, keeps its spelling with // literal-case: <why> on the line above the call; otherwise name what it means; see ${standard}, SF-12`
-    ),
-  EmptyMark: ({ place }) =>
-    err(
-      `${place}  a literal-case mark says no why: write why the words keep their spelling after "literal-case:" (whose word it is, or the decision that keeps it), or rename them; see ${standard}, SF-12`
-    ),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
 
 const byLine: Order.Order<{ readonly line: number }> = Order.mapInput(
   Order.Number,
@@ -166,7 +172,7 @@ const placesIn = Effect.fn("LiteralCase.placesIn")(function* (
       ),
     onSome: ({ line, unread }) =>
       A.of<LiteralCaseFinding>(
-        LiteralCaseFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+        LiteralCaseFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 })
@@ -175,7 +181,7 @@ const placesIn = Effect.fn("LiteralCase.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/`, tests included, from the repository's root,
  * but the vendored ui components and hooks, a package with a `vendor.json` and the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const literalCase = Effect.fn("LiteralCase.literalCase")(function* (): Effect.fn.Return<
   ReadonlyArray<LiteralCaseFinding>,

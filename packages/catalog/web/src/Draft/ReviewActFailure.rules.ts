@@ -12,19 +12,24 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import type { Said } from "@inventory/client/SayError.rules"
 import { sayError } from "@inventory/client/SayError.rules"
 import type { RefusalSentences } from "@inventory/client/SayError.runtime"
 import { installRejectionSentences } from "@inventory/client/SayError.runtime"
 import { Role } from "@inventory/kernel/Role"
 
+import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { $I } from "../internal/identity.ts"
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
 
@@ -257,8 +262,16 @@ const Rejection = S.Union([
   ...DecideRow.Command.rejects,
   ...UndoRowStep.Command.rejects,
   ...DecideGroup.Command.rejects,
-  ...UndoGroup.Command.rejects
-])
+  ...UndoGroup.Command.rejects,
+  ...RecordSuggestion.Command.rejects,
+  // A staging or a cancel with no upload on its way for its sender: read in the words of an upload that is not there.
+  NotUploading
+]).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema),
+    match: Match.valueTags
+  }))
+)
 
 type Rejection = typeof Rejection.Type
 const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
@@ -268,6 +281,7 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
   return {
     NotPermitted: ({ required }) => words(say(text.NotPermitted.make({ role: required }))),
     ImportNotFound: ({ reason }) => words(reader.say(reason, reviewFailures)),
+    NotUploading: () => words(reader.say(ReviewFailure.cases.MissingUpload.make({}), reviewFailures)),
     NotOpen: () => words(say(text.NotOpen.make({}))),
     ConfirmedSince: () => words(say(text.ConfirmedSince.make({}))),
     GroupedSince: () => words(say(text.GroupedSince.make({}))),
@@ -282,11 +296,19 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
     HistoryEnds: () => words(say(text.HistoryEnds.make({}))),
     NotWhatWasUnder: () => words(say(text.NotWhatWasUnder.make({}))),
     StepTaken: () => words(say(text.StepTaken.make({}))),
-    ReviewMovedOn: () => words(say(text.ReviewMovedOn.make({})))
+    ReviewMovedOn: () => words(say(text.ReviewMovedOn.make({}))),
+    SuggestionsStillRunning: () => ({
+      title: reader.say(ReviewScreen.cases.ImportRefused.make({}), reviewScreen),
+      sentence: reader.say(ReviewScreen.cases.SuggestionsRunning.make({}), reviewScreen)
+    })
   }
 }
 
-/** Register the reader-aware renderer for failed review actions. */
+/**
+ * Register the reader-aware renderer for failed review actions.
+ *
+ * @category programs
+ */
 export const installReviewActFailures = (): void => installRejectionSentences(Rejection, sentences(English.words))
 
 /**
@@ -298,7 +320,7 @@ export const readerActFailure =
   (reader: WordsShape) =>
   ({ command, rejection }: { readonly command: QueuedCommand; readonly rejection: unknown }): Said => {
     const failure = sayError(rejection, { fields: {}, reader })
-    const localized = S.is(Rejection)(rejection) ? Match.valueTags(rejection, sentences(reader)) : failure
+    const localized = Rejection.is(rejection) ? Rejection.match(rejection, sentences(reader)) : failure
     const { sentence } = localized
     const say = reader.say(actFailureText)
     return {
@@ -313,5 +335,9 @@ export const readerActFailure =
     }
   }
 
-/** Render a failed review action using the English catalog. */
+/**
+ * Render a failed review action using the English catalog.
+ *
+ * @category formatting
+ */
 export const sayReviewActFailure = readerActFailure(English.words)

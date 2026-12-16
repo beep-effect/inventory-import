@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20e084556650a7e966e4ef2eac1acbf0a2863fad8e0d5d68cbd1037cc708abde",
+  "review_key": "similar-code:review:v1:36e2ae83194cd677e27fc0a962cfbd576d1eafdf7fb63611aecacfa7b34a30c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BoxEditor is the typed editor over the cell; AnsweredCell is a cell whose save was refused for good or met a conflict, with its words and choices. Different states of the cell's machine."
+}

@@ -24,6 +24,7 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../../values/PlannedRow.value.ts"
 import { ItemsAsRead } from "./ItemsAsRead.value.ts"
+import { LineKept } from "./LineKept.value.ts"
 
 // The fields of a confirm as it is written: given on their own, so a generated write is drawn from them.
 const confirmWriteFields = {
@@ -53,6 +54,12 @@ const confirmWriteFields = {
   ),
   audit: Activity.pipe(
     S.annotateKey({ description: '"ImportedItems": its detail is filled in by the batch from what it counted' })
+  ),
+  line: LineKept.pipe(
+    S.annotateKey({
+      description:
+        "Where the confirm's Activity line is kept: written with the confirm, or by the catalog's model, which took it"
+    })
   )
 }
 
@@ -61,10 +68,12 @@ class ConfirmWriteFields extends S.Opaque<ConfirmWriteFields, { readonly brand: 
   S.Struct(confirmWriteFields).pipe(
     $I.annotate("ConfirmWriteFields", { description: "The rows, counts and item IDs accepted for a confirmed import." })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 // A write as plain values, not the wire class: what `ConfirmWrite` decodes to, so the handler builds one as it is.
 type WriteShape = S.Struct.Type<typeof ConfirmWriteFields.fields>
-const isWrite: (input: unknown) => input is WriteShape = S.is(ConfirmWriteFields)
+const isWrite: (input: unknown) => input is WriteShape = ConfirmWriteFields.is
 
 // What a generated write is drawn from: every field but the ids, and some ids to start from. The rows the plan creates
 // are then counted and one id given to each (a drawn one while they last), so every write generated is one a store
@@ -123,7 +132,9 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
       })
     )
     .pipe($I.annotate("ConfirmWrite", { description: "One confirm of an import, as it is written" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace ConfirmWrite {
   /**
    * The `ConfirmWrite` shape as it is encoded.
@@ -141,5 +152,6 @@ export declare namespace ConfirmWrite {
     readonly plan: ConfirmPlan.Encoded
     readonly itemIds: ReadonlyArray<string>
     readonly audit: Activity.Encoded
+    readonly line: LineKept.Encoded
   }
 }

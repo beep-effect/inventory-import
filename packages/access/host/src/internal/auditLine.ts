@@ -34,6 +34,8 @@ class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(
 /**
  * The statement that writes `line` from the member's row in its organization, when `guard` holds for that row (no
  * guard: whenever the row is there). Resolved once, where the store's Layer is built.
+ *
+ * @category constructors
  */
 export const auditLine = Effect.fnUntraced(function* ({
   guard,
@@ -59,6 +61,7 @@ export const auditLine = Effect.fnUntraced(function* ({
             actorName: sql<string>`${line.actorName}`.as("actorName"),
             action: sql<string>`${tag}`.as("action"),
             detail: sql<string>`''`.as("detail"),
+            operator: sql<string | null>`${line.operator}`.as("operator"),
             createdAt: sql<string>`${line.createdAt}`.as("createdAt"),
             fact: sql<string>`json_object('_tag', ${tag}, 'name', ${member.name}, 'role', ${member.role})`.as("fact")
           })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c97d0172c16c1265efee259a076cdb79aab61c5a2221e4deedf3ad95ddabdce3",
+  "review_key": "similar-code:review:v1:df869e0884cc73c2d929fe15ad49b8b42bd5100648f047e1b07324de0cd4fb7c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ontologyTermsCode declared names each declaration of a statement with its node and whether it is a const. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Named records against nodes."
+}

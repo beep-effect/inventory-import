@@ -3,6 +3,8 @@
  * the repository's root as the step was. Each reads what the step's `env:` gives it through `effect/Config`, asks git,
  * gh or fallow through the repository's tools, decides with `Ci.rules.ts` and hands its results to the runner.
  *
+ * **Details**
+ *
  * The one thing not to break: each prints what its step printed, on the same stream, and ends as it did. A step that
  * stopped the job (exit 1) fails with `CheckFailed` after its sentence is printed, so nothing is printed twice.
  *
@@ -34,7 +36,10 @@ import {
   issueToComment,
   ledgerBase,
   ledgerBaseOutput,
-  ledgerBaseSentence,
+  mergedPulls,
+  nightRedBody,
+  nightRedLabel,
+  nightRedTitle,
   nightlyBody,
   nightlyLabel,
   nightlyTitle,
@@ -42,13 +47,12 @@ import {
   pinOutput,
   pinRefused,
   plainPin,
+  redJobNames,
   refAt,
   referenceMove,
-  referencePush,
   referenceRef,
   referenceSaid,
   releaseHead,
-  releaseHeadRefusal,
   runAddress,
   securityMarkdown,
   sharedCache,
@@ -61,14 +65,17 @@ import {
 } from "./Ci.rules.ts"
 import {
   BaseCandidate,
+  LedgerBase,
   ReferenceFacts,
+  ReferenceMove,
+  ReleaseHead,
   RobotPin,
   RunnerLine,
   SecurityReport,
   StagingFacts,
   StagingSaid
 } from "./Ci.schema.ts"
-import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
+import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue, RunRef } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
 /**
@@ -84,7 +91,8 @@ export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): E
   if (!actions) return
   const settings = yield* Config.all([
     Config.option(Config.Redacted("PREVIEW_ACCESS")),
-    Config.option(Config.Redacted("SIGN_UP"))
+    Config.option(Config.Redacted("SIGN_UP")),
+    Config.option(Config.Redacted("SEED_OPERATOR_EMAIL"))
   ])
   const validEmail = S.decodeOption(Email)
   const addresses = A.flatMap(A.getSomes(settings), (setting) =>
@@ -100,10 +108,8 @@ export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): E
 })
 
 /**
- * The law names with at least one ledger part in a committed tree, each part at the root or under a folder checked
- * against the workspaces (`LedgerPart`). A law's marker, `ledgers/<law>.reads.json` (which rules its ledger was written
- * for, `ledger.ts`), is no part and names no law: a base from before the marker holds the ledgers as well as one after
- * it, and the law itself judges the marker against that base.
+ * Lists laws with a committed ledger at the root or in a recognized workspace. The separate marker records which
+ * rules the writer used. Older commits can supply ledger data even when they predate that marker.
  */
 const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
   const packages = packageFolders(files)
@@ -112,7 +118,7 @@ const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
       files,
       Filter.fromPredicateOption((file) =>
         pipe(
-          S.decodeOption(LedgerPart)(file),
+          LedgerPart.decodeOption(file),
           O.filter(
             ({ folder, name }) =>
               !Str.endsWith(".reads.json")(name) &&
@@ -226,7 +232,7 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
     onSome: (name) => github.passingPushHeads({ branch: name, limit: name === "main" ? 20 : 1 })
   }).pipe(
     Effect.catch((error) =>
-      Effect.andThen(Effect.andThen(Console.error(error.message), Console.log(ghWarning)), Effect.succeed([]))
+      Console.error(error.message).pipe(Effect.andThen(Console.log(ghWarning)), Effect.andThen(Effect.succeed([])))
     )
   )
   const files = yield* treeFiles("HEAD")
@@ -238,7 +244,7 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
   )
   const base = ledgerBase(candidates)
   yield* runner.output(ledgerBaseOutput(base))
-  yield* Console.log(ledgerBaseSentence(base))
+  yield* Console.log(LedgerBase.ledgerBaseSentence(base))
 })
 
 /**
@@ -388,7 +394,7 @@ export const releaseHeadStep = Effect.fn("Ci.releaseHead")(function* (release: {
 }): Effect.fn.Return<void, CheckFailed, Repo> {
   const branchSaid = yield* lsRemote(`refs/heads/${release.branch}`)
   const tagSaid = yield* lsRemote(`refs/tags/${release.tag}^{}`)
-  const refusal = releaseHeadRefusal(releaseHead({ ...release, branchSaid, tagSaid }))
+  const refusal = ReleaseHead.releaseHeadRefusal(releaseHead({ ...release, branchSaid, tagSaid }))
   if (O.isSome(refusal)) {
     yield* Console.error(refusal.value)
     return yield* CheckFailed.make({})
@@ -448,7 +454,7 @@ export const referenceStep = Effect.fn("Ci.reference")(function* (
     yield* Console.error(said.text)
     return yield* CheckFailed.make({})
   }
-  const target = referencePush(move)
+  const target = ReferenceMove.referencePush(move)
   if (O.isSome(target)) {
     const pushed = yield* repo.run("git", ["push", "--quiet", "origin", `${target.value}:${referenceRef}`])
     if (pushed.code !== 0) {
@@ -485,7 +491,7 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
     "--quiet"
   ])
   yield* showStderr(ran.stderr)
-  const report = yield* S.decodeEffect(S.fromJsonString(SecurityReport))(ran.stdout).pipe(
+  const report = yield* SecurityReport.FromJson.decodeEffect(ran.stdout).pipe(
     Effect.mapError((cause) =>
       RepoError.make({ path: "fallow", message: `fallow's security report could not be read: ${cause.message}` })
     )
@@ -502,6 +508,36 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
   })
 })
 
+/** The run this step is part of, from the settings GitHub's runner gives every step. */
+const runOfStep = Effect.all(
+  {
+    server: runnerSetting("GITHUB_SERVER_URL"),
+    repository: runnerSetting("GITHUB_REPOSITORY"),
+    runId: runnerSetting("GITHUB_RUN_ID")
+  },
+  { concurrency: 1 }
+)
+
+/**
+ * Comments on the open issue with the label, passing over a pull request the list holds, or opens the issue.
+ *
+ * @category programs
+ */
+export const commentOrOpen = Effect.fn("Ci.commentOrOpen")(function* (input: {
+  readonly repository: string
+  readonly label: string
+  readonly title: string
+  readonly body: string
+}): Effect.fn.Return<void, RepoError, CiGitHub> {
+  const github = yield* CiGitHub
+  const { repository, label, title, body } = input
+  const open = yield* github.openWithLabel(LabelQuery.make({ repository, label }))
+  yield* O.match(issueToComment(open), {
+    onSome: (issue) => github.addComment(NewComment.make({ repository, number: issue.number, body })),
+    onNone: () => github.openIssue(NewIssue.make({ repository, title, body, label }))
+  })
+})
+
 /**
  * `ci nightly-failed <sentence>`: a nightly job failed, so its sentence and the run's address go on the open issue
  * labelled `proofs-nightly`, or open one when none is open. Pull requests in the list are passed over.
@@ -511,20 +547,55 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
 export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (
   sentence: string
 ): Effect.fn.Return<void, RepoError, CiGitHub> {
-  const github = yield* CiGitHub
-  const run = yield* Effect.all(
-    {
-      server: runnerSetting("GITHUB_SERVER_URL"),
-      repository: runnerSetting("GITHUB_REPOSITORY"),
-      runId: runnerSetting("GITHUB_RUN_ID")
-    },
-    { concurrency: 1 }
+  const run = yield* runOfStep
+  yield* commentOrOpen({
+    repository: run.repository,
+    label: nightlyLabel,
+    title: nightlyTitle,
+    body: nightlyBody(sentence, runAddress(run))
+  })
+})
+
+/** The pull requests merged on `main` after a commit, read from git's first-parent subjects; none when git cannot. */
+const mergedAfter = Effect.fn("Ci.mergedAfter")(function* (
+  green: string
+): Effect.fn.Return<O.Option<ReadonlyArray<number>>, never, Repo> {
+  const repo = yield* Repo
+  const said = yield* repo.run("git", ["log", "--first-parent", "--format=%s", `${green}..HEAD`]).pipe(Effect.option)
+  return O.flatMap(said, (answer) =>
+    answer.code === 0 ? O.some(mergedPulls(Str.split(/\r?\n/)(answer.stdout))) : O.none()
   )
-  const body = nightlyBody(sentence, runAddress(run))
-  const open = yield* github.openWithLabel(LabelQuery.make({ repository: run.repository, label: nightlyLabel }))
-  yield* O.match(issueToComment(open), {
-    onSome: (issue) => github.addComment(NewComment.make({ repository: run.repository, number: issue.number, body })),
-    onNone: () =>
-      github.openIssue(NewIssue.make({ repository: run.repository, title: nightlyTitle, body, label: nightlyLabel }))
+})
+
+/**
+ * `ci night-red`: the nightly run of everything on `main` is red, so its red jobs and the pull requests merged since
+ * the last green night go on the open issue labelled `main-nightly`, or open one when none is open. The run's jobs
+ * are read from GitHub (`GITHUB_RUN_ID`), the last green night from `ci.yml`'s passing `schedule` and
+ * `workflow_dispatch` runs on `main`, and the merges since it from git, which needs the whole history checked out.
+ *
+ * @category programs
+ */
+export const nightRedStep = Effect.fn("Ci.nightRed")(function* (): Effect.fn.Return<void, RepoError, CiGitHub | Repo> {
+  const github = yield* CiGitHub
+  const run = yield* runOfStep
+  const id = yield* Config.Int("GITHUB_RUN_ID").pipe(
+    Effect.mapError(() =>
+      RepoError.make({
+        path: "GITHUB_RUN_ID",
+        message: "GITHUB_RUN_ID is not a run's id: it is read from GitHub Actions' runner"
+      })
+    )
+  )
+  const jobs = yield* github.jobsOf(RunRef.make({ repository: run.repository, id }))
+  const since = yield* github.greenNightHead("main")
+  const merges = yield* O.match(since, {
+    onNone: () => Effect.succeed(O.none<ReadonlyArray<number>>()),
+    onSome: mergedAfter
+  })
+  yield* commentOrOpen({
+    repository: run.repository,
+    label: nightRedLabel,
+    title: nightRedTitle,
+    body: nightRedBody({ address: runAddress(run), red: redJobNames(jobs), since, merges })
   })
 })

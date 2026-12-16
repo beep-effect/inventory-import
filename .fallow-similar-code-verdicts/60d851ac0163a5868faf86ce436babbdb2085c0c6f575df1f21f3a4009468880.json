@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60d851ac0163a5868faf86ce436babbdb2085c0c6f575df1f21f3a4009468880",
+  "review_key": "similar-code:review:v1:ea568c8694cdbdad574286f2a980c09363be08d0c1ed2d405c53b484d6ad3f73",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assignedRoots describes export assignments as documentation roots; declarationOf unwraps export declaration nodes for the law parser."
+}

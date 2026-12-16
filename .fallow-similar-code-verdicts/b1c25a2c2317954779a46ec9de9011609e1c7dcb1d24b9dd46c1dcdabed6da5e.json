@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1c25a2c2317954779a46ec9de9011609e1c7dcb1d24b9dd46c1dcdabed6da5e",
+  "review_key": "similar-code:review:v1:99fb617c5dc4f5f8422aaf11103395c6b821d55d21aba2762a03fe9a8741cd2a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FieldLabel (field.tsx) renders <FieldLabelPart>; Label (label.tsx) renders <LabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

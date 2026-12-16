@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee9cef407d171b2015984def0768f6b65d8c9bff227bfb47ae53e925c2175d34",
+  "review_key": "similar-code:review:v1:237fba5b7ff5084aeb4ca661f1a02b2ecafaa5a56b107f290076267bb5c04653",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TemporalIdioms numericLiteral reads a typed oxc expression, admits bigints and any depth of signs; defaultsCode signedNumber reads one signed number literal on the laws' ESTree nodes. Different trees and admitted values."
+}

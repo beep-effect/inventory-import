@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89a06cfaef1e337cf09f9253a40dccd933d4cb7ab3165b6043ade4ea4d6bfaf0",
+  "review_key": "similar-code:review:v1:d55079a6c9e2e703e70a9a3b251e6607301733f54f29037d815d8956c05b7f6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two different censuses: censusOf tallies first attempts by event with answer and job times, pullsCensusOf costs latest attempts against merged pull requests and gate times by class of change."
+}

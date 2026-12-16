@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:95eec17d30e071b116dd0a903ff70a2a83bd60d9ccc7919f5089351335498843",
+  "review_key": "similar-code:review:v1:7f767a9e2a689aa97e1c7488f64de4c996ff184bb202dba8fb8b38eb4bebb721",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review DecisionFlags flagsFromDecision derives out/kept from a ReviewDecision's place; RowDecision flagsOf builds RowDecisionFlags from encoded parts, sorting edits by field and carrying `stored`. Different types and outputs."
+}

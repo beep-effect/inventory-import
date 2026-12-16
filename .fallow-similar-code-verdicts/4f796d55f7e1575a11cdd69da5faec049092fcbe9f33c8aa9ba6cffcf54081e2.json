@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f796d55f7e1575a11cdd69da5faec049092fcbe9f33c8aa9ba6cffcf54081e2",
+  "review_key": "similar-code:review:v1:41a85cf51da14c36f238250f5edcd13d0f000cf138a2c24cb7d62c9da6fb922d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review GridBand GridBandGroup draws a group of fixes as a band above its rows in the grid; ReviewQueue GroupCard draws it as a card in the queue layout. Different layouts and controls."
+}

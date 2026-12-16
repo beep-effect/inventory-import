@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c41e0a11d52dd6311da4c35ec5acfb309ebefffef62493cd9f6b6386575681a0",
+  "review_key": "similar-code:review:v1:aa8ab9b3eaafc7a6fd11d195f568ab46dd0bb0b28b77233df4dcdac04f68f10c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored SelectFilterValue reads options from the column meta and writes a filter value by filterId; the scratchpad's SelectFilterValue lists the query's facet options with counts and writes the row's draft texts."
+}

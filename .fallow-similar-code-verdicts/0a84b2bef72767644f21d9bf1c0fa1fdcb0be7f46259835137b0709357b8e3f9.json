@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a84b2bef72767644f21d9bf1c0fa1fdcb0be7f46259835137b0709357b8e3f9",
+  "review_key": "similar-code:review:v1:d6ddf99851fcb3ce98c5d76b1851485b1ce5c7935b9fd3e288634f1c08dcd9e8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "under annotates every child span; before annotates only the current span. Different spans."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b80a940fc3413a753542328645ce1d29151b0b051c8480ace34f81d31bcbb8a4",
+  "review_key": "similar-code:review:v1:d27d51412084a58339d755e9a5762fef845df5bb0eda3eed56ce20aacd32c05a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "d1Failed converts a StorageUnavailable into SweepStepFailed; storageUnreachable converts a driver failure into StorageUnavailable. Different errors and messages."
+}

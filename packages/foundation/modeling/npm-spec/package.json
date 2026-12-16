@@ -1,0 +1,50 @@
+{
+  "name": "@beep/npm-spec",
+  "version": "0.0.0",
+  "private": true,
+  "description": "npm dependency specifiers, manifests, integrity hashes and workspace catalog resolution",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./CatalogAssemblyError": "./src/CatalogAssemblyError.errors.ts",
+    "./CatalogResolver": "./src/CatalogResolver.ts",
+    "./DependencySection": "./src/DependencySection.ts",
+    "./DependencySpecifier": "./src/DependencySpecifier.ts",
+    "./IntegrityHash": "./src/IntegrityHash.ts",
+    "./Manifest": "./src/Manifest.schema.ts",
+    "./PackageManagerCache": "./src/PackageManagerCache.ts",
+    "./PackageManagerPin": "./src/PackageManagerPin.schema.ts",
+    "./RegistryCredential": "./src/RegistryCredential.ts",
+    "./RegistryKind": "./src/RegistryKind.ts",
+    "./ReleaseAgeGate": "./src/ReleaseAgeGate.schema.ts",
+    "./WorkspaceResolver": "./src/WorkspaceResolver.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semver": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "modeling"
+  }
+}

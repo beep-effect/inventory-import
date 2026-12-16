@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:554102a902cf96e4e9dfdf53ad6404fc88db95704dec66bb537fbbd744c6d89b",
+  "review_key": "similar-code:review:v1:f158c9a61daf18154068c186705e738b6c4bd5a69f064cfdf57921c0fb45620a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderIndicator and SliderControl are two parts of slider.tsx: SliderIndicator renders <SliderIndicatorPart> with \"rounded-full bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full\"; SliderControl renders <SliderControlPart> with \"relative flex w-full touch-none items-center select-none ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

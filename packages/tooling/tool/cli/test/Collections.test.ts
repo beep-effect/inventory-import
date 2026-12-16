@@ -1,5 +1,5 @@
 /**
- * `collections:check` (Benjamin, 2026-11-29, "Effect's collections"): it refuses the native `Map` and `Set` as a value
+ * `collections:check`: it refuses the native `Map` and `Set` as a value
  * and as a type, passes Effect's collections and the weak ones, and names no exception, though it holds one named to it
  * at its number.
  *
@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
@@ -77,7 +78,7 @@ export const i = "new Map() in a string"
       }
       const law = (run: { readonly spec: ListedSpec; readonly body: string }) =>
         inTree(
-          { [file]: `${header}${run.body}` },
+          R.singleton(file, `${header}${run.body}`),
           Effect.gen(function* () {
             yield* onMain()
             const found = yield* listedLawOf({ spec: run.spec, only: [] })

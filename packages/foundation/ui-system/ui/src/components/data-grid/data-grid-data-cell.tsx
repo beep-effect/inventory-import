@@ -1,10 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Whether a cell is drawn as a preview while the grid scrolls is worked out by the cell's own atom (upstream kept it in
- * state set during the draw); a written cell writes its value through a ref callback that subscribes to the table's
- * cell and lets go when the node goes (upstream's layout effect), an atom's value for the cell on screen and what it
- * writes (`writtenRefs`); a custom cell is drawn again on each update of its
- * cell by an atom that subscribes (upstream's reducer and effect). The `memo` compare functions are upstream's.
+ * Renders a grid cell as a preview during scrolling and subscribes to value changes for its visible content.
+ * Detaching the cell releases its subscription.
  *
  * @packageDocumentation
  */
@@ -21,6 +17,7 @@ import type { Cell, RowData } from "@tanstack/react-table"
 import { flexRender } from "@tanstack/react-table"
 import * as React from "react"
 
+import { kitChoices } from "@inventory/ui/KitChoices.data"
 import { DataGridCell } from "@inventory/ui/components/data-grid/data-grid-cell"
 import { DataGridCellPreview } from "@inventory/ui/components/data-grid/data-grid-cell-preview"
 import {
@@ -84,6 +81,11 @@ const cellKept = Atom.family((_instance: string) =>
 /** A written cell's ref callbacks, one for each cell on screen, its table, row and column, and what writes it. */
 const writtenRefs = drawnRefs<HTMLDivElement>(0)
 
+/**
+ * Read the cell or edit it using the control selected by the column.
+ *
+ * @category constructors
+ */
 export const DataGridDataCell = React.memo(DataGridDataCellImpl, (prev, next) => {
   // Only the end of a scroll matters, when previews switch to full cells.
   if (prev.isScrolling && !next.isScrolling) return false
@@ -160,7 +162,7 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
     )
   }
 
-  const variant = cell.column.columnDef.meta?.variant ?? "text"
+  const variant = cell.column.columnDef.meta?.variant ?? kitChoices.dataGridDataCell.initial
 
   type CellComponent = React.ComponentType<DataGridCellProps<TData>>
 

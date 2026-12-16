@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c1b2294c07b698e6dee70b20cbcaf2fe5d47839a87c255aa2adebb28845c52f",
+  "review_key": "similar-code:review:v1:6be488cb83f477df730408474189f9d33502f204764e374cc7f08ac8fcdda0c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DateFilterValue and DataTableDateFilter are distinct sibling components with different props and responsibilities."
+}

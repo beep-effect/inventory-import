@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53339731c42e0589c3c85dd066cb4cd39dcfb5e510a3195aabcfc65af41dec00",
+  "review_key": "similar-code:review:v1:54c07cdd4cf8661ecaf95ae909b0181232a5403ce6ea3de423070f5eeb5b4ca9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "RadioGroup (radio.tsx) renders <RadioGroupPart> with \"grid gap-3\"; CheckboxGroup (checkbox.tsx) renders <CheckboxGroupPart> with \"grid gap-3\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

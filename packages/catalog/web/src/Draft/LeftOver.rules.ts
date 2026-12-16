@@ -11,15 +11,15 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { WordsShape } from "@beep/locale/Words"
 
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import { decisionFromFlags, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
@@ -39,7 +39,6 @@ import { LinePick } from "./values/LinePick.value.ts"
 import { LinesAction } from "./values/LinesAction.value.ts"
 import type { Named } from "./values/Named.value.ts"
 import { Side } from "./values/Side.value.ts"
-import type { RowDecision } from "./values/State.value.ts"
 
 const c = ReviewScreen.cases
 
@@ -54,7 +53,7 @@ const decided: {
   (decision: RowDecision, words: WordsShape): string
 } = dual(2, (decision: RowDecision, words: WordsShape): string => {
   const say = words.say(reviewScreen)
-  const fieldLabel = (field: string) => (S.is(Field)(field) ? reviewFieldLabel(words)(field) : field)
+  const fieldLabel = (field: string) => (Field.is(field) ? reviewFieldLabel(words)(field) : field)
   const parts = [
     ...(RowPlace.guards.LeftOut(decision.place)
       ? [say(c.DecisionLeftOut.make({}))]
@@ -82,24 +81,39 @@ const decided: {
 /**
  * One row's decision in words, or what an empty one means: "left out", "kept the stored item", "no decision".
  *
- * @example decisionSentence(O.some(leftOut)) // "left out"
+ * **Example** (Describing a row left out by its reviewer)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { decisionSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * decisionSentence(O.some(RowDecision.fromFlags({ out: true })))
+ * // => "left out"
+ * ```
  */
 const decisionSentenceFor =
   (words: WordsShape) =>
   (change: O.Option<RowDecision>): string =>
-    O.match(
-      O.filter(change, (decision) => !Eq.equals(decision, decisionFromFlags({}))),
-      { onNone: () => words.say(c.NoDecision.make({}), reviewScreen), onSome: decided(words) }
+    change.pipe(
+      O.filter((decision) => !Eq.equals(decision, RowDecision.fromFlags({}))),
+      O.match({ onNone: () => words.say(c.NoDecision.make({}), reviewScreen), onSome: decided(words) })
     )
 
-/** Explain a row’s decision in English. */
+/**
+ * Explain a row’s decision in English.
+ *
+ * @category formatting
+ */
 export const decisionSentence = decisionSentenceFor(englishWords)
 
 /**
  * The person's own decision of a row in words, where an empty one is a decision taken back: "left out", "took your
  * decision back". For a line that begins "you" or "yours".
  *
- * @example mineSentence(O.none(), englishWords) // "took your decision back"
+ * **Details**
+ *
+ * An absent decision means the person took their decision back.
  */
 const mineSentence: {
   (words: WordsShape): (change: O.Option<RowDecision>) => string
@@ -171,6 +185,25 @@ const refusedSentence: {
 })
 
 /**
+ * The presses a row's line offers: none while this tab's decision of the row is on its way, else its picks, else one
+ * press that keeps what the server holds, under the `fallback` label.
+ */
+const offeredActions = ({
+  going,
+  picks,
+  fallback
+}: {
+  readonly going: O.Option<unknown>
+  readonly picks: ReadonlyArray<LineAction>
+  readonly fallback: string
+}): ReadonlyArray<LineAction> =>
+  O.isSome(going)
+    ? []
+    : A.isReadonlyArrayNonEmpty(picks)
+      ? picks
+      : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: fallback })]
+
+/**
  * One row's line above the review as it is said, with the presses it offers: every answer of the row that is alive, and
  * what the server holds where that is none of them: said as decided since by someone else or another tab only where
  * this tab cannot take it for an earlier decision of the person's (`LineShown.since`), and otherwise as what is saved
@@ -178,7 +211,11 @@ const refusedSentence: {
  * decision needs an editor, and a decision the server refused is never offered to be sent. While this tab's decision of
  * the row is on its way, nothing is offered: its answer may change what the server holds, and the line says so.
  *
- * @example lineSentence({ rowId: "row-12", line, canDecide: false, words: englishWords }).actions // [{ keep: Keep.cases.Theirs.make({}), label: "Keep theirs" }]
+ * **Details**
+ *
+ * When the person cannot decide, a disputed row offers no closed tab's answer, and this tab's only where it is not a good one to send. What the server holds is still offered: as theirs to keep where it was decided since, and otherwise as what is saved.
+ *
+ * @category formatting
  */
 export const lineSentence = (input: {
   readonly rowId: string
@@ -195,19 +232,15 @@ export const lineSentence = (input: {
   if (refused.length === sides.length) {
     return {
       text: `${row}:${refusedSentence(refused, words)}${waits}`,
-      actions: O.isSome(going)
-        ? []
-        : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: say(c.Dismiss.make({})) })]
+      actions: offeredActions({ going, picks: [], fallback: say(c.Dismiss.make({})) })
     }
   }
   const here = A.findFirst(sides, (side) => side.here)
   // A closed tab's decision that is this tab's too (on the line, or on its way) is read once, as this tab's.
-  const mine = O.orElse(
-    O.map(
-      O.filter(here, (own) => Side.isGood(own)),
-      (own) => own.decision
-    ),
-    () => going
+  const mine = here.pipe(
+    O.filter((own) => Side.isGood(own)),
+    O.map((own) => own.decision),
+    O.orElse(() => going)
   )
   const closed = A.filter(
     sides,
@@ -268,11 +301,7 @@ export const lineSentence = (input: {
   return {
     text: `${row}:${saved}${own}${A.join(others, "")}${waits}`,
     // What is saved stays: a view-only member, who can send nothing, is never left without a way on.
-    actions: O.isSome(going)
-      ? []
-      : A.isReadonlyArrayNonEmpty(picks)
-        ? picks
-        : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: say(c.KeepSaved.make({})) })]
+    actions: offeredActions({ going, picks, fallback: say(c.KeepSaved.make({})) })
   }
 }
 
@@ -306,10 +335,14 @@ const onAll: {
  * a line settled whose row this tab is still saving, and the button says how many it covers); refused ones are
  * dismissed together.
  *
- * @example lineGroups({ lines, canDecide: true, words: englishWords })[0].all // [{ label: "Use mine for all 400", picks }, …]
+ * **Details**
+ *
+ * For a group of 400 disputed rows, a reviewer with permission can apply “Use mine” to all 400 in one action.
+ *
+ * @category getters
  */
 export const lineGroups = (input: {
-  readonly lines: Readonly<Record<string, LineShown>>
+  readonly lines: R.ReadonlyRecord<string, LineShown>
   readonly canDecide: boolean
   readonly words: WordsShape
 }): ReadonlyArray<LineGroup> => {
@@ -345,7 +378,22 @@ export const lineGroups = (input: {
  * The lines of one kind as they are drawn: the first `drawn` of them, and the press that draws more, with its words,
  * while some are left (none once all are drawn).
  *
- * @example linesDrawn({ lines, drawn: 10, words: englishWords }).more // O.some({ label: "Show more of the 390 rows left", drawn: 20 })
+ * **Example** (Showing ten disputed rows at a time)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { linesDrawn } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * const lines = Array.from({ length: 400 }, (_, i) => i + 1)
+ * const page = linesDrawn({ lines, drawn: 10, words: englishWords })
+ * page.shown.length
+ * // => 10
+ * O.getOrThrow(page.more).drawn
+ * // => 20
+ * ```
+ *
+ * @category getters
  */
 export const linesDrawn = <Line>({
   drawn,
@@ -375,7 +423,9 @@ export const linesDrawn = <Line>({
 /**
  * What the lines above the review ask, in a sentence, by the kinds there are.
  *
- * @example linesAsk(groups) // "1 row was decided since by someone else or another tab: pick whose decision stands."
+ * **Details**
+ *
+ * For a single row changed by another person or tab, the prompt asks whose decision should stand.
  *
  * @category formatting
  */
@@ -395,13 +445,19 @@ export const linesAskFor =
       " "
     )
 
-/** Explain the decisions waiting above the Review step in English. */
+/**
+ * Explain the decisions waiting above the Review step in English.
+ *
+ * @category formatting
+ */
 export const linesAsk = linesAskFor(englishWords)
 
 /**
  * How many rows wait for the person, as the lines' title says it.
  *
- * @example linesTitle(groups) // "3 rows wait for you"
+ * **Details**
+ *
+ * The title counts rows across all groups, so three waiting rows produce one total of three.
  *
  * @category formatting
  */
@@ -412,15 +468,29 @@ export const linesTitleFor =
     return words.say(c.LinesTitle.make({ count }), reviewScreen)
   }
 
-/** Count the decisions waiting above Review in English. */
+/**
+ * Count the decisions waiting above Review in English.
+ *
+ * @category formatting
+ */
 export const linesTitle = linesTitleFor(englishWords)
 
 /**
  * What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column, led by
- * whoever matched. A match whose event has no recorded name says the same words without it (Benjamin, 2026-11-30).
+ * whoever matched. A match whose event has no recorded name says the same words without it.
  *
- * @example matchSentence({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false), words: englishWords })
- * // "The column of SKU was cleared"
+ * **Example** (Describing a cleared SKU match without an actor name)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { matchSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * matchSentence({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false), words: englishWords })
+ * // => "The column of SKU was cleared"
+ * ```
+ *
+ * @category formatting
  */
 export const matchSentence = ({
   by,
@@ -458,20 +528,59 @@ export const matchSentence = ({
  * What one match took back, in a sentence: who did what to which field's column, how many decisions of which kind, and
  * on which rows (the first ten by number, the rest counted).
  *
- * @example takeBackSentence({ by: "Marcus", field: "sku", kind: "Stored", count: 2, rows: ["row-4", "row-9"] })
- * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
+ * **Details**
+ *
+ * When a new SKU match invalidates two keep-or-replace answers, the sentence names both affected rows.
  */
 const takeBackSentenceFor =
   (words: WordsShape) =>
   (taken: MatchTakeBack): string =>
-    takenPartsSentence({ ...taken, lead: matchSentence({ ...taken, by: O.some(taken.by), words }), words })
+    takenPartsSentence(
+      Struct.assign(taken, { lead: matchSentence(Struct.assign(taken, { by: O.some(taken.by), words })), words })
+    )
 
-/** Explain what a column match took back in English. */
+/**
+ * Explain what a column match took back in English.
+ *
+ * @category formatting
+ */
 export const takeBackSentence = takeBackSentenceFor(englishWords)
 
-/** True when a row's stored decision has that part again: it was decided again since the match took it back. */
+/**
+ * True when a row's stored decision has that part again: it was decided again since the match took it back.
+ *
+ * @category predicates
+ */
 export const decidedAgain: {
+  /**
+   * Data-last. Distinguishing acceptance from undo.
+   *
+   * **Example** (Distinguishing acceptance from undo)
+   *
+   * ```ts
+   * import { decidedAgain } from "@inventory/catalog-web/Draft/LeftOver.rules"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   *
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
+   *
+   * decidedAgain({ field: "uom", kind: "Undo" })(decision) // => false
+   * ```
+   */
   (taken: Pick<MatchTakeBack, "field" | "kind">): (decision: RowDecision) => boolean
+  /**
+   * Data-first. Recognizing a fresh acceptance for the same field.
+   *
+   * **Example** (Recognizing a fresh acceptance for the same field)
+   *
+   * ```ts
+   * import { decidedAgain } from "@inventory/catalog-web/Draft/LeftOver.rules"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   *
+   * const decision = RowDecision.fromParts({ accepted: ["uom"] })
+   *
+   * decidedAgain(decision, { field: "uom", kind: "Accept" }) // => true
+   * ```
+   */
   (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean
 } = dual(2, (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean => {
   const again: Record<TakenBackKind, boolean> = {
@@ -487,7 +596,11 @@ export const decidedAgain: {
  * One match's take-back as the line above the review says it, for the rows not decided again since: none once there is
  * no such row left. Only somebody who can decide is told to.
  *
- * @example O.isNone(takeBackLine({ taken, decisions, canDecide: true, words: englishWords })) // true: every row was decided again
+ * **Details**
+ *
+ * If every affected row has already been decided again, the take-back has no line to show.
+ *
+ * @category formatting
  */
 export const takeBackLine = (input: {
   readonly taken: MatchTakeBack
@@ -504,7 +617,7 @@ export const takeBackLine = (input: {
   const count = taken.count - (taken.rows.length - rows.length)
   if (count <= 0) return O.none()
   const after = words.say((canDecide ? c.MatchReadAgain : c.MatchReadNow).make({}), reviewScreen)
-  return O.some(`${takeBackSentenceFor(words)({ ...taken, rows, count })} ${after}`)
+  return O.some(`${takeBackSentenceFor(words)(Struct.assign(taken, { rows, count }))} ${after}`)
 }
 
 /** A row's number in the file: 12 of "row-12". */
@@ -513,15 +626,27 @@ const rowNumber = (id: string): number => Number(Str.replace(/^row-(\d+).*$/, "$
 /**
  * What is kept by row, in the file's own order: row 9 before row 10.
  *
- * @example inFileOrder({ "row-10": "b", "row-9": "a" }) // [["row-9", "a"], ["row-10", "b"]]
+ * **Example** (What is kept by row, in the file's own order: row 9 before row 10)
+ *
+ * ```ts
+ * import { inFileOrder } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * inFileOrder({ "row-10": "b", "row-9": "a" }) // => [["row-9", "a"], ["row-10", "b"]]
+ * ```
+ *
+ * @category converting
  */
-export const inFileOrder = <Kept>(byRow: Readonly<Record<string, Kept>>): ReadonlyArray<readonly [string, Kept]> =>
+export const inFileOrder = <Kept>(byRow: R.ReadonlyRecord<string, Kept>): ReadonlyArray<readonly [string, Kept]> =>
   A.sort(
     R.toEntries(byRow),
     Order.mapInput(Order.Number, ([id]: readonly [string, Kept]) => rowNumber(id))
   )
 
-/** One decision named: the row as the person knows it, and what they had decided. */
+/**
+ * One decision named: the row as the person knows it, and what they had decided.
+ *
+ * @category models
+ */
 export interface NamedLine {
   readonly id: string
   readonly row: string
@@ -533,7 +658,19 @@ export interface NamedLine {
  * Whatever else of the same row was alive (a closed tab's decision beside this tab's) is a line of its own after it. A
  * row decided since by someone else or another tab says what is saved instead.
  *
- * @example leftOverLines({ rows: { "row-12": O.some(leftOut) }, beside: {}, theirs: {} }) // [{ row: "Row 12", decided: "left out" }]
+ * **Example** (Preserving the file row number with the decision)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+ * import { leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * const named = Named.make({ rows: { "row-12": O.some(RowDecision.fromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * A.map(leftOverLines(named), ({ row, decided }) => [row, decided])
+ * // => [["Row 12", "left out"]]
+ * ```
  */
 const leftOverLinesFor =
   (words: WordsShape) =>
@@ -557,13 +694,28 @@ const leftOverLinesFor =
     })
   }
 
-/** Describe the remaining decisions in English, one line per saved or pending answer. */
+/**
+ * Describe the remaining decisions in English, one line per saved or pending answer.
+ *
+ * @category formatting
+ */
 export const leftOverLines = leftOverLinesFor(englishWords)
 
 /**
  * The decisions named, as one sentence's list: "Row 12: you left out; Row 31: you took your decision back".
  *
- * @example namedSentence({ rows: { "row-12": O.some(leftOut) }, beside: {}, theirs: {} }) // "Row 12: you left out"
+ * **Example** (Naming the decision left behind by a confirm)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+ * import { namedSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * const named = Named.make({ rows: { "row-12": O.some(RowDecision.fromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * namedSentence(named)
+ * // => "Row 12: you left out"
+ * ```
  *
  * @category formatting
  */
@@ -583,13 +735,23 @@ export const namedSentenceFor =
       "; "
     )
 
-/** Describe the named decisions in English. */
+/**
+ * Describe the named decisions in English.
+ *
+ * @category formatting
+ */
 export const namedSentence = namedSentenceFor(englishWords)
 
 /**
  * The rows named, by number alone, in the file's order: "Row 12, row 31".
  *
- * @example rowsSentence(["row-31", "row-12"]) // "Row 12, row 31"
+ * **Example** (The rows named, by number alone, in the file's order: "Row 12, row 31")
+ *
+ * ```ts
+ * import { rowsSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * rowsSentence(["row-31", "row-12"]) // => "Row 12, row 31"
+ * ```
  *
  * @category formatting
  */
@@ -608,5 +770,9 @@ export const rowsSentenceFor =
       ", "
     )
 
-/** Summarize remaining rows in English. */
+/**
+ * Summarize remaining rows in English.
+ *
+ * @category formatting
+ */
 export const rowsSentence = rowsSentenceFor(englishWords)

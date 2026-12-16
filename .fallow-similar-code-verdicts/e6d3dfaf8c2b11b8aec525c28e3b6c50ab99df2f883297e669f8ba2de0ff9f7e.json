@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6d3dfaf8c2b11b8aec525c28e3b6c50ab99df2f883297e669f8ba2de0ff9f7e",
+  "review_key": "similar-code:review:v1:bc9ba14cf81cd0f586a7ee74be9c74f1855c11cbb1d7832afa31b69525d0d86d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tagsCode literalKey turns an integer or string literal into a key string, while failuresCode literalOf returns any literal's raw value after unwrapping."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2904c125cfb3a75f77626816aeb156d5b65e316bf9384e7b2676ac02b0c14cbe",
+  "review_key": "similar-code:review:v1:947f3613cd65fc884d039b658bf9dd781c526c0ed2ffcc160025a3eecf4b3ddd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDescription (alert.tsx) renders `alert-description` as <div> with \"col-start-2 grid justify-items-start gap-1\"; CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

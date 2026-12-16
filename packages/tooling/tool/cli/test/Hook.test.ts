@@ -48,7 +48,7 @@ const ran = (tool: {
 
 /** A checkout in a temporary folder: a root package.json, the files named, and git; its root, absolute. */
 const checkout = Effect.fn("test.checkout")(function* (
-  files: Readonly<Record<string, string>>
+  files: R.ReadonlyRecord<string, string>
 ): Effect.fn.Return<
   string,
   PlatformError.PlatformError | RepoError,
@@ -171,7 +171,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks afte
       const path = yield* Path.Path
       const root = yield* checkout({})
       const runtime = yield* fs.makeTempDirectoryScoped({ prefix: "runtime-" })
-      const env = (vars: Readonly<Record<string, string>>) =>
+      const env = (vars: R.ReadonlyRecord<string, string>) =>
         schemaIdiomState(root).pipe(
           fromRoot(root),
           Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(vars))
@@ -276,7 +276,7 @@ const decodeSettings = S.decodeUnknownEffect(
 
 layer(NodeServices.layer)("the project's settings", (it) => {
   it.effect(
-    "call each hook after an edit straight from the repository CLI, with no script between",
+    "call the edit, schema-hint and redaction hooks straight from the repository CLI, with no script between",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       PlatformError.PlatformError | S.SchemaError,
@@ -287,12 +287,14 @@ layer(NodeServices.layer)("the project's settings", (it) => {
       const commands = A.flatMap(settings.hooks.PostToolUse, (entry) => A.map(entry.hooks, (hook) => hook.command))
       const cli =
         'PATH="$HOME/.local/share/mise/shims:$PATH" bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts'
-      expect(A.filter(commands, Str.startsWith(`${cli} hook `))).toEqual([
-        `${cli} hook defaults`,
-        `${cli} hook shapes`,
-        `${cli} hook idioms`,
-        `${cli} hook schema-idiom`
+      const edit =
+        'if [ -n "$GROK_HOOK_EVENT" ] || [ -n "$CURSOR_PROJECT_DIR" ]; then exit 0; fi; PATH="$HOME/.local/share/mise/shims:$PATH" BEEP_EDIT_HARNESS=claude-code bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts hook edit'
+      expect(A.filter(commands, Str.includes("bin.main.ts hook "))).toEqual([
+        edit,
+        `${cli} hook schema-idiom`,
+        `${cli} hook redact`
       ])
+      expect(A.filter(commands, Str.includes(" laws format-hook"))).toEqual([])
       expect(A.filter(commands, Str.includes(".sh"))).toEqual([])
     })
   )

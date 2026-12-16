@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:663562425c2ee54971bdf3d1c1561d537479be230a1384733a27e85a9bd0222d",
+  "review_key": "similar-code:review:v1:2c0ab19179cca8d104cb151fcb3f0da7eeb6c1778d7ea81ec6e5fa9ecd7764d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "within in Hook.task builds the layer for one run and releases it at the end (Effect.scoped); given in Groups.command builds it into the scope of the whole CLI run, leaving Scope required."
+}

@@ -162,7 +162,7 @@ const asSheetJs = (cell: XlsxWorkbook["sheets"][number]["rows"][number]["cells"]
   )
 }
 
-const errorNumbers: { readonly [code in XlsxErrorCode]: number } = {
+const errorNumbers: R.ReadonlyRecord<XlsxErrorCode, number> = {
   "#NULL!": 0,
   "#DIV/0!": 7,
   "#VALUE!": 15,
@@ -207,9 +207,9 @@ const workbookCells = (sheet: XlsxWorkbook["sheets"][number]) =>
 
 // SheetJS dense mode leaves holes at row and column offsets. Keep the offsets when removing the holes.
 const sheetJsCells = (sheet: WorkSheet | undefined) =>
-  O.match(
-    O.flatMap(O.fromUndefinedOr(sheet), (found) => O.fromUndefinedOr(found["!data"])),
-    {
+  O.fromUndefinedOr(sheet).pipe(
+    O.flatMap((found) => O.fromUndefinedOr(found["!data"])),
+    O.match({
       onNone: A.empty,
       onSome: (data) =>
         A.flatMap([...data], (row, index) =>
@@ -217,14 +217,14 @@ const sheetJsCells = (sheet: WorkSheet | undefined) =>
             onNone: A.empty,
             onSome: (cells) =>
               A.filterMap([...cells], (cell, column) =>
-                Result.map(
-                  Result.fromOption(fromSheetJs(cell), constUndefined),
-                  (payload) => [index + 1, column, ...payload] as const
+                fromSheetJs(cell).pipe(
+                  Result.fromOption(constUndefined),
+                  Result.map((payload) => [index + 1, column, ...payload] as const)
                 )
               )
           })
         )
-    }
+    })
   )
 
 const large = XlsxReadOptions.make({ limits: XlsxLimits.make({}) })
@@ -331,7 +331,7 @@ describe("the package reads what SheetJS writes", () => {
       )
       const bytes = new Uint8Array(buffer)
       const found = yield* Xlsx.parse(bytes, large)
-      expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)
+      expect(XlsxWorkbook.is(found.workbook)).toBe(true)
       expect(found.workbook.dateSystem).toBe(book.dateSystem)
       expect(A.map(found.workbook.sheets, (sheet) => [sheet.info.name, sheet.info.state])).toEqual(
         A.map(named(book), (name, index) => [name, index === 0 ? "visible" : book.state])
@@ -343,9 +343,9 @@ describe("the package reads what SheetJS writes", () => {
           A.forEach(cells, (cell, column) => {
             if (cell.kind !== "Date") return
             const row = A.findFirst(sheet.rows, (row) => row.number === r + 1)
-            const value = O.map(
-              O.flatMap(row, ({ cells }) => A.findFirst(cells, (cell) => cell.column === column)),
-              (cell) => cell.value
+            const value = row.pipe(
+              O.flatMap(({ cells }) => A.findFirst(cells, (cell) => cell.column === column)),
+              O.map((cell) => cell.value)
             )
             expect(value).toEqual(O.some(XlsxDate.make({ serial: cell.day })))
           })
@@ -373,6 +373,18 @@ describe("displayed text is what SheetJS displayed", () => {
     },
     { arbitrary: { runs: 2000 } }
   )
+
+  it.each([2_147_483_647, -2_147_483_648, 10_000_000_001, -0.00001, 1.234567890123])(
+    "matches the General display at a notation boundary for %s",
+    (value) => expect(number(value, "General")).toEqual(formatted(value, "General", false))
+  )
+
+  it("preserves signs on rounded zero and refuses values beyond the fixed digit limit", () => {
+    expect(number(-0.001, '"$"0.00')).toEqual(O.some("-$0.00"))
+    expect(number(-0.1, "000")).toEqual(O.some("-000"))
+    expect(number(1e21, "000")).toEqual(O.none())
+    expect(number(1e19, "0%")).toEqual(O.none())
+  })
 
   // Money-like numbers, where no rounding tie can occur. On a tie the old reader rounded some values down
   // (826.045 read "$826.04") where Excel, and this package, round half away from zero; and under some formats it
@@ -453,6 +465,17 @@ describe("displayed text is what SheetJS displayed", () => {
     { arbitrary: { runs: 500 } }
   )
 
+  it.each([
+    ["*d0", false],
+    ["*d0s", true],
+    ["b3", false],
+    ["[mS]", false],
+    ["_m0", false],
+    ["\\h0", false]
+  ] as const)("classifies %s with the reader's fill, escape and calendar rules", (code, expected) => {
+    expect(XlsxNumberFormat.isDate({ code })).toBe(expected)
+  })
+
   it("and a format is a date format exactly when SheetJS said so", () => {
     const all = [
       ...codes,
@@ -475,7 +498,19 @@ describe("displayed text is what SheetJS displayed", () => {
       "_d0",
       "# ?/?",
       "e",
-      "b2yyyy"
+      "b2yyyy",
+      '0"yyyy"',
+      '"open date text',
+      '"month"dd',
+      "[Red][hh]",
+      "[hh",
+      "0.00E-00",
+      "0.00e-00",
+      "General;0",
+      "GENeraL;yy",
+      "g",
+      "a/P",
+      "b1"
     ]
     for (const code of all) expect([code, XlsxNumberFormat.isDate({ code })]).toEqual([code, SSF.is_date(code)])
   })

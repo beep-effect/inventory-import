@@ -8,7 +8,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as Tracer from "effect/Tracer"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -34,16 +33,16 @@ describe("the key registry", () => {
   it("names no key twice", () => {
     expect(A.dedupe(SpanKey.literals).length).toBe(SpanKey.literals.length)
     expect(A.dedupe(LogKey.literals).length).toBe(LogKey.literals.length)
-    expect(A.every(SpanKey.literals, S.is(LogKey))).toBe(true)
-    expect(A.filter(["ai.detail"], S.is(LogKey))).toEqual(["ai.detail"])
-    expect(A.filter(["ai.detail"], S.is(SpanKey))).toEqual([])
+    expect(A.every(SpanKey.literals, LogKey.is)).toBe(true)
+    expect(A.filter(["ai.detail"], LogKey.is)).toEqual(["ai.detail"])
+    expect(A.filter(["ai.detail"], SpanKey.is)).toEqual([])
   })
 
   it("allows as a metric label only a span key, and never an id", () => {
-    expect(A.filter(MetricLabel.literals, (label) => !S.is(SpanKey)(label))).toEqual([])
+    expect(A.filter(MetricLabel.literals, (label) => !SpanKey.is(label))).toEqual([])
     expect(A.filter(MetricLabel.literals, Str.endsWith(".id"))).toEqual([])
-    expect(S.is(MetricLabel)("organization.id")).toBe(false)
-    expect(S.is(MetricLabel)("import.id")).toBe(false)
+    expect(MetricLabel.is("organization.id")).toBe(false)
+    expect(MetricLabel.is("import.id")).toBe(false)
   })
 
   it("ends work in one of four words", () => {
@@ -60,7 +59,7 @@ describe("the key registry", () => {
     }
     // @ts-expect-error an object is no attribute value
     const nested: SpanAttributes = { "import.id": { id: "imp_1" } }
-    expect(S.is(SpanKey)("import.row")).toBe(false)
+    expect(SpanKey.is("import.row")).toBe(false)
     expect([attributes, nested].length).toBe(2)
   })
 

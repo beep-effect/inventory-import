@@ -11,7 +11,15 @@ import { $I } from "../../internal/identity.ts"
 import type { HistoryPress } from "./HistoryStep.value.ts"
 import { HistoryStep } from "./HistoryStep.value.ts"
 
-/** Undo and Redo offers, each in newest-first order. */
+/**
+ * The review's Undo and Redo offers
+ *
+ * **Details**
+ *
+ * Undo and Redo offers, each in newest-first order.
+ *
+ * @category models
+ */
 export class ReviewHistory extends S.Opaque<ReviewHistory, { readonly brand: unique symbol }>()(
   S.Struct({
     undo: S.Array(HistoryStep).annotateKey({ description: "Steps that can be taken back" }),
@@ -20,13 +28,22 @@ export class ReviewHistory extends S.Opaque<ReviewHistory, { readonly brand: uni
 ) {}
 
 export declare namespace ReviewHistory {
+  /**
+   * The encoded form accepted by the `ReviewHistory` schema, with `undo`, `redo`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly undo: ReadonlyArray<HistoryStep.Encoded>
     readonly redo: ReadonlyArray<HistoryStep.Encoded>
   }
 }
 
-/** A caller supplies the history it keeps and handles presses against it. */
+/**
+ * A caller supplies the history it keeps and handles presses against it.
+ *
+ * @category models
+ */
 export interface HistoryBinding {
   readonly stacks: Atom.Atom<ReviewHistory>
   readonly onPress: Atom.Writable<unknown, HistoryPress>

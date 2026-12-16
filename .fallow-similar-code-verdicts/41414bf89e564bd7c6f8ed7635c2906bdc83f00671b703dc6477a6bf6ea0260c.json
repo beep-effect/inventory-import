@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41414bf89e564bd7c6f8ed7635c2906bdc83f00671b703dc6477a6bf6ea0260c",
+  "review_key": "similar-code:review:v1:cc68f6f50c703b204a2a52ecd9e94bfc82692770b2d422c81f778eb2ebd0ac8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders <DialogTitlePart> with \"text-lg leading-none font-semibold\"; CalendarHeading (calendar.tsx) renders <CalendarHeadingPart> with \"text-sm font-medium select-none\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

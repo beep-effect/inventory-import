@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Edits the lower and upper bounds of a numeric column filter.
  *
  * @packageDocumentation
  */
@@ -10,12 +10,15 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Column, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
+import { tableParts } from "@inventory/ui/components/TableParts.data"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
@@ -38,6 +41,11 @@ interface DataTableRangeFilterProps<TData extends RowData> extends React.Compone
   }
 }
 
+/**
+ * Enter numeric bounds to restrict a column’s visible values.
+ *
+ * @category constructors
+ */
 export function DataTableRangeFilter<TData extends RowData>({
   filter,
   column,
@@ -113,7 +121,7 @@ export function DataTableRangeFilter<TData extends RowData>({
   return (
     <div
       data-slot="data-table-range-filter"
-      className={cn("flex w-full items-center gap-2", className)}
+      className={cn(tableParts.DataTableRangeFilter.className, className)}
       {...props}
       onBlur={onContainerBlur}
     >
@@ -122,7 +130,7 @@ export function DataTableRangeFilter<TData extends RowData>({
         type="number"
         aria-label={`${meta?.label} minimum value`}
         aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
-        data-slot="data-table-range-filter-min"
+        data-name="min"
         inputMode="numeric"
         placeholder={bounds?.min?.toString() ?? "Min"}
         className="w-full min-w-20"
@@ -138,7 +146,7 @@ export function DataTableRangeFilter<TData extends RowData>({
         type="number"
         aria-label={`${meta?.label} maximum value`}
         aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
-        data-slot="data-table-range-filter-max"
+        data-name="max"
         inputMode="numeric"
         placeholder={bounds?.max?.toString() ?? "Max"}
         className="w-full min-w-20"
@@ -156,5 +164,11 @@ function getRangeFilterValues(value: string | string[]): [string, string] {
 }
 
 function getInputValue(value: string) {
-  return Str.isEmpty(value) || Number.isNaN(Number(value)) ? "" : value
+  if (Str.isEmpty(Str.trim(value))) return value
+  return Num.parse(value).pipe(
+    O.filter((number) => !Number.isNaN(number)),
+    O.isSome
+  )
+    ? value
+    : ""
 }

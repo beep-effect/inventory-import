@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f406ed2d04d9acfd6de9308e05ef383d426346f3aa8acc8137a548ac8d8f633a",
+  "review_key": "similar-code:review:v1:59ab2d455115c73a5189e1ffaa867924226ed209cbe897a882799351d700495d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LengthConstraint.between bounds a value's length with whole numbers; ValueRangeConstraint.between bounds the value itself with scalars of its base type, under other field names and another tag. Each makes its own schema's record."
+}

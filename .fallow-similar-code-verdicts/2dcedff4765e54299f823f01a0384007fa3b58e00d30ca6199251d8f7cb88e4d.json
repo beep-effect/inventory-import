@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2dcedff4765e54299f823f01a0384007fa3b58e00d30ca6199251d8f7cb88e4d",
+  "review_key": "similar-code:review:v1:d72a7c7bf5f8b15edfa042243b87b13181e5103cbbe8f338d596a18bfefb5a83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The generic Separator handles orientation and decoration. ItemSeparator reuses it with item-specific data and horizontal placement."
+}

@@ -15,14 +15,19 @@ import { parseSync } from "oxc-parser"
 import { diagnosticDirective } from "./ScratchTemplates.data.ts"
 
 /**
- * Where a file turns an Effect diagnostic off. No file may: the one line a decide file once held (decision 33 of the
- * Alchemy brief) went when the prover came to read `.make` (its reversal, 2026-11-22). Each line is a refusal, with its
+ * Where a file turns an Effect diagnostic off. No file may: the one line a decide file once held went when the prover
+ * came to read `.make`. Each line is a refusal, with its
  * line number from 1.
  *
- * @example
- * diagnosticLines("export const count = 1\n") // []
+ * **Example** (Where a file turns an Effect diagnostic off)
  *
- * @category rules
+ * ```ts
+ * import { diagnosticLines } from "./ScratchDirectives.rules.ts"
+ *
+ * diagnosticLines("export const count = 1\n") // => []
+ * ```
+ *
+ * @category getters
  */
 export const diagnosticLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(Str.split("\n")(Str.replace(/\r/g, "")(text)), (line, index) =>
@@ -34,7 +39,7 @@ export const diagnosticLines = (text: string): ReadonlyArray<number> =>
  * second, with a service's name, above the service that leaks it. They are one more spelling of "turn a diagnostic
  * off", and no decision allows them in the scratchpad.
  *
- * @category rules
+ * @category constants
  */
 // literal-case: the Effect language service's directive words
 export const leakingComments = ["@effect-leakable-service", "@effect-expect-leaking"] as const
@@ -43,10 +48,15 @@ export const leakingComments = ["@effect-leakable-service", "@effect-expect-leak
  * The lines of a file that name one of the {@link leakingComments}, numbered from 1, in any mix of capitals and
  * wherever they stand: the checker looks for the first in the whole text of a declaration, a string included.
  *
- * @example
- * leakingLines("/** @effect-leakable-service *\/\nexport class Database {}\n") // [1]
+ * **Example** (Locating a service leak annotation)
  *
- * @category rules
+ * ```ts
+ * import { leakingLines } from "./ScratchDirectives.rules.ts"
+ *
+ * leakingLines("/** @effect-leakable-service *\/\nexport class Database {}\n") // => [1]
+ * ```
+ *
+ * @category getters
  */
 export const leakingLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(Str.split("\n")(text), (line, index) =>
@@ -67,10 +77,16 @@ const lineEnd = /\r\n|[\n\r\u2028\u2029]/
  * it. The path says whether the file is read as JSX. Nothing when the parser refuses the file: its comments past the
  * error are not known.
  *
- * @example
- * commentsOf("Try.ts")('const sample = "// no"\n// yes\n') // some([{ line: 2, text: "// yes" }])
+ * **Example** (Ignoring comment markers inside a string)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { commentsOf } from "./ScratchDirectives.rules.ts"
+ *
+ * commentsOf("Try.ts")('const sample = "// no"\n// yes\n') // => O.some([{ line: 2, text: "// yes" }])
+ * ```
+ *
+ * @category getters
  */
 export const commentsOf =
   (path: string) =>
@@ -121,7 +137,7 @@ const directiveLines: {
  * The comment that turns the type-checker, and with it every Effect diagnostic, off for a whole file. It is another
  * spelling of "turn a diagnostic off", so the scratchpad refuses it as it refuses the Effect directive.
  *
- * @category rules
+ * @category constants
  */
 export const noCheck = "@ts-nocheck"
 
@@ -130,23 +146,28 @@ export const noCheck = "@ts-nocheck"
  * compiler lower-cases the name before it looks it up, so `@TS-NoCheck` turns the checks off as well. The compiler
  * honours it only in a `//` comment before the code; the scratchpad refuses it at the start of any `//` comment, so
  * nobody has to reason about which comment is the leading one. A string, a sentence that names it or a block comment
- * that holds it is left alone: the compiler does not read those (asked of tsrs 7.1.0-beta, 2026-11-22). In a file the
+ * that holds it is left alone: the compiler does not read those (asked of tsrs 7.1.0-beta). In a file the
  * parser refuses, every line that names it is given.
  *
- * @example
- * uncheckedLines("Try.ts")("// @ts-nocheck\nexport const count = 1\n") // [1]
- * uncheckedLines("Try.ts")('export const sample = "// @ts-nocheck"\n') // []
- * uncheckedLines("Try.ts")("/* @ts-nocheck *\/\nexport const count = 1\n") // []
+ * **Example** (Locating a file-wide type-check suppression)
  *
- * @category rules
+ * ```ts
+ * import { uncheckedLines } from "./ScratchDirectives.rules.ts"
+ *
+ * uncheckedLines("Try.ts")("// @ts-nocheck\nexport const count = 1\n") // => [1]
+ * uncheckedLines("Try.ts")('export const sample = "// @ts-nocheck"\n') // => []
+ * uncheckedLines("Try.ts")("/* @ts-nocheck *\/\nexport const count = 1\n") // => []
+ * ```
+ *
+ * @category getters
  */
 export const uncheckedLines = directiveLines(noCheck, "Never")
 
 /**
  * The comment that hides whatever type error the next line has, and goes on hiding it once the code is right. The
- * scratchpad refuses it (Benjamin's decision of 2026-11-22: "Refuse ignore, allow expect-error").
+ * scratchpad refuses it, and allows {@link expectError} in its place.
  *
- * @category rules
+ * @category constants
  */
 export const ignore = "@ts-ignore"
 
@@ -154,7 +175,7 @@ export const ignore = "@ts-ignore"
  * The comment an experiment may write instead of {@link ignore}: it says the next line must not compile, and is an
  * error itself as soon as that line does.
  *
- * @category rules
+ * @category constants
  */
 export const expectError = "@ts-expect-error"
 
@@ -162,15 +183,20 @@ export const expectError = "@ts-expect-error"
  * The lines of a file where a comment starts with {@link ignore}, numbered from 1: a `//` comment, one at the end of
  * a line of code, or the last line of a block comment, which is the only line of one the compiler reads for it. A
  * line of a doc comment that starts with it and is not the last hides nothing, and is left alone (asked of tsrs
- * 7.1.0-beta, 2026-11-22). The compiler honours only the exact capitals; the scratchpad refuses any, which costs
+ * 7.1.0-beta). The compiler honours only the exact capitals; the scratchpad refuses any, which costs
  * nothing. The path says whether the file is read as JSX.
  *
- * @example
- * ignoredLines("Try.ts")("const count = 1\n// @ts-ignore\ncount()\n") // [2]
- * ignoredLines("Try.ts")("/** Replaces @ts-ignore with the other. *\/\n") // []
- * ignoredLines("Try.ts")("/**\n * @ts-ignore is what this replaces.\n *\/\n") // []
- * ignoredLines("Try.ts")("/*\n * why\n * @ts-ignore *\/\ncount()\n") // [3]
+ * **Example** (Locating a single-line type-check suppression)
  *
- * @category rules
+ * ```ts
+ * import { ignoredLines } from "./ScratchDirectives.rules.ts"
+ *
+ * ignoredLines("Try.ts")("const count = 1\n// @ts-ignore\ncount()\n") // => [2]
+ * ignoredLines("Try.ts")("/** Replaces @ts-ignore with the other. *\/\n") // => []
+ * ignoredLines("Try.ts")("/**\n * @ts-ignore is what this replaces.\n *\/\n") // => []
+ * ignoredLines("Try.ts")("/*\n * why\n * @ts-ignore *\/\ncount()\n") // => [3]
+ * ```
+ *
+ * @category getters
  */
 export const ignoredLines = directiveLines(ignore, "LastLine")

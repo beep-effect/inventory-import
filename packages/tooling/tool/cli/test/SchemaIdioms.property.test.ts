@@ -1,4 +1,5 @@
 import { expect, it, prop } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -28,7 +29,7 @@ const generates: {
   (name: string, schema: S.Constraint): void
 } = dual(2, (name: string, schema: S.Constraint): void =>
   prop(`${name} generates only valid values`, [Arbitrary.schema(schema)], ([value]) => {
-    expect(S.is(schema)(value)).toBe(true)
+    assertTrue(S.is(schema)(value))
   })
 )
 

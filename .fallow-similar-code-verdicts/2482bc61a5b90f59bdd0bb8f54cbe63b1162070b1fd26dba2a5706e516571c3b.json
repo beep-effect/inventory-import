@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2482bc61a5b90f59bdd0bb8f54cbe63b1162070b1fd26dba2a5706e516571c3b",
+  "review_key": "similar-code:review:v1:7647d1fa112149cbd47373c60165d9f68f7a53838f54b6c445665eeacb171f08",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

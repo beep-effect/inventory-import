@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:807b88a9380de7643103d1c6f61237d281e212178cc6419272e50e34a5c453ef",
+  "review_key": "similar-code:review:v1:ba62a498f79dfb04d7cf35f0ff670c35ecfad5ed2e52a77c1c3aef2821c1b0a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemCell ItemCellVendors reads a row's vendors and shows Not set when there are none; the scratchpad experiment's CatalogCellsVendorNames takes the vendors as its value and has no empty case."
+}

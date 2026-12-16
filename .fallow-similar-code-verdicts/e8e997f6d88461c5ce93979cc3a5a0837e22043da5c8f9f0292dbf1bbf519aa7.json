@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8e997f6d88461c5ce93979cc3a5a0837e22043da5c8f9f0292dbf1bbf519aa7",
+  "review_key": "similar-code:review:v1:9478e320d72ce1e58d417a4321f9ba386678fb8a4f468151b0b3f760235b96f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxChips and ComboboxList are two parts of combobox.tsx: ComboboxChips renders <ComboboxChipsPart> with \"flex min-h-9 flex-wrap items-center gap-1.5 rounded-md ...\"; ComboboxList renders <ComboboxListPart> with \"max-h-[min(calc(--spacing(96)---spacing(9)),calc(var(--list-height)---spacing(9)))] scroll-py-1 overflow-y-auto p-1 data-empty:p-0\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

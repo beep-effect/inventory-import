@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a71b8e13c2e10163b5a927a623030d83d5cd2c61950fcdb98e70d951b39134f",
+  "review_key": "similar-code:review:v1:aa7a6cdfffba3f734f64da78a46c06ca274807c2415c8179e55ebd1927833c72",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectInput and SelectLabel are two parts of select.tsx: SelectInput renders <SelectInputPart> with \"flex h-8 w-full min-w-0 rounded-sm bg-transparent ...\"; SelectLabel renders <SelectLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:acc19368b4678aa5fca09939d4647c00465e808e20c28e195fdb0998f520d1ee",
+  "review_key": "similar-code:review:v1:2f5eadb9daee61e949abb5e13772fc868ee9f068b761c533436a3de7e4fa8698",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ownReading adapts a column's own reading; floorReading reads by property type. Different readings."
+}

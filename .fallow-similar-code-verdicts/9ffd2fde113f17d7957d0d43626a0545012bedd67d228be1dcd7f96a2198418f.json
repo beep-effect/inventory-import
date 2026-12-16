@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ffd2fde113f17d7957d0d43626a0545012bedd67d228be1dcd7f96a2198418f",
+  "review_key": "similar-code:review:v1:67bfb54a364af052f7eb51b92357baf2325dd1a02baea80e4058a71c3e2903cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

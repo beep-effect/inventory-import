@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d32084d73de6b111fc457ccd9cfc9ceb4fe2351f5e95166f54136dc1f97c516c",
+  "review_key": "similar-code:review:v1:db06ad4bff38d8203c7ead8ce5d8bd9cdbc3522f867a440d751e163a180c499d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "attachedDocs reads the JSDoc blocks ts-morph attaches to a node; twinDocs filters out packageDocumentation blocks from attachedDocs and reverses them. Callee and caller."
+}

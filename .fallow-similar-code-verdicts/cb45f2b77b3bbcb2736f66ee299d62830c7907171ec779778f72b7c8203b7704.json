@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb45f2b77b3bbcb2736f66ee299d62830c7907171ec779778f72b7c8203b7704",
+  "review_key": "similar-code:review:v1:ff58fc35e4b557805dee85c5392a5eb585871647c4489376c5fd3b68b17df79d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "storedText reads the stored cell's text once as an Option; settles waits up to 15 s for the stored cell to show the wanted text and answers true or false. Same locator, different question."
+}

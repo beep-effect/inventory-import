@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:404749fc2c557c53aae34fe9245548a6095184da78a9ee33433c6c8da982ce7b",
+  "review_key": "similar-code:review:v1:48d12dab7cdda3273a30cd364e4e538ae69d03a7f1789278f2555ec36c6984b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupNeverChangesImportOrOrganization compares a Group's importId and organizationId across two touched GroupStates; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dfdc870494045d2c06a611305d2fcaaea4cef694a9606507f6cf234ab1ef9ccd",
+  "review_key": "similar-code:review:v1:1001c86214ff82c43406ec1b44950aad7a646a4fc7c0e21fe514df6a2c2d9e92",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ScratchDirectives diagnosticLines strips carriage returns and finds the diagnostic directive text; leakingLines matches the leakable-service or expect-leaking directives case-insensitively by regular expression."
+}

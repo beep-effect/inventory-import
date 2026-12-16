@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b79024292008ef67d25e9e012a51a29fcf96ba239d4ee9cc93be6d423df457a",
+  "review_key": "similar-code:review:v1:cdf2c065db6452c7f040f5cb57f68b2da202f5922369a5937b6f472ce262dc62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnItsMatching requires the decided row to hold the command's madeOn; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

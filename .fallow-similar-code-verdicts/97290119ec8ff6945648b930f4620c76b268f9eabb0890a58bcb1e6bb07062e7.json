@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:97290119ec8ff6945648b930f4620c76b268f9eabb0890a58bcb1e6bb07062e7",
+  "review_key": "similar-code:review:v1:4225983ce8f0eecf7ab8081bc38a9494857a2b3e5bfec5eb89f0cdca0f58fd6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeAttribution encodes PROV Attribution (entity -> agent via PROV_ATTRIBUTION/PROV_WAS_ATTRIBUTED_TO); encodePrimarySource encodes PROV PrimarySource (entity -> source entity via PROV_PRIMARY_SOURCE/PROV_HAD_PRIMARY_SOURCE)."
+}

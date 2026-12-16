@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:62cfd570699352e8c708c3cb4acc3ad5d5d4c579ca7eaf06864446281879785b",
+  "review_key": "similar-code:review:v1:a24f2499489c02568b4ca0bc8b3aed543c0f523283fd0abff7c644151d04b87e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReorderedColumns lists the columns in runs, each with a grip to drag them. DataTableViewOptionsColumns chooses between the plain ticked list and ReorderedColumns by whether the columns can be reordered. One renders the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f692d3796c26fb9d921fc83dead48c52a9709846bee6458dbf32f0a0417cf6a7",
+  "review_key": "similar-code:review:v1:ec3fdf290a1c2b4f9210d6b129895b2a6232ee791880c8ce0dd992d32b3b7ef2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plainSafeDoubleQuotedUnquote rewrites a multi-line-source double-quoted root as a plain scalar when safe, while singleQuotedDashesDrop removes the document start before a single-quoted root beginning with three dashes."
+}

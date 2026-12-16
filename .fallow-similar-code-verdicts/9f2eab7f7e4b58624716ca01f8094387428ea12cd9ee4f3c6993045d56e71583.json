@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f2eab7f7e4b58624716ca01f8094387428ea12cd9ee4f3c6993045d56e71583",
+  "review_key": "similar-code:review:v1:283b0f227b1c45351877d40ff98eccbb52065a07a07a4a1722211ce4930e5fb6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

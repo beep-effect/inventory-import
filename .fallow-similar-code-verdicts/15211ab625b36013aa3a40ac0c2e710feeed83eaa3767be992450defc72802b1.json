@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:15211ab625b36013aa3a40ac0c2e710feeed83eaa3767be992450defc72802b1",
+  "review_key": "similar-code:review:v1:ed705ab3f91dd93c22c746e69b4b002a80d37fbdb6a1419f857a51e0f6410ac6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DayPicker and BoxEditor are distinct cell-editor states/parts inside EditableCell (box editor, day calendar, choice command list, or answered/conflicted notice)."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ce2ac55dd3ed6628cde4bd04bd464a440ac349c7dac5899bb6b6ca18a379236",
+  "review_key": "similar-code:review:v1:29c4962001355bc67ca5daa63fcdcab2146e2c02f04f701b4e0ed56c315eb15f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Format-specific helpers decoding Yarn workspace entries versus extracting pnpm specifier sections."
+}

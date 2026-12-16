@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2bc51844f29f7ecfaadd2ff2cc52cc8169255da0b60a6145d30b5a41d5d1f845",
+  "review_key": "similar-code:review:v1:b8f3405074b47d45d9de82cb69018a42924965bfe9d407830c30ead7e530fb01",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PaginationNext and PaginationPrevious (vendored pagination.tsx) are mirror parts: 'Next' with a right chevron after the text versus 'Previous' with a left chevron before it, different aria labels and padding side."
+}

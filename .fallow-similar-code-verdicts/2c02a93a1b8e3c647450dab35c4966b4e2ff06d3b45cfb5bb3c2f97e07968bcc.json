@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c02a93a1b8e3c647450dab35c4966b4e2ff06d3b45cfb5bb3c2f97e07968bcc",
+  "review_key": "similar-code:review:v1:d61001b2047e39c909f5bc5a70272d963bff8ea5e09b0e23f118622dd7877d9f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableFacetedFilterContent writes a TanStack column filter from the toolbar. SelectFilterValue in @inventory/data-table writes one filter-menu row draft from that package's column options. Different packages, places and writes."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37d5a81665530aef5f115045d89e188ff2f3333a9aa93e37e10c613fc9819a25",
+  "review_key": "similar-code:review:v1:10680d8a233164ba699ebd8584c9f2d97e91af56980f89182eb8021b44a4a7be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rules.slow.test targetFor builds the records target with session-refresh calls and no denied paths at a fixed fast pace. Attack.slow.test fixtureTarget builds one that denies /settings, adds a settings write, records its host and takes its pace and folder from the trial. Different rule sets for different trials."
+}

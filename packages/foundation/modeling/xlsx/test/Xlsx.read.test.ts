@@ -1,5 +1,5 @@
 /**
- * What the reader makes of each kind of file, on workbooks built from hand-written parts (test/support/workbooks.ts).
+ * What the reader makes of each kind of file, using `workbook` to assemble hand-written parts.
  * Every workbook read here is also held to its schema, which is what lets the reader build cells without walking
  * each one through `make`.
  *
@@ -50,7 +50,7 @@ const read: {
   (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError>
 } = dual(2, (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError> =>
   Xlsx.parse(bytes, options).pipe(
-    Effect.tap((found) => Effect.sync(() => expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)))
+    Effect.tap((found) => Effect.sync(() => expect(XlsxWorkbook.is(found.workbook)).toBe(true)))
   )
 )
 
@@ -444,6 +444,26 @@ describe("layout", () => {
         [1, "0:1", "1:2"],
         [5, "2:3", "3:4"],
         [6, "0:5"]
+      ])
+    })
+  )
+
+  it.effect(
+    "reads absolute cell columns and reports malformed or out-of-range references",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
+      const xml = sheet(
+        '<row r="1"><c r="$AA$00"><v>1</v></c><c r="XFD1"><v>2</v></c></row>' +
+          '<row r="2"><c r="XFE2"><v>3</v></c><c r="B$"><v>4</v></c><c r="C2?"><v>5</v></c></row>'
+      )
+      const found = yield* readOf({ sheets: [{ name: "S", xml }] }, XlsxReadOptions.default)
+      expect(grid(first(found))).toEqual([
+        [1, "26:1", "16383:2"],
+        [2, "0:3", "1:4", "2:5"]
+      ])
+      expect(A.map(found.warnings, (warning) => warning.finding)).toEqual([
+        { kind: "BadAddress", sheet: "S", row: 2, raw: "XFE2" },
+        { kind: "BadAddress", sheet: "S", row: 2, raw: "B$" },
+        { kind: "BadAddress", sheet: "S", row: 2, raw: "C2?" }
       ])
     })
   )
@@ -947,16 +967,12 @@ describe("one sheet at a time", () => {
         sheets: [{ name: "S", xml: sheet('<row r="1"><c><v>1</v></c></row><row r="2"><c><v>2</v></c></row>') }]
       })
       const options = XlsxReadOptions.make({ limits: XlsxLimits.make({ maxRows: 1 }) })
-      const seen: Array<number> = []
-      const failure = yield* Xlsx.rows(bytes, "S", options).pipe(
-        Stream.runForEach((row) =>
-          Effect.sync(() => {
-            seen.push(row.number)
-          })
-        ),
-        Effect.flip
-      )
-      expect(seen).toEqual([1])
+      const results = yield* Xlsx.rows(bytes, "S", options).pipe(Stream.result, Stream.runCollect)
+      const [seen, failures] = A.separate(results)
+      const [failure] = failures
+      assertDefined(failure)
+      expect(A.map(seen, (row) => row.number)).toEqual([1])
+      expect(A.map(results, Result.isSuccess)).toEqual([true, false])
       expect(failure.fatal.finding).toMatchObject({
         kind: "LimitExceeded",
         limit: "Rows",
@@ -1006,7 +1022,10 @@ describe("what a file is", () => {
     "stops at a file that is not a workbook, a workbook with no sheet, and a part that is not there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const kindOf = (bytes: Uint8Array) =>
-        Effect.map(Effect.flip(Xlsx.parse(bytes, XlsxReadOptions.default)), (error) => error.fatal.finding)
+        Xlsx.parse(bytes, XlsxReadOptions.default).pipe(
+          Effect.flip,
+          Effect.map((error) => error.fatal.finding)
+        )
       const builtKindOf = (recipe: RecipeInput) => Effect.flatMap(workbook(recipe), kindOf)
       const old = yield* kindOf(bytesOf(ole, "Workbook", true))
       expect(old).toMatchObject({ kind: "NotAWorkbook", container: "LegacyXls" })
@@ -1029,11 +1048,11 @@ describe("what a file is", () => {
 
 // The fixture boundary has the same arbitrary contract as the workbook models it feeds.
 it.prop("Recipe generates only valid values", [Arbitrary.schema(Recipe)], ([value]) => {
-  expect(S.is(Recipe)(value)).toBe(true)
+  assertTrue(S.is(Recipe)(value))
 })
 
 it.prop("SheetWrapper generates only valid values", [Arbitrary.schema(SheetWrapper)], ([value]) => {
-  expect(S.is(SheetWrapper)(value)).toBe(true)
+  assertTrue(S.is(SheetWrapper)(value))
 })
 
 it.effect(

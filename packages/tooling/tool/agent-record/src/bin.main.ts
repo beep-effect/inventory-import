@@ -22,7 +22,7 @@ import { agentsCommand } from "./Agents.command.ts"
 // Each of this CLI's failures carries its own sentence for the person, which the ending prints.
 const { sayEnding } = makeEnding({ alsoSaid: () => false })
 
-// The entry point: Bun's services and SHA-256 are given once, for the run.
+// The entry point: Bun services, hashing, secure randomness, and an HTTP client that rejects redirects are provided, for the run.
 Stdio.Stdio.use((stdio) => stdio.args).pipe(
   Effect.flatMap(Command.runWith(agentsCommand, { version: "0.0.0" })),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),

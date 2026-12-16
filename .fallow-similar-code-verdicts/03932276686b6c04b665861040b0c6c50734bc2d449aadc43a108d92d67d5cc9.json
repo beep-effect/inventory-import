@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03932276686b6c04b665861040b0c6c50734bc2d449aadc43a108d92d67d5cc9",
+  "review_key": "similar-code:review:v1:727f25b88bce58d12408e2ba918382e0d0e59a2a46deba4b6f5055f936a442b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Endpoints.test wideRequest builds a ViewRequest over `wideColumns` (the wide-table case); Assistant.slow.test request uses the app's `items` columns. Different column catalogs under test."
+}

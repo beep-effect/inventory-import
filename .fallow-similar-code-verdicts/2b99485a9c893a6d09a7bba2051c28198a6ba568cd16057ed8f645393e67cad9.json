@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b99485a9c893a6d09a7bba2051c28198a6ba568cd16057ed8f645393e67cad9",
+  "review_key": "similar-code:review:v1:a11e3db76528ef3465ec38b7ff2b48946c099f853e68279d7ae5cd52619f92f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectScrollDownButton (select.tsx) renders `select-scroll-down-button` as <SelectPrimitive.ScrollDownButton> with \"flex cursor-default items-center justify-center\"; SelectScrollUpButton (select.tsx) renders `select-scroll-up-button` as <SelectPrimitive.ScrollUpButton> with \"flex cursor-default items-center justify-center\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

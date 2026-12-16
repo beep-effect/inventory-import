@@ -1,9 +1,11 @@
 /**
  * `vendor alchemy ceiling [--installed]`: whether the newest release of each Alchemy package the code imports, as npm
- * serves it under its `latest` tag, holds every block the code imports from it (goals/reference-grade, step 12). The
+ * serves it under its `latest` tag, holds every block the code imports from it. The
  * day it does, the pin in `vendor/alchemy` can give way to npm's releases, as its README says ("The way out").
  *
- * The blocks are read from every TypeScript file git lists, `vendor/`, `scratchpad/` and the patches' tests left out (`blocksIn`,
+ * **Details**
+ *
+ * The blocks are read from every TypeScript file git lists, `vendor/` and the patches' tests left out (`blocksIn`,
  * `AlchemyCeiling.rules.ts`). Each release's tarball is checked against the hash npm states for it, and its
  * declarations are read in memory by TypeScript's checker (`gapsIn`). With `--installed`, the packages installed in the
  * root's `node_modules` are read instead, with no network: the code type-checks against them, so they hold every
@@ -48,15 +50,18 @@ import { tarMembers } from "./AlchemyTar.rules.ts"
 import { Deflate } from "./Deflate.service.ts"
 
 /**
- * The folders whose TypeScript is not read: not the code's own (`vendor/`, `scratchpad/`, `.repos/`), and the patches'
- * tests (`packages/patches/`), which read what their patch adds. Whether a patch still applies to a release, or is no
- * longer needed, is `beep patches check` and `beep patches prove` on that release, as a move of the pin runs them.
+ * Scan application imports and exclude vendored sources and tests of patched APIs.
+ * Patch applicability and necessity are checked separately by `beep patches check` and `beep patches prove`.
  */
-const leftOut = ["vendor/", "scratchpad/", ".repos/", "packages/patches/"]
+const leftOut = ["vendor/", ".repos/", "packages/patches/"]
 
 const decoder = new TextDecoder()
 
-/** Every block of Alchemy the code imports. */
+/**
+ * Every block of Alchemy the code imports.
+ *
+ * @category programs
+ */
 export const codeBlocks = Effect.fn("AlchemyCeiling.codeBlocks")(function* (): Effect.fn.Return<
   ReadonlyArray<AlchemyBlock>,
   RepoError,
@@ -81,11 +86,9 @@ export const codeBlocks = Effect.fn("AlchemyCeiling.codeBlocks")(function* (): E
   const read = yield* Effect.forEach(
     listed,
     (file) =>
-      Effect.map(
-        Effect.flatMap(repo.exists(repo.join(repo.root, file)), (there) =>
-          there ? repo.text(repo.join(repo.root, file)) : Effect.succeed("")
-        ),
-        (source) => ({ file, source })
+      repo.exists(repo.join(repo.root, file)).pipe(
+        Effect.flatMap((there) => (there ? repo.text(repo.join(repo.root, file)) : Effect.succeed(""))),
+        Effect.map((source) => ({ file, source }))
       ),
     { concurrency: 16 }
   )
@@ -182,7 +185,11 @@ const newestRelease = Effect.fn("AlchemyCeiling.newestRelease")(function* (
   }
 })
 
-/** The run: the blocks, the releases, and what they do not hold. */
+/**
+ * The run: the blocks, the releases, and what they do not hold.
+ *
+ * @category programs
+ */
 export const alchemyCeiling = Effect.fn("vendor.alchemy.ceiling")(function* (options: {
   readonly installed: boolean
 }): Effect.fn.Return<void, RepoError, Repo | AlchemyRegistry | Deflate | Digest.Digest> {

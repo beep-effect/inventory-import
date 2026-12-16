@@ -40,6 +40,10 @@ export const problemKinds = [
   { id: "Duplicate", label: "Copy", tone: "Decision" }
 ] as const
 /**
+ * The kind under which a row problem or proposal is filed.
+ *
+ * **Details**
+ *
  * The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API.
  *
  * @category models
@@ -51,6 +55,11 @@ export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).
 )
 export type ProblemKindId = typeof ProblemKindId.Type
 export declare namespace ProblemKindId {
+  /**
+   * The encoded form accepted by the `ProblemKindId` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Missing"
     | "Column"

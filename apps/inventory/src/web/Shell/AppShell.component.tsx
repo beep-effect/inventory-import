@@ -11,11 +11,11 @@ import type * as React from "react"
 
 import { sidebarExpanded } from "@inventory/ui/ContentWidth.atoms"
 import { barSlot } from "@inventory/ui/ShellSlots.atoms"
+import { ThemeToggle } from "@inventory/ui/ThemeToggle.component"
 import { Separator } from "@inventory/ui/components/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@inventory/ui/components/sidebar"
 
 import { BrandMark } from "./BrandMark.component.tsx"
-import { ThemeToggle } from "./ThemeToggle.component.tsx"
 
 const skipLink = (
   <a
@@ -47,6 +47,59 @@ export type AppShellProps = {
 }
 
 /**
+ * The frame's classes. A page that fills the screen never scrolls and brings its own gutters at full width; any other
+ * page is a centred reading column that scrolls. The sidebar's own parts take static class strings in
+ * `SidebarFrame`, where the design lint can read them.
+ */
+const shellClasses = (fill: boolean) => {
+  if (fill)
+    return {
+      frame: "w-full px-4 sm:px-9",
+      main: "min-h-0 flex-1",
+      page: "flex h-svh flex-col overflow-hidden"
+    }
+  const frame = "mx-auto w-full max-w-5xl px-4 sm:px-6"
+  return { frame, main: `flex-1 py-8 ${frame}`, page: "flex min-h-svh flex-col" }
+}
+
+/**
+ * The signed-in frame: the sidebar beside a slim bar (the sidebar's button, where the person is, the theme) with the
+ * page under it. A page that fills the screen keeps the provider and the inset from scrolling.
+ */
+function SidebarFrame(props: AppShellProps & { readonly main: string }) {
+  const [expanded, setExpanded] = useAtom(sidebarExpanded)
+  const setSlot = useAtomSet(barSlot)
+  return (
+    <SidebarProvider
+      open={expanded}
+      onOpenChange={setExpanded}
+      className={props.fill === true ? "h-svh overflow-hidden" : ""}
+    >
+      {skipLink}
+      {props.sidebar}
+      {/* min-w-0: a wide table scrolls inside its own frame instead of pushing the page past the screen. */}
+      <SidebarInset className={props.fill === true ? "min-h-0 min-w-0 overflow-hidden" : "min-w-0"}>
+        <header className="flex h-12 flex-none items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+          <span className="sr-only">{props.title}</span>
+          <div className="min-w-0">{props.crumbs}</div>
+          {/* A page's own navigation (the import's steps), put here by the page: one bar instead of two. */}
+          <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-4 pl-4 empty:hidden" />
+          <div className="ml-auto flex items-center gap-1.5">
+            {props.actions}
+            <ThemeToggle />
+          </div>
+        </header>
+        <div id="main" className={props.main}>
+          {props.children}
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  )
+}
+
+/**
  * The page frame. Signed in, it is the sidebar beside a slim bar (the sidebar's button, where the person is, the
  * theme) with the page under it. Without a `sidebar` (signing in, creating an organization) it is that bar alone,
  * with the mark, over one centred column.
@@ -54,41 +107,22 @@ export type AppShellProps = {
  * @category constructors
  */
 export function AppShell(props: AppShellProps) {
-  const frame = props.fill === true ? "w-full px-4 sm:px-9" : "mx-auto w-full max-w-5xl px-4 sm:px-6"
-  const [expanded, setExpanded] = useAtom(sidebarExpanded)
-  const setSlot = useAtomSet(barSlot)
-  if (props.sidebar !== undefined) {
+  const { frame, main, page } = shellClasses(props.fill === true)
+  if (props.sidebar !== undefined)
     return (
-      <SidebarProvider
-        open={expanded}
-        onOpenChange={setExpanded}
-        className={props.fill === true ? "h-svh overflow-hidden" : undefined}
+      <SidebarFrame
+        title={props.title}
+        sidebar={props.sidebar}
+        crumbs={props.crumbs}
+        actions={props.actions}
+        fill={props.fill === true}
+        main={main}
       >
-        {skipLink}
-        {props.sidebar}
-        {/* min-w-0: a wide table scrolls inside its own frame instead of pushing the page past the screen. */}
-        <SidebarInset className={props.fill === true ? "min-h-0 min-w-0 overflow-hidden" : "min-w-0"}>
-          <header className="flex h-12 flex-none items-center gap-2 border-b px-4">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-            <span className="sr-only">{props.title}</span>
-            <div className="min-w-0">{props.crumbs}</div>
-            {/* A page's own navigation (the import's steps), put here by the page: one bar instead of two. */}
-            <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-4 pl-4 empty:hidden" />
-            <div className="ml-auto flex items-center gap-1.5">
-              {props.actions}
-              <ThemeToggle />
-            </div>
-          </header>
-          <div id="main" className={props.fill === true ? "min-h-0 flex-1" : `flex-1 py-8 ${frame}`}>
-            {props.children}
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
+        {props.children}
+      </SidebarFrame>
     )
-  }
   return (
-    <div className={props.fill === true ? "flex h-svh flex-col overflow-hidden" : "flex min-h-svh flex-col"}>
+    <div className={page}>
       {skipLink}
       <header className="sticky top-0 z-40 border-b bg-background">
         <div className={`flex h-14 items-center gap-3 ${frame}`}>
@@ -102,7 +136,7 @@ export function AppShell(props: AppShellProps) {
           </div>
         </div>
       </header>
-      <main id="main" className={props.fill === true ? "min-h-0 flex-1" : `flex-1 py-8 ${frame}`}>
+      <main id="main" className={main}>
         {props.children}
       </main>
     </div>

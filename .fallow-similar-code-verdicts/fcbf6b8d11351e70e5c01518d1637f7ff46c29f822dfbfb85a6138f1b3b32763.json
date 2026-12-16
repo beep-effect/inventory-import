@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fcbf6b8d11351e70e5c01518d1637f7ff46c29f822dfbfb85a6138f1b3b32763",
+  "review_key": "similar-code:review:v1:ab72351f65f6ec8bcd92b308cb1be7319d30ab8e2f920366ce502a5620b0c0f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerFailed maps any Worker failure to StorageUnavailable; d1Failed (ConfirmPlanSweep) maps a StorageUnavailable to SweepStepFailed with a retry message. Opposite directions and different errors."
+}

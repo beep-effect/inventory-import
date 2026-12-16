@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e2d4789cccff1d89b890d357c7e957ec641b2b7f35d9fe2905b072094f73782c",
+  "review_key": "similar-code:review:v1:65cb4d6a17a7ffb4f34e240528f2b96657439aeee9653ecaf3f6b11c79ecf44d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectTrigger renders the combobox button trigger; SelectContent renders the floating listbox popup."
+}

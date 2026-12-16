@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ad5e785ce3d96e89ebc1d589ccd622080a910e3e230381269f05fcbde99e060",
+  "review_key": "similar-code:review:v1:ca693e969f815ecd17c964c6e8312fd35958d61e0ba2715712e5cbe6f8f96f27",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints calleeMember returns object and property of a member callee on the typed AST; uiComponentsCode wrapperOf matches a callee against the known component wrappers."
+}

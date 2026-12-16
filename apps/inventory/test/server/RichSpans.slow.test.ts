@@ -13,22 +13,27 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import * as Meter from "@beep/observability/Meter"
 
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import { uploadPieceChars, uploadPieceDuration } from "@inventory/catalog-host/UploadMetrics"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { Models } from "../../src/server/Models.service.ts"
+import { Models } from "../../src/server/Models.service.ts"
 import { RedactedParams } from "../../src/server/Observability.layer.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
@@ -64,7 +69,11 @@ const linesOf = (name: string): ReadonlyArray<readonly [string, Record<string, u
 /** What the row counter holds for each of the five outcome words, in the order the screens say them. */
 const rowsCounted = Effect.forEach(
   ["ready", "needs_a_decision", "cannot_import", "left_out", "already_there"],
-  (outcome) => Effect.map(Meter.read(importRows, { "import.row.outcome": outcome }), (state) => state.count),
+  (outcome) =>
+    importRows.pipe(
+      Meter.read({ "import.row.outcome": outcome }),
+      Effect.map((state) => state.count)
+    ),
   { concurrency: 1 }
 )
 
@@ -160,7 +169,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           count(confirm["import.rows.left_out"]),
           0
         ])
-        expect(A.reduce(counted, 0, (total, rows) => total + rows)).toBe(200)
+        expect(Num.sumAll(counted)).toBe(200)
         // The same outcome is one log line, by ids and counts: what a person asking "did my import go in?" is found by.
         expect(linesOf("Imports.commit")).toMatchObject([
           [
@@ -180,7 +189,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         // A second confirm of an import already confirmed (a new press: the same press sent again is answered as the
         // first) is refused, and its span names the refusal.
         yield* client.imports
-          .commit({ params, payload: ConfirmRequest.make({ ...payload, ...pressed(staged) }) })
+          .commit({ params, payload: ConfirmRequest.make(Struct.assign(payload, pressed(staged))) })
           .pipe(marcus, Effect.flip)
         // A confirm that was refused counts no row.
         const rowsRefused = yield* rowsCounted
@@ -214,22 +223,22 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
 
     it.effect(
       "say a search of Items in counts, with no word of it on any span",
-      // literal-case: HttpApi group names.
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports" | "items">> {
-        const client = yield* HttpApiTest.groups(Api, ["items"])
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Models | Scope.Scope> {
+        const models = yield* Models
+        const member = yield* models.catalogMember
         const before = recording.spans().length
-        const page = yield* client.items
-          .page({
-            query: ItemQueryParams.make({
-              page: 1,
-              perPage: 20,
-              sort: [],
-              filters: [{ id: "name", value: "flangewort", variant: "text", operator: "iLike" }],
-              joinOperator: "and",
-              search: "steel bracket"
-            })
-          })
-          .pipe(as("mem_marcus"))
+        // The Items page's search is the catalog's model's query `ItemsPage`, asked as Marcus.
+        const page = yield* member.ItemsPage(
+          ItemQuery.make({
+            page: 1,
+            perPage: 20,
+            sorting: [],
+            filters: [ItemFilter.make({ id: "name", value: "flangewort", variant: "text", operator: "iLike" })],
+            joinOperator: "and",
+            search: "steel bracket"
+          }),
+          { headers: R.singleton(actingAsHeader, "mem_marcus"), atLeast: [] }
+        )
         expect(lastOf("Items.page")).toMatchObject({
           "items.filters": 1,
           "items.sorts": 0,
@@ -240,8 +249,8 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "app.outcome": "Ok"
         })
         expect(lastOf("Items.searchPlan")).toMatchObject({ "items.search.words": 2 })
-        // Every attribute of every span the search made, as text: the request's own span, whose query string the
-        // server's redacted names cover, and the driver's SQL, which holds placeholders and never a value.
+        // Every attribute of every span the search made, as text: the model's query and its read of the item rows,
+        // and the driver's SQL, which holds placeholders and never a value.
         // A log line is an event on its span, so the lines the search logged are read here too.
         const said = A.flatMap(A.drop(recording.spans(), before), (span) => [
           ...A.map(A.fromIterable(span.attributes), ([key, value]) => `${span.name} ${key}=${String(value)}`),

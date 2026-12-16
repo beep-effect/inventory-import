@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f00f888ad218d3a24e51a30343f837582dc83cc73d4aebdc1f596c2789b4bf8",
+  "review_key": "similar-code:review:v1:4f6f33308c01c6213e03b134f5e59eb70defaa47816548d56d802dc6277dd39c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's SelectFilterValue edits one filter-menu row's option draft; vendored DataTableFacetedFilterContent is the toolbar's faceted chip writing a TanStack column filter."
+}
