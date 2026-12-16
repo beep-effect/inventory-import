@@ -8,11 +8,11 @@
  *
  * Keyed by the account, not by an email: an email is a `Redacted` by type and can change, and a member is one account
  * in one organization. Verify reads the code of the files listed here, not only their types: the `.event.ts`
- * evolves, the `.transition.ts` rule and the `.state.ts` cases. The state is the union itself, not a suspended one,
- * because the prover reads the state's schema as it is written.
+ * evolves, the {@link AClaimChangesHolderOnlyThroughFree} rule and the `.state.ts` cases. The state is the union
+ * itself, not a suspended one, because the prover reads the state's schema as it is written.
  *
- * Each event updates {@link MemberAccountState.State}. It records the difference between an available account and
- * one claimed by a member.
+ * {@link AccountClaimed.Event} and {@link AccountReleased.Event} update {@link MemberAccountState.State},
+ * which records whether the account is free or held by a member.
  *
  * @packageDocumentation
  */

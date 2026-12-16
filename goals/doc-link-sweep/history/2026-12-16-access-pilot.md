@@ -149,8 +149,20 @@ Both readers requested the same target after three unresolved rounds for each of
 | --- | --- |
 | emptyTable | Link AccessMemoryState because its four tables use this constructor and decoding default. |
 | AccessMemoryRef | Link AccessMemoryState because the service shares one reference to that state across the in-memory implementations. |
+| MemberRowsMemory | Link MemberRowsState for the rows, lines and marks a test reads through the service reference. |
 
 The readers split on the operator restriction in `Founding` after the three aggregate links were added.
 Benjamin chose to link `TheFounderIsNotTheOperator` inline because it compares the operator's user ID
 with the proposed first admin's. The three record links and the reference to `FoundOrganization.decide`
 remain in place.
+
+The subscription reached its weekly limit after 29 minutes 55 seconds. The run saved 80 readings
+on this revision and left the report incomplete. The next reader resumed from those receipts on
+the same commit.
+
+Both readers asked for links from `AuditTrailStore` to its query interface and activity entries,
+from the organization overview to its admin invariant, and from the projection to the event
+position and the store that writes it once. On three earlier-round splits, the edits point from
+the account overview to the claim rule and both events, from the groups overview to the team
+and role types, and from `joinedRow` to the adoption check. All targets resolved in a focused
+TypeScript check. These edits still need independent readings.

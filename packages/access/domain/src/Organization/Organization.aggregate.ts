@@ -1,7 +1,8 @@
 /**
  * One organization as its own instance, keyed by its id: whether it was founded, and how many of its members are
  * admins. It decides nothing alone: `Founding`, `AddingMember`, `ChangingRole` and `RemovingMember` record its events
- * beside the member's. The one thing not to break: a founded organization always keeps an admin.
+ * beside the member's. {@link OrganizationState.AnOrganizationKeepsAnAdmin} checks that a founded organization
+ * always keeps at least one admin.
  *
  * **Details**
  *

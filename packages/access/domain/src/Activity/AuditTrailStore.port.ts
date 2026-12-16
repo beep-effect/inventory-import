@@ -40,7 +40,9 @@ export interface AuditTrailStoreShape {
 const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) => line.createdAt))
 
 /**
- * Reads of one organization's audit trail.
+ * Reads one organization's audit trail as {@link Activity} entries.
+ *
+ * @see {@link AuditTrailStoreShape} for the query and its result
  *
  * @category services
  */
