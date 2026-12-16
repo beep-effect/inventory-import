@@ -191,7 +191,10 @@
     "unpdf": "^3.0.0",
     "@azure/core-http-compat": "2.5.0",
     "@azure/core-rest-pipeline": "1.25.1",
-    "@azure/storage-blob": "12.34.0"
+    "@azure/storage-blob": "12.34.0",
+    "@arizeai/phoenix-client": "8.0.3",
+    "@azure/msal-node": "7.2.4",
+    "box-node-sdk": "10.21.0"
   },
   "patchedDependencies": {
     "@effect/platform-node-shared@4.2.1": "packages/patches/platform-node-shared.patch",

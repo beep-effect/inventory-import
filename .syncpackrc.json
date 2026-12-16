@@ -101,8 +101,10 @@
       "label": "A dependency the root's catalog names is asked for as `catalog:` in every package.json, so its version is written once, in the root's package.json. `bun run config-sync` writes this list from the catalog",
       "policy": "catalog",
       "dependencies": [
+        "@arizeai/phoenix-client",
         "@azure/core-http-compat",
         "@azure/core-rest-pipeline",
+        "@azure/msal-node",
         "@azure/storage-blob",
         "@better-auth/agent-auth",
         "@better-auth/api-key",
@@ -147,6 +149,7 @@
         "@ui-sdk/core",
         "@ui-sdk/react",
         "better-auth",
+        "box-node-sdk",
         "class-variance-authority",
         "cn",
         "docx",

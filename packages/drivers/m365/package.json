@@ -20,13 +20,24 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@azure/msal-node": "catalog:",
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@azure/msal-node-extensions": "^5.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@azure/msal-node-extensions": {
+      "optional": true
+    }
   },
   "beep": {
     "family": "drivers"

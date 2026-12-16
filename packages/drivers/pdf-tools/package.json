@@ -20,8 +20,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/commands": "workspace:*",
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "effect": "catalog:",
+    "pdf-lib": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
