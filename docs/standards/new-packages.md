@@ -21,6 +21,34 @@ and [a new module's first file is its data file](../../explorations/ideal-archit
 In a fresh clone, run `bun install --frozen-lockfile` from the repository root before the first
 `bun run beep create-package` invocation. The dry run also loads the repository CLI and needs its dependencies.
 
+## Find a public import
+
+For a task or symbol, check the public path against the workspace that will use it. For example,
+`JsonCodec.data.ts` has the public name `@beep/config-file/JsonCodec`. The file suffix alone cannot tell
+you which path a consumer can import.
+
+```sh
+bun run beep docs lookup "config loading events" --package @beep/config-file --caller @beep/xdg
+bun run beep docs lookup ConfigEventPayload --package @beep/config-file --caller @beep/xdg --json
+```
+
+Both queries should lead to `import { ConfigEventPayload } from "@beep/config-file/ConfigEvent"`.
+The purpose comes from the module lead when there is no separate use case. The command reads source and
+package declarations without executing the module. It leaves dependencies unchanged.
+
+Use `--from` with a file in the caller workspace when the rule depends on where the import appears.
+The app can load the access host on the server. Its browser entry gets an explanation and no import path.
+
+```sh
+bun run beep docs lookup AccessLive --package @inventory/access-host --caller @inventory/app --from apps/inventory/src/server/App.layer.ts --limit 1
+bun run beep docs lookup AccessLive --package @inventory/access-host --caller @inventory/app --from apps/inventory/src/web/web.main.tsx --limit 1
+```
+
+The default is five matches. Use `--limit N` or `--all` to see more. Check the match kind and export list
+before importing. Prose can mention a name that the module does not export. A member belongs to its
+parent, and a type-only name requires `import type`. If a dependency is missing, check for a cycle before
+adding it. An omitted or unrecognized caller gives no assurance that an import is allowed.
+
 ## Create or adopt a public module in an existing package
 
 Give the registered workspace name and a file path relative to `src/`, including its extension. Preview first.

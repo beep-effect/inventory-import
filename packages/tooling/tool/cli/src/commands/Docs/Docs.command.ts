@@ -39,6 +39,7 @@ import { linkInventoryCommand } from "./DocInventory.command.ts"
 import { docsLoopCommand } from "./DocLoop.command.ts"
 import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsStaleCommand } from "./DocStale.command.ts"
+import { docsLookupCommand } from "./DocsLookup.command.ts"
 import { docsModelCommand } from "./DocsModel.command.ts"
 import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typesCheck } from "./DocumentTypes.check.ts"
@@ -584,6 +585,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsMapCommand(root),
       migrateOriginsCommand,
       migratePacketGoalsCommand,
+      docsLookupCommand,
       docsModelCommand,
       docsPacketCommand,
       docsLinksCommand,
