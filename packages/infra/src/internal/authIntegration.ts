@@ -129,7 +129,7 @@ export const trialOperators = Config.Redacted("AUTH_INTEGRATION_OPERATOR_EMAILS"
 
 /**
  * The named operators a stage binds to both Workers: on a preview and on staging, the operator list the deploy
- * sets it, where an operator founds an organization through the access model's admin path; on a trial stage, the list
+ * sets, where an operator founds an organization through the access model's admin path; on a trial stage, the list
  * its trial `declared`; none on any other stage.
  *
  * **Details**
