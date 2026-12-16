@@ -6,6 +6,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -27,11 +28,11 @@ import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
 import { quoted } from "./support/quoted.ts"
 import { runnerFiles } from "./support/runnerFiles.ts"
 
-class Payload extends S.Opaque<Payload>()(S.Struct({ count: S.Finite, tag: S.String })) {}
+const Payload = S.Struct({ count: S.Finite, tag: S.String })
 
-class Report extends S.Opaque<Report>()(S.Struct({ count: S.Int })) {}
+const Report = S.Struct({ count: S.Int })
 
-class Stamped extends S.Opaque<Stamped>()(S.Struct({ at: S.DateFromString })) {}
+const Stamped = S.Struct({ at: S.DateFromString })
 
 const FILES = {
   GITHUB_OUTPUT: "/rf/output",
@@ -84,9 +85,9 @@ describe("ActionOutputs", () => {
               assertNone(files.written.text(FILES.GITHUB_PATH))
             }
             yield* outputs.addPath("/opt/a=b<<c")
-            assertSome(
+            assert.deepStrictEqual(
               files.written.text(FILES.GITHUB_PATH),
-              "/opt/a=b<<c\n",
+              O.some("/opt/a=b<<c\n"),
               "PATH entries have no heredoc separator restrictions"
             )
           })
@@ -121,7 +122,8 @@ describe("ActionOutputs", () => {
             yield* (yield* ActionOutputs).set("notes", "line one\nline two\n\nline four")
             const body = yield* writtenText(files, FILES.GITHUB_OUTPUT)
             const lines = pipe(body, Str.trimEnd, Str.split("\n"))
-            const delimiter = Str.slice("notes<<".length)(yield* Effect.fromOption(A.head(lines)))
+            const head = yield* Effect.fromOption(A.head(lines))
+            const delimiter = Str.slice("notes<<".length)(head)
             assert.deepStrictEqual(pipe(lines, A.drop(1), A.dropRight(1)), ["line one", "line two", "", "line four"])
             assertSome(A.last(lines), delimiter)
           })
@@ -138,7 +140,8 @@ describe("ActionOutputs", () => {
             yield* (yield* ActionOutputs).set("evil", "EFFECTED_EOF\nsmuggled=1")
             const body = yield* writtenText(files, FILES.GITHUB_OUTPUT)
             const lines = pipe(body, Str.trimEnd, Str.split("\n"))
-            const delimiter = Str.slice("evil<<".length)(yield* Effect.fromOption(A.head(lines)))
+            const head = yield* Effect.fromOption(A.head(lines))
+            const delimiter = Str.slice("evil<<".length)(head)
             assert.notStrictEqual(
               delimiter,
               "EFFECTED_EOF",
@@ -178,7 +181,8 @@ describe("ActionOutputs", () => {
             yield* outputs.exportVariable("FOO", "bar")
             yield* outputs.addPath("/opt/bin")
             yield* outputs.summary("## Results\n")
-            assert.include(yield* writtenText(files, FILES.GITHUB_ENV), "FOO<<")
+            const env = yield* writtenText(files, FILES.GITHUB_ENV)
+            assert.include(env, "FOO<<")
             assertSome(files.written.text(FILES.GITHUB_PATH), "/opt/bin\n")
             assertSome(files.written.text(FILES.GITHUB_STEP_SUMMARY), "## Results\n")
           })
@@ -312,8 +316,9 @@ describe("ActionOutputs", () => {
   describe("layerDetached", () => {
     const S3_SIGNING_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 
-    const consoleTranscript = Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([logs, errors]) =>
-      quoted(A.appendAll(logs, errors))
+    const consoleTranscript = TestConsole.logLines.pipe(
+      Effect.zip(TestConsole.errorLines),
+      Effect.map(([logs, errors]) => quoted(A.appendAll(logs, errors)))
     )
     it.layer(ActionOutputs.layerDetached, { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -602,19 +607,28 @@ describe("ActionOutputs", () => {
     }
 
     {
+      // Sets one output through the services a layer builds, closing them when the write is done.
+      const setThrough = (
+        layer: Layer.Layer<ActionOutputs>,
+        name: string,
+        value: string
+      ): Effect.Effect<void, ActionOutputError> =>
+        Layer.build(layer).pipe(
+          Effect.flatMap((services) =>
+            ActionOutputs.pipe(
+              Effect.flatMap((outputs) => outputs.set(name, value)),
+              Effect.provideContext(services)
+            )
+          ),
+          Effect.scoped
+        )
       const first = ActionOutputs.recording()
       const second = ActionOutputs.recording()
       it.effect(
         "two recording() calls are independent journals",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-          yield* Effect.provide(
-            Effect.flatMap(ActionOutputs, (outputs) => outputs.set("a", "1")),
-            first.layer
-          )
-          yield* Effect.provide(
-            Effect.flatMap(ActionOutputs, (outputs) => outputs.set("b", "2")),
-            second.layer
-          )
+          yield* setThrough(first.layer, "a", "1")
+          yield* setThrough(second.layer, "b", "2")
           assert.deepStrictEqual(
             A.map(first.entries(), (entry) => entry.name),
             ["a"]

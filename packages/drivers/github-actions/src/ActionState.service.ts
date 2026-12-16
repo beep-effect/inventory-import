@@ -177,7 +177,7 @@ export declare namespace ActionStateError {
     readonly _tag: "ActionStateError"
     readonly reason: ActionStateReason.Encoded
     readonly key: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
   }
 }
 
@@ -546,6 +546,7 @@ export class ActionState extends Context.Service<ActionState, ActionStateShape>(
    * ```ts
    * import * as Effect from "effect/Effect"
    * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
    * import * as S from "effect/Schema"
    *
    * import { ActionState } from "@beep/github-actions/ActionState"
@@ -554,7 +555,11 @@ export class ActionState extends Context.Service<ActionState, ActionStateShape>(
    * const layer = ActionState.layerTest({
    *   get: dual(2, <A, I>(_key: string, schema: S.Codec<A, I>) => S.decodeUnknownEffect(schema)(4242))
    * })
-   * Effect.runSync(Effect.provide(program, layer)) // => 4242
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(layer)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task) // => 4242
    * ```
    *
    * @category layers

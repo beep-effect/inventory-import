@@ -187,7 +187,7 @@ export const payloadOf = (token: string): Result.Result<unknown, JwtPayloadFailu
   }
   const json = Base64Url.decodeString(payload.value)
   if (Result.isFailure(json)) {
-    return Result.fail(codecFailure(json.failure))
+    return json.failure.pipe(codecFailure, Result.fail)
   }
   return Result.mapError(UnknownValue.FromJson.decodeUnknownResult(json.success), codecFailure)
 }

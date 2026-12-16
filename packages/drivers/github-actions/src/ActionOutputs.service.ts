@@ -65,9 +65,12 @@ export class RunnerFileUnavailableError extends S.TaggedError<
    * **Example** (Name the missing runner file)
    *
    * ```ts
+   * import * as Str from "effect/String"
+   *
    * import { RunnerFileUnavailableError } from "@beep/github-actions/ActionOutputs"
    *
-   * RunnerFileUnavailableError.make({ file: "GITHUB_ENV" }).message.startsWith("Runner file \"GITHUB_ENV\"") // => true
+   * const { message } = RunnerFileUnavailableError.make({ file: "GITHUB_ENV" })
+   * Str.startsWith("Runner file \"GITHUB_ENV\"")(message) // => true
    * ```
    *
    * @category formatting
@@ -87,7 +90,7 @@ export declare namespace RunnerFileUnavailableError {
   export interface Encoded {
     readonly _tag: "RunnerFileUnavailableError"
     readonly file: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
   }
 }
 
@@ -145,7 +148,7 @@ export declare namespace RunnerFileWriteError {
   export interface Encoded {
     readonly _tag: "RunnerFileWriteError"
     readonly file: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
   }
 }
 
@@ -208,7 +211,7 @@ export declare namespace InvalidOutputNameError {
     readonly _tag: "InvalidOutputNameError"
     readonly outputName: string
     readonly file?: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
   }
 }
 
@@ -268,7 +271,7 @@ export declare namespace OutputEncodeError {
   export interface Encoded {
     readonly _tag: "OutputEncodeError"
     readonly outputName: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
   }
 }
 
@@ -278,10 +281,12 @@ export declare namespace OutputEncodeError {
  * **Example** (Explain why a worker cannot publish)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ *
  * import { DetachedOutputError } from "@beep/github-actions/ActionOutputs"
  *
- * DetachedOutputError.make({ file: "GITHUB_OUTPUT" }).message.includes("Publish this from the parent process instead.")
- * // => true
+ * const { message } = DetachedOutputError.make({ file: "GITHUB_OUTPUT" })
+ * Str.includes("Publish this from the parent process instead.")(message) // => true
  * ```
  *
  * @see {@link DetachedOutputError.Encoded} for the encoded shape a caller supplies.
@@ -308,9 +313,12 @@ export class DetachedOutputError extends S.TaggedError<DetachedOutputError, { re
    * **Example** (Name the file a worker tried to reach)
    *
    * ```ts
+   * import * as Str from "effect/String"
+   *
    * import { DetachedOutputError } from "@beep/github-actions/ActionOutputs"
    *
-   * DetachedOutputError.make({ file: "GITHUB_ENV" }).message.startsWith("Runner file \"GITHUB_ENV\"") // => true
+   * const { message } = DetachedOutputError.make({ file: "GITHUB_ENV" })
+   * Str.startsWith("Runner file \"GITHUB_ENV\"")(message) // => true
    * ```
    *
    * @category formatting
@@ -331,7 +339,7 @@ export declare namespace DetachedOutputError {
     readonly _tag: "DetachedOutputError"
     readonly file: string
     readonly outputName?: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
   }
 }
 
@@ -725,14 +733,16 @@ export class ActionOutputs extends Context.Service<ActionOutputs, ActionOutputsS
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
    *
-   * const program = Effect.flatMap(ActionOutputs, (outputs) => outputs.set("version", "1.2.3")).pipe(
-   *   Effect.provide(ActionOutputs.layerDetached),
-   *   Effect.flip
-   * )
-   * Effect.runSync(program)._tag // => "DetachedOutputError"
+   * const program = Effect.flatMap(ActionOutputs, (outputs) => outputs.set("version", "1.2.3"))
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(ActionOutputs.layerDetached)
+   *   return yield* program.pipe(Effect.provideContext(services), Effect.flip)
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task)._tag // => "DetachedOutputError"
    * ```
    *
    * @category layers
@@ -810,14 +820,18 @@ export class ActionOutputs extends Context.Service<ActionOutputs, ActionOutputsS
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
    *
    * const program = Effect.flatMap(ActionOutputs, (outputs) => outputs.summary("Build succeeded")).pipe(
-   *   Effect.as("published"),
-   *   Effect.provide(ActionOutputs.layerTest({ summary: () => Effect.void }))
+   *   Effect.as("published")
    * )
-   * Effect.runSync(program) // => "published"
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(ActionOutputs.layerTest({ summary: () => Effect.void }))
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task) // => "published"
    * ```
    *
    * @category layers
@@ -857,6 +871,7 @@ export class ActionOutputs extends Context.Service<ActionOutputs, ActionOutputsS
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    * import * as S from "effect/Schema"
    *
    * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
@@ -864,9 +879,13 @@ export class ActionOutputs extends Context.Service<ActionOutputs, ActionOutputsS
    * const recording = ActionOutputs.recording()
    * const program = Effect.flatMap(ActionOutputs, (outputs) =>
    *   outputs.setJson("packages", ["a", "b"], S.Array(S.String))
-   * ).pipe(Effect.provide(recording.layer))
+   * )
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(recording.layer)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
    *
-   * Effect.runSync(program)
+   * Effect.runSync(task)
    * recording.entries()[0]?.value // => "[\"a\",\"b\"]"
    * ```
    *

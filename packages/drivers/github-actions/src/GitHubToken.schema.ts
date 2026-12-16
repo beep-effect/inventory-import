@@ -99,10 +99,12 @@ export class GitHubTokenError extends S.TaggedError<GitHubTokenError, { readonly
    * **Example** (Inspect expiry guidance)
    *
    * ```ts
+   * import * as Str from "effect/String"
+   *
    * import { GitHubTokenError } from "@beep/github-actions/GitHubToken"
    *
    * const error = GitHubTokenError.make({ reason: "Expired", expiresAt: "2026-10-09T12:00:00Z" })
-   * error.message.includes("2026-10-09T12:00:00Z") // => true
+   * Str.includes("2026-10-09T12:00:00Z")(error.message) // => true
    * ```
    *
    * @category formatting
@@ -541,8 +543,8 @@ export abstract class GitHubToken {
   static readonly clientLayer = (
     options: ClientLayerOptions.Encoded
   ): Layer.Layer<GitHubClient, ActionStateError | GitHubTokenError, ActionState> =>
-    Layer.unwrap(
-      Effect.map(GitHubToken.read(options), (token) =>
+    GitHubToken.read(options).pipe(
+      Effect.map((token) =>
         GitHubClient.layerFromToken({
           token: token.token,
           ...O.getSomesStruct({
@@ -553,7 +555,8 @@ export abstract class GitHubToken {
             budgetLabel: O.fromUndefinedOr(options.budgetLabel)
           })
         })
-      )
+      ),
+      Layer.unwrap
     )
 
   /**

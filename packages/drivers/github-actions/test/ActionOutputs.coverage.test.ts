@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 
 import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
+import type { ActionOutputError } from "@beep/github-actions/ActionOutputs"
 import {
   ActionOutputs,
   DetachedOutputError,
@@ -21,9 +22,9 @@ import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
 it.layer(ActionOutputs.layerTest(), { timeout: "30 seconds" })((it) => {
   it.effect(
     "every unstubbed output operation defects with its member and override",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionOutputs> {
       const outputs = yield* ActionOutputs
-      const calls: ReadonlyArray<readonly [string, Effect.Effect<void, unknown>]> = [
+      const calls: ReadonlyArray<readonly [string, Effect.Effect<void, ActionOutputError>]> = [
         ["set", outputs.set("key", "value")],
         ["setJson", outputs.setJson("key", "value", S.String)],
         ["summary", outputs.summary("body")],

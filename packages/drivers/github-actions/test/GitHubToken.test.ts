@@ -7,7 +7,6 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -23,6 +22,7 @@ import { GitHubClient } from "@beep/github/GitHubClient"
 import { TokenPermissionError } from "@beep/github/TokenPermissions"
 import { roundTrips } from "@beep/schema-tests/RoundTrips"
 import { UnknownValue } from "@beep/schema/Wire"
+import * as O from "@beep/utils/Option"
 
 describe("GitHubToken option schemas", () => {
   it("provision options retain plain objects and redacted keys and reject explicit undefined fields", () => {
@@ -123,18 +123,22 @@ const rig = (options: RigOptions) => {
     ),
     get: dual(2, <A, I>(key: string, schema: S.Codec<A, I>) =>
       Effect.suspend(() =>
-        O.match(MutableHashMap.get(saved, key), {
-          onNone: () => Effect.die(ActionStateError.make({ reason: "Missing", key })),
-          onSome: (found) => S.decodeUnknownEffect(schema)(decodedText(found)).pipe(Effect.orDie)
-        })
+        MutableHashMap.get(saved, key).pipe(
+          O.match({
+            onNone: () => Effect.die(ActionStateError.make({ reason: "Missing", key })),
+            onSome: (found) => S.decodeUnknownEffect(schema)(decodedText(found)).pipe(Effect.orDie)
+          })
+        )
       )
     ),
     getOptional: dual(2, <A, I>(key: string, schema: S.Codec<A, I>) =>
       Effect.suspend(() =>
-        O.match(MutableHashMap.get(saved, key), {
-          onNone: () => Effect.succeedNone,
-          onSome: (found) => S.decodeUnknownEffect(schema)(decodedText(found)).pipe(Effect.orDie, Effect.asSome)
-        })
+        MutableHashMap.get(saved, key).pipe(
+          O.match({
+            onNone: () => Effect.succeedNone,
+            onSome: (found) => S.decodeUnknownEffect(schema)(decodedText(found)).pipe(Effect.orDie, Effect.asSome)
+          })
+        )
       )
     )
   })
@@ -411,7 +415,7 @@ describe("GitHubToken", () => {
         { preconnect: () => {} }
       )
       const seeded = Layer.effectDiscard(
-        Effect.gen(function* (): Effect.fn.Return<void, unknown, GitHubApp | ActionState | ActionOutputs> {
+        Effect.gen(function* () {
           yield* TestClock.setTime(NOW)
           yield* GitHubToken.provision(CREDENTIALS)
         })

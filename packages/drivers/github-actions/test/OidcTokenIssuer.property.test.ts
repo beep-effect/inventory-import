@@ -43,7 +43,7 @@ const live = OidcTokenIssuer.layer.pipe(
 )
 
 const unsigned = (claims: OidcClaims): string =>
-  Redacted.value(Result.getOrThrow(OidcTokenIssuer.unsignedTokenFor(claims)))
+  OidcTokenIssuer.unsignedTokenFor(claims).pipe(Result.getOrThrow, Redacted.value)
 
 it.layer(live, { timeout: "5 seconds" })((it) => {
   it.effect.prop(

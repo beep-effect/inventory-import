@@ -10,7 +10,7 @@ import { type JwtCodecFailure, JwtPayloadFailure, payloadOf, unsignedJwt } from 
 
 /** The payload-codec failure `token` is refused with; a framing failure or a success is none. */
 const payloadFailureOf = (token: string): O.Option<JwtCodecFailure> =>
-  O.filter(Result.getFailure(payloadOf(token)), JwtPayloadFailure.guards.Payload)
+  payloadOf(token).pipe(Result.getFailure, O.filter(JwtPayloadFailure.guards.Payload))
 
 it("JWT rejects invalid JSON and unencodable fixtures, and supports curried framing", () => {
   const failure = payloadOf(`e30.${Base64Url.encode("{")}.unsigned`)

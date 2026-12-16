@@ -182,7 +182,10 @@ describe("OidcTokenIssuer", () => {
         it.effect(
           "an invalid audience request URL fails typed before any request",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-            const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.token("sigstore")))
+            const error = yield* OidcTokenIssuer.pipe(
+              Effect.flatMap((issuer) => issuer.token("sigstore")),
+              Effect.flip
+            )
             assert.strictEqual(error.reason, "RequestFailed")
             assert.isDefined(error.cause)
             assert.deepStrictEqual(seen, [])
@@ -197,7 +200,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "fails typed when the workflow did not grant id-token: write",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.token()))
+          const error = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.token()),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "Unavailable")
           assert.include(error.message, "id-token: write")
         })
@@ -210,7 +216,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "fails typed on a non-2xx status, carrying it",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.token()))
+          const error = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.token()),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "RequestFailed")
           assert.strictEqual(error.status, 403)
         })
@@ -223,7 +232,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "fails typed when the transport itself fails",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.token()))
+          const error = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.token()),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "RequestFailed")
         })
       )
@@ -235,7 +247,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "fails typed when the envelope is the wrong shape",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.token()))
+          const error = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.token()),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "MalformedResponse")
         })
       )
@@ -247,7 +262,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "fails typed when the token is not a three-segment JWT",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.claims()))
+          const error = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.claims()),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "MalformedToken")
           assert.include(error.message, "three segments")
         })
@@ -261,7 +279,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "fails typed when the payload is not base64url JSON",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.claims()))
+          const error = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.claims()),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "MalformedToken")
         })
       )
@@ -277,7 +298,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "fails typed when the claims a provenance statement needs are absent",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const error = yield* Effect.flip(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.claims()))
+          const error = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.claims()),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "MissingClaims")
         })
       )
@@ -353,9 +377,11 @@ describe("OidcTokenIssuer", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
           const issuer = yield* OidcTokenIssuer
           const token = yield* issuer.token()
-          const payload = Result.getOrThrow(Base64Url.decodeString(payloadSegmentOf(Redacted.value(token))))
-          const decoded = Result.getOrThrow(
-            S.decodeUnknownResult(OidcClaims)(Result.getOrThrow(UnknownValue.FromJson.decodeUnknownResult(payload)))
+          const payload = token.pipe(Redacted.value, payloadSegmentOf, Base64Url.decodeString, Result.getOrThrow)
+          const decoded = UnknownValue.FromJson.decodeUnknownResult(payload).pipe(
+            Result.getOrThrow,
+            S.decodeUnknownResult(OidcClaims),
+            Result.getOrThrow
           )
           assert.strictEqual(
             decoded.job_workflow_ref,
@@ -372,7 +398,10 @@ describe("OidcTokenIssuer", () => {
       it.effect(
         "an unstubbed member dies loudly",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
-          const exit = yield* Effect.exit(Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.token()))
+          const exit = yield* OidcTokenIssuer.pipe(
+            Effect.flatMap((issuer) => issuer.token()),
+            Effect.exit
+          )
           assertExitFailure(
             exit,
             Cause.die(

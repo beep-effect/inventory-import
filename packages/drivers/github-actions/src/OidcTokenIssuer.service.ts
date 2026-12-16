@@ -463,7 +463,7 @@ export class OidcTokenIssuer extends Context.Service<OidcTokenIssuer, OidcTokenI
    * import { OidcTokenIssuer } from "@beep/github-actions/OidcTokenIssuer"
    *
    * const issuer = OidcTokenIssuer.makeTest({ token: () => Effect.succeed(Redacted.make("test-token")) })
-   * Redacted.isRedacted(Effect.runSync(issuer.token())) // => true
+   * issuer.token().pipe(Effect.runSync, Redacted.isRedacted) // => true
    * ```
    *
    * @category constructors
@@ -512,6 +512,7 @@ export class OidcTokenIssuer extends Context.Service<OidcTokenIssuer, OidcTokenI
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { OidcClaims, OidcTokenIssuer } from "@beep/github-actions/OidcTokenIssuer"
    *
@@ -529,10 +530,12 @@ export class OidcTokenIssuer extends Context.Service<OidcTokenIssuer, OidcTokenI
    *   run_id: "3",
    *   run_attempt: "1"
    * })
-   * const program = Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.claims()).pipe(
-   *   Effect.provide(OidcTokenIssuer.layerFor(claims))
-   * )
-   * Effect.runSync(program).repository // => "owner/repo"
+   * const program = Effect.flatMap(OidcTokenIssuer, (issuer) => issuer.claims())
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(OidcTokenIssuer.layerFor(claims))
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task).repository // => "owner/repo"
    * ```
    *
    * @category layers

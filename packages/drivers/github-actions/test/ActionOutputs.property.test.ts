@@ -37,8 +37,9 @@ const roundTripsInWireForm = <A, I>(name: string, schema: S.Codec<A, I>): void =
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* encode(value)
       const decoded = yield* decode(encoded)
+      const reencoded = yield* encode(decoded)
       assert.deepStrictEqual(
-        yield* encode(decoded),
+        reencoded,
         encoded,
         "causes compare in Defect's JSON wire form, which omits Error stacks and normalizes non-JSON values"
       )
@@ -56,7 +57,7 @@ describe("ActionOutputs schema fidelity", () => {
   roundTrips({ name: "RecordedOutput", schema: RecordedOutput })
 })
 
-class OutputPayload extends S.Opaque<OutputPayload>()(S.Struct({ text: S.String, count: S.Int })) {}
+const OutputPayload = S.Struct({ text: S.String, count: S.Int })
 
 const OutputJson = S.fromJsonString(OutputPayload)
 
@@ -79,14 +80,17 @@ it.layer(
       const fs = yield* FileSystem.FileSystem
       yield* fs.writeFileString("/output", "")
       yield* outputs.setJson("payload", value, OutputPayload)
-      const text = yield* valueLine(yield* fs.readFileString("/output"))
+      const written = yield* fs.readFileString("/output")
+      const text = yield* valueLine(written)
       const parsed = yield* S.decodeEffect(OutputJson)(text)
       assert.isTrue(S.toEquivalence(OutputPayload)(parsed, value))
       yield* fs.writeFileString("/output", "")
       yield* outputs.setJson("payload", parsed, OutputPayload)
-      const reformatted = yield* valueLine(yield* fs.readFileString("/output"))
+      const rewritten = yield* fs.readFileString("/output")
+      const reformatted = yield* valueLine(rewritten)
       assert.strictEqual(reformatted, text)
-      assert.deepStrictEqual(yield* S.decodeEffect(OutputJson)(reformatted), parsed)
+      const reparsed = yield* S.decodeEffect(OutputJson)(reformatted)
+      assert.deepStrictEqual(reparsed, parsed)
     }),
     runs
   )

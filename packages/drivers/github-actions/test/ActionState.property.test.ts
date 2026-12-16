@@ -64,9 +64,7 @@ describe("ActionState schema fidelity", () => {
 })
 
 // A phase payload with a text and a whole count.
-class StatePayload extends S.Opaque<StatePayload, { readonly brand: unique symbol }>()(
-  S.Struct({ text: S.String, count: S.Int })
-) {}
+const StatePayload = S.Struct({ text: S.String, count: S.Int })
 
 const StateJson = S.fromJsonString(StatePayload).pipe(
   withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))

@@ -88,7 +88,7 @@ describe("ActionState", () => {
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(
         "refuses a key that cannot head a block, and writes nothing",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
           const error = yield* Effect.flip(
             (yield* ActionState).save("to\nken", Token.make({ value: "abc", expires: 1 }), Token)
           )
@@ -109,7 +109,7 @@ describe("ActionState", () => {
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(
         "refuses a key containing the runner-file separators, and writes nothing",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
           const token = Token.make({ value: "abc", expires: 1 })
           const forEquals = yield* Effect.flip((yield* ActionState).save("to=ken", token, Token))
           assert.strictEqual(
@@ -169,7 +169,7 @@ describe("ActionState", () => {
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(
         "get fails typed for a key that was never saved",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
           const error = yield* Effect.flip((yield* ActionState).get("absent", Token))
           assert.isTrue(ActionStateError.is(error))
           assert.strictEqual(error.reason, ActionStateReason.Enum.Missing)
@@ -184,7 +184,7 @@ describe("ActionState", () => {
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(
         "fails typed when the persisted value does not satisfy its schema",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
           const error = yield* Effect.flip((yield* ActionState).get("token", Token))
           assert.strictEqual(error.reason, ActionStateReason.Enum.Malformed)
         })
@@ -197,7 +197,7 @@ describe("ActionState", () => {
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(
         "fails typed when the persisted value is not JSON",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
           const error = yield* Effect.flip((yield* ActionState).get("token", Token))
           assert.strictEqual(error.reason, ActionStateReason.Enum.Malformed)
         })
@@ -214,7 +214,7 @@ describe("ActionState", () => {
       it.layer(layer, { timeout: "30 seconds" })((it) => {
         it.effect(
           `rejects ${name} with a permissive schema before appending`,
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
             const error = yield* Effect.flip((yield* ActionState).save("payload", value, S.Unknown))
             assert.isTrue(ActionStateError.is(error))
             assert.strictEqual(error.reason, ActionStateReason.Enum.NotPlainJson)
@@ -230,7 +230,7 @@ describe("ActionState", () => {
       it.layer(layer, { timeout: "30 seconds" })((it) => {
         it.effect(
           "a schema whose encoded form is not plain JSON fails AT SAVE, naming the key",
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
             const error = yield* Effect.flip((yield* ActionState).save("choice", O.some("x"), S.Option(S.String)))
             assert.isTrue(ActionStateError.is(error))
             assert.strictEqual(
@@ -269,7 +269,7 @@ describe("ActionState", () => {
       it.layer(layer, { timeout: "30 seconds" })((it) => {
         it.effect(
           "an unstringifiable encoded form fails typed rather than as a defect",
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
             const error = yield* Effect.flip((yield* ActionState).save("big", { n: 1n }, S.Any))
             assert.strictEqual(
               error.reason,
@@ -331,7 +331,7 @@ describe("ActionState", () => {
   it.layer(layer, { timeout: "5 seconds" })((it) => {
     it.effect(
       "a JSON-normalized value that no longer decodes is refused before writing state",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState> {
         const error = yield* Effect.flip((yield* ActionState).save("signed-zero", -0, NegativeZero))
         assert.strictEqual(error.reason, ActionStateReason.Enum.NotPlainJson)
         assert.strictEqual(error.key, "signed-zero")

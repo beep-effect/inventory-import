@@ -70,7 +70,7 @@ it.layer(
 )((it) => {
   it.effect(
     "saving a value rejected by its codec fails malformed before writing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ActionState | FileSystem.FileSystem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionState | FileSystem.FileSystem> {
       const error = yield* Effect.flip((yield* ActionState).save("count", 1.5, S.Int))
       assert.strictEqual(error.reason, ActionStateReason.Enum.Malformed)
       assert.strictEqual(error.key, "count")
