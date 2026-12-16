@@ -236,21 +236,21 @@ it.effect(
       FileSystem.FileSystem | Scope.Scope
     > {
       yield* enter
-      const denied = yield* Effect.result(Effect.scoped(enter))
+      const denied = yield* enter.pipe(Effect.scoped, Effect.result)
       assertFailure(denied, busy)
       const held = yield* fs.exists(marker)
       expect(held).toBe(true)
       return yield* unfinished
     })
-    const failed = yield* Effect.result(Effect.scoped(owner()))
+    const failed = yield* owner().pipe(Effect.scoped, Effect.result)
     assertFailure(failed, unfinished)
-    const task = yield* Effect.scoped(enter.pipe(Effect.andThen(Effect.interrupt))).pipe(Effect.forkChild())
+    const task = yield* enter.pipe(Effect.andThen(Effect.interrupt), Effect.scoped, Effect.forkChild())
     yield* Fiber.await(task)
     yield* Effect.scoped(enter)
     const released = yield* fs.exists(marker)
     expect(released).toBe(false)
     yield* fs.writeFileString(marker, "unknown owner")
-    const stale = yield* Effect.result(Effect.scoped(enter))
+    const stale = yield* enter.pipe(Effect.scoped, Effect.result)
     assertFailure(stale, busy)
     const kept = yield* fs.readFileString(receipt)
     expect(kept).toBe("pending")
