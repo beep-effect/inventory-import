@@ -179,8 +179,18 @@ const login = (input: { readonly actor: string; readonly email: string; readonly
     payload: { email: input.email, password: input.password }
   })
 
-/** Expect the operator to found both organizations before opening either one. */
+/** Expect a GET the seed sends, with no session, to see whether a new site answers. */
+const probe = ({ path, status }: { readonly path: string; readonly status: number }): Call => ({
+  path,
+  response: Effect.sync(() => new Response(null, { status })),
+  cookie: O.none(),
+  body: O.none()
+})
+const siteUp: ReadonlyArray<Call> = [probe({ path: "/api/auth/ok", status: 200 }), probe({ path: found, status: 405 })]
+
+/** Expect the operator to found both organizations before opening either one, once the site answers. */
 const foundings = (prairie: Reply): ReadonlyArray<Call> => [
+  ...siteUp,
   login({ actor: "operator", email: "operator@example.invalid", password: "stub-operator-password" }),
   post({
     path: found,
@@ -412,13 +422,47 @@ it.effect(
 )
 
 it.effect(
+  "waits before signing in while a new site answers not found",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
+    const lines = yield* scenario([
+      // Sign-in's route answers on the third ask, the founding route on its second.
+      probe({ path: "/api/auth/ok", status: 404 }),
+      probe({ path: "/api/auth/ok", status: 404 }),
+      probe({ path: "/api/auth/ok", status: 200 }),
+      probe({ path: found, status: 404 }),
+      ...conflict.pipe(foundings, A.drop(1)),
+      ...openPrairie(prairieRoster),
+      { ...addMarcus, response: alreadyMember },
+      get({ actor: prairieAdmin.actor, roster: prairieRoster }),
+      addPriya,
+      get({ actor: prairieAdmin.actor, roster: [priya, dana, marcus] }),
+      ...seedNorthline()
+    ]).pipe(withRosterRetries)
+    expect(lines).toContain("Prairie (org_prairie)")
+  })
+)
+
+it.effect(
+  "says which route a new site never answered",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const refused = yield* scenario(A.replicate(probe({ path: "/api/auth/ok", status: 404 }), 30)).pipe(
+      withRosterRetries,
+      Effect.result
+    )
+    assertFailure(refused, CommandFailed.make({ message: "The site did not answer /api/auth/ok (HTTP 404)." }))
+  })
+)
+
+it.effect(
   "says the founding was refused when the route still answers not found after thirty asks",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const refused = yield* scenario(
       conflict.pipe(
         foundings,
-        A.take(2),
-        A.flatMap((call) => (call.path === found ? A.replicate({ ...call, response: notFoundYet }, 30) : [call]))
+        A.take(4),
+        A.flatMap((call) =>
+          call.path === found && O.isSome(call.body) ? A.replicate({ ...call, response: notFoundYet }, 30) : [call]
+        )
       )
     ).pipe(withRosterRetries, Effect.result)
     assertFailure(refused, CommandFailed.make({ message: "Founding Prairie was refused (HTTP 404)." }))
@@ -446,7 +490,7 @@ it.effect(
 it.effect(
   "refuses a generic founding conflict and an add whose already-member reply contradicts the initial role",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const generic = A.take(foundings(Response.json({}, { status: 409 })), 2)
+    const generic = A.take(foundings(Response.json({}, { status: 409 })), 4)
     const refused = yield* scenario(generic).pipe(Effect.result)
     assertFailure(refused, CommandFailed.make({ message: "Founding Prairie returned an unexpected body." }))
 
