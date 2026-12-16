@@ -187,8 +187,18 @@ export const previewGate: Effect.Effect<PreviewGate, CommandFailed> = Config.all
 )
 
 /**
- * The gate when `preview` asks for it, and none on a local app. A preview's origin must be https: the token and the
- * password never go in clear.
+ * Only the inventory website Worker of a pull request can receive preview credentials.
+ *
+ * @category predicates
+ */
+export const isPreviewOrigin = (url: URL): boolean =>
+  url.protocol === "https:" &&
+  url.username === "" &&
+  url.password === "" &&
+  /^https:\/\/inventory-website-pr-[1-9][0-9]*-[a-z0-9]{16}\.elpresidank\.workers\.dev$/.test(url.origin)
+
+/**
+ * Validate the destination before reading either secret. Local journeys need neither.
  *
  * @category constructors
  */
@@ -197,10 +207,10 @@ export const gateOf = (input: {
   readonly origin: URL
 }): Effect.Effect<O.Option<PreviewGate>, CommandFailed> => {
   if (!input.preview) return Effect.succeedNone
-  if (input.origin.protocol === "https:") return Effect.asSome(previewGate)
+  if (isPreviewOrigin(input.origin)) return Effect.asSome(previewGate)
   return Effect.fail(
     CommandFailed.make({
-      message: `--preview sends the Access token and the previews' password, so it takes an https:// origin, not ${input.origin.origin}`
+      message: "--preview requires the HTTPS origin of an inventory pull request preview on elpresidank.workers.dev"
     })
   )
 }
