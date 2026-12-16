@@ -16,7 +16,6 @@ import * as Struct from "effect/Struct"
 import * as Domain from "@alchemy.run/domain"
 
 import { Authorship } from "@inventory/knowledge-contract/values/Authorship.value"
-import type { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { ProbeAnswer } from "@inventory/knowledge-contract/values/ProbeAnswer.value"
 
@@ -65,8 +64,11 @@ export class ListReviewQueue extends Domain.Query(
   })
 ) {}
 
-const sourceTarget = ({ pointer }: EvidenceRef) =>
-  Pointer.isAnyOf(["GitRange", "SessionSegment"])(pointer) ? Struct.omit(pointer, ["span"]) : pointer
+const sourceTarget = ({ pointer }: Proposal["support"][number]) => {
+  if (Pointer.guards.GitRange(pointer)) return Struct.omit(pointer, ["span"])
+  if (Pointer.guards.SessionSegment(pointer)) return Struct.omit(pointer, ["span"])
+  return pointer
+}
 
 /**
  * Serve ListReviewQueue under the authenticated session.
