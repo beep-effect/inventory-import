@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8eefe513885eef6f927aef939e2b3a51f5ef95c927fbaa1e291a0fa2333a780",
+  "review_key": "similar-code:review:v1:608736996b12fc890eed48b90d3db5f55852a3cf5a25ec5f27b85244c2a76ff0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "storageUnreachable records the underlying error type and preserves the supplied storage phase. recordsDisagree has no underlying storage exception. It logs the people operation whose model and site records disagree and always fails with StorageUnavailable for a write."
+}

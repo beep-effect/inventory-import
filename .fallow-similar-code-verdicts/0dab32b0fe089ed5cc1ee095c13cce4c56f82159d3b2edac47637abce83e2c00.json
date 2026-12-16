@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0dab32b0fe089ed5cc1ee095c13cce4c56f82159d3b2edac47637abce83e2c00",
+  "review_key": "similar-code:review:v1:cf98b9dbcca567be61c9c52be2cf8fe62bd18fa70bf58c5a5872c6bbc13b52b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "d1Failed translates a StorageUnavailable into SweepStepFailed with the SQL phase and step for a later retry. recordsDisagree reports a conflicting access decision to the caller as StorageUnavailable during a write. The failure types and recovery paths differ."
+}
