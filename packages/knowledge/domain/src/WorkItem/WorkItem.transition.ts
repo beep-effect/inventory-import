@@ -21,6 +21,7 @@ import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
 import type * as Submit from "./commands/SubmitProposal.command.ts"
 import type * as Withdraw from "./commands/WithdrawPublication.command.ts"
+import type * as Submitted from "./events/ProposalSubmitted.event.ts"
 import { Proposer } from "./values/Proposer.value.ts"
 
 type Command = Accept.Command | Reject.Command | Submit.Command | Withdraw.Command
@@ -108,39 +109,38 @@ export const RecordedTimeNeverGoesBack: Rule = ({ before, after }) =>
   || (O.isSome(after.lastRecordedAt)
     && DateTime.isGreaterThanOrEqualTo(after.lastRecordedAt.value, before.lastRecordedAt.value))
 
+const forAgentSubmissions =
+  (check: (claim: Submitted.Event["proposal"], before: WorkItemState) => boolean): Rule =>
+  ({ before, events }) =>
+    A.every(events, (event) => {
+      if (!("proposal" in event)) return true
+      const claim = event.proposal
+      return !Proposer.guards.Agent(claim.proposer) || check(claim, before)
+    })
+
 /**
  * An agent clearing a blocker supplies a holding probe for the current dependency.
  *
  * @category properties
  */
-export const AnAgentsClearedCarriesItsProbe: Rule = ({ before, events }) =>
-  A.every(events, (event) => {
-    if (!("proposal" in event)) return true
-    const claim = event.proposal
-    if (!Proposer.guards.Agent(claim.proposer) || claim.state !== "Cleared") return true
-    if (!A.some(claim.probes, (p) => p.answer === "Holds")) return false
-    if (!WorkItemState.guards.Published(before)) return true
-    const live = unrefuted(before.versions)
-    if (!A.isReadonlyArrayNonEmpty(live)) return true
-    const current = latestClaim(live)
-    return (
-      current.state !== "Blocked"
-      || A.some(claim.probes, (p) => p.answer === "Holds" && matchesDependency(current.reason)(p.probe))
-    )
-  })
+export const AnAgentsClearedCarriesItsProbe: Rule = forAgentSubmissions((claim, before) => {
+  if (claim.state !== "Cleared") return true
+  if (!A.some(claim.probes, (p) => p.answer === "Holds")) return false
+  if (!WorkItemState.guards.Published(before)) return true
+  const live = unrefuted(before.versions)
+  if (!A.isReadonlyArrayNonEmpty(live)) return true
+  const current = latestClaim(live)
+  return (
+    current.state !== "Blocked"
+    || A.some(claim.probes, (p) => p.answer === "Holds" && matchesDependency(current.reason)(p.probe))
+  )
+})
 
 /**
  * An agent refuting a claim supplies a holding probe.
  *
  * @category properties
  */
-export const AnAgentsRefutedCarriesAProbe: Rule = ({ events }) =>
-  A.every(events, (event) => {
-    if (!("proposal" in event)) return true
-    const claim = event.proposal
-    return (
-      !Proposer.guards.Agent(claim.proposer)
-      || !O.exists(claim.correction, Correction.guards.Refuted)
-      || A.some(claim.probes, (p) => p.answer === "Holds")
-    )
-  })
+export const AnAgentsRefutedCarriesAProbe: Rule = forAgentSubmissions(
+  (claim) => !O.exists(claim.correction, Correction.guards.Refuted) || A.some(claim.probes, (p) => p.answer === "Holds")
+)

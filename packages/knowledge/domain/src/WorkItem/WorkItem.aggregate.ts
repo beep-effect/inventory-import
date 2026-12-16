@@ -22,16 +22,6 @@ import {
   OnlyAnAdminRules,
   RecordedTimeNeverGoesBack
 } from "./WorkItem.transition.ts"
-import {
-  AWithdrawalIsFinal,
-  AcceptedAtTheReviewedHead,
-  AnAgentsClearedCarriesItsProbe,
-  AnAgentsRefutedCarriesAProbe,
-  EveryRulingIsSigned,
-  OnlyAPersonRules,
-  OnlyAnAdminRules,
-  RecordedTimeNeverGoesBack
-} from "./WorkItem.transition.ts"
 import * as Accept from "./commands/AcceptProposal.command.ts"
 import * as Reject from "./commands/RejectProposal.command.ts"
 import * as Submit from "./commands/SubmitProposal.command.ts"

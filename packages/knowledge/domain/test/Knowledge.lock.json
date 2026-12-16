@@ -28,11 +28,11 @@
       },
       "WorkItem.AnAgentsClearedCarriesItsProbe": {
         "kind": "transition",
-        "source": "({ before, events }) =>\n  A.every(events, (event) => {\n    if (!(\"proposal\" in event)) return true\n    const claim = event.proposal\n    if (!Proposer.guards.Agent(claim.proposer) || claim.state !== \"Cleared\") return true\n    if (!A.some(claim.probes, (p) => p.answer === \"Holds\")) return false\n    if (!WorkItemState.guards.Published(before)) return true\n    const live = unrefuted(before.versions)\n    if (!A.isReadonlyArrayNonEmpty(live)) return true\n    const current = latestClaim(live)\n    return (\n      current.state !== \"Blocked\"\n      || A.some(claim.probes, (p) => p.answer === \"Holds\" && matchesDependency(current.reason)(p.probe))\n    )\n  })"
+        "source": "forAgentSubmissions((claim, before) => {\n  if (claim.state !== \"Cleared\") return true\n  if (!A.some(claim.probes, (p) => p.answer === \"Holds\")) return false\n  if (!WorkItemState.guards.Published(before)) return true\n  const live = unrefuted(before.versions)\n  if (!A.isReadonlyArrayNonEmpty(live)) return true\n  const current = latestClaim(live)\n  return (\n    current.state !== \"Blocked\"\n    || A.some(claim.probes, (p) => p.answer === \"Holds\" && matchesDependency(current.reason)(p.probe))\n  )\n})"
       },
       "WorkItem.AnAgentsRefutedCarriesAProbe": {
         "kind": "transition",
-        "source": "({ events }) =>\n  A.every(events, (event) => {\n    if (!(\"proposal\" in event)) return true\n    const claim = event.proposal\n    return (\n      !Proposer.guards.Agent(claim.proposer)\n      || !O.exists(claim.correction, Correction.guards.Refuted)\n      || A.some(claim.probes, (p) => p.answer === \"Holds\")\n    )\n  })"
+        "source": "forAgentSubmissions(\n  (claim) => !O.exists(claim.correction, Correction.guards.Refuted) || A.some(claim.probes, (p) => p.answer === \"Holds\")\n)"
       }
     }
   }
