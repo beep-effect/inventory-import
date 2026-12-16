@@ -88,7 +88,7 @@ const listed = (command: AddMember.Command): Person =>
 
 const recordingAdds = (sent: Ref.Ref<ReadonlyArray<AddMember.Command>>) =>
   model({
-    add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+    add: ({ command }) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
     people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
   })
 
@@ -144,7 +144,7 @@ describe("people on the access model", () => {
         const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
         const waited = yield* Ref.make<ReadonlyArray<Query.AtLeastInput>>([])
         const commands = model({
-          add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+          add: ({ command }) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
           people: (atLeast) =>
             Ref.update(waited, A.append(atLeast)).pipe(Effect.andThen(Ref.get(sent)), Effect.map(A.map(listed)))
         })
@@ -170,7 +170,7 @@ describe("people on the access model", () => {
         const first = MemberId.make("mem_first")
         const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
         const commands = model({
-          add: (command) =>
+          add: ({ command }) =>
             Ref.update(sent, A.append(command)).pipe(
               Effect.andThen(
                 command.memberId === first
@@ -198,7 +198,7 @@ describe("people on the access model", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
         const first = MemberId.make("mem_first")
         const commands = model({
-          add: (command) =>
+          add: ({ command }) =>
             command.memberId === first
               ? Effect.fail(MemberIdTaken.make({}))
               : Effect.fail(AddedUnderAnotherId.make({ memberId: first }))
@@ -214,7 +214,7 @@ describe("people on the access model", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
         const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
         const commands = model({
-          add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+          add: ({ command }) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
           people: () => Effect.fail(behind)
         })
         const answer = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
@@ -319,7 +319,7 @@ describe("people on the access model", () => {
         const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
         const commands = model({
           founded: () => Effect.succeed(false),
-          add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+          add: ({ command }) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
           people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
         })
         const added = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
@@ -394,7 +394,7 @@ describe("people on the access model", () => {
         const sent = yield* Ref.make<ReadonlyArray<RemoveMember.Command>>([])
         const waited = yield* Ref.make<ReadonlyArray<Query.AtLeastInput>>([])
         const commands = model({
-          remove: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+          remove: ({ command }) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
           people: (atLeast) => Ref.update(waited, A.append(atLeast)).pipe(Effect.as([]))
         })
         yield* removePerson(marcus.member.id).pipe(as(dana), Effect.provideService(MemberCommands, commands))

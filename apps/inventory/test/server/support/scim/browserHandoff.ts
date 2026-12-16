@@ -67,7 +67,8 @@ export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
   )
   expect(identity.status).toBe(200)
   const member = yield* Effect.promise(() => identity.json())
-  expect(member).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+  // The directory's deactivation of Dana in Prairie is held for an admin, so her Prairie membership is the one chosen.
+  expect(member).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
   const ended = yield* input.site.serve(
     new Request(testOrigin + "/api/auth/sign-out", {
       method: "POST",
@@ -80,6 +81,6 @@ export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
     new Request(testOrigin + "/api/v1/identity/me", { headers: R.singleton("cookie", cookie) })
   )
   expect(surviving.status).toBe(200)
-  const stillNorthline = yield* Effect.promise(() => surviving.json())
-  expect(stillNorthline).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+  const stillSignedIn = yield* Effect.promise(() => surviving.json())
+  expect(stillSignedIn).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
 })

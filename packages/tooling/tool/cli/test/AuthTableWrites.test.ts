@@ -124,17 +124,14 @@ const shadowed = (member: string) => db.update(member)
       expect(exceptions).toEqual([
         { file: "packages/access/host/src/PeopleStore.adapter.ts", places: 1 },
         { file: "packages/access/host/src/GroupStore.adapter.ts", places: 1 },
-        { file: "packages/access/host/src/DirectoryHandoff.adapter.ts", places: 2 },
         { file: "packages/access/host/src/internal/recoveryActivity.ts", places: 1 },
         { file: "packages/access/host/src/MemberRowStore.adapter.ts", places: 5 }
       ])
       const oneWrite = `${header}import { member } from "./Member.table.ts"\ndb.update(member)\n`
-      const twoSqlWrites = `${header}const q1 = "UPDATE member SET userId = NULL"\nconst q2 = "UPDATE member SET role = 'viewer'"\n`
       const passingSaid = yield* inTree(
         {
           "packages/access/host/src/PeopleStore.adapter.ts": oneWrite,
           "packages/access/host/src/GroupStore.adapter.ts": oneWrite,
-          "packages/access/host/src/DirectoryHandoff.adapter.ts": twoSqlWrites,
           "packages/access/host/src/internal/recoveryActivity.ts": `${header}const q = 'UPDATE "user" SET "twoFactorEnabled" = false'\n`,
           "packages/access/host/src/Clean.adapter.ts": `${header}export const ok = "SELECT id FROM member"\n`,
           "packages/access/host/test/Fixture.test.ts": oneWrite,

@@ -1605,32 +1605,37 @@ export const MemberCommandsOverAccess = Layer.effect(
       )
       return O.exists(O.fromNullOr(record), OrganizationState.guards.Founded)
     }, Effect.scoped)
-    const add: MemberCommandsShape["add"] = Effect.fn("MemberCommands.add")(function* (
-      command
-    ): Effect.fn.Return<Query.AtLeastInput, AddMember.Refusal | StorageUnavailable, Scope.Scope> {
+    const add: MemberCommandsShape["add"] = Effect.fn("MemberCommands.add")(function* ({
+      command,
+      commandId
+    }): Effect.fn.Return<Query.AtLeastInput, AddMember.Refusal | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.accessServer
       const receipt = yield* server
-        .AddMember(command, { headers })
+        .AddMember(command, { headers, ...R.getSomes({ commandId: O.fromUndefinedOr(commandId) }) })
         .pipe(Effect.catchIf(AddRefused.is, Effect.fail, workerFailed({ step: "MemberCommands.add", during: "Write" })))
       return receipt.commits
     }, Effect.scoped)
-    const changeRole: MemberCommandsShape["changeRole"] = Effect.fn("MemberCommands.changeRole")(function* (
-      command
-    ): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal | StorageUnavailable, Scope.Scope> {
+    const changeRole: MemberCommandsShape["changeRole"] = Effect.fn("MemberCommands.changeRole")(function* ({
+      command,
+      commandId
+    }): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal | StorageUnavailable, Scope.Scope> {
       return yield* memberActSent({
         models,
         step: "MemberCommands.changeRole",
-        send: ({ member, headers }) => member.ChangeRole(command, { headers })
+        send: ({ member, headers }) =>
+          member.ChangeRole(command, { headers, ...R.getSomes({ commandId: O.fromUndefinedOr(commandId) }) })
       })
     }, Effect.scoped)
-    const remove: MemberCommandsShape["remove"] = Effect.fn("MemberCommands.remove")(function* (
-      command
-    ): Effect.fn.Return<Query.AtLeastInput, RemoveMember.Refusal | StorageUnavailable, Scope.Scope> {
+    const remove: MemberCommandsShape["remove"] = Effect.fn("MemberCommands.remove")(function* ({
+      command,
+      commandId
+    }): Effect.fn.Return<Query.AtLeastInput, RemoveMember.Refusal | StorageUnavailable, Scope.Scope> {
       return yield* memberActSent({
         models,
         step: "MemberCommands.remove",
-        send: ({ member, headers }) => member.RemoveMember(command, { headers })
+        send: ({ member, headers }) =>
+          member.RemoveMember(command, { headers, ...R.getSomes({ commandId: O.fromUndefinedOr(commandId) }) })
       })
     }, Effect.scoped)
     const people: MemberCommandsShape["people"] = Effect.fn("MemberCommands.people")(function* (

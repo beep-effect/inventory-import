@@ -22,10 +22,12 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { AuditTrail } from "./Activity/AuditTrail.read.ts"
 import { AddTeamMember, CreateTeam, DefineRole, GrantDefinedRole, RenameTeam } from "./People/Groups.payload.ts"
 import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/Groups.rejection.ts"
+import { DirectoryChangeRefused } from "./People/HeldDirectoryChange.rejection.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
 import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
 import { PeopleWritePath } from "./People/PeopleWritePath.read.ts"
 import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
+import { HeldDirectoryChange, HeldDirectoryKey } from "./People/values/HeldDirectoryChange.value.ts"
 import { ListBehind } from "./People/values/ListBehind.value.ts"
 import { Person } from "./People/values/Person.value.ts"
 import { Team, TeamId } from "./People/values/Team.value.ts"
@@ -170,6 +172,27 @@ export class PeopleApi extends HttpApiGroup.make("people")
         OpenApi.Description,
         "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. In an organization the access model holds, a removal recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
+    HttpApiEndpoint.get("directoryChanges", "/directory-changes", {
+      success: S.Array(HeldDirectoryChange.annotateKey({ description: "One held change" })).annotate({
+        description: "Directory changes awaiting an admin in this organization"
+      }),
+      error: StorageUnavailable
+    })
+      .annotate(OpenApi.Summary, "List held directory changes")
+      .annotate(
+        OpenApi.Description,
+        "The directory changes held for an admin to confirm or dismiss. Anyone who is not an admin reads an empty list."
+      ),
+    HttpApiEndpoint.post("confirmDirectoryChange", "/directory-changes/confirm", {
+      payload: HeldDirectoryKey,
+      success: HttpApiSchema.NoContent,
+      error: [DirectoryChangeRefused, Forbidden, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Confirm a held directory change as the current admin"),
+    HttpApiEndpoint.post("dismissDirectoryChange", "/directory-changes/dismiss", {
+      payload: HeldDirectoryKey,
+      success: HttpApiSchema.NoContent,
+      error: [DirectoryChangeRefused, Forbidden, StorageUnavailable]
+    }).annotate(OpenApi.Summary, "Dismiss a held directory change"),
     HttpApiEndpoint.get("listTeams", "/teams", {
       success: S.Array(Team).annotate({ description: "The organization's teams" }),
       error: StorageUnavailable
