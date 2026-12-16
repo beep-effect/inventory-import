@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -236,7 +237,7 @@ for (const { name, runner } of [
   for (const interrupt of [false, true]) {
     it.live(
       `${name} serializes duplicate and competing decisions ${interrupt ? "when the caller is interrupted" : "while another run finishes"}`,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RunnerError | Cause.TimeoutError> {
         const entered = yield* Deferred.make<void>()
         const release = yield* Deferred.make<void>()
         const actions = yield* Ref.make<ReadonlyArray<string>>([])
