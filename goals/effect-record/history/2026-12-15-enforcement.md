@@ -84,3 +84,12 @@ removes the edits guard, and split recognition of calls from checks on
 their bindings. The law now uses the existing folderOf helper. The other
 eleven similarity findings have separate verdicts for their different
 contracts. Merge 11a00c4d87 kept the import-sample test for both modes.
+
+## Hosted count after restoration
+
+On 6d1799156d against 2017511caf, the [same hosted partition](https://github.com/beep-effect/inventory-import/actions/runs/49738588307/job/153222514313)
+ran the count law after a cache miss for 041ed1353ab355c6 and printed
+`record-counts:check OK`. Eleven of twelve tasks passed. Only configs:check
+failed. Its diagnostics called for a concise arrow body and Num.between.
+The inclusive assignment range from 64 through 79 gave the same answer
+as the original comparisons for all 359 syntax kinds in the installed compiler.

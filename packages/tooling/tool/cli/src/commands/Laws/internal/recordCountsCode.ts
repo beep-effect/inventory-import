@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -213,16 +214,13 @@ const assertedInitializer = (checker: ts.TypeChecker) => (node: ts.Expression) =
 
 const classType = (type: ts.Type) => ((type.getSymbol()?.flags ?? 0) & ts.SymbolFlags.Class) !== 0
 
-const nonDictionary = (checker: ts.TypeChecker) => (type: ts.Type) => {
-  return (
-    (type.flags & ts.TypeFlags.Object) === 0 ||
-    classType(type) ||
-    checker.isArrayType(type) ||
-    checker.isTupleType(type) ||
-    A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Call)) ||
-    A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Construct))
-  )
-}
+const nonDictionary = (checker: ts.TypeChecker) => (type: ts.Type) =>
+  (type.flags & ts.TypeFlags.Object) === 0 ||
+  classType(type) ||
+  checker.isArrayType(type) ||
+  checker.isTupleType(type) ||
+  A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Call)) ||
+  A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Construct))
 
 const dictionaryReader =
   (checker: ts.TypeChecker) =>
@@ -265,8 +263,7 @@ const loopTarget = (node: ts.Node) => {
   )
 }
 
-const assignment = (operator: ts.SyntaxKind) =>
-  operator >= ts.SyntaxKind.FirstAssignment && operator <= ts.SyntaxKind.LastAssignment
+const assignment = Num.between({ minimum: ts.SyntaxKind.FirstAssignment, maximum: ts.SyntaxKind.LastAssignment })
 
 const writesTo = (node: ts.Node): boolean => {
   const parent = node.parent
