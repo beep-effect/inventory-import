@@ -676,6 +676,9 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/commands": "workspace:*",
+        "@beep/schema-tests": "workspace:*",
+        "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -853,8 +856,10 @@
         "@beep/xdg": "workspace:*",
         "@effect/platform-node": "catalog:",
         "effect": "catalog:",
+        "mime-db": "catalog:",
       },
       "devDependencies": {
+        "@beep/span-tests": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -961,6 +966,8 @@
         "pdf-lib": "catalog:",
       },
       "devDependencies": {
+        "@beep/memory-file-system": "workspace:*",
+        "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -986,6 +993,7 @@
       "name": "@beep/poppler",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/commands": "workspace:*",
         "@beep/file-processing": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -994,6 +1002,8 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/memory-file-system": "workspace:*",
+        "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -1054,6 +1064,7 @@
       "name": "@beep/tesseract",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/commands": "workspace:*",
         "@beep/file-processing": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -1061,6 +1072,8 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/memory-file-system": "workspace:*",
+        "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
