@@ -160,6 +160,8 @@ const cases: ReadonlyArray<Case> = [
     siblingFiles: {
       ".oxlintrc.json": "the CLI's own lint settings",
       "by-file-comparisons.json": "the both-ways comparisons the laws run by file are held to",
+      "systemd/inventory-import-edit-hook.service": "refreshes the repository CLI's shared edit hook checkout",
+      "systemd/inventory-import-edit-hook.timer": "schedules the repository CLI's edit hook refresh",
       "turbo.json": "the files across the repository the CLI's own tests read, and the laws' tasks, named as inputs",
       "vitest.slow.config.ts": "comes with the first slow test"
     },
