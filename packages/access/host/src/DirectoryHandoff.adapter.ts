@@ -274,7 +274,10 @@ export const captureDirectoryIntent = Effect.fn("Access.captureDirectoryIntent")
   const { adapter } = yield* BetterAuth
   yield* lockedDirectoryLink({
     ...input,
-    use: Effect.fnUntraced(function* ({ client, link: row }: LockedLink) {
+    use: Effect.fnUntraced(function* ({
+      client,
+      link: row
+    }: LockedLink): Effect.fn.Return<void, StorageUnavailable, SecureRandom.SecureRandom> {
       if (row.applied === row.revision) return
       const current = yield* findAuthRow({
         adapter,

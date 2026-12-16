@@ -25,6 +25,7 @@ export class DirectoryChangeRefused extends S.TaggedError<DirectoryChangeRefused
   { description: "A directory review action was refused", httpApiStatus: 409 }
 ) {
   static readonly is = S.is(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 
   /** A conflict with the change as stored: one Warn line naming what was refused, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {

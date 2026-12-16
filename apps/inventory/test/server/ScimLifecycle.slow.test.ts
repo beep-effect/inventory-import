@@ -383,7 +383,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           const stale = yield* decide({ action, cookie: prairieCookie, key: oldGrantFound.key })
           expect(stale.status).toBe(409)
           const reason = yield* Effect.promise(() => stale.json()).pipe(
-            Effect.flatMap(S.decodeUnknownEffect(DirectoryChangeRefused))
+            Effect.flatMap(DirectoryChangeRefused.decodeUnknownEffect)
           )
           expect(reason.reason).toBe("A newer directory change replaced this one.")
         }
@@ -407,7 +407,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         const begun = yield* decide({ action: "dismiss", cookie: prairieCookie, key: removalFound.key })
         expect(begun.status).toBe(409)
         const begunReason = yield* Effect.promise(() => begun.json()).pipe(
-          Effect.flatMap(S.decodeUnknownEffect(DirectoryChangeRefused))
+          Effect.flatMap(DirectoryChangeRefused.decodeUnknownEffect)
         )
         expect(begunReason.reason).toBe(
           "A confirmation of this change began and may have changed access. Confirm it again to finish."
@@ -472,13 +472,22 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           })
         const commands = MemberCommands.of({
           founded: foundedAlready,
-          add: Effect.fn("MemberCommands.add")(function* ({ command, commandId }: Sent<unknown>) {
+          add: Effect.fn("MemberCommands.add")(function* ({
+            command,
+            commandId
+          }: Sent<unknown>): Effect.fn.Return<Parameters<MemberCommandsShape["people"]>[0]> {
             return yield* record({ command, commandId })
           }),
-          remove: Effect.fn("MemberCommands.remove")(function* ({ command, commandId }: Sent<unknown>) {
+          remove: Effect.fn("MemberCommands.remove")(function* ({
+            command,
+            commandId
+          }: Sent<unknown>): Effect.fn.Return<Parameters<MemberCommandsShape["people"]>[0]> {
             return yield* record({ command, commandId })
           }),
-          changeRole: Effect.fn("MemberCommands.changeRole")(function* ({ command, commandId }: Sent<unknown>) {
+          changeRole: Effect.fn("MemberCommands.changeRole")(function* ({
+            command,
+            commandId
+          }: Sent<unknown>): Effect.fn.Return<Parameters<MemberCommandsShape["people"]>[0]> {
             return yield* record({ command, commandId })
           }),
           people: nobodyListed

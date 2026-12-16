@@ -51,6 +51,7 @@ export declare namespace HeldDirectoryKey {
 
 // The key keeps its own opaque type here: an annotation on it would read back as the plain struct.
 const key = HeldDirectoryKey
+// literal-case: Better Auth organization role name, spelled as Role spells it
 const viewer = S.Literal("viewer")
 
 class Deactivation extends S.Opaque<Deactivation, { readonly brand: unique symbol }>()(

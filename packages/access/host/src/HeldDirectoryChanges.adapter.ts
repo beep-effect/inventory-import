@@ -18,6 +18,7 @@ import { integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core"
 import type { Pool, PoolClient } from "pg"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import type { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
@@ -52,6 +53,7 @@ type AtLeast = Parameters<MemberCommandsShape["people"]>[0]
 const HeldDirectoryState = LiteralKit(["Held", "Confirmed", "Dismissed", "Superseded"]).pipe(
   $I.annotate("HeldDirectoryState", { description: "The review state of a stored directory revision" })
 )
+type HeldDirectoryState = typeof HeldDirectoryState.Type
 
 /** Review records share the directory link's PostgreSQL transaction.
  *
@@ -73,10 +75,12 @@ export const heldDirectoryChange = pgTable(
 
 const readFailed = () => StorageUnavailable.make({ during: "Read" })
 const writeFailed = () => StorageUnavailable.make({ during: "Write" })
-const storedChange = S.fromJsonString(HeldDirectoryChange)
+const storedChange = S.fromJsonString(HeldDirectoryChange).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+)
 const badPayload = () => Invariant.make({ message: "A held directory change failed its schema." })
 const decodeChange = (payload: string) =>
-  S.decodeEffect(storedChange)(payload).pipe(Effect.catch(() => Effect.die(badPayload())))
+  storedChange.decodeEffect(payload).pipe(Effect.catch(() => Effect.die(badPayload())))
 
 /** A directory link held under its row lock, with the connection that holds it.
  *
@@ -104,23 +108,22 @@ export const lockedDirectoryLink = <A, E, R>(input: {
       Effect.flatMap((client) =>
         Effect.acquireUseRelease(
           Effect.tryPromise({ try: () => client.query("BEGIN"), catch: writeFailed }),
-          () =>
-            Effect.gen(function* () {
-              const found = yield* Effect.tryPromise({
-                try: () =>
-                  client.query<Link>('SELECT * FROM "directoryLink" WHERE "organizationId"=$1 AND id=$2 FOR UPDATE', [
-                    input.organizationId,
-                    input.bindingId
-                  ]),
-                catch: readFailed
-              })
-              const result = yield* A.head(found.rows).pipe(
-                O.map((link) => input.use({ client, link })),
-                Effect.transposeOption
-              )
-              yield* Effect.tryPromise({ try: () => client.query("COMMIT"), catch: writeFailed })
-              return result
-            }),
+          Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<A>, E | StorageUnavailable, R> {
+            const found = yield* Effect.tryPromise({
+              try: () =>
+                client.query<Link>('SELECT * FROM "directoryLink" WHERE "organizationId"=$1 AND id=$2 FOR UPDATE', [
+                  input.organizationId,
+                  input.bindingId
+                ]),
+              catch: readFailed
+            })
+            const result = yield* A.head(found.rows).pipe(
+              O.map((link) => input.use({ client, link })),
+              Effect.transposeOption
+            )
+            yield* Effect.tryPromise({ try: () => client.query("COMMIT"), catch: writeFailed })
+            return result
+          }),
           (_, exit) =>
             Exit.isSuccess(exit) ? Effect.void : Effect.promise(() => client.query("ROLLBACK")).pipe(Effect.asVoid)
         )
@@ -139,7 +142,7 @@ const moveHeld = ({
   readonly client: PoolClient
   readonly organizationId: OrganizationId
   readonly key: HeldDirectoryKey
-  readonly state: typeof HeldDirectoryState.Type
+  readonly state: HeldDirectoryState
   /** Whether to move the revisions older than the key's, not the key's own. */
   readonly older: boolean
 }) =>
@@ -173,7 +176,7 @@ export const holdDirectoryChange = ({
   readonly client: PoolClient
   readonly change: HeldDirectoryChange
 }) =>
-  S.encodeEffect(storedChange)(change).pipe(
+  storedChange.encodeEffect(change).pipe(
     Effect.catch(() => Effect.die(badPayload())),
     Effect.flatMap((payload) =>
       Effect.tryPromise({
@@ -296,7 +299,7 @@ const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
     try: () =>
       client.query<{
         readonly payload: string
-        readonly state: typeof HeldDirectoryState.Type
+        readonly state: HeldDirectoryState
         readonly confirmingBy: string | null
       }>(
         'SELECT payload, state, "confirmingBy" FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
@@ -338,7 +341,10 @@ const reviewHeld = Effect.fn("HeldDirectoryChanges.review")(function* <A, E, R>(
 > {
   const actor = yield* requireRole("admin")
   const pool = yield* input.connection
-  const underLock = Effect.fnUntraced(function* ({ client, link }: LockedLink) {
+  const underLock = Effect.fnUntraced(function* ({
+    client,
+    link
+  }: LockedLink): Effect.fn.Return<O.Option<A>, E | DirectoryChangeRefused | StorageUnavailable, R> {
     const scope = { client, link, organizationId: actor.organizationId, key: input.key }
     const held = yield* pending(scope)
     if (O.isNone(held)) return O.none<A>()

@@ -260,7 +260,11 @@ it.effect(
 layer(twins)("directory review authorization", (it) => {
   it.effect(
     "shows a viewer no held changes and refuses their confirm and dismiss",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      DirectoryChangeRefused | Forbidden | StorageUnavailable,
+      Layer.Success<typeof twins>
+    > {
       const endpoints = yield* peopleEndpoints
       const viewer = Member.make(Struct.assign(dana, { role: "viewer" as const }))
       const key = HeldDirectoryKey.make({ linkId: "staff-1", revision: 1 })
@@ -273,7 +277,7 @@ layer(twins)("directory review authorization", (it) => {
         ],
         { concurrency: 1 }
       ).pipe(Effect.provideService(CurrentActor, viewer))
-      expect(A.every(refused, S.is(Forbidden))).toBe(true)
+      expect(A.every(refused, Forbidden.is)).toBe(true)
     })
   )
 })
@@ -281,7 +285,11 @@ layer(twins)("directory review authorization", (it) => {
 layer(twins)("directory review actions", (it) => {
   it.effect(
     "passes the stored People services and preserves a superseded review's refusal",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      DirectoryChangeRefused | Forbidden | StorageUnavailable,
+      Layer.Success<typeof twins>
+    > {
       const admin = Member.make(Struct.assign(dana, { role: "admin" as const }))
       const old = HeldDirectoryKey.make({ linkId: "staff-1", revision: 1 })
       const latest = HeldDirectoryKey.make({ linkId: "staff-1", revision: 2 })
@@ -301,7 +309,13 @@ layer(twins)("directory review actions", (it) => {
         hold: holdsNothing,
         list: Effect.succeed([]),
         dismiss: refuseOld,
-        confirm: Effect.fn("HeldDirectoryChanges.confirm")(function* (key: HeldDirectoryKey) {
+        confirm: Effect.fn("HeldDirectoryChanges.confirm")(function* (
+          key: HeldDirectoryKey
+        ): Effect.fn.Return<
+          void,
+          DirectoryChangeRefused | Forbidden | StorageUnavailable,
+          CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
+        > {
           const actor = yield* CurrentActor
           const model = yield* MemberCommands
           const isFounded = yield* model.founded(actor.organizationId)

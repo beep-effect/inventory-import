@@ -974,8 +974,14 @@ it.effect(
   })
 )
 
-it.effect("enables the newest directory change on stored People and explains a stale confirmation", () =>
-  Effect.gen(function* () {
+it.effect(
+  "enables the newest directory change on stored People and explains a stale confirmation",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    | RosterFailure
+    | Atom.Failure<typeof directoryChanges | typeof confirmDirectoryChange | typeof dismissDirectoryChange>,
+    Scope.Scope
+  > {
     toast.mockClear()
     const base = "/api/v1/people/directory-changes"
     const old = HeldDirectoryKey.make({ linkId: "staff-1", revision: 2 })
@@ -1058,5 +1064,5 @@ it.effect("enables the newest directory change on stored People and explains a s
       { path: base + "/confirm", key: O.some(latest) },
       { path: base + "/dismiss", key: O.some(latest) }
     ])
-  }).pipe(Effect.scoped)
+  }, Effect.scoped)
 )
