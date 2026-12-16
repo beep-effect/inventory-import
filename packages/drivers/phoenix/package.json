@@ -7,6 +7,11 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Phoenix": "./src/Phoenix.service.ts",
+    "./PhoenixConfig": "./src/Phoenix.config.ts",
+    "./PhoenixError": "./src/Phoenix.errors.ts",
+    "./PhoenixModels": "./src/PhoenixModels.schema.ts",
+    "./PhoenixSpanReader": "./src/PhoenixSpanReader.service.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

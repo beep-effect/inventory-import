@@ -7,6 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./HubSpot": "./src/HubSpot.service.ts",
+    "./HubSpotConfig": "./src/HubSpot.config.ts",
+    "./HubSpotError": "./src/HubSpot.errors.ts",
+    "./HubSpotModels": "./src/HubSpotModels.schema.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
