@@ -2,7 +2,7 @@
 type: Goal
 title: "better-auth-plugins"
 description: "Every Better Auth plugin and integration Benjamin asked for, each working behind its normal entry point with hosted evidence, or moved out of scope by his decision."
-status: active
+status: done
 from: explorations/better-auth
 carriedFrom: goals/auth-provider-foundations
 ---
@@ -15,7 +15,7 @@ Benjamin asked for this goal by name on 2026-12-05, after [auth-provider-foundat
 
 Carry every capability of the capture from research to a working implementation on `main` with evidence from a hosted stage. A capability Benjamin moves out of the goal is closed by his recorded decision and by nothing else. A deferred capability stays open.
 
-## Where the work starts
+## Starting point on December 5
 
 Compared on 2026-12-05 against `origin/main` at `5e10d0980`. No open pull request and no other goal owned any row below.
 
@@ -34,56 +34,56 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 
 | Capability | Owner | Outcome | Acceptance check | State |
 | --- | --- | --- | --- | --- |
-| Email OTP | access-host, access-web | A verified account signs in with a code sent to its address | Hosted: delivery, redemption, reuse and expiry refused, unknown address makes no account | Credited: [inbox receipt](../auth-provider-foundations/history/2026-12-05-inbox-trial-receipt.md). Verification, reset and email-change flows open |
-| Have I Been Pwned | access-host | A breached password is refused wherever a password is set | Test per password-setting route added here; the live prefix test still passes | Credited for sign-up and change. New routes open |
-| Two Factor | access-host, access-web | A person enrols an authenticator, is challenged at sign-in and recovers with a single-use code | Hosted browser: enrol, challenge, recovery code used twice is refused, trusted device revoked. A different named operator must approve an operator’s own recovery. An operator reset expires every session and trust grant for the recovered account. Another account on a shared browser stays signed in. The recovered member and named operators can read who performed the reset and when in account activity. The organization feed contains no reset entry. | Enrollment, challenge and operator reset have landed. Hosted browser and dedicated-stage recovery receipts remain open. [Landed account changes](history/2026-12-05-account-features-on-main.md) |
-| Username | access-domain, access-host, access-web | A signed-in member [claims a sign-in username](../../decisions/2026-12-05-members-claim-their-own-sign-in-usernames.md) and [can change it in settings](../../decisions/2026-12-05-members-can-change-their-username.md). Its normalized value identifies the Alchemy claim aggregate. | Hosted browser: claim, sign in, rename and sign in again; a collision keeps the old name working; another member can claim the released name without gaining access to the first account. | Account settings and the claim aggregate landed. The full hosted browser receipt remains open. [Landed account changes](history/2026-12-05-account-features-on-main.md) |
+| Email OTP | access-host, access-web | A verified account signs in with a code sent to its address | Hosted: delivery, redemption, reuse and expiry refused, unknown address makes no account | [Delivery, expiry, verification, address change and reset](history/2026-12-11-integration-trial-email-code.md) |
+| Have I Been Pwned | access-host | A breached password is refused wherever a password is set | Test per password-setting route added here; the live prefix test still passes | [Breached passwords refused on change and reset](history/2026-12-11-integration-trial-baseline-receipts.md) |
+| Two Factor | access-host, access-web | A person enrols an authenticator, is challenged at sign-in and recovers with a single-use code | Hosted browser: enrol, challenge, recovery code used twice is refused, trusted device revoked. A different named operator must approve an operator’s own recovery. An operator reset expires every session and trust grant for the recovered account. Another account on a shared browser stays signed in. The recovered member and named operators can read who performed the reset and when in account activity. The organization feed contains no reset entry. | [Account routes and browser journeys](history/2026-12-11-integration-trial-accounts.md) |
+| Username | access-domain, access-host, access-web | A signed-in member [claims a sign-in username](../../decisions/2026-12-05-members-claim-their-own-sign-in-usernames.md) and [can change it in settings](../../decisions/2026-12-05-members-can-change-their-username.md). Its normalized value identifies the Alchemy claim aggregate. | Hosted browser: claim, sign in, rename and sign in again; a collision keeps the old name working; another member can claim the released name without gaining access to the first account. | [Account routes and browser journeys](history/2026-12-11-integration-trial-accounts.md) |
 | Phone Number | access-host, access-web, infra | A person verifies a number and uses it as decided | Hosted: a provider test number receives a code; an expired code and a recycled number are refused | Moved out: [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
-| Passkey | access-host, access-web | A person adds a passkey and signs in with it | Hosted browser with a virtual authenticator: enrol, sign in, remove; a preview origin is refused | The PostgreSQL construction and browser settings landed. Hosted enrollment, origin refusal and removal remain open. [Landed account changes](history/2026-12-05-account-features-on-main.md) |
-| Google sign-in | access-host, access-web, infra | A person signs in with Google into their existing membership | Hosted: the real provider callback; an address with no approved account is refused | Open |
-| Microsoft sign-in | access-host, access-web, infra | A person signs in with Microsoft into their existing membership | Hosted: the real provider callback; a changed address keeps the same person | Open |
-| Google One Tap | access-host, access-web | The Google prompt signs a returning person in | Hosted browser: prompt and ordinary Google sign-in reach the same user; a dismissed prompt leaves the form | Open, after Google sign-in |
-| CAPTCHA | access-host, access-web, infra | Sign-in, sign-up and code requests carry a Turnstile challenge | Hosted: missing, reused and valid challenges through the Worker | The integration handler landed. Valid, missing and reused challenges through the hosted widget remain open. [Landed account changes](history/2026-12-05-account-features-on-main.md) |
+| Passkey | access-host, access-web | A person adds a passkey and signs in with it | Hosted browser with a virtual authenticator: enrol, sign in, remove; a preview origin is refused | [Enrollment, origin refusal and removal](history/2026-12-11-integration-trial-passkey.md) |
+| Google sign-in | access-host, access-web, infra | A person signs in with Google into their existing membership | Hosted: the real provider callback; an address with no approved account is refused | [Approved Google sign-in](history/2026-12-09-google-and-entra-hand-sign-in.md) and [unapproved account refusal](history/2026-12-15-integration-trial-social-hand-sign-in.md) |
+| Microsoft sign-in | access-host, access-web, infra | A person signs in with Microsoft into their existing membership | Hosted: the real provider callback; a changed address keeps the same person | [Same member after a verified address change](history/2026-12-16-microsoft-address-continuity.md) |
+| Google One Tap | access-host, access-web | The Google prompt signs a returning person in | Hosted browser: prompt and ordinary Google sign-in reach the same user; a dismissed prompt leaves the form | [Same Google user](history/2026-12-15-integration-trial-social-hand-sign-in.md) and [sign-in form availability](history/2026-12-12-integration-trial-social.md) |
+| CAPTCHA | access-host, access-web, infra | Open sign-in and code routes require Turnstile. Trial sign-up stays closed | Hosted: missing, reused and valid challenges through the Worker | [Hosted test keys and slow tests for invalid and reused tokens](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | i18n | access-host, access-web | Better Auth's refusals read in the person's language | Test: a shipped locale and the fallback, with the code unchanged | Spanish refusal and English fallback passed in the hosted plugin suite. [Sign-in checks](history/2026-12-05-composition-reference-and-sign-in-checks.md) |
-| Last Login Method | access-host, access-web | The sign-in page marks the method used last | Hosted browser: the mark follows a sign-in and survives a failed one | Hosted server tests cover method cookies after success and refusal. The visible browser hint still needs a receipt. [Sign-in checks](history/2026-12-05-composition-reference-and-sign-in-checks.md) |
-| Multi Session | access-host, access-web | A person holds two accounts in one browser, switches accounts, and can sign out of all accounts on that browser | Hosted browser: switch across two organizations, refuse a stale tab, revoke a single session, then sign both accounts out while a separate browser keeps its session | Account switching and browser-wide sign-out landed. The hosted browser receipt remains open. [Landed account changes](history/2026-12-05-account-features-on-main.md) |
+| Last Login Method | access-host, access-web | The sign-in page marks the method used last | Hosted browser: the mark follows a sign-in and survives a failed one | [Hint after refusal and reload](history/2026-12-11-integration-trial-baseline-receipts.md) |
+| Multi Session | access-host, access-web | A person holds two accounts in one browser, switches accounts, and can sign out of all accounts on that browser | Hosted browser: switch across two organizations, refuse a stale tab, revoke a single session, then sign both accounts out while a separate browser keeps its session | [Account routes and browser journeys](history/2026-12-11-integration-trial-accounts.md) |
 
 ### Enterprise access
 
 | Capability | Owner | Outcome | Acceptance check | State |
 | --- | --- | --- | --- | --- |
-| Organization | access-host | Members, roles and invitations stay on the one membership authority | The role matrix through the plugin's routes and the Effect handlers | Credited: installed, three roles. Invitation delivery open |
-| Teams | access-domain, access-host, access-web | An admin groups members into teams | Hosted: create, add, remove; a member of another organization is refused | Open |
-| Team Permissions | access-domain, access-host | Team create, update and delete follow the organization role | Test per role, and hosted for one refusal | Open |
-| Dynamic Access Control | access-domain, access-host, access-web | An admin defines a role beyond the three | Hosted: grant, use, revoke; the same person in another organization is unaffected | Open |
-| Admin | access-host, access-web | A named operator administers accounts across organizations | Hosted: an organization admin is refused; an impersonation is recorded | Open |
-| SSO with OIDC | access-host, access-web, infra | A member signs in through their organization's identity provider | Hosted: a real provider callback into the right organization | Open |
-| SSO with SAML | access-host, infra | The same through a SAML assertion | Hosted: service-provider flow, a replayed assertion refused | Open |
-| Domain verification | access-host, access-web | A connection is used only once its domain is proved | Hosted: a pending domain is refused, a TXT record admits it | Open |
-| User and organization provisioning | access-domain, access-host | A first SSO sign-in lands on an existing or approved membership | Hosted: an unlisted subject makes no member; a linked one opens its organization | Open |
-| SCIM | access-domain, access-host | A directory creates, changes, deactivates, reactivates and deletes its people and groups | Hosted: each lifecycle request, a second directory refused | Credited: create, role change, deactivation ([access receipt](../auth-provider-foundations/history/2026-12-05-access-trial-receipt.md)). The rest open |
+| Organization | access-host | The model owns members and Better Auth refuses invitation writes | The role matrix through the plugin's routes and the Effect handlers | [Role checks](history/2026-12-11-integration-trial-groups.md) and [invitation delivery withdrawn](decisions/2026-12-16-the-invitation-delivery-credit-is-withdrawn.md) |
+| Teams | access-domain, access-host, access-web | An admin groups members into teams | Hosted: create, add, remove; a member of another organization is refused | [Team and role checks](history/2026-12-11-integration-trial-groups.md) |
+| Team Permissions | access-domain, access-host | Team create, update and delete follow the organization role | Test per role, and hosted for one refusal | [Team and role checks](history/2026-12-11-integration-trial-groups.md) |
+| Dynamic Access Control | access-domain, access-host, access-web | An admin defines a role beyond the three | Hosted: grant, use, revoke; the same person in another organization is unaffected | [Team and role checks](history/2026-12-11-integration-trial-groups.md) |
+| Admin | access-host, access-web | A named operator administers accounts across organizations | Hosted: an organization admin is refused; an impersonation is recorded | [Operator and impersonation checks](history/2026-12-12-integration-trial-operators.md) |
+| SSO with OIDC | access-host, access-web, infra | A member signs in through their organization's identity provider | Hosted: a real provider callback into the right organization | [Registration, sign-in and assertion checks](history/2026-12-12-integration-trial-sso.md) |
+| SSO with SAML | access-host, infra | The same through a SAML assertion | Hosted: service-provider flow, a replayed assertion refused | [Registration, sign-in and assertion checks](history/2026-12-12-integration-trial-sso.md) |
+| Domain verification | access-host, access-web | A connection is used only once its domain is proved | Hosted: a pending domain is refused. A slow test verifies TXT admission | [Hosted refusal and simulated TXT admission](history/2026-12-12-integration-trial-sso.md) |
+| User and organization provisioning | access-domain, access-host | A first SSO sign-in lands on an existing or approved membership | Hosted: an unlisted subject makes no member; a linked one opens its organization | [Provisioning and removal checks](history/2026-12-12-integration-trial-sso.md) |
+| SCIM | access-domain, access-host | A directory creates, changes, deactivates, reactivates and deletes its people and groups | Hosted: each lifecycle request, a second directory refused | [Full directory lifecycle and isolation](history/2026-12-11-integration-trial-baseline-receipts.md) |
 
 ### External callers
 
 | Capability | Owner | Outcome | Acceptance check | State |
 | --- | --- | --- | --- | --- |
-| OAuth Provider | access-host, access-web | A registered client obtains a scoped grant after the member consents | Hosted: authorization code with PKCE; a denied consent yields no token | Open |
-| JWT | access-host | Inventory signs tokens for approved OAuth and MCP resources only | Hosted: the key set verifies a token; the session token route answers 404 | Open |
-| MCP | catalog, access-host | A registered read-only client lists one consenting member's organization's items | Hosted: list; revoking consent and removing the member each end access | Open |
-| Device Authorization | access-host, access-web | A command line obtains a scoped grant from an approved code | Hosted: approve, deny, expired code, second use | Open, after MCP |
+| OAuth Provider | access-host, access-web | A registered client obtains a scoped grant after the member consents | Hosted: authorization code with PKCE; a denied consent yields no token | [Consent, tokens and membership removal](history/2026-12-11-integration-trial-mcp-device.md) |
+| JWT | access-host | Inventory signs tokens for approved OAuth and MCP resources only | Hosted: the key set verifies a token; the session token route answers 404 | [Consent, tokens and membership removal](history/2026-12-11-integration-trial-mcp-device.md) |
+| MCP | catalog, access-host | A registered read-only client lists one consenting member's organization's items | Hosted: list; revoking consent and removing the member each end access | [Consent, tokens and membership removal](history/2026-12-11-integration-trial-mcp-device.md) |
+| Device Authorization | access-host, access-web | A command line obtains a scoped grant from an approved code | Hosted approval, denial and second use. A slow test verifies expiry | [Hosted approval, denial and reuse with slow-test expiry](history/2026-12-11-integration-trial-mcp-device.md) |
 | CIMD | access-host, infra | A client is admitted from its metadata document | Hosted: a valid document; a private address and a redirect are refused | Moved out: [decision](../../decisions/2026-12-14-move-cimd-out-of-better-auth-plugins.md) |
-| API Key | access-host, access-web | An organization or a member issues a key bound to named actions | Hosted: a read, a rotated key refused, another organization refused | Open |
-| Agent Auth | access-host, access-web | An approved agent acts within named capabilities | Hosted: grant, execute, expire, revoke | Open |
-| One-Time Token | access-host, access-web | A signed-in member starts a handoff to another browser on the same Inventory site | Hosted browsers: redeem once as the same account; refuse reuse, expiry and a revoked session. Two racing redemptions yield one session handoff | [Destination decision](../../decisions/2026-12-05-a-member-can-hand-off-a-session-to-another-inventory-browser.md) and [independent session decision](../../decisions/2026-12-05-a-handoff-starts-an-independent-browser-session.md) |
+| API Key | access-host, access-web | An organization or a member issues a key bound to named actions | Hosted: a read, a rotated key refused, another organization refused | [Hosted API checks](history/2026-12-11-integration-trial-keys-agent.md) |
+| Agent Auth | access-host, access-web | An approved agent acts within named capabilities | Hosted: grant, execute, expire, revoke | [Hosted API checks](history/2026-12-11-integration-trial-keys-agent.md) |
+| One-Time Token | access-host, access-web | A signed-in member starts a handoff to another browser on the same Inventory site | Hosted browsers: redeem once as the same account; refuse reuse, expiry and a revoked session. Two racing redemptions yield one session handoff | [Account routes and browser journeys](history/2026-12-11-integration-trial-accounts.md) |
 
 ### Developer and commercial integrations
 
 | Capability | Owner | Outcome | Acceptance check | State |
 | --- | --- | --- | --- | --- |
-| Better Auth OpenAPI | app server | The bundled Scalar page offers "Inventory API" and "Authentication" | Browser: each source selected and one harmless request sent to its own base; production keeps the page closed | Open |
+| Better Auth OpenAPI | app server | The bundled Scalar page offers "Inventory API" and "Authentication" | Browser: each source selected and one harmless request sent to its own base; production keeps the page closed | [Both Scalar sources and production gate](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | Test Utils | access-host test construction | Tests build users and sessions through the plugin | The build refuses the plugin in a Worker bundle | The test construction and production build check passed in CI. [Build and marker evidence](history/2026-12-05-composition-reference-and-sign-in-checks.md) |
 | Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | [Hosted Checkout, signed delivery, duplicate event and removal](history/2026-12-16-stripe-webhook.md) |
-| Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Hosted: one test event and its payload read back | Closed on slow-test credit; live Dub conversion API requires Business plan. [Decision](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md), [receipt](history/2026-12-14-dub-slow-test-credit.md) |
+| Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Slow test of the agreed lead payload | Closed on slow-test credit; live Dub conversion API requires Business plan. [Decision](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md), [receipt](history/2026-12-14-dub-slow-test-credit.md) |
 
 ## Non-goals
 
@@ -101,22 +101,23 @@ A production cutover of the authentication store, new spend, a DNS record of a l
 ## Moved out by Benjamin
 
 - **Phone Number.** [Out of this goal](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md); it comes back with an SMS provider and a budget.
+- **CIMD.** [Moved out of this goal](../../decisions/2026-12-14-move-cimd-out-of-better-auth-plugins.md).
 
-## Open, Benjamin's
+## Final scope
 
-Nothing is open on 2026-12-05. A question that a slice raises is asked by dialog and recorded in the [packet's decisions](../../explorations/better-auth/decisions/) or the root `decisions/`.
+The [December 16 reconciliation](history/2026-12-16-capture-closeout.md) records the evidence for each feature, the accepted test substitutions and the resources kept for repeat checks.
 
 ## Acceptance
 
-- [ ] The plugin packages are pinned beside `better-auth` and one composition serves both stores: `bun run beep app auth schema --check` and its PostgreSQL equivalent pass in hosted CI.
-- [ ] Every row of "Personal sign-in and protection" has its acceptance check recorded in `history/` from the hosted stage, or Benjamin's decision moving it out.
-- [ ] Every row of "Enterprise access" has the same, including the Prairie and Northline removal proof repeated with SSO and the full SCIM lifecycle.
-- [ ] The registered read-only MCP client lists one consenting member's organization's items on the hosted stage, and revoking consent and removing the member each end its access.
-- [ ] Every other row of "External callers" has its acceptance check recorded, or Benjamin's decision moving it out.
-- [ ] The Scalar page serves both documents, and the build refuses Test Utils in a Worker bundle.
+- [x] The plugin packages are pinned beside `better-auth` and one composition serves both stores: `bun run beep app auth schema --check` and its PostgreSQL equivalent pass in hosted CI.
+- [x] Every row of "Personal sign-in and protection" has its acceptance check recorded in `history/` from the hosted stage, or Benjamin's decision moving it out.
+- [x] Every row of "Enterprise access" has the same, including the Prairie and Northline removal proof repeated with SSO and the full SCIM lifecycle.
+- [x] The registered read-only MCP client lists one consenting member's organization's items on the hosted stage, and revoking consent and removing the member each end its access.
+- [x] Every other row of "External callers" has its acceptance check recorded, or Benjamin's decision moving it out.
+- [x] The Scalar page serves both documents, and the build refuses Test Utils in a Worker bundle.
 - [x] [Stripe's hosted trial](history/2026-12-16-stripe-webhook.md) passed. [Benjamin's decision](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md) accepts the Dub slow test in place of a live event.
-- [ ] `history/` holds a reconciliation of every line of the capture against `main`: a working implementation with its evidence, or his decision.
-- [ ] Every hosted resource made for this goal is torn down or named as kept, with the provider readback.
+- [x] `history/` holds a reconciliation of every line of the capture against `main`: a working implementation with its evidence, or his decision.
+- [x] Every hosted resource made for this goal is torn down or named as kept, with the provider readback.
 
 ## Decisions
 

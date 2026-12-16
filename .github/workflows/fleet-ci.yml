@@ -384,10 +384,13 @@ jobs:
       # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
       # whether the grid still stores what is typed.
       - name: Install Chromium for browser steps
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'slow-grid') || contains(matrix.partitions, 'two-reviewers') || (contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference'))) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.extras, 'UiVerification') || contains(matrix.partitions, 'slow-grid') || contains(matrix.partitions, 'two-reviewers') || (contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference'))) }}
         uses: ./.github/actions/setup-fleet-tools
         with:
           chrome: "true"
+      - name: Verify kit and Result controls in Chromium
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'UiVerification') }}
+        run: bun run beep app journey ui-verification
       # Every other workspace's slow tests, sharing a runner with the browser grid: no `SLOW_SHARD`, which only the app's read.
       - name: The other workspaces' slow tests
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
