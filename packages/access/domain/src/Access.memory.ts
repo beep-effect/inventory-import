@@ -51,7 +51,11 @@ export {
 } from "./AccessState.memory.ts"
 export {
   /**
-   * A membership row whose `MembershipLink` records whether it belongs to a sign-in account.
+   * A membership row in the access twin
+   *
+   * **Details**
+   *
+   * The row's `MembershipLink` distinguishes a linked account, an unlinked member and a removed membership.
    *
    * @see {@link AccessMemoryState} for the tables that hold memberships and accounts
    * @category models
