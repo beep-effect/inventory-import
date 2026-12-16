@@ -277,6 +277,7 @@ export const closureStory = Effect.gen(function* () {
   const minute = 60000
   yield* commit({ ...submit, now: minute })
   yield* commit({ ...report("duplicate"), now: 2 * minute })
+  yield* commit({ ...report("second-duplicate"), now: 3 * minute })
   yield* commit({ ...accept, now: 5 * minute, openedAt: 3 * minute })
   yield* commit({ ...report("explicit"), item: step(2), now: 6 * minute })
   yield* commit({

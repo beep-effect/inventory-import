@@ -34,16 +34,40 @@ export class Event extends Domain.Event(
 ) {}
 
 /**
+ * Extend the challenge history only for a recheck.
+ *
+ * @category combinators
+ */
+export const rememberChallenge = ({
+  challenges,
+  proposer
+}: {
+  readonly challenges: WorkItemState["challenges"]
+  readonly proposer: Proposer
+}) => (Proposer.guards.Recheck(proposer) ? A.append(challenges, proposer) : challenges)
+
+/**
+ * Index a new proposal for its later review.
+ *
+ * @category combinators
+ */
+export const addPending = ({
+  pending,
+  proposal
+}: {
+  readonly pending: WorkItemState["pending"]
+  readonly proposal: Proposal
+}) => HashMap.set(pending, proposal.proposalId, proposal)
+
+/**
  * Store the pending proposal with the submission time from its envelope.
  *
  * @category combinators
  */
 export const evolve = evolveOpen<Event>(({ state, event, at }) => {
   const proposal = Proposal.make(Struct.assign(event.proposal, { submittedAt: at }))
-  const challenges = Proposer.guards.Recheck(proposal.proposer)
-    ? A.append(state.challenges, proposal.proposer)
-    : state.challenges
-  const update = { pending: HashMap.set(state.pending, proposal.proposalId, proposal), challenges }
+  const challenges = rememberChallenge({ challenges: state.challenges, proposer: proposal.proposer })
+  const update = { pending: addPending({ pending: state.pending, proposal }), challenges }
   return WorkItemState.guards.Published(state)
     ? Published.make(Struct.assign(state, update))
     : Unpublished.make(

@@ -25,7 +25,7 @@ import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { canRefute, currentClaim, startsTooEarly, targetsBlocker } from "../Correction.rules.ts"
+import { allHold, canRefute, currentClaim, hasProbes, startsTooEarly, targetsBlocker } from "../Correction.rules.ts"
 import { matchesDependency } from "../Dependency.rules.ts"
 import { validatedProposalDigest } from "../Digest.rules.ts"
 import { mayPropose } from "../Separation.rules.ts"
@@ -86,6 +86,14 @@ const represents = (actor: Actor) => (who: Proposer) =>
 const canSubmit = (actor: Actor) => (cmd: Command) =>
   actor.organizationId === cmd.organizationId && mayPropose(actor) && represents(actor)(cmd.proposer)
 
+/**
+ * Neither pending nor settled proposal identifiers may be reused.
+ *
+ * @category predicates
+ */
+export const proposalIdTaken = ({ state, id }: { readonly state: WorkItemState; readonly id: ProposalId }) =>
+  HashMap.has(state.pending, id) || HashSet.has(state.ruled, id)
+
 const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
   state,
   cmd
@@ -94,8 +102,7 @@ const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
   if (!canSubmit(actor)(cmd)) return yield* Rejection.NotPermitted.make({})
   if (WorkItemState.guards.Withdrawn(state)) return yield* Rejection.WorkItemWithdrawn.make({})
   if (cmd.head !== state.head) return yield* Rejection.HeadMoved.make({})
-  if (HashMap.has(state.pending, cmd.proposalId) || HashSet.has(state.ruled, cmd.proposalId))
-    return yield* Rejection.ProposalIdTaken.make({})
+  if (proposalIdTaken({ state, id: cmd.proposalId })) return yield* Rejection.ProposalIdTaken.make({})
 })
 
 const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
@@ -127,14 +134,14 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   readonly cmd: Command
   readonly current: CurrentClaim
 }): Effect.fn.Return<void, SubmissionFailure> {
-  if (requiresProbe(cmd) && A.isReadonlyArrayEmpty(cmd.probes)) return yield* Rejection.NeedsProbe.make({})
+  if (requiresProbe(cmd) && !hasProbes(cmd.probes)) return yield* Rejection.NeedsProbe.make({})
   if (
     cmd.state === BlockerState.Enum.Cleared &&
-    A.isReadonlyArrayNonEmpty(cmd.probes) &&
-    !A.some(cmd.probes, (p) => targetsBlocker({ current, probe: p.probe }))
+    hasProbes(cmd.probes) &&
+    !targetsBlocker({ current, probes: cmd.probes })
   )
     return yield* Rejection.ProbeNotForThisBlocker.make({})
-  if (A.some(cmd.probes, (p) => p.answer !== "Holds")) return yield* Rejection.ProbeDoesNotHold.make({})
+  if (!allHold(cmd.probes)) return yield* Rejection.ProbeDoesNotHold.make({})
 })
 
 const reversesClaim = (cmd: Command) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {

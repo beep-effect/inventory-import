@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -24,6 +25,7 @@ import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
 import type * as Withdraw from "./commands/WithdrawPublication.command.ts"
 import type { Proposal } from "./values/Proposal.value.ts"
+import { RejectionOrigin } from "./values/RejectionOrigin.value.ts"
 import type { Version } from "./values/Version.value.ts"
 
 type AuthorizationFailure = Refusal.NotPermitted | Refusal.NotSigned | Refusal.WorkItemWithdrawn
@@ -81,6 +83,40 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
 })
 
 /**
+ * Check whether a decision has already settled this submission.
+ *
+ * @category predicates
+ */
+export const wasRuled = ({ ruled, id }: { readonly ruled: WorkItemState["ruled"]; readonly id: ProposalId }) =>
+  HashSet.has(ruled, id)
+
+/**
+ * Look up the submission by its stable identifier.
+ *
+ * @category getters
+ */
+export const pendingProposal = ({
+  pending,
+  id
+}: {
+  readonly pending: WorkItemState["pending"]
+  readonly id: ProposalId
+}) => HashMap.get(pending, id)
+
+/**
+ * Select one field from a proposal retrieved from the pending map.
+ *
+ * @category getters
+ */
+export const proposalField = <K extends keyof Proposal>({
+  proposal,
+  key
+}: {
+  readonly proposal: Proposal
+  readonly key: K
+}): Proposal[K] => proposal[key]
+
+/**
  * Check the signed ruling against the pending claim and current head.
  *
  * @category combinators
@@ -99,12 +135,15 @@ export const review = Effect.fn("WorkItem.review")(function* ({
   CurrentActor
 > {
   const keyId = yield* authorize({ state, cmd, commandId })
-  if (HashSet.has(state.ruled, cmd.proposalId)) return yield* Refusal.NotPending.make({})
-  const found = HashMap.get(state.pending, cmd.proposalId)
-  if (O.isNone(found)) return yield* Refusal.ProposalNotFound.make({})
-  if (found.value.digest !== cmd.digest) return yield* Refusal.DigestChanged.make({})
+  if (wasRuled({ ruled: state.ruled, id: cmd.proposalId })) return yield* Refusal.NotPending.make({})
+  const proposal = yield* O.match(pendingProposal({ pending: state.pending, id: cmd.proposalId }), {
+    onNone: () => Effect.fail(Refusal.ProposalNotFound.make({})),
+    onSome: (found) => Effect.succeed(found)
+  })
+  const digest = proposalField({ proposal, key: "digest" })
+  if (digest !== cmd.digest) return yield* Refusal.DigestChanged.make({})
   if (state.head !== cmd.head) return yield* Refusal.HeadMoved.make({})
-  return { keyId, proposal: found.value }
+  return { keyId, proposal }
 })
 
 /**
@@ -144,6 +183,49 @@ export const evolveOpen =
   ({ state, event, envelope }: TimedEvent<E>): WorkItemState =>
     WorkItemState.guards.Withdrawn(state) ? state : apply({ state, event, at: envelope.at })
 
+type Settlement = { readonly proposalId: ProposalId; readonly origin?: RejectionOrigin }
+
+/**
+ * Read both the original single-id events and a batch of duplicate returns.
+ *
+ * @category getters
+ */
+export const settledIds = (event: Settlement): ReadonlyArray<ProposalId> => {
+  if (
+    event.origin !== undefined
+    && RejectionOrigin.guards.AlreadyPublished(event.origin)
+    && O.isSome(event.origin.additionalProposalIds)
+  )
+    return [event.proposalId, ...event.origin.additionalProposalIds.value]
+  return [event.proposalId]
+}
+
+/**
+ * Remove every proposal covered by the ruling.
+ *
+ * @category combinators
+ */
+export const removeSettled = ({
+  pending,
+  ids
+}: {
+  readonly pending: WorkItemState["pending"]
+  readonly ids: ReadonlyArray<ProposalId>
+}) => HashMap.removeMany(pending, ids)
+
+/**
+ * Reserve all settled identifiers against reuse.
+ *
+ * @category combinators
+ */
+export const reserveSettled = ({
+  ruled,
+  ids
+}: {
+  readonly ruled: WorkItemState["ruled"]
+  readonly ids: ReadonlyArray<ProposalId>
+}) => HashSet.union(ruled, HashSet.fromIterable(ids))
+
 /**
  * Remove the reviewed proposal and reserve its identifier permanently.
  *
@@ -154,13 +236,13 @@ export const settle = ({
   event
 }: {
   readonly state: WorkItemState
-  readonly event: { readonly proposalId: ProposalId }
+  readonly event: Settlement
 }): WorkItemState => {
-  const { proposalId } = event
+  const ids = settledIds(event)
   if (WorkItemState.guards.Withdrawn(state)) return state
   const update = {
-    pending: HashMap.remove(state.pending, proposalId),
-    ruled: HashSet.add(state.ruled, proposalId)
+    pending: removeSettled({ pending: state.pending, ids }),
+    ruled: reserveSettled({ ruled: state.ruled, ids })
   }
   return WorkItemState.guards.Published(state)
     ? Published.make(Struct.assign(state, update))

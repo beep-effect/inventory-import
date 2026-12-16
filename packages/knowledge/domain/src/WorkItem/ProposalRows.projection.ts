@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -20,6 +21,7 @@ import { $I } from "../internal/identity.ts"
 import { writeBatch } from "../internal/rowStore.ts"
 import type { ReviewRow, ReviewStream } from "./ProposalRows.port.ts"
 import { ProposalRows } from "./ProposalRows.port.ts"
+import { settledIds } from "./Ruling.rules.ts"
 import { WorkItem } from "./WorkItem.aggregate.ts"
 import * as ProposalAccepted from "./events/ProposalAccepted.event.ts"
 import * as ProposalRejected from "./events/ProposalRejected.event.ts"
@@ -103,13 +105,15 @@ const change =
     const { status, returnReason, openedAt } = outcome(event)
     return {
       ...stream,
-      proposals: HashMap.modify(stream.proposals, event.proposalId, (row): ReviewRow => ({
-        ...row,
-        status,
-        returnReason,
-        settledAt: O.some(envelope.at),
-        ruling: O.map(openedAt, (start) => ({ openedAt: start, at: envelope.at }))
-      }))
+      proposals: A.reduce(settledIds(event), stream.proposals, (rows, id) =>
+        HashMap.modify(rows, id, (row): ReviewRow => ({
+          ...row,
+          status,
+          returnReason,
+          settledAt: O.some(envelope.at),
+          ruling: O.map(openedAt, (start) => ({ openedAt: start, at: envelope.at }))
+        }))
+      )
     }
   }
 

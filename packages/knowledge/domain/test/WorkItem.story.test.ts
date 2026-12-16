@@ -274,16 +274,14 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
-    yield* send({ ...submit, id: "same", proposalId: "same" })
+    for (const id of ["same", "same2", "same3"]) yield* send({ ...submit, id, proposalId: id })
     yield* send({ ...submit, id: "other", proposalId: "other", pullRequest: 705 })
     yield* send({ ...submit, id: "opposite", proposalId: "opposite", state: "Cleared", probe: "Holds" })
     const result = yield* send(accept)
-    expect(result.events).toEqual(
-      expect.arrayContaining(["ProposalAccepted", "PublicationVersionPublished", "ProposalRejected"])
-    )
+    expect(result.events).toEqual(["ProposalAccepted", "PublicationVersionPublished", "ProposalRejected"])
     expect(result.pending).toHaveLength(2)
     expect(result.pending).toEqual(expect.arrayContaining(["other", "opposite"]))
-    expect(result.ruled).toContain("same")
+    expect(result.ruled).toEqual(expect.arrayContaining(["same", "same2", "same3"]))
   })
 )
 

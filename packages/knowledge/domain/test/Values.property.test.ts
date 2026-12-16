@@ -34,9 +34,11 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
+import { settledIds } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { Unpublished, WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
 import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
+import { RejectionOrigin } from "@inventory/knowledge-domain/WorkItem/values/RejectionOrigin.value"
 import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
 import { SessionLabel } from "@inventory/knowledge-domain/WorkItem/values/SessionLabel.value"
 import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value"
@@ -172,5 +174,15 @@ it.effect(
       yield* Effect.flip(decode({ ...fields, validAt: instant }))
       yield* Effect.flip(decode({ ...fields, knownAt: instant }))
     }
+  })
+)
+
+it.effect(
+  "a duplicate return recorded before batching still settles exactly its own proposal",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const origin = yield* S.decodeEffect(S.fromJsonString(RejectionOrigin))(
+      '{"_tag":"AlreadyPublished","acceptedProposalId":"accepted"}'
+    )
+    expect(settledIds({ proposalId: ProposalId.make("duplicate"), origin })).toEqual(["duplicate"])
   })
 )

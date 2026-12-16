@@ -31,3 +31,21 @@ rechecks, and compare fresh probes with submitted ones. The command stories exer
 The clearance rule still requires a single probe with both a holding answer and a matching target.
 The solver checks that relationship for arbitrary consistent results of the helpers. It does not prove
 the helpers' implementations. Only the clearance expression changed in the lock. Search depth stays at three.
+
+On `31b059c0cc`, [test 53](https://github.com/beep-effect/inventory-import/actions/runs/49842939396/job/153582901220)
+timed out checking reachability of a path the interpreter could not translate. The pinned prover also
+marks a proof as bounded when it traverses an unbounded input collection. Such a result cannot pass
+`Prove.proved`.
+
+On 2026-12-16 Benjamin approved batching duplicate returns in one `ProposalRejected` event. The first
+duplicate keeps the original `proposalId`. The `AlreadyPublished` origin carries the other IDs in
+`additionalProposalIds` only when needed. Both replay and the review projection settle the entire batch.
+An older event with no extra IDs still settles one proposal.
+
+The two proof suites now share the explicit pure functions in `test/proofInputs.ts`. These include
+collection lookups, updates, probe predicates and duplicate selection. The solver assumes those functions
+are deterministic and return valid values. It checks the decisions and event transitions for arbitrary
+consistent answers. It does not verify the collection algorithms themselves. Stories cover three matching
+duplicates alongside nonmatching proposals, review counts, and decoding a single return from before batching.
+Both agent rules now require a nonempty set of observations with every answer holding, as submission already
+requires. Clearance also requires a match for the current blocker. The other six lock entries are unchanged.

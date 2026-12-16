@@ -25,7 +25,10 @@ export const RejectionOrigin = S.TaggedUnion({
     returnReason: ReturnReason.annotateKey({ description: "Why the reviewer returned the claim." })
   },
   AlreadyPublished: {
-    acceptedProposalId: ProposalId.annotateKey({ description: "Proposal accepted in the same commit." })
+    acceptedProposalId: ProposalId.annotateKey({ description: "Proposal accepted in the same commit." }),
+    additionalProposalIds: S.NonEmptyArray(ProposalId.annotateKey({ description: "Another matching proposal." }))
+      .annotateKey({ description: "Remaining duplicates closed by this acceptance." })
+      .pipe(S.OptionFromOptionalKey)
   }
 }).pipe($I.annotate("RejectionOrigin", { description: "A signed return or the acceptance that closed a duplicate." }))
 
@@ -75,6 +78,7 @@ export declare namespace RejectionOrigin {
     export interface Encoded {
       readonly _tag: "AlreadyPublished"
       readonly acceptedProposalId: ProposalId.Encoded
+      readonly additionalProposalIds?: readonly [ProposalId.Encoded, ...ReadonlyArray<ProposalId.Encoded>]
     }
   }
   /**

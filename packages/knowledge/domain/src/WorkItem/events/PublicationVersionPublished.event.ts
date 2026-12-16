@@ -34,6 +34,19 @@ export class Event extends Domain.Event(
 ) {}
 
 /**
+ * Retain all previous revisions in publication order.
+ *
+ * @category combinators
+ */
+export const appendVersion = ({
+  versions,
+  version
+}: {
+  readonly versions: Published["versions"]
+  readonly version: Version
+}) => A.append(versions, version)
+
+/**
  * Append the accepted version using the recorded event time.
  *
  * @category combinators
@@ -49,6 +62,6 @@ export const evolve = evolveOpen<Event>(({ state, event, at }) => {
     ruled: state.ruled,
     challenges: state.challenges,
     lastRecordedAt: O.some(recordedAt),
-    versions: WorkItemState.guards.Published(state) ? A.append(state.versions, version) : [version]
+    versions: WorkItemState.guards.Published(state) ? appendVersion({ versions: state.versions, version }) : [version]
   })
 })
