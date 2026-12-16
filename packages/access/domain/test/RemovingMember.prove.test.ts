@@ -1,6 +1,9 @@
 /**
- * Proves `RemovingMember`, the decision behind `RemoveMember`, for every state of the organization, the member and the sender and every input: no operator or agent removing a member, only an admin in the record, only a member who is in, the count of admins following the role, and the member removed, and every rule of the
- * two aggregates it records on. A rule that is no longer proved fails here by name. What it holds is what must never
+ * Proves `RemovingMember`, the decision behind `RemoveMember`, for every state of the organization, the member, the
+ * sender and the account's claim and every input: no operator or agent removing a member, only an admin in the record,
+ * only a member who is in and under the account named, the count of admins following the role, the member removed,
+ * their account's claim released and another member's left held, and every rule of the three aggregates it records
+ * on. A rule that is no longer proved fails here by name. What it holds is what must never
  * happen; that a valid act is taken is a story's (`Members.story.test.ts`).
  *
  * @packageDocumentation
@@ -29,15 +32,19 @@ layer(NodeServices.layer)("RemovingMember", (it) => {
       expect(notProved(report), said).toEqual([])
       // The rules it keeps: the aggregates' under their names, then its own.
       expect(ruleNames(report), said).toEqual([
+        "AClaimOfAnotherMemberStaysHeld",
         "ARemovedMemberIsRemoved",
         "Member.AMemberKeepsItsOrganizationAndAccount",
+        "MemberAccount.AClaimChangesHolderOnlyThroughFree",
         "NoAgentChangesAMember",
         "NoOperatorChangesAMember",
         "OnlyAMemberWhoIsInIsChanged",
         "OnlyAnAdminInTheRecordChangesAMember",
         "Organization.AFoundedOrganizationStaysFounded",
         "Organization.AnOrganizationKeepsAnAdmin",
-        "TheAdminCountMovesOnlyWithTheMembersRole"
+        "TheAccountNamedIsTheMembers",
+        "TheAdminCountMovesOnlyWithTheMembersRole",
+        "TheRemovedMembersAccountIsFree"
       ])
       // The rest of its report: the states it leaves, that it records, that it never dies, its paths, its checks.
       expect(decisionFailures(report), said).toEqual([])

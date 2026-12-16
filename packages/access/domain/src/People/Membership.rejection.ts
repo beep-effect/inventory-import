@@ -1,7 +1,7 @@
 /**
- * The rejections both member commands return (`ChangeRole`, `RemoveMember`), and how their decide opens
- * (`openMembership`). The one thing not to break: every refusal is asked before anything is recorded, in one order, so
- * a member's record is never told to someone who may not change it.
+ * The rejections the member commands return (`AddMember`, `ChangeRole`, `RemoveMember`), and how their decide opens
+ * (`openAdding`, `openMembership`). The one thing not to break: every refusal is asked before anything is recorded, in
+ * one order, so a member's record is never told to someone who may not change it.
  *
  * @packageDocumentation
  */
@@ -20,6 +20,7 @@ import { Role } from "@inventory/kernel/Role"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import type { Member } from "../Member/Member.aggregate.ts"
 import * as MemberState from "../Member/Member.state.ts"
+import type { MemberAccount } from "../MemberAccount/MemberAccount.aggregate.ts"
 import type { Organization } from "../Organization/Organization.aggregate.ts"
 import * as OrganizationState from "../Organization/Organization.state.ts"
 import { $I } from "../internal/identity.ts"
@@ -119,7 +120,7 @@ export class LastAdmin extends Domain.Rejection(
 }
 
 /**
- * What `openMembership` refuses.
+ * What `openMembership` and `openAdding` refuse.
  *
  * @category errors
  */
@@ -136,6 +137,14 @@ export type MemberReads = {
   readonly member: Domain.Decision.Read<typeof Member>
   readonly sender: Domain.Decision.Read<typeof Member>
 }
+
+/**
+ * What the decision of an add or a removal reads: a member command's reads, and the claim of the member's account in
+ * the organization, keyed `<organizationId>/<userId>`.
+ *
+ * @category models
+ */
+export type ClaimReads = MemberReads & { readonly claim: Domain.Decision.Read<typeof MemberAccount> }
 
 /** What a member command's decide opens on: what its decision read, and the command's organization and sender. */
 type Opening = {
@@ -163,6 +172,21 @@ const openSession = Effect.fn("Membership.openSession")(function* (
 })
 
 /**
+ * Refuse what the record does not allow of the sender: an organization not founded, and a sender the record does not
+ * hold as an admin who is in.
+ */
+const openSender = Effect.fn("Membership.openSender")(function* ({
+  organization,
+  sender
+}: Pick<MemberReads, "organization" | "sender">): Effect.fn.Return<OrganizationState.Founded, MembershipRefusal> {
+  if (!OrganizationState.guards.Founded(organization.state)) return yield* PersonNotFound.make({})
+  if (!MemberState.isAdminIn(sender.state)) {
+    return yield* NotPermitted.make({ required: "admin", held: MemberState.roleHeld(sender.state) })
+  }
+  return organization.state
+})
+
+/**
  * Refuse what the record does not allow: an organization not founded, a sender the record does not hold as an admin
  * who is in, and a member who is not in.
  */
@@ -171,12 +195,9 @@ const openRecords = Effect.fn("Membership.openRecords")(function* ({
   member,
   sender
 }: MemberReads): Effect.fn.Return<Opened, MembershipRefusal> {
-  if (!OrganizationState.guards.Founded(organization.state)) return yield* PersonNotFound.make({})
-  if (!MemberState.isAdminIn(sender.state)) {
-    return yield* NotPermitted.make({ required: "admin", held: MemberState.roleHeld(sender.state) })
-  }
+  const founded = yield* openSender({ organization, sender })
   if (!MemberState.guards.In(member.state)) return yield* PersonNotFound.make({})
-  return { organization: organization.state, member: member.state }
+  return { organization: founded, member: member.state }
 })
 
 /**
@@ -199,4 +220,25 @@ export const openMembership = Effect.fn("Membership.openMembership")(function* (
 }: Opening): Effect.fn.Return<Opened, MembershipRefusal, CurrentActor> {
   yield* openSession(command)
   return yield* openRecords(reads)
+})
+
+/**
+ * Open the decide of an add: read who acts and refuse whoever may not add a member to this organization.
+ *
+ * **Details**
+ *
+ * It refuses as `openMembership` does, in the same order, up to the member: an operator of either kind
+ * (`OperatorNotPermitted`); a session that is not an admin's or carries an agent (`NotPermitted`, holding the
+ * session's role); a sender that is not the person acting (`NotPermitted`); another organization or one not founded
+ * (`PersonNotFound`); and a sender the record does not hold as an admin who is in (`NotPermitted`, holding the
+ * record's role). The member added is not asked here: who they are is the add's own decision.
+ *
+ * @category programs
+ */
+export const openAdding = Effect.fn("Membership.openAdding")(function* ({
+  reads,
+  command
+}: Opening): Effect.fn.Return<OrganizationState.Founded, MembershipRefusal, CurrentActor> {
+  yield* openSession(command)
+  return yield* openSender(reads)
 })
