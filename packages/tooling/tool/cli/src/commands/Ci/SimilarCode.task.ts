@@ -177,18 +177,31 @@ export declare namespace SimilarCodeVerdicts {
   }
 }
 
+class ScanScope extends S.Opaque<ScanScope, { readonly brand: unique symbol }>()(
+  S.Struct({
+    paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files it covers, from the root" }))
+  }).pipe($I.annotate("ScanScope", { description: "The files whose pairs a similar-code discovery covers" }))
+) {}
+
+class ScanGeneration extends S.Opaque<ScanGeneration, { readonly brand: unique symbol }>()(
+  S.Struct({
+    scope: ScanScope.pipe(S.annotateKey({ description: "What the run was asked about" }))
+  }).pipe($I.annotate("ScanGeneration", { description: "What a similar-code discovery was made with" }))
+) {}
+
 /**
  * A similar-code discovery, as the gate reads it
  *
  * **Details**
  *
- * The part of `fallow similar-code --format json` the gate reads: whether the run completed, and the ids of its
- * candidates, which pick the verdicts that belong to it.
+ * The part of `fallow similar-code --format json` the gate reads: the files the run covered, whether it completed, and
+ * the ids of its candidates, which pick the verdicts that belong to it.
  *
  * @category models
  */
 export class SimilarCodeDiscovery extends S.Opaque<SimilarCodeDiscovery, { readonly brand: unique symbol }>()(
   S.Struct({
+    generation: ScanGeneration.pipe(S.annotateKey({ description: "What the discovery was made with" })),
     completion: Completion.pipe(S.annotateKey({ description: "Whether the discovery finished its work" })),
     candidates: S.Array(CandidateKeys).pipe(S.annotateKey({ description: "The ids of every candidate it lists" }))
   }).pipe($I.annotate("SimilarCodeDiscovery", { description: "A similar-code discovery, as the gate reads it" }))
@@ -201,6 +214,7 @@ export declare namespace SimilarCodeDiscovery {
    * @category models
    */
   export interface Encoded {
+    readonly generation: { readonly scope: { readonly paths: ReadonlyArray<string> } }
     readonly completion: {
       readonly status: "complete" | "partial"
       readonly phases: ReadonlyArray<{
@@ -789,20 +803,6 @@ const scanFrom = (input: {
   )
 
 /**
- * `ci similar-code-scan <base> <file>`: fallow's discovery of the functions changed since `base`, written to `file`, run
- * again while its run limit left functions without a vector, at most `scanAttempts` times. Each run reuses the vectors
- * the last one cached, so the discovery a pull request is held to does not depend on how warm the cache was.
- *
- * @category programs
- */
-export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (input: {
-  readonly base: string
-  readonly file: string
-}): Effect.fn.Return<number, RepoError, Repo> {
-  return yield* scanFrom({ args: discover(input), file: input.file, attempt: 1 })
-})
-
-/**
  * How many source files one slice of a full scan starts with: about 80 functions, whose pairs with every other function
  * stay under fallow's 1,000,000 comparisons. A slice that still reaches the limit is halved.
  *
@@ -895,16 +895,17 @@ const halvedSlices = (slice: Slice): ReadonlyArray<Slice> => {
   ]
 }
 
+const sliceFile = (slice: Pick<Slice, "dir" | "name">): string => `${slice.dir}/${slice.name}.json`
+
 /**
- * One slice scanned, resumed while functions lack a vector, and halved while it reaches the comparison limit; a single
- * file that still reaches it is kept, its discovery partial. Answers the discovery files kept.
+ * A slice's discovery kept, or, when it reached the comparison limit, replaced by those of the slice's halves. A single
+ * file that reaches the limit is kept, its discovery partial. Answers the discovery files kept.
  */
-const scanSlice: (slice: Slice) => Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Effect.fn(
-  "Ci.similarCodeSlice"
+const settledSlice: (slice: Slice) => Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Effect.fn(
+  "Ci.similarCodeSettled"
 )(function* (slice: Slice): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const file = repo.join(slice.dir, `${slice.name}.json`)
-  yield* scanFrom({ args: sliceDiscovery({ files: slice.files, file }), file, attempt: 1 })
+  const file = sliceFile(slice)
   const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file))
   if (!comparisonCapped(discovery) || slice.files.length < 2) return [file]
   yield* repo.remove(repo.resolve(repo.root, file))
@@ -913,6 +914,42 @@ const scanSlice: (slice: Slice) => Effect.Effect<ReadonlyArray<string>, RepoErro
   )
   const kept = yield* Effect.forEach(halvedSlices(slice), scanSlice, { concurrency: 1 })
   return A.flatten(kept)
+})
+
+/** One slice scanned, resumed while functions lack a vector, and halved while it reaches the comparison limit. */
+const scanSlice = Effect.fn("Ci.similarCodeSlice")(function* (
+  slice: Slice
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const file = sliceFile(slice)
+  yield* scanFrom({ args: sliceDiscovery({ files: slice.files, file }), file, attempt: 1 })
+  return yield* settledSlice(slice)
+})
+
+/**
+ * `ci similar-code-scan <base> <dir>`: fallow's discovery of the functions changed since `base`, written to `dir`, run
+ * again while its run limit left functions without a vector, at most `scanAttempts` times. Each run reuses the vectors
+ * the last one cached, so the discovery a pull request is held to does not depend on how warm the cache was.
+ *
+ * **Details**
+ *
+ * decision: a-change-s-similar-code-scan-is-split-when-it-reaches-the-comparison-limit
+ *
+ * A change too large for one run is scanned again in halves of its files, as the full scan's slices are, until each
+ * discovery compared every pair it was asked about. Only a single file that reaches the limit alone stays partial.
+ * Answers the discovery files kept, for `ci similar-code` to review.
+ *
+ * @category programs
+ */
+export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (input: {
+  readonly base: string
+  readonly dir: string
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const change: Slice = { dir: input.dir, name: "slice-000", files: [] }
+  const file = sliceFile(change)
+  yield* scanFrom({ args: discover({ base: input.base, file }), file, attempt: 1 })
+  const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file))
+  return yield* settledSlice({ ...change, files: discovery.generation.scope.paths })
 })
 
 /**

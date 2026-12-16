@@ -575,7 +575,7 @@ describe("the jobs of the workflow", () => {
       O.some(
         expect.objectContaining({
           name: "Check and test the catalog's screens + Two reviewers on one draft",
-          timeoutMinutes: 30,
+          timeoutMinutes: 45,
           // Only the screens keep turbo's times, so the row keeps their artifact.
           times: "turbo-runs-web"
         })

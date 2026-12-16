@@ -2,11 +2,14 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
   SimilarCodeDiscovery,
@@ -20,6 +23,7 @@ import {
   halves,
   joinedFindings,
   partialFindings,
+  similarCodeScanStep,
   similarCodeSentence,
   similarCodeSplitStep,
   sliceCandidates,
@@ -34,18 +38,77 @@ import { inTree, json, printed } from "./support/tree.ts"
 const decodeDiscovery = (text: string) =>
   S.decodeResult(S.fromJsonString(SimilarCodeDiscovery))(text).pipe(Result.getOrThrow)
 
-// What `fallow similar-code --format json` writes, cut to its completion and a field the gate does not read.
-const discovery = (completion: {
+interface Discovered {
   readonly status: string
   readonly phases: unknown
   readonly skips: unknown
   readonly candidates?: ReadonlyArray<unknown>
-}) =>
-  decodeDiscovery(
-    json({
-      schema_version: "1",
-      candidates: completion.candidates ?? [],
-      completion: { ...completion, cache: { status: "hit", hits: 3, misses: 0, writes: 0, invalid_entries: 0 } }
+  readonly paths?: ReadonlyArray<string>
+}
+
+// What `fallow similar-code --format json` writes, cut to its scope, its completion and a field the gate does not read.
+const discoveryText = ({ candidates = [], paths = [], ...completion }: Discovered) =>
+  json({
+    schema_version: "1",
+    generation: { threshold: 0.8, scope: { active: true, paths } },
+    candidates,
+    completion: { ...completion, cache: { status: "hit", hits: 3, misses: 0, writes: 0, invalid_entries: 0 } }
+  })
+
+const discovery = (discovered: Discovered) => decodeDiscovery(discoveryText(discovered))
+
+// A fallow whose discovery reaches its comparison limit when it is asked about the files `isCapped` names, with every
+// argv it was run with. A run by `--changed-since` covers `changed`.
+const fallowOver = (input: {
+  readonly changed: ReadonlyArray<string>
+  readonly isCapped: (files: ReadonlyArray<string>) => boolean
+}) => {
+  const asked: Array<ReadonlyArray<string>> = []
+  const fallow = Effect.fnUntraced(function* (): Effect.fn.Return<Repo["Service"], never, Repo> {
+    const repo = yield* Repo
+    const answered = Effect.fnUntraced(function* (
+      args: ReadonlyArray<string>
+    ): Effect.fn.Return<Effect.Success<ReturnType<Repo["Service"]["run"]>>, RepoError> {
+      asked.push(args)
+      const named = A.map(
+        A.filter(A.zip(args, A.drop(args, 1)), ([flag]) => flag === "--file"),
+        ([, file]) => file
+      )
+      const paths = A.contains("--changed-since")(args) ? input.changed : named
+      const limit = { phase: "comparison", reason: "comparison-limit", count: 940800 }
+      const skips = input.isCapped(paths) ? [limit] : []
+      yield* repo.write(
+        repo.resolve(repo.root, A.lastNonEmpty(A.prepend(args, ""))),
+        discoveryText({ status: "partial", phases: [], skips, paths })
+      )
+      return toolAnswer({ code: 0, stdout: "", stderr: "", bytes: new Uint8Array() })
+    })
+    return Repo.of({
+      ...repo,
+      run: dual(
+        (args) => P.isString(args[0]),
+        (_: string, args: ReadonlyArray<string>) => answered(args)
+      )
+    })
+  })
+  return { asked, fallow }
+}
+
+/** Runs `ci similar-code-scan` over `fallow`: the discoveries it answers, and those left in its folder. */
+const scanned = (fallow: () => Effect.Effect<Repo["Service"], never, Repo>) =>
+  inTree(
+    {},
+    Effect.gen(function* () {
+      const repo = yield* fallow()
+      const kept = yield* similarCodeScanStep({ base: "HEAD^1", dir: "out" }).pipe(Effect.provideService(Repo, repo))
+      const entries = yield* repo.entries(repo.join(repo.root, "out"))
+      return {
+        kept,
+        left: A.sort(
+          A.map(entries, (entry) => `out/${entry.name}`),
+          Order.String
+        )
+      }
     })
   )
 
@@ -242,6 +305,47 @@ describe("ci similar-code", () => {
     expect(comparisonCapped(truncated)).toBe(false)
     expect(halves(["a.ts", "b.ts", "c.ts"])).toEqual([["a.ts", "b.ts"], ["c.ts"]])
   })
+
+  it.effect(
+    "scans a change once when fallow compared every pair",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({ changed: ["a.ts", "b.ts"], isCapped: () => false })
+      const { kept, left } = yield* scanned(fallow)
+      expect(kept).toEqual(["out/slice-000.json"])
+      expect(left).toEqual(kept)
+      expect(asked).toHaveLength(1)
+      expect(asked[0]).toContain("--changed-since")
+    })
+  )
+
+  it.effect(
+    "scans a change again in halves until no discovery reaches fallow's comparison limit, and keeps no capped one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({
+        changed: ["a.ts", "b.ts", "c.ts"],
+        isCapped: (files) => files.length > 1 && A.contains("a.ts")(files)
+      })
+      const { kept, left } = yield* scanned(fallow)
+      expect(kept).toEqual(["out/slice-000aa.json", "out/slice-000ab.json", "out/slice-000b.json"])
+      expect(left).toEqual(kept)
+      expect(A.drop(asked, 1)).toEqual([
+        sliceDiscovery({ files: ["a.ts", "b.ts"], file: "out/slice-000a.json" }),
+        sliceDiscovery({ files: ["a.ts"], file: "out/slice-000aa.json" }),
+        sliceDiscovery({ files: ["b.ts"], file: "out/slice-000ab.json" }),
+        sliceDiscovery({ files: ["c.ts"], file: "out/slice-000b.json" })
+      ])
+    })
+  )
+
+  it.effect(
+    "keeps the partial discovery of a change to one file, which cannot be halved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({ changed: ["a.ts"], isCapped: () => true })
+      const { kept } = yield* scanned(fallow)
+      expect(kept).toEqual(["out/slice-000.json"])
+      expect(asked).toHaveLength(1)
+    })
+  )
 
   it("asks fallow for every pair touching a slice's files, all its candidates, into the slice's file", () => {
     expect(sliceDiscovery({ files: ["a.ts", "b.tsx"], file: "out/slice-000.json" })).toEqual([

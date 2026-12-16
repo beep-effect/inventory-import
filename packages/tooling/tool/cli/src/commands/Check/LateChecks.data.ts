@@ -98,8 +98,7 @@ export const lateCheckNames = [
   "Security candidates",
   "Similar functions",
   "Similar functions across the repository",
-  "Every candidate has a verdict",
-  "Every candidate across the repository has a verdict"
+  "Every candidate has a verdict"
 ] as const
 
 /**

@@ -22,7 +22,9 @@ introduces fails the same audit, and `bun run beep laws clones` (part of `bun ru
 clone group `fallow dupes` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
 give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
 candidate with no verdict in `.fallow-similar-code-verdicts/`, one file for each verdict named by its review key
-(`bun run beep ci similar-code`); a discovery fallow left partial at its fixed run limits is reported as a warning. CRAP scores remain review findings. The
+(`bun run beep ci similar-code`). A change with more pairs than fallow compares in one run is scanned again in halves
+of its files, so every pair it touches is compared unless one file alone reaches the limit; that, and what else
+fallow's fixed run limits leave undone, is reported as a warning. CRAP scores remain review findings. The
 [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
 
 ## What the type-check enforces
