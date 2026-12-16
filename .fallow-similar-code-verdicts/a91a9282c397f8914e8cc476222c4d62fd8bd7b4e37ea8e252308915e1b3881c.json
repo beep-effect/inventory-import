@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a91a9282c397f8914e8cc476222c4d62fd8bd7b4e37ea8e252308915e1b3881c",
+  "review_key": "similar-code:review:v1:3230b21f1618eb7803f4e22251c3514a76044d3abcc943c26dd158777a77d34b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheFounderIsTheOneAdmin is a rule of the Founding decision on the state after a founding; AMemberWhoIsInIsCounted is a relation of the whole model between an organization and a member. One is proved on a decision's step, the other across aggregates. Each is a rule the prover and Verify read as written, from the file and line the lock names; the lock holds each rule's own text, so a shared helper would change what is locked and what a failure names."
+}

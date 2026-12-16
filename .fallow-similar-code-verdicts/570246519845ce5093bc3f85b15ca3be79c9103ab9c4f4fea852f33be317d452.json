@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:570246519845ce5093bc3f85b15ca3be79c9103ab9c4f4fea852f33be317d452",
+  "review_key": "similar-code:review:v1:4fa1daed2a6ece7dcba06bec67e9bc53c0b5135fb470526e7a77a0b4812d687d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AJoinedMemberHoldsTheAccountsClaim (AddingMember) says a join leaves the account's claim held by the member asked; AClaimOfAnotherMemberStaysHeld (RemovingMember) says a removal leaves a claim another member holds as it was. They are rules of two decisions over two commands. Each is a rule the prover and Verify read as written, from the file and line the lock names; the lock holds each rule's own text, so a shared helper would change what is locked and what a failure names."
+}
