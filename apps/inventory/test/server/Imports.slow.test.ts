@@ -24,6 +24,9 @@ import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as HttpEffect from "effect/http/HttpEffect"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -395,25 +398,29 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
   )
 })
 
-// The HTTP reader and the typed import client see the exact same D1 database.
-// This test binding reports only what crosses the service boundary.
+// The test service reports only which fields crossed the binding.
+const inspectHandoff = HttpEffect.toWebHandler(
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const source = yield* HttpServerRequest.toWeb(request)
+    const body = yield* request.text
+    return yield* HttpServerResponse.json({
+      path: new URL(source.url).pathname,
+      hasSession: source.headers.has("cookie"),
+      hasPrincipal: source.headers.has("X-Purchasing-Principal"),
+      hasOffer: Str.includes(body, "FR-114"),
+      hasAccount: Str.includes(body, "mem_marcus"),
+      hasFile: Str.includes(body, "food_suppliers.csv")
+    })
+  })
+)
+
+// The HTTP reader and the typed import client see the same D1 database.
 const PurchasingSampleApp = Layer.unwrap(
   Effect.gen(function* () {
     const services = yield* Effect.context<Layer.Success<typeof TypedApp>>()
     const routes = purchasingRoutes({
-      fetch: (input, init) => {
-        const request = new Request(input, init)
-        return request.text().then((body) =>
-          Response.json({
-            path: new URL(request.url).pathname,
-            hasSession: request.headers.has("cookie"),
-            hasPrincipal: request.headers.has("X-Purchasing-Principal"),
-            hasOffer: Str.includes(body, "FR-114"),
-            hasAccount: Str.includes(body, "mem_marcus"),
-            hasFile: Str.includes(body, "food_suppliers.csv")
-          })
-        )
-      }
+      fetch: (input, init) => inspectHandoff(new Request(input, init))
     })
     return TestFetch.layer(routes.pipe(Layer.provide(Layer.succeedContext(services))))
   })
