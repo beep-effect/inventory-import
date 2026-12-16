@@ -21,6 +21,9 @@ import type { GoalSlug } from "./GoalDone.schema.ts"
 import { GoalCriteria, GoalReceipts, evidenceSource } from "./GoalEvidence.schema.ts"
 
 const registry = "verification/criteria.json"
+const fleetFile = ".github/workflows/fleet-ci.yml"
+const fleetJob = "Fleet / Domain verification"
+const api = "repos/{owner}/{repo}/actions"
 const invalid = (message: string) => RepoError.make({ path: registry, message })
 
 const git = Effect.fn("GoalEvidence.git")(function* (
@@ -56,6 +59,38 @@ export const goalRevision = Effect.fn("Goals.revision")(function* (): Effect.fn.
 
 type Witness = Pick<GoalReceipts[number], "runner" | "reference" | "result" | "source" | "problems">
 type JobPage = Effect.Success<ReturnType<typeof evidenceSource.jobs>>
+type Job = JobPage["jobs"][number]
+type Attempt = Effect.Success<ReturnType<typeof evidenceSource.attempt>>
+
+const belongsTo = (attempt: Pick<Attempt, "id" | "run_attempt" | "head_sha">) => (job: Job) =>
+  job.run_id === attempt.id && job.run_attempt === attempt.run_attempt && job.head_sha === attempt.head_sha
+
+// The caller uses a moving main ref. Check the workflow GitHub actually resolved for this attempt.
+const fleetRunner = Effect.fn("GoalEvidence.fleetRunner")(function* (input: {
+  readonly runner: string
+  readonly job: Job
+}): Effect.fn.Return<string, RepoError, Repo> {
+  const { runner, job } = input
+  if (job.name !== fleetJob) return runner
+  const repo = yield* Repo
+  const raw = yield* ghOf(repo)({
+    step: runner,
+    args: ["api", `${api}/runs/${job.run_id}/attempts/${job.run_attempt}`],
+    stdin: ""
+  })
+  const attempt = yield* evidenceSource.attempt(raw).pipe(Effect.mapError(RepoError.fromGhCodecError(runner)))
+  if (!belongsTo(attempt)(job)) return yield* invalid(`${runner} has unrelated Fleet workflow metadata`)
+  const calls = A.filter(
+    attempt.referenced_workflows,
+    (call) => call.path === `beep-effect/inventory-import/${fleetFile}@main`
+  )
+  const call = A.head(calls)
+  if (O.isNone(call) || calls.length !== 1) return yield* invalid(`${runner} has no unique Fleet workflow`)
+  const expected = yield* revision(`${job.head_sha}:${fleetFile}`)
+  const resolved = yield* revision(`${call.value.sha}:${fleetFile}`)
+  if (expected !== resolved) return yield* invalid(`${runner} Fleet workflow differs from the tested revision`)
+  return `${runner} via ${call.value.path} at ${call.value.sha}`
+})
 
 // A matching job on one page cannot establish uniqueness across a truncated or repeated listing.
 const attemptJobs = Effect.fn("GoalEvidence.attemptJobs")(function* (input: {
@@ -78,7 +113,6 @@ const attemptJobs = Effect.fn("GoalEvidence.attemptJobs")(function* (input: {
 const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<Witness, RepoError, Repo> {
   const repo = yield* Repo
   const gh = ghOf(repo)
-  const api = "repos/{owner}/{repo}/actions"
   const step = "Read completed CI pushes to main"
   const page = yield* gh({
     step,
@@ -96,24 +130,19 @@ const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<W
     stdin: ""
   })
   const jobs = yield* attemptJobs({ runner, raw })
-  const matches = A.filter(
-    jobs,
-    (job) =>
-      job.name === "Domain verification" &&
-      job.run_id === id &&
-      job.run_attempt === run_attempt &&
-      job.head_sha === head_sha
-  )
+  const sameAttempt = belongsTo(first.value)
+  const matches = A.filter(jobs, (job) => sameAttempt(job) && A.contains(["Domain verification", fleetJob], job.name))
   const found = A.head(matches)
   if (O.isNone(found) || matches.length !== 1)
     return yield* invalid(`${runner} has no unique Domain verification job for ${head_sha}`)
   const job = found.value
+  const verifiedRunner = yield* fleetRunner({ runner, job })
   const steps = O.getOrElse(job.steps, () => [])
   const checks = A.filter(steps, (item) => item.name === "Check every domain")
   const full = checks.length === 1 && A.every(checks, (item) => O.contains(item.conclusion, "success"))
   const result = O.getOrElse(job.conclusion, () => "unknown")
   return {
-    runner,
+    runner: verifiedRunner,
     source: head_sha,
     reference: job.html_url,
     result,

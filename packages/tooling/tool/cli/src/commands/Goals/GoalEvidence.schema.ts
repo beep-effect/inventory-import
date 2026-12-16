@@ -121,6 +121,21 @@ class GoalJob extends S.Opaque<GoalJob, { readonly brand: unique symbol }>()(
  * @category converting
  */
 export const evidenceSource = {
+  attempt: S.decodeEffect(
+    S.fromJsonString(
+      S.Struct({
+        id: number.annotateKey({ description: "Workflow run that called the reusable workflow" }),
+        run_attempt: number.annotateKey({ description: "Attempt that resolved the reusable workflow" }),
+        head_sha: sha.annotateKey({ description: "Commit tested by the caller" }),
+        referenced_workflows: S.Array(
+          S.Struct({
+            path: text.annotateKey({ description: "Repository, workflow file and requested ref" }),
+            sha: sha.annotateKey({ description: "Revision GitHub resolved for the called workflow" })
+          })
+        ).annotateKey({ description: "Reusable workflows resolved for this attempt" })
+      })
+    )
+  ),
   runs: S.decodeEffect(
     S.fromJsonString(
       S.Struct({ workflow_runs: S.Array(GoalRun).annotateKey({ description: "Latest completed CI push" }) })

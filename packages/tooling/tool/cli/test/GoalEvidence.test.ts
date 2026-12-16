@@ -34,6 +34,7 @@ const claim: GoalCriteria.Encoded[number] = {
   manual: { observer: "test operator", scope: "one retry", reference: "notes.md" }
 }
 const claims = "verification/criteria.json"
+const fleetFile = ".github/workflows/fleet-ci.yml"
 const tree = {
   ...evidence,
   [registry]: json([pricing]),
@@ -53,6 +54,7 @@ const hosted = (source: string) => ({
   source,
   available: true,
   missingJobs: 0,
+  workflows: [{ path: `beep-effect/inventory-import/${fleetFile}@main`, sha: source }],
   jobs: [
     {
       id: 8,
@@ -94,7 +96,9 @@ const main = (input: ReturnType<typeof hosted>) =>
       const pages = jobPages(input)
       const stdout = A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2/jobs?per_page=100")
         ? A.join(A.contains(args, "--paginate") ? pages : A.take(pages, 1), "\n")
-        : json({ workflow_runs: [workflow] })
+        : A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2")
+          ? json({ ...workflow, referenced_workflows: input.workflows })
+          : json({ workflow_runs: [workflow] })
       return Effect.succeed(
         toolAnswer({
           code: input.available ? 0 : 1,
@@ -117,6 +121,40 @@ const verdictOf = (slug: string) =>
 const currentRun = Effect.map(head, hosted)
 const price = verdictOf("price")
 const complete = "out: goals/price: complete"
+
+it.effect("binds the Fleet job to the called workflow and rejects unrelated or ambiguous callers", () =>
+  inGitTree(
+    { ...tree, [fleetFile]: "original workflow" },
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const original = yield* head
+      yield* repo.write(repo.join(repo.root, fleetFile), "updated workflow")
+      yield* committed("change the workflow used by Fleet")
+      const run = yield* currentRun
+      const job = yield* Effect.fromOption(A.head(run.jobs))
+      const fleet = { ...job, name: "Fleet / Domain verification" }
+      const valid = yield* price({ ...run, jobs: [fleet] })
+      expect(valid).toBe(complete)
+      const unrelated = yield* price({ ...run, jobs: [{ ...job, name: "Preview / Domain verification" }] })
+      expect(unrelated).toContain("no unique Domain verification job")
+      const duplicate = yield* price({ ...run, jobs: [fleet, { ...job, id: 9 }] })
+      expect(duplicate).toContain("no unique Domain verification job")
+      const absent = yield* price({ ...run, jobs: [fleet], workflows: [] })
+      expect(absent).toContain("Fleet workflow")
+      const workflows = A.map(run.workflows, (workflow) => ({ ...workflow, sha: original }))
+      const changed = yield* price({ ...run, jobs: [fleet], workflows })
+      expect(changed).toContain("Fleet workflow differs")
+      yield* repo.write(repo.join(repo.root, "goals/old/PLAN.md"), "# Updated notes")
+      yield* committed("leave the called workflow unchanged")
+      const later = yield* head
+      const unchanged = A.map(run.workflows, (workflow) => ({ ...workflow, sha: later }))
+      const context = yield* main({ ...run, jobs: [fleet], workflows: unchanged })
+      const report = yield* Effect.provideContext(evidenceReport("price"), context)
+      const decoded = yield* UnknownValue.FromJson.decodeEffect(report)
+      expect(decoded).toMatchObject([{ source: run.source, runner: expect.stringContaining(later), problems: [] }])
+    })
+  )
+)
 
 it.effect("checks every job page before accepting a unique domain result", () =>
   inGitTree(
