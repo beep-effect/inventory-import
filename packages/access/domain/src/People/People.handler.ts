@@ -16,14 +16,11 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as Query from "@alchemy.run/domain/Query"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
-
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -52,7 +49,6 @@ import {
 } from "./MemberAct.rules.ts"
 import type { MemberCommandsShape } from "./MemberCommands.port.ts"
 import { MemberCommands } from "./MemberCommands.port.ts"
-import * as Membership from "./Membership.rejection.ts"
 import { peopleFounded } from "./PeopleFounding.rules.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
 import { AddPersonWrite, PeopleStore, RemovePersonWrite, RoleLine, SetRoleWrite } from "./PeopleStore.port.ts"

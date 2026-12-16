@@ -436,7 +436,7 @@ describe("Save, through the people endpoint", () => {
       yield* AtomRegistry.mount(opened.registry, peoplePage)
       opened.api.setFieldValue("email", "sam@example.test")
       yield* saved(opened)
-      expect(A.filter(opened.routes, (route) => route.startsWith("POST "))).toEqual(["POST /api/v1/people"])
+      expect(A.filter(opened.routes, Str.startsWith("POST "))).toEqual(["POST /api/v1/people"])
       expect(toastStub.info).toHaveBeenCalledExactlyOnceWith(behind.reason)
       expect(opened.registry.get(addOpen)).toBe(false)
     })

@@ -27,20 +27,20 @@ const accessGroups = HttpApi.make("access").add(IdentityApi).add(PeopleApi).add(
 export const accessRegistry = ({
   network,
   initialValues,
-  model = Layer.empty
+  model
 }: {
   readonly network: HttpClient.HttpClient
   readonly initialValues: ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]>
   readonly model?: Layer.Layer<typeof AccessMemberApi.Client.Identifier>
-}) =>
-  makeRegistry({
+}) => {
+  const http = HttpApiClient.make(accessGroups, { baseUrl: "http://localhost" }).pipe(
+    Layer.effect(AccessClient),
+    Layer.provide(Layer.succeed(HttpClient.HttpClient)(network))
+  )
+  return makeRegistry({
     initialValues: [
       ...initialValues,
-      HttpApiClient.make(accessGroups, { baseUrl: "http://localhost" }).pipe(
-        Layer.effect(AccessClient),
-        Layer.provide(Layer.succeed(HttpClient.HttpClient)(network)),
-        Layer.merge(model),
-        provideApi
-      )
+      model === undefined ? provideApi(http) : http.pipe(Layer.merge(model), provideApi)
     ]
   })
+}

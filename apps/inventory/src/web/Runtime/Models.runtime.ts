@@ -78,7 +78,7 @@ const ModelHttp = HttpClient.HttpClient.pipe(
 )
 
 const AccessSessionClient = RpcMiddleware.layerClient(AccessSession, ({ next, request }) =>
-  Effect.flatMap(withPageMember(request.headers), (headers) => next({ ...request, headers }))
+  withPageMember(request.headers).pipe(Effect.flatMap((headers) => next({ ...request, headers })))
 )
 
 /**

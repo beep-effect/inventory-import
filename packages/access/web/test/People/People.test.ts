@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
@@ -123,7 +124,7 @@ const sam = Person.make({
   joinedAt: O.none()
 })
 const reconciledSam = Person.make(Struct.assign(sam, { name: "Samuel Okafor" }))
-const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" } as const))
+const danaAsEditor = Person.make({ ...dana, role: "editor" })
 const admin = Member.make({
   id: dana.memberId,
   name: DisplayName.make(dana.name),
@@ -132,6 +133,11 @@ const admin = Member.make({
   organizationName: DisplayName.make("Prairie Tools")
 })
 
+type ModelClient = typeof AccessMemberApi.Client.Service
+type RosterFailure = Atom.Failure<typeof people>
+type RoleFailure = Atom.Failure<typeof setRole>
+type RemovalFailure = Atom.Failure<typeof remove>
+
 const receipt = {
   stream: "Member/org_prairie/mem_sam",
   version: 2,
@@ -139,9 +145,13 @@ const receipt = {
   reply: undefined
 }
 
+const acceptWrite: ModelClient["ChangeRole"] & ModelClient["RemoveMember"] = () => Effect.succeed(receipt)
+const listPeople: ModelClient["People"] = () => Effect.succeed([dana, sam])
+const emptyAuditTrail: ModelClient["AuditTrail"] = () => Effect.succeed([])
+
 it.effect(
   "selects Access RPC and stored HTTP in two page registries sharing the same in-process Access host",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | RosterFailure | RemovalFailure, Scope.Scope> {
     const requests: Array<string> = []
     const answered = yield* Person.Collection.JsonValue.encodeEffect([sam])
     const hosted = Access.layer(AccessHandlers).pipe(
@@ -210,17 +220,17 @@ it.effect(
     expect(refusal).toMatchObject({ failure: PersonNotFound.make({ reason: personNotFoundSentence }) })
     stored.set(remove, sam)
     yield* AtomRegistry.getResult(stored, remove, { suspendOnWaiting: true })
-    expect(A.filter(requests, (route) => !route.startsWith("GET "))).toEqual(["DELETE /api/v1/people/mem_sam"])
+    expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual(["DELETE /api/v1/people/mem_sam"])
   })
 )
 
 const onModel = (fixture: {
-  readonly model: typeof AccessMemberApi.Client.Service
+  readonly model: ModelClient
   readonly requests: Array<string>
   readonly who?: Atom.Writable<O.Option<Member>>
 }) => {
   const who = O.match(O.fromUndefinedOr(fixture.who), {
-    onNone: () => Atom.make(O.some(admin) as O.Option<Member>),
+    onNone: () => Atom.make<O.Option<Member>>(O.some(admin)),
     onSome: (who) => who
   })
   const network = HttpClient.make((request, url) =>
@@ -237,12 +247,29 @@ const onModel = (fixture: {
     network,
     model: Layer.succeed(AccessMemberApi.Client, fixture.model),
     initialValues: [provideMember(who), [signedIn, O.some(admin)]]
-  })
+  }).pipe(
+    Effect.tap((registry) =>
+      Effect.all(
+        [
+          AtomRegistry.mount(registry, peoplePage),
+          AtomRegistry.mount(registry, setRole),
+          AtomRegistry.mount(registry, remove)
+        ],
+        { discard: true }
+      )
+    )
+  )
 }
 
 it.effect.each(["role", "removal"] as const)(
   "keeps an optimistic %s through a timed-out receipt read and uses the eventual authoritative list",
-  Effect.fnUntraced(function* (operation: "role" | "removal"): Effect.fn.Return<void, unknown, Scope.Scope> {
+  Effect.fnUntraced(function* (
+    operation: "role" | "removal"
+  ): Effect.fn.Return<
+    void,
+    RosterFailure | RoleFailure | RemovalFailure | Atom.Failure<typeof auditEvents>,
+    Scope.Scope
+  > {
     info.mockClear()
     const sent = yield* Deferred.make<void>()
     const accept = yield* Deferred.make<void>()
@@ -264,24 +291,26 @@ it.effect.each(["role", "removal"] as const)(
       stream: receipt.stream,
       version: receipt.version
     })
+    const changeRoleCall: ModelClient["ChangeRole"] = (_input, options) => commit(String(options?.commandId))
+    const removeMemberCall: ModelClient["RemoveMember"] = (_input, options) => commit(String(options?.commandId))
+    const readPeople: ModelClient["People"] = (_input, options) =>
+      Effect.suspend(() => {
+        const commits = Query.receiptsOf(options?.atLeast)
+        if (A.isReadonlyArrayEmpty(commits)) return Effect.succeed(projected.people)
+        waits.push(commits)
+        if (waits.length === 1) return Effect.fail(behind)
+        return Deferred.succeed(retrying, undefined).pipe(
+          Effect.andThen(Deferred.await(caughtUp)),
+          Effect.map(() => projected.people)
+        )
+      })
     const model = AccessMemberApi.Client.of({
-      ChangeRole: (_input, options) => commit(String(options?.commandId)),
-      RemoveMember: (_input, options) => commit(String(options?.commandId)),
-      AuditTrail: () => Effect.succeed([]),
-      People: (_input, options) =>
-        Effect.suspend(() => {
-          const commits = Query.receiptsOf(options?.atLeast)
-          if (A.isReadonlyArrayEmpty(commits)) return Effect.succeed(projected.people)
-          waits.push(commits)
-          if (waits.length === 1) return Effect.fail(behind)
-          return Deferred.succeed(retrying, undefined).pipe(
-            Effect.andThen(Deferred.await(caughtUp)),
-            Effect.map(() => projected.people)
-          )
-        })
+      ChangeRole: changeRoleCall,
+      RemoveMember: removeMemberCall,
+      AuditTrail: emptyAuditTrail,
+      People: readPeople
     })
     const registry = yield* onModel({ model, requests })
-    yield* AtomRegistry.mount(registry, peoplePage)
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.mount(registry, auditEvents)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
@@ -293,7 +322,7 @@ it.effect.each(["role", "removal"] as const)(
       operation === "role"
         ? [
             { person: dana, saving: false },
-            { person: Person.make(Struct.assign(sam, { role: "editor" })), saving: true }
+            { person: Person.make({ ...sam, role: "editor" }), saving: true }
           ]
         : [{ person: dana, saving: false }]
     )
@@ -314,7 +343,7 @@ it.effect.each(["role", "removal"] as const)(
       { person: reconciledSam, saving: false }
     ])
     expect(A.filter(requests, (route) => route === "GET /api/v1/activity")).toHaveLength(2)
-    expect(A.filter(requests, (route) => !route.startsWith("GET "))).toEqual([])
+    expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual([])
   })
 )
 
@@ -332,14 +361,16 @@ it.effect.each([
   }: {
     readonly refusal: Membership.MembershipRefusal | Membership.LastAdmin
     readonly words: string
-  }): Effect.fn.Return<void, unknown, Scope.Scope> {
+  }): Effect.fn.Return<void, RosterFailure, Scope.Scope> {
     toast.mockClear()
     const requests: Array<string> = []
+    const changeRoleCall: ModelClient["ChangeRole"] = () => Effect.fail(refusal)
+    const removeMemberCall: ModelClient["RemoveMember"] = () => Effect.fail(refusal)
     const model = AccessMemberApi.Client.of({
-      ChangeRole: () => Effect.fail(refusal),
-      RemoveMember: () => Effect.fail(refusal),
-      People: () => Effect.succeed([dana, sam]),
-      AuditTrail: () => Effect.succeed([])
+      ChangeRole: changeRoleCall,
+      RemoveMember: removeMemberCall,
+      People: listPeople,
+      AuditTrail: emptyAuditTrail
     })
     const registry = yield* onModel({ model, requests })
     yield* AtomRegistry.mount(registry, peopleRows)
@@ -362,7 +393,7 @@ it.effect.each([
 
 it.effect(
   "makes the writer unavailable when its site read fails",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Atom.Success<typeof people | typeof remove>, Scope.Scope> {
     const requests: Array<string> = []
     const network = HttpClient.make((request, url) =>
       Effect.sync(() => {
@@ -381,7 +412,7 @@ it.effect(
 
 it.effect(
   "reuses the same command UUID when the first transport answer is lost",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure | RoleFailure, Scope.Scope> {
     const ids: Array<string> = []
     const lost = RpcClientError.RpcClientError.make({
       reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(
@@ -392,49 +423,55 @@ it.effect(
         })
       )
     })
+    const changeRoleCall: ModelClient["ChangeRole"] = (_input, options) =>
+      Effect.suspend(() => {
+        ids.push(String(options?.commandId))
+        if (ids.length === 1) {
+          return Effect.fail(lost)
+        }
+        return Effect.succeed(receipt)
+      })
     const model = AccessMemberApi.Client.of({
-      ChangeRole: (_input, options) =>
-        Effect.suspend(() => {
-          ids.push(String(options?.commandId))
-          if (ids.length === 1) {
-            return Effect.fail(lost)
-          }
-          return Effect.succeed(receipt)
-        }),
-      RemoveMember: () => Effect.succeed(receipt),
-      People: () => Effect.succeed([dana, sam]),
-      AuditTrail: () => Effect.succeed([])
+      ChangeRole: changeRoleCall,
+      RemoveMember: acceptWrite,
+      People: listPeople,
+      AuditTrail: emptyAuditTrail
     })
     const requests: Array<string> = []
     const registry = yield* onModel({ model, requests })
-    yield* AtomRegistry.mount(registry, peoplePage)
     yield* AtomRegistry.mount(registry, people)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     changeRole(registry)({ person: sam, role: "editor" })
     yield* AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true })
     expect(ids).toEqual([expect.stringMatching(/^[\da-f-]{36}$/i), ids[0]])
-    expect(A.filter(requests, (route) => !route.startsWith("GET "))).toEqual([])
+    expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual([])
   })
 )
 
 it.effect(
   "recovers an Add 202 using its signed receipts and accepts a list from which the added member was removed",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    RosterFailure | Atom.Failure<typeof refreshAfterAdd>,
+    Scope.Scope
+  > {
     const waits: Array<ReadonlyArray<Query.AtLeast>> = []
     const requests: Array<string> = []
+    const changeRoleCall: ModelClient["ChangeRole"] = () => Effect.die("Add must not call ChangeRole")
+    const removeMemberCall: ModelClient["RemoveMember"] = () => Effect.die("Add must not call RemoveMember")
+    const readPeople: ModelClient["People"] = (_input, options) =>
+      Effect.sync(() => {
+        const commits = Query.receiptsOf(options?.atLeast)
+        waits.push(commits)
+        return A.isReadonlyArrayEmpty(commits) ? [dana, sam] : [dana]
+      })
     const model = AccessMemberApi.Client.of({
-      ChangeRole: () => Effect.die("Add must not call ChangeRole"),
-      RemoveMember: () => Effect.die("Add must not call RemoveMember"),
-      AuditTrail: () => Effect.succeed([]),
-      People: (_input, options) =>
-        Effect.sync(() => {
-          const commits = Query.receiptsOf(options?.atLeast)
-          waits.push(commits)
-          return A.isReadonlyArrayEmpty(commits) ? [dana, sam] : [dana]
-        })
+      ChangeRole: changeRoleCall,
+      RemoveMember: removeMemberCall,
+      AuditTrail: emptyAuditTrail,
+      People: readPeople
     })
     const registry = yield* onModel({ model, requests })
-    yield* AtomRegistry.mount(registry, peoplePage)
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.mount(registry, refreshAfterAdd)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
@@ -455,21 +492,21 @@ it.effect(
 
 it.effect(
   "drops an outstanding receipt and optimistic row when the page member switches organizations",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure | RemovalFailure, Scope.Scope> {
     const who = Atom.make<O.Option<Member>>(O.some(admin))
     const waiting = yield* Deferred.make<void>()
     const requests: Array<string> = []
+    const readPeople: ModelClient["People"] = (_input, options) =>
+      A.isReadonlyArrayEmpty(Query.receiptsOf(options?.atLeast))
+        ? Effect.succeed([dana, sam])
+        : Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Effect.never))
     const model = AccessMemberApi.Client.of({
-      ChangeRole: () => Effect.succeed(receipt),
-      RemoveMember: () => Effect.succeed(receipt),
-      AuditTrail: () => Effect.succeed([]),
-      People: (_input, options) =>
-        A.isReadonlyArrayEmpty(Query.receiptsOf(options?.atLeast))
-          ? Effect.succeed([dana, sam])
-          : Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Effect.never))
+      ChangeRole: acceptWrite,
+      RemoveMember: acceptWrite,
+      AuditTrail: emptyAuditTrail,
+      People: readPeople
     })
     const registry = yield* onModel({ model, requests, who })
-    yield* AtomRegistry.mount(registry, peoplePage)
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     registry.set(remove, sam)

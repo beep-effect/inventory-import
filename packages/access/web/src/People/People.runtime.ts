@@ -24,7 +24,7 @@ import { accessKeys } from "../Access.data.ts"
 
 // The app provides the generated Context.Service. People uses only one-shot RPC.
 const model = makeModelAtoms(AccessMemberApi.Client, {
-  liveClient: () => Layer.effect(AccessMemberApi.Client, Effect.service(AccessMemberApi.Client))
+  liveClient: () => AccessMemberApi.Client.pipe(Layer.effect(AccessMemberApi.Client))
 })
 
 /** The roster read for a founded organization.

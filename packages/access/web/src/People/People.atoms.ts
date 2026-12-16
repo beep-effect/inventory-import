@@ -64,7 +64,7 @@ const writePath = accessApi.query((api) => api.people.writePath(), {
   reactivityKeys: O.none()
 })
 
-const currentPath = (result: AsyncResult.AsyncResult<PeopleWritePath, unknown>): O.Option<PeopleWritePath> =>
+const currentPath = (result: Atom.Type<typeof writePath>): O.Option<PeopleWritePath> =>
   AsyncResult.isSuccess(result) && !result.waiting ? O.some(result.value) : O.none()
 
 /** Whether the page currently has a writer selection.
@@ -93,16 +93,21 @@ const rosterRefresh = (includeModel: boolean) =>
 const reloadRoster = rosterRefresh(true)
 const reloadStoredRoster = rosterRefresh(false)
 
+type RosterError = Atom.Failure<typeof writePath | typeof storedPeople | typeof modelPeople>
+
 const roster = Atom.readable(
-  (get): AsyncResult.AsyncResult<ReadonlyArray<Person>, unknown> => {
+  (get): AsyncResult.AsyncResult<ReadonlyArray<Person>, RosterError> => {
     get(reloadRoster)
     get(reloadStoredRoster)
     const selection = get(writePath)
     if (AsyncResult.isFailure(selection)) return AsyncResult.failure(selection.cause)
-    return O.match(currentPath(selection), {
-      onNone: () => AsyncResult.initial(true),
-      onSome: (path) => (PeopleWritePath.guards.Model(path) ? get(modelPeople) : get(storedPeople))
-    })
+    return selection.pipe(
+      currentPath,
+      O.match({
+        onNone: () => AsyncResult.initial(true),
+        onSome: (path) => (PeopleWritePath.guards.Model(path) ? get(modelPeople) : get(storedPeople))
+      })
+    )
   },
   (refresh) => refresh(reloadRoster)
 )
@@ -351,7 +356,7 @@ const recoverOldAdd = (answer: ListBehind): Effect.Effect<void, never, AtomRegis
       Effect.sync(() => registry.refresh(roster)).pipe(
         Effect.andThen(AtomRegistry.getResult(registry, roster, { suspendOnWaiting: true })),
         Effect.map(A.some((person: Person) => person.memberId === answer.person.memberId)),
-        Effect.catch(() => Effect.succeed(false)),
+        Effect.orElseSucceed(() => false),
         Effect.flatMap((visible) =>
           visible
             ? Effect.void
@@ -359,6 +364,37 @@ const recoverOldAdd = (answer: ListBehind): Effect.Effect<void, never, AtomRegis
         )
       )
     )
+  )
+
+const recoverAdd = ({
+  answer,
+  here,
+  registry
+}: {
+  readonly answer: ListBehind
+  readonly here: () => boolean
+  readonly registry: AtomRegistry.AtomRegistry
+}): Effect.Effect<
+  void,
+  Effect.Error<ReturnType<typeof readThrough>>,
+  Effect.Services<ReturnType<typeof readThrough>> | AtomRegistry.AtomRegistry
+> =>
+  answer.commits.pipe(
+    O.match({
+      onNone: () => recoverOldAdd(answer),
+      onSome: (commits) =>
+        readThrough(commits).pipe(
+          Effect.retry(recoverySchedule),
+          Effect.tap((list) =>
+            Effect.sync(() => {
+              if (!here()) return
+              if (O.exists(registry.get(peopleWritePath), PeopleWritePath.guards.Model)) registry.set(modelPeople, list)
+              else registry.refresh(roster)
+            })
+          ),
+          Effect.asVoid
+        )
+    })
   )
 
 /** Refresh Add's selected list and recover a committed 202 while People stays open.
@@ -369,8 +405,9 @@ export const refreshAfterAdd = apiRuntime.fn<O.Option<ListBehind>>()(
   (behind) =>
     Effect.flatMap(AtomRegistry.AtomRegistry, (registry) => {
       const pressed = registry.get(memberKey)
+      const here = () => sameMemberKey(pressed, registry.get(memberKey))
       const refresh = Effect.sync(() => {
-        if (!sameMemberKey(pressed, registry.get(memberKey))) return
+        if (!here()) return
         registry.refresh(roster)
         invalidate(accessKeys.activity)
       })
@@ -378,25 +415,10 @@ export const refreshAfterAdd = apiRuntime.fn<O.Option<ListBehind>>()(
         onNone: () => refresh,
         onSome: (answer) =>
           Effect.raceFirst(
-            O.match(answer.commits, {
-              onNone: () => recoverOldAdd(answer),
-              onSome: (commits) =>
-                readThrough(commits).pipe(
-                  Effect.retry(recoverySchedule),
-                  Effect.tap((list) =>
-                    Effect.sync(() => {
-                      if (!sameMemberKey(pressed, registry.get(memberKey))) return
-                      if (O.exists(registry.get(peopleWritePath), PeopleWritePath.guards.Model))
-                        registry.set(modelPeople, list)
-                      else registry.refresh(roster)
-                    })
-                  ),
-                  Effect.asVoid
-                )
-            }).pipe(
+            recoverAdd({ answer, here, registry }).pipe(
               Effect.andThen(
                 Effect.sync(() => {
-                  if (sameMemberKey(pressed, registry.get(memberKey))) invalidate(accessKeys.activity)
+                  if (here()) invalidate(accessKeys.activity)
                 })
               )
             ),

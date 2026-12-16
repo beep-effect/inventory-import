@@ -44,31 +44,33 @@ import { peopleTable } from "./PeopleTable.data.ts"
  * read.
  */
 const skeletonColumns = (binding: typeof peopleBinding) =>
-  Result.match(Result.all({ table: peopleTable, bound: binding }), {
-    onFailure: () => [],
-    onSuccess: ({ table, bound }) => {
-      const labelled = (display: DisplayColumn<PeopleRow>) => ({
-        label: O.some(display.label),
-        width: display.width
-      })
-      const own = A.map(A.zip(table.columns, table.definition.columns), ([column, { opening }]) => ({
-        label: O.some(column.label),
-        ...R.getSomes({ width: opening.width })
-      }))
-      return A.flatten([
-        A.take(own, 1),
-        A.map(
-          A.filter(bound.display, (display) => ColumnPin.is.Start(display.pin)),
-          labelled
-        ),
-        A.drop(own, 1),
-        A.map(
-          A.filter(bound.display, (display) => !ColumnPin.is.Start(display.pin)),
-          labelled
-        )
-      ])
-    }
-  })
+  Result.all({ table: peopleTable, bound: binding }).pipe(
+    Result.match({
+      onFailure: () => [],
+      onSuccess: ({ table, bound }) => {
+        const labelled = (display: DisplayColumn<PeopleRow>) => ({
+          label: O.some(display.label),
+          width: display.width
+        })
+        const own = A.map(A.zip(table.columns, table.definition.columns), ([column, { opening }]) => ({
+          label: O.some(column.label),
+          ...R.getSomes({ width: opening.width })
+        }))
+        return A.flatten([
+          A.take(own, 1),
+          A.map(
+            A.filter(bound.display, (display) => ColumnPin.is.Start(display.pin)),
+            labelled
+          ),
+          A.drop(own, 1),
+          A.map(
+            A.filter(bound.display, (display) => !ColumnPin.is.Start(display.pin)),
+            labelled
+          )
+        ])
+      }
+    })
+  )
 
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *
@@ -80,7 +82,8 @@ export function PeoplePage() {
   const admin = O.exists(who, (member) => hasRole(member.role, "admin"))
   const list = useAtomValue(people)
   const askAgain = useAtomRefresh(people)
-  const canAdd = admin && O.isSome(useAtomValue(peopleWritePath))
+  const writer = useAtomValue(peopleWritePath)
+  const canAdd = admin && O.isSome(writer)
   // The two writes the list's cells make are mounted while the page is, so one under way is not let go.
   useAtomMount(setRole)
   useAtomMount(remove)
