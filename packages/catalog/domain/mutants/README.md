@@ -20,11 +20,11 @@ mutant with it: every run applies every mutant of the file to the package's text
 (`mutants:sample`) included, and one that no longer applies fails the run unrun (on 2026-11-30, 26 did, and only the
 night's run of every mutant applied them). Each runs against its proof
 (`test/Import.prove.test.ts` or the decision's `test/*.prove.test.ts`) and the story files `mutants.json` names in
-`stories`: the three story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`,
-`test/Item.story.test.ts`) and the Api's test
-(`test/CatalogApi.api.test.ts`), which sends every command through `Session` as nobody, a viewer and a member of
-another organization. A failing test of any of the three is a story in what follows. The result is one of these
-classes:
+`stories` (today seven: the Review, Group, Item, Upload and SuggestionDeadline stories and the two Api tests,
+`test/CatalogApi.api.test.ts`, which sends every command through `Session` as nobody, a viewer and a member of another
+organization, and `test/CatalogApis.api.test.ts`). Each runs with every mutant and with the sample, so a story file
+added there adds its own time to each. A failing test of any of them is a story in what follows. The result is one
+of these classes:
 
 | Class | What failed | What it means |
 | --- | --- | --- |
@@ -162,6 +162,22 @@ check that it is the sender's, and the field of `UploadFinished`. All twenty-nin
 decision notices of them is not known, and the first night's run of every mutant says it. Two checks have no mutant,
 because removing either alone changes no answer: the organization check of `DiscardUpload` and of `StageImport`
 (a member of another organization is not the starter, so the starter check refuses the same way).
+
+Six more came with the close of the upload and the suggestions' actor, none of them run yet, so each is kept as held
+by a story. In `StageImport`, the staging made to record only one of its two events: the upload's finish without the
+import's staging (`stage-only-finished`) and the staging without the finish (`stage-only-staged`). In
+`UploadDeadline`, the schedule taken out (`deadline-none`) and the deadline left with no name of its own
+(`deadline-unnamed`), against the story that arms the deadline twice in one run for one beginning and cancels its
+one deadline. And `actingAs` taken out where the suggestion pass ends itself (`actor-pass-ended`) and where its
+deadline is armed (`actor-deadline-armed`): with no actor the command's `decide` finds no `CurrentActor`, and the pass
+never ends. `test/SuggestionDeadline.story.test.ts` joined the story files for the last, since only its stories move
+the clock to a pass's deadline. The stories each of the six lists as failing are those its change is read to break,
+not seen in a run; the first `--only` run of the six writes them from its report.
+
+One more, also not run yet and kept as held by a story: a suggestion pass with no model to ask made to take a call and
+ask anyway (`suggest-asks-with-no-model`, the early answer by the rules taken out of `proposeWith`). In the deadline's
+story the first pass is told there is no key; with the change it asks `CallAllowance` for a call the story did not
+assert, and the story fails.
 
 ## Where they run
 

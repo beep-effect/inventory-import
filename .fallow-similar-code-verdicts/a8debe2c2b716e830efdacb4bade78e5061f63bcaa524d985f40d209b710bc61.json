@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8debe2c2b716e830efdacb4bade78e5061f63bcaa524d985f40d209b710bc61",
+  "review_key": "similar-code:review:v1:0837c0c81417b93c69f342d5f86f48ae7ae552c04452fa28e07b8c1a2d468853",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "`memberAs` of SuggestPress.test.ts makes a member of the test's organization from an id, a display name and a role. `memberOf` of apps/model/test/support/binding.ts builds a member for the model Worker's binding tests in another workspace; a web test cannot import an app's test support. Each is one `Member.make` call over different inputs; a shared builder would only rename the constructor."
+}

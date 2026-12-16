@@ -1,6 +1,6 @@
 /**
- * The rules both member decisions keep, whichever takes the act: `ChangingRole` and `RemovingMember`. Each decision's
- * own file names them under its own rules, and the lock keeps that name's text.
+ * The rules every member decision keeps, whichever takes the act: `AddingMember`, `ChangingRole` and `RemovingMember`.
+ * Each decision's own file names them under its own rules, and the lock keeps that name's text.
  *
  * @packageDocumentation
  */
@@ -12,6 +12,7 @@ import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as MemberState from "../Member/Member.state.ts"
+import type * as MemberAccountState from "../MemberAccount/MemberAccount.state.ts"
 import * as OrganizationState from "../Organization/Organization.state.ts"
 
 /**
@@ -36,7 +37,27 @@ export type MemberTransition<Command> = {
   readonly command: Command
 }
 
-/** What both member decisions' steps hold: the states around the step, and the command's organization and sender. */
+/**
+ * What the decision of an add or a removal reads, before a step or after it: a member decision's states, and the claim
+ * of the member's account in the organization.
+ *
+ * @category models
+ */
+export type ClaimStates = MemberStates & { readonly claim: MemberAccountState.State }
+
+/**
+ * One step the decision of an add or a removal takes: the states it read, with the claim, the command, and the states
+ * after.
+ *
+ * @category models
+ */
+export type ClaimTransition<Command> = {
+  readonly before: ClaimStates
+  readonly after: ClaimStates
+  readonly command: Command
+}
+
+/** What every member decision's step holds: the states around the step, and the command's organization and sender. */
 type MemberStep = MemberTransition<{ readonly organizationId: OrganizationId; readonly by: MemberId }>
 /** A rule that asks who is acting. */
 type Asked = (transition: MemberStep) => Effect.Effect<boolean, never, CurrentActor>

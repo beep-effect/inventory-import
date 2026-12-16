@@ -1,6 +1,6 @@
 /**
  * The rules of every step `RemovingMember` takes. Each is written with its type on its name: the lock keeps a rule's
- * text, and this is that text. The rules both member decisions keep are written once, in `Acting.transition.ts`.
+ * text, and this is that text. The rules every member decision keeps are written once, in `Acting.transition.ts`.
  *
  * @packageDocumentation
  */
@@ -9,7 +9,8 @@ import type * as Effect from "effect/Effect"
 
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import * as MemberState from "../Member/Member.state.ts"
-import type { MemberTransition } from "./Acting.transition.ts"
+import * as MemberAccountState from "../MemberAccount/MemberAccount.state.ts"
+import type { ClaimTransition } from "./Acting.transition.ts"
 import {
   noAgentActs,
   noOperatorActs,
@@ -19,8 +20,8 @@ import {
 } from "./Acting.transition.ts"
 import type * as RemoveMember from "./commands/RemoveMember.command.ts"
 
-/** One step `RemovingMember` takes: the states it read, the command, and the states after. */
-type Transition = MemberTransition<RemoveMember.Command>
+/** One step `RemovingMember` takes: the states it read with the account's claim, the command, and the states after. */
+type Transition = ClaimTransition<RemoveMember.Command>
 /** A rule of every step, answered from the step alone. */
 type Rule = (transition: Transition) => boolean
 /** A rule of every step that asks who is acting. */
@@ -70,3 +71,29 @@ export const TheAdminCountMovesOnlyWithTheMembersRole: Rule = theAdminCountFollo
  * @category properties
  */
 export const ARemovedMemberIsRemoved: Rule = ({ after }) => MemberState.guards.Removed(after.member)
+
+/**
+ * The account the command names is the member's: a removal never names the member under another account.
+ *
+ * @category properties
+ */
+export const TheAccountNamedIsTheMembers: Rule = ({ before, command }) =>
+  MemberState.guards.In(before.member) && before.member.userId === command.userId
+
+/**
+ * After a removal, the member removed holds no claim: their account is free in the organization, or another member's.
+ *
+ * @category properties
+ */
+export const TheRemovedMembersAccountIsFree: Rule = ({ after, command }) =>
+  !MemberAccountState.guards.Held(after.claim) || after.claim.memberId !== command.memberId
+
+/**
+ * A claim another member holds stays theirs: a removal releases only the removed member's own.
+ *
+ * @category properties
+ */
+export const AClaimOfAnotherMemberStaysHeld: Rule = ({ before, after, command }) =>
+  !MemberAccountState.guards.Held(before.claim)
+  || before.claim.memberId === command.memberId
+  || (MemberAccountState.guards.Held(after.claim) && after.claim.memberId === before.claim.memberId)

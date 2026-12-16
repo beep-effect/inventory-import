@@ -83,9 +83,10 @@ export declare namespace Proposed {
  * **Details**
  *
  * The model's answer when one can be asked, the rules' otherwise, each through the guard. `take` takes one call from
- * the day's allowance and is run only when `status` says a model is about to be asked; with no model nothing is
- * taken. `ask` is the one call to the model. Whoever answered is in `answeredBy`, with the reason when it was the
- * rules.
+ * the day's allowance and is run only when `status` says a model is about to be asked. With no model (`status` is
+ * not `On`) nothing is taken and `ask` is never run: the rules answer at once, with `ModelFailed` of that status's
+ * kind as the reason. `ask` is the one call to the model. Whoever answered is in `answeredBy`, with the reason when it
+ * was the rules.
  *
  * @category programs
  */
@@ -104,8 +105,6 @@ export const proposeWith = Effect.fn("Suggestions.proposeWith")(function* <R, R2
       lines: [SuggestionLine.cases.NoQuestions.make({})]
     })
   }
-  // One call from the day's allowance, taken before the call is made, and only when there is a model to ask.
-  const call = ModelAvailability.is.On(input.status) ? yield* input.take : AllowanceAnswer.cases.Taken.make({})
   const byRules = (cause: SuggestionFallback): Proposed => {
     const checked = guard({ source: input.source, answer: answerByRules(asked), by: suggestedByRule })
     return Proposed.make({
@@ -114,6 +113,12 @@ export const proposeWith = Effect.fn("Suggestions.proposeWith")(function* <R, R2
       lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "Rule" })
     })
   }
+  // With no model to ask, the rules answer at once: no call is taken and no model is asked, and the reason is the
+  // trouble the model would have answered with (no key, or AI turned off).
+  const status = input.status
+  if (!ModelAvailability.is.On(status)) return byRules(fallback.ModelFailed.make({ kind: status }))
+  // One call from the day's allowance, taken before the model is asked.
+  const call = yield* input.take
   if (AllowanceAnswer.guards.UsedUp(call)) {
     return call.dailyCalls.pipe(
       O.match({

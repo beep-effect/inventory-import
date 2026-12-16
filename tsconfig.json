@@ -107,6 +107,8 @@
     { "path": "./packages/drivers/shacl/tsconfig.test.json" },
     { "path": "./packages/drivers/rdf-canonize/tsconfig.test.json" },
     { "path": "./packages/drivers/anthropic/tsconfig.test.json" },
-    { "path": "./packages/drivers/openai/tsconfig.test.json" }
+    { "path": "./packages/drivers/openai/tsconfig.test.json" },
+    { "path": "./packages/knowledge/contract/tsconfig.test.json" },
+    { "path": "./packages/knowledge/domain/tsconfig.test.json" }
   ]
 }

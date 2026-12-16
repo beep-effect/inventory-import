@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:215cd46a8cbf0dcbcdf0f866a3fa71da171945b9b3d8777bad1eb83d909bc828",
+  "review_key": "similar-code:review:v1:30ab15e697d6199bf3230fa7db240bd3818bde294ecb7c6213d33994977f3b24",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "touching permits a comment and a declaration on the same line or separated by one line break. adjacent requires a line break followed by a line comment, so it rejects the same-line case."
+}

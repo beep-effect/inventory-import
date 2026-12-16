@@ -34,7 +34,7 @@
     "@types/node": "catalog:",
     "oxigraph": "catalog:",
     "playwright-core": "catalog:",
-    "vite": "^8.4.3",
+    "vite": "^8.4.4",
     "vitest": "catalog:"
   }
 }

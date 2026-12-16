@@ -14,6 +14,7 @@ import { gridKeysCommand } from "./GridKeys.command.ts"
 import { importSampleCommand } from "./ImportSample.command.ts"
 import { itemEditorCommand } from "./ItemEditor.command.ts"
 import { takeBackCommand } from "./TakeBack.command.ts"
+import { takeBackKeptCommand } from "./TakeBackKept.command.ts"
 import { twoReviewersCommand } from "./TwoReviewers.command.ts"
 import { usernameCommand } from "./Username.command.ts"
 
@@ -34,6 +35,7 @@ export const journeyCommand = Command.make("journey").pipe(
     itemEditorCommand,
     usernameCommand,
     importSampleCommand,
-    takeBackCommand
+    takeBackCommand,
+    takeBackKeptCommand
   ])
 )

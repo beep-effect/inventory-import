@@ -61,7 +61,6 @@ import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/Allowan
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
-import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
 import {
   CatalogMemoryRef,
   catalogMemory,
@@ -1097,47 +1096,56 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
 })
 
 describe("the table assistant, over the twins", () => {
-  layer(
-    withCrypto(
-      catalogMemoryWith({
-        answerer: Answerer.scripted({
-          model: "twin/model",
-          answers: [ScriptedAnswer.cases.Trouble.make({ trouble: "Busy", retryable: true })]
-        }),
-        calls: 1
-      })
-    )
-  )("one call that fails", (it) => {
-    it.effect(
-      "spends its call on a typed refusal and records no assistant Activity for the rules",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        StorageUnavailable,
-        Effect.Services<typeof assistantEndpoints> | CatalogMemoryRef
-      > {
-        const assistant = yield* assistantEndpoints
-        const ask = assistant.view(request("sort by name descending")).pipe(as(priya))
-        const first = yield* ask
-        assertTrue(Result.isSuccess(first))
-        expect(first.success.changes).toEqual(sortChanges)
-        expect(first.success.answeredBy).toEqual(
-          AnsweredBy.cases.Rules.make({
-            reason: "The model is busy right now. Try again in a minute. The rules answered instead."
-          })
-        )
-        const second = yield* ask
-        assertTrue(Result.isSuccess(second))
-        expect(second.success.changes).toEqual(sortChanges)
-        expect(second.success.answeredBy).toEqual(
-          AnsweredBy.cases.Rules.make({
-            reason: usedUpSentence(memoryUsedUpWords)
-          })
-        )
-        const activity = yield* said("Asked for a view")
-        expect(activity).toEqual([])
-      })
-    )
-  })
+  // A model that is busy, and one whose answer is not a `ViewCommand`, are each the declared `AiUnavailable`, never a
+  // defect: the rules answer with its reason, and the day's one call is spent, so the next request finds it used.
+  for (const failing of [
+    {
+      name: "a model that is busy",
+      script: ScriptedAnswer.cases.Trouble.make({ trouble: "Busy", retryable: true }),
+      reason: "The model is busy right now. Try again in a minute."
+    },
+    {
+      name: "a model whose answer does not fit",
+      script: ScriptedAnswer.cases.Answer.make({ value: { changes: "sort by name", cannot: "" } }),
+      reason: "The model answered, but its answer could not be used. Nothing it said was kept; try again."
+    }
+  ]) {
+    layer(
+      withCrypto(
+        catalogMemoryWith({
+          answerer: Answerer.scripted({ model: "twin/model", answers: [failing.script] }),
+          calls: 1
+        })
+      )
+    )(failing.name, (it) => {
+      it.effect(
+        "answers by the rules with the reason, spends the day's one call and records no assistant Activity",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          StorageUnavailable,
+          Effect.Services<typeof assistantEndpoints> | CatalogMemoryRef
+        > {
+          const assistant = yield* assistantEndpoints
+          const ask = assistant.view(request("sort by name descending")).pipe(as(priya))
+          const result = yield* ask
+          assertSuccess(
+            Result.map(result, ({ answeredBy }) => answeredBy),
+            AnsweredBy.cases.Rules.make({ reason: `${failing.reason} The rules answered instead.` })
+          )
+          // The rules still do the work: the same sort, read from the words.
+          expect(Result.map(result, ({ changes }) => changes)).toEqual(Result.succeed(sortChanges))
+          // The call was taken before the model was asked, so the next request finds the day's allowance used.
+          const next = yield* ask
+          assertSuccess(
+            Result.map(next, ({ answeredBy }) => answeredBy),
+            AnsweredBy.cases.Rules.make({ reason: usedUpSentence(memoryUsedUpWords) })
+          )
+          const activity = yield* said("Asked for a view")
+          expect(activity).toEqual([])
+        })
+      )
+    })
+  }
 
   layer(
     withCrypto(
@@ -1213,7 +1221,7 @@ describe("the table assistant, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         StorageUnavailable,
-        SecureRandom.SecureRandom | AssistantLog | ModelAllowance | Answerer | CatalogMemoryRef
+        Effect.Services<typeof assistantEndpoints> | CatalogMemoryRef
       > {
         const assistant = yield* assistantEndpoints.pipe(as(elena))
         const first = yield* assistant.view(request("sort by name descending")).pipe(as(priya))

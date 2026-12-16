@@ -12,12 +12,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { UnknownValue } from "@beep/schema/Wire"
+import * as Utf8 from "@beep/text/Utf8"
 import { thunk0 } from "@beep/utils/thunk"
 
 import { MalformedLine } from "./JsonlError.schema.ts"
 import { LineSlice } from "./LineSlice.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { utf8Length } from "./internal/utf8.ts"
 
 /**
  * A line that parsed as JSON, paired with the slice it came from.
@@ -142,7 +142,7 @@ export const Line = {
    *
    * @category getters
    */
-  byteLength: utf8Length,
+  byteLength: Utf8.byteLength,
 
   /**
    * Split text into candidate lines with byte-exact offsets.
@@ -179,7 +179,7 @@ export const Line = {
       const terminated = index < terminatedCount
       const hadCarriageReturn = terminated && Str.endsWith("\r")(raw)
       const content = hadCarriageReturn ? Str.slice(0, -1)(raw) : raw
-      const length = utf8Length(content)
+      const length = Utf8.byteLength(content)
       const end = offset + length + (terminated ? (hadCarriageReturn ? 2 : 1) : 0)
       return [
         end,

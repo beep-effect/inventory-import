@@ -17,6 +17,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -27,6 +28,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { UnknownValue } from "@beep/schema/Wire"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "./internal/identity.ts"
 
@@ -222,7 +224,7 @@ export const projectFieldTier: {
   ): R.ReadonlyRecord<string, unknown> => stripNulls(pickFields({ value, fields: fieldNamesOf(tiers[tier]) }))
 )
 
-const jsonSizeEncoder = new TextEncoder()
+const jsonSize = (value: unknown) => Result.map(UnknownValue.FromJson.encodeUnknownResult(value), Utf8.size)
 
 /**
  * Measures the UTF-8 byte length of a value serialized as compact JSON.
@@ -244,9 +246,9 @@ const jsonSizeEncoder = new TextEncoder()
  * @category getters
  */
 export const estimateJsonSize = (value: unknown): number =>
-  Result.match(UnknownValue.FromJson.encodeUnknownResult(value), {
+  Result.match(jsonSize(value), {
     onFailure: () => Number.POSITIVE_INFINITY,
-    onSuccess: (json) => jsonSizeEncoder.encode(json).byteLength
+    onSuccess: ByteSize.toNumberUnsafe
   })
 
 const TIER_ORDER: ReadonlyArray<FieldTierName> = A.reverse(FieldTierName.literals)
@@ -543,12 +545,13 @@ export const projectWithinBudget: {
    */
   (options: ProjectWithinBudgetOptions): (value: R.ReadonlyRecord<string, unknown>) => FieldProjectionOutcome
 } = dual(2, (value: R.ReadonlyRecord<string, unknown>, options: ProjectWithinBudgetOptions): FieldProjectionOutcome => {
-  const budgetBytes = S.Natural.make(options.budgetBytes)
+  const budget = ByteSize.bytes(S.Natural.make(options.budgetBytes))
   const inline = pipe(
     TIER_ORDER,
     A.findFirst((tier) => {
       const projected = projectFieldTier(value, tier, options.tiers)
-      return estimateJsonSize(projected) <= budgetBytes
+      const size = jsonSize(projected)
+      return Result.isSuccess(size) && ByteSize.isLessThanOrEqualTo(size.success, budget)
         ? O.some(FieldProjectionOutcome.cases.Inline.make({ tier, value: projected }))
         : O.none()
     })

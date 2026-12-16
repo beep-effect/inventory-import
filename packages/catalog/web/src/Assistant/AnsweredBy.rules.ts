@@ -25,9 +25,8 @@ const providerName = (provider: string): string => (provider === "openrouter" ? 
  *
  * @category formatting
  */
-export const answeredByLine = (answeredBy: AnsweredBy): string =>
-  AnsweredBy.match(answeredBy, {
-    Rules: (by) => `Answered by the rules: ${by.reason}`,
-    Model: (by) =>
-      `Answered by ${by.fallback ? "a fallback model, " : ""}${by.model} through ${providerName(by.provider)}`
-  })
+export const answeredByLine: (answeredBy: AnsweredBy) => string = AnsweredBy.match({
+  Rules: (by) => `Answered by the rules: ${by.reason}`,
+  Model: (by) =>
+    `Answered by ${by.fallback ? "a fallback model, " : ""}${by.model} through ${providerName(by.provider)}`
+})

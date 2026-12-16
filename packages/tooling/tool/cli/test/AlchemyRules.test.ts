@@ -94,6 +94,14 @@ layer(Layer.merge(Digest.layerWebCrypto, Deflate.layer))("vendor alchemy, the ar
     })
   )
 
+  it("writes the full UTF-8 byte count in a multibyte pax path record", () => {
+    const name = "é😀"
+    const archive = tarArchive([member({ name, body: "", mode: 0o644, mtime: 499162500 })])
+    const record = encoder.encode("15 path=é😀\n")
+    expect(archive.subarray(512, 512 + record.length)).toEqual(record)
+    expect(archive[512 + record.length]).toBe(0)
+  })
+
   it("reads back an archive of regular files, and refuses a member of another type by name", () => {
     expect(Result.getOrThrow(tarMembers(tarArchive([short])))).toEqual([short])
     expect(tarMembers(tarArchive([long]))).toEqual(
