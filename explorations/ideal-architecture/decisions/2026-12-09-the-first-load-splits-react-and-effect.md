@@ -2,7 +2,7 @@
 type: Decision
 title: "The browser's first load gives React and Effect chunks of their own"
 date: 2026-12-09
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -14,6 +14,8 @@ recommended: "Vendor split + budget"
 answer: "Vendor split + budget"
 governs:
   - apps/inventory/vite.config.ts#firstLoad
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-16-the-first-load-splits-every-library-from-the-app"
 ---
 
 # The browser's first load gives React and Effect chunks of their own

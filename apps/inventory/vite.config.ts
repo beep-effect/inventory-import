@@ -254,22 +254,23 @@ const workerPlugins = ({
       ]
 
 /**
- * How the browser's first load is cut into files: React and Effect each get a chunk of their own, and the rest of what
- * the page loads before anything else is one more. A deploy changes the app's code far more often than either
- * library, so a person who comes back after one keeps the two libraries' files and fetches only the app's (about 275 kB
- * of 448 kB brotli). A first visit fetches 12 kB more than one chunk would, in four files instead of two.
+ * How the browser's first load is cut into files: React, Effect and the UI SDK each get a chunk of their own, the other
+ * libraries share one, and the app's own code that the page loads before anything else is one more. A deploy changes
+ * the app's code far more often than a library, so a person who comes back after one keeps the four library files and
+ * fetches only the app's (about 219 kB of 557 kB brotli). A first visit fetches 2 kB more than with the libraries in
+ * the app's chunk, in six script files instead of four.
  *
  * Each group takes only modules on the first load (`$initial`): one that only a lazy screen imports stays in that
  * screen's chunk. Without the last group, the modules the first load shares with lazy screens became files of their own:
  * 41 on the first load, 31 kB more brotli.
  *
- * The warning limit is the budget for the largest of the three, the app's own, set just above its 1,102 kB when the
- * split was made. Most of that is the catalog's domain and contract, which the API client and the model clients bring in
- * before sign-in. A chunk that grows past it warns on every build.
+ * The warning limit is the budget for the largest of the five, the app's own, set just above its 922 kB when the
+ * libraries left it. Most of that is the catalog's domain and contract, which the API client and the model clients
+ * bring in before sign-in. A chunk that grows past it warns on every build.
  */
 const firstLoad = {
-  // decision: 2026-12-09-the-first-load-splits-react-and-effect
-  chunkSizeWarningLimit: 1150,
+  // decision: 2026-12-16-the-first-load-splits-every-library-from-the-app
+  chunkSizeWarningLimit: 950,
   rolldownOptions: {
     output: {
       codeSplitting: {
@@ -278,9 +279,11 @@ const firstLoad = {
             name: "react",
             test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
             tags: ["$initial"],
-            priority: 3
+            priority: 5
           },
-          { name: "effect", test: /node_modules[\\/]effect[\\/]/, tags: ["$initial"], priority: 2 },
+          { name: "effect", test: /node_modules[\\/]effect[\\/]/, tags: ["$initial"], priority: 4 },
+          { name: "ui-sdk", test: /node_modules[\\/]@ui-sdk[\\/]/, tags: ["$initial"], priority: 3 },
+          { name: "vendor", test: /node_modules[\\/]/, tags: ["$initial"], priority: 2 },
           { name: "app", tags: ["$initial"], priority: 1 }
         ]
       }
