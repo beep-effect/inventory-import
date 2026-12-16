@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b7466e6ac3139b35258f5ce7f3aae24bfa537e15ad43499c02c8bc9f29dfe1e",
+  "review_key": "similar-code:review:v1:2a3f7e70b8597cbda2e2bdc08b8bb2254f3669aea3e1d2717189c999b3d18a3b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "answerTally measures elapsed time from run creation to one named answer. jobTallies groups all jobs by name and reports wait and work separately."
+}

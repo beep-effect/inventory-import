@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:95405a3880e9f19d72983e6faface3b36974b616b54067edb28f0195484cc168",
+  "review_key": "similar-code:review:v1:cdd3ac8bd44120615f39c855ed099efcf600b525986c96a9e6d6b98be89fcd39",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A held claim may become free. A present member must stay present with unchanged organization, member and user IDs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b71df723996eb88dd1c1b7a54de8e748c68569541c4988f9f322370a1b8bad1d",
+  "review_key": "similar-code:review:v1:b0887811b52826713a1a49af58f8a7e6fdf07bbda34546d086964b795fc8ef99",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Git constructs a handle from supplied parts. guardSpawner installs a layer tracking commands, finalizers, signals and control file descriptors."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c94d3d97cf9abab9cd35499f251af25705a694074f72aa2f474608bbf82bbd5",
+  "review_key": "similar-code:review:v1:40e2235b009dc844da7303f36ebb1fcf5cf3033148a96a42b82daa96f36fefd1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The tsconfig property optionally canonicalizes generated samples before comparison. DocText checks the original caller-supplied value directly."
+}
