@@ -91,8 +91,8 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
 export const reviewOf = (state: WorkItemState): Pick<Published, "pending" | "ruled"> =>
   WorkItemState.isAnyOf(["Unpublished"])(state)
     ? {
-        pending: O.getOrElse(state.pending, () => HashMap.empty<ProposalId, Proposal>()),
-        ruled: O.getOrElse(state.ruled, () => HashSet.empty<ProposalId>())
+        pending: O.isSome(state.pending) ? state.pending.value : HashMap.empty<ProposalId, Proposal>(),
+        ruled: O.isSome(state.ruled) ? state.ruled.value : HashSet.empty<ProposalId>()
       }
     : { pending: state.pending, ruled: state.ruled }
 

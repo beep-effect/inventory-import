@@ -5,10 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -198,8 +198,8 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const decode = S.decodeUnknownEffect(Unpublished)
     const initial = yield* decode({ status: "Unpublished", head: 0, challenges: [] })
-    expect(O.isNone(initial.pending)).toBe(true)
-    expect(O.isNone(initial.ruled)).toBe(true)
+    assertNone(initial.pending)
+    assertNone(initial.ruled)
     const empty = reviewOf(initial)
     expect(HashMap.isEmpty(empty.pending)).toBe(true)
     expect(HashSet.isEmpty(empty.ruled)).toBe(true)
