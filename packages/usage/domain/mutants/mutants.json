@@ -15,6 +15,18 @@
       "why": "field, rule: who asked, on a day's first call; EveryCallSaysWhoAndWhatFor breaks"
     },
     {
+      "key": "evolve-sameday",
+      "why": "check, rule: carrying a full closed day's count into the next day breaks NeverMoreThanFortyInADay"
+    },
+    {
+      "key": "evolve-newday-taken",
+      "why": "field, rule: counting the first call after midnight as zero breaks ANewDayStartsAtOne and NeverMoreThanFortyInADay"
+    },
+    {
+      "key": "evolve-newday-day",
+      "why": "field, story: moving the first call after midnight one day ahead gives the wrong date in the midnight story"
+    },
+    {
       "key": "evolve-newday-organization",
       "why": "field, rule: a new day, opened from the closed one, taking the event's organization; AnAllowanceNeverChangesOrganization breaks, and no story sees it"
     },
