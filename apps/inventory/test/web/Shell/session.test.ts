@@ -273,11 +273,19 @@ describe("opening a private demo from an email", () => {
     expect(sent()).toEqual([sessionRead, redemption])
     // Opening replaces the button. The request stays active beyond the registry's 400 ms idle timeout.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
-    unmountButton()
-    yield* settle.pipe(
-      Effect.andThen(() => vi.advanceTimersByTime(1000)),
+    yield* Effect.sync(unmountButton).pipe(
       Effect.andThen(settle),
-      Effect.ensuring(Effect.sync(() => vi.useRealTimers()))
+      Effect.andThen(
+        Effect.sync(() => {
+          vi.advanceTimersByTime(1000)
+        })
+      ),
+      Effect.andThen(settle),
+      Effect.ensuring(
+        Effect.sync(() => {
+          vi.useRealTimers()
+        })
+      )
     )
     expect(registry.get(entry.openDemo).waiting).toBe(true)
     answerAt(t.page, 1, receipt, 200)
