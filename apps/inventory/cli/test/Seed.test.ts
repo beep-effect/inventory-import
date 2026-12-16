@@ -24,13 +24,13 @@ import { SeedOperator } from "../src/commands/Seeds/Seed.schema.ts"
 import { matchesSeedRoster, seedPeople } from "../src/commands/Seeds/SeedPeople.task.ts"
 
 const origin = "https://inventory-website-pr-2021-example.example.workers.dev"
-const deployment: SeedDeployment.Encoded = {
+const deployment = {
   stage: "pr-2021",
   url: origin,
   seedSiteWorker: "inventory-website-pr-2021-example",
   seedRosterId: "297d28a4-f5cd-46bf-a531-1b87c3658064",
   seedAuthStore: "D1"
-}
+} satisfies SeedDeployment.Encoded
 
 it.effect(
   "reads the requested deployment and refuses wrong stages, origins and Worker names",
