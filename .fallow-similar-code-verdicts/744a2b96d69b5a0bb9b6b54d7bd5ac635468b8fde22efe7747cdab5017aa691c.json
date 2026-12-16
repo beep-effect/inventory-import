@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:744a2b96d69b5a0bb9b6b54d7bd5ac635468b8fde22efe7747cdab5017aa691c",
+  "review_key": "similar-code:review:v1:dba633234078b045ff58b7de987b0656f2d858f9ae2c526f59acdbdec8025cac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "addOf makes an AddMember command with a role; removalOf makes a RemoveMember command, which has no role. Each is a test builder for one command class; a shared builder would take the class and an optional role and say less at each call than the two names do."
+}

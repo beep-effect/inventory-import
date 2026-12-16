@@ -25,8 +25,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { ExtractionResult } from "@beep/file-processing/Extraction/Extraction"
-import { PosInt } from "@beep/file-processing/PosInt/PosInt"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
+import { PosInt } from "@beep/schema/PosInt"
 import { URLStr } from "@beep/schema/URL"
 import { UnknownValue } from "@beep/schema/Wire"
 import {

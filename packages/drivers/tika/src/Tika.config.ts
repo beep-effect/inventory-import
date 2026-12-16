@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { PosInt } from "@beep/file-processing/PosInt/PosInt"
+import { PosInt } from "@beep/schema/PosInt"
 import { URLStr } from "@beep/schema/URL"
 
 import { $I } from "./internal/identity.ts"

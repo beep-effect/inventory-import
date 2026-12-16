@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b63a81ea9cdf99b6fa4123486bf06dfb026a6402bd3788299c3bff62ff992abe",
+  "review_key": "similar-code:review:v1:c862aa7e851e71c335d2a3e129954428f25b4d33cad16731bb94c3e082c28b71",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheFounderIsTheAccountNamed (Founding) says the founder is in under the account named; AJoinedMemberIsInTheOrganizationAndIdAsked (AddingMember) says a joined member is in the organization and under the id asked, with an empty-events case. Different decisions and commands. Each is a rule the prover and Verify read as written, from the file and line the lock names; the lock holds each rule's own text, so a shared helper would change what is locked and what a failure names."
+}
