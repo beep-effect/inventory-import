@@ -17,6 +17,7 @@ import { itemEditorCommand } from "./ItemEditor.command.ts"
 import { takeBackCommand } from "./TakeBack.command.ts"
 import { takeBackKeptCommand } from "./TakeBackKept.command.ts"
 import { twoReviewersCommand } from "./TwoReviewers.command.ts"
+import { uiVerificationCommand } from "./UiVerification.command.ts"
 import { usernameCommand } from "./Username.command.ts"
 
 /**
@@ -32,6 +33,7 @@ export const journeyCommand = Command.make("journey").pipe(
     browserHandoffCommand,
     browserAccountsCommand,
     gridKeysCommand,
+    uiVerificationCommand,
     twoReviewersCommand,
     itemEditorCommand,
     usernameCommand,

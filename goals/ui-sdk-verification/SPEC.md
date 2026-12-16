@@ -2,7 +2,7 @@
 type: Goal
 title: Verify kit controls and the Result dialog in Chromium
 description: Run four paired browser checks locally and in CI, require three for merge and compare advisory geometry with the styled Result screen.
-status: active
+status: done
 from: explorations/ui-sdk-verification
 ---
 
@@ -35,14 +35,14 @@ until they have paired evidence of their own. Other screens and browser engines 
 The commands below describe the implementation target. Each paired check must distinguish its
 deliberate defect from a clean run and pass again when the defect is removed.
 
-- [ ] From a fresh checkout, `bun run beep app journey ui-verification` finds “Next item” in the SDK snapshot and diagnoses the missing label even when the button remains present.
-- [ ] The same command sends a real Tab from a known starting point, identifies the focused button and reports the wrong focus target when the button is skipped.
-- [ ] The same command verifies the specific refusal of “Take back 2 items” and zero calls. Without the marker in the test comparison, it sees success and exactly one harmless call.
-- [ ] The same command distinguishes a clipped trigger from a clean center hit at 390 × 844 and reports the page width independently. A geometry-only failure or missing measurement is visible and advisory.
-- [ ] App CLI tests run by `bun run --cwd apps/inventory test` prove a failed required check, lost detection, unavailable browser, failed mount, missing bridge or unrelated refusal cannot pass. One failed assertion does not suppress the remaining checks.
-- [ ] [CI planner tests](../../packages/tooling/tool/cli/test/CiPlan.test.ts) cover kit, Result, bridge, harness and SDK dependency changes, a docs-only comparison and the full merge check. The hosted Chrome job runs the suite independently of grid selection and shows separate required and advisory results.
-- [ ] On the styled Result screen, record clean, temporarily clipped and restored states at 390 × 844 and 1440 × 900 in [QA](../../docs/qa/QA.md). Include bounds, hit results, keyboard access, screenshots, duration and discrepancies. Geometry stays advisory.
-- [ ] The command's `--help` and the QA instructions explain how to reproduce and interpret failures. `bun run beep docs check` and `bun run check:changed` pass.
+- [x] From a fresh checkout, `bun run beep app journey ui-verification` finds “Next item” in the SDK snapshot and diagnoses the missing label even when the button remains present.
+- [x] The same command sends a real Tab from a known starting point, identifies the focused button and reports the wrong focus target when the button is skipped.
+- [x] The same command verifies the specific refusal of “Take back 2 items” and zero calls. Without the marker in the test comparison, it sees success and exactly one harmless call.
+- [x] The same command distinguishes a clipped trigger from a clean center hit at 390 × 844 and reports the page width independently. A geometry-only failure or missing measurement is visible and advisory.
+- [x] App CLI tests run by `bun run --cwd apps/inventory test` prove a failed required check, lost detection, unavailable browser, failed mount, missing bridge or unrelated refusal cannot pass. One failed assertion does not suppress the remaining checks.
+- [x] [CI planner tests](../../packages/tooling/tool/cli/test/CiPlan.test.ts) cover kit, Result, bridge, harness and SDK dependency changes, a docs-only comparison and the full merge check. The hosted Chrome job runs the suite independently of grid selection and shows separate required and advisory results.
+- [x] On the styled Result screen, record clean, temporarily clipped and restored states at 390 × 844 and 1440 × 900 in [QA](../../docs/qa/QA.md). Include bounds, hit results, keyboard access, screenshots, duration and discrepancies. Geometry stays advisory.
+- [x] The command's `--help` and the QA instructions explain how to reproduce and interpret failures. `bun run beep docs check` and `bun run check:changed` pass.
 
 ## Decisions
 

@@ -2,7 +2,7 @@
 type: Goal
 title: Use effect/Record for dictionary operations
 description: Migrate confirmed dictionary operations across owned TypeScript, capture patterns during migration and enforce proven cases in local checks and CI.
-status: active
+status: done
 from: explorations/effect-record
 ---
 
@@ -56,7 +56,7 @@ reconcile all 4,564 rows and track subsequent findings.
 
 ## Acceptance
 
-- [ ] Run the [corpus procedure](../../explorations/effect-record/research/02-method.md)
+- [x] Run the [corpus procedure](../../explorations/effect-record/research/02-method.md)
   and repeat the [specialist searches](../../explorations/effect-record/research/04-searches.md)
   at launch and on the final tree. Record revisions, installed exports, file counts,
   drift, exclusions and new IDs. Reconcile every baseline ID and new finding using
@@ -65,29 +65,32 @@ reconcile all 4,564 rows and track subsequent findings.
 - [x] Run the repo CLI's Comments tests and package check for REC-3554. Show equal
   file counts for empty and populated ledgers, unchanged place totals and preserved
   numeric typing. Link the change and proof to the first pattern.
-- [ ] For every migration batch, record the affected package check and focused test
+- [x] For every migration batch, record the affected package check and focused test
   commands, results and commits. Run `bun run check:changed` and check changed
   TypeScript with `check_traits` as required. Verify each migration has a pattern,
   positive fixture, near miss and evidence for runtime behavior or type parity.
-- [ ] Run the new typed check and its fixture tests. Record the Oxlint capability
+- [x] Run the new typed check and its fixture tests. Record the Oxlint capability
   probe, existing `preferEffectRecord` coverage and the selected implementation.
   For each proven family, demonstrate a failure naming the location, reason and
   replacement, then a pass after correction. Include aliases, shadowing, pipes,
   renamed locals, unrelated objects, project boundaries and protected files.
-- [ ] Run `bun run check`, `bun run check:changed` and `bun run check:full`.
+- [x] Run `bun run check`, `bun run check:changed` and `bun run check:full`.
   Prove selection for affected files including scratchpad and tooling. Capture
   hosted CI job links, tested head and base, actual execution versus cache, and a
   controlled regression that fails for this rule locally and on CI. Restore the
   clean tree and prove the same paths pass before merge.
-- [ ] Run the edit-hook tests for actionable hints on ambiguous cases and silence
+- [x] Run the edit-hook tests for actionable hints on ambiguous cases and silence
   on compliant examples. Verify the approved Record trait, decision and standards
   entry, and run a focused trait check against representative files. Update
   [Effect-first](../../.agents/skills/effect-first-development/SKILL.md) and
   [Crispen](../../.agents/skills/crispen/SKILL.md) with a migrated example and
   counterexample each. Run `bun run beep docs check`.
-- [ ] Run `bun run beep docs packet goals/effect-record` and audit the final
+- [x] Run `bun run beep docs packet goals/effect-record` and audit the final
   inventories, plan history, merged implementation PRs and proof links. Close
   through the [repository procedure](../README.md#running-a-goal-with-goal).
+
+The [inventory audit](history/2026-12-16-audit.md) links the merged changes,
+verification runs and final counts.
 
 ## Decisions
 

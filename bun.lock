@@ -142,6 +142,7 @@
         "drizzle-kit": "catalog:",
         "drizzle-orm": "catalog:",
         "embedded-postgres": "catalog:",
+        "esbuild": "0.28.2",
         "messageformat": "4.1.0",
         "n3": "catalog:",
         "oxlint": "catalog:",

@@ -934,6 +934,49 @@ describe("the check an allocated job runs on its plan", () => {
     const slowGridPartition = A.findFirst(partitions, (p) => p.id === "slow-grid").pipe(O.getOrThrow)
     expect(partitionExtrasFor({ partition: slowGridPartition, tasks: slowGridAlloc.tasks })).toEqual(["DataGrid"])
 
+    const uiPackages = [
+      ...packages,
+      pkg({ name: "@inventory/ui", dir: "packages/foundation/ui-system/ui", scripts: checks, dependencies: [] })
+    ]
+    const withKit = A.map(uiPackages, (entry) =>
+      entry.name === "@inventory/app"
+        ? pkg(Struct.assign(entry, { dependencies: [...entry.dependencies, "@inventory/ui"] }))
+        : entry
+    )
+    const extrasForChange = (event: PlanEvent) => (file: string) => {
+      const plan = planFor({
+        event,
+        change: ChangeRead.cases.Read.make({
+          base: "0123456789abcdef",
+          packages: withKit,
+          taskReads: [],
+          taskSpecs: baseSpecs,
+          changedFiles: [file]
+        }),
+        table: partitions
+      })
+      return A.flatMap(
+        matrixFor({ plan, table: partitions, job: "parts", ceiling: packingCeiling }),
+        (row) => row.extras
+      )
+    }
+    for (const file of [
+      "packages/foundation/ui-system/ui/src/components/button.tsx",
+      "packages/catalog/web/src/Result/ResultTakeBack.component.tsx",
+      "apps/inventory/src/web/Shell/AgentBridge.browser.ts",
+      "apps/inventory/cli/src/commands/Journey/UiVerification.command.ts",
+      "apps/inventory/cli/test/UiVerification.test.ts",
+      "packages/foundation/ui-system/ui/package.json",
+      "package.json",
+      "bun.lock"
+    ]) {
+      expect(extrasForChange("pull_request")(file), file).toContain("UiVerification")
+    }
+    expect(extrasForChange("pull_request")("docs/qa/QA.md")).not.toContain("UiVerification")
+    expect(extrasForChange("merge_group")("package.json")).toContain("UiVerification")
+    expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).toContain("UiVerification")
+    expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).not.toContain("DataGrid")
+
     const monotonePlan = planFor({
       event: "pull_request",
       change: ChangeRead.cases.Read.make({

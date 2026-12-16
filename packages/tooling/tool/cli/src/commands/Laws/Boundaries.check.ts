@@ -1191,7 +1191,7 @@ export const Unknown = Data.taggedEnum<Unknown>()
  *
  * @category getters
  */
-export const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => {
+export const kindOf = (workspace: Pick<Workspace, "dir" | "manifest">): Result.Result<WorkspaceKind, Unknown> => {
   if (Str.includes("/apps/")(workspace.dir)) return Result.succeed(WorkspaceKind.cases.App.make({}))
   const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
   const context = O.flatMap(workspace.manifest.beep, (block) => block.context)
@@ -1509,8 +1509,10 @@ const isHost = (kind: WorkspaceKind): boolean => WorkspaceKind.guards.Context(ki
 /**
  * Whether the registry closes the file an entry of a context's package names to an importer: the finding's parts when
  * it does. The ending of a kind under an older name (`renamed`) is asked as that kind.
+ *
+ * @category getters
  */
-const closedTo = ({
+export const closedTo = ({
   from,
   target
 }: {

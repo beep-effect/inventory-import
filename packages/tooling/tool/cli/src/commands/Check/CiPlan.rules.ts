@@ -244,6 +244,7 @@ const extraRequiredTask: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   StaticReference: O.some("build"),
   StartupCpu: O.some("build"),
   DataGrid: O.some("test:slow"),
+  UiVerification: O.some("test"),
   Ripgrep: O.some("test:second"),
   JavaFromPin: O.some("reason")
 }
