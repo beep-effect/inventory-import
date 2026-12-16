@@ -15,6 +15,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -75,7 +76,8 @@ export const AuditTrailStoreOverMemberRows: Layer.Layer<AuditTrailStore, never, 
       const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
       const lines = yield* linesOf(organization)
       // Newest first by the line's own time; a tie puts the later-written line first, as the people twin does.
-      return lines.pipe(
+      return pipe(
+        lines,
         A.reverse,
         A.map((line) => activityOf(words, line)),
         A.sort(newestFirst),
