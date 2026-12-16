@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6527a0e0042c612a72f1f9cc4f4319fc3ab599630fda48575878b3521b7357ce",
+  "review_key": "similar-code:review:v1:58872eae548882c7db2241393e03af577d04c585f8744710af298d4ba619e0c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportReview.api.test recordOf is a SessionLookup double that refuses every session and drops removed members via a Ref; Session.test judging always judges the one given member signed in at epoch 0."
+}
