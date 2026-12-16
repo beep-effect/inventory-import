@@ -11,6 +11,7 @@ options:
 recommended: "Start empty"
 answer: "Start empty"
 governs:
+  - apps/model/src/Access.host.ts
   - apps/model/src/Catalog.host.ts
 ---
 

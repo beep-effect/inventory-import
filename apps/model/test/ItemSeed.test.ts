@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
@@ -30,6 +31,7 @@ const Hosted = modelsOn({
   platform: Domain.InMemory,
   sessions: PeopleStillIn,
   catalogStores: CatalogTwins,
+  accessStores: AccessModelStoresMemory,
   receipts: processReceiptKey
 })
 

@@ -1,9 +1,10 @@
 /**
  * An organization's people on D1 and Better Auth. `find`, `list` and `accountByEmail` read through Better Auth's
- * adapter. `add` and `setRole` call Better Auth's `api.addMember` and `api.updateMemberRole` and record their
- * `PersonAdded` and `RoleChanged` activity lines from the organization after-hooks. `setRole` checks the last-admin
- * rule before calling Better Auth, serialized per organization, and passes the acting person's headers. `remove`
- * stays our own write because activity and imports keep a foreign key on `member`.
+ * adapter, `list` as `PeopleList` reads it, the read the access model's `People` query makes. `add` and `setRole`
+ * call Better Auth's `api.addMember` and `api.updateMemberRole` and record their `PersonAdded` and `RoleChanged`
+ * activity lines from the organization after-hooks. `setRole` checks the last-admin rule before calling Better Auth,
+ * serialized per organization, and passes the acting person's headers. `remove` stays our own write because activity
+ * and imports keep a foreign key on `member`.
  *
  * @packageDocumentation
  */
@@ -14,8 +15,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
@@ -31,9 +30,10 @@ import { D1, NoRows } from "@beep/d1/D1"
 import { Drizzle } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Person } from "@inventory/access-contract/People/values/Person.value"
+import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { PeopleList } from "@inventory/access-domain/People/PeopleList.port"
 import type { AddPersonWrite, PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import { PeopleStore, SetRoleWrite, lineFor } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
@@ -50,10 +50,11 @@ import { DisplayName, Instant } from "@inventory/kernel/Text"
 
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
+import { PeopleListD1 } from "./PeopleList.adapter.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
 import type { StoredMember, StoredUser } from "./internal/authRead.ts"
-import { AuthModels, findAuthRow, findAuthRows, resolveMemberName, usersForMembers } from "./internal/authRead.ts"
+import { AuthModels, findAuthRow, personOfMember } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
 import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
 import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
@@ -120,11 +121,6 @@ const current = ({ org, member: memberId }: Scoped): SQL | undefined =>
 /** A member may be removed while they are not the last admin: the audit line and the removal share it. */
 const removable = (r: Scoped): SQL | undefined => and(current(r), or(ne(member.role, "admin"), anotherAdmin(r)))
 
-const personOrder: Order.Order<Person> = Order.combine(
-  Order.mapInput(Order.String, (person) => person.name),
-  Order.mapInput(Order.String, (person) => person.memberId)
-)
-
 /**
  * `PeopleStore` over `member` and `user`. Reads go through Better Auth's adapter; `add` and `setRole` call Better
  * Auth's `api.addMember` and `api.updateMemberRole`; `remove` stays our named write so `member` rows remain unlinked
@@ -137,6 +133,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
   PeopleStore,
   Effect.gen(function* () {
     const auth = yield* BetterAuth
+    const people = yield* PeopleList
     const { batch } = yield* D1
 
     const locks = MutableHashMap.empty<OrganizationId, Semaphore.Semaphore>()
@@ -147,20 +144,6 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       MutableHashMap.set(locks, org, lock)
       return lock
     }
-
-    const toPerson = Effect.fnUntraced(function* (options: {
-      readonly row: StoredMember
-      readonly user: O.Option<StoredUser>
-    }): Effect.fn.Return<Person> {
-      const name = yield* resolveMemberName({ member: options.row, user: options.user })
-      return Person.make({
-        memberId: options.row.id,
-        name,
-        email: options.user.pipe(O.map((found) => found.email)),
-        role: options.row.role,
-        joinedAt: options.row.createdAt
-      })
-    })
 
     const hydratePerson = Effect.fnUntraced(function* (
       found: O.Option<StoredMember>
@@ -175,29 +158,8 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
           where: [{ field: "id", value: row.userId.value }]
         })
       }
-      const person = yield* toPerson({ row, user })
+      const person = yield* personOfMember({ member: row, user })
       return O.some(person)
-    })
-
-    const listPeople = Effect.fnUntraced(function* (
-      org: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<Person>, BetterAuthError | S.SchemaError> {
-      const rows = yield* findAuthRows({
-        adapter: auth.adapter,
-        spec: AuthModels.member,
-        where: [
-          { field: "organizationId", value: org },
-          { field: "removedAt", value: null }
-        ]
-      })
-      if (!A.isReadonlyArrayNonEmpty(rows)) return []
-      const users = yield* usersForMembers({ adapter: auth.adapter, rows })
-      const people = yield* Effect.forEach(
-        rows,
-        (row) => toPerson({ row, user: row.userId.pipe(O.flatMap((id) => R.get(users, id))) }),
-        { concurrency: 1 }
-      )
-      return A.sort(people, personOrder)
     })
 
     const findMembership = (input: { readonly org: OrganizationId; readonly userId: UserId }) =>
@@ -319,10 +281,11 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       }).pipe(Effect.flatMap(hydratePerson), readRefused("People.one"))
     })
 
+    // The People page's list is the one `PeopleList` reads, which the access model's `People` query reads too.
     const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
       organization: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<Person>, StorageUnavailable> {
-      return yield* listPeople(organization).pipe(readRefused("People.list"))
+      return yield* people.list(organization)
     })
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
       email: AccountEmail
@@ -491,4 +454,4 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     })
     return PeopleStore.of({ find, list, accountByEmail, add, setRole, remove })
   })
-).pipe(Layer.provide(Drizzle.layer))
+).pipe(Layer.provide(Drizzle.layer), Layer.provide(PeopleListD1))

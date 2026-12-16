@@ -35,6 +35,7 @@ import * as Domain from "@alchemy.run/domain"
 import { throwInTest } from "@beep/test-throw"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
@@ -129,6 +130,7 @@ const bindingTo = Effect.fnUntraced(function* (
       platform: Domain.InMemory,
       sessions: lookupSeeing(seen),
       catalogStores: CatalogTwins,
+      accessStores: AccessModelStoresMemory,
       receipts: processReceiptKey
     })
   )
