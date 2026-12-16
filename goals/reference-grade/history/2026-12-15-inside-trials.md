@@ -1,14 +1,15 @@
 ---
 type: History
-title: "Three changes in fresh clones at f462562d19"
+title: "Three changes in fresh clones at the reference point"
 description: "Assignments, command transcripts and hosted check results for the Warehouse context, Shelf code and a unit proposal."
 ---
 
-# Three changes in fresh clones at f462562d19
+# Three changes in fresh clones at the reference point
 
 The [trial assignments](2026-12-15-trial-assignments.txt) include the
 [generated app trial](2026-12-15-fresh-trials.md). The three inside agents worked independently.
-Each clone shared the same base with the reference, `f462562d19cf75495017ac468a536a57eb4403bb`.
+The three initial clones started at the reference, `f462562d19cf75495017ac468a536a57eb4403bb`.
+The field repeat started at `ea273f8cbe` after the ontology guidance changed.
 Each hosted workflow checked out the source commit below before the frozen install and
 `bun run check`. The workflow itself lived on a separate commit. Terminal formatting and
 trailing whitespace were removed from the transcripts and personal paths were redacted.
@@ -180,7 +181,20 @@ The agent changed the editor fixture to supply `O.some(item.shelfCode)` and remo
 unused imports from the examples in
 [45520acc](https://github.com/beep-effect/inventory-import/commit/45520accbdbeee4de268f882e73a75886dfc7ab5).
 The [fourth hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49677658395/job/153018236982)
-checks this source commit.
+checked out `45520accbdbeee4de268f882e73a75886dfc7ab5`.
+
+**Passed.** All 750 tasks of `bun run check` passed in 1 hour 31 minutes 41 seconds, with
+zero cached. The catalog web type check passed along with six editor state tests and six
+editor rule examples. The item proof, 70 ontology tests and 27 table row parity tests passed.
+The declared tables matched the snapshot and migrated database.
+
+The [contract tests](https://github.com/beep-effect/inventory-import/blob/45520accbdbeee4de268f882e73a75886dfc7ab5/packages/catalog/contract/test/ItemEdit.test.ts)
+distinguish omission, clearing with null and setting a trimmed value. The
+[editor tests](https://github.com/beep-effect/inventory-import/blob/45520accbdbeee4de268f882e73a75886dfc7ab5/packages/catalog/web/test/Items/ItemEdit.form.test.ts)
+check that a cleared box stays blank while an untouched box takes a newer value.
+The repeat supplies the field result for Step 14. The hosted check did not establish browser
+appearance or refresh the separate Verify lock. The implementation stays in the trial clone
+and its CI branch.
 
 ## Unit proposal
 
