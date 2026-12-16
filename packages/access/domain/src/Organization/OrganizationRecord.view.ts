@@ -1,12 +1,10 @@
 /**
- * Whether the access model holds an organization as founded, kept per organization and read by the site's
- * server: the switch that sends an organization's people writes to the model once it is founded and keeps every
- * other organization on today's path. It is the organization's own state, folded by each event's own `evolve`,
- * so the view and the {@link Organization} aggregate cannot come to read an event differently; an Api never
- * serves an aggregate, and this is the one read of it the site has. The one thing not to break: it is served on
- * the server's Api only, which no browser reaches, so it needs no session and tells a page nothing.
+ * The site's server can read this view to check whether the access model has founded an organization.
  *
  * **Details**
+ *
+ * The view uses the same event handlers as the {@link Organization} aggregate. The server can check whether
+ * the organization has been founded without exposing the aggregate to a browser or requiring a user session.
  *
  * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
  *
@@ -28,9 +26,10 @@ import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
  *
  * **Details**
  *
- * One organization's state, as the site's server reads it before an add, a change of role or a removal.
- * {@link OrganizationState.Unfounded} keeps the organization on today's path. {@link OrganizationState.Founded}
- * sends the act to the model. A key with no founding event reads the initial state, `Unfounded`.
+ * When the membership projection has already written rows for the organization, {@link peopleFounded}
+ * selects the access model without reading this view. Otherwise, it checks the organization's record.
+ * {@link OrganizationState.Founded} sends membership changes to the model. Without a founding event,
+ * the view starts in {@link OrganizationState.Unfounded} and the site uses its existing membership store.
  *
  * **Gotchas**
  *

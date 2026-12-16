@@ -1,11 +1,11 @@
 /**
- * How the People handlers send an organization's people acts to the access model once it is founded: whether the
- * model holds the organization as founded, the add, the change of a role and the removal as the model's commands, and
- * the organization's people read back once the model's rows have caught up with an act. The one thing not to break:
- * an organization the model does not hold as founded is never sent an act, so each organization has one writer of its
- * people at every commit, today's path or the model.
+ * The People handlers use {@link MemberCommands} to add members, change roles and remove members through
+ * the access model. They can then wait for the projected rows to reflect a command before reading the people list.
  *
  * **Details**
+ *
+ * Each organization has one writer. {@link peopleFounded} selects the model when the membership store
+ * has recorded a projection or the model reports that the organization has been founded.
  *
  * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
  *
