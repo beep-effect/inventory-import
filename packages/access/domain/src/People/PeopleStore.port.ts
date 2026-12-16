@@ -262,6 +262,38 @@ const byName = Order.combine(
 )
 
 /**
+ * A stored membership under an account in one organization
+ *
+ * @see {@link AccountMembership.Encoded} for the stored row it is read from.
+ *
+ * @category models
+ */
+export class AccountMembership extends S.Opaque<AccountMembership, { readonly brand: unique symbol }>()(
+  S.Struct({
+    memberId: MemberId.pipe(S.annotateKey({ description: "The id of the account's stored member row" })),
+    role: Role.pipe(S.annotateKey({ description: "The role held on the stored member row" })),
+    removed: S.Boolean.pipe(S.annotateKey({ description: "Whether the stored member row has a removal stamp" }))
+  }).pipe($I.annotate("AccountMembership", { description: "A stored membership under an account in one organization" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+export declare namespace AccountMembership {
+  /**
+   * The stored membership read by the add handler.
+   *
+   * @see {@link AccountMembership} for the membership it decodes to.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly memberId: MemberId.Encoded
+    readonly role: Role.Encoded
+    readonly removed: boolean
+  }
+}
+
+/**
  * What {@link PeopleStore} does: read an organization's people, and add, change or remove one with its audit line.
  *
  * @category services
@@ -282,6 +314,11 @@ export interface PeopleStoreShape {
     readonly organization: OrganizationId
     readonly member: MemberId
   }) => Effect.Effect<O.Option<UserId>, StorageUnavailable>
+  /** A row linked to the account, including a row with a removal stamp. */
+  readonly membershipOfAccount: (scope: {
+    readonly organization: OrganizationId
+    readonly userId: UserId
+  }) => Effect.Effect<O.Option<AccountMembership>, StorageUnavailable>
   /**
    * Whether the access model's `MemberRows` has written this organization's people rows: on D1, a marker of it stands.
    * Once it has, the organization was founded on the model and its people are the model's to change, whatever the
@@ -372,6 +409,19 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         function* (scope): Effect.fn.Return<O.Option<UserId>> {
           const state = yield* Ref.get(ref)
           return O.flatMap(found(state, scope.organization, scope.member), MemoryMembership.userOf)
+        }
+      )
+      const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = Effect.fn("People.membershipOfAccount")(
+        function* (scope): Effect.fn.Return<O.Option<AccountMembership>> {
+          const state = yield* Ref.get(ref)
+          const row = A.findFirst(
+            state.memberships,
+            (row) => row.member.organizationId === scope.organization && MemoryMembership.isLinkedTo(row, scope.userId)
+          )
+          // A retired row in the twin has already dropped its account link.
+          return O.map(row, (row) =>
+            AccountMembership.make({ memberId: row.member.id, role: row.member.role, removed: false })
+          )
         }
       )
       const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("People.rowsWritten")(function* (
@@ -477,7 +527,17 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           })
         }
       )
-      return PeopleStore.of({ list, find, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
+      return PeopleStore.of({
+        list,
+        find,
+        accountOf,
+        membershipOfAccount,
+        rowsWritten,
+        accountByEmail,
+        add,
+        setRole,
+        remove
+      })
     })
   )
 }

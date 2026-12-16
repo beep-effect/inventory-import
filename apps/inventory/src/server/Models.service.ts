@@ -6,8 +6,8 @@
  * **Details**
  *
  * The development stack and deployed Workers reach the model Worker over the `MODEL` service binding.
- * Standalone Vite runs `modelsOn` in the site Worker with in-memory storage. It handles the same calls
- * but cannot push a live update to a different request.
+ * Standalone Vite runs `modelsOn` in the site Worker with in-memory storage. It handles the same calls, and its live
+ * reads once the Worker gives them sockets (`liveReadsOn`).
  *
  * decision: bun-run-dev-starts-alchemys-stack-and-keeps-its-data
  *
@@ -43,7 +43,6 @@ import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
-import { nameUuidOf } from "@beep/text/NameUuid"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -293,11 +292,12 @@ export interface ModelsShape {
   readonly accessMember: Effect.Effect<ClientOf<typeof AccessMemberApi>, never, Scope.Scope>
   /**
    * A named operator's founding of a new organization, sent to the access model's admin Api as the operator's own
-   * session (the headers a model call carries), which the Api judges again (`AdminSession`). The route derives both
-   * ids from the operator's idempotency key. A refusal the command declares comes back typed;
+   * session (the headers a model call carries), which the Api judges again (`AdminSession`). The route supplies
+   * the idempotent command id. A refusal the command declares comes back typed;
    * anything else (the model not reached, a session it refuses) is the records not reached.
    */
   readonly found: (founding: {
+    readonly commandId: string
     readonly command: FoundOrganization.Command
     readonly headers: Headers.Headers
   }) => Effect.Effect<void, FoundOrganization.Refusal | StorageUnavailable>
@@ -429,9 +429,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
    * holds, so a call is
    * judged here as it is there. Built once for the Worker's life, so the day's count lasts until the dev server
-   * restarts. A live read does not work here: the memory host answers an upgrade with the runtime's own WebSocket
-   * pair, which a request Effect's web adapter does not give it. The Match step waits on one, so its column selects
-   * and its Review button stay disabled under plain Vite; an import's Match and Review are run under `bun run dev`.
+   * restarts. A live read needs a request that can be upgraded, which Effect's web adapter does not give: the Worker
+   * lays `liveReadsOn` over these, and without it a live read is answered 400.
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     Models.overHosted().pipe(Layer.provide(Models.hostedInMemory(host)))
@@ -523,9 +522,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
 
 /**
  * A request answered by an Api this Worker hosts in memory, as `request` addresses it, in a scope of its own; one the
- * Api cannot answer is a 400, with `failed` logged.
+ * Api cannot answer is a 400, with its step and the kind of failure logged.
  */
-const answeredInMemory = Effect.fnUntraced(function* <E>(call: {
+const answeredInMemory = Effect.fnUntraced(function* <E extends { readonly reason: unknown }>(call: {
   readonly serve: Effect.Effect<
     HttpServerResponse.HttpServerResponse,
     E,
@@ -537,9 +536,9 @@ const answeredInMemory = Effect.fnUntraced(function* <E>(call: {
   return yield* call.serve.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, call.request),
     Effect.scoped,
-    Effect.catch(() =>
+    Effect.catch((failure) =>
       Effect.logWarning("A model's Api could not answer the call in memory").pipe(
-        Effect.annotateLogs("app.step", call.step),
+        Effect.annotateLogs({ "app.step": call.step, "error.type": Span.errorType(failure.reason) }),
         Effect.as(HttpServerResponse.empty({ status: 400 }))
       )
     )
@@ -711,19 +710,10 @@ const FoundingRefused = S.Union([...FoundOrganization.Command.rejects]).pipe(
  */
 const foundOver = (admin: Effect.Effect<ClientOf<typeof AccessAdminApi>, never, Scope.Scope>): ModelsShape["found"] =>
   Effect.fn("Models.found")(function* ({
+    commandId,
     command,
     headers
   }): Effect.fn.Return<void, FoundOrganization.Refusal | StorageUnavailable, Scope.Scope> {
-    // Decisions replay an accepted receipt by command id without comparing the payload. Scope the receipt to the
-    // input so a changed request under the same key reaches the already-founded check for the same organization.
-    const commandId = yield* nameUuidOf(
-      `FoundOrganization:command:${command.organizationId}:${command.memberId}:${command.userId}:${command.name}`
-    ).pipe(
-      Effect.fromOption,
-      Effect.catchTag("NoSuchElementError", () =>
-        Effect.die(Invariant.make({ message: "The founding command id could not be derived" }))
-      )
-    )
     const client = yield* admin
     yield* client
       .FoundOrganization(command, { commandId, headers: carriedOf(headers) })

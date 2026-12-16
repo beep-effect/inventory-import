@@ -14,7 +14,8 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 
-import { UserId } from "@inventory/kernel/Ids"
+import { OrganizationName } from "@inventory/access-domain/Organization/values/OrganizationName.value"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageUnreachable } from "@inventory/kernel/Storage"
@@ -22,11 +23,49 @@ import { storageUnreachable } from "@inventory/kernel/Storage"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * A stored organization and the ids of its earliest eligible admin
+ *
+ * @see {@link StoredFounding.Encoded} for the roster row it is read from.
+ *
+ * @category models
+ */
+export class StoredFounding extends S.Opaque<StoredFounding, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: OrganizationName.pipe(S.annotateKey({ description: "The stored organization's name" })),
+    memberId: S.OptionFromNullOr(MemberId).pipe(
+      S.annotateKey({ description: "The eligible admin's stored member id" })
+    ),
+    userId: S.OptionFromNullOr(UserId).pipe(S.annotateKey({ description: "The account linked to the eligible admin" }))
+  }).pipe(
+    $I.annotate("StoredFounding", { description: "A stored organization and the ids of its earliest eligible admin" })
+  )
+) {}
+
+export declare namespace StoredFounding {
+  /**
+   * The row read from the D1 roster.
+   *
+   * @see {@link StoredFounding} for the organization and admin ids it decodes to.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: OrganizationName.Encoded
+    readonly memberId: MemberId.Encoded | null
+    readonly userId: UserId.Encoded | null
+  }
+}
+
+/**
  * Checks that Better Auth knows the account and the D1 member roster can reference it.
  *
  * @category services
  */
 export interface FoundingAccountsShape {
+  /** The stored organization, with admin ids absent when nobody is eligible. */
+  readonly storedFounding: (
+    organizationId: OrganizationId
+  ) => Effect.Effect<O.Option<StoredFounding>, StorageUnavailable>
   readonly canFound: (id: UserId) => Effect.Effect<boolean, StorageUnavailable>
 }
 
@@ -49,6 +88,29 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
         Result: S.Struct({ id: UserId }),
         execute: (id) => sql`SELECT id FROM "user" WHERE id = ${id} LIMIT 1`
       })
+      const rosterFounding = SqlSchema.findOneOption({
+        Request: OrganizationId,
+        Result: StoredFounding,
+        execute: (organizationId) => sql`
+          SELECT organization.name, admin.id AS memberId, admin.userId
+          FROM organization
+          LEFT JOIN member AS admin ON admin.id = (
+            SELECT id FROM member
+            WHERE organizationId = organization.id AND role = 'admin'
+              AND removedAt IS NULL AND userId IS NOT NULL
+            ORDER BY createdAt, id
+            LIMIT 1
+          )
+          WHERE organization.id = ${organizationId}
+        `
+      })
+      const storedFounding: FoundingAccountsShape["storedFounding"] = (organizationId) =>
+        rosterFounding(organizationId).pipe(
+          Effect.catchTags({
+            SqlError: (failure) => storageUnreachable({ during: "Read", failure }),
+            SchemaError: () => Effect.die(Invariant.make({ message: "The D1 founding roster did not decode" }))
+          })
+        )
       const canFound: FoundingAccountsShape["canFound"] = Effect.fn("FoundingAccounts.canFound")(
         function* (id): Effect.fn.Return<boolean, StorageUnavailable> {
           const account = yield* adapter
@@ -64,7 +126,7 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
           return O.isSome(roster)
         }
       )
-      return FoundingAccounts.of({ canFound })
+      return FoundingAccounts.of({ canFound, storedFounding })
     })
   )
 }

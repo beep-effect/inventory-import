@@ -38,7 +38,6 @@ export const LedgerLaw = LiteralKit([
   "atom-builds",
   "atom-names",
   "block-files",
-  "comment-paths",
   "component-names",
   "defaults",
   "diagnostics",
@@ -50,7 +49,6 @@ export const LedgerLaw = LiteralKit([
   "or-die",
   "pattern-keys",
   "props-types",
-  "provenance",
   "readonly",
   "test-asserts",
   "test-bodies",
@@ -74,7 +72,6 @@ export declare namespace LedgerLaw {
     | "atom-builds"
     | "atom-names"
     | "block-files"
-    | "comment-paths"
     | "component-names"
     | "defaults"
     | "diagnostics"
@@ -86,7 +83,6 @@ export declare namespace LedgerLaw {
     | "or-die"
     | "pattern-keys"
     | "props-types"
-    | "provenance"
     | "readonly"
     | "test-asserts"
     | "test-bodies"

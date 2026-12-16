@@ -19,10 +19,14 @@ import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.va
 
 import { $I } from "../internal/identity.ts"
 import { Proposal } from "./values/Proposal.value.ts"
+import { Proposer } from "./values/Proposer.value.ts"
 import { Version } from "./values/Version.value.ts"
 import { Withdrawal } from "./values/Withdrawal.value.ts"
 
 const shared = {
+  challenges: S.Array(Proposer.cases.Recheck.annotateKey({ description: "One reported probe failure." }))
+    .annotateKey({ description: "Challenges retained even after rejection." })
+    .pipe(S.withConstructorDefault(Effect.succeed([]))),
   head: Revision.annotateKey({ description: "Revision after the latest ruling that moved the head." }).pipe(
     S.withConstructorDefault(Effect.succeed(Revision.make(0)))
   ),
@@ -47,6 +51,7 @@ const recorded = {
 }
 
 interface ReviewFields {
+  readonly challenges: ReadonlyArray<Proposer.Recheck.Encoded>
   readonly head: Revision.Encoded
   readonly pending: HashMap.HashMap<ProposalId.Encoded, Proposal.Encoded>
   readonly ruled: HashSet.HashSet<ProposalId.Encoded>

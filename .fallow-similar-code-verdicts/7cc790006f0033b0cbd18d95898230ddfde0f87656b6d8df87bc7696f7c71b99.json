@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7cc790006f0033b0cbd18d95898230ddfde0f87656b6d8df87bc7696f7c71b99",
+  "review_key": "similar-code:review:v1:11624ace9358425fdc83654fd26814dd0e217619d8b04d0e328749042c5887b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Publication appends a revision with a monotone timestamp. Withdrawal requires an existing publication and closes it at the envelope time. Both use evolveOpen for the shared envelope and finality rules."
+}

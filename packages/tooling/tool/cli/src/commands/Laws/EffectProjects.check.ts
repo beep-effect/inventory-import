@@ -1,5 +1,6 @@
 /**
- * Account for every TypeScript source with the pinned Effect diagnostics engine.
+ * Account for every TypeScript source with the pinned Effect diagnostics engine, and keep the browser's DOM library out
+ * of what the Workers are type-checked with.
  *
  * @packageDocumentation
  */
@@ -7,7 +8,10 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
+import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -35,6 +39,19 @@ const inactive = HashSet.make(
   "preferBarrelImport",
   "preferNamespaceImport"
 )
+
+/** In the list of a project's files, the typings a Worker is compiled with. */
+const workerTypings = "/@cloudflare/workers-types/"
+
+/** In the same list, the browser's library. */
+const domLibrary = "/lib.dom.d.ts"
+
+/**
+ * The one project that may read the Workers' typings and load the DOM library without declaring it. It holds the files
+ * Node runs at the root and the test runner's configurations: the deploy's entry brings in the Workers' typings and the
+ * runner's own typings bring in the DOM. No Worker is bundled from it, and each Worker's source has a project of its own.
+ */
+const nodeConfigurations = "tsconfig.config.json"
 
 class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -332,8 +349,82 @@ const typeCheck = Effect.fn("EffectProjects.typeCheck")(function* (
   }
 })
 
+const programFiles = Effect.fn("EffectProjects.programFiles")(function* ({
+  file,
+  explained
+}: {
+  readonly file: string
+  readonly explained: boolean
+}): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run(
+    repo.join(repo.root, "node_modules", ".bin", "tsrs"),
+    ["-p", file, "--listFilesOnly", ...(explained ? ["--explainFiles"] : []), "--pretty", "false"],
+    {}
+  )
+  if (answer.code === 0) return answer.stdout
+  // The files are listed after the errors, in their thousands.
+  const errors = A.filter(Str.split("\n")(answer.stdout), Str.includes("error TS"))
+  return yield* RepoError.make({
+    path: file,
+    message: `Listing the project's files exited ${answer.code}\n${A.join(errors, "\n")}${answer.stderr}`
+  })
+})
+
+// The compiler prints each file of a project on a line of its own, then, indented, every reason it was loaded for.
+const reasonsForDom = (explained: string): ReadonlyArray<string> =>
+  pipe(
+    Str.split("\n")(explained),
+    A.dropWhile((line) => !Str.endsWith(domLibrary)(line)),
+    A.drop(1),
+    A.takeWhile(Str.startsWith(" "))
+  )
+
+const domReference = /^ +Library referenced via '[^']+' from file '(.+)'$/
+
+/** What gave a Worker's project the DOM library: the files that ask for it, none when its own `lib` declares it. */
+const undeclaredDom = Effect.fn("EffectProjects.undeclaredDom")(function* (
+  file: string
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const listed = yield* programFiles({ file, explained: false })
+  if (!Str.includes(workerTypings)(listed) || !Str.includes(domLibrary)(listed)) return []
+  const explained = yield* programFiles({ file, explained: true })
+  const reasons = reasonsForDom(explained)
+  if (A.some(reasons, Str.includes("specified in compilerOptions"))) return []
+  const askedBy = A.filterMap(
+    reasons,
+    Filter.fromPredicateOption((reason) =>
+      O.flatMap(Str.match(domReference)(reason), (found) => O.fromUndefinedOr(found[1]))
+    )
+  )
+  return A.isReadonlyArrayNonEmpty(askedBy) ? askedBy : ["a file the compiler did not name"]
+})
+
+/** What is wrong with the libraries of the Workers' projects: each project that cannot be listed, then the undeclared. */
+const workerLibraryFailures = Effect.fn("EffectProjects.workerLibraries")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<RepoError>, never, Repo> {
+  const loaded = yield* Effect.forEach(
+    A.filter(files, (file) => file !== nodeConfigurations),
+    (file) => undeclaredDom(file).pipe(Effect.map(A.map((askedBy) => ({ file, askedBy }))), Effect.result),
+    { concurrency: 1 }
+  )
+  const [listed, unlisted] = A.separate(loaded)
+  const found = A.flatten(listed)
+  if (!A.isReadonlyArrayNonEmpty(found)) return unlisted
+  const undeclared = RepoError.make({
+    path: found[0].file,
+    message: `A Worker's project loads the browser's DOM library without declaring it, so document and window pass its type-check and fail when the Worker runs. Take the file that brings it in out of the project (a test runner's configuration belongs in ${nodeConfigurations}), or declare DOM in the project's lib if its code runs in a browser. Loaded by:\n${A.join(
+      A.map(found, ({ file, askedBy }) => `${file}: ${askedBy}`),
+      "\n"
+    )}`
+  })
+  return A.append(unlisted, undeclared)
+})
+
 /**
- * Fail when a project changes its Effect profile, a rule fires, or a TypeScript file has no checked project.
+ * Fail when a project changes its Effect profile, a rule fires, a TypeScript file has no checked project, or a Worker's
+ * project loads the DOM library it does not declare.
  *
  * @category programs
  */
@@ -374,16 +465,18 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
     }),
     { concurrency: 1 }
   )
-  // Every project runs to its end, so one failing project never hides another's findings.
+  // Every project runs to its end, so one failing project never hides another's findings, nor a Worker's library.
+  const libraries = yield* workerLibraryFailures(A.map(projects, ([file]) => file))
   const results = yield* Effect.forEach(projects, ([file]) => Effect.result(checkProject(file)), { concurrency: 2 })
-  const [checked, failed] = A.separate(results)
+  const [checked, undiagnosed] = A.separate(results)
+  const failed = [...libraries, ...undiagnosed]
   if (A.isReadonlyArrayNonEmpty(failed)) {
     const [first] = failed
     return yield* failed.length === 1
       ? first
       : RepoError.make({
           path: first.path,
-          message: `${failed.length} of ${projects.length} Effect diagnostics projects failed.\n\n${A.join(
+          message: `${failed.length} checks of ${projects.length} Effect diagnostics projects failed.\n\n${A.join(
             A.map(failed, (error) => `${error.path}: ${error.message}`),
             "\n\n"
           )}`

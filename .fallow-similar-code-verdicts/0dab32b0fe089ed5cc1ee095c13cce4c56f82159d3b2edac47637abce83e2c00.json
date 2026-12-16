@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "d1Failed translates a StorageUnavailable into SweepStepFailed with the SQL phase and step for a later retry. recordsDisagree reports a conflicting access decision to the caller as StorageUnavailable during a write. The failure types and recovery paths differ."
+  "rationale": "d1Failed turns a StorageUnavailable into the sweep's SweepStepFailed so a step is tried again; recordsDisagree raises a StorageUnavailable for a refusal of the access model. Different packages, messages and error types; they share only the log-then-fail shape."
 }

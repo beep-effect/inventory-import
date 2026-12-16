@@ -11,6 +11,8 @@ options:
   - "Keep the box literal"
 recommended: "Shard and name the rest"
 answer: "Shard and name the rest"
+superseded_by:
+  - "explorations/fallow/decisions/2026-12-16-a-change-s-similar-code-scan-is-split-when-it-reaches-the-comparison-limit#a pull request's scan that reaches the comparison limit keeps warning"
 ---
 
 # The full similar-code scan runs in slices and names what fallow cannot lift

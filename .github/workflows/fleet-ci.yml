@@ -1072,7 +1072,7 @@ jobs:
             fallow-similar-code-vectors-
       - name: Similar functions
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
-        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
+        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code"
       - name: Similar functions across the repository
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: bun run beep ci similar-code-full "$RUNNER_TEMP/similar-code"
@@ -1085,19 +1085,9 @@ jobs:
       # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
       # discovery, naming what stopped it.
       - name: Every candidate has a verdict
-        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
-        run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code.json"
-      - name: Every candidate across the repository has a verdict
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: bun run beep ci similar-code "$RUNNER_TEMP"/similar-code/slice-*.json
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
-        with:
-          name: fallow-similar-code-review
-          path: ${{ runner.temp }}/similar-code.json
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ !cancelled() }}
         with:
           name: fallow-similar-code-review
           path: ${{ runner.temp }}/similar-code/*.json

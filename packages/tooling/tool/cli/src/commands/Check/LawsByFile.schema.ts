@@ -28,7 +28,6 @@ import { $I } from "../../internal/identity.ts"
  */
 // literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
 export const FileLaw = LiteralKit([
-  "comment-paths",
   "literal-aliases",
   "option-identity",
   "readonly",
@@ -46,7 +45,6 @@ export declare namespace FileLaw {
    * @category models
    */
   export type Encoded =
-    | "comment-paths"
     | "literal-aliases"
     | "option-identity"
     | "readonly"
@@ -69,7 +67,6 @@ export declare namespace FileLaw {
  */
 // literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
 export const ByFileLaw = LiteralKit([
-  "comment-paths",
   "literal-aliases",
   "option-identity",
   "readonly",
@@ -87,7 +84,6 @@ export declare namespace ByFileLaw {
    * @category models
    */
   export type Encoded =
-    | "comment-paths"
     | "literal-aliases"
     | "option-identity"
     | "readonly"

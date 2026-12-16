@@ -2,7 +2,7 @@
 type: Decision
 title: "The review's edits need the Alchemy stack until the member socket is fixed"
 date: 2026-12-09
-state: answered
+state: superseded
 chose: orchestrator
 asked: delegated
 options:
@@ -11,6 +11,8 @@ options:
 recommended: "Say so in docs/commands.md and open an issue"
 answer: "Say so in docs/commands.md and open an issue"
 decides: goals/fallow-burndown#6
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-plain-vite-answers-live-reads"
 ---
 
 # The review's edits need the Alchemy stack until the member socket is fixed

@@ -763,6 +763,7 @@ describe("people", () => {
     const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("TestPeopleStore.accountOf")(() =>
       Effect.succeedSome(samAccount.userId)
     )
+    const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = () => Effect.succeedNone
     const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("TestPeopleStore.rowsWritten")(() =>
       Effect.succeed(false)
     )
@@ -778,7 +779,17 @@ describe("people", () => {
     const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
       Effect.succeed(RemoveWrite.cases.Missing.make({}))
     )
-    return PeopleStore.of({ list, find, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
+    return PeopleStore.of({
+      list,
+      find,
+      accountOf,
+      membershipOfAccount,
+      rowsWritten,
+      accountByEmail,
+      add,
+      setRole,
+      remove
+    })
   }).pipe(Layer.provideMerge(App))
 
   layer(racedStore)("writes that race with membership changes", (it) => {

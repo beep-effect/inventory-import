@@ -21,7 +21,7 @@ commits. Upstream is beep-effect at `4ea81404b8e`.
 | 5 | Wave B, capability: `file-processing`, `mcp-kit`, `walker`, `semantic-web`, `nlp-processing` (onto this repository's observability), `langextract`, `config-file`, `xdg` | done [history](history/2026-12-15-wave-b.md) |
 | 6 | Wave C, the six: `commands`, `exiftool`, `github`, `libpff`, `n3`, `wink`, `nlp-mcp` | done [history](history/2026-12-15-wave-c.md) |
 | 7 | Wave D, core drivers: `doc-text`, `tika`, `firecrawl`, `git`, `oxigraph`, `shacl`, `rdf-canonize`, `anthropic`, `openai` | done [history](history/2026-12-16-wave-d.md) |
-| 8 | Wave E: `github-actions` | todo |
+| 8 | Wave E: `github-actions` | done [history](history/2026-12-16-wave-e.md) |
 | 9 | Wave F, connectors: `tesseract`, `poppler`, `pdf-tools`, `ffmpeg`, `m365`, `m365-mcp`, `hubspot`, `box`, `phoenix` | todo |
 | 10 | Every law green on #1509's head in hosted CI with no new exception | todo |
 | 11 | Close: SPEC `status: done`, the Acceptance boxes and the closing note, on #1509; #1509 merged through the gate | todo |
@@ -55,8 +55,8 @@ These steps are asked with the ask tool, and the step waits on the answer:
 
 ## Current blocker
 
-Steps 8 and 9 wait for the orchestrator to release lanes. Wave D merged on 2026-12-16 in the third drain wave, and
-the lanes are held while a separate session repairs `main` after that drain.
+None. Wave E merged on 2026-12-16 ([PR #1992](https://github.com/beep-effect/inventory-import/pull/1992),
+`69e083714b`); step 9, Wave F, is next.
 
 ## Choices made
 

@@ -192,10 +192,17 @@ const listedAfterAct = (act: {
     Effect.flatMap((commits) => act.model.people(commits).pipe(listedAfter))
   )
 
+const mintMember = Effect.fnUntraced(function* (): Effect.fn.Return<MemberId, never, SecureRandom.SecureRandom> {
+  const random = yield* SecureRandom.SecureRandom
+  const id = yield* random.uuidV4()
+  return MemberId.make(id)
+})
+
 /**
- * The add on the access model: under a fresh member id, and, when another admin added the account a moment before,
- * once more under the id that admin's add made, so the two settle on the first. That member removed between the two
- * sends is held and shown, never minted again: the admin decides whether to add them anew.
+ * The add on the access model uses a stored active member id or a fresh one. An active row with a different role
+ * is reported as already a member. If another admin added the account a moment before, the command is sent again
+ * under that admin's member id. If the member was removed between the two sends, the admin decides whether to add
+ * them anew.
  */
 const addOnModel = Effect.fnUntraced(function* (add: {
   readonly model: MemberCommandsShape
@@ -203,8 +210,26 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   readonly account: Account
   readonly email: AddPerson["email"]
   readonly role: Role
-  readonly member: MemberId
-}): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable> {
+  readonly store: Pick<PeopleStoreShape, "membershipOfAccount">
+}): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable, SecureRandom.SecureRandom> {
+  const stored = yield* add.store.membershipOfAccount({
+    organization: add.actor.organizationId,
+    userId: add.account.userId
+  })
+  const active = O.filter(stored, (row) => !row.removed)
+  if (O.exists(active, (row) => row.role !== add.role)) {
+    return Result.fail(
+      alreadyMember({
+        name: add.account.name,
+        existing: active,
+        organization: add.actor.organizationName
+      })
+    )
+  }
+  const member = yield* O.match(active, {
+    onSome: (row) => Effect.succeed(row.memberId),
+    onNone: mintMember
+  })
   const sent = (member: MemberId) =>
     add.model
       .add(
@@ -217,7 +242,7 @@ const addOnModel = Effect.fnUntraced(function* (add: {
         })
       )
       .pipe(Effect.map((commits) => ({ member, commits })))
-  const joined = yield* sent(add.member).pipe(
+  const joined = yield* sent(member).pipe(
     Effect.catchTag("AddedUnderAnotherId", (holder) => sent(holder.memberId)),
     Effect.map(Result.succeed),
     Effect.catchTags({
@@ -314,8 +339,6 @@ export const addPerson = Effect.fnUntraced(function* (
   const store = yield* PeopleStore
   const account = yield* store.accountByEmail(command.email)
   if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome
-  const random = yield* SecureRandom.SecureRandom
-  const member = yield* random.uuidV4()
   const model = yield* modelActsFor(actor, store)
   if (O.isSome(model)) {
     return yield* addOnModel({
@@ -324,17 +347,16 @@ export const addPerson = Effect.fnUntraced(function* (
       account: account.value,
       email: command.email,
       role: command.role,
-      member: MemberId.make(member)
+      store
     })
   }
+  const member = yield* mintMember()
   const drafted = yield* auditLine(
     actor,
     saidOf(PeopleChange.cases.Added.make({ name: account.value.name, role: command.role }))
   )
   const audit = yield* withActingOperator(drafted)
-  const write = yield* store.add(
-    AddPersonWrite.make({ member: MemberId.make(member), account: account.value, role: command.role, audit })
-  )
+  const write = yield* store.add(AddPersonWrite.make({ member, account: account.value, role: command.role, audit }))
   return AddWrite.match(write, {
     Added: ({ person }): AddPersonOutcome => Result.succeed(person),
     AlreadyMember: ({ existing }): AddPersonOutcome =>

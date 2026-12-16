@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:705f3ac8d9864c9d6e5a51a81e8b0ce1be8725db63f5fa371cea6ded83ebcbb5",
+  "review_key": "similar-code:review:v1:b0fdd4c7cabb7624e76337d02a99e5a623234a4f0fbd9d8c19e4c08a117fae71",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The shared evolveOpen handler checks finality and supplies the envelope time. Submission adds a pending claim without advancing the head. Publication appends a reviewed version and advances the head."
+}

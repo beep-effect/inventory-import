@@ -10,6 +10,7 @@ import * as Redacted from "effect/Redacted"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { roleWithArticle } from "@inventory/kernel/Role"
 import type { DisplayName } from "@inventory/kernel/Text"
 
 /**
@@ -31,7 +32,7 @@ export const noAccount = (email: AccountEmail): AddPersonProblem =>
  */
 export const alreadyMember = (found: {
   readonly name: DisplayName
-  readonly existing: O.Option<Person>
+  readonly existing: O.Option<Pick<Person, "role">>
   readonly organization: DisplayName
 }): AddPersonProblem =>
   AddPersonProblem.make({
@@ -39,8 +40,7 @@ export const alreadyMember = (found: {
     problem: found.existing.pipe(
       O.match({
         onNone: () => `${found.name} is already in ${found.organization}.`,
-        onSome: (person) =>
-          `${found.name} is already in ${found.organization} as ${person.role === "viewer" ? "a" : "an"} ${person.role}.`
+        onSome: (person) => `${found.name} is already in ${found.organization} as ${roleWithArticle(person.role)}.`
       }),
       Redacted.make
     ),
