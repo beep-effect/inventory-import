@@ -6,21 +6,25 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Hex from "effect/encoding/Hex"
+import * as Digest from "effect/crypto/Digest"
 
 const prefix = "/purchasing/"
 const service = "https://purchasing.internal"
-const cookieName = "__Secure-purchase"
 const sessionHeader = "X-Purchasing-Session"
 const principalHeader = "X-Purchasing-Principal"
+const cookieHeader = (request: Request) => O.fromNullishOr(request.headers.get("cookie"))
 const cookieOf = (request: Request) =>
-  /(?:^|;\s*)__Secure-purchase=([gm]\.[0-9a-f-]{36}\.[0-9a-f-]{36})(?:;|$)/u.exec(
-    request.headers.get("cookie") ?? ""
-  )?.[1]
+  cookieHeader(request).pipe(
+    O.flatMap(Str.match(/(?:^|;\s*)__Secure-purchase=([gm]\.[0-9a-f-]{36}\.[0-9a-f-]{36})(?:;|$)/u)),
+    O.flatMap((match) => A.get(match, 1))
+  )
 const sessionCookies = (request: Request) =>
-  A.filter(Str.split(request.headers.get("cookie") ?? "", ";"), (part) =>
-    Str.startsWith(Str.trim(part), cookieName + "=")
+  A.flatMap(O.toArray(cookieHeader(request)), (value) =>
+    A.filter(Str.split(value, ";"), (part) => /^\s*__Secure-purchase=/u.test(part))
   )
 const api = (path: string) => Str.startsWith(path, prefix + "api/")
 
@@ -30,7 +34,7 @@ const api = (path: string) => Str.startsWith(path, prefix + "api/")
  * @category predicates
  */
 export const needsPurchasingMember = (request: Request) =>
-  api(new URL(request.url).pathname) && cookieOf(request)?.startsWith("m.") === true
+  api(new URL(request.url).pathname) && O.exists(cookieOf(request), Str.startsWith("m."))
 
 /**
  * The session lookup supplies both identifiers. Only their joint digest is bound to the session.
@@ -42,10 +46,15 @@ export interface PurchasingMember {
   readonly memberId: string
 }
 
-const principal = async (actor: PurchasingMember) => {
-  const bytes = new TextEncoder().encode(JSON.stringify([actor.organizationId, actor.memberId]))
-  return Hex.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))
-}
+const encode = S.encodeUnknownEffect(S.fromJsonString(S.Json))
+const encoder = new TextEncoder()
+const principal = Effect.fnUntraced(function* (
+  actor: PurchasingMember
+): Effect.fn.Return<string, S.SchemaError, Digest.Digest> {
+  const digest = yield* Digest.Digest
+  const identity = yield* encode([actor.organizationId, actor.memberId])
+  return yield* digest.digestHex(Digest.sha256, encoder.encode(identity))
+})
 
 /**
  * Accept same-origin JSON writes, including requests to open saved items.
@@ -56,8 +65,9 @@ export const purchasingWrite = (request: Request) =>
   request.method === "POST" &&
   request.headers.get("origin") === new URL(request.url).origin &&
   (!request.headers.has("sec-fetch-site") || request.headers.get("sec-fetch-site") === "same-origin") &&
-  Str.toLowerCase(Str.trim(A.headNonEmpty(Str.split(request.headers.get("content-type") ?? "", ";")))) ===
-    "application/json"
+  O.exists(O.fromNullishOr(request.headers.get("content-type")), (value) =>
+    /^\s*application\/json\s*(?:;|$)/iu.test(value)
+  )
 
 const deny = (status: number) => (message: string) =>
   Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } })
@@ -87,55 +97,82 @@ const writes = [
 ]
 const missing = () => deny(404)("Unknown purchasing page.")
 
+const validRead = (request: Request, path: string) => {
+  const origin = request.headers.get("origin")
+  const site = request.headers.get("sec-fetch-site")
+  if (origin !== null && origin !== new URL(request.url).origin) return false
+  if (site !== null && site !== "same-origin") return false
+  return path === "/api/knowledge/stream" || request.headers.get("X-Purchasing-Client") === "desk"
+}
+
+const approvedRoute = (method: string, path: string) =>
+  method === "POST" ? A.contains(writes, path) : method === "GET" && A.contains(reads, path)
+
+const writeHeaders = (request: Request, path: string, headers: Headers) => {
+  headers.set("Content-Type", "application/json")
+  if (request.headers.get("X-Purchasing-Mode") !== "live" || !A.contains(liveActions, path)) return
+  headers.set("X-Purchasing-Mode", "live")
+  const grant = request.headers.get("X-Order-Grant")
+  if (grant !== null && grant !== "" && path === "/api/live/purchase") headers.set("X-Order-Grant", grant)
+}
+
+const sessionHeaders = Effect.fnUntraced(function* (
+  request: Request,
+  member: PurchasingMember | undefined
+): Effect.fn.Return<Headers | Response, S.SchemaError, Digest.Digest> {
+  const cookie = cookieOf(request)
+  const cookies = sessionCookies(request)
+  if (A.length(cookies) > 1 || (O.isNone(cookie) && A.isReadonlyArrayNonEmpty(cookies))) {
+    return deny(400)("Use a single exercise session.")
+  }
+  const headers = new Headers()
+  if (O.isSome(cookie)) headers.set(sessionHeader, cookie.value)
+  if (!needsPurchasingMember(request)) return headers
+  if (member === undefined) return deny(401)("Sign in again to reopen this saved sample.")
+  const identity = yield* principal(member)
+  headers.set(principalHeader, identity)
+  return headers
+})
+
+const apiHeaders = Effect.fnUntraced(function* (
+  request: Request,
+  path: string,
+  member: PurchasingMember | undefined
+): Effect.fn.Return<Headers | Response, S.SchemaError, Digest.Digest> {
+  if (!approvedRoute(request.method, path)) return missing()
+  const write = request.method === "POST"
+  const allowed = write ? purchasingWrite(request) : validRead(request, path)
+  if (!allowed) return deny(403)("Open Purchasing from the same website.")
+  const headers = yield* sessionHeaders(request, member)
+  if (headers instanceof Response) return headers
+  if (write) writeHeaders(request, path, headers)
+  return headers
+})
+
+const assetHeaders = (request: Request, path: string) =>
+  request.method === "GET" && (path === "/" || /^\/[a-z0-9.-]+\.(?:js|css|woff2|svg)$/u.test(path))
+    ? new Headers()
+    : missing()
+
 /**
  * Construct a new request for a known service route. Strip site cookies, authorization,
  * client identity and all internal headers. A role grant only travels with a live purchase.
  *
  * @category constructors
  */
-export async function purchasingRequest({
+export const purchasingRequest = Effect.fnUntraced(function* ({
   request,
   member
 }: {
   readonly request: Request
   readonly member?: PurchasingMember | undefined
-}): Promise<Request | Response> {
+}): Effect.fn.Return<Request | Response, S.SchemaError, Digest.Digest> {
   const url = new URL(request.url)
-  if (url.search || !Str.startsWith(url.pathname, prefix)) return missing()
+  if (Str.isNonEmpty(url.search) || !Str.startsWith(url.pathname, prefix)) return missing()
   const path = Str.slice(url.pathname, prefix.length - 1)
-  const headers = new Headers()
-  if (api(url.pathname)) {
-    const write = request.method === "POST"
-    if (write ? !A.contains(writes, path) : request.method !== "GET" || !A.contains(reads, path)) return missing()
-    if (
-      write
-        ? !purchasingWrite(request)
-        : (request.headers.has("origin") && request.headers.get("origin") !== url.origin) ||
-          (request.headers.has("sec-fetch-site") && request.headers.get("sec-fetch-site") !== "same-origin") ||
-          (path !== "/api/knowledge/stream" && request.headers.get("X-Purchasing-Client") !== "desk")
-    )
-      return deny(403)("Open Purchasing from the same website.")
-    const cookie = cookieOf(request)
-    const cookies = sessionCookies(request)
-    if (A.length(cookies) > 1 || (!cookie && A.isReadonlyArrayNonEmpty(cookies)))
-      return deny(400)("Use a single exercise session.")
-    if (cookie) headers.set(sessionHeader, cookie)
-    if (needsPurchasingMember(request)) {
-      if (!member) return deny(401)("Sign in again to reopen this saved sample.")
-      headers.set(principalHeader, await principal(member))
-    }
-    if (write) {
-      headers.set("Content-Type", "application/json")
-      if (request.headers.get("X-Purchasing-Mode") === "live" && A.contains(liveActions, path)) {
-        headers.set("X-Purchasing-Mode", "live")
-        const grant = request.headers.get("X-Order-Grant")
-        if (grant && path === "/api/live/purchase") headers.set("X-Order-Grant", grant)
-      }
-    }
-  } else if (request.method !== "GET" || !(path === "/" || /^\/[a-z0-9.-]+\.(?:js|css|woff2|svg)$/u.test(path))) {
-    return missing()
-  }
-  const stream = request.body ? { body: request.body, duplex: "half" as const } : {}
+  const headers = api(url.pathname) ? yield* apiHeaders(request, path, member) : assetHeaders(request, path)
+  if (headers instanceof Response) return headers
+  const stream = request.body !== null ? { body: request.body, duplex: "half" as const } : {}
   return new Request(service + path, {
     method: request.method,
     headers,
@@ -143,14 +180,14 @@ export async function purchasingRequest({
     signal: request.signal,
     redirect: "manual"
   })
-}
+})
 
 /**
  * Only the website can construct this launch from a current membership and a checked catalog read.
  *
  * @category constructors
  */
-export async function confirmedPurchasingRequest({
+export const confirmedPurchasingRequest = Effect.fnUntraced(function* ({
   member,
   read
 }: {
@@ -162,12 +199,14 @@ export async function confirmedPurchasingRequest({
     readonly items: ReadonlyArray<unknown>
     readonly at: string
   }
-}): Promise<Request> {
+}): Effect.fn.Return<Request, S.SchemaError, Digest.Digest> {
   const scope = { organizationId: member.organizationId, importId: read.importId, batchId: read.batchId }
+  const identity = yield* principal(member)
+  const body = yield* encode({ scope, confirmed: read })
   return new Request(service + "/internal/confirmed", {
     method: "POST",
-    headers: { "Content-Type": "application/json", [principalHeader]: await principal(member) },
-    body: JSON.stringify({ scope, confirmed: read }),
+    headers: { "Content-Type": "application/json", [principalHeader]: identity },
+    body,
     redirect: "manual"
   })
-}
+})

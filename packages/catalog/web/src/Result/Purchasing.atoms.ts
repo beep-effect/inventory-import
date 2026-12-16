@@ -25,7 +25,9 @@ export const openPurchasing = Atom.fn(
       credentials: "same-origin",
       redirect: "error"
     }).pipe(
-      Effect.tap((response) => (response.body ? cancelBody("Purchasing handoff closed")(response.body) : Effect.void)),
+      Effect.tap((response) =>
+        response.body !== null ? cancelBody("Purchasing handoff closed")(response.body) : Effect.void
+      ),
       Effect.flatMap((response) =>
         response.status === 200
           ? Effect.sync(() => window.location.assign("/purchasing/#lineage/RQ-1042"))

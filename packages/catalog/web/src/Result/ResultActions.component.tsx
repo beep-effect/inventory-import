@@ -94,6 +94,22 @@ function PurchaseSample({ view, ready }: Pick<ResultActionsProps, "view" | "read
   )
 }
 
+function ConfirmedActions({ view, result, ready, onTakeBack }: ImportedActionsProps) {
+  const completeSample =
+    !view.legacyReview &&
+    ImportStatus.is.Imported(view.status) &&
+    view.fileName === "food_suppliers.csv" &&
+    view.rowCount === 3 &&
+    result.created === 3 &&
+    view.takeBack.removable === 3
+  return (
+    <>
+      <ResultTakeBack view={view} ready={ready} onTakeBack={onTakeBack} />
+      {completeSample ? <PurchaseSample view={view} ready={ready} /> : null}
+    </>
+  )
+}
+
 function ImportedActions(props: ImportedActionsProps) {
   const reopening = useAtomValue(reopenImport).waiting
   const saveNow = useAtomSet(saveNotImported)
@@ -110,16 +126,7 @@ function ImportedActions(props: ImportedActionsProps) {
           {reopening ? "Opening the review" : `Fix ${notImported} not imported`}
         </Button>
       ) : null}
-      {props.offered ? <ResultTakeBack view={props.view} ready={props.ready} onTakeBack={props.onTakeBack} /> : null}
-      {props.offered &&
-      !props.view.legacyReview &&
-      ImportStatus.is.Imported(props.view.status) &&
-      props.view.fileName === "food_suppliers.csv" &&
-      props.view.rowCount === 3 &&
-      props.result.created === 3 &&
-      props.view.takeBack.removable === 3 ? (
-        <PurchaseSample view={props.view} ready={props.ready} />
-      ) : null}
+      {props.offered ? <ConfirmedActions {...props} /> : null}
       <Button onClick={viewItems}>View items</Button>
     </>
   )

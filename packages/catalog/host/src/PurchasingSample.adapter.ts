@@ -6,8 +6,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -18,6 +20,8 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
@@ -73,8 +77,8 @@ const isSample = (rows: ReadonlyArray<SampleRow>) =>
       ({ fields }) =>
         fields.sku === expected.sku &&
         fields.name === expected.name &&
-        fields.uom === "KG" &&
-        fields.stocking.kind === "Active" &&
+        Uom.is.KG(fields.uom) &&
+        Stocking.guards.Active(fields.stocking) &&
         fields.vendors.length === expected.offers.length &&
         A.every(expected.offers, (offer) =>
           A.some(
@@ -106,7 +110,7 @@ const projectItem = Effect.fnUntraced(function* (row: SampleRow): Effect.fn.Retu
  *
  * @category constructors
  */
-export const purchasingSample = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const query = yield* drizzleReads
   const find = SqlSchema.findAll({
     Request: SampleAsked,
@@ -160,9 +164,21 @@ export const purchasingSample = Effect.gen(function* () {
     ): Effect.fn.Return<O.Option<ConfirmedSample>, StorageFailure> {
       const rows = yield* find(SampleAsked.make(asked))
       if (!A.isReadonlyArrayNonEmpty(rows) || !isSample(rows)) return O.none()
-      const items = yield* Effect.forEach(rows, projectItem)
+      const items = yield* Effect.forEach(rows, projectItem, { concurrency: 1 })
       return O.some({ ...asked, at: DateTime.formatIso(A.headNonEmpty(rows).at), items })
     },
     storageRefused({ step: "PurchasingSample.read", during: "Read" })
   )
-}).pipe(Effect.provide(Drizzle.layer))
+})
+
+/**
+ * The read-only projection of a saved food supplier sample for the purchasing handoff.
+ *
+ * @category services
+ */
+export class PurchasingSample extends Context.Service<PurchasingSample, Effect.Success<typeof make>>()(
+  $I.id("PurchasingSample")
+) {
+  /** Read the saved offers in the same D1 database as the confirmed items. */
+  static readonly layer = Layer.effect(PurchasingSample, make).pipe(Layer.provide(Drizzle.layer))
+}

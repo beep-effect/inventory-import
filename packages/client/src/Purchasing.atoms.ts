@@ -13,10 +13,10 @@ import { cancelBody, request } from "./Http.browser.ts"
 const capability = Atom.make(
   request("/api/purchasing/available", { method: "GET", redirect: "error" }).pipe(
     Effect.tap((response) =>
-      response.body ? cancelBody("Purchasing availability closed")(response.body) : Effect.void
+      response.body !== null ? cancelBody("Purchasing availability closed")(response.body) : Effect.void
     ),
     Effect.map((response) => response.status === 204 && response.headers.get("x-purchasing") === "available"),
-    Effect.catch(() => Effect.succeed(false))
+    Effect.orElseSucceed(() => false)
   )
 )
 

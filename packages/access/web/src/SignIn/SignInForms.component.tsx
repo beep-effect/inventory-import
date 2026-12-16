@@ -204,6 +204,19 @@ function SwitchFormButton({
   )
 }
 
+function PurchasingExample() {
+  const available = useAtomValue(purchasingAvailable)
+  if (!available) return null
+  return (
+    <div className="mt-5 flex flex-col items-center gap-1 border-t pt-5 text-center text-sm">
+      <Button variant="outline" render={<a href="/purchasing/#lineage/RQ-1042" />}>
+        Try the purchasing example
+      </Button>
+      <span className="text-muted-foreground">Fictional records for one hour. No sign-in needed.</span>
+    </div>
+  )
+}
+
 function CredentialFormSection({
   current,
   features,
@@ -264,6 +277,7 @@ function CredentialFormSection({
         })}
       </form>
       {ShownForm.is.SignIn(current) ? <OtherSignInMethods features={features} /> : null}
+      <PurchasingExample />
     </>
   )
 }
@@ -453,7 +467,6 @@ function useCredentialForms({
  * @category constructors
  */
 export function SignInForms(props: SignInFormsProps) {
-  const purchasing = useAtomValue(purchasingAvailable)
   const [current, setShown] = useAtom(shownForm)
   const view = useAtomValue(signInView)
   // One other way of signing in is open in place of the password form; sign-up has none.
@@ -493,14 +506,6 @@ export function SignInForms(props: SignInFormsProps) {
       <AuthCard heading={heading} features={props.features}>
         {content}
       </AuthCard>
-      {purchasing && !otherWay ? (
-        <div className="flex flex-col items-center gap-1 text-center text-sm">
-          <Button variant="outline" render={<a href="/purchasing/#lineage/RQ-1042" />}>
-            Try the purchasing example
-          </Button>
-          <span className="text-muted-foreground">Fictional records for one hour. No sign-in needed.</span>
-        </div>
-      ) : null}
 
       <TestAccountsSection
         features={props.features}

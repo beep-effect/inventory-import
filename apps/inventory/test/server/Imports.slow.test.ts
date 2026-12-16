@@ -58,7 +58,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { purchasingSample } from "@inventory/catalog-host/PurchasingSample"
+import { PurchasingSample } from "@inventory/catalog-host/PurchasingSample"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -401,8 +401,9 @@ const PurchasingSampleApp = Layer.unwrap(
   Effect.gen(function* () {
     const services = yield* Effect.context<Layer.Success<typeof TypedApp>>()
     const routes = purchasingRoutes({
-      fetch: (request) =>
-        request.text().then((body) =>
+      fetch: (input, init) => {
+        const request = new Request(input, init)
+        return request.text().then((body) =>
           Response.json({
             path: new URL(request.url).pathname,
             hasSession: request.headers.has("cookie"),
@@ -412,12 +413,29 @@ const PurchasingSampleApp = Layer.unwrap(
             hasFile: Str.includes(body, "food_suppliers.csv")
           })
         )
+      }
     })
     return TestFetch.layer(routes.pipe(Layer.provide(Layer.succeedContext(services))))
   })
-).pipe(Layer.provideMerge(TypedApp))
+).pipe(Layer.merge(PurchasingSample.layer), Layer.provideMerge(TypedApp))
 
 layer(PurchasingSampleApp)("the food supplier sample", (it) => {
+  it.effect(
+    "redirects the bare path once and serves the shell and its assets without signing in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const get = (path: string) => send({ method: "GET", path, actingAs: O.none(), headers: {}, body: O.none() })
+      const bare = yield* get("/purchasing")
+      expect(bare.status).toBe(308)
+      expect(bare.headers.get("location")).toBe("/purchasing/")
+      const page = yield* get("/purchasing/")
+      expect(page.status).toBe(200)
+      expect(page.headers.has("location")).toBe(false)
+      expect(page.json).toMatchObject({ path: "/", hasPrincipal: false })
+      const asset = yield* get("/purchasing/main.js")
+      expect(asset.json).toMatchObject({ path: "/main.js", hasPrincipal: false })
+    })
+  )
+
   it.effect(
     "projects only a completed batch from the member's workspace and stops after take-back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -429,10 +447,10 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       | StorageUnavailable
       | AcceptsTakenBack,
       // literal-case: HttpApi group name.
-      TestApiNeeds<"imports"> | Effect.Services<typeof purchasingSample> | TestFetch
+      TestApiNeeds<"imports"> | PurchasingSample | TestFetch
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
-      const readSample = yield* purchasingSample
+      const readSample = yield* PurchasingSample
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([foodSuppliers], "food_suppliers.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
@@ -451,7 +469,8 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
         .pipe(marcus)
       const batchId = yield* Effect.fromOption(A.last(saved.takeBack.confirms))
       const scope = { organizationId: OrganizationId.make("org_prairie"), importId: saved.id, batchId }
-      const confirmed = yield* Effect.fromOption(yield* readSample(scope))
+      const found = yield* readSample(scope)
+      const confirmed = yield* Effect.fromOption(found)
       expect(confirmed.batchId).toBe(batchId)
       expect(A.map(confirmed.items, (item) => item.sku)).toEqual(["ALM-0114", "HAZ-0116", "SUG-0223"])
       expect(A.flatMap(confirmed.items, (item) => A.map(item.vendors, (vendor) => vendor.vendorSku))).toEqual([
@@ -464,7 +483,8 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       expect(ingredient).toMatchObject({ revision: 1, unitCost: "4.65", stocking: { kind: "Active" } })
       expect(ingredient).not.toHaveProperty("createdBy")
       expect(ingredient).not.toHaveProperty("description")
-      expect(yield* readSample({ ...scope, organizationId: OrganizationId.make("org_elsewhere") })).toEqual(O.none())
+      const foreign = yield* readSample({ ...scope, organizationId: OrganizationId.make("org_elsewhere") })
+      expect(foreign).toEqual(O.none())
       const launch = (actingAs: O.Option<string>) =>
         send({
           method: "POST",
@@ -487,7 +507,8 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
         hasFile: false
       })
       yield* client.imports.takeBack({ params, payload: takeBackOf(saved) }).pipe(marcus)
-      expect(yield* readSample(scope)).toEqual(O.none())
+      const removed = yield* readSample(scope)
+      expect(removed).toEqual(O.none())
       expect((yield* launch(O.some("mem_marcus")).pipe(marcus)).status).toBe(409)
     })
   )
