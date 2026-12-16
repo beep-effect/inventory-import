@@ -116,3 +116,20 @@ On `cbb0253b49`, the full-inventory command started at 17:07:54 UTC and stopped 
 3 minutes 7 seconds. The workstation's memory manager ended the process at 12,276 MiB
 resident memory. The command exited with status 137, saved no new readings and left a
 pending report. The last saved response for `AccessAdmin.api.ts` still needs a second reader.
+
+## Receipt recovery checkpoint
+
+The baseline audit compared all 687 block hashes with the original Git blobs at
+`e835f39417` using the recorded UTF-16 ranges. It also checked 168 distinct source and
+destination files and matched both verdicts on each item to the original ballots.
+
+The review worktree's `.data/docs/access-checkpoint-cbb0253.tar.gz` contains the baseline,
+138 batch histories, the pending report and the interrupted run log. Each archived file
+matched the saved bytes on readback. The archive's SHA-256 is
+`a81b79d49371742a2e7476e28c656d9534c41ffae130490b454c47c021268f21`.
+
+Across revisions, 289 input fingerprints have two readings and three have only one.
+A later reading superseded the partial batch for `AccessState.memory.ts`. The latest saved
+batches for `MemberRowStore.memory.ts` (23 items) and `AccessAdmin.api.ts` (two items)
+each have one reader. Resume the full inventory so that changed sources and destinations
+receive fresh pairs. Historical counts cannot establish coverage of the final revision.
