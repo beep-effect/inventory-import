@@ -8,7 +8,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -755,6 +757,17 @@ export const readListed: {
 /**
  * Parse one revision once. Each law still interprets the same source, comments and parse failure independently.
  *
+ * **Example** (Locating two findings in one parse)
+ *
+ * ```ts
+ * import { foundIn } from "./budget.ts"
+ * import { listedReader } from "./listed.ts"
+ *
+ * const read = listedReader({ file: "a.ts", source: "let a = 1\nlet b = 2" })
+ * foundIn(read(() => [0])) // => [1]
+ * foundIn(read(() => [10])) // => [2]
+ * ```
+ *
  * @category getters
  */
 export const listedReader = (input: {
@@ -1264,6 +1277,31 @@ export type ListedEdit = (spec: ListedSpec) => Effect.Effect<ReadonlyArray<Liste
  * Share the Git membership check, kit manifests and parsed source only within one edit. Git still decides
  * whether an untracked file is ignored. Literal matching keeps brackets and other path syntax in file names.
  *
+ * **Details**
+ *
+ * A failed read leaves the next law free to try again. The remaining laws share the first successful read.
+ *
+ * **Example** (Checking the same edit for two different mistakes)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as Effect from "effect/Effect"
+ * import { inTree, onMain } from "../../../../test/support/tree.ts"
+ * import { emptyChecksSpec, moduleHeadersSpec } from "../IdiomRules.check.ts"
+ * import { ListedFinding, listedEdit } from "./listed.ts"
+ *
+ * const file = "packages/x/src/a.ts"
+ * const task = Effect.gen(function* () {
+ *   yield* onMain()
+ *   const check = yield* listedEdit(file)
+ *   const empty = yield* check(emptyChecksSpec)
+ *   const header = yield* check(moduleHeadersSpec)
+ *   return [A.some(empty, ListedFinding.guards.At), A.some(header, ListedFinding.guards.At)]
+ * })
+ * const found = await Effect.runPromise(inTree({ [file]: "export const x = 1" }, task))
+ * found // => [false, true]
+ * ```
+ *
  * @category programs
  */
 export const listedEdit = Effect.fn("listed.listedEdit")(function* (
@@ -1271,13 +1309,17 @@ export const listedEdit = Effect.fn("listed.listedEdit")(function* (
 ): Effect.fn.Return<ListedEdit, never, Repo> {
   const repo = yield* Repo
   const file = repo.relative(repo.resolve(repo.cwd, path), repo.root)
-  const present = yield* Effect.cached(
-    listPresentFiles({ literalFile: file, keep: (entry) => entry === file, concurrency: 1 })
+  const present = yield* listPresentFiles({ literalFile: file, keep: (entry) => entry === file, concurrency: 1 }).pipe(
+    Effect.cachedWithTTL((exit) =>
+      Exit.isSuccess(exit) && Result.isSuccess(exit.value) ? Duration.infinity : Duration.zero
+    )
   )
-  const kit = yield* Effect.cached(hashedKitFiles())
+  const kit = yield* hashedKitFiles().pipe(
+    Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero))
+  )
   const reader = yield* repo.text(repo.join(repo.root, file)).pipe(
     Effect.map((source) => listedReader({ file, source })),
-    Effect.cached
+    Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero))
   )
   const files = Effect.fnUntraced(function* (
     spec: ListedSpec
