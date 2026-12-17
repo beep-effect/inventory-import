@@ -268,14 +268,14 @@ describe("the idiom-rules laws over a repository", () => {
           const reads: Array<string> = []
           const measured = Repo.of({
             ...repo,
-            exists: (path) => {
+            exists: Effect.fn("Repo.exists")((path: string) => {
               checked.push(path)
               return repo.exists(path)
-            },
-            text: (path) => {
+            }),
+            text: Effect.fn("Repo.text")((path: string) => {
               reads.push(path)
               return repo.text(path)
-            }
+            })
           })
           const ask = yield* listedEdit(target).pipe(Effect.provideService(Repo, measured))
           const first = yield* ask(emptyChecksSpec).pipe(Effect.provideService(Repo, measured))

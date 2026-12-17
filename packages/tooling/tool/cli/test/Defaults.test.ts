@@ -573,10 +573,10 @@ describe("the baseline", () => {
           const checked: Array<string> = []
           const measured = Repo.of({
             ...repo,
-            exists: (path) => {
+            exists: Effect.fn("Repo.exists")((path: string) => {
               checked.push(path)
               return repo.exists(path)
-            }
+            })
           })
           const found = yield* defaults([file], { write: false, exempt: [] }).pipe(
             Effect.provideService(Repo, measured)
