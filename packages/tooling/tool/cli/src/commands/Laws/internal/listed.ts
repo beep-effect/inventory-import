@@ -1363,7 +1363,8 @@ const ledgerOf = Effect.fnUntraced(function* (run: {
   if (run.main === undefined) return yield* readLedger(run.spec.ledger.value)
   // An edit of a file the law does not read holds nothing, and reads no ledger.
   if (O.isNone(run.first)) return Result.succeed<Ledger>({})
-  return Result.succeed(yield* run.main({ file: run.first.value, shard: run.spec.ledger.value }))
+  const held = yield* run.main({ file: run.first.value, shard: run.spec.ledger.value })
+  return Result.succeed(held)
 })
 
 /**
@@ -1418,10 +1419,9 @@ const saidOf = Effect.fnUntraced(function* (at: {
 }): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
   const { spec, file } = at
   const repo = yield* Repo
-  const reader =
-    at.edit === undefined
-      ? listedReader({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-      : yield* at.edit.reader
+  const reader = yield* at.edit === undefined
+    ? Effect.map(repo.text(repo.join(repo.root, file)), (source) => listedReader({ file, source }))
+    : at.edit.reader
   return LawRead.$match(reader(spec.offsets), {
     Stopped: ({ line, unread }) =>
       A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
