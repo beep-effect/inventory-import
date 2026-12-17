@@ -5,18 +5,21 @@
  * @packageDocumentation
  */
 
-import { useAtomSet } from "@effect/atom-react"
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/provider-buttons.tsx#L1
+
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { Button } from "@inventory/ui/components/button"
 import { Separator } from "@inventory/ui/components/separator"
 
-import { signInViewWords } from "../Access/AuthWords.data.ts"
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
+import { DemoLinkRequest } from "./DemoLinkRequest.component.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
-import { signInView } from "./SignIn.atoms.ts"
 import type { SignInProps } from "./SignIn.screen.tsx"
+import { signInView } from "./SignInView.atoms.ts"
+import { signInLabels } from "./SignInWords.atoms.ts"
 import { SocialSignIn } from "./SocialSignIn.component.tsx"
 import type { SignInView } from "./values/SignInView.value.ts"
 
@@ -30,6 +33,7 @@ type OtherSignInMethodsProps = SignInProps
  * @category constructors
  */
 export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
+  const say = useAtomValue(signInLabels)
   const open = useAtomSet(signInView)
   const emailCode = O.exists(features, (site) => O.contains(site.emailCode, true))
   const sso = O.exists(features, (site) => O.contains(site.sso, true))
@@ -37,7 +41,7 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
     features,
     (site) => O.contains(site.passkey, true) || O.isSome(site.googleClientId) || O.contains(site.microsoft, true) || sso
   )
-  const links: ReadonlyArray<Exclude<SignInView, "Password" | "WorkAccount">> = emailCode
+  const links: ReadonlyArray<Exclude<SignInView, "Password" | "WorkAccount" | "SecondFactor">> = emailCode
     ? ["ResetPassword", "EmailCode", "VerifyAddress", "Handoff"]
     : ["Handoff"]
   return (
@@ -47,27 +51,34 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
           <div className="relative -my-2 h-5 text-sm">
             <Separator className="absolute inset-0 top-1/2" />
             <span className="relative mx-auto block w-fit bg-card px-2 text-muted-foreground">
-              {signInViewWords.others}
+              {say("OtherMethods")}
             </span>
           </div>
           <div className="grid gap-2">
             <PasskeySignIn features={features} />
             <SocialSignIn features={features} />
             {sso ? (
-              <Button type="button" variant="outline" className="w-full" onClick={() => open("WorkAccount")}>
-                {signInViewWords.WorkAccount.open}
+              <Button
+                type="button"
+                variant="outline"
+                size="touch"
+                className="w-full"
+                onClick={() => open("WorkAccount")}
+              >
+                {say("OpenWorkAccount")}
               </Button>
             ) : null}
           </div>
         </>
       ) : null}
-      <nav aria-label={signInViewWords.moreWays} className="grid justify-items-center gap-1">
+      <nav aria-label={say("MoreWays")} className="grid justify-items-center gap-1">
         {A.map(links, (view) => (
-          <Button key={view} type="button" variant="quiet" size="sm" onClick={() => open(view)}>
-            {signInViewWords[view].open}
+          <Button key={view} type="button" variant="quiet" size="touch" onClick={() => open(view)}>
+            {say(`Open${view}`)}
+            {view === "EmailCode" ? <LastLoginHint method="email-otp" /> : null}
           </Button>
         ))}
-        {emailCode ? <LastLoginHint method="email-otp" /> : null}
+        {O.exists(features, (site) => O.contains(site.demoLinks, true)) ? <DemoLinkRequest /> : null}
       </nav>
     </div>
   )

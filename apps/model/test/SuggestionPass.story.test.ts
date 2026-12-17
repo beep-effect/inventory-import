@@ -56,7 +56,11 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
-import { CallAllowanceTaken, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import {
+  CallAllowanceTaken,
+  DeciderOff,
+  SuggestionStoreOnDrafts
+} from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
@@ -156,7 +160,7 @@ const handlersWith = (suggester: typeof CatalogTest.suggesterNoKey) =>
     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
     Layer.provide(
       Layer.provideMerge(
-        Layer.mergeAll(suggester, CallAllowanceTaken, SuggestionStoreOnDrafts),
+        Layer.mergeAll(suggester, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts),
         Layer.provideMerge(DraftStoreMemory, fileHeld)
       )
     )

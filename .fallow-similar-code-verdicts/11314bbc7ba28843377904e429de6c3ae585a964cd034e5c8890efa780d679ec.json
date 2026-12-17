@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11314bbc7ba28843377904e429de6c3ae585a964cd034e5c8890efa780d679ec",
+  "review_key": "similar-code:review:v1:7fbc8a250f0704078191da55fef1e5840be324ae667af4304f452ffb8c609060",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "requireChallenge verifies the original account remains available before sending second-factor proof. confirm runs after proof to verify the active account and session address and reselect the expected organization when needed. The checks use different browser state and only confirmation can change the organization."
+}

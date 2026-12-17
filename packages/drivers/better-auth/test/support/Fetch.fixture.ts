@@ -1,6 +1,5 @@
 /**
- * A fetch stand-in for Better Auth's client that never answers: it tells the test the signal it was sent, then waits
- * until that signal aborts it, as a real request to a server that has not answered yet does.
+ * Fetch stand-ins for Better Auth's client. Tests control the reply or wait for the request to abort.
  *
  * @packageDocumentation
  */
@@ -18,3 +17,9 @@ export const unansweredFetch =
       O.match(signal, { onNone: () => ({}), onSome: (given) => ({ signal: given }) })
     )
   }
+
+/** Run the test's reply at the same fetch boundary the browser client uses. */
+export const replyingFetch =
+  (reply: (request: Request) => Effect.Effect<Response>): typeof fetch =>
+  (input, init) =>
+    Effect.runPromise(reply(new Request(input, init)))

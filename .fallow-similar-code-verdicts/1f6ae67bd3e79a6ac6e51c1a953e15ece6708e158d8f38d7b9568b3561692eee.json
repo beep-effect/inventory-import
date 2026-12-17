@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f6ae67bd3e79a6ac6e51c1a953e15ece6708e158d8f38d7b9568b3561692eee",
+  "review_key": "similar-code:review:v1:33ec18cc97b14d5ad868c13b94fa0586ee5f061ccedc3d02a7b632e0d4c70ac8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "VerifiedSession checks the current workspace against a completed redemption and hands mismatches to CheckAgain. CheckAgain renders the shared recovery controls and refreshes the session only when the visitor asks. One consumes the other."
+}

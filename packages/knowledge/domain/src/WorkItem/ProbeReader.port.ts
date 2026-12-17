@@ -16,6 +16,11 @@ import { $I } from "../internal/identity.ts"
 /**
  * Fresh observations for a requested probe.
  *
+ * **Details**
+ *
+ * A probe whose source could not be reached is observed as `NotChecked`, never as a failure: the recheck raises nothing
+ * on it, and the screen says "Could not check".
+ *
  * @category services
  */
 export interface ProbeReaderShape {

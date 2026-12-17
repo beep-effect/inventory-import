@@ -7,7 +7,7 @@
 
 import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { knowledgeChecks } from "./internal/knowledgeChecks.ts"
+import { knowledgeProjectionMarkerChecks } from "./internal/knowledgeChecks.ts"
 
 /**
  * An event a knowledge projection applied, keyed by the projection's name and the event's stream and number.
@@ -28,8 +28,5 @@ export const knowledgeProjectionMarker = sqliteTable(
     stream: text("stream").notNull(),
     seq: integer("seq").notNull()
   },
-  (t) => [
-    ...knowledgeChecks({ table: "knowledgeProjectionMarker", columns: t }),
-    primaryKey({ columns: [t.projection, t.stream, t.seq] })
-  ]
+  (t) => [...knowledgeProjectionMarkerChecks(t), primaryKey({ columns: [t.projection, t.stream, t.seq] })]
 )

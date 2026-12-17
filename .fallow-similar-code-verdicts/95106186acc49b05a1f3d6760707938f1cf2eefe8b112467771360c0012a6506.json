@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:95106186acc49b05a1f3d6760707938f1cf2eefe8b112467771360c0012a6506",
+  "review_key": "similar-code:review:v1:c15b8ccdfcce67f13e8ea4550e688d155268e3a56269c35eadebc53c05f07232",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The OAuth grant links a client, a session and requested claims with optional user ownership. A passkey requires its user and stores a verifier and device state. Merging those relations would change their deletion semantics."
+}

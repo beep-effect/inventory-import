@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a4bde13c523a2ce65420eba5914c43c208033a00eaea380e9049fea9957d8373",
+  "review_key": "similar-code:review:v1:ea8605340da0c92540d1dbe5cf83f3176390058560482713e164d2d418ea995d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The website uses the D1 account store and a site-scoped demo mailbox. The separate PostgreSQL trial resolves a pool and directory handoff, with its own route policy and plugins. Both already delegate the common Better Auth options to composeAuth."
+}

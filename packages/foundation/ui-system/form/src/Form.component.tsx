@@ -276,9 +276,10 @@ export const FormProblem = (props: FormProblemProps) => {
  * @category models
  */
 export type FormSubmitButtonProps = {
-  readonly children: string
+  readonly children: React.ReactNode
   readonly waiting?: boolean
   readonly spinner?: boolean
+  readonly size?: React.ComponentProps<typeof Button>["size"]
 }
 
 /**
@@ -289,11 +290,16 @@ export type FormSubmitButtonProps = {
  *
  * @category constructors
  */
-export const FormSubmitButton = ({ children, waiting = false, spinner = false }: FormSubmitButtonProps) => {
+export const FormSubmitButton = ({
+  children,
+  waiting = false,
+  spinner = false,
+  size = "default"
+}: FormSubmitButtonProps) => {
   const form = useFormContext()
   const submitting = useSelector(form.store, (state) => state.isSubmitting)
   return (
-    <Button type="submit" disabled={submitting || waiting}>
+    <Button type="submit" size={size} disabled={submitting || waiting}>
       {spinner ? <Spinner /> : null}
       {children}
     </Button>

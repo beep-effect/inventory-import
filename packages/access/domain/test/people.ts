@@ -1,10 +1,10 @@
 /**
  * The people of the access model's stories: {@link prairie} and {@link harbor}, their members, the sessions they
  * send from, and the history each story starts with ({@link prairieHistory} and {@link harborHistory}).
- * Prairie has two admins (ana and cy, cy made one after joining), an editor (bo) and a member removed
- * (dee); Harbor has one admin (hal) and an editor (ivy). Each member
- * who is in holds their account's claim, and dee's was released with the removal. Eve has an account and no history
- * in Prairie, there to be added, and una is an admin of {@link unfounded}, an organization no one founded.
+ * Prairie's admins are {@link ana} and {@link cy}, who became an admin after joining. Its editor is {@link bo}.
+ * Harbor's admin is {@link hal} and its editor is {@link ivy}. Each current member holds their account's claim.
+ * Prairie released the claim for {@link dee} on removal. {@link eve} has an account and no history in Prairie,
+ * so a story can add her. {@link una} is an admin of {@link unfounded}, an organization no one founded.
  *
  * @packageDocumentation
  */
@@ -78,7 +78,7 @@ export const hal = person({ organizationId: harbor, id: "hal" })
 export const ivy = person({ organizationId: harbor, id: "ivy" })
 /** A person with an account who is no member of Prairie yet. */
 export const eve = person({ organizationId: prairie, id: "eve" })
-/** A session's admin in the organization no one founded. */
+/** A session's admin in {@link unfounded}, the organization no one founded. */
 export const una = person({ organizationId: unfounded, id: "una" })
 
 /** The {@link Member} instance: `<organizationId>/<memberId>`. */

@@ -24,6 +24,7 @@ import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSo
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
+import { DeciderFromSettings } from "@inventory/catalog-host/Decider"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ImportBatchStoreD1 } from "@inventory/catalog-host/ImportBatchStoreD1"
@@ -81,6 +82,14 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
 export const CatalogSuggester = SuggesterFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie)
 
 /**
+ * The model that scores proposed fixes, from the Worker's settings, sent with `fetch`.
+ *
+ * @see {@link DeciderFromSettings} for the settings that enable scoring
+ * @category layers
+ */
+export const CatalogDecider = DeciderFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie)
+
+/**
  * The catalog's stores on D1: `DraftStoreD1` (with the import and
  * suggestion readers it is built on) and `ItemRowStoreD1`, the confirm plans through `ConfirmPlanStoreD1`, what a
  * take-back's walk reaches through `HeldItemsD1` (read from the rows `ItemRowStoreD1` writes), and what each confirm and
@@ -90,7 +99,7 @@ export const CatalogSuggester = SuggesterFromSettings.pipe(Layer.provide(FetchHt
  * the rows `ItemRowStoreD1` writes through `ItemPagesD1`, and the lists of confirmed imports and of the values imports
  * wrote through `ImportListStoreD1` (today's `importDraft`, `importBatch`, `item` and `importChange`), on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
- * the rows the import store writes.
+ * the rows the import store writes. This layer also supplies the suggester and scorer from the Worker's settings.
  *
  * @category layers
  */
@@ -104,7 +113,8 @@ export const CatalogStoresD1 = Layer.mergeAll(
   SuggestionStoreD1,
   ImportListStoreD1,
   ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1)),
-  CatalogSuggester
+  CatalogSuggester,
+  CatalogDecider
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**

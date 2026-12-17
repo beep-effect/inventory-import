@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77e94becf86c59eb852940ef5f4eb1cf6bec334c9d4c23673f6b0d1b4b7e4238",
+  "review_key": "similar-code:review:v1:b4d7f88b3a886905389c8373b1216f813fd502927aa089128b28923531665b3f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "requireAccount reads the active session and compares its account ID, treating a failed read as an identity change. requireChallenge checks whether the original account is among the remembered accounts available after the active cookie was cleared, and a failed read asks the user to try again. These are distinct prerequisites for different stages of the proof."
+}

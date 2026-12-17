@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Redacted from "effect/Redacted"
 
@@ -15,6 +16,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inv
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { membershipsOf } from "./SignIn.rules.ts"
+import { signInLabels } from "./SignInWords.atoms.ts"
 
 type TestAccountsCardProps = {
   readonly offer: TestAccountsOffer
@@ -29,21 +31,21 @@ type TestAccountsCardProps = {
  * @category constructors
  */
 export function TestAccountsCard({ offer, pending, busy, submit }: TestAccountsCardProps) {
+  const say = useAtomValue(signInLabels)
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2 className="text-base font-semibold">Test accounts</h2>
+          <h2 className="text-base font-semibold">{say("TestAccounts")}</h2>
         </CardTitle>
         <CardDescription>
-          Each signs in with one click. Local only: their password is{" "}
-          <code className="font-mono text-foreground">{offer.password}</code>.
+          {say("TestPassword")} <code className="font-mono text-foreground">{offer.password}</code>.
         </CardDescription>
       </CardHeader>
       <CardContent>
         {A.isReadonlyArrayEmpty(offer.accounts) ? (
           <p className="text-sm text-muted-foreground">
-            This database has none. <code className="font-mono">bun run dev</code> writes them into the local database.
+            {say("Empty")} <code className="font-mono">bun run dev</code> {say("Seed")}
           </p>
         ) : (
           <div role="list" className="flex flex-col gap-2">
@@ -58,7 +60,11 @@ export function TestAccountsCard({ offer, pending, busy, submit }: TestAccountsC
                 <ItemActions>
                   <Button variant="outline" size="sm" disabled={pending} onClick={() => submit(account)}>
                     {busy(account) ? <Spinner /> : null}
-                    Sign in<span className="sr-only"> as {account.name}</span>
+                    {say("SignIn")}
+                    <span className="sr-only">
+                      {" "}
+                      {say("As")} {account.name}
+                    </span>
                   </Button>
                 </ItemActions>
               </Item>

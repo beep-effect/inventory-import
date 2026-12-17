@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b577aa25110d36c5d3c595ce3ae34fc750646e7b5c218470fb0b717888f78629",
+  "review_key": "similar-code:review:v1:63ac61ac7df2eb57f7f4ba6d831d2488f52c06b42cced7546d5269204bd89c87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The social sign-in fixture configures Google, Microsoft and One Tap on D1. The passkey fixture enables the relying party according to the selected store and invitation settings. Both use composeAuth for the common assembly."
+}

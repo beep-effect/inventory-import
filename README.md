@@ -71,6 +71,11 @@ include them in the merge commit. If Git stops on a source conflict,
 resolve it, stage the resolution and run `git merge --continue` or `git commit`. That commit runs the same generators.
 On older Git, use `git merge --no-commit` and run `bun run beep conflicts regenerate` before committing.
 
+In a local clone of this repository, `bun install` also [shares merged hooks across worktrees](docs/agents.md#share-hook-programs-across-worktrees).
+It uses the last fetched `origin/main` and enables five-minute background updates when a systemd user
+manager is available. To keep checkout-local hooks, run `git config --local beep.autoShareHooks false`
+before installing.
+
 Open the checkout-specific HTTPS URL Portless prints once the site is ready. In development the app opens signed in
 as Dana Whitfield, admin of Example Works (test). The other test accounts are in the menu under her name.
 `bun run dev` starts the site and model Workers through Alchemy so two tabs see each other's changes live.

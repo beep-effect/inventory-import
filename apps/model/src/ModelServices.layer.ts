@@ -23,6 +23,7 @@ import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.p
 import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import type { PeopleListShape } from "@inventory/access-domain/People/PeopleList.port"
 import { PeopleList } from "@inventory/access-domain/People/PeopleList.port"
+import { demoClaims } from "@inventory/access-host/DemoInvitations.adapter"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { OrganizationMirrorBetterAuth } from "@inventory/access-host/OrganizationMirrorBetterAuth"
 import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
@@ -129,6 +130,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
         sessions: signedIn,
         catalogStores: CatalogStoresD1,
         accessStores: signedIn,
+        demoClaims: { grant: (invitationId) => Effect.flatMap(database, (db) => demoClaims(db).grant(invitationId)) },
         knowledgeStores: KnowledgeStoresD1,
         // Every isolate of the Worker signs with the stack's one secret, so a receipt one signs, another checks.
         receipts: Domain.SecretReceiptKey(Config.Redacted(receiptKeyBinding))

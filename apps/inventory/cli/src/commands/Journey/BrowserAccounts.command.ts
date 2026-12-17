@@ -44,7 +44,7 @@ const addElena = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void
     dialog.getByLabel("Password", { exact: true }).fill(testAccountPassword)
   )
   yield* step("The second account sign-in could not be submitted.")(() =>
-    dialog.getByRole("button", { name: "Sign in", exact: true }).click()
+    dialog.getByRole("button", { name: /^Sign in( Last used)?$/ }).click()
   )
   yield* step("The previous account page did not offer Reload after the sign-in.")(() =>
     page.getByRole("button", { name: "Reload", exact: true }).click()

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75e0742784410026fc4d38833697c12cf4334d3b7a61e3659494037d34a8384f",
+  "review_key": "similar-code:review:v1:1f7126c8667bf04d76d5cc6675e836b36b03dd70e040ca513a1c36219629a5c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkFor submits the code to the driver and routes the sign-in outcome, including a pending second factor. afterAccepted runs only after success and skips sign-in. For CurrentAddress it opens the next form after checkFor has requested the change. Running that transition on refusal would advance without proof."
+}

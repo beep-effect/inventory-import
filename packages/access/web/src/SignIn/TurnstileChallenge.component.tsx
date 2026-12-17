@@ -4,9 +4,12 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+
+import { signInLabels } from "./SignInWords.atoms.ts"
 
 type TurnstileChallengeProps = { readonly features: O.Option<SignInFeatures> }
 
@@ -16,6 +19,7 @@ type TurnstileChallengeProps = { readonly features: O.Option<SignInFeatures> }
  * @category constructors
  */
 export function TurnstileChallenge({ features }: TurnstileChallengeProps) {
+  const say = useAtomValue(signInLabels)
   if (
     features.pipe(
       O.flatMap((offered) => offered.widgetSiteKey),
@@ -26,7 +30,7 @@ export function TurnstileChallenge({ features }: TurnstileChallengeProps) {
   return (
     <iframe
       data-sign-in-verification=""
-      title="Sign-in verification"
+      title={say("SecondFactorTitle")}
       src="/api/sign-in-challenge"
       className="mb-3 h-24 w-full border-0"
     />

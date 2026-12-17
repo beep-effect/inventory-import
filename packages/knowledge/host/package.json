@@ -17,7 +17,11 @@
     "./ProposalRowsD1": "./src/ProposalRows.adapter.ts",
     "./KnowledgeRoutes": "./src/Knowledge.http.ts",
     "./KnowledgeRow.table": "./src/KnowledgeRow.table.ts",
-    "./KnowledgeProjectionMarker.table": "./src/KnowledgeProjectionMarker.table.ts"
+    "./KnowledgeProjectionMarker.table": "./src/KnowledgeProjectionMarker.table.ts",
+    "./EvidenceReaderGitHub": "./src/EvidenceReader.adapter.ts",
+    "./PlanStepsGitHub": "./src/PlanSteps.adapter.ts",
+    "./ProbeReaderGitHub": "./src/ProbeReader.adapter.ts",
+    "./KnowledgeGitHub": "./src/KnowledgeGitHub.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -33,10 +37,12 @@
   "dependencies": {
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@effect/sql-d1": "catalog:",
     "@inventory/kernel": "workspace:*",
     "@inventory/knowledge-contract": "workspace:*",
     "@inventory/knowledge-domain": "workspace:*",
+    "@noble/hashes": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },

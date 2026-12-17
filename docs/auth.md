@@ -101,6 +101,49 @@ are in `.dev.vars.example`.
 | `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
 | `AUTH_OPERATOR_EMAILS` | unset: nobody | The emails of the named operators, separated by commas, the same way `SIGN_UP` names accounts. An operator may remove a second factor, end sessions, ban or unban, and sign in as a person for one hour. An organization's admin is not an operator by that role. Setting a password, creating or removing an account, and changing a role or membership through the Admin plugin are closed |
 
+## Individual demo workspaces
+
+A reviewer starts from a private email. Opening the page removes the link fragment before the app starts. Opening
+the page alone consumes nothing. **Open my workspace** spends the proof, waits for the new organization and its
+first member to be visible, then signs in through Better Auth. A browser that already has a session keeps that
+session. Open the email in a private window or sign out first.
+
+On first use, the reviewer can add a passkey or skip it. The website checks that the active member matches the
+receipt before offering the food sample. An existing upload, another workspace or a different page cancels the
+offer. The reviewer still confirms the three items. Later visits use the passkey or **Email me a sign-in link**.
+The account and saved items survive the end of a Purchasing exercise.
+
+### Enabling a review site
+
+The D1 website needs its own HTTPS `BETTER_AUTH_URL`, a private model binding, a verified operator named in
+`AUTH_OPERATOR_EMAILS` and one private Worker secret, `DEMO_MAIL`. The secret contains a JSON object with the
+exact site `origin`, a Resend sending `key`, a verified sender address `from` and a nonempty array of approved
+`recipients`. Keep this value in the deployment's secret store. Leave it out of source, preview build inputs,
+screenshots and logs. The PostgreSQL trial has its own mail settings.
+
+A preview accepts only the provider's `delivered` test inbox and its labeled variants. Every address must also be
+in that site's exact list. A copied origin, a different inbox on a preview or malformed settings keep the feature
+off. A release does not turn it on. Disable the binding to remove these routes and new passkey sign-ins on the
+site. Existing accounts, credentials, and sessions remain.
+
+### Issuing and returning
+
+All four operations are same-origin POSTs below `/api/auth/demo`. Use the signed-in operator's own session to
+issue or revoke. The site decides the workspace, member and role. A reviewer cannot select an account or attach
+the invitation to an existing catalog.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| `issue` | `email` | Sends one seven-day invitation to an approved unused address. Reissuing replaces the previous unclaimed proof. |
+| `revoke` | `email` | Cancels an unclaimed invitation. A claimed account remains in place. |
+| `redeem` | `ticket` | Opens that grant's workspace once. A retry with a fresh email reuses the same founding decision. |
+| `request` | `email` | Gives the same response for every valid address. A claimed, eligible account can receive one ten-minute link per minute. |
+
+The emailed link itself proves access to the mailbox. Anyone given an unused link can use it as the named
+reviewer. Keep it private. For an unclaimed expired link ask the operator to reissue it. After a claim, including
+an interrupted workspace setup, request a sign-in link. Only the origin-bound digest of a pending proof is kept
+in the ledger. The response to successful redemption contains the signed-in member key and first-use flag.
+
 ## Security settings
 
 | Setting | Value | Evidence |
@@ -229,11 +272,8 @@ A request without the cookie gets `{"_tag":"NotSignedIn",...}` (401).
 
 ## Not done
 
-- No email: no verification, password reset or invitation links (each needs an email provider). An admin adds a
-  person who has already signed up, by their email, on the People page (`@inventory/access-web/People/PeoplePage.screen`); someone with
-  no account yet cannot be invited.
-- No second factor, passkeys or social sign-in, and no list of sessions a person can see and end. The write-up's
-  "To make this production-ready" says why, and what would come first.
+- Demo invitations create an individual workspace. Adding an existing account to a shared organization still goes
+  through the People page. An invitation cannot grant membership there.
 - No way for a person to change their own name or picture (`update-user` is off). An admin can change it in the
   database.
 - Agents outside this Worker: no tokens, grants or approval flow for an agent that calls the API from elsewhere.

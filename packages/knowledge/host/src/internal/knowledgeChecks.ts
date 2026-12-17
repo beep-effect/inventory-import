@@ -5,14 +5,9 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
-
-import { columnChecks, encodedRules } from "@beep/d1/ViolationRules"
+import { checksForRow } from "@beep/d1/ViolationRules"
 
 import { $I } from "./identity.ts"
 
@@ -35,25 +30,19 @@ class KnowledgeProjectionMarkerRow extends S.Opaque<KnowledgeProjectionMarkerRow
   }).pipe($I.annotate("KnowledgeProjectionMarkerRow", { description: "The stored row of knowledgeProjectionMarker" }))
 ) {}
 
-const knowledgeRows = {
-  knowledgeRow: KnowledgeRowRow,
-  knowledgeProjectionMarker: KnowledgeProjectionMarkerRow
-}
-
 /**
- * The checks of one knowledge table, one a column, each derived from the table's row schema.
- *
- * **Gotchas**
- *
- * A column with no field in its row fails when the table is declared, so a migration is never generated without it.
+ * Derive the column checks for stored projection rows from the stored row schema.
  *
  * @category constructors
  */
-export const knowledgeChecks = ({
-  table,
-  columns
-}: {
-  readonly table: keyof typeof knowledgeRows
-  readonly columns: R.ReadonlyRecord<string, AnySQLiteColumn>
-}) =>
-  columnChecks(A.map(encodedRules({ table, columns: R.values(columns), row: knowledgeRows[table] }), Result.getOrThrow))
+export const knowledgeRowChecks = checksForRow({ table: "knowledgeRow", row: KnowledgeRowRow })
+
+/**
+ * Derive the column checks for applied event markers from the stored row schema.
+ *
+ * @category constructors
+ */
+export const knowledgeProjectionMarkerChecks = checksForRow({
+  table: "knowledgeProjectionMarker",
+  row: KnowledgeProjectionMarkerRow
+})

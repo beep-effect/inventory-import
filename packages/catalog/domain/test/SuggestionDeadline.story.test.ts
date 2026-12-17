@@ -8,7 +8,8 @@
  * `SuggestOnAsk` started reads `Completed` with that outcome under the key the policy gives it, the import and the
  * press's place in its history. Starting that run again under the same key is the library's keyed start, which wakes
  * no run that exists: the story shows it asks nothing and records nothing, not how the policy keys its runs.
- * Said plainly: stories of what each pass does, not a proof; a saga has no rule the prover reads.
+ * Scoring stories read the stored suggestions after the pass ends and assert each external call. They cover
+ * probabilities beside the guard's confidence, scoring with no key, a failed score, and a used-up allowance.
  *
  * @packageDocumentation
  */
@@ -24,7 +25,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
-import type { Step } from "@alchemy.run/domain/Story"
+import type { Step, StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
@@ -33,7 +34,9 @@ import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contrac
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { suggestionField } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
@@ -42,6 +45,7 @@ import { CallAllowance } from "@inventory/catalog-domain/Answer/CallAllowance.ex
 import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftRowsState, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -54,10 +58,12 @@ import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/Sug
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
+import { DeciderStatus } from "@inventory/catalog-domain/Suggestion/DeciderStatus.external"
 import { passEndsAfter } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
-import { SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import { DeciderOff, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
@@ -172,28 +178,27 @@ const PassRun = Data.taggedEnum<PassRun>()
 const ended = (pass: { readonly pass: number; readonly outcome: string }): SuggestionPassEnded.Event =>
   SuggestionPassEnded.Event.make({ pass: pass.pass, by: "ana", outcome: pass.outcome })
 
-/** The draft's twin with the file held for the import, as an upload leaves it. */
+const draftWithFile = DraftRowsState.make({
+  compared: HashMap.make([importId, { table, storedItems: [], createdIds: [], suggestions: [] }])
+})
+
 const fileHeld = Layer.effect(
   DraftRowsMemory,
-  Ref.make(
-    DraftRowsState.make({
-      compared: HashMap.make([importId, { table, storedItems: [], createdIds: [], suggestions: [] }])
-    })
-  ).pipe(Effect.map((ref) => DraftRowsMemory.of({ ref })))
+  Ref.make(draftWithFile).pipe(Effect.map((ref) => DraftRowsMemory.of({ ref })))
 )
 
-/**
- * What the model needs to be hosted, with the file held and neither the model nor the allowance given: the story
- * stubs both, so a pass waits at its first call until a step answers it.
- */
-const handlersWaiting = CatalogHandlers.pipe(
-  Layer.provide(EveryoneStillIn),
-  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
-  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
-  Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, Layer.provideMerge(DraftStoreMemory, fileHeld)))
-)
+const handlersWithFile = (drafts: Layer.Layer<DraftRowsMemory>) =>
+  CatalogHandlers.pipe(
+    Layer.provide(EveryoneStillIn),
+    Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
+    Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+    Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, Layer.provideMerge(DraftStoreMemory, drafts)))
+  )
 
-const waiting = Story.make(Catalog, { layer: handlersWaiting, stub: [Suggester, SuggesterStatus, CallAllowance] })
+const waiting = Story.make(Catalog, {
+  layer: handlersWithFile(fileHeld).pipe(Layer.provide(DeciderOff)),
+  stub: [Suggester, SuggesterStatus, CallAllowance]
+})
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
 /**
@@ -306,4 +311,138 @@ it.effect(
       Story.then(life),
       Story.state(life, restsWith(outcomeText(rulesAfterDown)))
     )
+)
+
+const columnFixes = [
+  { field: "name", heading: "Name" },
+  { field: "unitCost", heading: "Cost" },
+  { field: "sku", heading: "SKU" }
+] as const
+
+const answerWithColumns: ReadonlyArray<Step> = [
+  Story.call(SuggesterStatus.status, undefined),
+  Story.succeed(SuggesterStatus.status, { availability: "On" }),
+  Story.call(CallAllowance.take, { memberId: "ana", purpose: "Suggest", key: `suggest/${firstRun}` }),
+  Story.succeed(CallAllowance.take, AllowanceAnswer.cases.Taken.make({})),
+  Story.call(Suggester.suggest, { fileName: "items.csv" }),
+  Story.succeed(Suggester.suggest, {
+    value: SuggestAnswer.make({ names: [], categories: [], columns: columnFixes }),
+    answeredBy: model
+  }),
+  Story.call(DeciderStatus.status, undefined)
+]
+
+const columnsStored = outcomeText(
+  PassOutcome.cases.Done.make({
+    made: columnFixes.length,
+    answeredBy: SuggestionAnswer.cases.Model.make(model),
+    lines: [SuggestionLine.cases.Columns.make({ count: columnFixes.length })]
+  })
+)
+
+const scoringStory = Effect.fnUntraced(function* ({
+  scores,
+  scoring
+}: {
+  readonly scores: ReadonlyArray<O.Option<number>>
+  readonly scoring: ReadonlyArray<Step>
+}): Effect.fn.Return<void, StoryFailure> {
+  const held = yield* Ref.make(draftWithFile)
+  const drafts = Layer.sync(DraftRowsMemory, () => {
+    const ref: DraftRowsMemoryShape["ref"] = held
+    return DraftRowsMemory.of({ ref })
+  })
+  const scored = Story.make(Catalog, {
+    layer: handlersWithFile(drafts),
+    stub: [Suggester, SuggesterStatus, CallAllowance, Decider, DeciderStatus]
+  })
+  yield* scored(
+    ...stagedAndPressed,
+    ...answerWithColumns,
+    ...scoring,
+    Story.then(life, ended({ pass: 1, outcome: columnsStored }))
+  )
+  const { compared } = yield* Ref.get(held)
+  const stored = compared.pipe(HashMap.get(importId), O.getOrThrow)
+  expect(
+    A.map(stored.suggestions, (suggestion) => [
+      suggestionField(suggestion),
+      suggestion.by.kind,
+      suggestion.confidence,
+      suggestion.score
+    ])
+  ).toEqual(A.map(columnFixes, ({ field }, index) => [field, "Model", "Medium", scores[index]]))
+})
+
+const scoreTake = Story.call(CallAllowance.take, {
+  organizationId: "org_prairie",
+  memberId: "ana",
+  role: "editor",
+  purpose: "Score"
+})
+const scoreOn = Story.succeed(DeciderStatus.status, { availability: "On" })
+
+const scoreQuestion = ({
+  field,
+  heading
+}: {
+  readonly field: Field
+  readonly heading: string
+}): ReadonlyArray<Step> => [
+  scoreTake,
+  Story.succeed(CallAllowance.take, AllowanceAnswer.cases.Taken.make({})),
+  Story.call(Decider.score, { field, from: "", to: field, heading: O.some(heading) })
+]
+
+it.effect("stores a distinct probability for each model fix and keeps the guard's confidence", () =>
+  scoringStory({
+    scores: [O.some(0.1), O.some(0.8), O.some(0.4)],
+    scoring: [
+      scoreOn,
+      ...scoreQuestion(columnFixes[0]),
+      Story.succeed(Decider.score, { probability: 0.1 }),
+      ...scoreQuestion(columnFixes[1]),
+      Story.succeed(Decider.score, { probability: 0.8 }),
+      ...scoreQuestion(columnFixes[2]),
+      Story.succeed(Decider.score, { probability: 0.4 })
+    ]
+  })
+)
+
+it.effect("takes no scoring calls and keeps every model fix when the scorer has no key", () =>
+  scoringStory({
+    scores: [O.none(), O.none(), O.none()],
+    scoring: [Story.succeed(DeciderStatus.status, { availability: "NoKey" })]
+  })
+)
+
+it.effect("keeps the fix with no score when scoring fails and still scores later fixes", () =>
+  scoringStory({
+    scores: [O.none(), O.some(0.8), O.some(0.4)],
+    scoring: [
+      scoreOn,
+      ...scoreQuestion(columnFixes[0]),
+      Story.fail(Decider.score, aiUnavailable({ kind: "Down", retryable: true })),
+      ...scoreQuestion(columnFixes[1]),
+      Story.succeed(Decider.score, { probability: 0.8 }),
+      ...scoreQuestion(columnFixes[2]),
+      Story.succeed(Decider.score, { probability: 0.4 })
+    ]
+  })
+)
+
+it.effect("stops taking calls once the day is used up and keeps the remaining fixes", () =>
+  scoringStory({
+    scores: [O.some(0.1), O.none(), O.none()],
+    scoring: [
+      scoreOn,
+      ...scoreQuestion(columnFixes[0]),
+      Story.succeed(Decider.score, { probability: 0.1 }),
+      scoreTake,
+      Story.succeed(
+        CallAllowance.take,
+        AllowanceAnswer.cases.UsedUp.make({ dailyCalls: O.some(40), reason: "Today's calls are used up." })
+      )
+    ]
+  })
 )

@@ -1,14 +1,13 @@
 /**
- * The signed-out Inventory page and its authenticator challenge.
+ * The signed-out Inventory page.
  *
  * @packageDocumentation
  */
 
-import * as O from "effect/Option"
+import type * as O from "effect/Option"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 
-import { AuthenticatorSignIn } from "../Session/Authenticator.component.tsx"
 import { SignInForms } from "./SignInForms.component.tsx"
 
 /**
@@ -19,16 +18,12 @@ import { SignInForms } from "./SignInForms.component.tsx"
 export type SignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
- * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. A good
- * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
+ * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. Each view
+ * has its own address; the second factor is a step of the same card. A good sign-in asks who is signed in again, and
+ * the app follows the answer to where the person was going.
  *
  * @category converting
  */
 export function SignIn(props: SignInProps) {
-  if (
-    O.exists(props.features, (site) => O.contains(site.authenticator, true)) &&
-    new URLSearchParams(globalThis.location?.search).get("verify") === "authenticator"
-  )
-    return <AuthenticatorSignIn />
   return <SignInForms {...props} />
 }

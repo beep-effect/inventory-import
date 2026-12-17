@@ -149,7 +149,7 @@ Goal [auth-screens](../../goals/auth-screens/SPEC.md). Each part cites the code 
      set in [SessionIdentity.adapter.ts](../../packages/access/host/src/SessionIdentity.adapter.ts).
    - `SignIn.state.ts`, `CodeStep.state.ts` and `FreshSignIn.state.ts`: NET-NEW. They replace the loose atoms of
      [SignIn.atoms.ts](../../packages/access/web/src/SignIn/SignIn.atoms.ts) and the code steps of
-     [EmailCodeFlow.component.tsx](../../packages/access/web/src/SignIn/EmailCodeFlow.component.tsx).
+     [EmailCodeFlow.component.tsx](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeFlow.component.tsx).
    - The card in [SignInForms.component.tsx](../../packages/access/web/src/SignIn/SignInForms.component.tsx) and
      [SignIn.screen.tsx](../../packages/access/web/src/SignIn/SignIn.screen.tsx); the second factor from
      [Authenticator.component.tsx](../../packages/access/web/src/Session/Authenticator.component.tsx) moves in.

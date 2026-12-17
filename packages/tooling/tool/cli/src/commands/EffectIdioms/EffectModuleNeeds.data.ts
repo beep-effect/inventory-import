@@ -59,6 +59,7 @@ export const EFFECT_MODULE_NEEDS: R.ReadonlyRecord<string, A.NonEmptyReadonlyArr
   "@effect/ai-anthropic": ["ai"],
   "@effect/ai-openai": ["ai"],
   "@effect/ai-openrouter": ["ai"],
+  "@effect/ai-typesafe": ["ai"],
   "@effect/atom-react": ["mutable-state"],
   "@effect/platform-bun": ["wiring", "files-processes", "network", "storage", "distributed", "crypto"],
   "@effect/platform-node": ["wiring", "files-processes", "network", "storage", "distributed", "crypto"],
