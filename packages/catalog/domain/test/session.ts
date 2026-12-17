@@ -27,6 +27,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
 
+import { TellTheChannel } from "../src/Import/TellTheChannel.policy.ts"
 import { SuggestOnAsk } from "../src/Suggestion/SuggestOnAsk.policy.ts"
 import { SuggestionDeadline } from "../src/Suggestion/SuggestionDeadline.policy.ts"
 
@@ -89,14 +90,16 @@ export const CatalogHandlersAnyone = stillInOverTwins.pipe(
 )
 
 /**
- * `CatalogHandlersAnyone` with the two policies a press of "Suggest fixes" starts doing nothing: what Verify replays
- * each sequence of its search on. The search skips `SuggestOnAsk` and `SuggestionDeadline` (the test's
+ * `CatalogHandlersAnyone` with the two policies a press of "Suggest fixes" starts, and the team channel's, doing
+ * nothing: what Verify replays each sequence of its search on. The search skips `SuggestOnAsk` and `SuggestionDeadline` (the test's
  * `allow.skipped` names both), so the events it expects of a sequence have no pass ended by them; a replay on the real
  * policies would end each pass and fail on that event. The pass, its end and its deadline are
- * checked by the deadline's story and the pass's Api test.
+ * checked by the deadline's story and the pass's Api test. `TellTheChannel` is skipped too and does nothing here: a
+ * replay would post to a team channel no step of the search asserts. Its notices are checked by its own story.
  */
 export const CatalogHandlersSearched = Layer.mergeAll(
   CatalogHandlersAnyone,
   SuggestOnAsk.toLayer(Effect.succeed(() => Effect.void)),
-  SuggestionDeadline.toLayer(Effect.succeed(() => Effect.void))
+  SuggestionDeadline.toLayer(Effect.succeed(() => Effect.void)),
+  TellTheChannel.toLayer(Effect.succeed(() => Effect.void))
 )

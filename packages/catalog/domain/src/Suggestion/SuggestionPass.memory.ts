@@ -30,6 +30,9 @@ import { CallAllowance } from "../Answer/CallAllowance.external.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
+import type { TeamChannel } from "../Import/TeamChannel.external.ts"
+import { TeamChannelUnset } from "../Import/TeamChannel.memory.ts"
+import type { TeamChannelSetting } from "../Import/TeamChannelSetting.port.ts"
 import { Decider } from "./Decider.external.ts"
 import { DeciderStatus } from "./DeciderStatus.external.ts"
 import { Suggester } from "./Suggester.external.ts"
@@ -164,11 +167,11 @@ export const SuggestionStoreOnDrafts: Layer.Layer<SuggestionStore, never, DraftR
 )
 
 /**
- * The suggestion pass dependencies for a model run in memory.
+ * The catalog's external systems and suggestion store for a model run in memory.
  *
  * **Details**
  *
- * The suggester and scorer have no key, a call is always available, and suggestions are kept with the draft.
+ * The suggester and scorer have no key, a call is always available, suggestions are kept with the draft, and team notices are off.
  *
  * @category layers
  */
@@ -178,10 +181,12 @@ export const suggestionPassMemory: Layer.Layer<
   | Context.Service.Identifier<typeof SuggesterStatus>
   | Context.Service.Identifier<typeof Decider>
   | Context.Service.Identifier<typeof DeciderStatus>
-  | Context.Service.Identifier<typeof CallAllowance>,
+  | Context.Service.Identifier<typeof CallAllowance>
+  | Context.Service.Identifier<typeof TeamChannel>
+  | TeamChannelSetting,
   never,
   DraftRowsMemory
-> = Layer.mergeAll(SuggesterOff, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts)
+> = Layer.mergeAll(SuggesterOff, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts, TeamChannelUnset)
 
 /**
  * A suggestion pass over its own draft state in memory.
@@ -197,4 +202,6 @@ export const suggestionPassTwins: Layer.Layer<
   | Context.Service.Identifier<typeof Decider>
   | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
+  | Context.Service.Identifier<typeof TeamChannel>
+  | TeamChannelSetting
 > = suggestionPassMemory.pipe(Layer.provide(DraftRowsMemory.layer))

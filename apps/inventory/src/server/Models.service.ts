@@ -101,6 +101,8 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
 import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import type { TeamChannel } from "@inventory/catalog-domain/Import/TeamChannel.external"
+import type { TeamChannelSetting } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import {
   ConfirmPlanExpired,
   NotWhatWasShown,
@@ -352,6 +354,8 @@ type MemoryHost<A, E, R, E2, R2> = {
     | Context.Service.Identifier<typeof SuggesterStatus>
     | Context.Service.Identifier<typeof Decider>
     | Context.Service.Identifier<typeof DeciderStatus>
+    | Context.Service.Identifier<typeof TeamChannel>
+    | TeamChannelSetting
     | ImportListStore,
     E2,
     R2

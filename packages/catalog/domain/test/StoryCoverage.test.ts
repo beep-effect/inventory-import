@@ -38,6 +38,7 @@ import itemStories from "./Item.story.test.ts?raw"
 import retryStories from "./PolicyRetries.story.test.ts?raw"
 import reviewStories from "./Review.story.test.ts?raw"
 import deadlineStories from "./SuggestionDeadline.story.test.ts?raw"
+import channelStories from "./TellTheChannel.story.test.ts?raw"
 import uploadStories from "./Upload.story.test.ts?raw"
 
 /** What a command of a model shows of itself to this check: its tag and the tags of the refusals it can give. */
@@ -193,7 +194,7 @@ const unstarted: {
   }
 })
 
-const processStories = [...stories, deadlineStories, retryStories]
+const processStories = [...stories, deadlineStories, retryStories, channelStories]
 
 describe("every policy and every saga of the model has a story", () => {
   it("each policy is started by an event a story makes, and each saga is named by a story", () => {

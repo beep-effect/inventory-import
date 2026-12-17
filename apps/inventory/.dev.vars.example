@@ -30,6 +30,11 @@ TYPESAFE_AI_API_KEY=
 # Empty means no fallback model.
 # AI_FALLBACK_MODELS=google/gemini-3.8-flash
 
+# --- Team channel -------------------------------------------------------------------------------------------------
+
+# Optional Discord bot token for team import notices. Blank disables delivery.
+DISCORD_BOT_TOKEN=
+
 # --- Logs ---------------------------------------------------------------------------------------------------------
 
 # The least severe log entry written. Valid values, most to least verbose, exactly as written:

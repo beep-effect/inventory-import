@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:034ec0d7d4217e88c166a759c46829a924aeaa839387d407e9c2b67f7cd9adb3",
+  "review_key": "similar-code:review:v1:e44034237bb2bfbfd8b04862e975d1ee21bfd6a6cd8d4e0e0957f8f49b58e7b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nonceOf (catalog host) keeps the first 12 bytes of the key's SHA-256 as Discord's 24-character nonce; hash (model app) hex-encodes the whole digest of a rehearsal capsule. Same Web Crypto call, different output and package, no shared home."
+}

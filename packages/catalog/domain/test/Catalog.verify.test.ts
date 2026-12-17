@@ -26,6 +26,7 @@ import { identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -123,7 +124,7 @@ const DEPTH = 3
  */
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
-// A sequence the search found is run on the model it searched: the two suggestion policies it skips do nothing here.
+// A sequence the search found is run on the model it searched: the policies it skips do nothing here.
 const story = Story.make(Catalog, { layer: CatalogHandlersSearched })
 const unmatched = fieldColumnsOf([])
 
@@ -269,13 +270,18 @@ layer(NodeServices.layer)("Catalog", (it) => {
         // case of the hosted take-back test on the app's harness. SuggestOnAsk and SuggestionDeadline read the import
         // through its aggregate client too: SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run
         // a press through the pass to its outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
-        allow: { skipped: ["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"] }
+        // TellTheChannel reads the import through its aggregate client as well: TellTheChannel.story.test.ts runs a
+        // confirm and a take-back to the notice each posts.
+        allow: { skipped: ["SuggestOnAsk", "SuggestionDeadline", "TellTheChannel", "WriteOnConfirm"] }
       })
       const said = Verify.render(report)
       expect(
-        A.map(report.explored.skipped, (entry) => entry.policy),
+        A.sort(
+          A.map(report.explored.skipped, (entry) => entry.policy),
+          Order.String
+        ),
         said
-      ).toEqual(["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"])
+      ).toEqual(["SuggestOnAsk", "SuggestionDeadline", "TellTheChannel", "WriteOnConfirm"])
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
       // Nothing is left undone: no rule broken, none the lock holds differently, none required to be proved and only

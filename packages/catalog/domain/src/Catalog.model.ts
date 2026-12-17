@@ -87,6 +87,9 @@ import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
 import { TakeBackPreview, TakeBackPreviewLive } from "./Import/TakeBackPreview.query.ts"
 import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts"
+import type { TeamChannel } from "./Import/TeamChannel.external.ts"
+import type { TeamChannelSetting } from "./Import/TeamChannelSetting.port.ts"
+import { TellTheChannel, TellTheChannelLive } from "./Import/TellTheChannel.policy.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
 import type { HeldItems } from "./Item/HeldItems.port.ts"
 import { Item } from "./Item/Item.aggregate.ts"
@@ -142,7 +145,14 @@ export class Catalog extends Domain.Model(
     streams: [ImportActs, ImportHistory],
     projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
     sagas: [CreateItems, TakeBackItems, SuggestionPass],
-    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack, SuggestOnAsk, SuggestionDeadline, UploadDeadline],
+    policies: [
+      WriteOnConfirm,
+      TakeBackItemsOnTakenBack,
+      SuggestOnAsk,
+      SuggestionDeadline,
+      UploadDeadline,
+      TellTheChannel
+    ],
     queries: [
       ImportReview,
       MySteps,
@@ -246,6 +256,8 @@ export type CatalogModelPorts =
   | Context.Service.Identifier<typeof Decider>
   | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
+  | Context.Service.Identifier<typeof TeamChannel>
+  | TeamChannelSetting
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -271,7 +283,7 @@ export type CatalogHosted =
  * What the model's blocks need to be hosted, merged: the validators of `ImportStatus`, `ImportActs` and `ImportHistory`, the handlers
  * of its projections and queries, the confirm's policy and writer, and the take-back's policy and walk. A host gives
  * the plan store, the held items and the batch and result stores beside the draft and item stores, plus its workflow
- * engine and the external systems a suggestion pass uses. Its type is
+ * engine, the external systems a suggestion pass uses and the team's channel for import notices. Its type is
  * the check: `Catalog.layer` leaves what its handlers require free, so a handler that yields a service outside
  * `CatalogModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not type-check here.
  *
@@ -301,6 +313,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     WriteOnConfirmLive,
     TakeBackItemsLive,
     TakeBackItemsOnTakenBackLive,
+    TellTheChannelLive,
     SuggestionPassLive,
     SuggestOnAskLive,
     SuggestionDeadlineLive,

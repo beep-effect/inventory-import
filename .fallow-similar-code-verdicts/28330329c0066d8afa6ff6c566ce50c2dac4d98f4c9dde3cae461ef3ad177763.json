@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28330329c0066d8afa6ff6c566ce50c2dac4d98f4c9dde3cae461ef3ad177763",
+  "review_key": "similar-code:review:v1:021d76c9d40a45a61dd44a1544c5c042d50b668eb1bf0c5b9e3c804341a9b78e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sha1 is an access test helper (SHA-1 for a test fixture); nonceOf is the catalog host's SHA-256 nonce truncated to 12 bytes."
+}
