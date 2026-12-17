@@ -150,6 +150,7 @@ const stored: StoredSuggestionRow = {
   by: "Model",
   model: O.some("test/model"),
   confidence: "Medium",
+  score: O.none(),
   basis: "From the description."
 }
 
@@ -160,6 +161,7 @@ describe("a stored suggestion", () => {
 
   it.each([
     { breaking: "a model's name over 200 characters", row: { ...stored, model: O.some(Str.repeat(201)("m")) } },
+    { breaking: "a score above 1", row: { ...stored, score: O.some(1.5) } },
     {
       breaking: "a column before the first",
       row: { ...stored, kind: "Column" as const, rowId: O.none(), rowNumber: O.none(), column: O.some(-1) }

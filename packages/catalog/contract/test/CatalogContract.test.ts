@@ -48,6 +48,7 @@ import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import {
+  NewSuggestion,
   Suggestion,
   storedSuggestion,
   suggestionFits,
@@ -55,6 +56,7 @@ import {
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { SuggestionScore } from "@inventory/catalog-contract/Suggestion/values/SuggestionScore.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -172,6 +174,7 @@ describe("the wire", () => {
           to: "Nylon Coil",
           by: suggestedByModel("test/model"),
           confidence: "Medium",
+          score: SuggestionScore.makeOption(0.75),
           basis: ProposalEvidence.cases.Legacy.make({ text: "Name is empty on row 7." })
         }
       })
@@ -183,7 +186,10 @@ describe("the wire", () => {
         O.some("test/model"),
         O.none()
       ])
+      assertSome(stored.score, 0.75)
       assertSome(suggestionFromStored(stored), suggestion)
+      const wire = yield* S.encodeEffect(Suggestion)(suggestion)
+      expect(wire.score).toBe(0.75)
       const change = yield* Change.decodeEffect({ how: "Typed", field: "name", from: "", to: "Nylon Coil" })
       expect(changeFromStored(changeToStored(change))).toEqual(change)
     })
@@ -210,6 +216,30 @@ describe("a stored suggestion", () => {
   const id = SuggestionId.make("00000000-0000-4000-8000-000000000001")
   const rowId = RowId.make("row-7")
 
+  it.effect(
+    "preserves an unscored model suggestion and omits its score on the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const suggestion = storedSuggestion({
+        id,
+        made: NewSuggestion.cases.Column.make({
+          field: "sku",
+          column: 0,
+          heading: "Part code",
+          by: suggestedByModel("test/model"),
+          confidence: "Low",
+          basis: ProposalEvidence.cases.Legacy.make({ text: "The heading identifies the item." })
+        })
+      })
+      const row = suggestionToStored(suggestion)
+      assertNone(row.score)
+      assertSome(suggestionFromStored(row), suggestion)
+      const wire = yield* S.encodeEffect(Suggestion)(suggestion)
+      expect(wire).not.toHaveProperty("score")
+      const decoded = yield* S.decodeEffect(Suggestion)(wire)
+      assertNone(decoded.score)
+    })
+  )
+
   it("round-trips rule attribution and a column at index zero, and drops incomplete rows", () => {
     const provenance = {
       by: suggestedByRule,
@@ -218,7 +248,7 @@ describe("a stored suggestion", () => {
     } as const
     const category = storedSuggestion({
       id,
-      made: { ...provenance, kind: "Category", rowId, rowNumber: 7, from: "coils", to: "components" }
+      made: NewSuggestion.cases.Category.make({ ...provenance, rowId, rowNumber: 7, from: "coils", to: "components" })
     })
     const categoryRow = suggestionToStored(category)
     expect(categoryRow).toMatchObject({
@@ -240,7 +270,7 @@ describe("a stored suggestion", () => {
 
     const column = storedSuggestion({
       id,
-      made: { ...provenance, kind: "Column", field: "sku", column: 0, heading: "Part code" }
+      made: NewSuggestion.cases.Column.make({ ...provenance, field: "sku", column: 0, heading: "Part code" })
     })
     const columnRow = suggestionToStored(column)
     expect(columnRow).toMatchObject({

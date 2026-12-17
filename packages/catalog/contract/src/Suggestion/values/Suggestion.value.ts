@@ -6,14 +6,16 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { Confidence } from "../../Import/values/Confidence.value.ts"
 import { ProposalEvidence, recordedEvidence } from "../../Import/values/ProposalEvidence.value.ts"
@@ -26,6 +28,7 @@ import { SuggestionId } from "../../values/SuggestionId.id.ts"
 import type { SuggestionByKind } from "./SuggestionBy.value.ts"
 import { SuggestionBy } from "./SuggestionBy.value.ts"
 import { SuggestionKind } from "./SuggestionKind.value.ts"
+import { SuggestionScore } from "./SuggestionScore.value.ts"
 
 const suggestionId = SuggestionId.pipe(S.annotateKey({ description: "The suggestion's id" }))
 const SuggestionConfidence = Confidence.pick(["Medium", "Low"]).pipe(
@@ -34,6 +37,10 @@ const SuggestionConfidence = Confidence.pick(["Medium", "Low"]).pipe(
   })
 )
 type SuggestionConfidence = typeof SuggestionConfidence.Type
+const suggestionScore = SuggestionScore.pipe(
+  absentAsNone({ description: "The probability that the proposed fix is right, when the model suggestion was scored" }),
+  S.withConstructorDefault(Effect.succeedNone)
+)
 const suggestionBasis = ProposalEvidence.pipe(
   S.annotateKey({ description: "One sentence of evidence, written by code from the file's rows" })
 )
@@ -46,6 +53,7 @@ const rowSuggestion = {
   to: S.String.pipe(S.annotateKey({ description: "The suggested value", examples: ["Nylon Coil"] })),
   by: SuggestionBy,
   confidence: SuggestionConfidence,
+  score: suggestionScore,
   basis: suggestionBasis
 }
 
@@ -76,6 +84,7 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
     heading: S.String.pipe(S.annotateKey({ description: "That file column's heading" })),
     by: SuggestionBy,
     confidence: SuggestionConfidence,
+    score: suggestionScore,
     basis: suggestionBasis
   }).pipe(
     $I.annotate("ColumnSuggestion", {
@@ -94,6 +103,7 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
  * (`column`). A model or a rule made it and the guard in Suggest.ts checked it before it was stored. It never
  * applies itself: a name or a category becomes a proposal in `review` that the person accepts or rejects, and a
  * column is offered for the person to match.
+ * A scored model suggestion also carries the probability that its proposed fix is right.
  *
  * @category models
  */
@@ -136,6 +146,7 @@ export declare namespace Suggestion {
       readonly to: string
       readonly by: SuggestionBy.Encoded
       readonly confidence: "Medium" | "Low"
+      readonly score?: number
       readonly basis: ProposalEvidence.Encoded
     }
   }
@@ -159,6 +170,7 @@ export declare namespace Suggestion {
       readonly to: string
       readonly by: SuggestionBy.Encoded
       readonly confidence: "Medium" | "Low"
+      readonly score?: number
       readonly basis: ProposalEvidence.Encoded
     }
   }
@@ -181,6 +193,7 @@ export declare namespace Suggestion {
       readonly heading: string
       readonly by: SuggestionBy.Encoded
       readonly confidence: "Medium" | "Low"
+      readonly score?: number
       readonly basis: ProposalEvidence.Encoded
     }
   }
@@ -266,6 +279,7 @@ export type StoredSuggestionRow = {
   readonly by: SuggestionByKind
   readonly model: O.Option<string>
   readonly confidence: SuggestionConfidence
+  readonly score: O.Option<number>
   readonly basis: string | ProposalEvidence
 }
 
@@ -282,6 +296,7 @@ export const suggestionToStored = (suggestion: Suggestion) => {
     by: suggestion.by.kind,
     model: SuggestionBy.guards.Model(suggestion.by) ? O.some(suggestion.by.model) : O.none<string>(),
     confidence: suggestion.confidence,
+    score: suggestion.score,
     basis: recordedEvidence(suggestion.basis)
   }
   return Suggestion.guards.Column(suggestion)
@@ -325,6 +340,7 @@ export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggest
     id: row.id,
     by,
     confidence: row.confidence,
+    ...R.getSomes({ score: row.score }),
     basis: typeof row.basis === "string" ? ProposalEvidence.cases.Legacy.make({ text: row.basis }) : row.basis
   }
   if (SuggestionKind.is.Column(row.kind)) {
