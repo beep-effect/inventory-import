@@ -16,10 +16,19 @@ export default defineConfig({
     compatibilityDate: "2026-11-01",
     compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
     entrypoint: "./src/server/worker.main.ts",
-    // Resolve the isolated exercise before the inventory SPA fallback.
+    // Resolve the isolated exercise before the inventory SPA fallback. The signing page is a page of the app, not a
+    // knowledge route: its address is served the app's page.
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*", "/knowledge/*"]
+      runWorkerFirst: [
+        "/api/*",
+        "/.well-known/*",
+        "/mcp",
+        "/purchasing",
+        "/purchasing/*",
+        "/knowledge/*",
+        "!/knowledge/sign/*"
+      ]
     },
     env: {
       // Local dev and the tests ignore this id. Wrangler's configuration file names the same database for
