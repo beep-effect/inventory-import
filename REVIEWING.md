@@ -1,0 +1,78 @@
+# Reviewing this repository
+
+People operate this repository. Agents write its code. This page is for anyone about to judge it, and for
+the agent they send.
+
+## What it is
+
+- **A workspace for coding agents.** I decide what gets built and which rules hold. Agents write the
+  changes. Hooks, the type check, the [repository laws](docs/laws.md) and CI refuse a change that breaks a
+  rule.
+- **A reference.** Agents in my other projects read it at the branch [`reference`](docs/reference.md) to
+  see how a thing is built here.
+- **A worked example.** The app is a bulk inventory importer. It began as a one-hour interview take-home.
+
+It is far larger than an importer needs: 128 goals, about 2,000 recorded decisions and 119 packages on
+2026-12-16. That is what the agents work from. Measured as a product against its feature list, it is
+oversized. I do not measure it that way.
+
+## What I claim
+
+1. An agent that has never seen this repository can make a correct change and verify it, and I do not
+   have to read the patch to trust it.
+2. A change that breaks a rule is refused where the agent can see it, and the refusal says what to write
+   in its place.
+3. This many rules would slow a person down. They cost an agent little, because the checks hold the rules
+   and the agent does not have to remember them.
+
+The measure is [time to certainty](README.md#time-to-certainty): the time from an edit to evidence that the
+change does what was asked and follows the rules. Two decisions say how I apply it:
+[the clock starts at the edit](explorations/ideal-architecture/decisions/2026-12-16-time-to-certainty.md),
+and [onboarding is judged by a new agent's first verified change](explorations/ideal-architecture/decisions/2026-12-16-judge-onboarding-by-a-verified-change.md).
+Setup trouble that slows that first change counts against the repository.
+
+## What would show I am wrong
+
+- **A new agent cannot verify a first change in good time.** Three agents tried in fresh clones on
+  2026-12-15. [The record](goals/reference-grade/history/2026-12-15-inside-trials.md) includes the reruns
+  and the hour and a half the full check took with nothing cached.
+- **A wrong change passes.** It has. On 2026-12-15 a reviewing agent found two workflow defects behind a
+  goal whose completion check had passed, and a deliberately broken history that every package test
+  accepted. The [request that followed](goals/verification-evidence/SPEC.md#request) names all three. On
+  2026-12-16 another review found that two opposing submissions could both run their actions
+  ([#2078](https://github.com/beep-effect/inventory-import/pull/2078)).
+- **A check wastes time, misleads the agent or misses the defect it names.** Show the example.
+- **A rule buys nothing.** I cannot yet show which rules prevent defects. See the last table.
+
+## What I look at in place of the patch
+
+- **Decisions.** A product or architecture question reaches me as a dialog with options and a
+  recommendation. My answer is stored as a file. `bun run beep decisions list --against <packet>` prints
+  the ones where I chose against the recommendation.
+- **Goals.** Each has a `SPEC.md` with its success criteria and a `PLAN.md`. A goal is done when
+  `bun run beep goals done <slug>` prints `complete`, and not before.
+- **The pull request.** Its body says what changed, what was checked and what was not. It merges through
+  `bun run beep pr merge`, which refuses while `main` or the pull request's own run is red.
+- **The screen.** A change a person sees is done when someone saw it on screen and wrote down what they
+  typed and what they read.
+
+## Measure it yourself
+
+Counting files will tell you less than running one of these.
+
+- Clone at `reference`, hand a fresh agent a small change, and time it from the first edit to a passing
+  check.
+- Plant a mistake and see what refuses it, how long that takes and whether the message names the repair.
+  Try a whole-package import from `"effect"`, then a guard with its condition inverted.
+- Run `bun run beep goals done <slug>` on a goal and compare what it says with what you find.
+- [Run the app](README.md#run-it) and import the messy sample.
+
+## What is weak today
+
+| Weakness | Evidence | The work |
+| --- | --- | --- |
+| Refusals are strict, and not yet fast | On 2026-12-10 the first failing job of a pull request answered in a median of 6.3 minutes ([baseline](goals/back-pressure/history/2026-12-10-baseline.md)). The target is 40 seconds | [back-pressure](goals/back-pressure/SPEC.md), [check-selection](goals/check-selection/SPEC.md) |
+| The checks prove form better than behavior, most of all in new packages | The workflow defects above | [verification-evidence](goals/verification-evidence/SPEC.md) |
+| No evidence yet for which rules earn their cost | The loop that would show it had opened no proposal by 2026-12-15. It waits for five failing cases over two weeks ([the run](goals/agent-loop/history/2026-12-15-weekly-rework-budget.md)) | [agent-loop](goals/agent-loop/SPEC.md) |
+| The app is small next to the machinery around it | The counts above | By choice. The [explorations](explorations/README.md) say where it goes |
+| The stack rests on a beta of Alchemy | `2.0.0-beta.88`, pinned and vendored under `vendor/alchemy/` | A bet I made on purpose |

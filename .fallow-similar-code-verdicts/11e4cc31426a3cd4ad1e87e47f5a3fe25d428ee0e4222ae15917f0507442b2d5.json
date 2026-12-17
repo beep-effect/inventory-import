@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11e4cc31426a3cd4ad1e87e47f5a3fe25d428ee0e4222ae15917f0507442b2d5",
+  "review_key": "similar-code:review:v1:4394bcd3a4f5157113825499cd401e78b382c30603278526e670326f4566b6b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reversesClaim checks whether a probe contradicts the published state for the dependency. challengesClaim first verifies the revision, support, reason and Changed correction, then delegates that probe check to reversesClaim. A contradictory probe for another revision must still fail the challenge."
+}

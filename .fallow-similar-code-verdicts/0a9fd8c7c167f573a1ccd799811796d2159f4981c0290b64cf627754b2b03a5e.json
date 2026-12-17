@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a9fd8c7c167f573a1ccd799811796d2159f4981c0290b64cf627754b2b03a5e",
+  "review_key": "similar-code:review:v1:39a69afc156ea3230ceea8615cd0f31085792f86f2a108088781dd0bd3bf6151",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review calls pendingProposal to look up an ID and can refuse a missing submission. Replaying ProposalSubmitted calls addPending to return a new map containing the submission. The lookup returns an Option and the insertion returns a map. Neither can replace the other."
+}

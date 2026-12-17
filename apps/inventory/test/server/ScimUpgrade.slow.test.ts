@@ -13,7 +13,6 @@ import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -21,8 +20,6 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
-
-import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -32,11 +29,10 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { SignInCodeDelivery, SyntheticMailbox } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import {
-  applyDirectoryIntent,
+  captureDirectoryIntent,
   directoryLink,
   directoryRecords,
-  linkedDirectory,
-  trialDirectory
+  linkedDirectory
 } from "@inventory/access-host/DirectoryHandoff"
 import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-host/Host"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
@@ -45,17 +41,16 @@ import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
-  directoryAdapterOptions,
   postgresDatabaseOver,
   trialBrowserDatabase,
-  trialDatabase
+  trialDatabase,
+  trialDirectoryDatabase
 } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
-import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 import { authDatabaseOver } from "@inventory/model-app/SignIn"
 
@@ -72,13 +67,11 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
-import { pressed } from "./support/press.ts"
 import { checkBrowserHandoff } from "./support/scim/browserHandoff.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { applyTrialMigrations } from "./support/scim/migrations.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
-import { openReview } from "./support/scim/review.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
 
 layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the two-store upgrade", (it) => {
@@ -217,7 +210,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
 
       const db = trialDatabase(pool)
       const adapter = trialBrowserDatabase({ pool, binding: source })
-      const guarded = trialDirectory(Effect.succeed(pool))
+      const guarded = MemberDirectoryD1
       const credential = SecureRandom.uuidV4Unsafe()
       yield* Effect.promise(() =>
         db.insert(directoryLink).values({
@@ -234,9 +227,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         })
       )
       const secret = Redacted.make(testSettings.BETTER_AUTH_SECRET)
-      // The SCIM instance sees only sessions attached to a disabled directory link. The browser and
-      // model use the full session table, including for an explicit account-wide sign-out.
-      const directoryDatabase = drizzleAdapter(db, directoryAdapterOptions)
+      // SCIM capture preserves browser sessions. Account-wide sign-out still uses the browser adapter.
+      const directoryDatabase = trialDirectoryDatabase(pool)
       const authSettings = BetterAuthSettings.make({
         secret: O.some(secret),
         publicUrl: O.some(new URL(testOrigin)),
@@ -399,14 +391,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       })
       expect(assignment.status).toBe(201)
       const pending = yield* newSite.serve(get("/api/v1/identity/me"))
-      expect(pending.status).toBe(401)
+      expect(pending.status).toBe(200)
       const northlineRequest = () =>
         new Request(testOrigin + "/api/v1/identity/me", { headers: R.singleton("cookie", northlineCookie) })
       const northline = yield* newSite.serve(northlineRequest())
       expect(northline.status).toBe(200)
       const otherActor = yield* Effect.promise(() => northline.json())
       expect(otherActor).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
-      expect((yield* newSite.serve(get("/api/v1/imports/open"))).status).toBe(401)
+      expect((yield* newSite.serve(get("/api/v1/imports/open"))).status).toBe(200)
       const watermark = () =>
         Effect.promise(() =>
           pool.query<{ readonly revision: number; readonly applied: number }>(
@@ -422,18 +414,19 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         source.prepare("SELECT role FROM member WHERE id='mem_dana'").first<string>("role")
       )
       expect(oldRole).toBe("admin")
-      const blocked = yield* modelRead
-      expect(Result.isFailure(blocked) && NotSignedIn.is(blocked.failure)).toBe(true)
+      const modelBefore = yield* modelRead
+      expect(modelBefore).toEqual(initialModel)
       const authority = yield* AccessAdaptersD1.pipe(
         Layer.provide(shared.database),
         Layer.provideMerge(Layer.orDie(browserAuth)),
         Layer.merge(SecureRandom.layerWebCrypto),
         Layer.build
       )
-      const reconcile = applyDirectoryIntent({ pool, bindingId: "prairie-staff-1" }).pipe(
-        Effect.provideContext(authority),
-        Effect.orDie
-      )
+      const reconcile = captureDirectoryIntent({
+        pool,
+        bindingId: "prairie-staff-1",
+        organizationId: OrganizationId.make("org_prairie")
+      }).pipe(Effect.provideContext(authority), Effect.orDie)
       yield* reconcile
       yield* reconcile
       const complete = yield* watermark()
@@ -441,7 +434,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const resumed = yield* newSite.serve(get("/api/v1/identity/me"))
       expect(resumed.status).toBe(200)
       const changed = yield* Effect.promise(() => resumed.json())
-      expect(changed).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "viewer" })
+      expect(changed).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
       const modelAfter = yield* modelRead
       expect(modelAfter).toEqual(initialModel)
       // Northline has an independent D1 membership and keeps its pre-existing browser session.
@@ -456,46 +449,23 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
             Operations: [{ op: "replace", path: "active", value: false }]
           }
         })
-      const review = yield* openReview({ http: newTransport, cookie, editor: editorCookie, importId: draftId })
-      const draftPath = "/api/v1/imports/" + draftId
-      const displayed = yield* newSite.serve(get(draftPath))
-      expect(displayed.status).toBe(200)
-      const displayedBody: unknown = yield* Effect.promise(() => displayed.json())
-      const view = yield* ImportView.decodeUnknownEffect(displayedBody)
-      expect(view.id).toBe(draftId)
-      const confirm = yield* UnknownValue.FromJson.encodeEffect({
-        ...pressed(view),
-        revision: view.revision,
-        madeOn: {},
-        set: {},
-        clear: []
-      })
       const beforeRemoval = yield* productRows(source)
       const directoryResponse = yield* deactivate(newSite)
       expect(directoryResponse.status).toBe(200)
       const deactivated = yield* Effect.promise(() => directoryResponse.json())
       expect(deactivated).toMatchObject({ id: linked.id, active: false })
-      expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
-      const staleConfirm = yield* newSite.serve(
-        new Request(testOrigin + draftPath + "/commit", {
-          method: "POST",
-          headers: { cookie, origin: testOrigin, "content-type": "application/json" },
-          body: confirm
-        })
-      )
-      expect(staleConfirm.status).toBe(401)
-      const afterRefusal = yield* productRows(source)
-      expect(afterRefusal).toEqual(beforeRemoval)
-      yield* review.assertClosed
-      const afterDeactivation = yield* modelRead
-      expect(Result.isFailure(afterDeactivation) && NotSignedIn.is(afterDeactivation.failure)).toBe(true)
+      expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(200)
+      const modelAfterDeactivation = yield* modelRead
+      expect(modelAfterDeactivation).toEqual(initialModel)
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
+      const rowsAfterDeactivation = yield* productRows(source)
+      expect(rowsAfterDeactivation).toEqual(beforeRemoval)
       const remaining = yield* Effect.promise(() =>
         pool.query<{ readonly count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', [
           "usr_dana"
         ])
       )
-      expect(remaining.rows).toEqual([{ count: 1 }])
+      expect(remaining.rows).toEqual([{ count: 2 }])
       const membership = yield* Effect.promise(() =>
         source
           .prepare("SELECT userId, role, removedAt FROM member WHERE id=? AND organizationId=?")
@@ -503,7 +473,17 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           .first()
       )
       expect(membership).toEqual({ userId: "usr_dana", role: "viewer", removedAt: null })
-      // D1 commits the removal but PostgreSQL cannot acknowledge it. Retry from a fresh consumer.
+      const reactivated = yield* send({
+        site: newSite,
+        method: "PATCH",
+        path: "Users/" + linked.id,
+        resource: {
+          schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+          Operations: [{ op: "replace", path: "active", value: true }]
+        }
+      })
+      expect(reactivated.status).toBe(200)
+      // A failed PostgreSQL capture rolls back both the held row and its watermark. Retry from a fresh consumer.
       yield* Effect.promise(() =>
         pool.query(`CREATE FUNCTION interrupt_ack() RETURNS trigger LANGUAGE plpgsql AS $$
           BEGIN RAISE EXCEPTION 'trial interrupted between D1 and PostgreSQL'; END $$;
@@ -567,7 +547,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const removed = () =>
         Effect.promise(() => source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first())
       const tombstone = yield* removed()
-      expect(tombstone).toMatchObject({ userId: null, removedAt: expect.any(String) })
+      expect(tombstone).toMatchObject({ userId: "usr_dana", removedAt: null })
       yield* Effect.promise(() => pool.query('DROP TRIGGER interrupt_ack ON "directoryLink"'))
       const recoveredSite = yield* openSite(false)
       yield* assertOutcome({
@@ -584,7 +564,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const removalAudit = yield* Effect.promise(() =>
         source.prepare("SELECT actorId FROM activity WHERE action='PersonRemoved'").all()
       )
-      expect(removalAudit.results).toEqual([{ actorId: "mem_directory" }])
+      expect(removalAudit.results).toEqual([])
       const reviewer = yield* newSite.serve(
         new Request(testOrigin + "/api/v1/activity", { headers: R.singleton("cookie", editorCookie) })
       )
@@ -594,8 +574,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(retained[5]).toEqual(beforeRemoval[5])
       const afterReplay = yield* removed()
       expect(afterReplay).toEqual(tombstone)
-      // The old D1-backed site still consults the very same membership tombstone during rollback.
-      expect((yield* oldSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
+      // The old D1-backed site still sees the membership while the directory change is held.
+      expect((yield* oldSite.serve(get("/api/v1/identity/me"))).status).toBe(200)
       expect((yield* oldSite.serve(northlineRequest())).status).toBe(200)
       const revokeAll = (sessionCookie: string) =>
         recoveredSite.serve(
@@ -644,9 +624,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const audit = yield* Effect.promise(() =>
         source.prepare("SELECT actorId,actorName FROM activity WHERE action='RoleChanged'").all()
       )
-      expect(audit.results).toEqual([{ actorId: "mem_directory", actorName: "Prairie directory" }])
-      // The dedicated stage's browser handler reads credentials from PostgreSQL and chooses the user's
-      // surviving D1 membership. The local recipient keeps the code redacted until the redemption request.
+      expect(audit.results).toEqual([])
+      // The dedicated stage's browser handler reads credentials from PostgreSQL and chooses one of the user's
+      // D1 memberships. The local recipient keeps the code redacted until the redemption request.
       const trial = yield* openSite(true)
       const accessTrial = yield* openSite(false)
       const post = Effect.fnUntraced(function* ({
@@ -707,7 +687,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       )
       expect(signedIn.status).toBe(200)
       const current = yield* Effect.promise(() => signedIn.json())
-      expect(current).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+      // The directory's deactivation is held for an admin, so Dana's Prairie membership still stands and is chosen.
+      expect(current).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
       yield* checkBrowserHandoff({ site: trial, cookie: signedInCookie })
     }),
     60000

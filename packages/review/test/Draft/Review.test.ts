@@ -70,6 +70,7 @@ import { ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswer.val
 import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
 import { Why } from "@inventory/review/Region/values/Why.value"
 import {
   columns,
@@ -231,10 +232,7 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("keeping one copy leaves its twin out, but not a twin the person already gave a new SKU", () => {
     const copy = firstOf("copy")
-    const rival = ReviewRow.problemOf(copy).pipe(
-      O.flatMap((problem) => problem.rivals),
-      O.flatMap(A.head)
-    )
+    const rival = ReviewRow.problemOf(copy).pipe(O.flatMap(Problem.firstRivalOf(copy.id)))
     const hasRival = O.isSome(rival)
     assertTrue(hasRival)
     const twin = rival.value
@@ -307,8 +305,8 @@ describe("a proposal never overwrites the person's decision", () => {
     // for the column the two share, in the question's own words. It is not asked: the row holds no problem.
     const offer = RowView.rivalOf(viewOf(kept, twin))
     expect(RowView.openProblem(viewOf(kept, twin))).toEqual(O.none())
-    expect(O.map(offer, (offer) => [offer.rivals, Problem.columnOf(offer), offer.ask])).toEqual(
-      O.map(ReviewRow.problemOf(copy), (problem) => [O.some([copy.id]), Problem.columnOf(problem), problem.ask])
+    expect(O.map(offer, (offer) => [Problem.rivalsOf(offer, twin), Problem.columnOf(offer), offer.ask])).toEqual(
+      O.map(ReviewRow.problemOf(copy), (problem) => [[copy.id], Problem.columnOf(problem), problem.ask])
     )
     expect(A.filter(views(kept), (view) => O.isSome(RowView.rivalOf(view))).length).toBe(1)
     // A new value typed there makes it its own row again: both rows go in, and undo leaves it out as before.
@@ -338,10 +336,7 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("a twin the person decided on purpose keeps its decision, and both rows wait", () => {
     const copy = firstOf("copy")
-    const foundTwin = ReviewRow.problemOf(copy).pipe(
-      O.flatMap((problem) => problem.rivals),
-      O.flatMap(A.head)
-    )
+    const foundTwin = ReviewRow.problemOf(copy).pipe(O.flatMap(Problem.firstRivalOf(copy.id)))
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
     // Typed a value on the twin (not the SKU they share), before the keep or after it: it is not left out.
@@ -416,7 +411,7 @@ describe("a proposal never overwrites the person's decision", () => {
       kind: "copy",
       answer: { kind: "Type", column: "sku" },
       ask: O.some("Type another SKU"),
-      rivals: O.some([keptRow.id])
+      rivals: O.some(RivalGroup.make({ ids: [keptRow.id] }))
     })
     const told = A.map(rows, (row) =>
       row.id === ready.id
@@ -439,9 +434,9 @@ describe("a proposal never overwrites the person's decision", () => {
       O.some(sentence),
       O.none()
     ])
-    expect(O.map(RowView.rivalOf(view), (rival) => [rival.rivals, Problem.columnOf(rival), rival.ask])).toEqual(
-      O.some([O.some([keptRow.id]), O.some("sku"), O.some("Type another SKU")])
-    )
+    expect(
+      O.map(RowView.rivalOf(view), (rival) => [Problem.rivalsOf(rival, ready.id), Problem.columnOf(rival), rival.ask])
+    ).toEqual(O.some([[keptRow.id], O.some("sku"), O.some("Type another SKU")]))
     // The typed value is the row's own decision; whether it is still left out is the caller's to say next.
     const typed = act({
       columns,
@@ -465,7 +460,11 @@ describe("a proposal never overwrites the person's decision", () => {
             Struct.assign(row, {
               standing: ReviewRow.standingOf(
                 O.some(
-                  Problem.make({ kind: "copy", answer: { kind: "Type", column: "sku" }, rivals: O.some([other.id]) })
+                  Problem.make({
+                    kind: "copy",
+                    answer: { kind: "Type", column: "sku" },
+                    rivals: O.some(RivalGroup.make({ ids: [other.id] }))
+                  })
                 )
               )
             })
@@ -510,10 +509,7 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("a kept row reads Kept only while a row is left out for it", () => {
     const copy = firstOf("copy")
-    const foundTwin = ReviewRow.problemOf(copy).pipe(
-      O.flatMap((problem) => problem.rivals),
-      O.flatMap(A.head)
-    )
+    const foundTwin = ReviewRow.problemOf(copy).pipe(O.flatMap(Problem.firstRivalOf(copy.id)))
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
     const kept = run(ReviewState.empty, Action.cases.Keep.make({ rowId: copy.id })).state
@@ -529,7 +525,13 @@ describe("a proposal never overwrites the person's decision", () => {
     assertDefined(undecided)
     assertDefined(decided)
     const clash = (rivals: ReadonlyArray<string>) =>
-      O.some(Problem.make({ kind: "copy", answer: { kind: "Type", column: "sku" }, rivals: O.some(rivals) }))
+      O.some(
+        Problem.make({
+          kind: "copy",
+          answer: { kind: "Type", column: "sku" },
+          rivals: O.some(RivalGroup.make({ ids: rivals }))
+        })
+      )
     const told = A.map(rows, (row) =>
       row.id === keptRow.id
         ? ReviewRow.make(Struct.assign(row, { standing: ReviewRow.standingOf(clash([undecided.id, decided.id])) }))
@@ -550,7 +552,7 @@ describe("a proposal never overwrites the person's decision", () => {
     const foundView = A.findFirst(seen, (candidate) => candidate.row.id === keptRow.id)
     assertTrue(O.isSome(foundView), "Expected the expected row view")
     const view = foundView.value
-    expect([view.status, O.flatMap(RowView.openProblem(view), (problem) => problem.rivals)]).toEqual([
+    expect([view.status, O.map(RowView.openProblem(view), Problem.rivalsOf(keptRow.id))]).toEqual([
       "Needs",
       O.some([decided.id])
     ])
@@ -558,10 +560,7 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("leaving one copy out settles the other without asking again", () => {
     const copy = firstOf("copy")
-    const rival = ReviewRow.problemOf(copy).pipe(
-      O.flatMap((problem) => problem.rivals),
-      O.flatMap(A.head)
-    )
+    const rival = ReviewRow.problemOf(copy).pipe(O.flatMap(Problem.firstRivalOf(copy.id)))
     const hasRival = O.isSome(rival)
     assertTrue(hasRival)
     const twin = rival.value
@@ -595,10 +594,7 @@ describe("one undo step per accept", () => {
 
   it("undo after keep puts the twin back as well", () => {
     const copy = firstOf("copy")
-    const foundTwin = ReviewRow.problemOf(copy).pipe(
-      O.flatMap((problem) => problem.rivals),
-      O.flatMap(A.head)
-    )
+    const foundTwin = ReviewRow.problemOf(copy).pipe(O.flatMap(Problem.firstRivalOf(copy.id)))
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
     const undone = run(after(Action.cases.Keep.make({ rowId: copy.id })), Action.cases.Undo.make({}))
@@ -615,11 +611,7 @@ describe("one undo step per accept", () => {
     "a kept row left out and put back is kept again, and its twin is left out for it again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       const copy = firstOf("copy")
-      const twin = yield* ReviewRow.problemOf(copy).pipe(
-        O.flatMap((problem) => problem.rivals),
-        O.flatMap(A.head),
-        Effect.fromOption
-      )
+      const twin = yield* ReviewRow.problemOf(copy).pipe(O.flatMap(Problem.firstRivalOf(copy.id)), Effect.fromOption)
       const out = after(Action.cases.Keep.make({ rowId: copy.id }), Action.cases.LeaveOut.make({ rowIds: [copy.id] }))
       // Leaving the kept row out settles its twin, which goes in.
       expect([viewOf(out, copy.id).status, viewOf(out, twin).status]).toEqual(["Out", "Ready"])

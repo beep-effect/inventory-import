@@ -30,9 +30,11 @@ import { vi } from "vitest"
 
 import { readerTags } from "@beep/locale/LocaleTag"
 
+import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
+import { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -47,6 +49,11 @@ import * as Membership from "@inventory/access-domain/People/Membership.rejectio
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { drawnFormOf, readerAddPersonForm } from "@inventory/access-web/People/AddPerson.atoms"
+import {
+  confirmDirectoryChange,
+  directoryChanges,
+  dismissDirectoryChange
+} from "@inventory/access-web/People/HeldDirectoryChanges.atoms"
 import {
   addOpen,
   changeRole,
@@ -965,4 +972,98 @@ it.effect(
     assertDefined(reopened)
     expect(reopened.state.values).toEqual({ email: "", role: "editor" })
   })
+)
+
+it.effect(
+  "enables the newest directory change on stored People and explains a stale confirmation",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    | RosterFailure
+    | Atom.Failure<typeof directoryChanges | typeof confirmDirectoryChange | typeof dismissDirectoryChange>
+    | void,
+    Scope.Scope
+  > {
+    toast.mockClear()
+    const base = "/api/v1/people/directory-changes"
+    const old = HeldDirectoryKey.make({ linkId: "staff-1", revision: 2 })
+    const latest = HeldDirectoryKey.make({ linkId: "staff-1", revision: 3 })
+    const reason = Sentence.make("A newer directory change replaced this one.")
+    const sends: Array<{ readonly path: string; readonly key: O.Option<HeldDirectoryKey> }> = []
+    const decodeKey = S.decodeOption(S.fromJsonString(HeldDirectoryKey))
+    const network = HttpClient.make((request, url) =>
+      Effect.sync(() => {
+        if (url.pathname === "/api/v1/people/write-path") {
+          return HttpClientResponse.fromWeb(request, Response.json(PeopleWritePath.cases.Stored.make({})))
+        }
+        if (request.method === "GET") {
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json(
+              url.pathname === base
+                ? [
+                    {
+                      kind: "ViewerGrant",
+                      key: latest,
+                      organizationId: admin.organizationId,
+                      memberId: "mem_marcus",
+                      userId: "usr_marcus",
+                      name: "Marcus Oyelaran",
+                      arrivedAt: "2026-12-16T14:00:00.000Z",
+                      role: "viewer"
+                    }
+                  ]
+                : []
+            )
+          )
+        }
+        const key =
+          request.body instanceof HttpBody.Uint8Array
+            ? decodeKey(new TextDecoder().decode(request.body.body))
+            : O.none()
+        sends.push({ path: url.pathname, key })
+        const response = O.exists(key, (reviewed) => reviewed.revision === old.revision)
+          ? Response.json(DirectoryChangeRefused.make({ reason }), { status: 409 })
+          : new Response(null, { status: 204 })
+        return HttpClientResponse.fromWeb(request, response)
+      })
+    )
+    const registry = yield* accessRegistry({
+      network,
+      model: O.none(),
+      initialValues: [[signedIn, O.some(admin)], provideMember(Atom.make<O.Option<Member>>(O.some(admin)))]
+    })
+    yield* AtomRegistry.mount(registry, directoryChanges)
+    yield* AtomRegistry.mount(registry, confirmDirectoryChange)
+    yield* AtomRegistry.mount(registry, dismissDirectoryChange)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    const latestChanges = yield* AtomRegistry.getResult(registry, directoryChanges, { suspendOnWaiting: true })
+    expect(A.map(latestChanges, (change) => change.key)).toEqual([latest])
+    const page = drawPeople(registry)
+    expect(page).toContain("Marcus Oyelaran")
+    const confirm = /<button\b[^>]*>Confirm<\/button>/.exec(page)
+    assert.isNotNull(confirm)
+    expect(confirm[0]).not.toMatch(/\sdisabled(?:=|\s|>)/)
+
+    registry.set(confirmDirectoryChange, old)
+    const refused = yield* AtomRegistry.getResult(registry, confirmDirectoryChange, { suspendOnWaiting: true }).pipe(
+      Effect.flip
+    )
+    expect(refused).toEqual(DirectoryChangeRefused.make({ reason }))
+    expect(toast).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        description: expect.stringContaining(reason)
+      })
+    )
+
+    registry.set(confirmDirectoryChange, latest)
+    yield* AtomRegistry.getResult(registry, confirmDirectoryChange, { suspendOnWaiting: true })
+    registry.set(dismissDirectoryChange, latest)
+    yield* AtomRegistry.getResult(registry, dismissDirectoryChange, { suspendOnWaiting: true })
+    expect(sends).toEqual([
+      { path: base + "/confirm", key: O.some(old) },
+      { path: base + "/confirm", key: O.some(latest) },
+      { path: base + "/dismiss", key: O.some(latest) }
+    ])
+  }, Effect.scoped)
 )

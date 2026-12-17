@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50f904e29ba8af7250f27cae469400eb9b06e94d8b4d435220c52902e292e1e0",
+  "review_key": "similar-code:review:v1:f31e764a8f403cc999bccd205fa3557994d16ed204d3f7b31c2224e66a18881c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "nodeOffsets builds a failure rule that skips test files and collects offsets from nodes of an existing tree. listedReader parses source, preserves parse failures and translates offsets into line numbers for any listed rule. For a test file the former skips the callback while the latter must still run a rule that checks tests."
+}

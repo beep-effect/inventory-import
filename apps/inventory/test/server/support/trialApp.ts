@@ -21,8 +21,8 @@ import * as Cookies from "effect/http/Cookies"
 import { D1, D1Binding } from "@beep/d1/D1"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
+import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
@@ -90,7 +90,7 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
     ])
   )
   yield* upgradeTrialAccounts(pool)
-  const guarded = trialDirectory(Effect.succeed(pool))
+  const guarded = MemberDirectoryD1
   return yield* Effect.acquireRelease(
     Effect.sync(() =>
       toServe(

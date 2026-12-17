@@ -15,6 +15,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import { base64 } from "@better-auth/utils/base64"
+import { verifyAuthenticationResponse } from "@simplewebauthn/server"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
@@ -28,6 +30,8 @@ import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { $I } from "../src/internal/identity.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptions.ts"
+import type { AssertionAnswer, SoftPasskey } from "./support/softAuthenticator.ts"
+import { ClientDataJson, makeSoftPasskey, rulingChallenge } from "./support/softAuthenticator.ts"
 
 const origin = new URL("https://inventory-trial.example.test")
 const previewOrigin = "https://inventory-website-pr-999.example.test"
@@ -101,10 +105,6 @@ const handler = (authStore: AuthStore) =>
   })
 
 const JsonRecord = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
-  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
-)
-
-const ClientDataJson = S.fromJsonString(S.Struct({ type: S.String, challenge: S.String, origin: S.String })).pipe(
   withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
 )
 
@@ -194,7 +194,8 @@ it.effect(
     const previewRegClientData = yield* ClientDataJson.encodeEffect({
       type: "webauthn.create",
       challenge: regChallenge,
-      origin: previewOrigin
+      origin: previewOrigin,
+      crossOrigin: false
     }).pipe(Effect.mapBoth({ onFailure: rejectedAuthCall, onSuccess: Base64Url.encode }))
     const previewRegBody = {
       name: "Preview key",
@@ -239,7 +240,8 @@ it.effect(
     const previewAuthClientData = yield* ClientDataJson.encodeEffect({
       type: "webauthn.get",
       challenge: authChallenge,
-      origin: previewOrigin
+      origin: previewOrigin,
+      crossOrigin: false
     }).pipe(Effect.mapBoth({ onFailure: rejectedAuthCall, onSuccess: Base64Url.encode }))
     const crossSiteAuth = yield* callAuth({
       app,
@@ -266,5 +268,100 @@ it.effect(
     const sessions = store["session"]
     assertDefined(sessions)
     expect(sessions).toHaveLength(1)
+  })
+)
+
+class StoredPasskey extends S.Opaque<StoredPasskey, { readonly brand: unique symbol }>()(
+  S.Struct({
+    credentialID: S.String.pipe(S.annotateKey({ description: "The credential ID, base64url" })),
+    publicKey: S.String.pipe(S.annotateKey({ description: "The COSE public key, base64" })),
+    counter: S.Finite.pipe(S.annotateKey({ description: "The signature counter last seen" }))
+  }).pipe($I.annotate("StoredPasskey", { description: "A passkey row as the passkey plugin stores it" }))
+) {}
+
+const StoredPasskeys = S.Array(StoredPasskey).pipe(
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
+
+/** Whether the server accepts `answer` as signed by the stored `key` over `challenge`; any refusal reads false. */
+const verifiesRuling = (input: {
+  readonly key: StoredPasskey
+  readonly answer: AssertionAnswer
+  readonly challenge: string
+}): Effect.Effect<boolean> =>
+  Effect.tryPromise({
+    try: () =>
+      verifyAuthenticationResponse({
+        response: input.answer,
+        expectedChallenge: input.challenge,
+        expectedOrigin: origin.origin,
+        expectedRPID: origin.hostname,
+        credential: {
+          id: input.key.credentialID,
+          publicKey: base64.decode(input.key.publicKey),
+          counter: input.key.counter
+        },
+        requireUserVerification: true
+      }),
+    catch: rejectedAuthCall
+  }).pipe(Effect.match({ onFailure: () => false, onSuccess: (result) => result.verified }))
+
+it.effect(
+  "a passkey registered on the Postgres store signs a ruling digest, verified for that digest and that key only",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | S.SchemaError> {
+    const store = yield* makeStore()
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres })
+    const signedIn = yield* callAuth({
+      app,
+      path: "/api/auth/sign-in/email",
+      originHeader: origin.origin,
+      body: { email: reviewer.email, password: reviewer.password }
+    })
+    expect(signedIn.status).toBe(200)
+
+    const register = Effect.fnUntraced(function* (key: SoftPasskey): Effect.fn.Return<void, AuthCallFailed> {
+      const options = yield* Effect.tryPromise({
+        try: () =>
+          app(
+            new Request(new URL("/api/auth/passkey/generate-register-options", origin), {
+              headers: { origin: origin.origin, cookie: signedIn.cookieHeader }
+            })
+          ),
+        catch: rejectedAuthCall
+      })
+      expect(options.status).toBe(200)
+      const { challenge } = yield* readJson(ChallengeReply)(options)
+      const answer = yield* key.register(challenge)
+      const registered = yield* callAuth({
+        app,
+        path: "/api/auth/passkey/verify-registration",
+        originHeader: origin.origin,
+        cookie: `${signedIn.cookieHeader}; ${cookieHeaderOf(options.headers.getSetCookie())}`,
+        body: { name: key.credentialId, response: answer }
+      })
+      expect(registered.status).toBe(200)
+    })
+
+    // Two passkeys from the start: the ruling is signed with the second.
+    const first = yield* makeSoftPasskey({ site: origin, credential: Uint8Array.from(A.makeBy(16, () => 1)) })
+    const second = yield* makeSoftPasskey({ site: origin, credential: Uint8Array.from(A.makeBy(16, () => 2)) })
+    yield* register(first)
+    yield* register(second)
+    const stored = yield* StoredPasskeys.decodeUnknownEffect(store["passkey"])
+    expect(A.map(stored, (row) => row.credentialID)).toEqual([first.credentialId, second.credentialId])
+    const [firstRow, secondRow] = stored
+    assertDefined(firstRow)
+    assertDefined(secondRow)
+
+    const accept = yield* rulingChallenge("org_1 proposal_1 head_3 Accept command_1")
+    const reject = yield* rulingChallenge("org_1 proposal_1 head_3 Reject command_1")
+    const signed = yield* second.assert(accept)
+
+    const signedRuling = yield* verifiesRuling({ key: secondRow, answer: signed, challenge: accept })
+    const otherRuling = yield* verifiesRuling({ key: secondRow, answer: signed, challenge: reject })
+    const otherKey = yield* verifiesRuling({ key: firstRow, answer: signed, challenge: accept })
+    expect(signedRuling).toBe(true)
+    expect(otherRuling).toBe(false)
+    expect(otherKey).toBe(false)
   })
 )

@@ -30,7 +30,7 @@ import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFie
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
-import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { noHistory, review, rivalsNamed } from "@inventory/catalog-domain/Review/Review.rules"
 
 import clean from "../fixtures/samples/items_clean.csv?raw"
 import messy from "../fixtures/samples/items_messy.csv?raw"
@@ -175,7 +175,11 @@ describe("items_messy.csv", () => {
       })
       expect(proposalOf(175)).toMatchObject({ field: "lotTracked", confidence: "Low", alternatives: ["false"] })
       // The same SKU on two rows: both wait, each naming the other.
-      expect([head(4)?.kind, head(4)?.rivals, head(10)?.rivals]).toEqual(["Clash", ["row-10"], ["row-4"]])
+      const rivalsOf = (n: number) =>
+        A.flatMap(A.take(rowOf(result, n).problems, 1), (problem) =>
+          rivalsNamed({ rivals: problem.rivals, groups: result.rivalGroups, rowId: rowOf(result, n).id })
+        )
+      expect([head(4)?.kind, rivalsOf(4), rivalsOf(10)]).toEqual(["Clash", ["row-10"], ["row-4"]])
       // Two preferred vendors: one reading per vendor, said in words.
       expect(proposalOf(56).labels).toEqual(["Ridgeline Metals preferred", "Acme Industrial preferred"])
       // "Internal Notes" is no field: it is reported with how many rows hold a value, and read by nothing.

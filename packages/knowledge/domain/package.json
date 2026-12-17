@@ -17,6 +17,7 @@
     "./*.state": "./src/*.state.ts",
     "./*.value": "./src/*.value.ts",
     "./internal/*": null,
+    "./*.api": "./src/*.api.ts",
     "./*.aggregate": "./src/*.aggregate.ts",
     "./*.command": "./src/*.command.ts",
     "./*.context": "./src/*.context.ts",
@@ -38,7 +39,9 @@
     "lint": "oxlint --quiet src test",
     "mutants": "beep-cli mutants . --all",
     "mutants:sample": "beep-cli mutants . --sample",
-    "test": "vitest run --project fast"
+    "prove": "vitest run --project prove",
+    "test": "vitest run --project fast",
+    "verify": "vitest run --project verify"
   },
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",

@@ -12,19 +12,15 @@ import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { hasRole } from "@inventory/kernel/Role"
-import {
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderContent,
-  PageHeaderLine,
-  PageHeaderTitle
-} from "@inventory/ui/PageHeader.component"
+import { PageHeader, PageHeaderActions, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
 import { GroupsPanel } from "./Groups.component.tsx"
+import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
 import { people, peoplePage, peopleWritePath, refreshAfterAdd, remove, setRole } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
+import { PeopleCount } from "./PeopleCount.component.tsx"
 import { PeopleList } from "./PeopleList.component.tsx"
 
 /** The line under the title once the list is read: the organization and how many people it has. */
@@ -58,11 +54,7 @@ export function PeoplePage() {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>People</PageHeaderTitle>
-          {O.match(headerLine({ who, data }), {
-            onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
-            // Still loading unless the read failed, which the page says below.
-            onNone: () => O.match(error, { onSome: () => null, onNone: () => <PageHeaderLine loading /> })
-          })}
+          <PeopleCount line={headerLine({ who, data })} error={error} />
         </PageHeaderContent>
         {canAdd ? (
           <PageHeaderActions>
@@ -70,8 +62,15 @@ export function PeoplePage() {
           </PageHeaderActions>
         ) : null}
       </PageHeader>
-      <PeopleList admin={admin} />
-      {admin ? <GroupsPanel /> : null}
+      {admin ? (
+        <>
+          <HeldDirectoryChangesPanel />
+          <PeopleList admin />
+          <GroupsPanel />
+        </>
+      ) : (
+        <PeopleList admin={false} />
+      )}
     </div>
   )
 }

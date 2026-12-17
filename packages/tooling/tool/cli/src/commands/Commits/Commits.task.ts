@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -360,10 +361,54 @@ export const record = Effect.fn("Commits.record")(function* (input: {
   readonly trailers: boolean
 }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   const target = O.getOrElse(input.commit, () => "HEAD")
-  const rolled = yield* recordOfCommit(target)
+  const repo = yield* Repo
+  const note = yield* repo.run("git", ["notes", "--ref=commit-record", "show", "--", target])
+  const stored = note.code === 0 ? CommitRecord.FromJson.decodeOption(note.stdout) : O.none()
+  const rolled = O.isSome(stored) ? stored.value : yield* recordOfCommit(target)
   if (input.trailers) return A.map(trailerLinesOf(rolled), out)
   const json = yield* CommitRecord.FromJson.encodeEffect(rolled).pipe(
     Effect.mapError((cause) => RepoError.make({ path: target, message: cause.message }))
   )
   return [out(json)]
+})
+
+/** Run one notes operation, stopping before publication if Git refused it. */
+const notesGit = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const result = yield* repo.run("git", args)
+  if (result.code !== 0) {
+    const message = yield* readLine(result.stderr)
+    return yield* RepoError.make({ path: "refs/notes/commit-record", message })
+  }
+  return result.stdout
+})
+
+/**
+ * Fill missing first-parent merge notes, oldest first. A later run catches up after skipped pushes
+ * without replacing a record that was written under an earlier vocabulary.
+ *
+ * @category programs
+ */
+export const notes = Effect.fn("Commits.notes")(function* (): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const shallow = yield* notesGit(["rev-parse", "--is-shallow-repository"])
+  if (Str.trim(shallow) !== "false")
+    return yield* RepoError.make({ path: "HEAD", message: "Fetch full history before recording merges" })
+  const listed = yield* notesGit(["notes", "--ref=commit-record", "list"])
+  const merges = yield* notesGit(["rev-list", "--first-parent", "--merges", "--reverse", "HEAD"])
+  const existing = HashSet.fromIterable(
+    A.getSomes(A.map(Str.split("\n")(listed), (row) => A.get(Str.split(" ")(row), 1)))
+  )
+  const missing = A.filter(Str.split("\n")(merges), (sha) => Str.isNonEmpty(sha) && !HashSet.has(existing, sha))
+  yield* Effect.forEach(
+    missing,
+    Effect.fnUntraced(function* (sha: string): Effect.fn.Return<void, RepoError, Repo> {
+      const value = yield* recordOfCommit(sha)
+      const json = yield* CommitRecord.FromJson.encodeEffect(value).pipe(
+        Effect.mapError((cause) => RepoError.make({ path: sha, message: cause.message }))
+      )
+      yield* notesGit(["notes", "--ref=commit-record", "add", "-m", json, sha])
+    }),
+    { concurrency: 1, discard: true }
+  )
+  return [out(`Recorded ${A.length(missing)} merges in refs/notes/commit-record`)]
 })

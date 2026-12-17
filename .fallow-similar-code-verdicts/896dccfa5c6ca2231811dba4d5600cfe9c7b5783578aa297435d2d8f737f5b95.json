@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:896dccfa5c6ca2231811dba4d5600cfe9c7b5783578aa297435d2d8f737f5b95",
+  "review_key": "similar-code:review:v1:f802173a654bc5f033886d2dd93f591409f30c07cdf09e2b7768cf1a8f1df102",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signIn builds Better Auth over D1 for every stage; trialSignIn builds it over the trial's PostgreSQL pool with the directory, MCP and device routes and answers a directory write once its revision is captured. They share the composition helpers already; what is left differs by store and routes."
+}

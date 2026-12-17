@@ -60,7 +60,7 @@ export declare namespace LateCheck {
  * @category constants
  */
 export const lateCheckNames = [
-  "The commits this pull request adds, reported",
+  "The commits this pull request adds",
   "The root laws",
   "The documentation laws",
   "The bans' ledgers against the last passing push",

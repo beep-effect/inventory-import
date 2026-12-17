@@ -130,12 +130,16 @@ jobs:
           BASE: HEAD^1
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci plan --github ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('--pr {0}', github.event.pull_request.number) || '' }} "$BASE"
-      # The commits a pull request adds (the merge's second parent's, beyond main), each checked for its type, its scope
-      # and its trailers and written to the run's summary. It reports and never fails the run until a week of reports
-      # reads clean.
-      - name: The commits this pull request adds, reported
+      # Keep earlier pull requests report-only across pushes and reopens. The creation time is
+      # GitHub's UTC timestamp, independent of author dates and of the branch's age.
+      - name: The commits this pull request adds
         if: github.event_name == 'pull_request'
-        run: bun run beep commits check --report HEAD^1..HEAD^2
+        env:
+          OPENED: ${{ github.event.pull_request.created_at }}
+        run: |
+          mode=()
+          if [[ "${OPENED:?}" < "2026-12-16T22:52:51Z" ]]; then mode=(--report); fi
+          bun run beep commits check "${mode[@]}" HEAD^1..HEAD^2
       # On a pull request, the first-stage laws run here before any heavy job takes a runner (goals/check-selection,
       # step 2): a superseded push or a law failure costs one runner. Merge groups (forced), pushes (retaining
       # `LEDGER_BASE` comparisons against the last passing push), and nights run laws in the `laws` matrix job below.

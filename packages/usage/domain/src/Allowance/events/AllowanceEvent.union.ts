@@ -9,7 +9,6 @@
 import * as S from "effect/Schema"
 
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 import { $I } from "../../internal/identity.ts"
 import type { UtcDay } from "../Allowance.state.ts"
@@ -61,7 +60,7 @@ export declare namespace AllowanceEvent {
         readonly organizationId: OrganizationId.Encoded
         readonly day: UtcDay.Encoded
         readonly by: MemberId.Encoded
-        readonly purpose: ModelCallPurpose.Encoded | "view" | "check" | "suggest"
+        readonly purpose: "View" | "Check" | "Suggest" | "Score" | "view" | "check" | "suggest"
       }
     | {
         readonly _tag: "DayClosed"

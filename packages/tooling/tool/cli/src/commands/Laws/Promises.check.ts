@@ -107,6 +107,8 @@ export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
   "apps/docs/vite.config.ts": "Vite awaits the static reference generator",
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
+  "packages/access/host/src/TrialPostgres.config.ts":
+    "the trial directory's Better Auth database adapter, whose methods Better Auth calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
   "apps/inventory/test/server/fixtures/MemberSocketWorker.ts":
     "the slow test's stand-in site Worker, whose fetch Cloudflare calls and awaits",

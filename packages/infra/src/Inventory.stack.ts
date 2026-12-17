@@ -362,6 +362,9 @@ const seedOutputs = (input: {
     ? { seedSiteWorker: input.siteWorker, seedRosterId: input.rosterId, seedAuthStore: input.authStore }
     : {}
 
+/** Staging and production keep their database and the models' Durable Object classes: no deploy deletes them. */
+const keepsStorageOf = (plan: StagePlan) => StagePlan.guards.Staging(plan) || StagePlan.guards.Production(plan)
+
 /**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
@@ -371,6 +374,7 @@ const seedOutputs = (input: {
 export const inventory = Effect.gen(function* () {
   const plan = yield* InfraStage
   const staging = StagePlan.guards.Staging(plan)
+  const keepsStorage = keepsStorageOf(plan)
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
@@ -381,7 +385,7 @@ export const inventory = Effect.gen(function* () {
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
     importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
-  }).pipe(Alchemy.RemovalPolicy.protect(staging))
+  }).pipe(Alchemy.RemovalPolicy.protect(keepsStorage))
 
   const signInSecret = yield* workerSignInSecret
   // Minted once and kept in Alchemy's state, like the sign-in secret: the key the model Worker signs its receipts with.
@@ -489,7 +493,7 @@ export const inventory = Effect.gen(function* () {
   })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
-    Alchemy.RemovalPolicy.protect(staging),
+    Alchemy.RemovalPolicy.protect(keepsStorage),
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(
       ModelWorkerEnv,

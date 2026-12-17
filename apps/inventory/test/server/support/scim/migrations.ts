@@ -25,6 +25,7 @@ import type { Pool } from "pg"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { directoryLink } from "@inventory/access-host/DirectoryHandoff"
+import { heldDirectoryChange } from "@inventory/access-host/HeldDirectoryChanges"
 import { directorySessionView } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"
 
@@ -114,7 +115,7 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
       A.dedupeWith((a, b) => entityKey(a) === entityKey(b))
     )
   }
-  const declared = yield* Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink }))
+  const declared = yield* Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink, heldDirectoryChange }))
   const outstanding = yield* Effect.promise(() => generateMigration(merged, declared))
   expect(outstanding).toEqual([])
 })

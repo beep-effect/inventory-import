@@ -39,7 +39,7 @@ import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { readLedger, writeLedger } from "./internal/ledger.ts"
 import type { ListedSpec } from "./internal/listed.ts"
-import { exceptedIn, isBombadilSpec, listedFiles, readListed } from "./internal/listed.ts"
+import { exceptedIn, isBombadilSpec, listedFiles, listedReader, readListed } from "./internal/listed.ts"
 
 /**
  * The laws the sweep reads. After a law’s ledger is deleted, only the exceptions in its specification apply.
@@ -280,7 +280,15 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
   )
   const read = yield* Effect.forEach(
     asked,
-    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (source) => ({ file, source })),
+    (file) =>
+      Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
+        // Retain only line numbers when the command names many files.
+        const reader = listedReader({ file, source })
+        const laws = A.filter(sweptSpecs, (spec) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
+        // Several specifications share a check name and have different remedies.
+        const lines = A.map(laws, (spec) => ({ spec, found: foundIn(reader(spec.offsets)) }))
+        return { file, lines }
+      }),
     { concurrency: 1 }
   )
   const each = yield* Effect.forEach(
@@ -289,9 +297,10 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
       // A law whose ledger the sweep deleted allows no place but its exceptions.
       const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
-      const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
-      return A.flatMap(readable, ({ file, source }) => {
-        const found = foundIn(readListed({ file, source }, spec.offsets))
+      return A.flatMap(read, ({ file, lines }) => {
+        const match = A.findFirst(lines, (line) => line.spec === spec)
+        if (O.isNone(match)) return []
+        const { found } = match.value
         const listed = O.getOrElse(R.get(ledger.success, file), () => 0)
         const held = listed + exceptedIn(spec)(file)
         return A.length(found) > held

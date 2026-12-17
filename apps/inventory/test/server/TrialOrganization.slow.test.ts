@@ -16,8 +16,8 @@ import * as Cookies from "effect/http/Cookies"
 import { D1, D1Binding } from "@beep/d1/D1"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
+import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
@@ -197,7 +197,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
             )
             .run()
         )
-        const guarded = trialDirectory(Effect.succeed(pool))
+        const guarded = MemberDirectoryD1
         const site = yield* Effect.acquireRelease(
           Effect.sync(() =>
             toServe(

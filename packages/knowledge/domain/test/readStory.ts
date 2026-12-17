@@ -14,8 +14,6 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import * as Domain from "@alchemy.run/domain"
-
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
@@ -27,7 +25,7 @@ import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.va
 import type { Actor } from "@inventory/knowledge-domain/Actor/Actor.context"
 import { CurrentActor } from "@inventory/knowledge-domain/Actor/Actor.context"
 import { Session } from "@inventory/knowledge-domain/Actor/Session.middleware"
-import { Knowledge } from "@inventory/knowledge-domain/Knowledge.model"
+import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 
 import {
@@ -45,22 +43,7 @@ import {
   withdraw
 } from "./commandStory.ts"
 
-class Reads extends Domain.Api("Reads", {
-  model: Knowledge,
-  commands: [],
-  streams: [],
-  views: ["GetWorkItemVersions"],
-  queries: [
-    "GetWorkItem",
-    "ListMyProposals",
-    "ListReviewQueue",
-    "OpenEvidence",
-    "ListOpenBlockers",
-    "GetPulse",
-    "GetReviewMeasures"
-  ]
-}) {}
-type Client = Context.Service.Shape<typeof Reads.Client>
+type Client = Context.Service.Shape<typeof KnowledgeMember.Client>
 type Host = Effect.Success<typeof openHost>
 type Request = Parameters<Host["send"]>[0]
 const step = (n: number) => WorkItemRef.make(`goals/t-17#${n}`)
@@ -73,8 +56,10 @@ const story = Effect.gen(function* () {
   const { model, send, drain, receipts } = yield* openHost
   const client = Effect.fnUntraced(function* (actor: Actor): Effect.fn.Return<Client, never, Scope.Scope> {
     const session = Context.add(model, Session, (effect) => Effect.provideService(effect, CurrentActor, actor))
-    const context = yield* Layer.build(Reads.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(session))))
-    return Context.get(context, Reads.Client)
+    const context = yield* Layer.build(
+      KnowledgeMember.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(session)))
+    )
+    return Context.get(context, KnowledgeMember.Client)
   })
   const admin = yield* client(identity("Benjamin"))
   const agent = yield* client(identity("EditorAgent"))
@@ -292,6 +277,7 @@ export const closureStory = Effect.gen(function* () {
   const minute = 60000
   yield* commit({ ...submit, now: minute })
   yield* commit({ ...report("duplicate"), now: 2 * minute })
+  yield* commit({ ...report("second-duplicate"), now: 3 * minute })
   yield* commit({ ...accept, now: 5 * minute, openedAt: 3 * minute })
   yield* commit({ ...report("explicit"), item: step(2), now: 6 * minute })
   yield* commit({

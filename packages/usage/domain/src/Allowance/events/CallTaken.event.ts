@@ -12,14 +12,20 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 import { $I } from "../../internal/identity.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 
+// What a stored call names: a purpose a call is sent with (`ModelCallPurpose`), or `Check`, which no call is sent with
+// any more and calls stored before its endpoint went still carry.
+const RecordedPurpose = LiteralKit(["View", "Check", "Suggest", "Score"]).pipe(
+  $I.annotate("RecordedPurpose", { description: "What a stored model call was for" })
+)
+type RecordedPurpose = typeof RecordedPurpose.Type
 // literal-case: historical usage events still carry these case spellings
 const PriorPurpose = S.Literals(["view", "check", "suggest"])
 type PriorPurpose = typeof PriorPurpose.Type
@@ -27,16 +33,17 @@ const purposeOf = {
   View: "View",
   Check: "Check",
   Suggest: "Suggest",
+  Score: "Score",
   view: "View",
   check: "Check",
   suggest: "Suggest"
 } as const
-const recordedPurpose = S.Union([ModelCallPurpose, PriorPurpose]).pipe(
+const recordedPurpose = S.Union([RecordedPurpose, PriorPurpose]).pipe(
   S.decodeTo(
-    ModelCallPurpose,
+    RecordedPurpose,
     SchemaTransformation.transform({
       decode: (purpose) => purposeOf[purpose],
-      encode: (purpose): ModelCallPurpose | PriorPurpose => purpose
+      encode: (purpose): RecordedPurpose | PriorPurpose => purpose
     })
   )
 )

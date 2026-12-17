@@ -46,6 +46,12 @@ repository, receives no deployment secrets and can neither publish the branch an
 It checks the commit's parent, files, branch and annotated tag, then uploads a Git bundle for seven days.
 The bundle needs the checked main commit. Its two refs and SHA-256 appear in the job log.
 
+By default, the runner starts with an empty local cache. Select **Reuse matching results from the shared
+Turbo cache** (`reuse_cache`) to let it read results from the same cache as release-branch CI. The runner
+cannot write to that shared cache. Both modes run `check:full`. Tasks without a matching result and tasks
+that disable caching run on the runner. If any cache setting is missing, the job uses only the local cache.
+The release command and the checks on the Git bundle always run.
+
 The release owner downloads `release.bundle` from that run and compares its SHA-256 with the log. In a clean
 checkout with the approved commit, use the matching branch and tag. For v0.8.0 the commands are
 
@@ -259,13 +265,16 @@ Use the same retention flags as the workflow for an authorized staging deploymen
 ```bash
 bunx alchemy deploy --stage staging \
   --retain-protected-resource Database=Cloudflare.D1Database \
-  --retain-protected-resource ModelWorker=Cloudflare.Worker
+  --retain-protected-resource ModelWorker=Cloudflare.Worker \
+  --allow-added-storage ModelWorker=Access.Domain
 ```
 
-The flags make Alchemy check the plan it will apply under the stage's lease. They require both names to retain
+The retention flags make Alchemy check the plan it will apply. They require both names to retain
 their existing protected resources. The providers compare the saved D1 UUID, Worker identity and Durable Object namespace IDs with Cloudflare.
 Keep dashboard, Wrangler and other direct provider writes to these resources paused throughout cutover and deployment.
 Cloudflare's Worker upload can recreate a script if another writer removes it between the identity check and upload.
+A pull request that hosts another model adds its class, `<Model>.Domain`, to the workflow's command as one more
+`--allow-added-storage ModelWorker=<class>`. Without it the infra tests fail, and staging would refuse the deploy.
 See the [provider retention checks](patches.md). For staging drift, inspect and choose **Cancel** at the repair prompt.
 Omit `--repair`, `--yes` and deploy's `--detect-drift`. If protected storage differs, stop deployment and use the
 [staging restore and state reconciliation procedure](../goals/security-audit/PLAN.md#staging-cutover). The

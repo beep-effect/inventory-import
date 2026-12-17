@@ -100,7 +100,7 @@ it("words a boolean choice in the preview language and keeps the accepted file v
     ask: O.some("Choose true or false"),
     choices: ["true", "false"]
   })
-  const problem = readerRegionProblem({ problem: issue, words, withoutRivals: false, stored: [] })
+  const problem = readerRegionProblem({ problem: issue, words, withoutRivals: false, groups: {}, stored: [] })
   expect(O.toArray(problem.ask)).toEqual([expect.stringMatching(/^\[/)])
   expect(problem.answer).toMatchObject({
     kind: "Pick",

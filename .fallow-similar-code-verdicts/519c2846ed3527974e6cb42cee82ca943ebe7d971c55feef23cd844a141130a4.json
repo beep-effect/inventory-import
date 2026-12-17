@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:519c2846ed3527974e6cb42cee82ca943ebe7d971c55feef23cd844a141130a4",
+  "review_key": "similar-code:review:v1:e8dc7379847fc56f0544afb3baeb4ec2ee8f1d5642709038fd1e1d34d61c6e4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "agent-record's digest hex-encodes and cannot fail; access-host's soft authenticator returns raw bytes for authenticator data and fails with AuthCallFailed. Different packages, outputs and error channels."
+}

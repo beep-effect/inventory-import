@@ -16,7 +16,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1 } from "@beep/d1/D1"
 
-import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
+import { heldDirectoryChanges } from "@inventory/access-host/HeldDirectoryChanges"
 import type { AccessLive } from "@inventory/access-host/Host"
 import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
 import { integrationSwitches } from "@inventory/access-host/IntegrationStage"
@@ -112,6 +112,6 @@ export const trialSite = ({
       // Its PostgreSQL store serves organization SSO (`organizationSso`); the D1 site does not.
       sso: true,
       widgetSiteKey: bindings.AUTH_TURNSTILE_SITE_KEY
-    }).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection))))
+    }).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, heldDirectoryChanges(connection))))
   return { auth, access }
 }

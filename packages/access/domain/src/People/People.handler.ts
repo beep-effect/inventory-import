@@ -169,15 +169,15 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   })
   const sent = (member: MemberId) =>
     add.model
-      .add(
-        AddMember.Command.make({
+      .add({
+        command: AddMember.Command.make({
           organizationId: add.actor.organizationId,
           memberId: member,
           by: add.actor.id,
           userId: add.account.userId,
           role: add.role
         })
-      )
+      })
       .pipe(Effect.map((commits) => ({ member, commits })))
   const joined = yield* sent(member).pipe(
     Effect.catchTag("AddedUnderAnotherId", (holder) => sent(holder.memberId)),
@@ -289,25 +289,58 @@ export const addPerson = Effect.fnUntraced(function* (
       store
     })
   }
+  return yield* addStored({ actor, store, account: account.value, role: command.role })
+})
+
+const addStored = Effect.fnUntraced(function* ({
+  actor,
+  store,
+  account,
+  role
+}: {
+  readonly actor: Member
+  readonly store: PeopleStoreShape
+  readonly account: Account
+  readonly role: Role
+}): Effect.fn.Return<AddPersonOutcome, StorageUnavailable, SecureRandom.SecureRandom> {
   const member = yield* mintMember()
-  const drafted = yield* auditLine(
-    actor,
-    saidOf(PeopleChange.cases.Added.make({ name: account.value.name, role: command.role }))
-  )
+  const drafted = yield* auditLine(actor, saidOf(PeopleChange.cases.Added.make({ name: account.name, role })))
   const audit = yield* withActingOperator(drafted)
-  const write = yield* store.add(AddPersonWrite.make({ member, account: account.value, role: command.role, audit }))
+  const write = yield* store.add(AddPersonWrite.make({ member, account, role, audit }))
   return AddWrite.match(write, {
     Added: ({ person }): AddPersonOutcome => Result.succeed(person),
     AlreadyMember: ({ existing }): AddPersonOutcome =>
       existing.pipe(
-        O.filter((person) => person.role === command.role),
+        O.filter((person) => person.role === role),
         O.match({
           onSome: Result.succeed,
           onNone: () =>
-            Result.fail(alreadyMember({ name: account.value.name, existing, organization: actor.organizationName }))
+            Result.fail(alreadyMember({ name: account.name, existing, organization: actor.organizationName }))
         })
       )
   })
+})
+
+/**
+ * Adds the directory's bound account through today's People write, with a fresh membership and the admin's audit line.
+ *
+ * @category programs
+ */
+export const addStoredAccount = Effect.fnUntraced(function* ({
+  account,
+  role
+}: {
+  readonly account: Account
+  readonly role: Role
+}): Effect.fn.Return<
+  AddPersonOutcome,
+  Forbidden | StorageUnavailable,
+  CurrentActor | PeopleStore | SecureRandom.SecureRandom
+> {
+  yield* refuseOperator()
+  const actor = yield* requireRole("admin")
+  const store = yield* PeopleStore
+  return yield* addStored({ actor, store, account, role })
 })
 
 /** The person the address names, or {@link PersonNotFound}. */
@@ -358,14 +391,14 @@ export const changeRole = Effect.fnUntraced(function* (change: {
       model: model.value,
       actor,
       person: before,
-      sent: model.value.changeRole(
-        ChangeRoleCommand.Command.make({
+      sent: model.value.changeRole({
+        command: ChangeRoleCommand.Command.make({
           organizationId: actor.organizationId,
           memberId: change.member,
           by: actor.id,
           role: to
         })
-      )
+      })
     })
     if (O.isNone(listed)) {
       return ListBehind.make({
@@ -378,6 +411,20 @@ export const changeRole = Effect.fnUntraced(function* (change: {
     if (O.isNone(after)) return yield* missingPerson()
     return after.value
   }
+  return yield* changeStored({ actor, store, before, to })
+})
+
+const changeStored = Effect.fnUntraced(function* ({
+  actor,
+  store,
+  before,
+  to
+}: {
+  readonly actor: Member
+  readonly store: PeopleStoreShape
+  readonly before: Person
+  readonly to: Role
+}): Effect.fn.Return<Person, PersonNotFound | LastAdmin | StorageUnavailable, SecureRandom.SecureRandom> {
   // The role read here may change before the write lands, so the line is ready for each role the member may hold
   // then; the store records the one that matches, or none when nothing changes.
   const lines = yield* Effect.all(
@@ -389,12 +436,47 @@ export const changeRole = Effect.fnUntraced(function* (change: {
     ),
     { concurrency: 1 }
   )
-  const write = yield* store.setRole(SetRoleWrite.make({ member: change.member, role: to, lines }))
+  const write = yield* store.setRole(SetRoleWrite.make({ member: before.memberId, role: to, lines }))
   return yield* RoleWrite.match(write, {
     Changed: ({ person }): Effect.Effect<Person, PersonNotFound | LastAdmin> => Effect.succeed(person),
     LastAdmin: () => leavesNoAdmin({ person: before.name, organization: actor.organizationName }),
     Missing: missingPerson
   })
+})
+
+/** The acting admin, their store and the person the address names: where every write to one person begins. */
+const adminOver = Effect.fnUntraced(function* (
+  member: MemberId
+): Effect.fn.Return<
+  { readonly actor: Member; readonly store: PeopleStoreShape; readonly before: Person },
+  Forbidden | PersonNotFound | StorageUnavailable,
+  CurrentActor | PeopleStore
+> {
+  yield* refuseOperator()
+  const actor = yield* requireRole("admin")
+  const store = yield* PeopleStore
+  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  return { actor, store, before }
+})
+
+/**
+ * Changes a stored role as the current admin, using the ordinary People write and its last-admin guard.
+ *
+ * @category programs
+ */
+export const changeStoredRole = Effect.fnUntraced(function* ({
+  member,
+  role
+}: {
+  readonly member: MemberId
+  readonly role: Role
+}): Effect.fn.Return<
+  Person,
+  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
+  CurrentActor | PeopleStore | SecureRandom.SecureRandom
+> {
+  const { actor, store, before } = yield* adminOver(member)
+  return yield* changeStored({ actor, store, before, to: role })
 })
 
 /** The removal on today's records, with its audit line, once the person to remove is read. */
@@ -423,9 +505,9 @@ const removeStored = Effect.fnUntraced(function* ({
 })
 
 /**
- * Removes a member from the organization as today's records hold it: the directory's handoff, which never sends to
- * the access model, and {@link removePerson} for an organization the model does not hold. Refused with
- * {@link LastAdmin} when it would leave no admin.
+ * Removes a member from the organization as today's records hold it: an admin confirming a held directory change
+ * before the organization's founding, and {@link removePerson} for an organization the model does not hold. Refused
+ * with {@link LastAdmin} when it would leave no admin.
  *
  * @category programs
  */
@@ -436,10 +518,7 @@ export const removeStoredPerson = Effect.fnUntraced(function* (
   Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
-  yield* refuseOperator()
-  const actor = yield* requireRole("admin")
-  const store = yield* PeopleStore
-  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  const { actor, store, before } = yield* adminOver(member)
   return yield* removeStored({ actor, store, member, before })
 })
 
@@ -458,10 +537,7 @@ export const removePerson = Effect.fnUntraced(function* (
   Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
-  yield* refuseOperator()
-  const actor = yield* requireRole("admin")
-  const store = yield* PeopleStore
-  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  const { actor, store, before } = yield* adminOver(member)
   const model = yield* modelActsFor(actor, store)
   if (O.isNone(model)) return yield* removeStored({ actor, store, member, before })
   // The account the member signs in with, so the model releases it with the membership.
@@ -471,14 +547,14 @@ export const removePerson = Effect.fnUntraced(function* (
     model: model.value,
     actor,
     person: before,
-    sent: model.value.remove(
-      RemoveMember.Command.make({
+    sent: model.value.remove({
+      command: RemoveMember.Command.make({
         organizationId: actor.organizationId,
         memberId: member,
         by: actor.id,
         userId: account.value
       })
-    )
+    })
   })
   if (O.isNone(listed)) return ListBehind.make({ person: before, reason: removedBeforeTheList(before.name) })
 })
