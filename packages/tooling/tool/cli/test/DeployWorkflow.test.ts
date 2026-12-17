@@ -290,11 +290,13 @@ layer(here)("the deploy workflow", (it) => {
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
         staging: [
+          "secrets.KNOWLEDGE_GITHUB_TOKEN",
           "secrets.NEON_API_KEY",
           "secrets.SIGN_UP",
           "secrets.STAGING_CLOUDFLARE_API_TOKEN",
           "secrets.STAGING_TEST_ACCOUNT_PASSWORD",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
+          "vars.KNOWLEDGE_GITHUB_ORGANIZATION",
           "vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID",
           "vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
           "vars.STAGING_AUTH_NEON_ORG",
@@ -307,11 +309,13 @@ layer(here)("the deploy workflow", (it) => {
         "release-tag": [],
         production: [
           "secrets.CLOUDFLARE_API_TOKEN",
+          "secrets.KNOWLEDGE_GITHUB_TOKEN",
           "secrets.OPENROUTER_API_KEY",
           "secrets.SIGN_UP",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
           "vars.CLOUDFLARE_ACCOUNT_ID",
           "vars.DEPLOY_WITHOUT_MODEL_KEY",
+          "vars.KNOWLEDGE_GITHUB_ORGANIZATION",
           "vars.TELEMETRY_COLLECTOR_URL",
           "vars.TELEMETRY_TRACE_SAMPLING_RATE"
         ]
@@ -681,6 +685,8 @@ layer(here)("the deploy workflow", (it) => {
           STAGING_AUTH_STORE: "${{ vars.STAGING_AUTH_STORE || 'D1' }}",
           STAGING_AUTH_NEON_ORG: "${{ vars.STAGING_AUTH_NEON_ORG }}",
           NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
+          KNOWLEDGE_GITHUB_TOKEN: "${{ secrets.KNOWLEDGE_GITHUB_TOKEN }}",
+          KNOWLEDGE_GITHUB_ORGANIZATION: "${{ vars.KNOWLEDGE_GITHUB_ORGANIZATION }}",
           ...telemetry
         },
         "release-tag": {},
@@ -689,6 +695,8 @@ layer(here)("the deploy workflow", (it) => {
           OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}",
           DEPLOY_WITHOUT_MODEL_KEY: "${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
+          KNOWLEDGE_GITHUB_TOKEN: "${{ secrets.KNOWLEDGE_GITHUB_TOKEN }}",
+          KNOWLEDGE_GITHUB_ORGANIZATION: "${{ vars.KNOWLEDGE_GITHUB_ORGANIZATION }}",
           ...telemetry
         }
       })
