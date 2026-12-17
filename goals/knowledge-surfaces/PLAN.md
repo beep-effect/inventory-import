@@ -25,7 +25,7 @@ in order; the [brief](../../explorations/federated-knowledge/BRIEF.md#appetite) 
 | 3 | Make `packages/knowledge/host` and register the fourth model in `apps/model`: concurrent accepts, receipts after 31 days, D1 guards and redelivery. | 3–5 | done |
 | 4 | Add the `knowledge:propose` and `knowledge:read` scopes and the routes on the site Worker. | 6–7 | done |
 | 5 | Build the CLI forwarded by `bun run beep knowledge` and the read-only MCP tools. | 8–9 | doing |
-| 6 | Add the signing page and the hourly `ProbeRecheck.cron.ts`. | 10 | todo |
+| 6 | Add the signing page and the hourly `ProbeRecheck.cron.ts`. | 10 | doing |
 | 7 | Deploy to staging and run T-17 and one real goal step end to end. | 11 | todo |
 
 ## Closeout

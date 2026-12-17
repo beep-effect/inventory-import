@@ -135,7 +135,10 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
         // Every isolate of the Worker signs with the stack's one secret, so a receipt one signs, another checks.
         receipts: Domain.SecretReceiptKey(Config.Redacted(receiptKeyBinding))
       })
-      // The item seed's cron reads the items stored before the model from the same database the models write.
-      return Layer.mergeAll(models, CatalogStoresD1, ItemsBeforeTheModelD1, ModelObservability).pipe(Layer.provide(sql))
+      // The item seed's cron reads the items stored before the model from the same database the models write, and the
+      // probe recheck's cron reads the knowledge model's version rows and probes as the model does.
+      return Layer.mergeAll(models, CatalogStoresD1, ItemsBeforeTheModelD1, KnowledgeStoresD1, ModelObservability).pipe(
+        Layer.provide(sql)
+      )
     })
   )

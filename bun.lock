@@ -2184,9 +2184,11 @@
         "knowledge": "./src/bin.main.ts",
       },
       "dependencies": {
+        "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
         "@beep/cli-help": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/platform-bun": "catalog:",
         "@effect/sql-d1": "catalog:",
