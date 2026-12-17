@@ -11,7 +11,8 @@ import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * Better Auth model `oauthResource`.
+ * Better Auth model `oauthResource`. {@link oauthResourceFields} builds the columns with {@link d1ColumnKinds} and
+ * {@link oauthChecks} supplies the table constraints.
  *
  * @category models
  */

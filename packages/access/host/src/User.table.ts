@@ -1,6 +1,7 @@
 /**
- * Better Auth's `user` table, as the migrations store it: a sign-in account. Its moments are `date` columns holding
- * ISO text. The index on `lower(email)` is the app's own, for finding a person by email whatever its case.
+ * Better Auth's `user` table, as the migrations store it: a sign-in account. Its moments are {@link date}
+ * columns holding ISO text. The index on `lower(email)` is the app's own, for finding a person by email whatever
+ * its case.
  *
  * @packageDocumentation
  */

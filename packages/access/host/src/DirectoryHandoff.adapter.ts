@@ -1,5 +1,6 @@
 /**
- * SCIM link reconciliation and capture of directory changes for admin review.
+ * {@link linkedDirectory} reconciles SCIM identities with operator-approved links.
+ * {@link captureDirectoryIntent} records proposed directory changes for admin review.
  *
  * @packageDocumentation
  */
@@ -46,8 +47,9 @@ import { AuthModels, findAuthRow } from "./internal/authRead.ts"
 import { readRefused } from "./internal/storage.ts"
 
 /**
- * The operator-approved link, its desired role and the last revision captured for review.
- * Stays ours: app-owned SCIM plugin table tracking operator-approved directory links outside Better Auth's core schema.
+ * The app-owned SCIM table for operator-approved links, desired roles and the last revisions captured for
+ * review. {@link Link} describes a row and {@link directoryRecords} exposes the table to the plugin outside
+ * Better Auth's core schema.
  *
  * @category constants
  */
@@ -74,7 +76,8 @@ export const directoryLink = pgTable(
 )
 
 /**
- * The plugin's database callback can access this app-owned record on its own active transaction.
+ * Makes the app-owned {@link directoryLink} record available to the plugin's database callback in its active
+ * transaction.
  *
  * @category constants
  */
@@ -99,7 +102,7 @@ export const directoryRecords = {
 } satisfies BetterAuthPlugin
 
 /**
- * One directory link as its PostgreSQL row reads: the bound account, the role asked for and the revisions seen.
+ * One PostgreSQL row of {@link directoryLink} with the bound account, requested role and revisions seen.
  *
  * @category models
  */
@@ -114,7 +117,8 @@ const requestedRole = (input: SCIMProjectedUserState) =>
   input.active && A.some(input.grants, (grant) => grant.role === "viewer") ? "viewer" : null
 
 /**
- * Only an operator-bound directory subject may link an existing account. Its email is never a lookup key.
+ * Only a directory subject bound by an operator in {@link directoryLink} may link an existing account. Its
+ * email is never a lookup key.
  *
  * @category constants
  */
@@ -203,9 +207,9 @@ export const trialDirectoryConnection = (credential: Redacted.Redacted<string>):
 ]
 
 /**
- * SCIM on the trial's directory, as one declaration: the plugin without its managed-connection tables (the one
- * connection is configured, never stored) and the app's own `directoryLink` record. SCIM needs native transactions,
- * so it runs on PostgreSQL only.
+ * Configures SCIM with {@link trialDirectoryConnection} instead of managed-connection tables.
+ * {@link directoryRecords} exposes the app's {@link directoryLink} record. SCIM needs native transactions, so
+ * the {@link PluginStores} selection limits it to PostgreSQL.
  *
  * @category constructors
  */
@@ -261,8 +265,9 @@ const heldForMember = ({
 }
 
 /**
- * Capture the directory assertion against the roster the admin will act on. Only the linked account's current
- * membership can be removed or changed. A reactivation reserves a new ID for the same account.
+ * Locks the binding with {@link lockedDirectoryLink} before comparing the assertion with the roster to prepare
+ * a {@link HeldDirectoryChange} for review. Only the linked account's current membership can be removed or
+ * changed. A reactivation reserves a new ID for the same account.
  *
  * @category programs
  */

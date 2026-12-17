@@ -19,7 +19,8 @@ import { authTables } from "./Auth.relations.ts"
 import { authRules } from "./internal/authChecks.ts"
 
 /**
- * Count each predicate independently so an operator can identify the rule a row breaks.
+ * Combines activity predicates from {@link rowRules} with the rules for each table in {@link authTables}. Count
+ * each independently so an operator can identify the rule a row breaks.
  *
  * @category constructors
  */

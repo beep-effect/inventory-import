@@ -1,9 +1,10 @@
 /**
- * The property twin of `activity_reference_trace`, the hand-written check on an activity's reference: the table holds
- * a reference exactly when `TraceId` takes it, or when there is none. The property writes an activity on a fresh D1
- * with the migrations applied, every other value valid, and the reference drawn as a trace id, one near it (a capital,
- * a character too few or too many) or any text, and says the table takes it exactly when the schema does, and
- * otherwise dies as `D1CheckRefused` by the check's name.
+ * The property twin of `activity_reference_trace`, the hand-written check on an activity's reference: the
+ * {@link activity} table holds a reference exactly when {@link TraceId} takes it, or when there is none. The
+ * property writes an activity on a fresh D1 with the migrations applied, every other value valid, and the
+ * reference drawn as a trace id, one near it (a capital, a character too few or too many) or any text, and says
+ * the table takes it exactly when the schema does, and otherwise dies as {@link D1CheckRefused} by the check's
+ * name.
  *
  * @packageDocumentation
  */
@@ -48,9 +49,9 @@ const ReferenceText = S.Union([
 const id = "5f0c8a52-1b7e-4c11-9a1f-0d6c2e9b7a31"
 
 /**
- * Writes one activity of a seeded member and says what became of it: `None` when the table took it, the defect when a
- * named check refused it. A failure of the transport is tried again twice; any other failure fails the test with D1's
- * words. The row is taken away again however the write ended.
+ * Writes one activity of a seeded member and says what became of it: `None` when the table took it, the
+ * {@link D1CheckRefused} defect when a named check refused it. A failure of the transport is tried again twice;
+ * any other failure fails the test with D1's words. The row is taken away again however the write ended.
  */
 const written = Effect.fnUntraced(function* (
   reference: string | null

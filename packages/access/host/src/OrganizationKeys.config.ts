@@ -1,8 +1,8 @@
 /**
- * Organization and personal API keys from Better Auth's API key plugin. An organization admin creates and revokes a
- * named key and picks its ceiling, viewer or editor. Any member creates a personal key that acts as themselves.
- * Both are stored hashed, returned once, and read items only. Requests made with either are counted on the same
- * window and maximum as the other authentication routes.
+ * Organization and personal API keys from Better Auth's API key plugin. An organization admin creates and
+ * revokes a named key and picks its ceiling, viewer or editor. Any member creates a personal key that acts as
+ * themselves. Both are stored hashed, returned once, and read items only. Requests made with either are counted
+ * on the same window and maximum as the other authentication routes under {@link sharedRateLimit}.
  *
  * **Details**
  *
@@ -48,7 +48,8 @@ const rateLimit = {
 }
 
 /**
- * Organization and personal API keys, on both stores. The ceiling rules sit beside this list (`keyRules`).
+ * One {@link AuthPluginDeclaration} for organization and personal API keys on both stores selected by
+ * {@link PluginStores}. The ceiling rules sit beside this list (`keyRules`).
  *
  * @category constructors
  */

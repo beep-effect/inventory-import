@@ -84,7 +84,7 @@ export interface AssertionAnswer {
   }
 }
 
-/** One software passkey for one relying party and origin. */
+/** One software passkey created by {@link makeSoftPasskey} for a single relying party and origin. */
 export interface SoftPasskey {
   readonly credentialId: string
   readonly register: (challenge: string) => Effect.Effect<RegistrationAnswer, AuthCallFailed>

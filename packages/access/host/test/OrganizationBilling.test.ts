@@ -1,5 +1,6 @@
 /**
- * Stripe billing stays off until both secrets are configured, and a live key never decodes.
+ * {@link organizationBilling} leaves Stripe billing off until {@link billingReferences} has both secrets.
+ * {@link StripeSecretSetting} rejects live keys.
  *
  * @packageDocumentation
  */

@@ -1,5 +1,5 @@
 /**
- * Serve Better Auth at `/api/auth/*` beside the app's HTTP API. The path belongs to Better Auth's browser contract.
+ * {@link SignInRoute} serves the Better Auth instance built by {@link signIn} at `/api/auth/*` beside the app's HTTP API.
  *
  * **Details**
  *
@@ -44,7 +44,8 @@ import { authStartup } from "./internal/authStartup.ts"
 import { profileVerification } from "./internal/profileVerification.ts"
 
 /**
- * Better Auth for this Worker, on the D1 binding, from the sign-in settings. In production a missing or short
+ * Builds the Worker's {@link BetterAuth} layer with the D1 adapter from {@link authDatabaseOver}.
+ * In production a missing or short
  * `BETTER_AUTH_SECRET` stops the Worker (`BetterAuthConfigError`): sessions signed with a guessable key can be forged.
  * In development `bun run dev` has written one into `.dev.vars`; without it a random one is made, and sessions then end
  * whenever the dev server restarts.
@@ -62,7 +63,7 @@ export const signIn = (options: {
    * A configured delivery enables emailed codes and invitations. With none, the code routes stay closed.
    */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
-  /** Enable verification for a single signed-in account without enabling other email flows. */
+  /** Enable {@link profileVerification} for one signed-in account without enabling other email flows. */
   readonly profile?: O.Option<ProfileVerification>
   /** Only the configured review site supplies a delivery boundary and a founding authority. */
   readonly demo?: O.Option<WorkspaceLinks>
@@ -140,7 +141,7 @@ export const signIn = (options: {
   )
 
 /**
- * The answer the app's own API gives a cross-site write (`CrossSiteRequest`), so the browser reads both alike: built
+ * The answer the app's own API gives a cross-site write ({@link CrossSiteRequest}), so the browser reads both alike: built
  * with the error's own constructor and encoded by its schema, never typed out by hand.
  */
 const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(CrossSiteRequest.make({}), { status: 403 }).pipe(
@@ -160,8 +161,8 @@ const isSamlAssertion = (request: HttpServerRequest.HttpServerRequest) =>
   request.method === "POST" && O.exists(HttpServerRequest.toURL(request), (url) => samlAssertion.test(url.pathname))
 
 /**
- * Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule. The one
- * exception is the SAML assertion an identity provider posts (`isSamlAssertion`).
+ * The HTTP API router serves Better Auth at `/api/auth/*`. {@link RequestSource} checks the origin of writes.
+ * `isSamlAssertion` identifies the one exception, an identity provider posting a SAML assertion.
  *
  * @category layers
  */

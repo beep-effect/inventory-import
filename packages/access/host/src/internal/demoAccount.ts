@@ -1,5 +1,5 @@
 /**
- * A first claim can only insert a new account. Execute this statement in the proof redemption batch.
+ * A first claim can only insert a new account. Execute {@link newDemoAccount} in the proof redemption batch.
  * decision: the-first-demo-claim-and-account-commit-together
  *
  * @packageDocumentation
@@ -83,7 +83,8 @@ export declare namespace Redeem {
 }
 
 /**
- * The one conditional insert into Better Auth's user table, guarded by the invitation and the unused address.
+ * Insert a {@link user} for a {@link Redeem} request only if {@link liveProof} matches an unclaimed invitation and
+ * {@link unoccupied} confirms the address is free.
  *
  * @category constructors
  */

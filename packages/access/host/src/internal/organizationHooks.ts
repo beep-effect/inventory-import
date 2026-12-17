@@ -12,7 +12,8 @@ import type { HookRefused } from "@beep/better-auth/Hooks"
 import { $I } from "./identity.ts"
 
 /**
- * Audit callbacks run inside Better Auth's `afterAddMember` and `afterUpdateMemberRole` hooks.
+ * {@link OrganizationAuditHooks} runs these callbacks inside Better Auth's `afterAddMember` and
+ * `afterUpdateMemberRole` hooks. Either callback can fail with {@link HookRefused}.
  *
  * @category services
  */
@@ -38,7 +39,8 @@ export class OrganizationAuditHooks extends Context.Service<OrganizationAuditHoo
 ) {}
 
 /**
- * Audit callback run inside Better Auth's team after-hooks.
+ * {@link TeamAuditHooks} supplies this audit callback for Better Auth's team after-hooks. It can fail with
+ * {@link HookRefused}.
  *
  * @category services
  */

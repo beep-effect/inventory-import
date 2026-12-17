@@ -1,9 +1,10 @@
 /**
- * THE ONE SESSION LOOKUP. The kernel's `SessionLookup` on Better Auth and the member directory: the session cookie
- * names a user and their active organization, their membership there is the member, and the header a page names its
- * member in (`pageMemberHeader`) can only refuse, when the session's member is somebody else by then. The `/api/v1`
- * `Identity` middleware and each model's `Session` middleware use this lookup to resolve the actor consistently.
- * The one thing not to break: nothing in a header or a payload names who acts.
+ * THE ONE SESSION LOOKUP. The kernel's {@link SessionLookup} on Better Auth and the member directory: the
+ * session cookie names a user and their active organization, their membership there is the member, and the
+ * header a page names its member in ({@link pageMemberHeader}) can only refuse, when the session's member is
+ * somebody else by then. The `/api/v1` `Identity` middleware and each model's `Session` middleware use this
+ * lookup to resolve the actor consistently. The one thing not to break: nothing in a header or a payload names
+ * who acts.
  *
  * **Details**
  *
@@ -43,8 +44,8 @@ import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { readRefused, sessionRefused } from "./internal/storage.ts"
 
 /**
- * `SessionLookup` over Better Auth's session and the member directory. A verdict is trusted for a minute at most,
- * and never past the session's own end (`expiresAt`, as Better Auth's stored row says when it is read).
+ * Implements {@link SessionLookup} using the {@link BetterAuth} session and {@link MemberDirectory}. A
+ * {@link SessionVerdict} is trusted for at most a minute and never past the stored session's `expiresAt`.
  *
  * @category layers
  */

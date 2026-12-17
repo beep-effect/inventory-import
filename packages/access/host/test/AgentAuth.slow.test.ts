@@ -1,6 +1,7 @@
 /**
  * Agent Auth host registration, delegated agent registration, constrained capability execution, member removal
- * refusal, short-TTL grant expiry, and agent revocation over `agentAccess` and `AgentConfigurationRoute`.
+ * refusal, short-TTL grant expiry, and agent revocation over {@link agentAccess} and
+ * {@link AgentConfigurationRoute}.
  *
  * @packageDocumentation
  */

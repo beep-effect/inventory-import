@@ -1,5 +1,6 @@
 /**
- * Better Auth's optional configuration stays compatible at its boundary, including the callback hooks.
+ * The configuration built by {@link authOptions} stays compatible with Better Auth's optional settings,
+ * including the callback hooks.
  *
  * @packageDocumentation
  */

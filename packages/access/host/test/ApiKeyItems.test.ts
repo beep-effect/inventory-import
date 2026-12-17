@@ -1,8 +1,8 @@
 /**
- * Unit checks for `verifyOrganizationKey` over `@beep/better-auth`'s typed server `api`: an absent `verifyApiKey`
- * route, a mapped `BetterAuthApiError`, organization-then-personal configuration fallback, non-fallback on expired
- * organization keys, and the real in-memory driver API (`BetterAuth.memoryApi`) without `RuntimeContext` leaking to
- * callers.
+ * Unit checks for {@link verifyOrganizationKey} over `@beep/better-auth`'s typed server `api`: an absent
+ * `verifyApiKey` route, a mapped {@link BetterAuthApiError}, organization-then-personal configuration fallback,
+ * non-fallback on expired organization keys, and the real in-memory driver API ({@link BetterAuth.memoryApi})
+ * without `RuntimeContext` leaking to callers.
  *
  * @packageDocumentation
  */

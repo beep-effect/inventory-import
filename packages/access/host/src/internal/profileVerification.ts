@@ -1,5 +1,5 @@
 /**
- * A password sign-in binds Profile verification to one fresh session. Only Better Auth can spend
+ * After a password sign-in, {@link profileVerification} binds verification to one fresh session. Only Better Auth can spend
  * the code and update the account. The marker is useless without its live session cookie.
  *
  * @packageDocumentation
@@ -78,7 +78,8 @@ const guard = ({ recipient, origin }: { readonly recipient: string; readonly ori
   )
 
 /**
- * Register only the two Profile endpoints. Never install the code sign-in, reset or address-change routes.
+ * Builds an {@link AuthPluginDeclaration} that sends and verifies codes for the recipient in {@link ProfileVerification}.
+ * The plugin leaves code sign-in, reset and address-change routes unregistered.
  *
  * @category constructors
  */

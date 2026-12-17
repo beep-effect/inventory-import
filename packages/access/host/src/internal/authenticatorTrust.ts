@@ -43,6 +43,7 @@ export const forgetAuthenticatorTrust = createAuthMiddleware((ctx) =>
 
 /**
  * The native plugin uses a single cookie per browser and can clear it when a different account signs in.
+ * Sign-out is excluded because {@link forgetAuthenticatorTrust} withdraws the grant there.
  *
  * @category programs
  */

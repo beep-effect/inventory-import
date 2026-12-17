@@ -88,7 +88,8 @@ export const socialAuthOptions = (
 }
 
 /**
- * Google One Tap, using the same Google client, only when that client is configured. It creates no account.
+ * An optional Google One Tap {@link AuthPluginDeclaration} using the same Google client as
+ * {@link socialAuthOptions}. It requires a configured client and creates no account.
  *
  * @category constructors
  */

@@ -49,7 +49,8 @@ const memberNameOrder: Order.Order<Member> = Order.combine(
 )
 
 /**
- * `MemberDirectory` over `member`, `organization` and `user`, read through Better Auth's adapter on the same Database.
+ * {@link MemberDirectory} over `member`, `organization` and `user`, read through the {@link BetterAuth} adapter
+ * on the same Database.
  *
  * @category layers
  */

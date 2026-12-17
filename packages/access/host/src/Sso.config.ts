@@ -23,8 +23,8 @@ const providers = sso({
 })
 
 /**
- * OIDC and SAML for an organization. Registration, domain verification and the callbacks need the PostgreSQL store:
- * the site's D1 construction does not serve them.
+ * OIDC and SAML for an organization. Registration, domain verification and the callbacks need the PostgreSQL store
+ * ({@link PluginStores}): the site's D1 construction does not serve them.
  *
  * @category constants
  */

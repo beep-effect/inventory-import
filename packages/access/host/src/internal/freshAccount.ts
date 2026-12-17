@@ -21,7 +21,8 @@ import { hook } from "@beep/better-auth/Hooks"
 type RequestHeaders = { readonly headers?: Headers | undefined }
 
 /**
- * The original Better Auth user ID is a precondition. The signed browser cookie supplies authority.
+ * Reads the original Better Auth user ID that {@link freshAccountGuard} checks before authentication.
+ * The signed browser cookie supplies authority.
  *
  * @category getters
  */
@@ -40,7 +41,8 @@ export const freshAccountChanged = () =>
   })
 
 /**
- * Check the user Better Auth is about to persist, even when its credential resolved independently.
+ * Compare the user Better Auth is about to persist with the ID from {@link freshAccount}.
+ * A mismatch fails with {@link freshAccountChanged}, even when the credential resolved independently.
  *
  * @category programs
  */
@@ -164,7 +166,8 @@ const requireOriginalAccount = Effect.fnUntraced(function* (
 })
 
 /**
- * Leave ordinary authentication to Better Auth. Enforce the account precondition before the native handlers run.
+ * Check the ID from {@link freshAccount} before the native handlers run. Ordinary authentication stays with
+ * Better Auth. {@link boundSessionCreation} checks the user again when the session is created.
  *
  * @category constants
  */

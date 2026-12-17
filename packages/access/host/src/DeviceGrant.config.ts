@@ -1,8 +1,8 @@
 /**
  * Device authorization for a client with no browser. Better Auth's OAuth device grant issues the token; this plugin
  * binds that token to the approving member's open organization and to the scopes the code asked for, each one a
- * scope MCP grants: reading items, proposing to the knowledge model or reading it.
- * The session exchange at `/device/token` stays closed on the declaration that mounts this plugin.
+ * {@link McpScope}: reading items, proposing to the knowledge model or reading it. The session exchange at
+ * `/device/token` stays closed on the declaration that mounts this plugin.
  *
  * @packageDocumentation
  */
@@ -56,7 +56,7 @@ export const deviceOrganizationRefusal = "Open an organization, then approve the
 export const deviceMembershipRefusal = "You are not a member of this organization."
 
 /**
- * Said when the code asks for a scope or a resource this site does not grant.
+ * Said when the code asks for a scope outside {@link McpScope} or a resource this site does not grant.
  *
  * @category constants
  */
@@ -159,7 +159,7 @@ const textList = (value: unknown): O.Option<ReadonlyArray<string>> =>
     S.decodeUnknownOption(S.String)(value).pipe(O.flatMap(S.decodeOption(S.fromJsonString(S.Array(S.String)))))
   ])
 
-/** The scopes a code asks for, when each is one this site grants. */
+/** The scopes a code asks for, when {@link ScopeText} accepts them all. */
 const requestedScopes = (device: DeviceRow): O.Option<A.NonEmptyReadonlyArray<McpScope>> =>
   O.flatMap(device.scope, S.decodeOption(ScopeText))
 
@@ -297,7 +297,7 @@ const rememberOrganization = Effect.fn("device.rememberOrganization")(function* 
   MutableHashMap.set(organizationByDeviceCode, poll.value.device_code, stored.value.value)
 })
 
-/** Only a device-code exchange carries the organization its member approved; every other token carries none. */
+/** Only a {@link deviceGrantType} exchange carries the organization the member approved. */
 const claimedOrganization = (input: OAuthClaimExtensionInput): O.Option<string> =>
   S.decodeUnknownOption(DevicePoll)(input.ctx.body).pipe(
     O.filter(() => input.grantType === deviceGrantType),
@@ -342,7 +342,8 @@ const deviceGrant = (expected: ExpectedGrant): BetterAuthPlugin => ({
 })
 
 /**
- * The OAuth device plugin and the organization binding that rides on it. Codes are approved at `deviceApprovalPath`.
+ * The OAuth device plugin and the organization binding that rides on it. Codes are approved at
+ * {@link deviceApprovalPath}.
  *
  * @category constructors
  */

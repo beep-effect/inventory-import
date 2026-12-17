@@ -41,8 +41,9 @@ const operator = `SELECT u.id, u.name FROM "user" u JOIN session s ON s."userId"
     AND lower(u.email)=ANY($3::text[]) AND (to_jsonb(s)->>'impersonatedBy') IS NULL`
 
 /**
- * Revoke the target's sessions, factor, pending challenges and trusted devices together with the activity record.
- * A retry with the same operation ID never resets a newly enrolled factor.
+ * Revoke the target's sessions, factor, pending challenges and trusted devices together with the activity record. A
+ * retry with the same operation ID never resets a newly enrolled factor. {@link reviewRecoveryAccount} identifies the
+ * target before the reset.
  *
  * **Details**
  *
@@ -118,7 +119,8 @@ interface ReviewAccount {
 }
 
 /**
- * Resolve one exact address for the operator. An ambiguous address or the operator's own account cannot be selected.
+ * Resolve one exact address for the operator before {@link resetAuthenticator}. An ambiguous address or the operator's
+ * own account cannot be selected.
  *
  * @category programs
  */
@@ -150,7 +152,8 @@ interface AccountActivity {
 }
 
 /**
- * Read the member's recoveries. The live member can read their own; only a currently named operator can read another account.
+ * Read the member's recoveries recorded by {@link resetAuthenticator}. The live member can read their own; only a
+ * currently named operator can read another account.
  *
  * @category programs
  */

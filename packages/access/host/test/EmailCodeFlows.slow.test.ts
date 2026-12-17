@@ -1,6 +1,6 @@
 /**
  * Address verification, password reset by code, an address change and an organization invitation, through the same
- * delivery. A reused, expired or wrong code is refused, a reset refuses a breached password, and an address change
+ * {@link SignInCodeDelivery}. A reused, expired or wrong code is refused, a reset refuses a breached password, and an address change
  * refuses an address another account already uses.
  *
  * @packageDocumentation

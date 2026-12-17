@@ -1,5 +1,6 @@
 /**
  * A signed SAML response for the SSO tests, built from the service-provider metadata the app just published.
+ * {@link samlFixture} supplies the identity-provider metadata and the response signer.
  *
  * @packageDocumentation
  */

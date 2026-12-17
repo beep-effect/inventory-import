@@ -1,6 +1,6 @@
 /**
- * A member can carry a short-lived sign-in code to another browser at the issuing origin.
- * Both stores consume Better Auth's verification row before the receiving browser gets a cookie.
+ * A member can carry a short-lived sign-in code to another browser at the issuing origin. Both stores listed by
+ * {@link PluginStores} consume Better Auth's verification row before the receiving browser gets a cookie.
  *
  * @packageDocumentation
  */

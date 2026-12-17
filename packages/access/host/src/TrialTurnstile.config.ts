@@ -19,9 +19,10 @@ const text = S.is(S.NonEmptyString)
 const origin = S.decodeUnknownOption(S.URLFromString)
 
 /**
- * Configure the plugin when both widget bindings are present. Partial bindings or a missing HTTPS origin refuse
- * the trial. Better Auth checks the hostname and action returned by Siteverify before processing a protected request,
- * except under Cloudflare's always-pass test keys (`testKeys`), whose answers name `example.com` and no action.
+ * Return an optional {@link AuthPluginDeclaration} when both widget bindings are present. Partial bindings or a missing
+ * HTTPS origin refuse the trial. Better Auth checks the hostname and action returned by Siteverify before processing a
+ * protected request, except under Cloudflare's always-pass test keys (`testKeys`), whose answers name `example.com` and
+ * no action.
  *
  * @category constructors
  */

@@ -61,7 +61,7 @@ import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptio
 
 type Handled = Pick<Auth, "handler">
 
-/** The auth instance as the test drives it: its handler, and the stored rows the MCP check reads. */
+/** The handler and stored rows used by {@link verifyMcpAccessToken} and {@link oauthConsentStands}. */
 type OpenedAuth = Pick<Auth, "handler" | "$context">
 
 /** A browser against one auth instance: its handler and the cookies it has been given. */

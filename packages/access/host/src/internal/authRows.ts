@@ -1,10 +1,11 @@
 /**
- * The rows of access's sign-in tables as D1 stores them, each decoded by its schema: `organization`, `member` and
- * Better Auth's six. Each is the source its table file sits beside (`Organization.table.ts` and the rest): the
- * table's columns are this schema's encoded fields, under the same names. A moment is ISO text (`D1Instant`), a flag
- * 0 or 1, an empty column NULL; each schema reads every row the migrations and Better Auth write, and no stricter.
- * A token, a password's hash, a value waiting to be proved and an email decode to a `Redacted`, so a decoded row
- * prints none of them; the encoded side, and so the column, stays the stored text.
+ * The rows of access's sign-in tables as D1 stores them, each decoded by its schema: `organization`
+ * ({@link OrganizationRow}), `member` ({@link MemberRow}) and Better Auth's six. Each is the source its table
+ * file sits beside (`Organization.table.ts` and the rest): the table's columns are this schema's encoded fields,
+ * under the same names. A moment is ISO text ({@link D1Instant}), a flag 0 or 1, an empty column NULL; each
+ * schema reads every row the migrations and Better Auth write, and no stricter. A token, a password's hash, a
+ * value waiting to be proved and an email decode to a `Redacted`, so a decoded row prints none of them; the
+ * encoded side, and so the column, stays the stored text.
  *
  * @packageDocumentation
  */
@@ -28,7 +29,7 @@ const secretText = (description: string) => S.RedactedFromValue(S.String).pipe(S
 const optionalSecret = (description: string) =>
   S.RedactedFromValue(S.String).pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
-/** A moment column that may be NULL, read as an Option. */
+/** A nullable {@link D1Instant} column, read as an Option. */
 const optionalMoment = (description: string) => D1Instant.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
 /** A 0/1 flag that may be NULL, read as an Option. */
@@ -44,6 +45,7 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(0))
  *
  * One `organization` row: a tenant.
  *
+ * @see {@link OrganizationRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand: unique symbol }>()(
@@ -63,6 +65,7 @@ export declare namespace OrganizationRow {
   /**
    * The organization columns as read from D1.
    *
+   * @see {@link OrganizationRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -84,6 +87,7 @@ export declare namespace OrganizationRow {
  *
  * One `member` row: a person in one organization.
  *
+ * @see {@link MemberRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class MemberRow extends S.Opaque<MemberRow, { readonly brand: unique symbol }>()(
@@ -108,6 +112,7 @@ export declare namespace MemberRow {
   /**
    * The stored membership identifiers and role before decoding.
    *
+   * @see {@link MemberRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -129,6 +134,7 @@ export declare namespace MemberRow {
  *
  * One `user` row: a sign-in account.
  *
+ * @see {@link UserRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }>()(
@@ -157,6 +163,7 @@ export declare namespace UserRow {
   /**
    * The sign-in account row as D1 returns it.
    *
+   * @see {@link UserRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -185,6 +192,7 @@ export declare namespace UserRow {
  *
  * One `session` row: a signed-in browser.
  *
+ * @see {@link SessionRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique symbol }>()(
@@ -213,6 +221,7 @@ export declare namespace SessionRow {
   /**
    * The persisted session and active organization before decoding.
    *
+   * @see {@link SessionRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -238,6 +247,7 @@ export declare namespace SessionRow {
  *
  * One `account` row: one way a user signs in.
  *
+ * @see {@link AuthAccountRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: unique symbol }>()(
@@ -265,6 +275,7 @@ export declare namespace AuthAccountRow {
   /**
    * The authentication account fields as stored by D1.
    *
+   * @see {@link AuthAccountRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -291,6 +302,7 @@ export declare namespace AuthAccountRow {
  *
  * One `verification` row: a value waiting to be proved.
  *
+ * @see {@link VerificationRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand: unique symbol }>()(
@@ -310,6 +322,7 @@ export declare namespace VerificationRow {
   /**
    * The verification record as stored by D1.
    *
+   * @see {@link VerificationRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -329,6 +342,7 @@ export declare namespace VerificationRow {
  *
  * One `invitation` row: an email asked to join an organization.
  *
+ * @see {@link InvitationRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class InvitationRow extends S.Opaque<InvitationRow, { readonly brand: unique symbol }>()(
@@ -349,6 +363,7 @@ export declare namespace InvitationRow {
   /**
    * The invitation row as stored by D1.
    *
+   * @see {@link InvitationRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -371,6 +386,7 @@ export declare namespace InvitationRow {
  *
  * One `rateLimit` row: the requests counted for one key.
  *
+ * @see {@link RateLimitRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: unique symbol }>()(
@@ -391,6 +407,7 @@ export declare namespace RateLimitRow {
   /**
    * The stored request-limit key, count and time.
    *
+   * @see {@link RateLimitRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -404,6 +421,7 @@ export declare namespace RateLimitRow {
 /**
  * One team row as D1 stores it
  *
+ * @see {@link TeamRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class TeamRow extends S.Opaque<TeamRow, { readonly brand: unique symbol }>()(
@@ -423,6 +441,7 @@ export declare namespace TeamRow {
   /**
    * A team as D1 stores it.
    *
+   * @see {@link TeamRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -438,6 +457,7 @@ export declare namespace TeamRow {
 /**
  * One team member row as D1 stores it
  *
+ * @see {@link TeamMemberRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class TeamMemberRow extends S.Opaque<TeamMemberRow, { readonly brand: unique symbol }>()(
@@ -454,6 +474,7 @@ export declare namespace TeamMemberRow {
   /**
    * A team member as D1 stores it.
    *
+   * @see {@link TeamMemberRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -468,6 +489,7 @@ export declare namespace TeamMemberRow {
 /**
  * One defined role row as D1 stores it
  *
+ * @see {@link OrganizationRoleRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class OrganizationRoleRow extends S.Opaque<OrganizationRoleRow, { readonly brand: unique symbol }>()(
@@ -486,6 +508,7 @@ export declare namespace OrganizationRoleRow {
   /**
    * A defined role as D1 stores it.
    *
+   * @see {@link OrganizationRoleRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {
@@ -506,6 +529,7 @@ export declare namespace OrganizationRoleRow {
  *
  * One `operatorActivity` row: a named operator's account action, naming the operator and the person.
  *
+ * @see {@link OperatorActionRow.Encoded} for the columns D1 returns before decoding.
  * @category models
  */
 export class OperatorActionRow extends S.Opaque<OperatorActionRow, { readonly brand: unique symbol }>()(
@@ -524,6 +548,7 @@ export declare namespace OperatorActionRow {
   /**
    * The operator and the person named on one account action.
    *
+   * @see {@link OperatorActionRow} for the schema that decodes these columns.
    * @category models
    */
   export interface Encoded {

@@ -29,7 +29,7 @@ class ApiRefusalBody extends S.Opaque<ApiRefusalBody, { readonly brand: unique s
 }
 
 /**
- * Extracts Better Auth's structured error code from an `APIError` body when present.
+ * Extracts Better Auth's structured error code from a {@link BetterAuthApiError} body when present.
  *
  * @category getters
  */
@@ -37,7 +37,8 @@ export const refusalCodeOf = (failure: BetterAuthApiError): O.Option<string> =>
   O.flatMap(ApiRefusalBody.decodeUnknownOption(failure.body), ({ code }) => code)
 
 /**
- * Reports an unmounted Better Auth plugin endpoint as an unavailable write dependency.
+ * Reports an unmounted Better Auth plugin endpoint as {@link StorageUnavailable} because the write depends on
+ * it.
  *
  * @category errors
  */
@@ -48,7 +49,8 @@ export const missingEndpoint = (name: string): Effect.Effect<never, StorageUnava
   })
 
 /**
- * Reads the acting person's HTTP headers for a session-scoped Better Auth write, failing closed when absent.
+ * Reads the acting person's HTTP headers from {@link ActingHeaders} for a session-scoped Better Auth write.
+ * Fails with {@link StorageUnavailable} if the headers are absent.
  *
  * @category getters
  */

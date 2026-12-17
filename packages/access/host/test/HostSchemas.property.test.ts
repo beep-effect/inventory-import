@@ -118,8 +118,6 @@ describe("the test account seed", () => {
   })
 })
 
-/** A decoded row as JSON text, as a log line would print it. */
-
 describe("the sign-in rows' boundary values", () => {
   it.effect(
     "decode a token, a hash, a proof and an email to a Redacted that prints none of them, and encode the text back",
@@ -143,6 +141,7 @@ describe("the sign-in rows' boundary values", () => {
       expect(O.map(account.password, Redacted.value)).toEqual(O.some("salt:hash-hidden"))
       expect(O.map(account.accessToken, Redacted.value)).toEqual(O.some("access-hidden"))
       expect(account.refreshToken).toEqual(O.none())
+      /** Encode the decoded row with {@link UnknownValue}.FromJson as a log line would print it. */
       const printedAccount = yield* UnknownValue.FromJson.encodeEffect(account)
       expect(printedAccount).not.toMatch(/hidden/)
       const encodedAccount = yield* AuthAccountRow.encodeEffect(account)

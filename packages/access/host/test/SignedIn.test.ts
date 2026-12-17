@@ -1,6 +1,6 @@
 /**
- * Read a Better Auth session into the access context's signed-in user. The context decodes its own ids from the
- * session without writing anything back.
+ * Decode a Better Auth session into a {@link SignedInUser} with {@link SignedInUserFromAuthSession}. The context
+ * decodes its own ids from the session without writing anything back.
  *
  * @packageDocumentation
  */

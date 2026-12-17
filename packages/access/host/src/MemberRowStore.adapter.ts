@@ -1,12 +1,12 @@
 /**
  * Writes what one event of an organization says of its people in one atomic D1 batch: the organization's row and its
  * first admin's member row on the founding, a member's row and its "Added a person" line on a join, the row's role and
- * its "Changed a role" line, the row's unlinking and its "Removed a person" line. Every statement is conditional on
- * the event's marker in `accessProjectionMarker`, which the batch inserts last, so an event handed twice writes once.
- * On a PostgreSQL auth stage the founding ensures the organization row there before applying the D1 batch.
- * The marker is read first, so an event already written reads and writes nothing more. The rows and names a batch
- * needs are read before it: a member's name is copied into their row when they join and never refreshed, and a line
- * names the people as they are called when it is written.
+ * its "Changed a role" line, the row's unlinking and its "Removed a person" line. Every statement is conditional on the
+ * event's marker in {@link accessProjectionMarker}, which the batch inserts last, so an event handed twice writes once.
+ * On a PostgreSQL auth stage the founding ensures the organization row there before applying the D1 batch. The marker
+ * is read first, so an event already written reads and writes nothing more. The rows and names a batch needs are read
+ * before it: a member's name is copied into their row when they join and never refreshed, and a line names the people
+ * as they are called when it is written. A founding is also reported to {@link OrganizationMirror}.
  *
  * **Details**
  *
@@ -84,12 +84,12 @@ const lineOf = (write: MemberRowWrite): Effect.Effect<ActivityId> =>
   })
 
 /**
- * `MemberRowStore` over the D1 binding, the people's names read through Better Auth's adapter.
+ * {@link MemberRowStore} over the D1 binding, the people's names read through Better Auth's adapter.
  *
  * **Details**
  *
- * The event's marker is read first: an event already written ends there. Otherwise one batch per event, its
- * statements in order and its marker last:
+ * The event's marker is read first: an event already written ends there. Otherwise one batch per event, its statements
+ * in order and its marker last:
  *
  * - A founding inserts the organization's row (an organization already stored is left as it is, its name included),
  *   adopts the first admin's row if one is stored under the founder's id, else inserts it with the account's name, and
@@ -108,12 +108,12 @@ const lineOf = (write: MemberRowWrite): Effect.Effect<ActivityId> =>
  *
  * A member with no row, for a change of role or a removal, an admin who acted with no row, a stored row that was
  * removed or is linked to another account than the one a founding or a join adds, and an account that cannot be read
- * for a founding or a join die before any statement runs. A batch D1 refuses (a member id another
- * organization holds, an account another row of the organization holds, a row stored between the read and the batch)
- * writes nothing and fails. Either way the event is handed again, and the organization's rows stop there until the
- * cause is repaired: nothing is skipped.
+ * for a founding or a join die before any statement runs. A batch D1 refuses (a member id another organization holds,
+ * an account another row of the organization holds, a row stored between the read and the batch) writes nothing and
+ * fails. Either way the event is handed again, and the organization's rows stop there until the cause is repaired:
+ * nothing is skipped.
  *
- * Which row is adopted is judged on the read, not in the batch. A row another writer links to an account, or
+ * {@link adoptable} selects the row on the read, not in the batch. A row another writer links to an account, or
  * restores, between that read and the batch is adopted all the same, and its account overwritten: Better Auth's member
  * routes and the directory's handoff (`relinkRemoved`) still write member rows until the hosted slices close them.
  *

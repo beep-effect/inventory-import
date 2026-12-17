@@ -1,5 +1,6 @@
 /**
- * An admitted email sign-up tells Dub its click id and the new account's id, and nothing else.
+ * An admitted email sign-up uses {@link dubLead} to send a {@link DubLead} containing its click id and the new
+ * account's id, and nothing else.
  *
  * @packageDocumentation
  */

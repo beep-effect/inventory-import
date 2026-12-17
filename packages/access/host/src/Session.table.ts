@@ -1,5 +1,6 @@
 /**
- * Better Auth's `session` table, as the migrations store it: one signed-in browser, deleted with its user.
+ * Better Auth's `session` table, as the migrations store it: one signed-in browser, deleted with its account in
+ * {@link user}.
  *
  * @packageDocumentation
  */

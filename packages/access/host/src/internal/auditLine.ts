@@ -1,7 +1,7 @@
 /**
- * The audit line of a change, as the one INSERT every access write sends beside it: written only when `guard` holds
- * for the member's row, which is the same condition as the change it records, so a refused change leaves no line.
- * Built with Drizzle, run in the write's own batch.
+ * The audit line ({@link Activity}) of a change, as the one INSERT every access write sends beside it: written
+ * only when `guard` holds for the member's row, which is the same condition as the change it records, so a
+ * refused change leaves no line. Built with {@link Drizzle}, run in the write's own batch.
  *
  * @packageDocumentation
  */
@@ -32,8 +32,9 @@ class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * The statement that writes `line` from the member's row in its organization, when `guard` holds for that row (no
- * guard: whenever the row is there). Resolved once, where the store's Layer is built.
+ * The {@link Pending} statement that writes the {@link Activity} in `line` from the member's row in its
+ * organization, when `guard` holds for that row (no guard: whenever the row is there). Resolved once, where the
+ * store's Layer is built.
  *
  * @category constructors
  */

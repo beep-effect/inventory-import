@@ -5,8 +5,8 @@
  *
  * **Details**
  *
- * The rule not to break: a relation's key is the name Better Auth asks for (`sessions`, `members`, `user`,
- * `organization`), because the adapter finds a join by that key.
+ * The rule not to break: a relation's key in {@link authJoins} is the name Better Auth asks for (`sessions`,
+ * `members`, `user`, `organization`), because the adapter finds a join by that key.
  *
  * @packageDocumentation
  */
@@ -49,8 +49,9 @@ export const authTables = {
 }
 
 /**
- * The joins Better Auth's adapter reads: a user's sessions, accounts, memberships and the invitations they sent; an
- * organization's members and invitations; and the one row each of those points back at.
+ * The joins that {@link authJoins} defines over {@link authTables} and the passkey table for Better Auth: a user's
+ * sessions, accounts, memberships and the invitations they sent; an organization's members and invitations; and the
+ * one row each of those points back at.
  *
  * @category models
  */

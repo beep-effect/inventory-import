@@ -1,10 +1,10 @@
 /**
  * LOCAL TEST ACCOUNTS. Five real accounts in the two seeded organizations, all three roles, and one person in both,
- * so nobody who runs the app has to sign up to see it. `bun run dev` writes them into the local database
- * (the migration applies the account seed that the app CLI's `db accounts` writes from the list
- * below), and the sign-in page offers them in one click while TEST_ACCOUNTS is on (development; off in a production
- * build). They are ordinary Better Auth accounts with a scrypt password hash: nothing about signing in as one differs
- * from signing in as anyone else.
+ * so nobody who runs the app has to sign up to see it. `bun run dev` writes them into the local database (the
+ * migration applies the account seed that the app CLI's `db accounts` writes from the list in
+ * {@link seededAccounts}), and the sign-in page offers them in one click while TEST_ACCOUNTS is on (development;
+ * off in a production build). They are ordinary Better Auth accounts with a scrypt password hash: nothing about
+ * signing in as one differs from signing in as anyone else.
  *
  * **Details**
  *
@@ -48,6 +48,7 @@ const membershipKeys = {
  *
  * The two ways the seed gives an account a membership.
  *
+ * @see {@link MembershipAction.Encoded} for the tagged operation before decoding
  * @category models
  */
 export const MembershipAction = S.TaggedUnion({
@@ -109,8 +110,9 @@ export declare namespace MembershipAction {
     }
   }
   /**
-   * The tagged membership operation before conversion to the CLI row.
+   * The tagged membership operation before {@link SeededMembership} converts it to the CLI row.
    *
+   * @see {@link MembershipAction} for the schema that decodes the tagged operation
    * @category models
    */
   export type Encoded = LinkExisting.Encoded | CreateMembership.Encoded
@@ -123,6 +125,7 @@ export declare namespace MembershipAction {
  *
  * A CLI membership row with an optional role.
  *
+ * @see {@link SeededMembershipRow.Encoded} for the row with a role or null
  * @category models
  */
 export class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonly brand: unique symbol }>()(
@@ -139,6 +142,7 @@ export declare namespace SeededMembershipRow {
   /**
    * The seed row's membership and organization identifiers, with a nullable role.
    *
+   * @see {@link SeededMembershipRow} for the schema that decodes the role to an option
    * @category models
    */
   export interface Encoded {
@@ -153,8 +157,9 @@ export declare namespace SeededMembershipRow {
  *
  * **Details**
  *
- * Converts a CLI membership row to the action the seed will take.
+ * Converts a {@link SeededMembershipRow} to the {@link MembershipAction} the seed will take.
  *
+ * @see {@link SeededMembership.Encoded} for the CLI row written for each operation
  * @category models
  */
 export const SeededMembership = SeededMembershipRow.pipe(
@@ -181,8 +186,9 @@ export type SeededMembership = typeof SeededMembership.Type
 
 export declare namespace SeededMembership {
   /**
-   * The CLI row written for a seeded membership operation.
+   * The CLI row ({@link SeededMembershipRow.Encoded}) written for a seeded membership operation.
    *
+   * @see {@link SeededMembership} for the schema that decodes the row to a seed operation
    * @category models
    */
   export type Encoded = SeededMembershipRow.Encoded
@@ -193,8 +199,9 @@ export declare namespace SeededMembership {
  *
  * **Details**
  *
- * An account in the local seed and the memberships it receives.
+ * An account in the local seed and its {@link SeededMembership} entries.
  *
+ * @see {@link SeededAccount.Encoded} for the account row the CLI seed reads
  * @category models
  */
 export class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique symbol }>()(
@@ -210,6 +217,7 @@ export declare namespace SeededAccount {
   /**
    * The test account and its membership rows for the CLI seed.
    *
+   * @see {@link SeededAccount} for the schema that decodes the account and its memberships
    * @category models
    */
   export interface Encoded {
@@ -225,8 +233,9 @@ export declare namespace SeededAccount {
  *
  * **Details**
  *
- * The local seed in sign-in order.
+ * The local seed as {@link SeededAccount} entries in sign-in order.
  *
+ * @see {@link SeedList.Encoded} for the account rows before decoding
  * @category models
  */
 export const SeedList = S.Array(SeededAccount).pipe(
@@ -243,13 +252,15 @@ export declare namespace SeedList {
   /**
    * The local test account rows in sign-in order.
    *
+   * @see {@link SeedList} for the schema that decodes the rows
    * @category models
    */
   export type Encoded = ReadonlyArray<SeededAccount.Encoded>
 }
 
 /**
- * The local test accounts in sign-in order, with each membership decoded to its seed operation.
+ * The local test accounts decoded by {@link SeedList} in sign-in order, with each membership decoded to a
+ * {@link MembershipAction}.
  *
  * @category constants
  */
@@ -290,7 +301,8 @@ export const decodedSeededAccounts = SeedList.decodeResult([
 ]).pipe(Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." })))
 
 /**
- * The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI.
+ * The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI. The CLI receives
+ * {@link decodedSeededAccounts} encoded as {@link SeedList.Encoded}.
  *
  * @category constants
  */

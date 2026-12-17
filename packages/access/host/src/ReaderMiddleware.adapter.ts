@@ -1,5 +1,6 @@
 /**
- * Resolves the reader independently of who may act. Signed-out requests use the browser's preferences too.
+ * Resolves the reader with {@link ReaderSettings.resolve} independently of who may act. Signed-out requests use
+ * the browser's preferences too.
  *
  * @packageDocumentation
  */
@@ -27,7 +28,8 @@ import { RequestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
 /**
- * Supplies ReaderLocale for the handler and reports its language on the response.
+ * Implements {@link ReaderMiddleware} by supplying {@link ReaderLocale} to the handler and reporting its
+ * language on the response.
  *
  * @category layers
  */

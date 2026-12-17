@@ -30,7 +30,8 @@ class AccessProjectionMarkerRow extends S.Opaque<AccessProjectionMarkerRow, { re
 ) {}
 
 /**
- * The checks of `accessProjectionMarker`'s columns, one per column, read from its row's schema.
+ * The checks of `accessProjectionMarker`'s columns, one per column, derived by {@link checksForRow} from its row's
+ * schema.
  *
  * @category constructors
  */

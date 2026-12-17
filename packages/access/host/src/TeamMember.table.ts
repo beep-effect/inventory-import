@@ -14,7 +14,7 @@ import { teamMemberFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `teamMember`: one account in one team.
+ * `teamMember`: one {@link user} in one {@link team}.
  *
  * @category models
  */

@@ -111,14 +111,15 @@ const browserPaths = HashSet.fromIterable([
 /**
  * Non-creating browser prefixes served on every PostgreSQL stage (such as staging), keeping D1's `organization` and
  * `user` foreign keys intact: organization reads/updates/teams/roles and API key management stay available while
- * organization creation and deletion stay closed.
+ * organization creation and deletion stay blocked by {@link closedPaths}.
  */
 const browserPrefixes = ["/api/auth/organization/", "/api/auth/api-key/"]
 
 /**
- * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
- * OpenAPI, admin, OAuth, MCP and device authorization with the JWT key set, Agent Auth and the three Stripe proof
- * endpoints. Sign-up and organization creation and deletion stay closed.
+ * The integration stage serves these prefixes and the exact routes in {@link pluginPaths}, excluding
+ * {@link closedPaths}, when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`): OpenAPI, admin, OAuth, MCP and
+ * device authorization with the JWT key set, Agent Auth and the three Stripe proof endpoints. Sign-up and organization
+ * creation and deletion stay closed.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
@@ -144,8 +145,8 @@ const pluginPaths = HashSet.fromIterable([
 /**
  * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected.
  * Organization creation stays closed on PostgreSQL stages because inventory's D1 foreign keys anchor organizations in
- * D1, while `/api/auth/organization/update` is reopened because `trialBrowserDatabase` reads and writes `organization`
- * rows on PostgreSQL together and `member` reads and writes both stay on D1.
+ * D1, while `/api/auth/organization/update` is reopened because {@link trialBrowserDatabase} reads and writes
+ * `organization` rows on PostgreSQL together and `member` reads and writes both stay on D1.
  *
  * decision: the-trial-reopens-organization-update-only
  */
@@ -194,8 +195,9 @@ const trialApiSecret = ({
   )
 
 /**
- * Runs the installed SCIM plugin against the session view and applies acknowledged directory writes through
- * D1 Access. A failed handoff returns a retryable error while both Workers withhold the pending grant.
+ * Runs the SCIM plugin installed by {@link directoryPlugins} in {@link BetterAuth} against the session view and applies
+ * acknowledged directory writes through {@link AccessAdaptersD1}. A failed handoff returns a retryable error while both
+ * Workers withhold the pending grant.
  *
  * @category layers
  */

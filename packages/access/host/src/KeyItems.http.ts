@@ -1,7 +1,7 @@
 /**
- * The read-only organization items endpoint for Better Auth API keys. The `x-api-key` header is verified for the
- * items-read permission in either the organization or personal key configuration, another organization is refused, and
- * a personal key is refused once its member is gone from `MemberDirectory`.
+ * {@link KeyItemsRoute} reads an organization's items using the `x-api-key` header ({@link apiKeyHeader}). The
+ * key must grant items-read under the organization or personal configuration. The route refuses another
+ * organization and rejects personal keys once the member leaves {@link MemberDirectory}.
  *
  * @packageDocumentation
  */
@@ -29,21 +29,22 @@ import { McpItemSource } from "./McpItems.http.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The HTTP request header that carries an organization or personal API key.
+ * The HTTP header where {@link KeyItemsRoute} expects an organization or personal API key.
  *
  * @category constants
  */
 export const apiKeyHeader = "x-api-key"
 
 /**
- * The parameterized route path where an API key reads one organization's items.
+ * The route pattern for {@link KeyItemsRoute}. Use {@link apiKeyItemsPathOf} to build a path for a specific
+ * organization.
  *
  * @category constants
  */
 export const apiKeyItemsPath = "/api/keys/organizations/:organizationId/items"
 
 /**
- * The path to read `organizationId`'s items with an API key.
+ * Builds a concrete path matching {@link apiKeyItemsPath} by encoding `organizationId` as a path segment.
  *
  * @category getters
  */
@@ -131,7 +132,8 @@ const answerApiKeyItems = ({
   })
 
 /**
- * `GET /api/keys/organizations/:organizationId/items`: read-only organization items endpoint for Better Auth API keys.
+ * Serves read-only `GET /api/keys/organizations/:organizationId/items` requests at {@link apiKeyItemsPath}.
+ * Clients build the path with {@link apiKeyItemsPathOf} and send their Better Auth key in {@link apiKeyHeader}.
  *
  * @category layers
  */

@@ -1,9 +1,10 @@
 /**
- * Access's table files against the database the migrations build, on local D1: each table declares exactly what is
- * stored (columns with their types, NOT NULL, defaults and primary key; foreign keys with their actions; indexes with
- * their parts, order and collation; unique constraints; checks), read from SQLite itself; a declaration that says
- * anything else is told apart; and one row of each table goes in through a Drizzle-built write and comes back through
- * a Drizzle-built read, decoded by its row schema, its `date` and `bigint` columns included.
+ * Access's table files against the database the migrations build, on local D1 from {@link D1Test.layer}:
+ * {@link declaredShape} must match {@link D1Test.storedShape} (columns with their types, NOT NULL, defaults and primary
+ * key; foreign keys with their actions; indexes with their parts, order and collation; unique constraints; checks),
+ * read from SQLite itself; a declaration that says anything else is told apart; and one row of each table goes in
+ * through a Drizzle-built write and comes back through a Drizzle-built read, decoded by its row schema, its `date` and
+ * `bigint` columns included.
  *
  * @packageDocumentation
  */
@@ -369,8 +370,8 @@ const activityRow = StoredActivity.make({
 })
 
 /**
- * One row through Drizzle and back: written by a Drizzle-built insert in `D1.run`, read by a Drizzle-built select of
- * its id, each decoded by `Row`.
+ * One row through Drizzle and back: written by an insert built by {@link Drizzle.statement} and run through {@link D1},
+ * read by id with {@link Drizzle.query}, each decoded by `Row`.
  */
 const roundTrip = Effect.fnUntraced(function* <
   Row extends S.Top & { readonly Encoded: Record<string, unknown> }

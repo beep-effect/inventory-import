@@ -1,6 +1,6 @@
 /**
- * Account settings and password sign-in over the private username model. Better Auth verifies the existing credential
- * and creates the session for the stable account returned by the registry.
+ * Account settings and password sign-in over the private username model through {@link UsernameClient}. Better Auth
+ * verifies the existing credential and creates the session for the stable account returned by the registry.
  *
  * @packageDocumentation
  */
@@ -74,7 +74,8 @@ const usernameLookup =
   }
 
 /**
- * Compose Better Auth's password endpoint with private, session-authorized account settings.
+ * Compose Better Auth's password endpoint with private, session-authorized account settings. The resulting
+ * {@link AuthPluginDeclaration} uses {@link UsernameClient} to resolve usernames.
  *
  * @category constructors
  */

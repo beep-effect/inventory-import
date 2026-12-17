@@ -1,6 +1,6 @@
 /**
- * Who may register an MCP client. An organization admin registers one through Better Auth's API. An editor, a viewer,
- * or a session with no active organization is refused with a sentence they can act on.
+ * {@link mcpRegistration} lets organization admins register MCP clients through Better Auth's API. Editors,
+ * viewers and sessions without an active organization receive {@link registrationRefusal}.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,7 @@ import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
 
 /**
- * What a person who is not an admin reads when registration is refused.
+ * The message {@link mcpRegistration} returns in a {@link HookRefused} when the caller lacks admin access.
  *
  * @category constants
  */
@@ -70,7 +70,8 @@ const guardRegistration = Effect.fn("guardRegistration")(function* (
 const requireOrganizationAdmin = createAuthMiddleware((ctx) => guardRegistration(ctx).pipe(hook))
 
 /**
- * Closes both client-registration routes unless the signed-in member is an admin of the active organization.
+ * Guards both client-registration routes. Unless the signed-in member is an admin of the active organization,
+ * the hook fails with a {@link HookRefused} carrying {@link registrationRefusal}.
  *
  * @category constants
  */

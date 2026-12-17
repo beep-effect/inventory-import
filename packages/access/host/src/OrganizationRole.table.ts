@@ -1,7 +1,7 @@
 /**
- * Better Auth's `organizationRole` table: a role an admin defined for one organization. `base` is admin, editor or
- * viewer. `permission` is the plugin permissions kept, which can only be fewer than that base. `member.role` stays
- * one of the three; `member.definedRole` names a row here.
+ * Better Auth's `organizationRole` table: a role an admin defined for one {@link organization}. `base` is
+ * admin, editor or viewer. `permission` is the plugin permissions kept, which can only be fewer than that base.
+ * `member.role` stays one of the three; `member.definedRole` names a row here.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,8 @@ import { organizationRoleFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `organizationRole`: one admin-defined role.
+ * An admin-defined role scoped to one {@link organization}, with columns supplied by
+ * {@link organizationRoleFields}.
  *
  * @category models
  */

@@ -13,7 +13,7 @@ import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * Better Auth model `oauthClientResource`.
+ * Better Auth model `oauthClientResource` linking an {@link oauthClient} to an {@link oauthResource}.
  *
  * @category models
  */

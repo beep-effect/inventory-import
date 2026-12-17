@@ -12,7 +12,8 @@ import { authChecks } from "./internal/authChecks.ts"
 import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
 
 /**
- * `operatorActivity`: one named operator's action on an account.
+ * `operatorActivity`: one named operator's action on an account, with columns from {@link operatorActivityFields} and
+ * constraints from {@link authChecks}.
  *
  * @category models
  */

@@ -14,7 +14,8 @@ import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * Better Auth model `oauthRefreshToken`.
+ * An `oauthRefreshToken` belongs to an {@link oauthClient} and a {@link user}. Ending the issuing
+ * {@link session} clears the reference and keeps the token.
  *
  * @category models
  */

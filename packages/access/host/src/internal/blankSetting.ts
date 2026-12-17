@@ -1,6 +1,7 @@
 /**
- * Settings that may be left blank: an empty or all-space setting reads as none, and none is written back as blank.
- * The sign-in settings, the Stripe secrets and the Dub token share this one reading.
+ * Settings that may be left blank: {@link absentWhenBlank} reads a {@link BlankSetting} as none, and none is written
+ * back as blank. The sign-in settings, the Stripe secrets and the Dub token share this one reading. {@link orBlank}
+ * supplies the fallback on encode.
  *
  * @packageDocumentation
  */
@@ -17,6 +18,7 @@ import { $I } from "./identity.ts"
 /**
  * An empty setting: no text, or only spaces
  *
+ * @see {@link BlankSetting.Encoded} for the input text checked for whitespace.
  * @category models
  */
 export const BlankSetting = S.String.check(S.isPattern(/^\s*$/)).pipe(
@@ -28,13 +30,15 @@ export declare namespace BlankSetting {
   /**
    * The setting's text before it is decoded.
    *
+   * @see {@link BlankSetting} for the schema that accepts only empty or whitespace text.
    * @category models
    */
   export type Encoded = string
 }
 
 /**
- * The encoded side of a setting that may be left blank: the value it holds, or `blank` for none.
+ * The encoded side of a setting that may be left blank: the value it holds, or `blank` for none, as used by
+ * {@link absentWhenBlank}.
  *
  * @category getters
  */
@@ -44,7 +48,8 @@ export const orBlank =
     O.getOrElse(value, () => blank)
 
 /**
- * A secret setting read as none when blank, and as the redacted secret otherwise. None encodes as an empty setting.
+ * A secret setting read as none when it matches {@link BlankSetting}, and as the redacted secret otherwise.
+ * {@link orBlank} supplies the empty text on encode.
  *
  * @category constructors
  */

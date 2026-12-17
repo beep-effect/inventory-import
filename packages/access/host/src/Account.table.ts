@@ -1,6 +1,6 @@
 /**
- * Better Auth's `account` table, as the migrations store it: how a user signs in (a password, here), deleted with its
- * user.
+ * Better Auth's `account` table, as the migrations store it: how a user signs in (a password, here), deleted with
+ * its {@link user} row.
  *
  * @packageDocumentation
  */
@@ -13,7 +13,7 @@ import { accountFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `account`: one way a user signs in.
+ * `account`: one way a {@link user} signs in.
  *
  * @category models
  */

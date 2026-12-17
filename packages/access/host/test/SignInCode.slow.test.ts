@@ -1,8 +1,8 @@
 /**
- * Sign-in by emailed code through Better Auth's own routes, with the synthetic mailbox for a provider: an existing
- * account signs in once with its code and lands in its earliest organization; an expired, a used or an unknown
- * address's code is refused and makes no account; and no response, log line or kept message holds the address or
- * the code in the clear.
+ * Sign-in by emailed code through routes enabled by {@link withSignInCodes}, using {@link SyntheticMailbox} from
+ * {@link SignInCodeDelivery.synthetic}: an existing account signs in once with its code and lands in its earliest
+ * organization; an expired, a used or an unknown address's code is refused and makes no account; and no response, log
+ * line or kept message holds the address or the code in the clear.
  *
  * @packageDocumentation
  */

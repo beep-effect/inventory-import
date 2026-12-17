@@ -14,7 +14,7 @@ import { invitationFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `invitation`: an email asked to join an organization.
+ * An invitation for an email address to join the referenced {@link organization}.
  *
  * @category models
  */

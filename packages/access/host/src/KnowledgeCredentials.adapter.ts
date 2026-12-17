@@ -162,7 +162,7 @@ const verifies = Effect.fn("KnowledgeCredentials.verifies")(function* (call: {
 })
 
 /**
- * `KnowledgeCredentials` over Better Auth, the member directory and the session lookup.
+ * Implements `KnowledgeCredentials` over {@link BetterAuth}, {@link MemberDirectory} and {@link SessionLookup}.
  *
  * **Details**
  *

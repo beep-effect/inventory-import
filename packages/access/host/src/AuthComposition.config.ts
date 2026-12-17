@@ -1,7 +1,7 @@
 /**
- * How a Better Auth plugin is declared once and composed for each store: the stores (`AuthStore`), where a plugin
- * runs (`PluginStores`), a declaration (`AuthPluginDeclaration`) and the composition both constructions read
- * (`composeAuth`). The list of declarations is AuthPlugins.config.ts.
+ * Each {@link AuthPluginDeclaration} specifies where a plugin runs with {@link PluginStores}. Both Better Auth
+ * constructions use {@link composeAuth} to select plugins for their {@link AuthStore}. AuthPlugins.config.ts
+ * lists the declarations.
  *
  * @packageDocumentation
  */
@@ -21,6 +21,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The site uses D1. The integration stage uses PostgreSQL.
  *
+ * @see {@link AuthStore.Encoded} for the store name used in a plugin selection
  * @category models
  */
 export const AuthStore = LiteralKit(["D1", "Postgres"]).pipe(
@@ -33,6 +34,7 @@ export declare namespace AuthStore {
   /**
    * The store name used in a plugin selection.
    *
+   * @see {@link AuthStore} for the schema that decodes this store name
    * @category models
    */
   export type Encoded = "D1" | "Postgres"
@@ -45,6 +47,7 @@ export declare namespace AuthStore {
  *
  * Both covers plugins whose required tables exist in both stores. Postgres covers plugins that require its tables or native transactions.
  *
+ * @see {@link PluginStores.Encoded} for the store selection carried by a plugin declaration
  * @category models
  */
 export const PluginStores = LiteralKit(["Both", "Postgres"]).pipe(
@@ -57,15 +60,15 @@ export declare namespace PluginStores {
   /**
    * The store selection carried by a plugin declaration.
    *
+   * @see {@link PluginStores} for the schema that decodes this selection
    * @category models
    */
   export type Encoded = "Both" | "Postgres"
 }
 
 /**
- * One plugin as this app declares it: the server plugin and any companion plugin it needs (a hook, an app-owned
- * table), the stores it runs on, and the routes of it this app does not serve. Made and read only in memory: the
- * plugins are code, not data.
+ * An in-memory declaration of a server plugin, its companion plugins (such as a hook or an app-owned table),
+ * the stores it runs on ({@link PluginStores}) and the routes this app closes. The plugins are executable code.
  *
  * @category models
  */
@@ -80,8 +83,8 @@ export type AuthPluginDeclaration = {
 }
 
 /**
- * Whether a construction on `store` runs a plugin declared for `stores`: PostgreSQL runs every plugin, D1 only those
- * declared for both.
+ * Checks whether the selected {@link AuthStore} supports a plugin's {@link PluginStores} selection. PostgreSQL
+ * runs every plugin. D1 runs only those declared for both.
  *
  * @category getters
  */
@@ -89,7 +92,7 @@ export const runsOn = ({ store, stores }: { readonly store: AuthStore; readonly 
   AuthStore.match(store, { D1: () => PluginStores.is.Both(stores), Postgres: () => true })
 
 /**
- * What the declarations need beyond the base rules, for the constructions that run on `store`.
+ * Selects the declarations that {@link runsOn} admits for `store` in addition to the base rules.
  *
  * @category getters
  */
@@ -108,8 +111,8 @@ type Composable = {
 }
 
 /**
- * `rules` with every declaration in `declared` added, whatever its stores: its plugins after the base ones, its
- * closed routes after the base closed routes.
+ * Appends every plugin and closed route in `declared` to the base rules regardless of store. Use
+ * {@link composeAuth} to filter by store first.
  *
  * @category constructors
  */
@@ -126,7 +129,8 @@ export const withDeclared = <Rules extends Composable>({
 })
 
 /**
- * `rules` composed for a construction on `store`: the declarations that run there added, the rest left out.
+ * Selects plugins for `store` with {@link declaredFor} and adds them and their closed routes to `rules` with
+ * {@link withDeclared}.
  *
  * @category constructors
  */

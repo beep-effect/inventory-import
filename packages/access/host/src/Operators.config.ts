@@ -1,7 +1,8 @@
 /**
- * Named operators on Better Auth's Admin plugin. The stage setting `AUTH_OPERATOR_EMAILS` is the list, the same one
- * account recovery reads. An organization role never grants it. The plugin's password, role, membership, create and
- * remove routes stay closed. Ban, unban, ending sessions and signing in as a person are recorded on `operatorActivity`.
+ * {@link accountOperators} gates Better Auth's Admin plugin on the same `AUTH_OPERATOR_EMAILS` list that
+ * account recovery reads. An organization role never grants access. {@link closedOperatorPaths} disables
+ * password, role, membership, create and remove routes. Ban, unban, ending sessions and signing in as a person
+ * are recorded on `operatorActivity`.
  *
  * @packageDocumentation
  */
@@ -41,8 +42,8 @@ import { namesOperator } from "./internal/operatorEmail.ts"
 const impersonationHour = 60 * 60 * 1000
 
 /**
- * Admin routes this app does not serve. Ban, unban, session revocation and impersonation stay open and are gated on
- * the named list.
+ * Admin routes disabled by {@link accountOperators}. Ban, unban, session revocation and impersonation stay open
+ * behind {@link requireOperator}.
  *
  * @category constants
  */
@@ -105,7 +106,10 @@ const marked = (session: unknown) =>
     onSome: ({ impersonatedBy }) => O.exists(impersonatedBy, Str.isNonEmpty)
   })
 
-/** A signed-in account on the named list, with a verified email. */
+/**
+ * A signed-in account whose email {@link namesOperator} finds on the list and whose verification flag
+ * {@link VerifiedFlag} decodes as true.
+ */
 const namedOperator: {
   (user: {
     readonly email: string
@@ -214,7 +218,8 @@ const userBody = S.toStandardSchemaV1(
 const sessionBody = S.toStandardSchemaV1(S.Struct({ sessionToken: S.RedactedFromValue(S.String) }))
 
 /**
- * The Admin plugin gated on the named operator list, plus the account activity it writes.
+ * An {@link AuthPluginDeclaration} that disables {@link closedOperatorPaths}, gates admin actions with
+ * {@link requireOperator} and records account activity.
  *
  * @category constructors
  */

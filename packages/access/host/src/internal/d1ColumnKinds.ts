@@ -17,7 +17,8 @@ interface Link {
 }
 
 /**
- * Better Auth's column kinds on D1: JSON is stored as text, a flag as an integer, and an instant as an ISO text.
+ * Better Auth's column kinds on D1: JSON is stored as text, a flag as an integer, and an instant as ISO text
+ * through {@link date}.
  *
  * **Details**
  *

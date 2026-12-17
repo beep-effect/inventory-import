@@ -28,9 +28,10 @@ import { $I } from "./identity.ts"
  *
  * **Details**
  *
- * The signed-in user a Better Auth session names, read through the access context's own ids. One way: a session is
- * never written from a signed-in user.
+ * Decodes a Better Auth {@link AuthSession} into a {@link SignedInUser} with the access context's identifiers.
+ * This conversion only reads sessions.
  *
+ * @see {@link SignedInUserFromAuthSession.Encoded} for the session shape this schema accepts.
  * @category models
  */
 export const SignedInUserFromAuthSession = S.toType(AuthSession).pipe(
@@ -56,14 +57,16 @@ export declare namespace SignedInUserFromAuthSession {
   /**
    * The Better Auth session from which the signed-in user is decoded.
    *
+   * @see {@link SignedInUserFromAuthSession} for the schema that decodes the signed-in user.
    * @category models
    */
   export type Encoded = AuthSession
 }
 
 /**
- * The signed-in user of a session, if any. A session whose ids the access context does not read is a fault of the
- * database, not of the request: it dies, as the brands' own constructors did.
+ * The signed-in user of a session, if any, decoded by {@link SignedInUserFromAuthSession}. A session whose ids
+ * the access context does not read is a fault of the database, not of the request: it dies with an
+ * {@link Invariant}, as the brands' own constructors did.
  *
  * @category converting
  */
@@ -92,14 +95,16 @@ export interface RequestSessionShape {
   readonly session: O.Option<AuthSession>
 }
 /**
- * Reuse the session resolved earlier in this request, including a signed-out result.
+ * Reuse the session resolved earlier in this request, including a signed-out result. Read it through
+ * {@link requestSession}.
  *
  * @category services
  */
 export class RequestSession extends Context.Service<RequestSession, RequestSessionShape>()($I.id("RequestSession")) {}
 
 /**
- * Other entry points, including model calls, still resolve their own session.
+ * Reuse the result in {@link RequestSession} when available. Other entry points, including model calls, resolve
+ * their own session through {@link BetterAuthShape} using the request headers.
  *
  * @category programs
  */

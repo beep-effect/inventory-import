@@ -1,5 +1,6 @@
 /**
- * PostgreSQL connections and the two session mappings for the authentication trial.
+ * PostgreSQL connections for the authentication trial. {@link trialAdapterOptions} maps browser sessions and
+ * {@link directoryAdapterOptions} maps the sessions a directory may end.
  *
  * @packageDocumentation
  */
@@ -49,7 +50,8 @@ export const trialConnection = (address: Effect.Effect<string>) =>
 export const trialDatabase = (pool: Pool) => drizzle({ client: pool, relations: schema.authRelations })
 
 /**
- * Browser sessions, credentials and directory records on the trial database.
+ * Browser sessions and credentials on {@link trialDatabase}, alongside the directory records in
+ * {@link directoryLink} and {@link heldDirectoryChange}.
  *
  * @category constants
  */
@@ -61,8 +63,8 @@ export const trialAdapterOptions = {
 } as const
 
 /**
- * Sessions the directory may end, mapped to an updatable view. The ordinary account-wide sign-out uses the
- * session table from the browser configuration.
+ * Sessions the directory may end, mapped to the updatable view defined by {@link directorySessionView}. The
+ * ordinary account-wide sign-out uses the session table from {@link trialAdapterOptions}.
  *
  * @category constants
  */
@@ -72,7 +74,8 @@ export const directoryAdapterOptions = {
 } as const
 
 /**
- * The session view for the SCIM adapter. A directory can end sessions for a disabled user and organization pair.
+ * {@link directoryAdapterOptions} maps this view to `session` for the SCIM adapter,
+ * {@link trialDirectoryDatabase}. A directory can end sessions for a disabled user and organization pair.
  *
  * @category constants
  */
@@ -82,7 +85,8 @@ export const directorySessionView = `CREATE OR REPLACE VIEW "directorySession" A
   WITH LOCAL CHECK OPTION`
 
 /**
- * The SCIM adapter can reconcile directory resources. Session removal belongs to the membership decision.
+ * The SCIM adapter configured by {@link directoryAdapterOptions} can reconcile directory resources. Session
+ * removal belongs to the membership decision.
  *
  * @category constructors
  */
@@ -255,11 +259,12 @@ const findMemberMany = <T>(input: {
   )
 
 /**
- * Browser sign-in keeps both reads and writes of `member` on the D1 member roster so SCIM tombstones, People additions
- * and role updates, and D1 composite foreign keys share one authority. Organization reads and writes, user and session
- * writes, teams, API keys, and native transactions run on PostgreSQL, and cross-store joins hydrate `member` onto
- * organizations as well as `organization` and `user` onto members across both stores. The directory uses its own
- * PostgreSQL adapter.
+ * Browser sign-in keeps both reads and writes of `member` on the D1 member roster accessed through
+ * {@link authDatabase} so SCIM tombstones, People additions and role updates, and D1 composite foreign keys
+ * share one authority. Organization reads and writes, user and session writes, teams, API keys, and native
+ * transactions run on PostgreSQL, and cross-store joins hydrate `member` onto organizations as well as
+ * `organization` and `user` onto members across both stores. The directory uses its own PostgreSQL adapter,
+ * {@link trialDirectoryDatabase}.
  *
  * @category constructors
  */
@@ -308,8 +313,9 @@ const postgresDatabase = (factory: DatabaseShape["runtime"]): Layer.Layer<Databa
   })
 
 /**
- * Alchemy's Better Auth database over a PostgreSQL adapter factory (native transactions or the trial's D1-roster
- * browser adapter). No migration is offered, so none can run.
+ * Alchemy's Better Auth `Database` over a PostgreSQL adapter factory such as
+ * {@link trialDirectoryDatabase} for SCIM or {@link trialBrowserDatabase} for browser sessions with a D1 roster.
+ * No migration is offered, so none can run.
  *
  * @category layers
  */
@@ -317,8 +323,9 @@ export const postgresDatabaseOver = (adapter: DBAdapterInstance): Layer.Layer<Da
   postgresDatabase(Effect.succeed(adapter))
 
 /**
- * Alchemy's Better Auth database over the trial's PostgreSQL-and-D1 browser adapter built from `connection` and
- * `database`. No migration is offered, so none can run.
+ * Alchemy's Better Auth database over the trial's PostgreSQL-and-D1 browser adapter
+ * ({@link trialBrowserDatabase}) built from the `connection` supplied by {@link trialConnection} and `database`.
+ * No migration is offered, so none can run.
  *
  * @category layers
  */

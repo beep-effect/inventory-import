@@ -13,7 +13,7 @@ import { teamFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `team`: one named group in an organization.
+ * One named team belonging to the referenced {@link organization}.
  *
  * @category models
  */

@@ -19,7 +19,8 @@ import { signIn } from "@inventory/access-host/SignIn"
 const app = new URL("../../../../../apps/inventory/", import.meta.url)
 
 /**
- * The application's migrations on a fresh D1, seeded with its organizations and accounts.
+ * Uses {@link D1Test.layer} to apply the application's migrations to a fresh D1 and seed its organizations and
+ * accounts.
  *
  * @category layers
  */
@@ -31,8 +32,8 @@ export const database = D1Test.layer(
 )
 
 /**
- * Better Auth over the D1 binding in context, outside production, with no background tasks, rate limit or sign-in
- * codes.
+ * Builds {@link signIn} over the current {@link D1Binding} outside production, with no background tasks, rate
+ * limit or sign-in codes.
  *
  * @category layers
  */
@@ -51,7 +52,7 @@ export const signInLayer = Layer.unwrap(
 )
 
 /**
- * The secret Better Auth signs with in a test.
+ * Provides the test signing secret for {@link signIn} when {@link signInLayer} starts Better Auth.
  *
  * @category layers
  */

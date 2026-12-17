@@ -1,7 +1,7 @@
 /**
- * The audit trail, `activity`, as the migrations store it: append-only, one line of who did what and when, keyed by
- * its organization and pointing at its member by `(organizationId, actorId)`. `reference` came after the rest, so it
- * is the last column.
+ * The audit trail, `activity`, as the migrations store it: append-only, one line of who did what and when,
+ * keyed by its {@link organization} and pointing at its {@link member} by `(organizationId, actorId)`.
+ * `reference` came after the rest, so it is the last column.
  *
  * **Details**
  *

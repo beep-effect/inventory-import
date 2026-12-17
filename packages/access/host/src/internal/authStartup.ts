@@ -24,7 +24,7 @@ import type { SocialProviders } from "../SocialSignIn.config.ts"
 import { configuredProviders, googleOneTap } from "../SocialSignIn.config.ts"
 
 /**
- * What a sign-in Worker starts Better Auth with.
+ * The settings and services {@link authStartup} assembles for a sign-in Worker to start Better Auth.
  *
  * @category models
  */
@@ -40,8 +40,9 @@ export interface AuthStartup {
 }
 
 /**
- * The startup both sign-in Workers share. A half-configured billing is a setting refused at start: the Worker does not
- * serve without it.
+ * Builds the shared {@link AuthStartup} for both sign-in Workers from {@link authSettings}. If
+ * {@link configuredBilling} finds a partial billing configuration, startup fails before the Worker serves
+ * requests.
  *
  * @category constructors
  */

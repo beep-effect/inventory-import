@@ -281,7 +281,7 @@ const storedKey = ({ rows, id }: { readonly rows: Store; readonly id: string }) 
     Effect.mapError(rejectedAuthCall)
   )
 
-/** Why `key` was refused in `organizationId`, or the items it read. */
+/** The reason from {@link ApiKeyRefused} for `key` in `organizationId`, or the items the key read. */
 const refusalOf = (input: Parameters<typeof readWith>[0]) =>
   readWith(input).pipe(
     Effect.mapError((refused) => refused.reason),

@@ -7,7 +7,8 @@
 import * as Identity from "@beep/identity/Identity"
 
 /**
- * Names the declarations in `@inventory/access-host`.
+ * The package's {@link Identity.Composer}, created by {@link Identity.make} to name declarations in
+ * `@inventory/access-host`.
  *
  * @category constants
  */

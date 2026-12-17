@@ -1,7 +1,6 @@
 /**
- * The member-now half of the kernel's `SessionLookup`. Each lookup judges a session its own way; whether a member is
- * still in their organization is always the directory's answer, so the live lookup and its test twin cannot disagree
- * on it.
+ * {@link memberNowOf} supplies the `memberNow` part of {@link SessionLookupShape}. The live lookup and its test
+ * twin judge sessions separately but both use {@link MemberDirectoryShape} to check current membership.
  *
  * @packageDocumentation
  */
@@ -15,7 +14,8 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 /**
- * A lookup's `memberNow`: the member as the directory holds them now, or none once they have left.
+ * Builds the `memberNow` operation of {@link SessionLookupShape} from {@link MemberDirectoryShape}. It returns
+ * the current member or none once they have left.
  *
  * **When to use**
  *

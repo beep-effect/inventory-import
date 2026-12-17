@@ -10,7 +10,8 @@ import { organization } from "./Organization.table.ts"
 import { markerChecks } from "./internal/markerChecks.ts"
 
 /**
- * An event an access projection already applied, kept so an event handed twice writes once.
+ * An event already applied by an access projection for one {@link organization}. Recording it prevents
+ * duplicate writes.
  *
  * **Details**
  *

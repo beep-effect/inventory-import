@@ -1,9 +1,9 @@
 /**
- * SIGNED-IN IDENTITY. The Worker's `Identity` middleware for what stays on `/api/v1`: the one session lookup
- * (`SessionLookupLive`, the kernel's `SessionLookup`) names the member, and this provides them as the kernel's
- * `CurrentActor`. Nothing in a request header or payload can choose who the actor is; the header a page names its
+ * SIGNED-IN IDENTITY. The Worker's {@link Identity} middleware for what stays on `/api/v1`: the one session lookup
+ * ({@link SessionLookupLive}, the kernel's {@link SessionLookup}) names the member, and this provides them as the kernel's
+ * {@link CurrentActor}. Nothing in a request header or payload can choose who the actor is; the header a page names its
  * member in (`pageMemberHeader`) can only refuse the request, when the session's member is somebody else. Handlers
- * read `CurrentActor` and call `requireRole`. Writes from another site have already been refused (`SameOrigin` on the
+ * read {@link CurrentActor} and call `requireRole`. Writes from another site have already been refused (`SameOrigin` on the
  * whole API, and the same rule on /api/auth/* in `SignIn.route.ts`).
  *
  * @packageDocumentation
@@ -46,7 +46,7 @@ import { requestSession, signedIn } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
 /**
- * Resolves `CurrentActor` from the Better Auth session on the request, or fails with `NotSignedIn` (401).
+ * Resolves {@link CurrentActor} from the Better Auth session on the request, or fails with {@link NotSignedIn} (401).
  *
  * @category layers
  */
@@ -89,7 +89,9 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
 ).pipe(Layer.provide(SessionLookupLive))
 
 /**
- * What the session service does: the session answer for one request.
+ * The operation that returns a {@link SessionState} for one request.
+ *
+ * @see {@link Sessions} for the service that supplies this operation
  *
  * @category services
  */
@@ -99,14 +101,14 @@ export interface SessionsShape {
 }
 
 /**
- * The session as the browser needs it, in one answer (`GET /api/v1/identity/session`): the Better Auth session, the
- * same membership rule as `SessionIdentityLive`, and the sign-in features the settings turned on. The test accounts
+ * The browser's {@link SessionState} in one answer (`GET /api/v1/identity/session`): the Better Auth session, the
+ * same membership rule as {@link SessionIdentityLive}, and the sign-in features the settings turned on. The test accounts
  * are read from the database, so an unseeded one offers none.
  *
  * @category services
  */
 export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("Sessions")) {
-  /** `Sessions` for a build: `production` picks the sign-in defaults. */
+  /** Builds {@link Sessions} with the sign-in defaults {@link authSettings} selects for this stage. */
   static readonly layer = (build: {
     readonly production: boolean
     readonly postgresAuth?: boolean

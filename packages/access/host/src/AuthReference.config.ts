@@ -49,9 +49,9 @@ type Json = Record<string, unknown>
 const asObject = (value: unknown): Json => (P.isObject(value) ? value : {})
 
 /**
- * Better Auth's generated document with its security made true: the session cookie named `cookie` is the one
- * scheme, listed once for the whole document and as optional (sign-in itself needs no session), and no operation
- * keeps the bearer requirement the generator gives every route.
+ * Better Auth's generated document with its security made true: the session cookie named `cookie`
+ * ({@link sessionCookieScheme}) is the one scheme, listed once for the whole document and as optional (sign-in
+ * itself needs no session), and no operation keeps the bearer requirement the generator gives every route.
  *
  * @category converting
  */
@@ -108,7 +108,7 @@ export const inventoryAuthDocument: {
   }
 })
 
-/** Rewrites the generated document's security as it leaves (`inventoryAuthDocument`). */
+/** Rewrites the generated document's security as it leaves ({@link inventoryAuthDocument}). */
 const trueSecurity = (): BetterAuthPlugin => ({
   id: "inventory-auth-reference",
   hooks: {
@@ -125,12 +125,13 @@ const trueSecurity = (): BetterAuthPlugin => ({
   }
 })
 
-/** Better Auth's configuration with its plugins, as `withAuthReference` reads it. */
+/** Better Auth's configuration with its plugins, as {@link withAuthReference} reads it. */
 type WithPlugins = Pick<BetterAuthOptions, "plugins">
 
 /**
- * Better Auth's configuration `rules` with its OpenAPI document served at `authReferenceUrl`, its security
- * corrected (`inventoryAuthDocument`) and Better Auth's own HTML reference at /api/auth/reference answering 404.
+ * Better Auth's configuration `rules` with its OpenAPI document served at {@link authReferenceUrl}, its security
+ * corrected ({@link inventoryAuthDocument}) and Better Auth's own HTML reference at /api/auth/reference answering
+ * 404.
  *
  * **Example** (Serve the document)
  *

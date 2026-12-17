@@ -1,11 +1,11 @@
 /**
- * An organization's people on D1 and Better Auth. `find`, `list` and `accountByEmail` read through Better Auth's
- * adapter, `list` as `PeopleList` reads it, the read the access model's `People` query makes; `rowsWritten` reads
- * whether `MemberRows` left a marker for the organization. `add` and `setRole`
- * call Better Auth's `api.addMember` and `api.updateMemberRole` and record their `PersonAdded` and `RoleChanged`
- * activity lines from the organization after-hooks. `setRole` checks the last-admin rule before calling Better Auth,
- * serialized per organization, and passes the acting person's headers. `remove` stays our own write because activity
- * and imports keep a foreign key on `member`.
+ * {@link PeopleStore} for an organization's people on D1 and Better Auth. `find`, `list` and `accountByEmail` read
+ * through Better Auth's adapter, `list` as {@link PeopleList} reads it, the read the access model's `People` query
+ * makes; `rowsWritten` reads whether `MemberRows` left a marker for the organization. `add` and `setRole` call Better
+ * Auth's `api.addMember` and `api.updateMemberRole` and record their `PersonAdded` and `RoleChanged` activity lines
+ * from the organization after-hooks. `setRole` checks the last-admin rule before calling Better Auth, serialized per
+ * organization, and passes the acting person's headers. `remove` stays our own write because activity and imports keep
+ * a foreign key on `member`.
  *
  * @packageDocumentation
  */
@@ -125,10 +125,9 @@ const current = ({ org, member: memberId }: Scoped): SQL | undefined =>
 const removable = (r: Scoped): SQL | undefined => and(current(r), or(ne(member.role, "admin"), anotherAdmin(r)))
 
 /**
- * `PeopleStore` over `member` and `user`. Reads go through Better Auth's adapter; `add` and `setRole` call Better
+ * {@link PeopleStore} over `member` and `user`. Reads go through Better Auth's adapter; `add` and `setRole` call Better
  * Auth's `api.addMember` and `api.updateMemberRole`; `remove` stays our named write so `member` rows remain unlinked
- * rather than deleted.
- * decision: 2026-12-09-removing-a-member-stays-our-own-write
+ * rather than deleted. decision: 2026-12-09-removing-a-member-stays-our-own-write
  *
  * @category layers
  */

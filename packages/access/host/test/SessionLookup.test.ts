@@ -1,8 +1,9 @@
 /**
- * The one session lookup every model's `Session` middleware is to rest on, over the in-memory twins and Better Auth's
- * stand-ins: who a session acts as, the page that names somebody else, the minute a verdict is trusted for, and
- * whether a member is still in the organization a guarded read asks about, and whether the person signed in is a named
- * operator, which the model's Worker reads before an operator's founding.
+ * Tests of {@link SessionLookupLive} for every model's `Session` middleware, using the twins from
+ * {@link accessMemory} and sessions from {@link BetterAuthTest}: who a session acts as, the page that names
+ * somebody else, the minute a verdict is trusted for, and whether a member is still in the organization a
+ * guarded read asks about, and whether the person signed in is a named operator, which the model's Worker reads
+ * before an operator's founding.
  *
  * @packageDocumentation
  */

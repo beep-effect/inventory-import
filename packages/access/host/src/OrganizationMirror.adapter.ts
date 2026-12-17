@@ -15,7 +15,8 @@ import { OrganizationMirror } from "@inventory/access-domain/People/Organization
 import { storageUnreachable } from "@inventory/kernel/Storage"
 
 /**
- * Writes only the organization row through the browser auth adapter. The D1 batch still owns the member.
+ * Implements {@link OrganizationMirror} by writing only the organization row through the {@link BetterAuth}
+ * browser adapter. The D1 batch still owns the member.
  *
  * @category layers
  */

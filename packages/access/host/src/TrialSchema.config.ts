@@ -85,7 +85,7 @@ export const operatorActivity = pgTable(
 )
 
 /**
- * Columns shared by the session table and the directory's updatable session view.
+ * Columns shared by the {@link session} table and the directory's updatable session view.
  *
  * @category constructors
  */
@@ -104,7 +104,7 @@ export const sessionColumns = () => ({
 export const session = pgTable("session", sessionColumns(), (table) => [index("session_userId_idx").on(table.userId)])
 
 /**
- * The credential or provider link used to authenticate an account.
+ * The credential or provider link used to authenticate a {@link user} account.
  *
  * @category constants
  */
@@ -113,7 +113,7 @@ export const account = pgTable("account", accountFields({ kinds: trialColumnKind
 ])
 
 /**
- * A member’s encrypted authenticator secret, recovery codes and verification state.
+ * A {@link user} account’s encrypted authenticator secret, recovery codes and verification state.
  *
  * @category constants
  */
@@ -135,7 +135,7 @@ export const twoFactor = pgTable(
 )
 
 /**
- * A WebAuthn credential registered by a member for this Inventory host.
+ * A WebAuthn credential registered by a {@link user} for this Inventory host.
  *
  * @category constants
  */
@@ -172,7 +172,7 @@ export const verification = pgTable(
 )
 
 /**
- * An organization's OIDC or SAML provider. Sign-in uses it only after `domainVerified` is set.
+ * An OIDC or SAML provider for an {@link organization}. Sign-in uses it only after `domainVerified` is set.
  *
  * @category constants
  */
@@ -268,7 +268,8 @@ export const invitation = pgTable(
 )
 
 /**
- * A named group of one organization's members. It grants nothing on items or imports.
+ * A named group of members of one {@link organization}, with seats recorded in {@link teamMember}. It grants nothing on
+ * items or imports.
  *
  * @category constants
  */
@@ -277,7 +278,7 @@ export const team = pgTable("team", teamFields({ kinds: trialColumnKinds, organi
 ])
 
 /**
- * One sign-in account in one team.
+ * One {@link user} account in one {@link team}.
  *
  * @category constants
  */
@@ -357,7 +358,7 @@ export const scimIdentityTombstone = pgTable(
 )
 
 /**
- * The subject that joins a directory resource to a sign-in account.
+ * The subject that joins a directory resource to a {@link user} account.
  *
  * @category constants
  */
@@ -477,7 +478,7 @@ export const scimGroup = pgTable(
 )
 
 /**
- * Membership of a directory subject in a provisioned group.
+ * Membership of a directory user ({@link scimUser}) in a provisioned group ({@link scimGroup}).
  *
  * @category constants
  */
@@ -693,7 +694,8 @@ export const deviceCode = pgTable(
 )
 
 /**
- * Better Auth model `agentHost`: a registered host machine or environment that delegates agents.
+ * Better Auth model `agentHost`: a registered host machine or environment that delegates to registered agents
+ * ({@link agent}).
  *
  * @category constants
  */
@@ -725,7 +727,7 @@ export const agentHost = pgTable(
 )
 
 /**
- * Better Auth model `agent`: a registered delegated or autonomous agent key bound to a host.
+ * Better Auth model `agent`: a registered delegated or autonomous agent key bound to an {@link agentHost}.
  *
  * @category constants
  */
@@ -759,7 +761,7 @@ export const agent = pgTable(
 )
 
 /**
- * Better Auth model `agentCapabilityGrant`: a scoped capability grant bound to an agent.
+ * Better Auth model `agentCapabilityGrant`: a scoped capability grant bound to an {@link agent}.
  *
  * @category constants
  */
@@ -789,7 +791,8 @@ export const agentCapabilityGrant = pgTable(
 )
 
 /**
- * Better Auth model `approvalRequest`: device-authorization or CIBA approval state for an agent request.
+ * Better Auth model `approvalRequest`: device-authorization or CIBA approval state for a request associated with an
+ * {@link agent} or {@link agentHost}.
  *
  * @category constants
  */

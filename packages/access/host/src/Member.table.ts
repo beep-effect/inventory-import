@@ -1,8 +1,9 @@
 /**
- * A person in one organization, `member`, as the migrations store it: shared with Better Auth's organization plugin.
- * `userId` is empty for a seeded person nobody has signed in as yet and for a removed member, whose row stays because
- * the audit trail, the imports and their decisions point at it. `UNIQUE (organizationId, id)` is what a tenant table's
- * foreign key to a member points at, so SQL itself refuses a row naming another organization's member.
+ * A person in one organization, {@link member}, as the migrations store it: shared with Better Auth's organization
+ * plugin. `userId` is empty for a seeded person nobody has signed in as yet and for a removed member, whose row
+ * stays because the audit trail, the imports and their decisions point at it. `UNIQUE (organizationId, id)` is what
+ * a tenant table's foreign key to a member points at, so SQL itself refuses a row naming another organization's
+ * member.
  *
  * **Details**
  *
@@ -21,7 +22,7 @@ import { user } from "./User.table.ts"
 import { authChecks } from "./internal/authChecks.ts"
 
 /**
- * `member`: one person in one organization.
+ * `member`: one person in one {@link organization}, optionally linked to a {@link user}.
  *
  * @category models
  */

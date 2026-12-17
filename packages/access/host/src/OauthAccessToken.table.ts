@@ -15,7 +15,8 @@ import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * Better Auth model `oauthAccessToken`.
+ * Better Auth model `oauthAccessToken`. Each token references an {@link oauthClient} and can also reference a
+ * {@link session}, a {@link user} and an {@link oauthRefreshToken}.
  *
  * @category models
  */

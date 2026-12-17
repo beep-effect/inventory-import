@@ -1,7 +1,7 @@
 /**
  * A D1 binding that never reaches a database, for the stores' fast tests: every statement prepared on it answers the
- * same way, with no rows or by failing as D1 does when it cannot be reached. `D1Client` over it is what the stores'
- * Drizzle reads run on.
+ * same way, with no rows ({@link emptyClient}) or by failing ({@link failingClient}) as D1 does when it cannot be
+ * reached. {@link D1Client.D1Client} over it is what the stores' Drizzle reads run on.
  *
  * @packageDocumentation
  */

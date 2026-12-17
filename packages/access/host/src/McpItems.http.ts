@@ -1,6 +1,6 @@
 /**
- * The read-only MCP endpoint. A bearer token is verified against the JWT key set, then the consent row and the
- * member directory. The directory is the membership check the People page writes: a removed member's account link is
+ * The read-only MCP endpoint. A bearer token is verified against the JWT key set, then the consent row and
+ * {@link MemberDirectory}. The directory is the membership check the People page writes: a removed member's account link is
  * gone, so the next call is refused, and another organization's grant is a different member.
  *
  * @packageDocumentation
@@ -67,7 +67,7 @@ export declare namespace McpRefused {
 }
 
 /**
- * What the MCP endpoint reads the items through.
+ * The read operation that {@link McpItemSource} supplies to the MCP endpoint.
  *
  * @category services
  */
@@ -77,7 +77,7 @@ export interface McpItemSourceShape {
 }
 
 /**
- * The organization's items, encoded as JSON. The app supplies the catalog's item read.
+ * The app implements {@link McpItemSourceShape} with the catalog's read of the organization's items as JSON.
  *
  * @category services
  */
@@ -204,8 +204,8 @@ const listedAnswer = Effect.fn("mcp.listed")(function* (input: {
  *
  * **Details**
  *
- * A revoked consent is refused `ConsentRevoked`, a grant whose ids do not read `UnreadableGrant`, and a member removed
- * from the organization since the grant `MemberRemoved`.
+ * {@link McpRefused} distinguishes revoked consent (`ConsentRevoked`), invalid identifiers (`UnreadableGrant`)
+ * and membership lost since the grant (`MemberRemoved`).
  *
  * @category programs
  */
@@ -232,7 +232,7 @@ export const grantedMember = Effect.fn("mcp.grantedMember")(function* (grant: {
 })
 
 /**
- * The items of the organization the grant names, after the consent row and the current membership are both still there.
+ * Reads the organization's items from {@link McpItemSource} after {@link grantedMember} checks consent and membership.
  *
  * @category programs
  */
@@ -325,7 +325,8 @@ const answerMcp = (auth: BetterAuthShape) =>
   })
 
 /**
- * `POST /mcp` and the OAuth/MCP `/.well-known/*` discovery documents. One tool, `list_items`, for the organization named on the token.
+ * `POST /mcp` and the OAuth/MCP `/.well-known/*` discovery documents.
+ * The only tool, `list_items` ({@link listItemsTool}), calls {@link listGrantedItems} for the token's organization.
  *
  * @category layers
  */
@@ -352,7 +353,7 @@ export const McpRoute = HttpRouter.use(
 )
 
 /**
- * The tool's name, for the tests that call it.
+ * The name of the one tool {@link McpRoute} serves, for tests that call it.
  *
  * @category constants
  */

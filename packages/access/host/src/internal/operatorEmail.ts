@@ -1,6 +1,6 @@
 /**
- * Whether an account's email is on the stage's named operator list, compared as emails: the email schema settles the
- * case and the spaces, so `Ops@Example.com` and `ops@example.com` name one operator.
+ * {@link namesOperator} normalizes both the account email and the stage's operator list with `EmailString`.
+ * After trimming spaces and folding case, `Ops@Example.com` and `ops@example.com` name one operator.
  *
  * @packageDocumentation
  */
@@ -15,7 +15,8 @@ import { EmailString } from "@beep/schema/Email"
 const emailOf = S.decodeOption(EmailString)
 
 /**
- * Whether the named list holds this email. A text on either side that is not an email names no operator.
+ * Whether the named list holds this email after normalization by `EmailString`. A text on either side that is not
+ * an email names no operator.
  *
  * @category predicates
  */

@@ -1,5 +1,6 @@
 /**
- * A real HttpApi handler reads ReaderLocale after the middleware has resolved the account, organization and headers.
+ * A real HttpApi handler reads {@link ReaderLocale} after {@link readerMiddleware} has resolved the account,
+ * organization and headers.
  *
  * @packageDocumentation
  */

@@ -160,8 +160,8 @@ const answerOf = ({ url, stubbed }: { readonly url: string; readonly stubbed: St
 const dataAddress = (json: string) => `data:application/json,${encodeURIComponent(json)}`
 
 /**
- * Runs `run` while the issuer's discovery, token, key and userinfo endpoints answer from the stub; every other
- * request goes out. A stubbed request is fetched again as a data address holding its answer.
+ * Runs `run` with the issuer's discovery, token, key and userinfo endpoints stubbed. {@link answerOf} selects a
+ * stubbed response and {@link dataAddress} turns it into a URL to fetch. All other requests go out.
  */
 const withIssuer = <A, E, R>(input: {
   readonly run: Effect.Effect<A, E, R>

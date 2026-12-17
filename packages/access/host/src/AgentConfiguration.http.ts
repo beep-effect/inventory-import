@@ -37,7 +37,8 @@ const answerConfiguration = (auth: BetterAuthShape) =>
   })
 
 /**
- * `GET /.well-known/agent-configuration`: serves Agent Auth's discovery document through Better Auth when configured.
+ * `GET /.well-known/agent-configuration`: serves Agent Auth's discovery document when configured by forwarding
+ * {@link agentConfigurationPath} to {@link agentConfigurationAuthPath} through {@link BetterAuth}.
  *
  * @category layers
  */

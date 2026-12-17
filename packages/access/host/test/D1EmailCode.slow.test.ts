@@ -1,5 +1,6 @@
 /**
- * The Worker's D1 sign-in layer with a synthetic mailbox and the application's migrated, seeded database.
+ * Exercises the Worker's {@link signIn} layer against the migrated, seeded D1 database.
+ * {@link SyntheticMailbox} exposes codes sent through {@link SignInCodeDelivery} after queued work finishes.
  *
  * @packageDocumentation
  */

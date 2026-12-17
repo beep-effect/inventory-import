@@ -1,7 +1,7 @@
 /**
- * With a database that fails every statement, each access store method returns `StorageUnavailable`: reads use "read" and
- * each batch as "write"; a session Better Auth cannot read refuses the same, and the `/api/v1` identity answers it as
- * a 503 whose body holds the step and nothing of the database's error.
+ * With a database that fails every statement, each access store method returns {@link StorageUnavailable}: reads
+ * use "read" and each batch as "write"; a session Better Auth cannot read refuses the same, and the `/api/v1`
+ * identity answers it as a 503 whose body holds the step and nothing of the database's error.
  *
  * @packageDocumentation
  */
@@ -78,7 +78,7 @@ const down = new Error("D1_ERROR: the database is unavailable")
 /** A `D1Client` whose every statement fails, as D1 does when it cannot be reached. */
 const failing = failingClient(down)
 
-/** A `D1` whose every statement and batch fails in SQL: nothing of a batch is stored. */
+/** A {@link D1} whose every statement and batch fails in SQL: nothing of a batch is stored. */
 const failingD1 = Layer.sync(D1, () => {
   const run: D1Shape["run"] = () => Effect.fail(D1Error.atExecution(down))
   const batch: D1Shape["batch"] = () => Effect.fail(D1Error.atExecution(down))
@@ -88,7 +88,7 @@ const failingD1 = Layer.sync(D1, () => {
 const failingEndpoint = () =>
   Effect.fail(BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: down.message })))
 
-/** A Better Auth that cannot read the session's row or write organization memberships. */
+/** A {@link BetterAuth} service that cannot read the session's row or write organization memberships. */
 const unreadSessions = Layer.effect(
   BetterAuth,
   Effect.gen(function* () {
@@ -284,7 +284,7 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
   )
 })
 
-/** One endpoint behind `Identity`, as every `/api/v1` endpoint is. */
+/** One endpoint behind {@link Identity}, as every `/api/v1` endpoint is. */
 class ProbeApi extends HttpApi.make("probe").add(
   HttpApiGroup.make("probe")
     .add(HttpApiEndpoint.get("who", "/who", { success: S.String }))

@@ -1,7 +1,7 @@
 /**
- * The scopes an agent's token carries decide which routes it reaches: `knowledge:propose` proposes and never rules,
- * `knowledge:read` reads and never proposes, and `items:read` reaches the items route only. A token is never a
- * ruling credential, whatever its scopes.
+ * {@link KnowledgeCredentialsLive} checks the token's scopes ({@link McpScope}) against the requested {@link McpRoute}:
+ * `knowledge:propose` proposes and never rules, `knowledge:read` reads and never proposes, and `items:read` reaches the
+ * items route only. A token is never a ruling credential, whatever its scopes.
  *
  * @packageDocumentation
  */

@@ -1,6 +1,7 @@
 /**
- * Shared read-only helpers and row schemas for reading Better Auth's `member`, `user`, `organization`, `team`,
- * `teamMember` and `organizationRole` models through `BetterAuth.adapter`.
+ * Shared read helpers use the {@link AuthModels} decoders to read Better Auth's `member`, `user`,
+ * `organization`, `team`, `teamMember` and `organizationRole` rows through the {@link BetterAuthReadAdapter}
+ * exposed by `BetterAuth.adapter`.
  *
  * @packageDocumentation
  */
@@ -165,7 +166,7 @@ class AdapterOrganizationRole extends S.Opaque<AdapterOrganizationRole, { readon
 }
 
 /**
- * Decoded fields of one `member` row returned by Better Auth's database adapter.
+ * Fields decoded from one Better Auth `member` row by the `member` entry in {@link AuthModels}.
  *
  * @category models
  */
@@ -181,7 +182,7 @@ export interface StoredMember {
 }
 
 /**
- * Decoded fields of one `user` row returned by Better Auth's database adapter.
+ * Fields decoded from one Better Auth `user` row by the `user` entry in {@link AuthModels}.
  *
  * @category models
  */
@@ -192,7 +193,8 @@ export interface StoredUser {
 }
 
 /**
- * Whether one `user` row's email is verified, as Better Auth's database adapter returns it.
+ * The `verification` entry in {@link AuthModels} uses {@link VerifiedFlag} to read whether a user's email is
+ * verified.
  *
  * @category models
  */
@@ -201,7 +203,7 @@ export interface StoredVerification {
 }
 
 /**
- * Decoded fields of one `organization` row returned by Better Auth's database adapter.
+ * Fields decoded from one Better Auth `organization` row by the `organization` entry in {@link AuthModels}.
  *
  * @category models
  */
@@ -211,7 +213,7 @@ export interface StoredOrganization {
 }
 
 /**
- * Decoded fields of one `team` row returned by Better Auth's database adapter.
+ * Fields decoded from one Better Auth `team` row by the `team` entry in {@link AuthModels}.
  *
  * @category models
  */
@@ -222,7 +224,7 @@ export interface StoredTeam {
 }
 
 /**
- * Decoded fields of one `teamMember` row returned by Better Auth's database adapter.
+ * Fields decoded from one Better Auth `teamMember` row by the `teamMember` entry in {@link AuthModels}.
  *
  * @category models
  */
@@ -233,7 +235,8 @@ export interface StoredTeamMember {
 }
 
 /**
- * Decoded fields of one `organizationRole` row returned by Better Auth's database adapter.
+ * The `organizationRole` decoder in {@link AuthModels} reads a role's {@link PluginPermissions} from JSON text
+ * or an object.
  *
  * @category models
  */
@@ -245,7 +248,8 @@ export interface StoredOrganizationRole {
 }
 
 /**
- * Decoders for each Better Auth model read through `BetterAuth.adapter`.
+ * Decoders for Better Auth models read through `BetterAuth.adapter`. Pass an entry with `one` to
+ * {@link findAuthRow} or an entry with `many` to {@link findAuthRows} as the `spec`.
  *
  * @category constants
  */
@@ -299,7 +303,8 @@ const pageLimit = 1000
 const idChunkSize = 50
 
 /**
- * Finds one decoded Better Auth model row matching `where` through Better Auth's adapter.
+ * Finds one row matching `where` through a {@link BetterAuthReadAdapter} and decodes it with the supplied
+ * {@link AuthModels} entry.
  *
  * @category programs
  */
@@ -318,7 +323,8 @@ export const findAuthRow = Effect.fnUntraced(function* <A>(options: {
 })
 
 /**
- * Finds all decoded Better Auth model rows matching `where` through Better Auth's adapter, keyset-paged by `id` ascending.
+ * Reads all rows matching `where` through a {@link BetterAuthReadAdapter} using keyset pagination by ascending
+ * `id`. The supplied {@link AuthModels} entry decodes each page.
  *
  * @category programs
  */
@@ -352,7 +358,8 @@ export const findAuthRows = Effect.fnUntraced(function* <A extends { readonly id
 })
 
 /**
- * Finds all decoded Better Auth model rows whose `field` matches any value in `ids`, chunked for D1 bind limits.
+ * Finds all rows whose `field` matches any value in `ids`. Splits the IDs to respect D1 bind limits and reads
+ * each chunk with {@link findAuthRows}.
  *
  * @category programs
  */
@@ -382,7 +389,7 @@ export const findAuthRowsByIds = Effect.fnUntraced(function* <A extends { readon
 })
 
 /**
- * Indexes decoded Better Auth model rows by their `id` field.
+ * Loads the requested rows with {@link findAuthRowsByIds} and indexes them by `id`.
  *
  * @category programs
  */
@@ -402,7 +409,7 @@ export const indexAuthRowsById = <A extends { readonly id: string }>(options: {
   }).pipe(Effect.map((rows) => R.fromIterableBy(rows, (row) => row.id)))
 
 /**
- * Loads and indexes every linked `user` record referenced by `rows`.
+ * Loads each {@link StoredUser} referenced by the {@link StoredMember} rows and indexes the results by user ID.
  *
  * @category programs
  */
@@ -417,8 +424,8 @@ export const usersForMembers = (options: {
   })
 
 /**
- * Resolves a member's display name (`user.name` when linked, falling back to `member.name`), failing as an invariant
- * if both are absent.
+ * Uses the linked {@link StoredUser} name, falling back to the {@link StoredMember} name. If both are absent,
+ * the lookup dies with an {@link Invariant}.
  *
  * @category getters
  */
@@ -437,8 +444,8 @@ export const resolveMemberName = (options: {
   )
 
 /**
- * A stored member as the People page shows them: the linked account's name and email, or the name stored on the row
- * and no email, with the row's account id, role and joining time.
+ * Builds the {@link Person} shown on the People page. {@link resolveMemberName} supplies the display name. The
+ * linked account supplies the email, if any, and the membership supplies the account ID, role and joining time.
  *
  * @category converting
  */
@@ -469,7 +476,8 @@ const memberCreatedOrder: Order.Order<StoredMember> = Order.combine(
 )
 
 /**
- * Pairs stored member rows with their organizations, ordered from earliest membership to latest.
+ * Pairs each {@link StoredMember} with its {@link StoredOrganization}, ordered from earliest membership to
+ * latest.
  *
  * @category programs
  */
@@ -496,7 +504,8 @@ export const sortedMembersWithOrganizations = Effect.fnUntraced(function* (optio
 })
 
 /**
- * Resolves the active membership for `user`, or else their earliest membership by creation order.
+ * Finds the active membership of a {@link SignedInUser} or takes the earliest one from
+ * {@link sortedMembersWithOrganizations}.
  *
  * @category programs
  */

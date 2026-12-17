@@ -1,9 +1,9 @@
 /**
- * What each endpoint of the access context's three API groups does, as the objects the app hands to
- * `handlers.handleAll(...)`. The group's Layer is built in the app, against the assembled `Api`: its prefix and its
- * middleware make the group's type the app's own, so a function typed against this package's group does not fit it.
- * Each constructor resolves the ports once, when the group is built; an endpoint then needs only the actor, which
- * the identity middleware provides per request.
+ * {@link identityEndpoints}, {@link peopleEndpoints} and {@link activityEndpoints} build the handler objects the app
+ * hands to `handlers.handleAll(...)`. The group's Layer is built in the app, against the assembled `Api`: its prefix
+ * and its middleware make the group's type the app's own, so a function typed against this package's group does not fit
+ * it. Each constructor resolves the ports once, when the group is built; an endpoint then needs only
+ * {@link CurrentActor}, which the identity middleware provides per request.
  *
  * @packageDocumentation
  */
@@ -59,7 +59,8 @@ import { ReaderPreferences } from "./ReaderPreferences.adapter.ts"
 import { Sessions } from "./SessionIdentity.adapter.ts"
 
 /**
- * The identity group: the session answer (open), the people of the actor's organization and the actor.
+ * The identity group: the public {@link SessionState}, the organization's people from {@link MemberDirectory} and the
+ * {@link CurrentActor}.
  *
  * @category programs
  */
@@ -97,9 +98,9 @@ export const identityEndpoints = Effect.gen(function* () {
 })
 
 /**
- * The people group. Every write starts with `requireRole("admin")`, in the handler it calls. Where the app gives
- * `MemberCommands`, an organization the access model holds as founded has its people acts sent to the model; without
- * it every organization is written as today.
+ * The people group delegates to {@link accessHandlers}. Each write checks for `"admin"` with {@link requireRole}.
+ * When the app supplies {@link MemberCommands}, organizations the access model recognizes as founded send their
+ * people commands to the model. Without it, every organization uses the existing write path.
  *
  * @category programs
  */
@@ -263,7 +264,7 @@ export const peopleEndpoints = Effect.gen(function* () {
 })
 
 /**
- * The activity group: the audit trail of the actor's organization.
+ * The activity group: {@link Activity} entries from {@link AuditTrailStore} for the actor's organization.
  *
  * @category programs
  */
@@ -283,8 +284,8 @@ export const activityEndpoints = Effect.gen(function* () {
 })
 
 /**
- * How many audit lines the actor's organization has, for the system status: its proof that the database answers
- * for this tenant. Resolved once, like the endpoints.
+ * How many audit lines the actor's organization has, for the system status: its proof that the database answers for
+ * this tenant. Resolves {@link AuditTrailStore} once, like {@link activityEndpoints}.
  *
  * @category programs
  */

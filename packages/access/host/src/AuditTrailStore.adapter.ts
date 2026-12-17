@@ -1,9 +1,9 @@
 /**
- * The audit trail's read side on D1. Lines are written by the adapters that do the thing a line records, in the same
- * batch as that thing (an upload, an import, a change of role), never on their own, but for the line of a confirm or
- * take-back that died on our side, written after it (`ImportStore.failed`). Where the app runs the catalog's model,
- * the lines it keeps of confirms and take-backs (`ImportLineSource`) are merged in, and a trail line one of them stands
- * in for is left out: each confirm and take-back is said once.
+ * The audit trail's read side on D1. Lines are written by the adapters that do the thing a line records, in the
+ * same batch as that thing (an upload, an import, a change of role), never on their own, but for the line of a
+ * confirm or take-back that died on our side, written after it (`ImportStore.failed`). Where the app runs the
+ * catalog's model, the lines it keeps of confirms and take-backs ({@link ImportLineSource}) are merged in, and
+ * a trail line one of them stands in for is left out: each confirm and take-back is said once.
  *
  * @packageDocumentation
  */
@@ -42,8 +42,9 @@ import { readRefused } from "./internal/storage.ts"
  *
  * **Details**
  *
- * A historical literal line or a recorded fact, with its original actor and time.
+ * An {@link Activity} holds a historical literal line or a recorded {@link ActivityFact}, with its original actor and time.
  *
+ * @see {@link StoredActivity.Encoded} for the stored column values the decoder accepts
  * @category models
  */
 export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
@@ -69,6 +70,7 @@ export declare namespace StoredActivity {
   /**
    * The persisted audit fields accepted by the storage decoder.
    *
+   * @see {@link StoredActivity} for the schema that decodes these fields into an audit line
    * @category models
    */
   export interface Encoded {
@@ -105,14 +107,14 @@ class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique sym
 ) {}
 
 /**
- * `AuditTrailStore` over the `activity` table, read through Drizzle. Every query names the organization, so none can
- * forget its tenant.
+ * {@link AuditTrailStore} over the {@link activity} table, read through Drizzle. Every query names the
+ * organization, so none can forget its tenant.
  *
  * **Details**
  *
- * Where `ImportLineSource` is provided beneath it (the app, beside the catalog's model), a page merges the model's
- * lines in and leaves out the trail's lines they stand in for, reading that many more of the trail so the page stays
- * whole. Without it, a page is the trail alone, as before the model kept lines.
+ * Where {@link ImportLineSource} is provided beneath it (the app, beside the catalog's model), a page merges the
+ * model's lines in and leaves out the trail's lines they stand in for, reading that many more of the trail so the
+ * page stays whole. Without it, a page is the trail alone, as before the model kept lines.
  *
  * @category layers
  */

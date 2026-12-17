@@ -1,8 +1,8 @@
 /**
- * An organization's people read through Better Auth's adapter: the member rows that are not removed, each named by its
- * account when linked, by name, then by member id. The one read both the People page (`PeopleStore.list`) and the
- * access model's `People` query make, so the two answer alike. The one thing not to break: every read names the
- * organization, so none reads another's people.
+ * An organization's people read through Better Auth's adapter: the member rows that are not removed, each named by
+ * its account when linked, by name, then by member id. {@link PeopleList} supplies the read both the People page
+ * (`PeopleStore.list`) and the access model's `People` query make, so the two answer alike. The one thing not to
+ * break: every read names the organization, so none reads another's people.
  *
  * @packageDocumentation
  */
@@ -34,7 +34,7 @@ const personOrder: Order.Order<Person> = Order.combine(
 )
 
 /**
- * `PeopleList` over Better Auth's `member` and `user` models, read through its adapter.
+ * {@link PeopleList} over Better Auth's `member` and `user` models, read through its adapter.
  *
  * **Details**
  *
