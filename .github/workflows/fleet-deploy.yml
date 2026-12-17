@@ -235,9 +235,10 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       # true only when the repository's stack was deployed without a model key on purpose.
       DEPLOY_WITHOUT_MODEL_KEY: ${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}
+      # Optional mail settings for verifying the configured account. Leave unset to disable verification mail.
+      PROFILE_VERIFICATION_MAIL: ${{ secrets.PROFILE_VERIFICATION_MAIL }}
       # The emails that may make an account, from the production environment's secret; unset, sign-up is closed. A
       # secret, not a variable, as on staging: this repository's logs are public, and a variable's value is printed.
-      PROFILE_VERIFICATION_MAIL: ${{ secrets.PROFILE_VERIFICATION_MAIL }}
       SIGN_UP: ${{ secrets.SIGN_UP }}
       # Where Cloudflare's own traces and logs of the Worker are sent: a collector's https address (a variable) and
       # the authorization header it asks for (a secret). Both unset, the stack declares no destination.
