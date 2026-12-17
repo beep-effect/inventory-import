@@ -27,6 +27,7 @@ import { vocabulary } from "@inventory/kernel/Terms"
 
 import decisionLog from "../../../explorations/erp-ontology/DECISIONS.md?raw"
 import catalogDecision from "../../../explorations/erp-ontology/decisions/2026-12-15-accept-the-catalog-and-value-register.md?raw"
+import scoreDecision from "../../../explorations/erp-ontology/decisions/2026-12-17-a-scoring-call-is-its-own-purpose-score.md?raw"
 import exceptionFile from "../exceptions/no-gist-parent.json" with { type: "json" }
 import { constructsExceptions, constructsVocabulary } from "./support/constructs.ts"
 import { coverageFaults, coverageReport, coverageRows, enumSchemes, notTerms } from "./support/coverage.ts"
@@ -35,7 +36,7 @@ const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeVocabulary = (input: unknown) => Vocabulary.decodeUnknownEffect(input, strict)
 const decodeExceptions = (input: unknown) => ExceptionList.decodeUnknownEffect(input, strict)
 
-const decisions = decisionHeadings(`${decisionLog}\n${catalogDecision}`)
+const decisions = decisionHeadings(`${decisionLog}\n${catalogDecision}\n${scoreDecision}`)
 
 /** A finding as the rule, the table and the key it names, so a changed sentence does not fail the gate's test. */
 const named = (findings: ReadonlyArray<Finding>) => A.map(findings, (found) => [found.rule, found.kind, found.key])
@@ -160,7 +161,6 @@ describe("gate 4, vocabulary coherence", () => {
         "view",
         "check",
         "suggest",
-        "score",
         "ContactPurposeScheme",
         "billing",
         "shipping",
@@ -183,7 +183,7 @@ describe("gate 4, vocabulary coherence", () => {
       ])
       expect(named111).toHaveLength(20)
       expect(A.map(named111, ([key]) => key)).toEqual(expect.arrayContaining(["Person", "Organization", "grantScope"]))
-      expect(termRatifications(decoded)).toHaveLength(202)
+      expect(termRatifications(decoded)).toHaveLength(203)
       expect(A.map(exceptions, (entry) => [entry.class, entry.ratification.decision])).toEqual([
         ["Role", 97],
         ["Party", 176]
