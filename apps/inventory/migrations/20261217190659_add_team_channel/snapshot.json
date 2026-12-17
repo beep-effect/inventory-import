@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "51727e8e-dead-4803-8727-290b3985ae92",
+  "id": "77bc4987-3670-4834-992a-f45e9c0f1bda",
   "prevIds": [
     "65143178-051d-4f2e-a796-9b292b31128f"
   ],
@@ -6124,7 +6124,7 @@
       "table": "teamChannel",
       "name": "organizationId",
       "type": "text",
-      "notNull": true,
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -8925,15 +8925,6 @@
       "entityType": "pks"
     },
     {
-      "table": "teamChannel",
-      "name": "teamChannel_pk",
-      "columns": [
-        "organizationId"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "knowledgeProjectionMarker",
       "name": "knowledgeProjectionMarker_pk",
       "columns": [
@@ -9187,6 +9178,15 @@
       "name": "verification_pk",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "teamChannel",
+      "name": "teamChannel_pk",
+      "columns": [
+        "organizationId"
       ],
       "nameExplicit": false,
       "entityType": "pks"
