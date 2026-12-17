@@ -127,3 +127,18 @@ The proof and verification projects now let Node load the domain source too, so 
 same schema objects. The extra list choices disappeared in the trace. The fast project, all eight
 locked rules, the solver limits and the search depth are unchanged.
 With tracing enabled and the original 4,096-path limit, scenario 53 passed locally in 54 seconds.
+
+[Hosted Prove on 342a97df36](https://github.com/beep-effect/inventory-import/actions/runs/49931162260/job/153895879113)
+passed in 95 seconds. A single-core trace of the separate model search recorded 990 failed replays,
+zero successful replays and 94 undecided questions in 135 seconds. The pinned sampler supplied values
+such as `C` for a step reference, an empty commit and a span with equal endpoints. The real schemas
+rejected them. The solver also could not resolve some calls to pure functions over collections.
+
+Benjamin chose in-memory command sequences for scenario 54. Alchemy still checks both APIs, the original
+lock, all eight proof obligations and the exact assumptions. Its symbolic sequence budget and random walk
+count are zero. The test requires exactly the two diagnostics for that omission. It does not claim a
+successful symbolic search. A separate test runs all 64 ordered triples of the four commands on fresh
+Knowledge hosts. It checks each prefix against a state table, including refusals, then attempts all four
+commands as a viewer. This covers every ordering through depth three for one proposal and one step.
+The fixtures narrow input coverage. The existing stories exercise other proposals, stale heads, invalid
+signatures, corrections and duplicate settlement.

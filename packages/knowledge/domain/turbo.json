@@ -49,6 +49,8 @@
         "src/internal/*.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "test/proofInputs.ts",
+        "test/commandStory.ts",
+        "src/**/*.memory.ts",
         "test/**/*.verify.test.ts",
         "test/**/*.lock.json",
         "$TURBO_ROOT$/tsconfig.base.json",
