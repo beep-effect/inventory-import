@@ -160,6 +160,7 @@ describe("gate 4, vocabulary coherence", () => {
         "view",
         "check",
         "suggest",
+        "score",
         "ContactPurposeScheme",
         "billing",
         "shipping",

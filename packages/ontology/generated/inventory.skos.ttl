@@ -387,6 +387,13 @@ inv:ModelCallPurposeScheme-check a skos:Concept ;
     skos:inScheme inv:ModelCallPurposeScheme ;
     skos:topConceptOf inv:ModelCallPurposeScheme .
 
+inv:ModelCallPurposeScheme-score a skos:Concept ;
+    skos:prefLabel "Suggestion score"@en ;
+    skos:definition "A model call purpose in which the app asks how likely one proposed fix for a row is right."@en ;
+    skos:notation "score" ;
+    skos:inScheme inv:ModelCallPurposeScheme ;
+    skos:topConceptOf inv:ModelCallPurposeScheme .
+
 inv:ModelCallPurposeScheme-suggest a skos:Concept ;
     skos:prefLabel "Import suggestions"@en ;
     skos:definition "A model call purpose in which the app asks for proposals for the rows of an import."@en ;
