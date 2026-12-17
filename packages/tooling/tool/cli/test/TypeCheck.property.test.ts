@@ -36,7 +36,7 @@ describe("TypeCheckQuestion", () => {
     })
   )
 
-  const refuses = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<void> {
+  const refuses = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<void, TypeCheckQuestion> {
     // Flipped, the decode's failure is the success: a question that decoded would fail the test.
     yield* Effect.flip(S.decodeUnknownEffect(TypeCheckQuestion)(input))
   })
