@@ -93,10 +93,17 @@ No harness can undo an edit from this hook: each hears the refusal after the fil
 
 ### Share hook programs across worktrees
 
-After installing dependencies, run `bun run beep hook share` once in any worktree of a clone
-you trust. This opts the clone into running hook programs from `origin/main` as they merge.
-The command needs a Linux systemd user manager. On other systems, run
-`bun run beep hook share --once` from a scheduler in the clone for each refresh.
+`bun install` sets up shared hooks automatically. Its prepare step runs
+`bun run beep conflicts install --share-hooks`. A single install in any worktree
+covers the clone. It uses the most recently fetched `origin/main` without contacting
+the remote. With a systemd user manager, a timer then fetches updates every five
+minutes. Otherwise the next install picks up commits fetched since the last install.
+
+Automatic setup requires a single SSH or HTTPS origin for `beep-effect/inventory-import`
+on GitHub. It skips CI, forks and clones with `beep.autoShareHooks` set to false.
+When the tracking branch is missing or the shared checkout needs attention, installation
+continues with a warning. To refresh on demand, run `bun run beep hook share --once`.
+Run `bun run beep hook share` to fetch and start the timer manually.
 
 The shared loader runs merged hook programs from a dedicated checkout of `origin/main`.
 The CLI in a new worktree includes this loader. An older worktree can reach the same programs
@@ -144,10 +151,10 @@ and rules. Until then those calls stay local.
 
 #### Check or stop updates
 
-The command creates a locked, detached worktree under the primary checkout at
+Setup creates a locked, detached worktree under the primary checkout at
 `.claude/worktrees/beep-edit-runtime`. It leaves the primary branch and every agent's
 branch alone. It refuses an occupied destination, a different hook selection or a changed
-unit file. It prints the revision, directory and, when installed, the timer name. Separate
+unit file. It prints the directory and, when installed, the timer name. Separate
 clones get separate timers. A matching installation from the earlier manual instructions
 keeps its original name. Running `--once` leaves installed timers alone.
 
@@ -160,10 +167,13 @@ successful refresh. The recorded `hookDigest` identifies the program an agent ac
 git -C "$(git config --local beep.editHookRoot)" rev-parse HEAD refs/remotes/origin/main
 ```
 
-To return to local hooks, disable the clone's timer with
+To opt out before installing, run `git config --local beep.autoShareHooks false`.
+This stops future installs from enabling shared hooks. For an existing setup, also
+disable the clone's timer with
 `systemctl --user disable --now NAME.timer` or remove the scheduled `--once` call.
 Then run `git config --local --unset beep.editHookRoot`. This leaves the detached
-checkout available for reuse.
+checkout available for reuse. To restore automatic setup, run
+`git config --local --unset beep.autoShareHooks` and install again.
 
 ## Query local telemetry from an agent
 

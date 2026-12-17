@@ -6,20 +6,22 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 
 import { given } from "../src/Groups.command.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { conflictsInstallCommand } from "../src/commands/Conflicts/Conflicts.command.ts"
 import { installDriver } from "../src/commands/Conflicts/Driver.task.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
 import { sharedSources } from "../src/commands/Hook/LatestEdit.task.ts"
-import { shareHooks } from "../src/commands/Hook/ShareHooks.task.ts"
+import { installSharedHooks, shareHooks } from "../src/commands/Hook/ShareHooks.task.ts"
 import { committed, inGitTree, repoRunLayer } from "./support/tree.ts"
 
 const cli = "packages/tooling/tool/cli"
@@ -86,7 +88,11 @@ it.effect("refuses an unrelated worktree or a different existing selection", () 
   )
 )
 
-it.effect("installs a clone-specific timer twice without replacing a user edit", () =>
+const unavailable = Effect.succeed(toolAnswer({ code: 1, stderr: "unavailable", stdout: "", bytes: new Uint8Array() }))
+const canonical = "https://github.com/beep-effect/inventory-import.git"
+const tracking = "refs/remotes/origin/main"
+
+it.effect("reuses an active clone-specific timer without replacing a user edit", () =>
   inGitTree(
     tree,
     Effect.gen(function* () {
@@ -96,6 +102,7 @@ it.effect("installs a clone-specific timer twice without replacing a user edit",
       const enabled: Array<string> = []
       const runner = repoRunLayer((tool, args, options) => {
         if (!A.contains(args, "systemctl")) return repo.run(tool, args, options)
+        if (A.contains(args, "is-enabled") && A.isReadonlyArrayEmpty(enabled)) return unavailable
         if (A.contains(args, "enable")) enabled.push(...A.takeRight(args, 1))
         return success
       })
@@ -103,18 +110,23 @@ it.effect("installs a clone-specific timer twice without replacing a user edit",
       const setup = shareHooks({ once: false }).pipe(within(settings))
       const install = setup.pipe(given(runner))
       const serviceManager = repoRunLayer((tool, args, options) =>
-        A.contains(args, "systemctl")
-          ? Effect.succeed(toolAnswer({ code: 1, stderr: "unavailable", stdout: "", bytes: new Uint8Array() }))
-          : repo.run(tool, args, options)
+        A.contains(args, "systemctl") ? unavailable : repo.run(tool, args, options)
       )
       const failure = yield* setup.pipe(given(serviceManager), Effect.flip)
       expect(failure.message).toContain("unavailable")
       const disabled = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
       expect(disabled.code).toBe(1)
-      yield* install
+      yield* repo.run("git", ["remote", "set-url", "origin", canonical])
+      const prepare = Command.runWith(conflictsInstallCommand, { version: "0.0.0" })
+      const automatic = prepare(["--share-hooks"]).pipe(within(settings), given(runner))
+      yield* automatic
+      yield* automatic
+      const selected = yield* sharedSources()
+      assertSome(selected, repo.join(repo.root, ".claude/worktrees/beep-edit-runtime", cli, "src"))
+      yield* repo.run("git", ["remote", "set-url", "origin", repo.root])
       yield* install
       const timer = A.getUnsafe(enabled, 0)
-      expect(enabled).toEqual([timer, timer])
+      expect(enabled).toEqual([timer])
       expect(timer).toMatch(/^inventory-import-edit-hook-[a-f0-9]+\.timer$/)
       const name = Str.replace(timer, /\.timer$/, "")
       const service = repo.join(home, ".config/systemd/user", name + ".service")
@@ -127,6 +139,69 @@ it.effect("installs a clone-specific timer twice without replacing a user edit",
       expect(refused.message).toContain("contents differ")
       const kept = yield* repo.text(service)
       expect(kept).toBe("custom\n")
+    })
+  )
+)
+
+it.effect("refreshes from the local tracking ref on each install without a user manager or a fetch", () =>
+  inGitTree(
+    tree,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      yield* repo.run("git", ["remote", "add", "origin", canonical])
+      const runner = repoRunLayer((tool, args, options) => {
+        if (A.contains(args, "fetch")) return Effect.die("install attempted a fetch")
+        if (A.contains(args, "systemctl")) return unavailable
+        return repo.run(tool, args, options)
+      })
+      const install = installSharedHooks.pipe(
+        within(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
+        given(runner)
+      )
+      yield* install
+      const absent = yield* sharedSources()
+      assertNone(absent)
+      yield* repo.run("git", ["update-ref", tracking, "HEAD"])
+      yield* install
+      const root = repo.join(repo.root, ".claude/worktrees/beep-edit-runtime")
+      const selected = yield* sharedSources()
+      assertSome(selected, repo.join(root, cli, "src"))
+      yield* repo.write(repo.join(repo.root, loader), "next\n")
+      yield* committed("advance the local tracking ref")
+      yield* repo.run("git", ["update-ref", tracking, "HEAD"])
+      yield* install
+      const updated = yield* repo.text(repo.join(root, loader))
+      expect(updated).toBe("next\n")
+      yield* repo.write(repo.join(root, loader), "private\n")
+      yield* install
+      const kept = yield* repo.text(repo.join(root, loader))
+      expect(kept).toBe("private\n")
+    })
+  )
+)
+
+it.effect("leaves forks, CI and opted-out clones alone", () =>
+  inGitTree(
+    tree,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      yield* repo.run("git", ["remote", "add", "origin", repo.root])
+      yield* repo.run("git", ["update-ref", tracking, "HEAD"])
+      const runner = repoRunLayer((tool, args, options) => {
+        if (A.contains(args, "systemctl") || A.contains(args, "fetch")) return Effect.die("unexpected setup")
+        return repo.run(tool, args, options)
+      })
+      const install = installSharedHooks.pipe(given(runner))
+      const local = install.pipe(within(ConfigProvider.layer(ConfigProvider.fromUnknown({}))))
+      yield* local
+      yield* repo.run("git", ["remote", "set-url", "origin", canonical])
+      yield* install.pipe(within(ConfigProvider.layer(ConfigProvider.fromUnknown({ CI: "true" }))))
+      yield* repo.run("git", ["config", "--local", "beep.autoShareHooks", "false"])
+      yield* local
+      const selected = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
+      expect(selected.code).toBe(1)
+      const created = yield* repo.exists(repo.join(repo.root, ".claude/worktrees/beep-edit-runtime"))
+      expect(created).toBe(false)
     })
   )
 )
