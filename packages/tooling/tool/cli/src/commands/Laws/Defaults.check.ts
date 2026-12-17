@@ -1617,13 +1617,20 @@ export const defaults: {
     const inScope = ownListedFiles(code, vendor)
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
-    const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
-    const files = namedIn({ asked, listed: present })
     const baselinePath = repo.join(repo.root, baselineFile)
     const kept = yield* repo.exists(baselinePath)
     const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
     const lines = O.match(stored, { onNone: (): DefaultsBaseline["files"] => ({}), onSome: (one) => one.files })
     const baseline: R.ReadonlyRecord<string, Held> = R.map(lines, heldOf)
+    // An edit can inherit a moved file's allowance only when nothing took its old name.
+    // Keep those possible credits in the presence check even if only the new name was requested.
+    const candidates = A.isReadonlyArrayEmpty(asked)
+      ? inScope
+      : A.filter(inScope, (file) => A.contains(asked, file) || R.has(baseline, file))
+    const present = yield* Effect.filter(candidates, (file) => repo.exists(repo.join(repo.root, file)), {
+      concurrency: 1
+    })
+    const files = namedIn({ asked, listed: present })
     const carried: R.ReadonlyRecord<string, Carried["from"]> = R.filterMap(lines, (line) =>
       BaselineLine.guards.Carried(line) ? Result.succeed(line.from) : Result.failVoid
     )

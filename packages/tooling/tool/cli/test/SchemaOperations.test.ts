@@ -64,6 +64,8 @@ it("avoids loading imports for edits without an operation site", () => {
   const file = "packages/example/src/Leaf.ts"
   const source = 'import type { Big } from "./Big"; export type Leaf = Pick<Big, "key">'
   expect(mayReadSchemaOperations({ file, source })).toBe(false)
+  const ordinary = 'import { app } from "./Big"; const title = app.title; app.start()'
+  expect(mayReadSchemaOperations({ file, source: ordinary })).toBe(false)
   expect(mayReadSchemaOperations({ file, source: 'import "./init"; export const label = "is()"' })).toBe(false)
 })
 
@@ -71,6 +73,11 @@ it.each([
   'import { read as go } from "./reexport"; go(Wire)',
   'const decode = (Wire["decodeEffect"] as Decoder)',
   "const guard = Wire.guards.Ready",
+  "const ready = Wire.is.Ready",
+  "const handle = Wire.mapDecodeError",
+  "const seed = Wire.initial",
+  "new FormData(form).getAll()",
+  "start(() => read(Wire))",
   'const empty: Label = ""',
   "const initial = Wire.make({ value: 0 })",
   'const view = <span>{new FormData(form).get("name")}</span>'

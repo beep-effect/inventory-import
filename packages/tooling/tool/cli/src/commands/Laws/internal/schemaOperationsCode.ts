@@ -193,22 +193,42 @@ const presetLiteral = (
 
 const isConst = (declaration: ts.VariableDeclaration): boolean => (declaration.parent.flags & ts.NodeFlags.Const) !== 0
 
+const errorMapperName = /^map(?:[A-Z]\w*)?Error$/
+
+const guardOwner = (member: Access) => {
+  const guard = memberAccess(member.object)
+  return guard?.key === "guards" || guard?.key === "is" ? guard.object : undefined
+}
+
+const possibleAlias = (member: Access): boolean =>
+  operationMember.test(member.key) ||
+  presetMember.test(member.key) ||
+  errorMapperName.test(member.key) ||
+  P.isNotUndefined(guardOwner(member))
+
+const formReader = (node: ts.CallExpression) => {
+  const member = memberAccess(node.expression)
+  return member?.key === "get" || member?.key === "getAll" ? member : undefined
+}
+
 const possibleAliasOrPreset = (node: ts.VariableDeclaration): boolean => {
   if (!isConst(node) || P.isUndefined(node.initializer)) return false
-  if (P.isNotUndefined(memberAccess(unwrapped(node.initializer)))) return true
+  const member = memberAccess(unwrapped(node.initializer))
+  if (P.isNotUndefined(member) && possibleAlias(member)) return true
   return P.isNotUndefined(presetType(node.type)) && P.isNotUndefined(presetLiteral(node))
 }
 
 const hasOperationSite = (node: ts.Node): boolean => {
-  if (ts.isCallExpression(node)) return true
+  if (ts.isCallExpression(node) && (P.isNotUndefined(node.arguments[0]) || P.isNotUndefined(formReader(node))))
+    return true
   if (ts.isVariableDeclaration(node) && possibleAliasOrPreset(node)) return true
   return ts.forEachChild(node, (child) => (hasOperationSite(child) ? true : undefined)) === true
 }
 
 /**
- * Decide whether edit advice needs a type checker before loading the file's imports. Any call can
- * use a renamed factory, including a preset constructor. The other findings require a constant
- * holding a member or a typed preset literal. Imports alone need no symbol resolution.
+ * Decide whether edit advice needs a type checker before loading the file's imports. Any call with
+ * an operand can use a renamed factory. Keep form reads even without a key. A detached member
+ * must have a recognized spelling or belong to a guard group. Always visit nested expressions.
  *
  * @category predicates
  */
@@ -568,16 +588,12 @@ const reader = ({
   }
 
   const guardMember = (member: Access): boolean => {
-    const guard = memberAccess(member.object)
-    return (
-      P.isNotUndefined(guard) &&
-      (guard.key === "guards" || guard.key === "is") &&
-      P.isNotUndefined(fixedSchema(guard.object))
-    )
+    const owner = guardOwner(member)
+    return P.isNotUndefined(owner) && P.isNotUndefined(fixedSchema(owner))
   }
 
   const errorMapper = ({ member, symbol }: { readonly member: Access; readonly symbol: ts.Symbol }): boolean =>
-    /^map(?:[A-Z]\w*)?Error$/.test(member.key) &&
+    errorMapperName.test(member.key) &&
     A.isReadonlyArrayNonEmpty(checker.getTypeOfSymbolAtLocation(symbol, member.object).getCallSignatures())
 
   const operationOrPreset = (input: { readonly member: Access; readonly symbol: ts.Symbol }): boolean =>
@@ -824,10 +840,9 @@ const reader = ({
       if (P.isNotUndefined(message)) report({ node, message })
     }
     const checkFormRead = (node: ts.CallExpression): void => {
-      const member = memberAccess(node.expression)
+      const member = formReader(node)
       if (
         member !== undefined &&
-        (member.key === "get" || member.key === "getAll") &&
         file !== "packages/foundation/ui-system/form/src/ScalarForm.browser.ts" &&
         submittedFormData(member.object)
       ) {

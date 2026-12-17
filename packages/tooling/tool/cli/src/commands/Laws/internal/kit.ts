@@ -38,7 +38,7 @@ export const hashedKitFiles = Effect.fn("kit.hashedKitFiles")(function* (): Effe
   Repo
 > {
   const repo = yield* Repo
-  const listed = yield* repo.run("git", ["ls-files", "-z", "--", "packages/foundation"])
+  const listed = yield* repo.run("git", ["ls-files", "-z", "--", ":(glob)packages/foundation/**/vendor.json"])
   const entries = yield* readEntries(listed.stdout)
   const manifests = A.filter(entries, Str.endsWith("/vendor.json"))
   const each = yield* Effect.forEach(
