@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -316,8 +317,8 @@ describe("the idiom-rules laws over a repository", () => {
             })
           })
           const ask = yield* listedEdit(file).pipe(Effect.provideService(Repo, measured))
-          const failed = yield* ask(moduleHeadersSpec).pipe(Effect.provideService(Repo, measured), Effect.flip)
-          expect(failed).toEqual(transient)
+          const first = yield* ask(moduleHeadersSpec).pipe(Effect.provideService(Repo, measured), Effect.result)
+          assertFailure(first, transient)
           const empty = yield* ask(emptyChecksSpec).pipe(Effect.provideService(Repo, measured))
           const header = yield* ask(moduleHeadersSpec).pipe(Effect.provideService(Repo, measured))
           expect(A.some(empty, ListedFinding.guards.At)).toBe(true)
