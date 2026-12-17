@@ -98,7 +98,7 @@ const planned = Effect.fn("auth.planned")(function* (
       rules: options,
       store: AuthStore.Enum.D1,
       declared: authPlugins({
-        passkeySite: O.none(),
+        passkeySite: O.some(new URL("https://inventory.example.test")),
         challenge: O.none(),
         usernames: O.none(),
         signInCodes: O.some(quietDelivery),

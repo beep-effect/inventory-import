@@ -80,8 +80,8 @@ export const GetReviewMeasuresLive = GetReviewMeasures.toLayer(
       CurrentActor
     > {
       const actor = yield* reviewer
-      const streams = yield* store.rows
-      const histories = yield* versions.rows
+      const streams = yield* store.rows(actor.organizationId)
+      const histories = yield* versions.rows(actor.organizationId)
       const rows = proposalsOf(actor.organizationId)(streams)
       const within = (at: DateTime.Utc) =>
         DateTime.isGreaterThanOrEqualTo(at, input.from) && DateTime.isLessThan(at, input.until)

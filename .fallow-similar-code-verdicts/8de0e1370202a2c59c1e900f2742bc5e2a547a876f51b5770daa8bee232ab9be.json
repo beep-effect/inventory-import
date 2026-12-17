@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8de0e1370202a2c59c1e900f2742bc5e2a547a876f51b5770daa8bee232ab9be",
+  "review_key": "similar-code:review:v1:f88ca81a07e1f83234dde2b318d74e3fc2419335856d65173e78cdc772f94ed9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The mail fixture records requests in order and returns a synthetic provider receipt. Tika's client delegates each response and its possible failure to a file processing test. Only the HTTP adapter is common."
+}

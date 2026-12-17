@@ -12,6 +12,11 @@ options:
   - "Leave unread until goal 3"
 recommended: "Model Worker reads GitHub"
 answer: "Model Worker reads GitHub"
+governs:
+  - packages/knowledge/host/src/EvidenceReader.adapter.ts
+  - packages/knowledge/host/src/KnowledgeGitHub.config.ts
+  - packages/knowledge/host/src/PlanSteps.adapter.ts
+  - packages/knowledge/host/src/ProbeReader.adapter.ts
 ---
 
 # The model Worker reads GitHub for evidence, probes and plans

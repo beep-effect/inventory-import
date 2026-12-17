@@ -295,12 +295,12 @@ const previewFeedback = (plan: StagePlan) =>
 /** A Worker upload replaces the dashboard CPU limit. Keep the verified staging budget on every Website upload. */
 const websiteLimits = (plan: StagePlan) => (StagePlan.guards.Staging(plan) ? { limits: { cpuMs: 30_000 } } : {})
 
-/** Only the access-controlled preview of the exercise gets the preview service. */
+/** Only the access-controlled invitation preview may open its confirmed sample in the preview service. */
 const purchasingPreview = Effect.gen(function* () {
   const plan = yield* InfraStage
   if (!StagePlan.guards.Preview(plan)) return false
   const branch = yield* textOf("GITHUB_HEAD_REF")
-  return O.contains(branch, "feat/qualification-sidebar")
+  return O.contains(branch, "feat/demo-invitations")
 })
 
 /** How the two Workers run and which local settings and collector they share. */

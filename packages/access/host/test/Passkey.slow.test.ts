@@ -9,8 +9,10 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -23,11 +25,15 @@ import { hashPassword } from "better-auth/crypto"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
+import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitations.port"
+import { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
 import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
-import { UserId } from "@inventory/kernel/Ids"
+import type { WorkspaceLinks } from "@inventory/access-host/WorkspaceLinks"
+import { RequestId, UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../src/internal/identity.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
@@ -80,10 +86,12 @@ const makeStore = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCa
 const makeHandler = ({
   store,
   authStore,
+  demo,
   usernames
 }: {
   readonly store: Store
   readonly authStore: AuthStore
+  readonly demo: O.Option<WorkspaceLinks>
   readonly usernames?: UsernameClient
 }) =>
   betterAuth(
@@ -97,7 +105,9 @@ const makeHandler = ({
       }),
       store: authStore,
       declared: authPlugins({
-        passkeySite: O.some(origin),
+        passkeySite: AuthStore.is.Postgres(authStore) ? O.some(origin) : O.as(demo, origin),
+        demo,
+        operators: [reviewer.email],
         challenge: O.none(),
         usernames: O.fromUndefinedOr(usernames),
         signInCodes: O.none(),
@@ -109,6 +119,7 @@ const makeHandler = ({
 const handler = (authStore: AuthStore) =>
   makeHandler({
     authStore,
+    demo: O.none(),
     store: { verification: [], passkey: [], session: [], user: [], account: [] }
   })
 
@@ -182,7 +193,7 @@ it.effect(
   "refuses preview origins on verify-registration, verify-authentication, and clientDataJSON origin",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
     const store = yield* makeStore()
-    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres })
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres, demo: O.none() })
     const signedIn = yield* callAuth({
       app,
       path: "/api/auth/sign-in/email",
@@ -284,6 +295,145 @@ it.effect(
   })
 )
 
+const privateEmail = "review-fixture@example.test"
+const proof = Str.repeat(64)("b")
+const claimed = DemoGrant.make({
+  invitationId: RequestId.make("6c9fd2ae-ac31-4f31-9a88-8be0e479e12c"),
+  issuerId: UserId.make(reviewer.id),
+  userId: UserId.make("user_review_fixture")
+})
+
+const demoSite = Effect.gen(function* () {
+  const store = yield* makeStore()
+  const users = store["user"]
+  assertDefined(users)
+  users.push({
+    id: claimed.userId,
+    name: "Review Fixture",
+    email: privateEmail,
+    emailVerified: true,
+    createdAt: at(0),
+    updatedAt: at(0)
+  })
+  const issued: Array<string> = []
+  const revoked: Array<string> = []
+  const founded: Array<DemoGrant> = []
+  const requested: Array<string> = []
+  const spent = MutableRef.make(false)
+  const links: WorkspaceLinks = {
+    site: origin,
+    allows: (address) => Redacted.value(address) === privateEmail,
+    invitations: {
+      issue: ({ issuerId }) =>
+        Effect.sync(() => {
+          issued.push(issuerId)
+        }),
+      revoke: (email) =>
+        Effect.sync(() => {
+          revoked.push(Redacted.value(email))
+        }),
+      request: (email) =>
+        Effect.sync(() => {
+          requested.push(Redacted.value(email))
+        }),
+      redeem: (ticket) =>
+        Effect.suspend(() => {
+          if (Redacted.value(ticket) !== proof || MutableRef.get(spent)) return Effect.fail(DemoEntryRefused.make({}))
+          MutableRef.set(spent, true)
+          return Effect.succeed({ grant: claimed, firstUse: true })
+        })
+    },
+    founding: {
+      found: (grant) =>
+        Effect.sync(() => {
+          founded.push(grant)
+        })
+    }
+  }
+  const app = makeHandler({ store, authStore: AuthStore.Enum.D1, demo: O.some(links) })
+  const post = (input: { readonly path: string; readonly body: Record<string, unknown>; readonly cookie?: string }) =>
+    callAuth({ ...input, app, path: "/api/auth" + input.path, originHeader: origin.origin })
+  return { app, issued, revoked, requested, founded, post, store, spent }
+})
+
+it.effect(
+  "keeps the issuing and revoking actions with a verified operator and the return answer neutral",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    const { post, issued, requested, revoked, spent } = yield* demoSite
+    const body = { email: privateEmail }
+    const anonymous = yield* post({ path: demoPaths.issue, body })
+    const cannotRevoke = yield* post({ path: demoPaths.revoke, body })
+    expect(anonymous.status).toBe(401)
+    expect(cannotRevoke.status).toBe(401)
+    expect(issued).toHaveLength(0)
+    expect(revoked).toHaveLength(0)
+    const sent = yield* post({ path: demoPaths.request, body })
+    const unknown = yield* post({ path: demoPaths.request, body: { email: "other@example.test" } })
+    expect(sent.status).toBe(200)
+    expect(sent.text).toBe(unknown.text)
+    expect(sent.text).not.toContain(privateEmail)
+    expect(requested).toEqual([privateEmail])
+
+    const signedIn = yield* post({
+      path: "/sign-in/email",
+      body: { email: reviewer.email, password: reviewer.password }
+    })
+    expect(signedIn.status).toBe(200)
+    const cookie = signedIn.cookieHeader
+    const issuedOk = yield* post({ path: demoPaths.issue, body, cookie })
+    const wrong = yield* post({ path: demoPaths.issue, body: { email: "other@example.test" }, cookie })
+    const busy = yield* post({ path: demoPaths.redeem, body: { ticket: proof }, cookie })
+    const revokedOk = yield* post({ path: demoPaths.revoke, body, cookie })
+    expect(issuedOk.status).toBe(200)
+    expect(issuedOk.text).not.toContain(proof)
+    expect(wrong.status).toBe(400)
+    expect(busy.status).toBe(409)
+    expect(MutableRef.get(spent)).toBe(false)
+    expect(revokedOk.status).toBe(200)
+    expect(issued).toEqual([reviewer.id])
+    expect(revoked).toEqual([privateEmail])
+  })
+)
+
+it.effect(
+  "opens one regular session after founding, then permits optional passkey registration",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    const { app, founded, store, spent, post } = yield* demoSite
+    const url = new URL("/api/auth" + demoPaths.redeem, origin)
+    const prefetch = yield* Effect.promise(() => app(new Request(url)))
+    expect(prefetch.status).toBeGreaterThanOrEqual(400)
+    const crossSite = yield* callAuth({
+      path: url.pathname,
+      app,
+      originHeader: previewOrigin,
+      body: { ticket: proof }
+    })
+    expect(crossSite.status).toBe(403)
+    expect(MutableRef.get(spent)).toBe(false)
+    const opened = yield* post({ path: demoPaths.redeem, body: { ticket: proof } })
+    expect(opened.status).toBe(200)
+    expect(opened.text).toContain('"firstUse":true')
+    expect(opened.text).not.toContain(privateEmail)
+    expect(opened.text).not.toContain(proof)
+    expect(opened.cookieHeader).toContain("session_token=")
+    expect(founded).toEqual([claimed])
+    const replay = yield* post({ path: demoPaths.redeem, body: { ticket: proof } })
+    expect(replay.status).toBe(400)
+    expect(replay.cookieHeader).not.toContain("session_token=")
+    expect(store["session"]).toMatchObject([
+      { userId: claimed.userId, activeOrganizationId: DemoGrant.workspace(claimed).organizationId }
+    ])
+    const register = new Request(new URL("/api/auth/passkey/generate-register-options", origin), {
+      headers: { cookie: opened.cookieHeader, origin: origin.origin }
+    })
+    const options = yield* Effect.promise(() => app(register))
+    expect(options.status).toBe(200)
+    const body = yield* Effect.promise(() => options.json())
+    expect(body).toMatchObject({ rp: { id: origin.hostname }, user: { name: privateEmail } })
+    expect(store["passkey"]).toHaveLength(0)
+  })
+)
+
 class StoredPasskey extends S.Opaque<StoredPasskey, { readonly brand: unique symbol }>()(
   S.Struct({
     credentialID: S.String.pipe(S.annotateKey({ description: "The credential ID, base64url" })),
@@ -323,7 +473,7 @@ it.effect(
   "a passkey registered on the Postgres store signs a ruling digest, verified for that digest and that key only",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | S.SchemaError> {
     const store = yield* makeStore()
-    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres })
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres, demo: O.none() })
     const signedIn = yield* callAuth({
       app,
       path: "/api/auth/sign-in/email",
@@ -399,7 +549,7 @@ it.effect(
       ClaimUsername: () => Effect.never,
       ReplaceUsername: () => Effect.never
     })
-    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres, usernames })
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres, demo: O.none(), usernames })
     const post = (input: Omit<Parameters<typeof callAuth>[0], "app" | "originHeader">) =>
       callAuth({ app, originHeader: origin.origin, ...input })
     const passwordPath = "/api/auth/sign-in/email"

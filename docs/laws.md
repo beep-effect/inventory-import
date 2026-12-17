@@ -276,6 +276,13 @@ copied tests included, with no override.
   `claude-code` when that is unset) and the peak memory (`peak`, bytes) when `/proc/self/status` gives one, never a
   path or code. A line written before those two fields reads them back as absent.
 
+  The idioms pass also runs the laws on check-selection’s by-file list. `literal-aliases` checks string unions and
+  `readonly` checks properties. `option-identity` checks identity matches outside the defaults law’s scope.
+  `test-asserts` and `test-bodies` read only tests. `unrun-examples` checks example fences in doc comments, with
+  an allowance for `ts check` and none for `ts broken`. They share the edited file’s syntax tree. The hook reads
+  the relevant package ledger at the merge base with main once per batch, so raising a local count cannot silence
+  a refusal. `bun run beep laws late-checks` names any law missing from the edit stage and prints the entry to add.
+
   When a second worktree judges the file, its hook returns counts to the caller. The caller records
   the larger of the two process peaks and times delivery from the start of the batch through its own
   reply. A refusal beyond Cursor’s limit still counts, with delivery unknown. An older checkout can
@@ -303,12 +310,14 @@ copied tests included, with no override.
   `apikey` through Drizzle (`.insert`, `.update`, `.delete`, across imported, aliased, namespaced and local table
   bindings) or raw SQL (`INSERT INTO`, `REPLACE INTO`, `UPDATE ... SET`, `DELETE FROM`, `TRUNCATE`, across literals,
   templates, `sql` tagged templates and static concatenations). Reads, writes to application-owned tables (`activity`,
-  `directoryLink`, `accountRecovery`), Better Auth adapter calls and prose strings pass. No ledger. Four files hold
+  `directoryLink`, `accountRecovery`), Better Auth adapter calls and prose strings pass. No ledger. Five files hold
   named exceptions at exact place counts: `PeopleStore.adapter.ts` (1, soft unlink in `remove`;
   `goals/better-auth-api/decisions/2026-12-09-removing-a-member-stays-our-own-write.md`), `GroupStore.adapter.ts` (1,
-  custom `member.definedRole` in `grant`/`revoke`), `internal/recoveryActivity.ts` (1, atomic operator two-factor
-  recovery CTE; `goals/better-auth-api/decisions/2026-12-11-account-recovery-user-write-stays-ours.md`) and
-  `MemberRowStore.adapter.ts` (5, the projection of an organization's events to its member rows and its anchor).
+  custom `member.definedRole` in `grant`/`revoke`),
+  `internal/recoveryActivity.ts` (1, atomic operator two-factor recovery CTE;
+  `goals/better-auth-api/decisions/2026-12-11-account-recovery-user-write-stays-ours.md`),
+  `MemberRowStore.adapter.ts` (5, projecting organization events) and `internal/demoAccount.ts`
+  (1, [creating the first verified account with the claim](../explorations/better-auth/decisions/2026-12-16-the-first-demo-claim-and-account-commit-together.md)).
 - **Comments carry the why, never who, when or where** (the documentation exploration's decisions "a comment
   carries no provenance", "no path in a comment", "a path into other people's code is a path", "a decision lists what
   it governs" and "the hazard form";

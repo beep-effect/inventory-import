@@ -67,7 +67,7 @@ export const OpenEvidenceLive = OpenEvidence.toLayer(
       CurrentActor
     > {
       const actor = yield* reviewer
-      const streams = yield* store.rows
+      const streams = yield* store.rows(actor.organizationId)
       const rows = proposalsOf(actor.organizationId)(streams)
       const row = A.findFirst(rows, (r) => r.proposal.item === input.item && r.proposal.proposalId === input.proposalId)
       if (O.isNone(row)) return yield* EvidenceNotFound.make({})

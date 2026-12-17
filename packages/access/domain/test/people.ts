@@ -48,7 +48,7 @@ export const accessHandlersInMemory = AccessHandlers.pipe(Layer.provide(AccessMo
 export const prairie = OrganizationId.make("org-prairie")
 /** The organization with one admin, {@link hal}. */
 export const harbor = OrganizationId.make("org-harbor")
-/** An organization no founding was recorded for. */
+/** An organization with no recorded founding, even though a session names {@link una} as its admin. */
 export const unfounded = OrganizationId.make("org-unfounded")
 
 /** The {@link Operator} who founds organizations. */
@@ -64,19 +64,19 @@ const person = ({ organizationId, id }: { readonly organizationId: OrganizationI
   userId: UserId.make(`u-${id}`)
 })
 
-/** Prairie's first admin. */
+/** The first admin of {@link prairie}. */
 export const ana = person({ organizationId: prairie, id: "ana" })
-/** Prairie's editor. */
+/** The editor of {@link prairie}. */
 export const bo = person({ organizationId: prairie, id: "bo" })
-/** Prairie's second admin, made one after joining as an editor. */
+/** The second admin of {@link prairie}, made one after joining as an editor. */
 export const cy = person({ organizationId: prairie, id: "cy" })
-/** Prairie's member who was removed. */
+/** The member removed from {@link prairie}. */
 export const dee = person({ organizationId: prairie, id: "dee" })
-/** Harbor's only admin. */
+/** The only admin of {@link harbor}. */
 export const hal = person({ organizationId: harbor, id: "hal" })
-/** Harbor's editor. */
+/** The editor of {@link harbor}. */
 export const ivy = person({ organizationId: harbor, id: "ivy" })
-/** A person with an account who is no member of Prairie yet. */
+/** A person with an account who has yet to join {@link prairie}. */
 export const eve = person({ organizationId: prairie, id: "eve" })
 /** A session's admin in {@link unfounded}, the organization no one founded. */
 export const una = person({ organizationId: unfounded, id: "una" })

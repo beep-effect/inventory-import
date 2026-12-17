@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab30ba82b1bc1531fa8b918f5657eb273759eee79dbad21ceffd56be14db0881",
+  "review_key": "similar-code:review:v1:07e6574c1090ccbfb6684b302d4bbdb2d9c899acbd4a944e758036d5347b6d35",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listedLawOf and listedLawByFile (listed.ts) are the two one-line entries to the one implementation, listedRun. listedLawOf passes the files named on the command line with changed: none, the run that answers an edit and leaves a fallen number and main's ledger to the whole run; listedLawByFile passes only: [] with changed: some, which holds each changed file as the whole run does and compares the ledger with main's. The shared work is already in listedRun; the two differ only in the scope they select."
+}

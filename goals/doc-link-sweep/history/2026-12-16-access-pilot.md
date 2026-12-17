@@ -286,3 +286,28 @@ an add, the three tagged write outcomes, the people named in the story
 header, the unfounded organization and Priya's missing account. The follow-up
 links these on top of `c46ee6a8fd`, which also changed the removal handler
 and added a port. The next full inventory must include those changes.
+
+[PR #2105](https://github.com/beep-effect/inventory-import/pull/2105) merged as
+`8d446f49d0` with all four required checks passing. CodeRabbit reported a usage
+cap and gave no review. The local documentation-link law passed all 236 tasks
+on `48157df8be`. Its access-domain tree matches the merge. The full reread took
+23 minutes 11 seconds and made 58 calls. Both ballots covered all 777 distinct
+items across 149 batches. All eight previous findings cleared.
+
+Seventeen other blocks remained open, none escalated. Both readers requested
+links in five blocks for held directory changes, two stored handlers and eight
+fixture descriptions. On the two splits the follow-up links the account state
+in the membership row and the four refusals in the add stories. These edits
+still need independent verification.
+
+On [PR #2115](https://github.com/beep-effect/inventory-import/pull/2115),
+all four required checks passed on `8aa86cd540`. The local documentation-link
+law passed all 236 tasks. The reread took 21 minutes 39 seconds and made
+54 calls. Both readers covered the same 777 items in 149 batches. All 17
+previous findings cleared. One new split remained, with no escalation.
+
+One reader found the link to the encoded seed sufficient. The other wanted
+the details to explain where the tables and normalized keys come from.
+The follow-up links the table definitions in `AccessMemoryState` and the
+email key derivation in `SeedAccount`, keeping the encoded link. Both
+symbols were already in scope. This edit still needs independent review.

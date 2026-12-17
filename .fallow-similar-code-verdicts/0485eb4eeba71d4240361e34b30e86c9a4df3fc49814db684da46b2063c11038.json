@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0485eb4eeba71d4240361e34b30e86c9a4df3fc49814db684da46b2063c11038",
+  "review_key": "similar-code:review:v1:af14612a88b773018f9ab1914269e08090bd578e3b5e52c49968073c94427eed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both routes share authStartup and composeAuth. The website builds one D1 layer and enables demo links only for a matching HTTPS origin. The trial chooses a PostgreSQL browser or directory driver per request and keeps recovery and directory plugins separate. Combining the routes would mix those plugin and storage policies."
+}

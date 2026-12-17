@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:594a3d0846265cce76e580a57cdf18358fc313bfc81ec52a217ea22aa8d92d44",
+  "review_key": "similar-code:review:v1:852d4c87a4e97556a1e31218b0c5e2c31d1714e7af6840263bac729e367f8f77",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Organization roles define permissions and a base role within an organization. A passkey records authentication data for one account. Sharing the ownership column would target the wrong parent table."
+}

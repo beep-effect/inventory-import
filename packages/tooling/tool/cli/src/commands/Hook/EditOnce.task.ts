@@ -61,6 +61,8 @@ import { ImportRepairs } from "../Fix/ImportRepairs.service.ts"
 import { safeFixSpecs } from "../Fix/SafeFixes.data.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { formatHook, formatted } from "../Laws/FormatHook.task.ts"
+import type { EditLedger } from "../Laws/internal/ledger.ts"
+import { editLedger } from "../Laws/internal/ledger.ts"
 import { readProgram } from "../Laws/internal/tryCode.ts"
 import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
 import {
@@ -468,6 +470,7 @@ const judgesHere = Effect.fn("EditOnce.judgesHere")(function* (input: {
  * under the hook; laws that outlast the deadline say nothing, and the notice is said all the same.
  */
 const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
+  readonly main: EditLedger
   readonly payload: string
   readonly here: string
   readonly fixes: EditFixes
@@ -487,9 +490,12 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   const done = yield* local ? write : write.pipe(within(Repo.layer({ cwd: edited.value.root })))
   if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped, done: O.some(done), ending }
   const left = yield* timeLeft(input.started)
-  const said = yield* lawHooksAnswerOn({ ...judged, here: edited.value.root, relay: input.recipient.relay }).pipe(
-    Effect.timeoutOption(left)
-  )
+  const said = yield* lawHooksAnswerOn({
+    ...judged,
+    main: input.main,
+    here: edited.value.root,
+    relay: input.recipient.relay
+  }).pipe(Effect.timeoutOption(left))
   const answer = withNotice({ answer: O.flatten(said), done })
   const outcome = O.isNone(said) ? "Skipped" : judgedAs(answer)
   return { child: O.none(), answer, done: O.some(done), ending, outcome }
@@ -685,6 +691,11 @@ const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.
       "EditOnce.task.ts",
       "EditHook.task.ts",
       "EditStage.data.ts",
+      "../Laws/internal/listed.ts",
+      "../Laws/internal/ledger.ts",
+      "../Laws/LoopLaws.check.ts",
+      "../Laws/Shapes.check.ts",
+      "../Laws/UnrunExamples.check.ts",
       "../Laws/SchemaOperations.check.ts",
       "../Laws/internal/schemaOperationsCode.ts"
     ],
@@ -696,6 +707,7 @@ const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.
 
 /** Time one file separately, then record delivery only once the whole reply has been emitted. */
 const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
+  readonly main: EditLedger
   readonly recipient: Recipient
   readonly source: Effect.Effect<HookSource, never, Repo>
   readonly digest: Effect.Effect<O.Option<string>, never, Repo>
@@ -807,10 +819,13 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
       Effect.catchCause(() => Effect.succeedNone)
     )
   )
+  const main = editLedger()
   const measured = yield* Effect.forEach(
     payloadsOf(input.payload),
     (one) =>
-      fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written, recipient, source, digest })),
+      fromHere((here) =>
+        recordedCall({ payload: one, here, fixes: hereFixes, written, recipient, source, digest, main })
+      ),
     { concurrency: 1 }
   )
   const calls = A.getSomes(measured)

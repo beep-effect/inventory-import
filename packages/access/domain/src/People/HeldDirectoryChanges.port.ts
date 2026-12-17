@@ -1,5 +1,5 @@
 /**
- * The boundary between directory assertions and an admin's membership decisions.
+ * {@link HeldDirectoryChanges} keeps directory assertions pending until an admin decides whether to apply them.
  *
  * @packageDocumentation
  */
@@ -21,16 +21,18 @@ import { $I } from "../internal/identity.ts"
 import type { MemberCommands } from "./MemberCommands.port.ts"
 import type { PeopleStore } from "./PeopleStore.port.ts"
 
-/** Holds directory changes and gives the current organization's admins control over them.
+/** Operations that {@link HeldDirectoryChanges} provides to hold changes for the organization's admins.
  *
  * @category services
  */
 export interface HeldDirectoryChangesShape {
-  /** Keep an assertion pending. Replaying the same directory revision holds it only once. */
+  /** Keep a {@link HeldDirectoryChange} pending. Replaying the same directory revision with the same
+   * {@link HeldDirectoryKey} holds it only once. */
   readonly hold: (change: HeldDirectoryChange) => Effect.Effect<void, StorageUnavailable>
   /** Read pending changes for the current admin's organization; anyone who is not an admin reads none. */
   readonly list: Effect.Effect<ReadonlyArray<HeldDirectoryChange>, StorageUnavailable, CurrentActor>
-  /** Apply the change as the current admin through the organization’s People writer, then mark it confirmed. */
+  /** Apply the change as the current admin, then mark it confirmed. Use {@link MemberCommands} once the
+   * access model has founded the organization and {@link PeopleStore} before then. */
   readonly confirm: (
     key: HeldDirectoryKey
   ) => Effect.Effect<
@@ -46,6 +48,7 @@ export interface HeldDirectoryChangesShape {
 
 /** The pending directory changes an admin can confirm or dismiss.
  *
+ * @see {@link HeldDirectoryChangesShape} for the operations that hold, list, confirm and dismiss changes
  * @category services
  */
 export class HeldDirectoryChanges extends Context.Service<HeldDirectoryChanges, HeldDirectoryChangesShape>()(

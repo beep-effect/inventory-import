@@ -11,6 +11,13 @@ import { Access } from "./Access.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Private service-binding operation that accepts a demo grant for verification against the completed-claim ledger.
+ *
+ * @category constants
+ */
+export const demoFoundingPath = "/access/server/demo-founding"
+
+/**
  * What the site's server may send to the access model: add a person as a member, and read whether an organization was
  * founded
  *

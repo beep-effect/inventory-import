@@ -18,6 +18,7 @@ import * as Struct from "effect/Struct"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { ByFileLaw } from "../src/commands/Check/LawsByFile.schema.ts"
 import type { PressureHarness } from "../src/commands/Check/Pressure.schema.ts"
 import { PressureTake } from "../src/commands/Check/Pressure.schema.ts"
 import {
@@ -360,19 +361,44 @@ describe("a window's refusals", () => {
     expect(A.some(lines, (line) => line === "late with an unknown end: 2 (write unknown)")).toBe(true)
   })
 
+  const sourceOf = (laws: ReadonlyArray<string>) =>
+    A.join(
+      A.map(laws, (law) => `law: "${law}"`),
+      "\n"
+    )
+
+  it("refuses a compared law missing from both the hook and the edit list and prints the entry", () => {
+    const editStage = A.filter(ByFileLaw.literals, (law) => law !== "readonly")
+    const findings = lateCheckFindings({
+      workflow,
+      listed: ["The one check"],
+      editStage,
+      hookSource: sourceOf(editStage)
+    })
+    expect(findings).toEqual([
+      LateChecksFinding.cases.Fail.make({}),
+      LateChecksFinding.cases.MissingByFile.make({ law: "readonly" })
+    ])
+    expect(A.map(findings, LateChecksFinding.lateChecksSentence)).toContainEqual(
+      expect.objectContaining({ text: expect.stringContaining('Add "readonly",') })
+    )
+  })
+
   it("holds a workflow whose refusing step is the late list and whose edit stage is the hook", () => {
+    const editStage = ["defaults", ...ByFileLaw.literals]
+    const hookSource = sourceOf(editStage)
     const held = lateCheckFindings({
       workflow,
       listed: ["The one check"],
-      editStage: ["defaults"],
-      hookSource: 'law: "defaults"'
+      editStage,
+      hookSource
     })
     expect(A.map(held, LateChecksFinding.guards.Held)).toEqual([true])
     const missing = lateCheckFindings({
       workflow,
       listed: ["The one check", "Not a step"],
-      editStage: ["defaults"],
-      hookSource: 'law: "defaults"'
+      editStage,
+      hookSource
     })
     expect(A.map(missing, LateChecksFinding.guards.Fail)).toEqual([true, false])
     expect(A.map(missing, LateChecksFinding.guards.Unknown)).toEqual([false, true])
@@ -394,8 +420,8 @@ describe("a window's refusals", () => {
         lateCheckFindings({
           workflow: withSetup,
           listed: ["The one check"],
-          editStage: ["defaults"],
-          hookSource: 'law: "defaults"'
+          editStage,
+          hookSource
         }),
         LateChecksFinding.guards.Held
       )

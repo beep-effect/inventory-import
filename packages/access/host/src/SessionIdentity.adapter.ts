@@ -111,6 +111,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
     readonly passkey?: boolean
     readonly authenticator?: boolean
     readonly emailCode?: boolean
+    readonly demoLinks?: boolean
     readonly sso?: boolean
     readonly widgetSiteKey?: string | undefined
   }) =>
@@ -122,6 +123,14 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
         const settings = yield* authSettings(build)
         const providers = configuredProviders(settings)
         const userIds = A.map(decodedSeededAccounts, (account) => account.userId)
+        // These sign-in choices depend on this stage, so resolve them once for the lifetime of the layer.
+        const enabled = (flag?: boolean) => (flag === true ? O.some(true) : O.none())
+        const methods = {
+          authenticator: enabled(build.authenticator),
+          emailCode: enabled(build.emailCode),
+          demoLinks: enabled(build.demoLinks),
+          sso: enabled(build.sso)
+        }
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
         ): Effect.fn.Return<SessionState, StorageUnavailable> {
@@ -134,11 +143,9 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
             passkey:
               build.passkey === true ? O.map(settings.publicUrl, (site) => site.protocol === "https:") : O.none(),
-            authenticator: build.authenticator === true ? O.some(true) : O.none(),
-            emailCode: build.emailCode === true ? O.some(true) : O.none(),
+            ...methods,
             googleClientId: O.map(providers.google, ({ clientId }) => clientId),
             microsoft: O.map(providers.microsoft, () => true),
-            sso: build.sso === true ? O.some(true) : O.none(),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
             ),

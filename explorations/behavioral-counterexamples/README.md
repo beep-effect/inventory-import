@@ -33,3 +33,4 @@ Run `bun run beep docs links explorations/behavioral-counterexamples` or search 
 - 2026-12-16. [Test discovery with a hidden change and a valid control](decisions/2026-12-16-test-discovery.md).
 - 2026-12-16. [Run one workflow experiment on demand](decisions/2026-12-16-one-experiment.md).
 - 2026-12-16. [Graduate the exploration and hold the goal](decisions/2026-12-16-workflow-counterexamples-brief-matches.md).
+- 2026-12-16. [A read returns the last committed snapshot](decisions/2026-12-16-workflow-pilot-reads.md).

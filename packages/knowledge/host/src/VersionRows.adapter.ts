@@ -1,7 +1,7 @@
 /**
  * `VersionRows` on D1: each work item's publication history, as the `VersionRows` projection folds it, kept in
- * `knowledgeRow` under the projection's name. An event handed twice applies once, and a batch whose row moved since it
- * was read fails whole.
+ * `knowledgeRow` under the projection's name and the item's organization. An event handed twice applies once, and a
+ * batch whose row moved since it was read fails whole.
  *
  * @packageDocumentation
  */
@@ -25,8 +25,8 @@ import { projectionRows } from "./internal/projectionRows.ts"
  *
  * **Details**
  *
- * Each row is a work item's state as the projection folds it, stored as JSON. `rows` reads every item of every
- * organization; the queries keep an actor's own organization.
+ * Each row is a work item's state as the projection folds it, stored as JSON under the organization owning the item.
+ * `rows` reads one organization's items only, filtered in SQL.
  *
  * @category layers
  */

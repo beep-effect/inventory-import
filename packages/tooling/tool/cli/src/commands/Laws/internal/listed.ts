@@ -29,7 +29,7 @@ import type { RewriteDraft } from "../../Fix/Fix.schema.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
-import type { Ledger } from "./ledger.ts"
+import type { EditLedger, Ledger } from "./ledger.ts"
 import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
@@ -90,6 +90,8 @@ export interface ListedSpec {
   readonly leftOut: ReadonlyArray<string>
   /** Whether the files beep-effect's kit holds by their hashes are not read either (`kit.ts`). */
   readonly leavesHashedKit: boolean
+  /** Skip a syntax visitor that cannot find a place here, without narrowing the full ledger audit. */
+  readonly readsEdit?: (file: string) => boolean
   /** A narrower source scope, such as the UI packages discovered from their manifests. */
   readonly readsFile?: (file: string) => boolean
   /**
@@ -1198,6 +1200,12 @@ export const listedLawOf = (law: {
 }): Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo> =>
   listedRun({ spec: law.spec, only: law.only, changed: O.none() })
 
+interface CapturedEdit {
+  readonly files: ReturnType<typeof listedFiles>
+  readonly reader: Effect.Effect<ReturnType<typeof listedReader>, RepoError>
+  readonly main?: EditLedger
+}
+
 /**
  * Runs `law.spec`'s law by file: over the files `law.changed` names (paths from the root, since the commit its ledger is
  * compared with, a deleted file and both names of a move among them), against main's ledger. Each named file is held
@@ -1209,10 +1217,11 @@ export const listedLawOf = (law: {
  * @category programs
  */
 export const listedLawByFile = (law: {
+  readonly edit?: CapturedEdit
   readonly spec: ListedSpec
   readonly changed: ReadonlyArray<string>
 }): Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo> =>
-  listedRun({ spec: law.spec, only: [], changed: O.some(law.changed) })
+  listedRun({ ...law, only: [], changed: O.some(law.changed) })
 
 /** The findings of a refused run, under its verdict: broken where a place is new or a number grew, else unheld. */
 const refusedWith = (problems: ReadonlyArray<ListedFinding>): ReadonlyArray<ListedFinding> =>
@@ -1240,27 +1249,29 @@ const againstMain = (run: {
   })
 
 /**
- * What a run reads. Named on the command line (`named`): what an edit is answered with at once. By file (`changed`):
- * as the whole run holds each file, and a change that names no file the law reads reads none; `held` is then the
- * ledger's lines for the changed files, and otherwise the whole ledger.
+ * What a run reads. Named on the command line: what an edit is answered with at once. By file (`changed`): as the
+ * whole run holds each file, and a change that names no file the law reads reads none; `held` is then the ledger's
+ * lines for the changed files, and otherwise the whole ledger. A run is `quiet` when it answers an edit, by name or
+ * against main's ledger (`main`): it says only what the edit added.
  */
 const scopeOf = (run: {
   readonly changed: O.Option<ReadonlyArray<string>>
+  readonly main: EditLedger | undefined
   readonly only: ReadonlyArray<string>
   readonly listed: ReadonlyArray<string>
 }): {
-  readonly named: boolean
+  readonly quiet: boolean
   readonly files: ReadonlyArray<string>
   readonly held: (ledger: Ledger) => Ledger
 } =>
   O.match(run.changed, {
     onNone: () => ({
-      named: A.isReadonlyArrayNonEmpty(run.only),
+      quiet: A.isReadonlyArrayNonEmpty(run.only),
       files: namedIn({ asked: run.only, listed: run.listed }),
       held: (ledger: Ledger) => ledger
     }),
     onSome: (changed) => ({
-      named: false,
+      quiet: run.main !== undefined,
       files: A.filter(run.listed, (file) => A.contains(changed, file)),
       held: (ledger: Ledger) => R.filter(ledger, (_, file: string) => A.contains(changed, file))
     })
@@ -1271,7 +1282,9 @@ const scopeOf = (run: {
  *
  * @category models
  */
-export type ListedEdit = (spec: ListedSpec) => Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo>
+export type ListedEdit = (
+  spec: ListedSpec & { readonly main?: EditLedger }
+) => Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo>
 
 /**
  * Share the Git membership check, kit manifests and parsed source only within one edit. Git still decides
@@ -1324,12 +1337,96 @@ export const listedEdit = Effect.fn("listed.listedEdit")(function* (
   const files = Effect.fnUntraced(function* (
     spec: ListedSpec
   ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+    if (spec.readsEdit !== undefined && !spec.readsEdit(file)) return Result.succeed(A.empty<string>())
     const hashedKit = spec.leavesHashedKit ? yield* kit : []
     if (!readsFileOf(spec, { file, hashedKit })) return Result.succeed(A.empty<string>())
     return yield* present
   })
-  return (spec: ListedSpec) =>
-    listedRun({ spec, only: [path], changed: O.none(), edit: { files: files(spec), reader } })
+  return (spec: ListedSpec & { readonly main?: EditLedger }) => {
+    const edit = { files: files(spec), reader }
+    return spec.main === undefined
+      ? listedRun({ spec, only: [path], changed: O.none(), edit })
+      : listedLawByFile({ spec, changed: [file], edit: { ...edit, main: spec.main } })
+  }
+})
+
+/**
+ * The ledger a run holds its files to: none for a law without one, main's part for the first file of an edit, else
+ * the working ledger.
+ */
+const ledgerOf = Effect.fnUntraced(function* (run: {
+  readonly spec: ListedSpec
+  readonly main: EditLedger | undefined
+  readonly first: O.Option<string>
+}): Effect.fn.Return<Result.Result<Ledger, string>, RepoError, Repo> {
+  if (O.isNone(run.spec.ledger)) return Result.succeed<Ledger>({})
+  if (run.main === undefined) return yield* readLedger(run.spec.ledger.value)
+  // An edit of a file the law does not read holds nothing, and reads no ledger.
+  if (O.isNone(run.first)) return Result.succeed<Ledger>({})
+  const held = yield* run.main({ file: run.first.value, shard: run.spec.ledger.value })
+  return Result.succeed(held)
+})
+
+/**
+ * What the places found in one file say against the ledger. A `quiet` run answers an edit: it says a new place and a
+ * number that grew, and leaves a number that fell or an allowance no longer needed to the run over the whole tree.
+ */
+const heldTo = (at: {
+  readonly spec: ListedSpec
+  readonly file: string
+  readonly found: ReadonlyArray<number>
+  readonly ledger: Ledger
+  readonly quiet: boolean
+}): ReadonlyArray<ListedFinding> => {
+  const { spec, file, found } = at
+  const excepted = exceptedIn(spec)(file)
+  if (A.length(found) < excepted) {
+    return A.of(
+      ListedFinding.cases.Ledger.make({
+        said: `${file}  holds ${A.length(found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
+      })
+    )
+  }
+  const locations = () => A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` }))
+  return O.match(standingOf(at.ledger, { file, now: A.length(found) - excepted }), {
+    onNone: () => (A.length(found) === excepted ? [] : locations()),
+    onSome: (standing) =>
+      at.quiet && !Standing.guards.Grew(standing)
+        ? []
+        : O.match(
+            standingWords(
+              standing,
+              O.getOrElse(spec.ledger, () => spec.check)
+            ),
+            {
+              onNone: () => [],
+              onSome: (words) => {
+                const count = ListedFinding.cases.Standing.make({ file, words, standing })
+                return Standing.guards.Grew(standing) ? A.prepend(locations(), count) : A.of(count)
+              }
+            }
+          )
+  })
+}
+
+/** What one file says against the ledger, read from the folder or through the reader an edit captured. */
+const saidOf = Effect.fnUntraced(function* (at: {
+  readonly spec: ListedSpec
+  readonly file: string
+  readonly edit: CapturedEdit | undefined
+  readonly ledger: Ledger
+  readonly quiet: boolean
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
+  const { spec, file } = at
+  const repo = yield* Repo
+  const reader = yield* at.edit === undefined
+    ? Effect.map(repo.text(repo.join(repo.root, file)), (source) => listedReader({ file, source }))
+    : at.edit.reader
+  return LawRead.$match(reader(spec.offsets), {
+    Stopped: ({ line, unread }) =>
+      A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
+    Read: ({ found }) => heldTo({ spec, file, found, ledger: at.ledger, quiet: at.quiet })
+  })
 })
 
 /** A listed law over the whole tree, the files named on the command line, or the files changed since main. */
@@ -1337,72 +1434,28 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
   readonly only: ReadonlyArray<string>
   readonly changed: O.Option<ReadonlyArray<string>>
-  readonly edit?: {
-    readonly files: ReturnType<typeof listedFiles>
-    readonly reader: Effect.Effect<ReturnType<typeof listedReader>, RepoError>
-  }
+  readonly edit?: CapturedEdit
 }): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
   const { spec, only, changed } = law
   const repo = yield* Repo
-  const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
-  if (Result.isFailure(ledger)) return refusedWith([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const listed = yield* law.edit === undefined ? listedFiles(spec) : law.edit.files
   if (Result.isFailure(listed)) return refusedWith([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
-  const { named, files, held } = scopeOf({
+  const main = law.edit?.main
+  const { quiet, files, held } = scopeOf({
     changed,
+    main,
     listed: listed.success,
     only: A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
   })
+  const ledger = yield* ledgerOf({ spec, main, first: A.head(files) })
+  if (Result.isFailure(ledger)) return refusedWith([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const found = yield* Effect.forEach(
     files,
-    (file) =>
-      Effect.map(
-        law.edit === undefined
-          ? Effect.map(repo.text(repo.join(repo.root, file)), (source) => listedReader({ file, source }))
-          : law.edit.reader,
-        (reader): ReadonlyArray<ListedFinding> => {
-          const read = reader(spec.offsets)
-          return LawRead.$match(read, {
-            Stopped: ({ line, unread }) =>
-              A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
-            Read: ({ found }) => {
-              const excepted = exceptedIn(spec)(file)
-              if (A.length(found) < excepted) {
-                return A.of(
-                  ListedFinding.cases.Ledger.make({
-                    said: `${file}  holds ${A.length(found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
-                  })
-                )
-              }
-              const locations = () =>
-                A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` }))
-              return O.match(standingOf(ledger.success, { file, now: A.length(found) - excepted }), {
-                onNone: () => (A.length(found) === excepted ? [] : locations()),
-                onSome: (standing) =>
-                  named && !Standing.guards.Grew(standing)
-                    ? []
-                    : O.match(
-                        standingWords(
-                          standing,
-                          O.getOrElse(spec.ledger, () => spec.check)
-                        ),
-                        {
-                          onNone: () => [],
-                          onSome: (words) => {
-                            const count = ListedFinding.cases.Standing.make({ file, words, standing })
-                            return Standing.guards.Grew(standing) ? A.prepend(locations(), count) : A.of(count)
-                          }
-                        }
-                      )
-              })
-            }
-          })
-        }
-      ),
+    (file) => saidOf({ spec, file, edit: law.edit, ledger: ledger.success, quiet }),
     { concurrency: 1 }
   )
   // By file, the ledger's lines for the named files are compared with main's, against every file the law reads.
-  const against = named ? [] : yield* againstMain({ spec, now: held(ledger.success), files: listed.success })
+  const against = quiet ? [] : yield* againstMain({ spec, now: held(ledger.success), files: listed.success })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)

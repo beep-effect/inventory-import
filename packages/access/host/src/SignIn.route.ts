@@ -38,6 +38,7 @@ import { authDatabaseOver } from "./AuthDatabase.config.ts"
 import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
+import type { WorkspaceLinks } from "./WorkspaceLinks.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 
 /**
@@ -60,6 +61,8 @@ export const signIn = (options: {
    * integration stage's provider is approved; tests and a local run pass the synthetic mailbox.
    */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
+  /** Only the configured review site supplies a delivery boundary and a founding authority. */
+  readonly demo?: O.Option<WorkspaceLinks>
   /**
    * Serve Better Auth's OpenAPI document at /api/auth/open-api/generate-schema (AuthReference.config.ts), for the
    * API reference page: a development build only, where that page is. Off, the route answers 404.
@@ -71,6 +74,12 @@ export const signIn = (options: {
       const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
         production: options.production
       })
+      const demo = O.fromUndefinedOr(options.demo).pipe(
+        O.flatten,
+        O.filter(({ site }) =>
+          O.exists(settings.publicUrl, (url) => url.protocol === "https:" && url.origin === site.origin)
+        )
+      )
       return BetterAuth.layer(keys, (resolved) => {
         const built = authRules({
           baseURL: resolved.baseURL,
@@ -98,7 +107,8 @@ export const signIn = (options: {
           rules: built,
           store: AuthStore.Enum.D1,
           declared: authPlugins({
-            passkeySite: O.none(),
+            passkeySite: O.map(demo, ({ site }) => site),
+            demo,
             challenge: O.none(),
             usernames,
             signInCodes: options.signInCodes,

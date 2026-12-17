@@ -2,7 +2,7 @@
 type: Goal
 title: Finding workflow counterexamples
 description: Test whether an agent and a bounded search can find a hidden behavioral change, accept a legal control and uncover a missing rule.
-status: active
+status: done
 from: explorations/behavioral-counterexamples
 ---
 
@@ -39,18 +39,18 @@ domain, new shared package, required search in CI or retained archive of generat
 
 ## Acceptance
 
-- [ ] With `bun run beep scratch test workflow-counterexamples` on the recorded fixtures,
+- [x] With `bun run beep scratch test workflow-counterexamples` on the recorded fixtures,
       reproduce the [two public cases](../../explorations/behavioral-counterexamples/research/01-two-workflow-histories.md).
       Show the race before and after the repair. Distinguish conflicting final messages from
       a provisional approval followed by a final denial. Remove overlap from the failure case.
-- [ ] Run the same frozen search against the blind pair. Record the command and inputs in
+- [x] Run the same frozen search against the blind pair. Record the command and inputs in
       a dated report. Replay the minimized failure with `bun run beep scratch test workflow-counterexamples`
       on fresh instances with and without the hidden change. It must identify the violated rule,
       accept the valid control and expose no answer to the search author before the verdict.
-- [ ] Replay an example for a previously unstated assumption with the same test command.
+- [x] Replay an example for a previously unstated assumption with the same test command.
       Present Benjamin with two plausible readings and their observable consequences. Record
       the question and its disposition. The public message rule is already settled.
-- [ ] Run `bun run beep scratch check` and the focused replays. Record search, shrinking and
+- [x] Run `bun run beep scratch check` and the focused replays. Record search, shrinking and
       replay times, compute cost, misses, false alarms and untested schedules. Keep the short
       replays and a procedure naming the inputs a second domain would supply. Check the report
       and its links with `bun run beep docs check`.

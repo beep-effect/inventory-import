@@ -76,7 +76,8 @@ export {
  *
  * **Details**
  *
- * The accounts, memberships, and audit lines supplied to the access twin.
+ * The access twin starts with the tables defined by {@link AccessMemoryState}. For each account supplied,
+ * {@link SeedAccount} derives the normalized lookup key from the email address. Missing tables start empty.
  *
  * @see {@link AccessSeedInput.Encoded} for the tables a test can supply to the access services
  * @category models

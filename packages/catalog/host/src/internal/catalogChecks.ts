@@ -5,13 +5,11 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
+import type * as R from "effect/Record"
 
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 
-import { columnChecks, encodedRules } from "@beep/d1/ViolationRules"
+import { checksForRow } from "@beep/d1/ViolationRules"
 
 import { catalogRows } from "./catalogRows.ts"
 
@@ -26,5 +24,4 @@ export const catalogChecks = ({
 }: {
   readonly table: keyof typeof catalogRows
   readonly columns: R.ReadonlyRecord<string, AnySQLiteColumn>
-}) =>
-  columnChecks(A.map(encodedRules({ table, columns: R.values(columns), row: catalogRows[table] }), Result.getOrThrow))
+}) => checksForRow({ table, row: catalogRows[table] })(columns)

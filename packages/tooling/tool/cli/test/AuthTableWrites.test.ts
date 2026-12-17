@@ -125,12 +125,15 @@ const shadowed = (member: string) => db.update(member)
         { file: "packages/access/host/src/PeopleStore.adapter.ts", places: 1 },
         { file: "packages/access/host/src/GroupStore.adapter.ts", places: 1 },
         { file: "packages/access/host/src/internal/recoveryActivity.ts", places: 1 },
+        { file: "packages/access/host/src/internal/demoAccount.ts", places: 1 },
         { file: "packages/access/host/src/MemberRowStore.adapter.ts", places: 5 }
       ])
       const oneWrite = `${header}import { member } from "./Member.table.ts"\ndb.update(member)\n`
+      const insertUser = `${header}import { user } from "../User.table.ts"\ndb.insert(user)\n`
       const passingSaid = yield* inTree(
         {
           "packages/access/host/src/PeopleStore.adapter.ts": oneWrite,
+          "packages/access/host/src/internal/demoAccount.ts": insertUser,
           "packages/access/host/src/GroupStore.adapter.ts": oneWrite,
           "packages/access/host/src/internal/recoveryActivity.ts": `${header}const q = 'UPDATE "user" SET "twoFactorEnabled" = false'\n`,
           "packages/access/host/src/Clean.adapter.ts": `${header}export const ok = "SELECT id FROM member"\n`,
@@ -148,6 +151,7 @@ const shadowed = (member: string) => db.update(member)
       const brokenSaid = yield* inTree(
         {
           "packages/access/host/src/PeopleStore.adapter.ts": `${oneWrite}db.delete(member)\n`,
+          "packages/access/host/src/internal/demoAccount.ts": `${insertUser}db.update(user)\n`,
           "packages/access/host/src/Rogue.adapter.ts": oneWrite
         },
         Effect.gen(function* () {
@@ -157,6 +161,7 @@ const shadowed = (member: string) => db.update(member)
         })
       )
       expect(brokenSaid).toContain("err: packages/access/host/src/PeopleStore.adapter.ts:7")
+      expect(brokenSaid).toContain("err: packages/access/host/src/internal/demoAccount.ts:7")
       expect(brokenSaid).toContain("err: packages/access/host/src/Rogue.adapter.ts:7")
     })
   )
