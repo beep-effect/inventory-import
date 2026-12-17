@@ -2,7 +2,7 @@
 type: Goal
 title: Evidence and corrections for a goal step
 description: Prove in memory what was known about a blocked step at two different times, including after a correction or withdrawal.
-status: active
+status: done
 from: explorations/federated-knowledge
 ---
 
@@ -35,18 +35,18 @@ Keep the event envelope when evolving state. Check the ruling digest in `decide`
 
 Run `bun run check` in hosted CI for the [54 ordered tests](../../explorations/federated-knowledge/design/06-build-vendor-and-phased-plan.md).
 
-- [ ] `Exports.test.ts`, `Values.property.test.ts` and `Catalogs.test.ts` verify public exports, numbered step
+- [x] `Exports.test.ts`, `Values.property.test.ts` and `Catalogs.test.ts` verify public exports, numbered step
   references, nonempty support, required time inputs and closed vocabularies. Only Blocked and Cleared are claimable.
-- [ ] `Digest.property.test.ts` and `Digest.test.ts` prove evidence order leaves the proposal digest unchanged
+- [x] `Digest.property.test.ts` and `Digest.test.ts` prove evidence order leaves the proposal digest unchanged
   and bind each ruling to its organization, proposal, reviewed head, action and command ID.
-- [ ] `AsOf.property.test.ts` answers Blocked for T-17 at December 2 noon as known at 18:00 that day and
+- [x] `AsOf.property.test.ts` answers Blocked for T-17 at December 2 noon as known at 18:00 that day and
   Not blocked as known at 10:00 on December 3. Cover Changed, Refuted, withdrawal and missing history.
-- [ ] `WorkItem.story.test.ts` and `Separation.story.test.ts` enforce signed human admin rulings, current heads,
+- [x] `WorkItem.story.test.ts` and `Separation.story.test.ts` enforce signed human admin rulings, current heads,
   probe requirements, replay safety and final withdrawal. Acceptance closes matching pending proposals only
   when the state and full dependency reason including its target match.
-- [ ] `Reads.story.test.ts` exercises all eight reads. Only the review queue returns proposal notes, agents
+- [x] `Reads.story.test.ts` exercises all eight reads. Only the review queue returns proposal notes, agents
   cannot open evidence, and the pulse counts each open step once without per-agent figures.
-- [ ] `Api.test.ts` exposes four commands on the server and only reads on the member API.
+- [x] `Api.test.ts` exposes four commands on the server and only reads on the member API.
   `WorkItem.prove.test.ts` proves all eight transition rules and `Knowledge.verify.test.ts` checks the model lock.
 
 ## Decisions

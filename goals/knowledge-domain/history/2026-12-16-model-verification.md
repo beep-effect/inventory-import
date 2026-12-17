@@ -142,3 +142,13 @@ Knowledge hosts. It checks each prefix against a state table, including refusals
 commands as a viewer. This covers every ordering through depth three for one proposal and one step.
 The fixtures narrow input coverage. The existing stories exercise other proposals, stale heads, invalid
 signatures, corrections and duplicate settlement.
+
+## Hosted results
+
+[PR #2053](https://github.com/beep-effect/inventory-import/pull/2053) merged into `main` as `b3c25c3ac8`.
+All 40 checks passed on `abf0cd37f5`. The hosted [check, test and build gate](https://github.com/beep-effect/inventory-import/actions/runs/49940826312/job/153940398014)
+passed for the implementation through scenario 52. [Prove](https://github.com/beep-effect/inventory-import/actions/runs/49940826312/job/153929485350)
+proved the eight transition rules for scenario 53 under the stated assumptions.
+[Verify](https://github.com/beep-effect/inventory-import/actions/runs/49940826312/job/153929485310)
+passed the lock and assumption checks for scenario 54, along with all 64 command triples and 256 viewer
+attempts. The final test uses a table of expected outcomes for each state and command.
