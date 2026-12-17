@@ -39,6 +39,7 @@ it("52. only the server sends commands and neither API exposes import or rewrite
   expect(KnowledgeServer.commands).toHaveLength(4)
   expect(KnowledgeMember.commands).toHaveLength(0)
   expect(names(KnowledgeMember)).toEqual([
+    "GetPendingProposal",
     "GetPulse",
     "GetReviewMeasures",
     "GetWorkItem",

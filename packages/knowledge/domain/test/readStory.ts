@@ -17,6 +17,7 @@ import * as Str from "effect/String"
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
+import type { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
@@ -68,7 +69,7 @@ const story = Effect.gen(function* () {
     expect(result.result).toBe("Committed")
     yield* drain
   })
-  return { admin, agent, commit, receipts }
+  return { admin, agent, client, commit, receipts }
 })
 
 const plan = EvidenceRef.make({
@@ -289,4 +290,29 @@ export const closureStory = Effect.gen(function* () {
     openedAt: 7 * minute
   })
   return yield* admin.GetReviewMeasures(period).pipe(Effect.orDie)
+})
+
+/** What `reader` reads of `proposalId` for signing: the answer, or the name of its refusal. */
+const toSign = (read: { readonly reader: Client; readonly proposalId: string }) =>
+  read.reader
+    .GetPendingProposal({ proposalId: ProposalId.make(read.proposalId) })
+    .pipe(Effect.match({ onSuccess: (answer): PendingProposalAnswer | string => answer, onFailure: (e) => e._tag }))
+
+export const signingStory = Effect.gen(function* () {
+  const { admin, agent, client, commit } = yield* story
+  const elsewhere = yield* client(identity("OtherOrganization"))
+  const editor = yield* client(identity("Editor"))
+  yield* commit(submit)
+  yield* commit({ ...report("self"), evidence: plan })
+  yield* commit({ ...clearance, id: "clearance", proposalId: "cleared" })
+  const pending = yield* toSign({ reader: admin, proposalId: "p1" })
+  const selfSourced = yield* toSign({ reader: admin, proposalId: "self" })
+  const cleared = yield* toSign({ reader: admin, proposalId: "cleared" })
+  const otherOrganization = yield* toSign({ reader: elsewhere, proposalId: "p1" })
+  const unknown = yield* toSign({ reader: admin, proposalId: "nobody" })
+  const byEditor = yield* toSign({ reader: editor, proposalId: "p1" })
+  const byAgent = yield* toSign({ reader: agent, proposalId: "p1" })
+  yield* commit(reject)
+  const ruled = yield* toSign({ reader: admin, proposalId: "p1" })
+  return { pending, selfSourced, cleared, otherOrganization, unknown, byEditor, byAgent, ruled }
 })

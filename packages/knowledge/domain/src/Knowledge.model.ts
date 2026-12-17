@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer"
 import * as Domain from "@alchemy.run/domain"
 
 import type { EvidenceReader } from "./WorkItem/EvidenceReader.port.ts"
+import { GetPendingProposal, GetPendingProposalLive } from "./WorkItem/GetPendingProposal.query.ts"
 import { GetPulse, GetPulseLive } from "./WorkItem/GetPulse.query.ts"
 import { GetReviewMeasures, GetReviewMeasuresLive } from "./WorkItem/GetReviewMeasures.query.ts"
 import { GetWorkItem, GetWorkItemLive } from "./WorkItem/GetWorkItem.query.ts"
@@ -47,6 +48,7 @@ export class Knowledge extends Domain.Model(
       ListOpenBlockers,
       GetPulse,
       GetReviewMeasures,
+      GetPendingProposal,
       ReadEvidence,
       ObserveProbe
     ]
@@ -82,6 +84,7 @@ export const KnowledgeHandlers = Layer.mergeAll(
   ListOpenBlockersLive,
   GetPulseLive,
   GetReviewMeasuresLive,
+  GetPendingProposalLive,
   ReadEvidenceLive,
   ObserveProbeLive,
   GetWorkItemVersionsLive,

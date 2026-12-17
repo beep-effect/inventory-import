@@ -16,7 +16,6 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as HttpRouter from "effect/http/HttpRouter"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -46,9 +45,8 @@ import type * as Submit from "@inventory/knowledge-domain/WorkItem/commands/Subm
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { KnowledgeRoutes, knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
 
-class RouteCallFailed extends S.TaggedError<RouteCallFailed, { readonly brand: unique symbol }>()("RouteCallFailed", {
-  step: S.String.annotateKey({ description: "Which step of the call failed." })
-}) {}
+import type { RouteCallFailed } from "./routeCall.ts"
+import { routeCalled } from "./routeCall.ts"
 
 const organizationId = OrganizationId.make("org-propose")
 const memberId = MemberId.make("member-propose")
@@ -104,7 +102,8 @@ const recordingCommands = (sent: Ref.Ref<ReadonlyArray<Submit.Command>>) =>
     const reject: KnowledgeCommandsShape["reject"] = notInThisTest
     const withdraw: KnowledgeCommandsShape["withdraw"] = notInThisTest
     const workItem: KnowledgeCommandsShape["workItem"] = notInThisTest
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem })
+    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = notInThisTest
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
   })
 
 /** A cited source as a crafted body sends it: with an authorship label and a digest the route must ignore. */
@@ -169,35 +168,15 @@ const proposed = Effect.fn("ProposeTest.proposed")(function* (call: {
     Layer.provide(Layer.mergeAll(credentials, recordingCommands(sent), excerpts, ProbeReaderMemory([])))
   )
   const body = yield* bodyCiting(call.pointers)
-  return yield* Effect.acquireUseRelease(
-    Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
-    Effect.fnUntraced(function* ({
-      handler
-    }): Effect.fn.Return<
-      { readonly status: number; readonly answer: RouteAnswer; readonly sent: ReadonlyArray<Submit.Command> },
-      RouteCallFailed | S.SchemaError
-    > {
-      const response = yield* Effect.tryPromise({
-        try: () =>
-          handler(
-            new Request(`http://localhost${knowledgePaths.propose}`, {
-              method: "POST",
-              headers: { "content-type": "application/json", authorization: "Bearer token" },
-              body
-            })
-          ),
-        catch: () => RouteCallFailed.make({ step: "handle" })
-      })
-      const text = yield* Effect.tryPromise({
-        try: () => response.text(),
-        catch: () => RouteCallFailed.make({ step: "read" })
-      })
-      const answer = yield* RouteAnswer.decodeEffect(text)
-      const commands = yield* Ref.get(sent)
-      return { status: response.status, answer, sent: commands }
-    }),
-    ({ dispose }) => Effect.promise(() => dispose())
-  )
+  const reply = yield* routeCalled({
+    mounted,
+    path: knowledgePaths.propose,
+    headers: { authorization: "Bearer token" },
+    body
+  })
+  const answer = yield* RouteAnswer.decodeEffect(reply.text)
+  const commands = yield* Ref.get(sent)
+  return { status: reply.status, answer, sent: commands }
 })
 
 it.effect(

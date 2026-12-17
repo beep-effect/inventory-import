@@ -222,7 +222,9 @@ export const KnowledgeCommandsOverModel = Layer.effect(
         )
       )
     }, Effect.scoped)
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem })
+    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = () =>
+      Effect.die(Invariant.make({ message: "The pending-proposal read is not built yet" }))
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
   })
 )
 

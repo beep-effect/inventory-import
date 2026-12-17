@@ -73,7 +73,8 @@ export const knowledgePaths = {
   accept: "/knowledge/accept",
   reject: "/knowledge/reject",
   withdraw: "/knowledge/withdraw",
-  workItem: "/knowledge/work-item"
+  workItem: "/knowledge/work-item",
+  pendingProposal: "/knowledge/proposal"
 } as const
 
 interface Refusal {
