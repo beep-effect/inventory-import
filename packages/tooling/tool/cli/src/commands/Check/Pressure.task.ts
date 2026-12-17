@@ -259,8 +259,8 @@ const fileBand = (record: EditRecord): string => {
 }
 
 /** Nearest rank over measured process sizes only. */
-const memoryRank = (sizes: ReadonlyArray<ByteSize.ByteSize>, percentile: number) =>
-  nearestRank({ sorted: A.sort(sizes, ByteSize.Order), percentile })
+const memoryRank = (at: { readonly sizes: ReadonlyArray<ByteSize.ByteSize>; readonly percentile: number }) =>
+  nearestRank({ sorted: A.sort(at.sizes, ByteSize.Order), percentile: at.percentile })
 
 /** Pool harnesses for the version ceiling and split measured peaks by original file size. */
 const costsByDigest = (records: ReadonlyArray<EditRecord>): PressureReport["byDigest"] =>
@@ -272,14 +272,14 @@ const costsByDigest = (records: ReadonlyArray<EditRecord>): PressureReport["byDi
       const starts = A.getSomes(A.map(calls, (call) => call.startRss))
       const bySize = R.collect(A.groupBy(calls, fileBand), (band, files) => {
         const measured = A.getSomes(A.map(files, (file) => file.peak))
-        return { band, samples: measured.length, peakP95: memoryRank(measured, 95) }
+        return { band, samples: measured.length, peakP95: memoryRank({ sizes: measured, percentile: 95 }) }
       })
       return {
         hookDigest: A.headNonEmpty(calls).hookDigest,
         editCalls,
         editP95,
-        peakP95: memoryRank(peaks, 95),
-        startMedian: memoryRank(starts, 50),
+        peakP95: memoryRank({ sizes: peaks, percentile: 95 }),
+        startMedian: memoryRank({ sizes: starts, percentile: 50 }),
         bySize
       }
     }
