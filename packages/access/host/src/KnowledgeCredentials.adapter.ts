@@ -202,9 +202,8 @@ export const KnowledgeCredentialsLive = Layer.effect(
         const session = yield* auth.session(webHeadersOf(call.headers)).pipe(sessionRefused)
         if (O.isNone(session)) return yield* refused("NoCredential")
         if (O.isSome(session.value.impersonatorName)) return yield* refused("NotThePerson")
-        const site = siteOf(auth)
-        const challenge = challengeOf(call.digest)
-        if (O.isNone(site) || O.isNone(challenge)) return yield* refused("AssertionRefused")
+        const against = O.all({ site: siteOf(auth), challenge: challengeOf(call.digest) })
+        if (O.isNone(against)) return yield* refused("AssertionRefused")
         const stored = yield* findAuthRow({
           adapter: auth.adapter,
           spec: passkeyRows,
@@ -217,8 +216,8 @@ export const KnowledgeCredentialsLive = Layer.effect(
         const verified = yield* verifies({
           key: stored.value,
           assertion: call.assertion,
-          challenge: challenge.value,
-          site: site.value
+          challenge: against.value.challenge,
+          site: against.value.site
         })
         if (!verified) return yield* refused("AssertionRefused")
         return KeyId.make(stored.value.credentialID)

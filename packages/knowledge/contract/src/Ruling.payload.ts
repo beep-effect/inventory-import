@@ -17,6 +17,12 @@ import { ReturnReason } from "./values/ReturnReason.value.ts"
 import { Revision } from "./values/Revision.value.ts"
 import { WorkItemRef } from "./values/WorkItemRef.value.ts"
 
+const sealed = {
+  openedAt: S.DateTimeUtcFromString.annotateKey({ description: "When the review began." }),
+  commandId: S.NonEmptyString.annotateKey({ description: "The id the ruling is kept under." }),
+  assertion: PasskeyAssertion.annotateKey({ description: "Passkey assertion over the ruling digest." })
+}
+
 /**
  * The body of the `Accept` route.
  *
@@ -38,9 +44,7 @@ export class AcceptPayload extends S.Opaque<AcceptPayload, { readonly brand: uni
     probes: S.Array(Probe.annotateKey({ description: "One check to observe again." })).annotateKey({
       description: "The proposal's checks, observed again before the accept."
     }),
-    openedAt: S.DateTimeUtcFromString.annotateKey({ description: "When the review began." }),
-    commandId: S.NonEmptyString.annotateKey({ description: "The id the ruling is kept under." }),
-    assertion: PasskeyAssertion.annotateKey({ description: "Passkey assertion over the ruling digest." })
+    ...sealed
   }).pipe($I.annotate("AcceptPayload", { description: "The body of the Accept route." }))
 ) {}
 export declare namespace AcceptPayload {
@@ -75,9 +79,7 @@ export class RejectPayload extends S.Opaque<RejectPayload, { readonly brand: uni
     digest: Digest.annotateKey({ description: "The proposal's digest as reviewed." }),
     head: Revision.annotateKey({ description: "Publication head as reviewed." }),
     returnReason: ReturnReason.annotateKey({ description: "Reason for returning the claim." }),
-    openedAt: S.DateTimeUtcFromString.annotateKey({ description: "When the review began." }),
-    commandId: S.NonEmptyString.annotateKey({ description: "The id the ruling is kept under." }),
-    assertion: PasskeyAssertion.annotateKey({ description: "Passkey assertion over the ruling digest." })
+    ...sealed
   }).pipe($I.annotate("RejectPayload", { description: "The body of the Reject route." }))
 ) {}
 export declare namespace RejectPayload {
@@ -110,9 +112,7 @@ export class WithdrawPayload extends S.Opaque<WithdrawPayload, { readonly brand:
   S.Struct({
     item: WorkItemRef.annotateKey({ description: "Step whose publication is withdrawn." }),
     head: Revision.annotateKey({ description: "Publication head as reviewed." }),
-    openedAt: S.DateTimeUtcFromString.annotateKey({ description: "When the review began." }),
-    commandId: S.NonEmptyString.annotateKey({ description: "The id the ruling is kept under." }),
-    assertion: PasskeyAssertion.annotateKey({ description: "Passkey assertion over the ruling digest." })
+    ...sealed
   }).pipe($I.annotate("WithdrawPayload", { description: "The body of the Withdraw route." }))
 ) {}
 export declare namespace WithdrawPayload {
