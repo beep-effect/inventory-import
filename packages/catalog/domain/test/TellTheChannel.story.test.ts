@@ -17,6 +17,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { TeamChannel } from "@inventory/catalog-domain/Import/TeamChannel.external"
+import type { TeamChannelSettingShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
+import { TeamChannelSetting } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
@@ -49,8 +51,13 @@ const memberRecord = Layer.sync(SessionLookup, () => {
   return SessionLookup.of({ memberNow, verdictOf, operatorOf })
 })
 
+const channelSet = Layer.sync(TeamChannelSetting, () => {
+  const channelOf: TeamChannelSettingShape["channelOf"] = () => Effect.succeed(O.some("123456789012345678"))
+  return TeamChannelSetting.of({ channelOf })
+})
+
 const story = Story.make(ChannelStory, {
-  layer: TellTheChannelLive.pipe(Layer.provide(memberRecord)),
+  layer: TellTheChannelLive.pipe(Layer.provide(Layer.merge(memberRecord, channelSet))),
   stub: [TeamChannel]
 })
 const staged = ImportStaged.Event.make({

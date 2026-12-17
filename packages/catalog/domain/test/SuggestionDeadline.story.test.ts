@@ -50,7 +50,7 @@ import { DraftRowsMemory, DraftRowsState, DraftStoreMemory } from "@inventory/ca
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import { TeamChannelOff } from "@inventory/catalog-domain/Import/TeamChannel.memory"
+import { TeamChannelUnset } from "@inventory/catalog-domain/Import/TeamChannel.memory"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
@@ -191,7 +191,7 @@ const fileHeld = Layer.effect(
 const handlersWithFile = (drafts: Layer.Layer<DraftRowsMemory>) =>
   CatalogHandlers.pipe(
     Layer.provide(EveryoneStillIn),
-    Layer.provide(TeamChannelOff),
+    Layer.provide(TeamChannelUnset),
     Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
     Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, Layer.provideMerge(DraftStoreMemory, drafts)))

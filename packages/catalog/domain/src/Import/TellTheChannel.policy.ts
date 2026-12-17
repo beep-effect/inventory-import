@@ -23,6 +23,7 @@ import { memberNow } from "../internal/memberNow.ts"
 import { Import } from "./Import.aggregate.ts"
 import * as ImportState from "./Import.state.ts"
 import { TeamChannel } from "./TeamChannel.external.ts"
+import { TeamChannelSetting } from "./TeamChannelSetting.port.ts"
 import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
 
@@ -47,7 +48,7 @@ export class TellTheChannel extends Domain.Policy(
  *
  * **Details**
  *
- * A notice is skipped when the member's name is unavailable. A temporary lookup or delivery failure can be retried.
+ * A notice is skipped when the organization has no team channel or the member's name is unavailable. A temporary lookup or delivery failure can be retried.
  *
  * @see {@link TellTheChannel} for the events that trigger a notice
  * @category layers
@@ -57,6 +58,7 @@ export const TellTheChannelLive = TellTheChannel.toLayer(
     const imports = yield* Import
     const sessions = yield* SessionLookup
     const channel = yield* TeamChannel
+    const settings = yield* TeamChannelSetting
     return Effect.fn("TellTheChannel.post")(function* ({
       source,
       event,
@@ -67,6 +69,8 @@ export const TellTheChannelLive = TellTheChannel.toLayer(
 
       const organizationId = OrganizationId.decodeOption(state.organizationId)
       if (O.isNone(organizationId)) return
+      const destination = yield* settings.channelOf(organizationId.value)
+      if (O.isNone(destination)) return
       const member = yield* memberNow(sessions, { id: event.by, organizationId: organizationId.value }).pipe(
         storageInBackground
       )

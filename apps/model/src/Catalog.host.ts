@@ -103,7 +103,7 @@ export const CatalogDecider = DeciderFromSettings.pipe(Layer.provide(FetchHttpCl
  */
 export const CatalogTeamChannel = TeamChannelFromSettings.pipe(
   Layer.provide(FetchHttpClient.layer),
-  Layer.provide(TeamChannelSettingEmpty),
+  Layer.provideMerge(TeamChannelSettingEmpty),
   Layer.orDie
 )
 

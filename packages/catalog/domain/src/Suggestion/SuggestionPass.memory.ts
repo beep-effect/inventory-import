@@ -31,7 +31,8 @@ import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
 import type { TeamChannel } from "../Import/TeamChannel.external.ts"
-import { TeamChannelOff } from "../Import/TeamChannel.memory.ts"
+import { TeamChannelUnset } from "../Import/TeamChannel.memory.ts"
+import type { TeamChannelSetting } from "../Import/TeamChannelSetting.port.ts"
 import { Decider } from "./Decider.external.ts"
 import { DeciderStatus } from "./DeciderStatus.external.ts"
 import { Suggester } from "./Suggester.external.ts"
@@ -181,10 +182,11 @@ export const suggestionPassMemory: Layer.Layer<
   | Context.Service.Identifier<typeof Decider>
   | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
-  | Context.Service.Identifier<typeof TeamChannel>,
+  | Context.Service.Identifier<typeof TeamChannel>
+  | TeamChannelSetting,
   never,
   DraftRowsMemory
-> = Layer.mergeAll(SuggesterOff, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts, TeamChannelOff)
+> = Layer.mergeAll(SuggesterOff, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts, TeamChannelUnset)
 
 /**
  * A suggestion pass over its own draft state in memory.
@@ -201,4 +203,5 @@ export const suggestionPassTwins: Layer.Layer<
   | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
   | Context.Service.Identifier<typeof TeamChannel>
+  | TeamChannelSetting
 > = suggestionPassMemory.pipe(Layer.provide(DraftRowsMemory.layer))

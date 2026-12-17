@@ -45,7 +45,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { DraftRowsMemory, DraftRowsState, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import { TeamChannelOff } from "@inventory/catalog-domain/Import/TeamChannel.memory"
+import { TeamChannelUnset } from "@inventory/catalog-domain/Import/TeamChannel.memory"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
@@ -161,7 +161,7 @@ const handlersWith = (suggester: typeof CatalogTest.suggesterNoKey) =>
     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
     Layer.provide(
       Layer.provideMerge(
-        Layer.mergeAll(suggester, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts, TeamChannelOff),
+        Layer.mergeAll(suggester, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts, TeamChannelUnset),
         Layer.provideMerge(DraftStoreMemory, fileHeld)
       )
     )

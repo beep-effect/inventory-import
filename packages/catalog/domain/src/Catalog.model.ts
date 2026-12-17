@@ -88,6 +88,7 @@ import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
 import { TakeBackPreview, TakeBackPreviewLive } from "./Import/TakeBackPreview.query.ts"
 import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts"
 import type { TeamChannel } from "./Import/TeamChannel.external.ts"
+import type { TeamChannelSetting } from "./Import/TeamChannelSetting.port.ts"
 import { TellTheChannel, TellTheChannelLive } from "./Import/TellTheChannel.policy.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
 import type { HeldItems } from "./Item/HeldItems.port.ts"
@@ -256,6 +257,7 @@ export type CatalogModelPorts =
   | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
   | Context.Service.Identifier<typeof TeamChannel>
+  | TeamChannelSetting
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
