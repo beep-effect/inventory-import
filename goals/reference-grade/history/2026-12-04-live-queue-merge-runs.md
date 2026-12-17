@@ -685,3 +685,7 @@ mutant jobs passed; [More walks over the whole model, a new seed each night](htt
 failed `test/Catalog.explore.test.ts:88` (`AssertionError: seed 20804`) because `Catalog.explore.test.ts`'s `SKIPPED`
 list did not include `TellTheChannel` (already allowed in `Catalog.verify.test.ts`). This ends the one-night scheduled
 proof streak and resets the count to **zero of seven**.
+
+[Pull request #2135](https://github.com/beep-effect/inventory-import/pull/2135) aligned `Catalog.explore.test.ts`'s
+`SKIPPED` list and sorted comparison with `Catalog.verify.test.ts` (merged to `main` through the queue as `dc997c5` on
+December 17). The new seven-night streak counts from the next scheduled `proofs-nightly.yml` run on or after `dc997c5`.
