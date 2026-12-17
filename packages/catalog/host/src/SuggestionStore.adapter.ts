@@ -96,6 +96,7 @@ export const SuggestionStoreD1 = Layer.effect(
               by: importSuggestion.madeBy,
               model: importSuggestion.model,
               confidence: importSuggestion.confidence,
+              score: importSuggestion.score,
               basis: importSuggestion.basis,
               basisFormat: importSuggestion.basisFormat
             })
@@ -142,7 +143,8 @@ export const SuggestionStoreD1 = Layer.effect(
                 basis: sql`${r.row.basis}`.as("basis"),
                 basisFormat: sql`'Case'`.as("basisFormat"),
                 askedById: sql`${r.actor}`.as("askedById"),
-                createdAt: sql`${r.at}`.as("createdAt")
+                createdAt: sql`${r.at}`.as("createdAt"),
+                score: sql`${r.row.score}`.as("score")
               })
               .from(importDraft)
               .where(

@@ -89,6 +89,7 @@ export const catalogFixtures = {
     madeBy: "Rule",
     model: null,
     confidence: "Medium",
+    score: null,
     basis: "basis",
     basisFormat: null,
     askedById: "mem_marcus",
