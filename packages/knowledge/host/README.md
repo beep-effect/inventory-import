@@ -4,11 +4,17 @@ Use when the knowledge model runs on Cloudflare: its projection rows on D1, and 
 
 ## Use
 
-There is no public API yet. Run `bun run test` here to exercise the package identity.
+The model Worker builds the knowledge model's two projection ports on D1 from these layers; the migrations read the
+two tables.
+
+```ts
+import { ProposalRowsD1 } from "@inventory/knowledge-host/ProposalRowsD1"
+import { VersionRowsD1 } from "@inventory/knowledge-host/VersionRowsD1"
+```
 
 ## Boundaries
 
-Only package metadata is exported. Keep imports out of `src/internal`.
+The two adapters and the two tables are exported. Keep imports out of `src/internal`.
 
 ## Verify
 

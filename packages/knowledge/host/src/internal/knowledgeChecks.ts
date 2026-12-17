@@ -56,9 +56,4 @@ export const knowledgeChecks = ({
   readonly table: keyof typeof knowledgeRows
   readonly columns: R.ReadonlyRecord<string, AnySQLiteColumn>
 }) =>
-  columnChecks(
-    A.map(
-      encodedRules({ table, columns: R.values(columns), row: knowledgeRows[table] }),
-      Result.getOrThrow
-    )
-  )
+  columnChecks(A.map(encodedRules({ table, columns: R.values(columns), row: knowledgeRows[table] }), Result.getOrThrow))
