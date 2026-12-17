@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import type * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -30,7 +31,10 @@ const scripted = (response: Effect.Effect<DecisionModel.ProviderResponse, AiErro
     Layer.provideMerge(RuntimeContext.phantom)
   )
 
-const answer: DecisionModel.ProviderProbabilityAnswer = { _tag: "Probability", probability: 0.83 }
+/** A provider's probability answer, as the scripted model gives it. */
+class ProbabilityAnswer extends Data.TaggedClass("Probability")<{ readonly probability: number }> {}
+
+const answer: DecisionModel.ProviderProbabilityAnswer = new ProbabilityAnswer({ probability: 0.83 })
 const success = scripted(Effect.succeed({ answers: { correct: answer }, usage: { inputTokens: 12, outputTokens: 1 } }))
 
 layer(success)("a configured scorer", (it) => {
@@ -63,7 +67,7 @@ layer(rateLimited)("a rate-limited scorer", (it) => {
     > {
       const decider = yield* Decider
       const error = yield* Effect.flip(decider.score(fix))
-      expect(error).toMatchObject({ _tag: "AiUnavailable", kind: "Busy", retryable: true })
+      expect([error.kind, error.retryable]).toEqual(["Busy", true])
     })
   )
 })
@@ -78,7 +82,7 @@ const expectNoKey = Effect.fnUntraced(function* (): Effect.fn.Return<
   const status = yield* availability.status()
   expect(status).toEqual({ availability: "NoKey" })
   const error = yield* decider.score(fix).pipe(Effect.flip, Effect.orDie)
-  expect(error).toMatchObject({ _tag: "AiUnavailable", kind: "NoKey", retryable: false })
+  expect([error.kind, error.retryable]).toEqual(["NoKey", false])
 })
 
 const fromSettings = (settings: { readonly TYPESAFE_AI_API_KEY?: string }) =>
