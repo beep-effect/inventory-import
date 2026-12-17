@@ -73,6 +73,9 @@ const unexpected = () => Effect.die(Invariant.make({ message: "The upload test c
 const refusedFile = "long-headings.csv"
 const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
   handlers
+    .handle("teamChannel", unexpected)
+    .handle("setTeamChannel", unexpected)
+    .handle("clearTeamChannel", unexpected)
     .handle("open", unexpected)
     .handle("confirmed", unexpected)
     .handle("beginUpload", ({ payload }) =>
