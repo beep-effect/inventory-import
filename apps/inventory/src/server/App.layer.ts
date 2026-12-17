@@ -43,6 +43,7 @@ import type { Identity } from "@inventory/kernel/Identity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { KnowledgeMcp } from "@inventory/knowledge-host/KnowledgeMcp"
 import { KnowledgeRoutes } from "@inventory/knowledge-host/KnowledgeRoutes"
 import { CatalogStoresD1, ImportLinesFromCatalogD1 } from "@inventory/model-app/CatalogHost"
 
@@ -139,7 +140,8 @@ export const DocsRoute = import.meta.env.DEV
 /**
  * The HttpApi with its OpenAPI document, Better Auth's routes at /api/auth/* beside it (@inventory/access-host/SignIn),
  * the route a page reaches the models by (/api/model/*, Model.route.ts), the knowledge routes beside the MCP route
- * (/knowledge/*, `KnowledgeRoutes`), and the middleware every request passes
+ * (/knowledge/*, `KnowledgeRoutes`), the knowledge MCP route with its read tools only (/knowledge/mcp, `KnowledgeMcp`),
+ * and the middleware every request passes
  * through, needing the services and `BetterAuth`. `identity` is the `Identity` middleware's
  * implementation: the caller chooses it (worker.main.ts passes `SessionIdentityLive`, which reads the session; the tests
  * pass the header identity, `IdentityLive`), so this file never pulls one into a build.
@@ -158,6 +160,7 @@ export const makeRoutes = <E, R>(options: {
     SignInRoute,
     McpRoute,
     KnowledgeRoutes,
+    KnowledgeMcp,
     AgentConfigurationRoute,
     KeyItemsRoute,
     options.docs ? DocsRoute : Layer.empty,

@@ -55,6 +55,7 @@ import * as Accept from "@inventory/knowledge-domain/WorkItem/commands/AcceptPro
 import * as Reject from "@inventory/knowledge-domain/WorkItem/commands/RejectProposal.command"
 import * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 import * as Withdraw from "@inventory/knowledge-domain/WorkItem/commands/WithdrawPublication.command"
+import { MyProposalPage } from "@inventory/knowledge-domain/WorkItem/values/MyProposalPage.value"
 
 import type { ModelsShape } from "./Models.service.ts"
 import { Models, carriedNow, workerFailed } from "./Models.service.ts"
@@ -119,16 +120,16 @@ const sentAs = Effect.fnUntraced(function* <A, E>(call: {
 const ruledBy = (receipt: { readonly reply: { readonly head: Revision } }): Ruled => ({ head: receipt.reply.head })
 
 /**
- * Sends the knowledge routes' commands and their work-item read to the knowledge model's server Api, each as the
- * caller the route checked: a person as the request's own session, which the model judges again, and an agent stated
+ * Sends the knowledge routes' commands and their two reads (a work item, the caller's own proposals) to the knowledge
+ * model's server Api, each as the caller the route checked: a person as the request's own session, which the model judges again, and an agent stated
  * in `statedCallerHeader`, which the model's session reads on the server Api alone. A refusal the command or the read
  * declares comes back typed; anything else (a model that cannot be reached, a session the model refuses) is
  * `StorageUnavailable`, as a records store that cannot be reached is.
  *
  * **Details**
  *
- * The work-item read goes to the server Api, not the member Api a page reaches: the member Api never reads a stated
- * caller, so an agent's `knowledge:read` token reaches the model only this way.
+ * The two reads go to the server Api, not the member Api a page reaches: the member Api never reads a stated caller, so
+ * an agent's `knowledge:read` token reaches the model only this way.
  * The pending-proposal read goes to the member Api as the person's own session; an agent is refused it before it
  * is sent, as the model refuses anyone who may not rule.
  *
@@ -249,7 +250,28 @@ export const KnowledgeCommandsOverModel = Layer.effect(
       },
       Effect.scoped
     )
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
+    const myProposals: KnowledgeCommandsShape["myProposals"] = Effect.fn("KnowledgeCommands.myProposals")(function* ({
+      caller,
+      input
+    }): Effect.fn.Return<MyProposalPage, NotPermitted | StorageUnavailable, Scope.Scope> {
+      const page = yield* sentAs({
+        models,
+        caller,
+        send: ({ server, headers }) =>
+          server.ListMyProposals(
+            {},
+            { headers, ...O.match(input.after, { onNone: () => ({}), onSome: (after) => ({ after }) }) }
+          )
+      }).pipe(
+        Effect.catchIf(
+          NotPermitted.is,
+          Effect.fail,
+          workerFailed({ step: "KnowledgeCommands.myProposals", during: "Read" })
+        )
+      )
+      return MyProposalPage.make({ entries: page.entries, cursor: O.fromNullOr(page.cursor) })
+    }, Effect.scoped)
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, myProposals, pendingProposal })
   })
 )
 

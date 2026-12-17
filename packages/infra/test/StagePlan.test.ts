@@ -65,6 +65,7 @@ describe("the plan of a stage", () => {
       address: { at: "Hostname", hostname: "inventory.beep-effect.com", zone: "beep-effect.com" },
       seeds: [],
       modelKey: { from: "Environment", variable: "OPENROUTER_API_KEY" },
+      scoreKey: { from: "Environment", variable: "TYPESAFE_AI_API_KEY" },
       signUp: { from: "Environment", variable: "SIGN_UP" },
       access: { from: "Nowhere" },
       telemetry: collector,
@@ -363,6 +364,7 @@ describe("the plan of a stage", () => {
     const others = A.map(["pr-1", "pr-999", "staging", "test_a", "dev_a"], planOf)
     expect(A.every(others, (other) => other.address.at === "WorkersDev")).toBe(true)
     expect(A.every(others, (other) => other.modelKey.from === "Nowhere")).toBe(true)
+    expect(A.every(others, (other) => other.scoreKey.from === "Nowhere")).toBe(true)
     expect(A.every(others, (other) => A.isReadonlyArrayNonEmpty(other.seeds))).toBe(true)
   })
 

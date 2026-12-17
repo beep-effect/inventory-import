@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cff3e8505f120792c46a0d364140ab1919bdb44ec3056c61d400cce4f562e2a9",
+  "review_key": "similar-code:review:v1:c7ce1d9471b7e4b6d4fb0b6dc3b5ba26d9160a72ae004396996536a66b797a30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rememberPassword may skip unrelated sign-ins and writes a signed marker from newSession after password authentication. Before either verification endpoint, guard must instead refuse a mismatch, read the authoritative session and validate the marker, session age, recipient and origin. Sharing the marker definition keeps the cookie consistent while preserving those opposite failure behaviors."
+}

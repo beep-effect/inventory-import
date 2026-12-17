@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74ca572a38b5667301a7ccb576d4fe63942f5d10e11bce59a6859e2cef8c2635",
+  "review_key": "similar-code:review:v1:11c1686c996bcb9da54539972f84baeaa8871e7a3901ad24fd7afe370cf169d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both routes share authStartup and composeAuth. The D1 website registers Profile verification only for the configured origin with general email codes absent. The trial selects separate PostgreSQL browser and SCIM handlers, with recovery and mail restricted to the browser handler. Combining them would couple distinct storage and plugin policies."
+}

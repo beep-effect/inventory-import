@@ -28,6 +28,7 @@ import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirector
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { McpCall } from "@inventory/kernel/McpCall"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -118,23 +119,6 @@ export declare namespace GrantClaims {
   }
 }
 
-class RpcCall extends S.Opaque<RpcCall, { readonly brand: unique symbol }>()(
-  S.Struct({
-    jsonrpc:
-      // literal-case: JSON-RPC writes the version as 2.0
-      S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
-    id: S.Union([S.String, S.Finite, S.Null]).pipe(S.annotateKey({ description: "The caller's request id" })),
-    method: S.String.pipe(S.annotateKey({ description: "The MCP method" })),
-    params: S.OptionFromOptionalKey(
-      S.Struct({
-        name: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The tool name, when one is named" }))
-      })
-    ).pipe(S.annotateKey({ description: "The method's arguments, when the call has any" }))
-  }).pipe($I.annotate("RpcCall", { description: "One JSON-RPC call to the MCP endpoint" }))
-) {
-  static readonly decodeJsonEffect = S.decodeEffect(S.fromJsonString(this))
-}
-
 const tool = {
   name: "list_items",
   description: "List the items of this organization",
@@ -158,15 +142,15 @@ const refusalReason = (error: unknown): McpRefused["reason"] =>
   McpRefused.is(error) ? error.reason : "UnreadableGrant"
 
 const refusedCall: {
-  (id: RpcCall["id"]): (error: unknown) => HttpServerResponse.HttpServerResponse
-  (error: unknown, id: RpcCall["id"]): HttpServerResponse.HttpServerResponse
-} = dual(2, (error: unknown, id: RpcCall["id"]): HttpServerResponse.HttpServerResponse =>
+  (id: McpCall["id"]): (error: unknown) => HttpServerResponse.HttpServerResponse
+  (error: unknown, id: McpCall["id"]): HttpServerResponse.HttpServerResponse
+} = dual(2, (error: unknown, id: McpCall["id"]): HttpServerResponse.HttpServerResponse =>
   json({ jsonrpc: "2.0", id, error: { code: -32001, message: sentence[refusalReason(error)] } }, 403)
 )
 
 const discoveryAnswer = (call: {
   readonly method: string
-  readonly id: RpcCall["id"]
+  readonly id: McpCall["id"]
 }): O.Option<HttpServerResponse.HttpServerResponse> => {
   if (call.method === "initialize") {
     return O.some(
@@ -179,14 +163,14 @@ const discoveryAnswer = (call: {
 
 const readRpc = (web: Request) =>
   Effect.tryPromise({ try: () => web.text(), catch: () => "" }).pipe(
-    Effect.flatMap((text) => RpcCall.decodeJsonEffect(text)),
+    Effect.flatMap((text) => McpCall.decodeJsonEffect(text)),
     Effect.option
   )
 
 const listedAnswer = Effect.fn("mcp.listed")(function* (input: {
   readonly bearer: NonNullable<BetterAuthShape["mcpBearer"]>
   readonly claims: GrantClaims
-  readonly id: RpcCall["id"]
+  readonly id: McpCall["id"]
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, MemberDirectory | McpItemSource> {
   const consent = yield* input.bearer
     .consentStands({
@@ -264,7 +248,7 @@ export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (gra
 })
 
 const dispatch = Effect.fn("mcp.dispatch")(function* (input: {
-  readonly call: RpcCall
+  readonly call: McpCall
   readonly bearer: NonNullable<BetterAuthShape["mcpBearer"]>
   readonly claims: GrantClaims
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, MemberDirectory | McpItemSource> {

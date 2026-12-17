@@ -16,7 +16,6 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -34,14 +33,14 @@ import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { EvidenceReaderMemory } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.memory"
-import type { Sent, Submitted } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 import { ProbeReaderMemory } from "@inventory/knowledge-domain/WorkItem/ProbeReader.memory"
 import type * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { KnowledgeRoutes, knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
 
+import { recordingCommands } from "./knowledgeSite.ts"
 import type { RouteCallFailed } from "./routeCall.ts"
-import { commandsCalling, routeCalled } from "./routeCall.ts"
+import { routeCalled } from "./routeCall.ts"
 
 const organizationId = OrganizationId.make("org-propose")
 const memberId = MemberId.make("member-propose")
@@ -82,20 +81,6 @@ const credentials = Layer.sync(KnowledgeCredentials, () => {
   const signedBy: KnowledgeCredentialsShape["signedBy"] = () => Effect.succeed(KeyId.make("unused"))
   return KnowledgeCredentials.of({ identify, signedBy })
 })
-
-const recordingCommands = (sent: Ref.Ref<ReadonlyArray<Submit.Command>>) =>
-  commandsCalling({
-    only: "Propose",
-    members: (unused) =>
-      Struct.assign(unused, {
-        submit: Effect.fn("RecordingCommands.submit")(function* (
-          call: Sent<Submit.Command>
-        ): Effect.fn.Return<Submitted> {
-          yield* Ref.update(sent, A.append(call.command))
-          return { proposalId: call.command.proposalId, digest: craftedDigest }
-        })
-      })
-  })
 
 /** A cited source as a crafted body sends it: with an authorship label and a digest the route must ignore. */
 class CraftedSource extends S.Opaque<CraftedSource, { readonly brand: unique symbol }>()(
@@ -155,8 +140,11 @@ const proposed = Effect.fn("ProposeTest.proposed")(function* (call: {
   RouteCallFailed | S.SchemaError
 > {
   const sent = yield* Ref.make<ReadonlyArray<Submit.Command>>([])
+  const lines = yield* Ref.make<ReadonlyArray<string>>([])
   const mounted = KnowledgeRoutes.pipe(
-    Layer.provide(Layer.mergeAll(credentials, recordingCommands(sent), excerpts, ProbeReaderMemory([])))
+    Layer.provide(
+      Layer.mergeAll(credentials, recordingCommands({ sent: lines, submitted: sent }), excerpts, ProbeReaderMemory([]))
+    )
   )
   const body = yield* bodyCiting(call.pointers)
   const reply = yield* routeCalled({

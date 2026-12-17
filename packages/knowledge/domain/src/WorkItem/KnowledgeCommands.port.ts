@@ -1,6 +1,6 @@
 /**
  * What the knowledge routes send the model through, once they have read what only the server may fill: the four
- * commands of the server Api, the one read an agent's `knowledge:read` token reaches, and the pending proposal a
+ * commands of the server Api, the two reads an agent's `knowledge:read` token reaches, and the pending proposal a
  * person signs a ruling on, each sent as its caller.
  *
  * @packageDocumentation
@@ -14,6 +14,7 @@ import type { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import type { GetPendingProposalInput } from "@inventory/knowledge-contract/values/GetPendingProposalInput.value"
 import type { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
 import type { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
+import type { ListMyProposalsInput } from "@inventory/knowledge-contract/values/ListMyProposalsInput.value"
 import type { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
 import type { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import type { Revision } from "@inventory/knowledge-contract/values/Revision.value"
@@ -25,6 +26,7 @@ import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
 import type * as Submit from "./commands/SubmitProposal.command.ts"
 import type * as Withdraw from "./commands/WithdrawPublication.command.ts"
+import type { MyProposalPage } from "./values/MyProposalPage.value.ts"
 
 /**
  * One command sent as its caller, under the id the model keeps it by: a resend under that id answers the first
@@ -104,6 +106,11 @@ export interface KnowledgeCommandsShape {
     readonly caller: KnowledgeCaller
     readonly input: GetWorkItemInput
   }) => Effect.Effect<WorkItemAnswer, NotPermitted | StorageUnavailable>
+  /** Read a page of the caller's own proposals, as its caller. */
+  readonly myProposals: (read: {
+    readonly caller: KnowledgeCaller
+    readonly input: ListMyProposalsInput
+  }) => Effect.Effect<MyProposalPage, NotPermitted | StorageUnavailable>
   /** Read one proposal waiting for a ruling, with the rulings to sign, as its caller. */
   readonly pendingProposal: (read: {
     readonly caller: KnowledgeCaller

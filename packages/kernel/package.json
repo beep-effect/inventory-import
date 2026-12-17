@@ -18,6 +18,7 @@
     "./Text": "./src/Text.schema.ts",
     "./Member": "./src/Member.schema.ts",
     "./AgentRun": "./src/AgentRun.schema.ts",
+    "./McpCall": "./src/McpCall.schema.ts",
     "./ActivityCatalog": "./src/Activity.catalog.ts",
     "./Activity": "./src/Activity.schema.ts",
     "./ImportLine": "./src/ImportLine.schema.ts",

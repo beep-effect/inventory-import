@@ -99,6 +99,7 @@ export const modelWorkerEnv = (bound: {
     readonly fallbackModels: string
     readonly key?: Cloudflare.WorkerBindingResource
   }
+  readonly scoreKey?: Cloudflare.WorkerBindingResource
   readonly knowledge?: {
     readonly token: Cloudflare.WorkerBindingResource
     readonly organization: string
@@ -123,6 +124,8 @@ export const modelWorkerEnv = (bound: {
       ...R.getSomes({ OPENROUTER_API_KEY: O.fromUndefinedOr(key) })
     })
   }),
+  // The key the Decider scores a model fix with, read by `DeciderFromSettings`; none, and no fix shows a score.
+  ...R.getSomes({ TYPESAFE_AI_API_KEY: O.fromUndefinedOr(bound.scoreKey) }),
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
   ...R.getSomes({ [operatorsBinding]: O.fromUndefinedOr(bound.operators) }),
   ...O.match(O.fromUndefinedOr(bound.localTelemetry), {

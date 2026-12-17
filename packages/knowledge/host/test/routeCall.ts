@@ -103,6 +103,7 @@ export const commandsCalling = (called: {
       reject: notCalled,
       withdraw: notCalled,
       workItem: notCalled,
+      myProposals: notCalled,
       pendingProposal: notCalled
     }
     const given = called.members(unused)
@@ -111,6 +112,7 @@ export const commandsCalling = (called: {
     const reject: KnowledgeCommandsShape["reject"] = given.reject
     const withdraw: KnowledgeCommandsShape["withdraw"] = given.withdraw
     const workItem: KnowledgeCommandsShape["workItem"] = given.workItem
+    const myProposals: KnowledgeCommandsShape["myProposals"] = given.myProposals
     const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = given.pendingProposal
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, myProposals, pendingProposal })
   })

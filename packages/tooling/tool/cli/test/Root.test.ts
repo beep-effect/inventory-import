@@ -127,6 +127,7 @@ const mounted = [
   "hook",
   "i18n",
   "infra",
+  "knowledge",
   "laws",
   "leftovers",
   "lint",
