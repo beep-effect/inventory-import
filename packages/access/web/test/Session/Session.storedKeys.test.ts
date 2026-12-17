@@ -37,7 +37,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { afterEach, vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { BetterAuthRefused, Credentials } from "@beep/better-auth/ClientSchema"
+import { BetterAuthRefused, Credentials, SignInOutcome } from "@beep/better-auth/ClientSchema"
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 
 import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
@@ -112,7 +112,8 @@ vi.mock("@beep/better-auth/Client", () => ({
     }),
     currentUsername: Effect.succeedNone,
     claimUsername: () => Effect.void,
-    signInUsername: () => Effect.void,
+    signInUsername: () => Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
+    verifySecondFactor: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
     requestVerification: () => Effect.void,
@@ -125,7 +126,9 @@ vi.mock("@beep/better-auth/Client", () => ({
       Effect.suspend(() => {
         auth.calls.push("SignIn")
         auth.credentials.push(credentials)
-        return auth.refuseSignIn ? Effect.fail(auth.wrongPassword ? wrongPassword : refused) : Effect.void
+        return auth.refuseSignIn
+          ? Effect.fail(auth.wrongPassword ? wrongPassword : refused)
+          : Effect.succeed(SignInOutcome.cases.SignedIn.make({}))
       }),
     signUp: () => Effect.void,
     createOrganization: () => Effect.void

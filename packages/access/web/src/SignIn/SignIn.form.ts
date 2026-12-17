@@ -16,8 +16,8 @@ import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import type { BetterAuthRefused, SecondFactorMethod } from "@beep/better-auth/ClientSchema"
+import { Credentials, NewAccount, NewOrganization, SignInOutcome } from "@beep/better-auth/ClientSchema"
 import * as English from "@beep/locale/English"
 import { formIssueFormatterWith } from "@beep/locale/IssueWords"
 import type { WordsShape } from "@beep/locale/Words"
@@ -407,6 +407,13 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
 })
 
 /**
+ * A correct password for an account with a second factor: the page goes to the step that asks for it.
+ * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
+ */
+const askSecondFactor = (_methods: ReadonlyArray<SecondFactorMethod>) =>
+  Effect.sync(() => globalThis.location.assign("/?verify=authenticator"))
+
+/**
  * The credential forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
  * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in. A
  * duplicate email or breached password at sign-up is said on its box. Other refusals are said of the form.
@@ -417,6 +424,9 @@ export const makeSignInForms = (options: {
   readonly auth: BetterAuthClient<ChunkNotLoaded>
   readonly words: WordsShape
   readonly signedIn: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
+  readonly secondFactorAsked: (
+    methods: ReadonlyArray<SecondFactorMethod>
+  ) => Effect.Effect<void, never, AtomRegistry.AtomRegistry>
 }) => {
   const accessForms = accessFormsWith(
     formIssueFormatterWith({
@@ -436,8 +446,11 @@ export const makeSignInForms = (options: {
       onSome: (email) => options.auth.signIn(Credentials.make({ email, password: fields.password })),
       onNone: () => options.auth.signInUsername({ username: fields.email, password: fields.password })
     })
-    yield* signIn.pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
-    yield* options.signedIn
+    const outcome = yield* signIn.pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
+    yield* SignInOutcome.match(outcome, {
+      SignedIn: () => options.signedIn,
+      SecondFactorAsked: ({ methods }) => options.secondFactorAsked(methods)
+    })
   })
 
   const makeAccount = ({ name, email, password }: Pick<AccountSignUpForm, "name" | "email" | "password">) =>
@@ -496,11 +509,17 @@ export const makeSignInForms = (options: {
  *
  * @category constants
  */
-export const { signInForm, signUpForm } = makeSignInForms({ words: English.words, auth, signedIn: askWhoIsSignedIn() })
+export const { signInForm, signUpForm } = makeSignInForms({
+  words: English.words,
+  auth,
+  signedIn: askWhoIsSignedIn(),
+  secondFactorAsked: askSecondFactor
+})
 
 /**
  * Build the page’s sign-in forms with the reader’s messages and the active session refresh.
  *
  * @category constructors
  */
-export const signInFormsFor = (words: WordsShape) => makeSignInForms({ words, auth, signedIn: askWhoIsSignedIn() })
+export const signInFormsFor = (words: WordsShape) =>
+  makeSignInForms({ words, auth, signedIn: askWhoIsSignedIn(), secondFactorAsked: askSecondFactor })

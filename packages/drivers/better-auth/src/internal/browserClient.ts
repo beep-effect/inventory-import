@@ -44,7 +44,9 @@ export const makeBrowserClient = (options: ClientOptions) =>
       organizationClient({ teams: { enabled: true }, dynamicAccessControl: { enabled: true } }),
       emailOTPClient(),
       usernameClient(),
-      twoFactorClient({ twoFactorPage: "/?verify=authenticator" })
+      // The second factor is a step of the sign-in card: the page stays, and the driver reads the methods from the answer.
+      // decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
+      twoFactorClient({ onTwoFactorRedirect: () => undefined })
     ]
   })
 

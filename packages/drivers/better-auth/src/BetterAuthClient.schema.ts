@@ -166,6 +166,13 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
     ),
     sentence: S.Option(S.String).pipe(
       S.annotateKey({ description: "Better Auth's own message, if any: the provider's text, not the app's words" })
+    ),
+    retryAfter: S.Int.pipe(
+      S.annotateKey({
+        description: "Seconds until Better Auth takes the request again (its X-Retry-After), when it refused too many"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   },
   {
@@ -176,6 +183,181 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
 
   /** The request yielded no readable reply with a status or message. */
   static readonly unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
+}
+
+/**
+ * Better Auth asks for a sign-in less than a day old before it does this
+ *
+ * **Details**
+ *
+ * Not a refusal: the person proves it is them again (`SESSION_NOT_FRESH`) and the same action is tried again. A screen
+ * opens the fresh sign-in prompt over the page; the page and the browser's other accounts stay as they were.
+ *
+ * decision: 2026-12-16-the-driver-adds-outcomes-beside-its-refusals
+ *
+ * @category errors
+ */
+export class FreshSignInNeeded extends S.TaggedError<FreshSignInNeeded, { readonly brand: unique symbol }>(
+  $I.id("FreshSignInNeeded")
+)("FreshSignInNeeded", {}, { description: "Better Auth asks for a sign-in less than a day old before it does this" }) {
+  static readonly is = S.is(this)
+}
+
+export declare namespace FreshSignInNeeded {
+  /**
+   * Only the tag is stored.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "FreshSignInNeeded"
+  }
+}
+
+/**
+ * The person closed a prompt the browser or the page opened, so nothing was done
+ *
+ * **Details**
+ *
+ * Not a refusal: a passkey's prompt dismissed (`AUTH_CANCELLED`), or the fresh sign-in prompt closed. A screen says
+ * nothing and leaves the page as it was.
+ *
+ * decision: 2026-12-16-the-driver-adds-outcomes-beside-its-refusals
+ *
+ * @category errors
+ */
+export class PromptCancelled extends S.TaggedError<PromptCancelled, { readonly brand: unique symbol }>(
+  $I.id("PromptCancelled")
+)(
+  "PromptCancelled",
+  {},
+  { description: "The person closed a prompt the browser or the page opened, so nothing was done" }
+) {
+  static readonly is = S.is(this)
+}
+
+export declare namespace PromptCancelled {
+  /**
+   * Only the tag is stored.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "PromptCancelled"
+  }
+}
+
+/**
+ * The refusal codes that are no refusal: the flow goes on another way
+ *
+ * **Details**
+ *
+ * `SESSION_NOT_FRESH` asks for a fresh sign-in; `AUTH_CANCELLED` is a passkey prompt the person closed.
+ *
+ * @category models
+ */
+// literal-case: Better Auth's error codes, as its answers carry them
+export const OutcomeCode = LiteralKit(["SESSION_NOT_FRESH", "AUTH_CANCELLED"]).pipe(
+  $I.annotate("OutcomeCode", { description: "The refusal codes that are no refusal: the flow goes on another way" }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+
+export type OutcomeCode = typeof OutcomeCode.Type
+
+export declare namespace OutcomeCode {
+  /**
+   * The code as Better Auth writes it.
+   *
+   * @category models
+   */
+  export type Encoded = "SESSION_NOT_FRESH" | "AUTH_CANCELLED"
+}
+
+/**
+ * A second way Better Auth offers an account after its password, by the two-factor plugin's name
+ *
+ * **Details**
+ *
+ * `totp` is an authenticator app's code (its recovery codes come with it); `otp` is a code sent by mail. A name not
+ * listed is dropped, so the step offers only what the page can show.
+ *
+ * @category models
+ */
+// literal-case: Better Auth's names for its second-factor methods
+export const SecondFactorMethod = LiteralKit(["totp", "otp"]).pipe(
+  $I.annotate("SecondFactorMethod", {
+    description: "A second way Better Auth offers an account after its password, by the two-factor plugin's name"
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+
+export type SecondFactorMethod = typeof SecondFactorMethod.Type
+
+export declare namespace SecondFactorMethod {
+  /**
+   * The method name Better Auth sends.
+   *
+   * @category models
+   */
+  export type Encoded = "totp" | "otp"
+}
+
+/**
+ * What the person types at the second step: their authenticator's code, or one of their recovery codes
+ *
+ * @category models
+ */
+export const SecondFactorProof = LiteralKit(["Authenticator", "RecoveryCode"]).pipe(
+  $I.annotate("SecondFactorProof", {
+    description: "What the person types at the second step: their authenticator's code, or one of their recovery codes"
+  })
+)
+
+export type SecondFactorProof = typeof SecondFactorProof.Type
+
+export declare namespace SecondFactorProof {
+  /**
+   * The proof's name.
+   *
+   * @category models
+   */
+  export type Encoded = "Authenticator" | "RecoveryCode"
+}
+
+/**
+ * How a sign-in with a password ended: signed in, or a second factor is asked before the session is made
+ *
+ * **Details**
+ *
+ * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
+ *
+ * @category models
+ */
+export const SignInOutcome = S.TaggedUnion({
+  SignedIn: {},
+  SecondFactorAsked: {
+    methods: S.Array(SecondFactorMethod).pipe(
+      S.annotateKey({ description: "The second ways this account has, as Better Auth listed them" })
+    )
+  }
+}).pipe(
+  $I.annotate("SignInOutcome", {
+    description:
+      "How a sign-in with a password ended: signed in, or a second factor is asked before the session is made"
+  })
+)
+
+export type SignInOutcome = typeof SignInOutcome.Type
+
+export declare namespace SignInOutcome {
+  /**
+   * The outcome as stored.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "SignedIn" }
+    | { readonly _tag: "SecondFactorAsked"; readonly methods: ReadonlyArray<SecondFactorMethod.Encoded> }
 }
 
 /**
@@ -234,6 +416,7 @@ export declare namespace BetterAuthRefused {
     readonly status: O.Option<number>
     readonly code?: string
     readonly sentence: O.Option<string>
+    readonly retryAfter?: number
   }
 }
 
