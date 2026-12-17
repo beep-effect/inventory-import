@@ -67,6 +67,7 @@ const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 const previewEmailList = "  Ben@Example.test, qa@example.test "
 const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
+const scoreKeyValue = "synthetic-score-key"
 
 const senderSettings = {
   AUTH_PREVIEW_RESEND_KEY: "synthetic-preview-key",
@@ -1112,7 +1113,12 @@ layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured au
 layer(
   declarationLayer({
     stage: "prod",
-    env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList, SEED_OPERATOR_EMAIL: "operator@example.test" }
+    env: {
+      OPENROUTER_API_KEY: modelKeyValue,
+      TYPESAFE_AI_API_KEY: scoreKeyValue,
+      SIGN_UP: signUpList,
+      SEED_OPERATOR_EMAIL: "operator@example.test"
+    }
   })
 )("production inventory", (it) => {
   it.effect(
@@ -1140,6 +1146,10 @@ layer(
       expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
       const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
       expect(modelKey).toBe(modelKeyValue)
+      // The model Worker scores a model fix; the website never holds the scoring key.
+      const scoreKey = yield* readSecret(modelEnv(stack).TYPESAFE_AI_API_KEY)
+      expect(scoreKey).toBe(scoreKeyValue)
+      expect(env).not.toHaveProperty("TYPESAFE_AI_API_KEY")
       const signUp = yield* readSecret(env.SIGN_UP)
       expect(signUp).toBe(signUpList)
       expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
@@ -1181,6 +1191,8 @@ layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_K
         const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+        // No scoring key in the environment: no model fix is scored, and the deploy goes on.
+        expect(modelEnv(stack)).not.toHaveProperty("TYPESAFE_AI_API_KEY")
         const bindings = A.flatten(R.values(stack.bindings))
         expect(bindings).toContainEqual({
           sid: "purchasing-production",
@@ -1242,6 +1254,7 @@ layer(
       AUTH_PREVIEW_RECIPIENTS: "outsider@example.test",
       GITHUB_HEAD_REF: "feat/purchasing-demo",
       OPENROUTER_API_KEY: modelKeyValue,
+      TYPESAFE_AI_API_KEY: scoreKeyValue,
       SIGN_UP: signUpList
     }
   })
@@ -1312,6 +1325,7 @@ layer(
       expect(shown).toBe("the one every preview shares; never shown")
       // A preview's plan names no key and no sign-up list: what the environment holds never reaches it.
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+      expect(modelEnv(stack)).not.toHaveProperty("TYPESAFE_AI_API_KEY")
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(result).toMatchObject({
         model: "the rules answer",

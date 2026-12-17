@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9bfc842b58e8a2eedddb5330797d1f67dd3657171d7877a10498606075c187a",
+  "review_key": "similar-code:review:v1:2f0bfc7b8263317d7a94c8131211a87493673f4548a6f6c94a9dfb7463185a97",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testPasswordOf maps each stage kind to how its test accounts get a password; secretNamesOf lists the deploy variables a plan reads from 1Password. Both walk a stage plan, but one answers one literal per kind and the other concatenates variable names from several sources; neither can be written in terms of the other."
+}

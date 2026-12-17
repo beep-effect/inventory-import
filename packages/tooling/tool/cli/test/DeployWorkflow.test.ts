@@ -315,6 +315,7 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.OPENROUTER_API_KEY",
           "secrets.SIGN_UP",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
+          "secrets.TYPESAFE_AI_API_KEY",
           "vars.CLOUDFLARE_ACCOUNT_ID",
           "vars.DEPLOY_WITHOUT_MODEL_KEY",
           "vars.KNOWLEDGE_GITHUB_ORGANIZATION",
@@ -699,6 +700,7 @@ layer(here)("the deploy workflow", (it) => {
         production: {
           ...account,
           OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}",
+          TYPESAFE_AI_API_KEY: "${{ secrets.TYPESAFE_AI_API_KEY }}",
           DEPLOY_WITHOUT_MODEL_KEY: "${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
           KNOWLEDGE_GITHUB_TOKEN: "${{ secrets.KNOWLEDGE_GITHUB_TOKEN }}",
