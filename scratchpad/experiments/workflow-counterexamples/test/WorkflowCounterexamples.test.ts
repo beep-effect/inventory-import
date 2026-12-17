@@ -36,7 +36,7 @@ const shrink = Effect.fnUntraced(function* ({
     for (const s of smaller(current)) {
       attempts++
       const o = yield* observe({ engine, s })
-      if (findings({ s, o }).includes(rule)) {
+      if (A.contains(findings({ s, o }), rule)) {
         current = s
         changed = true
         break
@@ -76,7 +76,7 @@ const tally = Effect.fnUntraced(function* ({ hits, start, s, o }: Tally): Effect
 const checksProgress = (s: Schedule) => s.hold !== "none" && A.some(s.calls, (c) => target(c) === "two")
 
 const runnerVerdict = (hits: ReadonlyArray<Hit>) => {
-  if (A.some(hits, (h) => ["two-winners", "no-serial-order", "concurrent-admission"].includes(h.rule)))
+  if (A.some(hits, (h) => A.contains(["two-winners", "no-serial-order", "concurrent-admission"], h.rule)))
     return "violation"
   return A.some(hits, (h) => h.rule === "progress-inconclusive") ? "inconclusive" : "consistent"
 }
@@ -87,7 +87,7 @@ const search = Effect.fnUntraced(function* (engine: boolean): Effect.fn.Return<v
   let total = 0
   let independent = 0
   let progressed = 0
-  for (const batch of A.chunksOf(Array.from(schedules()), 12)) {
+  for (const batch of A.chunksOf(A.fromIterable(schedules()), 12)) {
     const observations = yield* Effect.forEach(batch, (s) => observe({ engine, s }), { concurrency: 12 })
     for (const [i, s] of batch.entries()) {
       const o = A.getUnsafe(observations, i)
@@ -108,7 +108,7 @@ const search = Effect.fnUntraced(function* (engine: boolean): Effect.fn.Return<v
     const [elapsed, { current, attempts }] = yield* Effect.timed(shrink({ engine, seed: hit.seed, rule: hit.rule }))
     const [replay, o] = yield* Effect.timed(observe({ engine, s: current }))
     yield* report(
-      `${hit.rule} count=${hit.count} seed=${key(hit.seed)} firstMs=${hit.firstMs} attempts=${attempts} shrinkMs=${Duration.toMillis(elapsed)} replayMs=${Duration.toMillis(replay)} reproduced=${findings({ s: current, o }).includes(hit.rule)} ${evidence({ s: current, o })}`
+      `${hit.rule} count=${hit.count} seed=${key(hit.seed)} firstMs=${hit.firstMs} attempts=${attempts} shrinkMs=${Duration.toMillis(elapsed)} replayMs=${Duration.toMillis(replay)} reproduced=${A.contains(findings({ s: current, o }), hit.rule)} ${evidence({ s: current, o })}`
     )
   }
 })

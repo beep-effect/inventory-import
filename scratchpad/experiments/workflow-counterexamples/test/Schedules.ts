@@ -29,7 +29,7 @@ export function* schedules(): Generator<Schedule> {
   const alphabet = ["D", "A", "d", "a"]
   const tails = [...A.cartesian(alphabet, alphabet), ...A.map(alphabet, (x) => [x]), []]
   for (const first of ["A", "D"]) {
-    for (const [boundary, tail] of A.cartesian(Array.from(boundaries(first)), tails)) {
+    for (const [boundary, tail] of A.cartesian(A.fromIterable(boundaries(first)), tails)) {
       yield { calls: [first, ...tail], ...boundary }
     }
   }
@@ -53,7 +53,7 @@ export interface Observation {
 }
 
 function* orders(rest: ReadonlyArray<Reply>): Generator<ReadonlyArray<Reply>> {
-  if (rest.length === 0) yield []
+  if (A.isReadonlyArrayEmpty(rest)) yield []
   for (const [index, call] of rest.entries()) {
     if (A.some(rest, (other) => other.end < call.start)) continue
     for (const tail of orders(A.remove(rest, index))) yield [call, ...tail]
@@ -124,16 +124,16 @@ const runFindings = ({ s, o, run }: RunExample) => {
   const rules: Array<string> = []
   const calls = A.filter(o.replies, (call) => target(call.letter) === run)
   if (A.filter(calls, (call) => Str.startsWith(call.result, "Finished:")).length > 1) rules.push("two-winners")
-  if (!A.some(Array.from(orders(calls)), legal({ s, o, run }))) rules.push("no-serial-order")
+  if (!A.some(A.fromIterable(orders(calls)), legal({ s, o, run }))) rules.push("no-serial-order")
   // A recipient can act on either final decision.
-  if (o.messages.includes(`${run}:approve:final`) && o.messages.includes(`${run}:deny:final`))
+  if (A.contains(o.messages, `${run}:approve:final`) && A.contains(o.messages, `${run}:deny:final`))
     rules.push("conflicting-finals")
   return rules
 }
 
 export const findings = ({ s, o }: Example) => {
   const rules = A.flatMap(A.dedupe(A.map(s.calls, target)), (run) => runFindings({ s, o, run }))
-  if (o.trace.includes("overlap")) rules.push("concurrent-admission")
+  if (A.contains(o.trace, "overlap")) rules.push("concurrent-admission")
   if (!o.progress) rules.push("progress-inconclusive")
   if (o.read !== "absent") rules.push(Str.startsWith(o.read, "waited:") ? "read-after-release" : "read-during-action")
   return A.dedupe(rules)
@@ -156,4 +156,4 @@ function* fewerCalls(s: Schedule): Generator<Schedule> {
   }
 }
 
-export const byKey = (id: string) => O.getOrThrow(A.findFirst(Array.from(schedules()), (s) => key(s) === id))
+export const byKey = (id: string) => O.getOrThrow(A.findFirst(A.fromIterable(schedules()), (s) => key(s) === id))

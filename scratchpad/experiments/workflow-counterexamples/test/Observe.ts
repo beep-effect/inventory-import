@@ -18,6 +18,8 @@ import type { DefinitionNotFound, DefinitionRefused, RunNotFound, VersionTaken }
 import { WorkflowRunner } from "@beep/workflow/WorkflowRunner"
 import type { WorkflowSnapshot } from "@beep/workflow/WorkflowSnapshot"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import type { Observation, Reply, Schedule } from "./Schedules.ts"
 import { decision, target } from "./Schedules.ts"
 
@@ -113,7 +115,7 @@ export const observe = Effect.fnUntraced(function* ({
         yield* pause({ first, name })
         if (fail) {
           trace.push(`fault:${action}`)
-          return yield* Effect.die("injected")
+          return yield* Effect.die(Invariant.make({ message: `Injected workflow action failure at ${action}` }))
         }
         if (name === publish) deliver({ run, event: event.name })
         trace.push(`leave:${action}`)
