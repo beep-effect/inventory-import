@@ -6,9 +6,9 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { FileDiagnostic, TypeCheckAnswer, TypeCheckQuestion } from "../src/commands/Check/TypeCheck.schema.ts"
@@ -89,26 +89,24 @@ describe("TypeCheckAnswer", () => {
 describe("TypeCheck", () => {
   const known = TypeCheckQuestion.make(question)
   // A stand-in that knows one version of one file: the contract a server answers to, with no checker behind it.
-  const oneFile = Layer.succeed(
-    TypeCheck,
-    TypeCheck.of({
-      ask: (asked) =>
-        Effect.succeed(
-          asked.root !== known.root || asked.file !== known.file
-            ? TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
-            : asked.sha256 === known.sha256
-              ? TypeCheckAnswer.cases.Clean.make({})
-              : TypeCheckAnswer.cases.ContentChanged.make({})
-        )
+  const oneFile = TypeCheck.of({
+    ask: Effect.fn("TypeCheck.ask")(function* (asked: TypeCheckQuestion): Effect.fn.Return<TypeCheckAnswer> {
+      if (asked.root !== known.root || asked.file !== known.file) {
+        return TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
+      }
+      return asked.sha256 === known.sha256
+        ? TypeCheckAnswer.cases.Clean.make({})
+        : TypeCheckAnswer.cases.ContentChanged.make({})
     })
-  )
-  const ask = (asked: TypeCheckQuestion) => TypeCheck.use((checker) => checker.ask(asked)).pipe(Effect.provide(oneFile))
+  })
+  const ask = (asked: TypeCheckQuestion) =>
+    TypeCheck.use((checker) => checker.ask(asked)).pipe(Effect.provideService(TypeCheck, oneFile))
 
   it.effect(
     "answers the version asked about and no other",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const clean = yield* ask(known)
-      const stale = yield* ask(TypeCheckQuestion.make({ ...question, sha256: "f".repeat(64) }))
+      const stale = yield* ask(TypeCheckQuestion.make({ ...question, sha256: Str.repeat("f", 64) }))
       const elsewhere = yield* ask(TypeCheckQuestion.make({ ...question, root: "/work/two" }))
       expect(clean).toEqual(TypeCheckAnswer.cases.Clean.make({}))
       expect(stale).toEqual(TypeCheckAnswer.cases.ContentChanged.make({}))
