@@ -66,3 +66,15 @@ the operator predicate describes trimming, case conversion and the
 treatment of invalid addresses. All seven package checks returned zero
 findings. The two third-round splits on the identity and people endpoint
 summaries were referred for a decision.
+
+## Endpoint decisions after three rounds
+
+Benjamin chose to document all four identity handlers. The session
+handler reads the public session state through `Sessions`. The members
+and current actor reads remain documented, and `setLanguage` saves the
+actor's choice through `ReaderPreferences`.
+
+For the people group, Benjamin chose to name both exceptions to
+`accessHandlers`. The write path comes from `PeopleFounding`. The
+optional `HeldDirectoryChanges` service lists, confirms and dismisses
+pending changes. Both summaries need fresh independent readings.

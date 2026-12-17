@@ -60,8 +60,9 @@ import { ReaderPreferences } from "./ReaderPreferences.adapter.ts"
 import { Sessions } from "./SessionIdentity.adapter.ts"
 
 /**
- * The identity group: the public {@link SessionState}, the organization's people from {@link MemberDirectory} and the
- * {@link CurrentActor}.
+ * `session` reads the public {@link SessionState} from {@link Sessions}. `members` lists the organization's
+ * members through {@link MemberDirectory}, and `me` returns the {@link CurrentActor}. `setLanguage` saves
+ * that actor's chosen language through {@link ReaderPreferences}.
  *
  * @category programs
  */
@@ -99,9 +100,11 @@ export const identityEndpoints = Effect.gen(function* () {
 })
 
 /**
- * The people group delegates to {@link accessHandlers}. Each write checks for `"admin"` with {@link requireRole}.
- * When the app supplies {@link MemberCommands}, organizations the access model recognizes as founded send their
- * people commands to the model. Without it, every organization uses the existing write path.
+ * Most people endpoints delegate to {@link accessHandlers}. Writes require the admin role via {@link requireRole}.
+ * When the app supplies {@link MemberCommands}, founded organizations send their people commands to the model.
+ *
+ * `writePath` consults {@link PeopleFounding} to report whether the organization uses model or stored writes.
+ * When available, {@link HeldDirectoryChanges} handles listing, confirming and dismissing pending directory changes.
  *
  * @category programs
  */
