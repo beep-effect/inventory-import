@@ -25,9 +25,6 @@ import { channelEditor, savedChannel } from "./TeamChannel.atoms.ts"
 export function TeamChannel({ member }: { readonly member: Member }) {
   const read = useAtomValue(savedChannel)
   const retry = useAtomRefresh(savedChannel)
-  const editor = channelEditor(Member.key(member))
-  const [draft, edit] = useAtom(editor.draft)
-  const [result, submit] = useAtom(editor.change)
   if (AsyncResult.isFailure(read)) {
     const failure = failureOf(read.cause)
     if (O.isSome(failure)) {
@@ -43,9 +40,26 @@ export function TeamChannel({ member }: { readonly member: Member }) {
     }
   }
   if (!AsyncResult.isSuccess(read)) return <p role="status">Loading team channel…</p>
-  const saved = read.value.channelId
+  return <ChannelForm member={member} saved={read.value.channelId} />
+}
+
+/** What the last Save or Clear did: under way, or, once finished and nothing typed since, whether a channel is set. */
+const doneLine = (waiting: boolean, finished: O.Option<boolean>): string | null =>
+  waiting
+    ? "Updating team channel…"
+    : O.match(finished, {
+        onNone: () => null,
+        onSome: (set) => (set ? "Team channel saved." : "Team channel cleared.")
+      })
+
+function ChannelForm({ member, saved }: { readonly member: Member; readonly saved: O.Option<string> }) {
+  const editor = channelEditor(Member.key(member))
+  const [draft, edit] = useAtom(editor.draft)
+  const [result, submit] = useAtom(editor.change)
   const value = O.getOrElse(draft, () => O.getOrElse(saved, () => ""))
   const failure = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
+  const finished =
+    AsyncResult.isSuccess(result) && O.isNone(draft) ? O.some(O.isSome(result.value.channelId)) : O.none<boolean>()
   return (
     <form
       aria-label="Team channel"
@@ -98,13 +112,7 @@ export function TeamChannel({ member }: { readonly member: Member }) {
         </p>
       ) : null}
       <p role="status" className="text-sm">
-        {result.waiting
-          ? "Updating team channel…"
-          : AsyncResult.isSuccess(result) && O.isNone(draft)
-            ? O.isSome(result.value.channelId)
-              ? "Team channel saved."
-              : "Team channel cleared."
-            : null}
+        {doneLine(result.waiting, finished)}
       </p>
     </form>
   )
