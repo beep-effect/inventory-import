@@ -41,6 +41,8 @@ const verify = "/email-otp/verify-email"
 const refused = () => APIError.fromStatus("FORBIDDEN")
 const marker = (ctx: GenericEndpointContext) => ctx.context.createAuthCookie("profile_password", { maxAge: 600 })
 const unmarked = S.is(S.Struct({ impersonatedBy: S.optional(S.Null) }))
+// literal-case: Better Auth names this email OTP purpose on the wire.
+const verificationPurpose = S.is(S.Struct({ type: S.Literal("email-verification") }))
 const requested = S.decodeUnknownOption(S.Struct({ email: S.String, type: S.optional(S.String) }))
 
 const rememberPassword = (recipient: string) =>
@@ -55,19 +57,28 @@ const rememberPassword = (recipient: string) =>
     }, hook)
   )
 
-const matchesRequest = (ctx: GenericEndpointContext, recipient: string, origin: string) =>
+const matchesRequest = ({
+  ctx,
+  recipient,
+  origin
+}: {
+  readonly ctx: GenericEndpointContext
+  readonly recipient: string
+  readonly origin: string
+}) =>
   ctx.headers?.get("origin") === origin &&
   O.exists(
     requested(ctx.body),
-    (body) => body.email === recipient && (ctx.path === verify || body.type === "email-verification")
+    (body) => body.email === recipient && (ctx.path === verify || verificationPurpose(body))
   )
 
-const currentProof = (proof: unknown, id: string, age: number) => proof === id && age >= 0 && age < 600000
+const currentProof = ({ proof, id, age }: { readonly proof: unknown; readonly id: string; readonly age: number }) =>
+  proof === id && age >= 0 && age < 600000
 
-const guard = (recipient: string, origin: string) =>
+const guard = ({ recipient, origin }: { readonly recipient: string; readonly origin: string }) =>
   createAuthMiddleware(
     Effect.fnUntraced(function* (ctx: GenericEndpointContext): Effect.fn.Return<void, APIError> {
-      if (!matchesRequest(ctx, recipient, origin)) return yield* Effect.fail(refused())
+      if (!matchesRequest({ ctx, recipient, origin })) return yield* Effect.fail(refused())
       const member = yield* Effect.promise(() => getAuthoritativeSessionFromCtx(ctx))
       if (member?.user.email !== recipient || !unmarked(member.session)) return yield* Effect.fail(refused())
       if (!O.contains(VerifiedFlag.decodeUnknownOption(member.user.emailVerified), false))
@@ -75,7 +86,7 @@ const guard = (recipient: string, origin: string) =>
       const proof = yield* Effect.promise(() => ctx.getSignedCookie(marker(ctx).name, ctx.context.secret))
       const now = yield* DateTime.nowAsDate
       const age = now.getTime() - member.session.createdAt.getTime()
-      if (!currentProof(proof, member.session.id, age)) return yield* Effect.fail(refused())
+      if (!currentProof({ proof, id: member.session.id, age })) return yield* Effect.fail(refused())
     }, hook)
   )
 
@@ -94,7 +105,7 @@ export const profileVerification = (input: ProfileVerification): AuthPluginDecla
     disableSignUp: true,
     sendVerificationOTP: (data) =>
       hook(
-        data.type === "email-verification" && data.email === recipient
+        verificationPurpose(data) && data.email === recipient
           ? SignInCodeMessage.decodeEffect({ to: data.email, code: data.otp }).pipe(
               Effect.flatMap(input.deliver),
               Effect.mapError(refused)
@@ -114,7 +125,10 @@ export const profileVerification = (input: ProfileVerification): AuthPluginDecla
         rateLimit: native.rateLimit,
         hooks: {
           before: [
-            { matcher: (ctx) => ctx.path === send || ctx.path === verify, handler: guard(recipient, input.origin) }
+            {
+              matcher: (ctx) => ctx.path === send || ctx.path === verify,
+              handler: guard({ recipient, origin: input.origin })
+            }
           ],
           after: [{ matcher: (ctx) => ctx.path === "/sign-in/email", handler: rememberPassword(recipient) }]
         }

@@ -308,6 +308,7 @@ layer(here)("the deploy workflow", (it) => {
         production: [
           "secrets.CLOUDFLARE_API_TOKEN",
           "secrets.OPENROUTER_API_KEY",
+          "secrets.PROFILE_VERIFICATION_MAIL",
           "secrets.SIGN_UP",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
           "vars.CLOUDFLARE_ACCOUNT_ID",
@@ -688,6 +689,7 @@ layer(here)("the deploy workflow", (it) => {
           ...account,
           OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}",
           DEPLOY_WITHOUT_MODEL_KEY: "${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}",
+          PROFILE_VERIFICATION_MAIL: "${{ secrets.PROFILE_VERIFICATION_MAIL }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
           ...telemetry
         }
