@@ -243,3 +243,10 @@ On `718215ec22`, the readers split after three rounds on `ChangeRole.decide`. On
 `Decided` sufficient. Benjamin chose inline links to both events. The member records
 `RoleChanged.Event` to set the role. The organization records `RoleChangeCounted.Event`
 to adjust its admin count. The references to `Decided` and `Refusal` remain.
+
+The first pass on `718215ec22` saved 163 readings before exit 143. The resume took
+6 minutes 12 seconds and made five more calls. The report covered 765 distinct items
+in 148 batches across 145 files. Both ballots matched the item IDs in every batch.
+Of 21 open findings, only `ChangeRole.decide` reached three rounds. The last pair
+split on `notProved`. Its new link points to `decisionFailures` because a report can
+have problems even when every individual rule is proved. The edits await rereading.

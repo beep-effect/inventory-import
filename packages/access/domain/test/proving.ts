@@ -18,7 +18,10 @@ const isProved = Match.type<Prove.Verdict>().pipe(
   Match.orElse(() => false)
 )
 
-/** Each rule of a decision's report that is not proved, as its verdict then its name: empty when every rule is. */
+/**
+ * Each rule of a decision's report that is not proved, as its verdict then its name: empty when every rule is.
+ * {@link decisionFailures} lists the report's other problems, such as a decision that cannot record in any state.
+ */
 export const notProved = (report: Prove.DecisionReport): ReadonlyArray<string> =>
   A.map(
     A.filter(report.rules, (rule) => !isProved(rule.verdict)),
