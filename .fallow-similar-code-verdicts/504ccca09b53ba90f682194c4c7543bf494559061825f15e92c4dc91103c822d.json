@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:504ccca09b53ba90f682194c4c7543bf494559061825f15e92c4dc91103c822d",
+  "review_key": "similar-code:review:v1:8e6923048ab1a36885b25d0b2fe1ce3c90b250abe7c52c9bbffc8993978e3a4a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The active account must equal the original ID before the action proceeds. The challenge can instead retain that ID among several remembered accounts and a failed challenge read permits retry. Reusing either predicate for both checks changes who may proceed."
+}

@@ -41,6 +41,8 @@ const driver = vi.hoisted(() => ({
   bind: vi.fn()
 }))
 vi.mock("@beep/better-auth/Client", () => ({
+  makeSessionBrowser: () => ({}),
+  makeDemoBrowser: () => ({}),
   betterAuthClient: {},
   memberPasskeys: {},
   withFreshAccount:

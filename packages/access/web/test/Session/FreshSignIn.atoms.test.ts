@@ -36,22 +36,24 @@ const fixture = vi.hoisted(() => ({
   codeChecks: 0
 }))
 
-vi.mock("../../src/Session/AuthAnswer.browser.ts", () => ({
-  authAnswer: ({ path }: { readonly path: string }) =>
-    Effect.suspend((): Effect.Effect<unknown, BetterAuthRefused> => {
+vi.mock("@inventory/client/Http.browser", () => ({
+  request: () => (path: string) =>
+    Effect.suspend((): Effect.Effect<Response, BetterAuthRefused> => {
       fixture.requests.push(path)
       if (Str.endsWith(path, "/list")) {
         return Str.isEmpty(fixture.active)
           ? Effect.fail(BetterAuthRefused.unanswered())
-          : Effect.succeed({ current: fixture.active })
+          : Effect.succeed(Response.json({ current: fixture.active }))
       }
       if (Str.endsWith(path, "/remaining")) {
-        return Effect.succeed({
-          accounts: Str.isEmpty(fixture.active) ? A.map(fixture.accounts, (id) => ({ id })) : []
-        })
+        return Effect.succeed(
+          Response.json({
+            accounts: Str.isEmpty(fixture.active) ? A.map(fixture.accounts, (id) => ({ id })) : []
+          })
+        )
       }
       if (Str.endsWith(path, "/continue") || Str.endsWith(path, "/select")) fixture.active = "original"
-      return Effect.succeed({ status: true })
+      return Effect.succeed(Response.json({ status: true }))
     })
 }))
 

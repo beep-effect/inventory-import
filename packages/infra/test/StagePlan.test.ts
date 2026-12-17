@@ -66,6 +66,7 @@ describe("the plan of a stage", () => {
       seeds: [],
       modelKey: { from: "Environment", variable: "OPENROUTER_API_KEY" },
       scoreKey: { from: "Environment", variable: "TYPESAFE_AI_API_KEY" },
+      channelToken: { from: "Environment", variable: "DISCORD_BOT_TOKEN" },
       signUp: { from: "Environment", variable: "SIGN_UP" },
       access: { from: "Nowhere" },
       telemetry: collector,
@@ -365,6 +366,7 @@ describe("the plan of a stage", () => {
     expect(A.every(others, (other) => other.address.at === "WorkersDev")).toBe(true)
     expect(A.every(others, (other) => other.modelKey.from === "Nowhere")).toBe(true)
     expect(A.every(others, (other) => other.scoreKey.from === "Nowhere")).toBe(true)
+    expect(A.every(others, (other) => other.channelToken.from === "Nowhere")).toBe(true)
     expect(A.every(others, (other) => A.isReadonlyArrayNonEmpty(other.seeds))).toBe(true)
   })
 

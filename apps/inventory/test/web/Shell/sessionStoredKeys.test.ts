@@ -19,6 +19,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import { makeDemoBrowser, makeSessionBrowser } from "@beep/better-auth/Client"
+
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -44,7 +46,9 @@ import type { SessionFiles } from "../support/session.ts"
 import { importSession } from "../support/session.ts"
 
 // Better Auth agrees to every sign-out and sign-in.
-vi.mock("@beep/better-auth/Client", () => ({
+vi.doMock("@beep/better-auth/Client", () => ({
+  makeSessionBrowser,
+  makeDemoBrowser,
   betterAuthClient: {
     currentUsername: Effect.succeedNone,
     claimUsername: () => Effect.void,

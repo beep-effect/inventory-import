@@ -432,6 +432,9 @@ export const inventory = Effect.gen(function* () {
   // Production's model Worker scores a model fix with the TypeSafe key; a stage without it shows no score, and
   // nothing refuses the deploy.
   const scoreKey = yield* secretFrom(plan.scoreKey)
+  // Production's model Worker tells an organization's team channel of an import with the app's own Discord bot; a
+  // stage without its token tells no channel, and nothing refuses the deploy.
+  const channelToken = yield* secretFrom(plan.channelToken)
   // decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
   const signUp = yield* signUpFrom(plan.signUp)
   const profileMail = yield* profileMailFor(plan)
@@ -554,6 +557,7 @@ export const inventory = Effect.gen(function* () {
         },
         ...O.getSomesStruct({
           scoreKey,
+          channelToken,
           authDatabase: trial.pipe(
             O.map(({ connection }) => connection),
             O.orElse(() => O.map(standing.bound, ({ connection }) => connection))

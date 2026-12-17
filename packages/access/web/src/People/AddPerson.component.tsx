@@ -24,6 +24,7 @@ import { FieldGroup } from "@inventory/ui/components/field"
 
 import { reportFormPress } from "../Access/AccessForms.runtime.ts"
 import { drawnFormOf, letGoOfAdd, readerAddPersonForm } from "./AddPerson.atoms.ts"
+import { peopleLabels } from "./Groups.atoms.ts"
 import { addOpen } from "./People.atoms.ts"
 import { roleChoice } from "./People.rules.ts"
 
@@ -35,6 +36,7 @@ import { roleChoice } from "./People.rules.ts"
  * @category constructors
  */
 export function AddPersonDialog() {
+  const say = useAtomValue(peopleLabels)
   const [open, setOpen] = useAtom(addOpen)
   const letGo = useAtomSet(letGoOfAdd)
   return (
@@ -45,8 +47,8 @@ export function AddPersonDialog() {
         letGo()
       }}
     >
-      <DialogTrigger render={<Button />}>Add a person</DialogTrigger>
-      <DialogContent>
+      <DialogTrigger render={<Button size="touch" />}>{say("AddPerson")}</DialogTrigger>
+      <DialogContent className="[&_[data-slot=dialog-close]]:size-11 [&_button]:min-h-11 [&_input]:min-h-11">
         <AddPersonFields />
       </DialogContent>
     </Dialog>
@@ -60,6 +62,7 @@ const pressAddPerson = reportFormPress("Add a person's form stopped before it wa
  * email nobody signed up with comes back as data, said on the email box so it can be corrected in place.
  */
 function AddPersonFields() {
+  const say = useAtomValue(peopleLabels)
   const addPersonForm = useAtomValue(readerAddPersonForm)
   const form = addPersonForm.useForm({ initial: {}, problems: noProblems })
   useAtomMount(drawnFormOf(form.formId))
@@ -76,20 +79,26 @@ function AddPersonFields() {
     >
       <form.AppForm>
         <DialogHeader>
-          <DialogTitle>Add a person</DialogTitle>
-          <DialogDescription>They sign up first. Then add them here by the email they used.</DialogDescription>
+          <DialogTitle>{say("AddPerson")}</DialogTitle>
+          <DialogDescription>{say("AddHelp")}</DialogDescription>
         </DialogHeader>
         <FieldGroup className="my-4">
           <form.AppField name="email">
-            {(field) => <field.TextField label="Email" type="email" autoComplete="off" required />}
+            {(field) => <field.TextField label={say("Email")} type="email" autoComplete="off" required />}
           </form.AppField>
           <form.AppField name="role">
-            {(field) => <field.ChoiceField label="Role" choices={Role.literals} labelOf={roleChoice} />}
+            {(field) => (
+              <field.ChoiceField
+                label={say("Role")}
+                choices={Role.literals}
+                labelOf={(role) => say(roleChoice(role))}
+              />
+            )}
           </form.AppField>
-          <form.FormProblem title="Not added" />
+          <form.FormProblem title={say("NotAdded")} />
         </FieldGroup>
         <DialogFooter>
-          <form.SubmitButton waiting={waiting}>{waiting ? "Adding" : "Add"}</form.SubmitButton>
+          <form.SubmitButton waiting={waiting}>{waiting ? say("Adding") : say("Add")}</form.SubmitButton>
         </DialogFooter>
       </form.AppForm>
     </form>

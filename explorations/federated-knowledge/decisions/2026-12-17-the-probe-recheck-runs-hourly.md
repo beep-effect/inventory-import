@@ -12,6 +12,8 @@ options:
   - "Daily"
 recommended: "Hourly"
 answer: "Hourly"
+governs:
+  - packages/knowledge/host/src/ProbeRecheck.cron.ts
 ---
 
 # The probe recheck runs hourly

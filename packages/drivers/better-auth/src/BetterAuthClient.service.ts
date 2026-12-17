@@ -13,7 +13,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
@@ -43,6 +42,7 @@ import {
   SignInOutcome,
   SocialProviderName
 } from "./BetterAuthClient.schema.ts"
+import { FreshAccount, freshAccountHeader } from "./internal/freshAccount.ts"
 import { $I } from "./internal/identity.ts"
 import * as SettingsReplies from "./internal/settingsReplies.ts"
 
@@ -79,8 +79,6 @@ type ClientReply = ReturnType<ClientCall>
 
 /** What a refused answer hands the hook: the response, whose headers carry Better Auth's X-Retry-After. */
 type RefusedContext = { readonly response: Response }
-
-const FreshAccount = Context.Reference<O.Option<string>>($I.id("FreshAccount"), { defaultValue: O.none })
 
 /**
  * Bind fresh sign-in and its follow-up requests to the original Better Auth user ID for this Effect.
@@ -142,8 +140,6 @@ const challengeOptions = ChallengeResponse.pipe(
     })
   )
 )
-
-const freshAccountHeader = "x-inventory-fresh-account"
 
 const freshAccountOptions = FreshAccount.pipe(
   Effect.map(
@@ -960,3 +956,64 @@ export const makeAccountSettings = <NotLoaded>(load: Effect.Effect<SettingsCalls
  * @category constants
  */
 export const accountSettings = makeAccountSettings(browserModule.pipe(Effect.map((module) => module.settingsCalls)))
+
+// Browser operations share this public entry so the web never imports the server adapter.
+export {
+  /** Return the signed authorization request and the person's choice to the issuer.
+   * @category programs
+   */
+  answerConsent,
+  /** Look up the name of the application asking for access.
+   * @category programs
+   */
+  publicClientName
+} from "./Consent.service.ts"
+export {
+  /** Approve or deny the exact code just reviewed.
+   * @category programs
+   */
+  answerDevice,
+  /** A device may use an unregistered client. Keep its ID visible when no name is available.
+   * @category programs
+   */
+  reviewDevice
+} from "./Device.service.ts"
+export {
+  /** Only Better Auth's signed cookie chooses the original session. Discard the returned account and token.
+   *
+   * @category programs
+   */
+  stopImpersonating
+} from "./Operator.service.ts"
+export type {
+  /** The public fields for one organization's sign-in connection.
+   * @category models
+   */
+  OrganizationConnection,
+  /** Explicit OpenID Connect endpoints avoid granting an external issuer trust as an app origin.
+   * @category models
+   */
+  OrganizationRegistration
+} from "./Organization.service.ts"
+export {
+  /** Bind the organization operations to a browser transport.
+   * @category constructors
+   */
+  makeOrganizationClient,
+  /** Requests from the organization page, using Better Auth's native fetch with its page headers.
+   * @category constants
+   */
+  organizationClient
+} from "./Organization.service.ts"
+export {
+  /** Bind the demo contract to the two public POST routes. A demo receipt requires exactly HTTP 200.
+   *
+   * @category constructors
+   */
+  makeDemoBrowser,
+  /** Bind account and recovery routes to the application's identifier and email codecs and untraced transport.
+   *
+   * @category constructors
+   */
+  makeSessionBrowser
+} from "./SessionBrowser.service.ts"

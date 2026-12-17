@@ -198,7 +198,7 @@ const variablesOf = PlanSource.match({
  * import { secretNamesOf } from "@beep/infra/OpReferences"
  *
  * const production = planFor("prod").pipe(Result.getOrThrow)
- * secretNamesOf(production) // => ["OPENROUTER_API_KEY", "TYPESAFE_AI_API_KEY", "SIGN_UP"]
+ * secretNamesOf(production) // => ["OPENROUTER_API_KEY", "TYPESAFE_AI_API_KEY", "DISCORD_BOT_TOKEN", "SIGN_UP"]
  * ```
  *
  * @category getters
@@ -206,6 +206,7 @@ const variablesOf = PlanSource.match({
 export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...variablesOf(plan.modelKey),
   ...variablesOf(plan.scoreKey),
+  ...variablesOf(plan.channelToken),
   ...TestPassword.match(testPasswordOf(plan), {
     None: (): ReadonlyArray<string> => [],
     Minted: () => [],

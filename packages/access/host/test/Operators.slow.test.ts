@@ -363,6 +363,10 @@ describe("named operators", () => {
 
       const stopped = yield* named.post({ path: "/admin/stop-impersonating", body: {} })
       expect(stopped.status).toBe(200)
+      expect(stopped.body).toMatchObject({ session: { userId: operator.id }, user: { id: operator.id } })
+      expect(A.some(store.session, (row) => row.impersonatedBy === operator.id)).toBe(false)
+      const repeated = yield* named.post({ path: "/admin/stop-impersonating", body: {} })
+      expect(repeated.status).toBe(400)
       expect(store.operatorActivity).toEqual([
         expect.objectContaining({ action: "EndedSessions" }),
         expect.objectContaining({ action: "Banned" }),

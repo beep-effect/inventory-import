@@ -38,6 +38,7 @@ import { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldD
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
+import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Access, AccessHandlers } from "@inventory/access-domain/Access.model"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
@@ -49,6 +50,7 @@ import * as Membership from "@inventory/access-domain/People/Membership.rejectio
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { drawnFormOf, readerAddPersonForm } from "@inventory/access-web/People/AddPerson.atoms"
+import { definedRoles, deleteNamedTeam, renameNamedTeam, teamEditorOf } from "@inventory/access-web/People/Groups.atoms"
 import {
   confirmDirectoryChange,
   directoryChanges,
@@ -68,6 +70,7 @@ import { removeCellOf, roleCellOf } from "@inventory/access-web/People/PeopleCel
 import { PeoplePage } from "@inventory/access-web/People/PeoplePage.screen"
 import { peopleTableRows } from "@inventory/access-web/People/PeopleTable.atoms"
 import { PeopleTableRemoveCell, PeopleTableRoleCell } from "@inventory/access-web/People/PeopleTable.component"
+import * as TeamEditorState from "@inventory/access-web/People/TeamEditor.state"
 import { actor as signedIn } from "@inventory/access-web/Session/Session.atoms"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { readerSettings } from "@inventory/data-table/Formatted.rules"
@@ -1066,4 +1069,107 @@ it.effect(
       { path: base + "/dismiss", key: O.some(latest) }
     ])
   }, Effect.scoped)
+)
+
+it.effect(
+  "the address selects one admin view and never opens it for a viewer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const network = HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, Response.json([]))))
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(admin)]] })
+    const draw = (props: React.ComponentProps<typeof PeoplePage>) =>
+      ReactDOMServer.renderToStaticMarkup(
+        React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(PeoplePage, props))
+      )
+    const peoplePageHtml = draw({})
+    expect(peoplePageHtml).toContain("People views")
+    expect(peoplePageHtml).not.toContain("Create team")
+    expect(peoplePageHtml).not.toContain("Define role")
+    const teamsPage = draw({ view: "teams" })
+    expect(teamsPage).toContain("Create team")
+    expect(teamsPage).not.toContain("Define role")
+    expect(teamsPage).not.toContain("Add a person")
+    const rolesPage = draw({ view: "roles" })
+    expect(rolesPage).toContain("Define role")
+    expect(rolesPage).not.toContain("Create team")
+    const viewer = Member.make(Struct.assign(admin, { role: "viewer" as const }))
+    const reader = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(viewer)]] })
+    const refused = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        RegistryContext.Provider,
+        { value: reader },
+        React.createElement(PeoplePage, { view: "teams" })
+      )
+    )
+    expect(refused).not.toContain("People views")
+    expect(refused).not.toContain("Create team")
+  })
+)
+
+it.effect(
+  "a rename and a confirmed deletion address only the team that opened the dialog",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const requests: Array<string> = []
+    const id = TeamId.make("team_floor")
+    const network = HttpClient.make((request, url) => {
+      const body = request.body instanceof HttpBody.Uint8Array ? new TextDecoder().decode(request.body.body) : ""
+      requests.push(`${request.method} ${url.pathname}${body}`)
+      const response =
+        request.method === "POST"
+          ? Response.json({ id, name: "Dispatch", members: [] })
+          : new Response(null, { status: 204 })
+      return Effect.succeed(HttpClientResponse.fromWeb(request, response))
+    })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(admin)]] })
+    const editor = teamEditorOf(id)
+    yield* AtomRegistry.mount(registry, editor)
+    yield* AtomRegistry.mount(registry, renameNamedTeam)
+    yield* AtomRegistry.mount(registry, deleteNamedTeam)
+    const send = (message: TeamEditorState.Message) => registry.set(editor, message)
+    send(TeamEditorState.Message.Open({ name: "Receiving" }))
+    send(TeamEditorState.Message.Edit({ name: "Dispatch" }))
+    send(TeamEditorState.Message.Rename())
+    yield* AtomRegistry.getResult(registry, renameNamedTeam, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    send(TeamEditorState.Message.Open({ name: "Dispatch" }))
+    send(TeamEditorState.Message.Ask())
+    send(TeamEditorState.Message.Keep())
+    expect(requests).toEqual(['POST /api/v1/people/teams/team_floor{"name":"Dispatch"}'])
+    send(TeamEditorState.Message.Ask())
+    registry.set(teamEditorOf(TeamId.make("team_other")), TeamEditorState.Message.Delete())
+    send(TeamEditorState.Message.Delete())
+    yield* AtomRegistry.getResult(registry, deleteNamedTeam, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    expect(requests).toEqual([
+      'POST /api/v1/people/teams/team_floor{"name":"Dispatch"}',
+      "DELETE /api/v1/people/teams/team_floor"
+    ])
+  })
+)
+it.effect(
+  "Roles lists each granted permission in words, without exposing plugin keys",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const roles = [
+      {
+        name: "floor-lead",
+        base: "admin",
+        permissions: { organization: [], member: ["update"], team: ["delete"], invitation: [], ac: ["read"] }
+      }
+    ]
+    const network = HttpClient.make((request, url) =>
+      Effect.succeed(
+        HttpClientResponse.fromWeb(request, Response.json(url.pathname === "/api/v1/people/roles" ? roles : []))
+      )
+    )
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(admin)]] })
+    yield* AtomRegistry.getResult(registry, definedRoles, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const markup = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        RegistryContext.Provider,
+        { value: registry },
+        React.createElement(PeoplePage, { view: "roles" })
+      )
+    )
+    expect(markup).toContain("floor-lead")
+    expect(markup).toContain("Change people’s roles, Delete teams, View roles")
+    expect(markup).not.toContain("ac:read")
+    expect(markup).not.toContain("Create teams")
+  })
 )

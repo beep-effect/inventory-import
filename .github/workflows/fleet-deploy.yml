@@ -236,6 +236,9 @@ jobs:
       # The key that scores a model fix (decision D46), from the production environment's secret; unset, no score is
       # shown and the deploy goes on.
       TYPESAFE_AI_API_KEY: ${{ secrets.TYPESAFE_AI_API_KEY }}
+      # The app's Discord bot token, from the production environment's secret; unset, no team channel is told of an
+      # import and the deploy goes on.
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
       # true only when the repository's stack was deployed without a model key on purpose.
       DEPLOY_WITHOUT_MODEL_KEY: ${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}
       # Optional mail settings for verifying the configured account. Leave unset to disable verification mail.

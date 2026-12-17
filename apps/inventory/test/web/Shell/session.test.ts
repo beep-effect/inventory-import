@@ -33,6 +33,7 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
+import { makeDemoBrowser, makeSessionBrowser } from "@beep/better-auth/Client"
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { browserTimeZone } from "@beep/locale/ReaderRequest"
@@ -90,7 +91,9 @@ const auth: {
   readonly refuses: MutableRef.MutableRef<boolean>
   readonly hold: MutableRef.MutableRef<O.Option<Deferred.Deferred<void>>>
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
-vi.mock("@beep/better-auth/Client", () => ({
+vi.doMock("@beep/better-auth/Client", () => ({
+  makeSessionBrowser,
+  makeDemoBrowser,
   memberPasskeys: {
     add: () => Effect.die(Invariant.make({ message: "Only a person can choose to register a passkey." }))
   },

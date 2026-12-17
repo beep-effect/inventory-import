@@ -19,6 +19,7 @@ import { switchOrganization } from "@inventory/access-web/Session/Session.atoms"
 import { refreshSession, sessionView, stalePage } from "@inventory/access-web/Session/Session.atoms"
 import { signInAs } from "@inventory/access-web/Session/Session.browser"
 import { signInWithPassword, signOutAfter, signedOutHere } from "@inventory/access-web/Session/Session.browser"
+import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { sayError } from "@inventory/client/SayError.rules"
@@ -27,9 +28,21 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { followNavigate } from "@inventory/ui/Route.browser"
 import { toast } from "@inventory/ui/components/toast"
 
+import type { AppPage } from "./Pages.data.ts"
 import { qualificationAddress } from "./Shell.rules.ts"
 import type { UnsentProgress } from "./SignOutProgress.browser.ts"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
+
+/**
+ * The same translated page name appears in the sidebar and breadcrumb.
+ *
+ * @category getters
+ */
+export const pageLabel = Atom.map(settingsLabels, (say) => (page: AppPage) => {
+  if (page.path === "/people") return say("People")
+  if (page.path === "/organization") return say("Organization")
+  return page.label
+})
 
 /**
  * A sidebar link, the desk's own navigation and browser history can each

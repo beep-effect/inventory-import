@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de327664b8628e3c17ea87016856cd884b4294ac9d0d46b41a024dbab979ce1b",
+  "review_key": "similar-code:review:v1:8dbaf8840db11e0ac68fb9b589b92766ef91b2900aab5a8ffca028335378db1e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "roleWithArticle supplies an English noun phrase with an indefinite article for kernel sentences. roleChoice selects a catalogue key whose translation includes the member’s capabilities. The same Role match serves different grammatical and localization contracts."
+}

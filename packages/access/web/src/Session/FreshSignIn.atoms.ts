@@ -25,16 +25,16 @@ import {
 import type { Email } from "@beep/schema/Email"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import { UserId } from "@inventory/kernel/Ids"
+import type { UserId } from "@inventory/kernel/Ids"
 
 import { auth } from "../Access/Auth.browser.ts"
 import { retryAfterOf } from "../SignIn/CodeStep.rules.ts"
 import { withAccountSelection } from "./AccountSelection.browser.ts"
-import { authAnswer } from "./AuthAnswer.browser.ts"
 import { FreshSignInProblem } from "./FreshSignIn.catalog.ts"
 import * as FreshSignInState from "./FreshSignIn.state.ts"
 import { confirmingAccount, refreshSession, sessionView } from "./Session.atoms.ts"
 import { askSession } from "./Session.runtime.ts"
+import { sessionBrowser } from "./SessionBrowser.browser.ts"
 
 const { Intent, Message, State } = FreshSignInState
 const problems = FreshSignInProblem.cases
@@ -70,46 +70,12 @@ const countDown = Atom.fn(
   })
 ).pipe(Atom.keepAlive)
 
-const activeAccount = authAnswer({
-  path: "/api/auth/browser-accounts/list",
-  init: { method: "GET" }
-}).pipe(
-  Effect.flatMap(S.decodeUnknownEffect(S.Struct({ current: UserId }))),
-  Effect.map(({ current }) => current)
-)
-
-const encodeSelection = S.encodeEffect(
-  S.fromJsonString(
-    S.Struct({
-      current: S.optionalKey(UserId),
-      account: S.optionalKey(UserId)
-    })
-  )
-)
-
-const changeAccount = (input: {
-  readonly path: "remember" | "continue"
-  readonly body: { readonly current?: UserId; readonly account?: UserId }
-}) =>
-  encodeSelection(input.body).pipe(
-    Effect.flatMap((body) =>
-      authAnswer({
-        path: "/api/auth/browser-accounts/" + input.path,
-        init: { method: "POST", body, headers: { "content-type": "application/json" } }
-      })
-    ),
-    Effect.mapError(() => problems.IdentityChanged.make({}))
-  )
+const activeAccount = sessionBrowser.current
 
 const currentSession = askSession(() => {})
 
-const pendingChallenge = authAnswer({
-  path: "/api/auth/browser-accounts/remaining",
-  init: { method: "GET" }
-}).pipe(Effect.flatMap(S.decodeUnknownEffect(S.Struct({ accounts: S.Array(S.Struct({ id: UserId })) }))))
-
 const requireChallenge = (pending: Pending) =>
-  pendingChallenge.pipe(
+  sessionBrowser.challenge.pipe(
     Effect.mapError(() => problems.TryAgain.make({})),
     Effect.filterOrFail(
       ({ accounts }) => A.some(accounts, ({ id }) => id === pending.account),
@@ -136,7 +102,7 @@ const requireAccount = (pending: Pending) =>
 /** Keep the old account available if the first proof causes Better Auth to clear the active cookie. */
 const remember = (pending: Pending) =>
   requireAccount(pending).pipe(
-    Effect.andThen(changeAccount({ path: "remember", body: { current: pending.account } })),
+    Effect.andThen(sessionBrowser.remember({ current: pending.account })),
     Effect.mapError(() => problems.IdentityChanged.make({}))
   )
 
@@ -170,10 +136,9 @@ const restoreOriginal = (pending: Pending) =>
   activeAccount.pipe(
     Effect.matchEffect({
       onFailure: () =>
-        changeAccount({ path: "continue", body: { account: pending.account } }).pipe(
-          Effect.andThen(confirm(pending)),
-          Effect.as(Message.cases.Restored.make({}))
-        ),
+        sessionBrowser
+          .continue({ account: pending.account })
+          .pipe(Effect.andThen(confirm(pending)), Effect.as(Message.cases.Restored.make({}))),
       onSuccess: (current): Effect.Effect<FreshSignInState.Message, FreshSignInProblem> =>
         current === pending.account
           ? confirm(pending).pipe(Effect.as(Message.cases.Restored.make({})))

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f45d664448543c2f6027f28104de81da49935c1e1ffed13cc636ca6a220509b2",
+  "review_key": "similar-code:review:v1:8d2b4518a6c475dfc5c13a9ec4a3d4be8a4d21892e982c30a7e60d9f4b6cc35e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Restoration may continue a cleared browser cookie or report an intervening account switch. Only didSignIn can accept a proof and authorize retry. They already use confirm for the shared account and organization checks."
+}
