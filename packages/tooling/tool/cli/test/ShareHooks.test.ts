@@ -10,6 +10,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -41,7 +42,8 @@ it.effect("selects the same detached copy from a linked checkout and advances on
       const caller = repo.join(repo.root, ".claude/worktrees/another")
       yield* repo.run("git", ["remote", "add", "origin", repo.root])
       yield* repo.run("git", ["worktree", "add", "--detach", caller, "HEAD"])
-      const fromCaller = refresh.pipe(within(Repo.layer({ cwd: caller })), Effect.provide(Digest.layerWebCrypto))
+      const callerRepo = Repo.layer({ cwd: caller }).pipe(Layer.provide(Digest.layerWebCrypto))
+      const fromCaller = refresh.pipe(within(callerRepo))
       yield* fromCaller
       const root = repo.join(repo.root, ".claude/worktrees/beep-edit-runtime")
       const selected = yield* sharedSources()
@@ -97,20 +99,15 @@ it.effect("installs a clone-specific timer twice without replacing a user edit",
         if (A.contains(args, "enable")) enabled.push(...A.takeRight(args, 1))
         return success
       })
-      const install = shareHooks({ once: false }).pipe(
-        given(runner),
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: home })))
-      )
+      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: home }))
+      const setup = shareHooks({ once: false }).pipe(within(settings))
+      const install = setup.pipe(given(runner))
       const serviceManager = repoRunLayer((tool, args, options) =>
         A.contains(args, "systemctl")
           ? Effect.succeed(toolAnswer({ code: 1, stderr: "unavailable", stdout: "", bytes: new Uint8Array() }))
           : repo.run(tool, args, options)
       )
-      const failure = yield* shareHooks({ once: false }).pipe(
-        given(serviceManager),
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: home }))),
-        Effect.flip
-      )
+      const failure = yield* setup.pipe(given(serviceManager), Effect.flip)
       expect(failure.message).toContain("unavailable")
       const disabled = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
       expect(disabled.code).toBe(1)

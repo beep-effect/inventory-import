@@ -29,7 +29,6 @@ import type * as Scope from "effect/Scope"
 import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
 import type * as Terminal from "effect/Terminal"
-import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -69,7 +68,7 @@ type Services =
 
 /** What one run of `beep hook <name>` did: how it ended, what it wrote on standard output, its lines on standard error. */
 interface Hooked {
-  readonly ended: Result.Result<void, HookRefused | CliError.CliError>
+  readonly ended: Result.Result<void, Effect.Error<ReturnType<typeof beep>>>
   readonly out: string
   readonly err: ReadonlyArray<string>
 }
