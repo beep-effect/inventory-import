@@ -233,6 +233,9 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      # The key that scores a model fix (decision D46), from the production environment's secret; unset, no score is
+      # shown and the deploy goes on.
+      TYPESAFE_AI_API_KEY: ${{ secrets.TYPESAFE_AI_API_KEY }}
       # true only when the repository's stack was deployed without a model key on purpose.
       DEPLOY_WITHOUT_MODEL_KEY: ${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}
       # Optional mail settings for verifying the configured account. Leave unset to disable verification mail.
