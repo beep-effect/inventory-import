@@ -22,7 +22,7 @@ import * as Str from "effect/String"
 import { $I } from "./identity.ts"
 
 /**
- * A goal's folder name under goals/.
+ * The name of a goal's folder.
  *
  * **Details**
  *
@@ -31,7 +31,7 @@ import { $I } from "./identity.ts"
  * @category models
  */
 export const GoalSlug = S.String.check(S.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(
-  $I.annotate("GoalSlug", { description: "A goal's folder name under goals/." })
+  $I.annotate("GoalSlug", { description: "The name of a goal's folder." })
 )
 export type GoalSlug = typeof GoalSlug.Type
 export declare namespace GoalSlug {
