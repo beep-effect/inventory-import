@@ -28,6 +28,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { CommandOutput } from "@alchemy.run/docker/Docker"
 import { Docker, dockerLive } from "@alchemy.run/docker/Docker"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import type { AppShape, ToolAnswer, ToolRun } from "../src/App.service.ts"
 import { App } from "../src/App.service.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
@@ -199,7 +201,7 @@ describe("private telemetry", () => {
           const config = yield* inLockedChild()
           yield* telemetry(["telemetry", "down"]).pipe(
             Effect.provideService(ConfigProvider.ConfigProvider, config),
-            withDocker(() => Effect.die("Docker ran while the lease was held"))
+            withDocker(() => Effect.die(Invariant.make({ message: "Docker ran while the lease was held" })))
           )
         }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
         tools: () =>
