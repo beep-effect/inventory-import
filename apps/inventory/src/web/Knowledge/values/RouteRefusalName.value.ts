@@ -16,6 +16,7 @@ import { $I } from "../../../internal/identity.ts"
  * `KnowledgeRefused` is a check of the route (its reason says which); `NotPermitted` and `StorageUnavailable` are the
  * model's; the rest are why the model would not record the ruling.
  *
+ * @see {@link RouteRefusalName.Encoded} for the refusal names a route's body carries.
  * @category models
  */
 export const RouteRefusalName = LiteralKit([
@@ -40,6 +41,7 @@ export declare namespace RouteRefusalName {
   /**
    * A refusal's name as the route's JSON body gives it.
    *
+   * @see {@link RouteRefusalName} for the schema that reads a name into one of the closed list.
    * @category models
    */
   export type Encoded =

@@ -13,6 +13,7 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * A recorded ruling: the publication head after it.
  *
+ * @see {@link RulingRecorded.Encoded} for the answer a recorded ruling sends.
  * @category models
  */
 export class RulingRecorded extends S.Opaque<RulingRecorded, { readonly brand: unique symbol }>()(
@@ -25,6 +26,7 @@ export declare namespace RulingRecorded {
   /**
    * A recorded ruling as the route's JSON body gives it.
    *
+   * @see {@link RulingRecorded} for the schema that reads the revision the ruling recorded.
    * @category models
    */
   export interface Encoded {
