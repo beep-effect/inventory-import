@@ -103,6 +103,14 @@ layer(database)("knowledge projection rows on D1", (it) => {
       expect(readStale).toBe("D1Error")
       const afterRefusals = yield* storedOf(at)
       expect(afterRefusals).toEqual([{ seq: 1, state: "[1]", marks: 1 }])
+      // A write that read a row of a stream that has none: it inserts no row.
+      const unstored = { ...at, stream: "WorkItem/org_prairie/goals/forms#10" }
+      const readMissing = yield* land({ ...unstored, seq: 2, expected: O.some(1), state: [2] }).pipe(
+        Effect.match({ onFailure: (failure) => failure._tag, onSuccess: () => "Landed" })
+      )
+      expect(readMissing).toBe("D1Error")
+      const afterMissing = yield* storedOf(unstored)
+      expect(afterMissing).toEqual([])
       // At the number it was read at, the same write lands with its marker.
       yield* land({ ...at, seq: 2, expected: O.some(1), state: [1, 2] })
       const landed = yield* storedOf(at)

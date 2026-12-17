@@ -122,20 +122,22 @@ export const projectionRows = Effect.fnUntraced(function* <T>(source: {
       )
   })
 
-  // The row the event makes, over a row still at the number read; a row stored since, or none read but one there now,
-  // matches no row and is left as it is.
-  const put = yield* Drizzle.statement({
-    Request: S.Struct({ stream: S.String, seq: S.Int, expected: S.OptionFromNullOr(S.Int), state }),
+  // The first row of a stream, when none was read: a row stored since is left as it is.
+  const first = yield* Drizzle.statement({
+    Request: S.Struct({ stream: S.String, seq: S.Int, state }),
+    Result: NoRows,
+    build: ({ request: { stream, seq, state }, db }) =>
+      db.insert(knowledgeRow).values({ projection, stream, seq, state }).onConflictDoNothing()
+  })
+  // The row the event makes, over a row still at the number read: a row moved since, or none there, is not touched.
+  const next = yield* Drizzle.statement({
+    Request: S.Struct({ stream: S.String, seq: S.Int, expected: S.Int, state }),
     Result: NoRows,
     build: ({ request: { stream, seq, expected, state }, db }) =>
       db
-        .insert(knowledgeRow)
-        .values({ projection, stream, seq, state })
-        .onConflictDoUpdate({
-          target: [knowledgeRow.projection, knowledgeRow.stream],
-          set: { seq: sql`excluded.seq`, state: sql`excluded.state` },
-          setWhere: sql`${knowledgeRow.seq} = ${expected}`
-        })
+        .update(knowledgeRow)
+        .set({ seq, state })
+        .where(and(ofProjection(stream), eq(knowledgeRow.seq, expected)))
   })
   // The guard: the marker's number is the row's, read back only when the row now holds this event.
   const mark = yield* Drizzle.statement({
@@ -152,7 +154,12 @@ export const projectionRows = Effect.fnUntraced(function* <T>(source: {
   const land: ProjectionRows<T>["land"] = Effect.fn("KnowledgeRows.land")(function* (
     landing: Landing<T>
   ): Effect.fn.Return<void, D1Error | S.SchemaError> {
-    yield* batch([put(landing), mark({ stream: landing.stream, seq: landing.seq })])
+    const { stream, seq, state } = landing
+    const row = O.match(landing.expected, {
+      onNone: () => first({ stream, seq, state }),
+      onSome: (expected) => next({ stream, seq, expected, state })
+    })
+    yield* batch([row, mark({ stream, seq })])
   })
 
   const write: RowStore<T>["write"] = Effect.fn("KnowledgeRows.write")(function* ({
