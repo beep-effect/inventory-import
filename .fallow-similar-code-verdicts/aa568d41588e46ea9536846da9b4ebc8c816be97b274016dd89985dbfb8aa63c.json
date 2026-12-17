@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa568d41588e46ea9536846da9b4ebc8c816be97b274016dd89985dbfb8aa63c",
+  "review_key": "similar-code:review:v1:0fba8faf566763f1065596c6a30926ef0f706f59ee9bf88d37511d8b5b6ce431",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isStringLiteralType in loopLawsCode checks an oxc/ESTree Node for a string TSLiteralType and returns a boolean, while literalOf in sdkSchema decodes a TypeScript compiler API ts.LiteralTypeNode into Option<LiteralValue> covering string, numeric and boolean literals excluding null. Different AST libraries, input types and return shapes."
+}

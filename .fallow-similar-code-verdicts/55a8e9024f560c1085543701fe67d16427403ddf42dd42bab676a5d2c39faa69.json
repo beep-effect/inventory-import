@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:55a8e9024f560c1085543701fe67d16427403ddf42dd42bab676a5d2c39faa69",
+  "review_key": "similar-code:review:v1:749f75d70f67c7b79b52b5e61226ac243424fe28899ac3115e0daec5b5db418a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalsOf in ontology Datatype extracts Primitive values from a runtime Effect SchemaAST.AST including single-literal schemas, while literalValuesOf in sdkSchema inspects a compile-time TypeScript compiler API ts.TypeNode and accepts only union type nodes of two or more deduplicated non-null literals. Different domains, input representations and single-literal semantics."
+}
