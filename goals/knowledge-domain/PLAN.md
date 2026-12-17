@@ -24,10 +24,16 @@ the [acceptance criteria](SPEC.md#acceptance).
 | 3 | Fold versions by valid time and recorded time. Exercise T-17, correction chains and withdrawal. | 15–23 | done [history](history/2026-12-16-historical-answers.md) |
 | 4 | Implement the four commands and five events. Exercise permissions, probes, signatures, competing proposals and retries. | 24–43 | done [history](history/2026-12-16-command-stories.md) |
 | 5 | Wire the eight reads to in-memory ports. Check evidence access, version history, queue counts, blockers, pulse and review measures. | 44–51 | done [history](history/2026-12-16-read-stories.md) |
-| 6 | Check the server and member APIs, prove the transition rules and verify the model against its lock. | 52–54 | doing [history](history/2026-12-16-model-verification.md) |
+| 6 | Check the server and member APIs, prove the transition rules and verify the model against its lock. | 52–54 | done [history](history/2026-12-16-model-verification.md) |
 
 ## Closeout
 
-Record hosted CI results for all 54 tests and `bun run check`. Once the work has merged, close the packet
-under the [goal rules](../README.md) and verify that
-`bun run beep goals done knowledge-domain` prints `goals/knowledge-domain: complete`.
+The six implementation pull requests cover scenarios 1–54. The model now distinguishes when a claim
+applies from when a reviewer recorded it. A correction can change today's answer without changing what
+a reader could have known yesterday.
+
+[PR #2053](https://github.com/beep-effect/inventory-import/pull/2053) merged as `b3c25c3ac8` after
+[hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/49940826312) passed. The
+[verification history](history/2026-12-16-model-verification.md) records the eight proofs and the limits
+of the in-memory search. The pinned sampler could not build valid inputs for this domain, so the search
+checks every command ordering through depth three on one proposal. Other stories cover competing proposals.
