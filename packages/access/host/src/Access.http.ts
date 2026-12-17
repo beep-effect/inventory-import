@@ -103,6 +103,8 @@ export const identityEndpoints = Effect.gen(function* () {
  * Most people endpoints delegate to {@link accessHandlers}. Writes require the admin role via {@link requireRole}.
  * When the app supplies {@link MemberCommands}, founded organizations send their people commands to the model.
  *
+ * **Details**
+ *
  * `writePath` consults {@link PeopleFounding} to report whether the organization uses model or stored writes.
  * When available, {@link HeldDirectoryChanges} handles listing, confirming and dismissing pending directory changes.
  *
