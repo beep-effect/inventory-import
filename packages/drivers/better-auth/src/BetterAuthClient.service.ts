@@ -154,7 +154,7 @@ const freshAccountOptions = FreshAccount.pipe(
   )
 )
 
-const freshPasswordOptions = Effect.gen(function* () {
+const freshCredentialOptions = Effect.gen(function* () {
   const challenge = yield* challengeOptions
   const fresh = yield* freshAccountOptions
   return O.match(O.fromUndefinedOr(fresh.fetchOptions), {
@@ -311,9 +311,12 @@ const signInOutcomeOf = (answer: unknown): SignInOutcome =>
 const sentCode = <NotLoaded>(input: {
   readonly load: Effect.Effect<BrowserClient, NotLoaded>
   readonly email: Redacted.Redacted<string>
+  readonly options: typeof freshCredentialOptions
   readonly type: Parameters<BrowserClient["emailOtp"]["sendVerificationOtp"]>[0]["type"]
 }): Effect.Effect<void, BetterAuthRefused | NotLoaded> =>
-  Effect.all([input.load, challengeOptions], { concurrency: 1 }).pipe(
+  Effect.all([input.load, input.options], {
+    concurrency: 1
+  }).pipe(
     Effect.flatMap(([client, options]) =>
       timed((onError) =>
         client.emailOtp.sendVerificationOtp({
@@ -440,7 +443,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const options = yield* freshPasswordOptions
+    const options = yield* freshCredentialOptions
     const answer = yield* answered(() =>
       client.signIn.email({
         email: Redacted.value(email),
@@ -455,7 +458,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const options = yield* freshPasswordOptions
+    const options = yield* freshCredentialOptions
     const answer = yield* answered(() =>
       client.signIn.username({ username: Redacted.value(username), password: Redacted.value(password), ...options })
     )
@@ -502,20 +505,22 @@ export const makeBetterAuthClient = <NotLoaded>(
       })
     )
   }),
-  requestCode: Effect.fn("BetterAuthClient.requestCode")((email) => sentCode({ load, email, type: "sign-in" })),
+  requestCode: Effect.fn("BetterAuthClient.requestCode")((email) =>
+    sentCode({ load, email, type: "sign-in", options: freshCredentialOptions })
+  ),
   redeemCode: Effect.fn("BetterAuthClient.redeemCode")(function* ({
     email,
     code
   }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const options = yield* challengeOptions
+    const options = yield* freshCredentialOptions
     const answer = yield* answered(() =>
       client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
     )
     return signInOutcomeOf(answer)
   }),
   requestVerification: Effect.fn("BetterAuthClient.requestVerification")((email) =>
-    sentCode({ load, email, type: "email-verification" })
+    sentCode({ load, email, type: "email-verification", options: challengeOptions })
   ),
   verifyEmail: Effect.fn("BetterAuthClient.verifyEmail")(function* ({
     email,
@@ -909,7 +914,7 @@ export const makeAccountSettings = <NotLoaded>(load: Effect.Effect<SettingsCalls
       readSettingsReply(AuthenticatorStatus)(() => client.authenticatorStatus(options))
     ),
     requestAuthenticatorEnrollmentCode: (email: Redacted.Redacted<string>) =>
-      withHeaders(freshPasswordOptions)((client, options) =>
+      withHeaders(freshCredentialOptions)((client, options) =>
         asked(() =>
           client.requestEnrollmentCode({ email: Redacted.value(email), ...authenticatorProofHeaders(options) })
         )
@@ -921,7 +926,7 @@ export const makeAccountSettings = <NotLoaded>(load: Effect.Effect<SettingsCalls
       readonly email: Redacted.Redacted<string>
       readonly code: Redacted.Redacted<string>
     }) =>
-      withHeaders(freshPasswordOptions)((client, options) =>
+      withHeaders(freshCredentialOptions)((client, options) =>
         asked(() =>
           client.redeemEnrollmentCode({
             email: Redacted.value(email),

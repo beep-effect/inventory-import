@@ -50,6 +50,19 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
     Config.map(O.filter((value) => value.pipe(Redacted.value, NonBlankSecret.is)))
   )
 
+/** The preview sender is optional. Publish both secrets together or leave mail off.
+ * @category constants
+ */
+export const previewMailNames = ["AUTH_PREVIEW_RESEND_KEY", "AUTH_PREVIEW_FROM"] as const
+
+/** Read neither half into a deployment without the other.
+ * @category constants
+ */
+export const previewMailOf = Config.all({
+  AUTH_PREVIEW_RESEND_KEY: secretOf(previewMailNames[0]),
+  AUTH_PREVIEW_FROM: secretOf(previewMailNames[1])
+}).pipe(Config.map((settings) => O.all(settings)))
+
 /**
  * Read text if the setting contains any bytes.
  *

@@ -23,11 +23,13 @@ import { FreshWay } from "./values/FreshWay.value.ts"
 
 const secret = S.Redacted(S.String)
 const passkeyAvailable = S.Boolean.annotateKey({ description: "Whether this account can use a passkey on this site" })
+const emailCodeAvailable = S.Boolean.annotateKey({ description: "Whether this site sends sign-in codes" })
 const problem = S.OptionFromNullOr(FreshSignInProblem).annotateKey({
   description: "The last refusal; none until a proof is refused"
 })
 const methods = S.Array(SecondFactorMethod).annotateKey({ description: "The second factors Better Auth offered" })
-const challenge = { way: FreshWay, passkeyAvailable, methods, proof: SecondFactorProof }
+const choices = { way: FreshWay, passkeyAvailable, emailCodeAvailable }
+const challenge = { ...choices, methods, proof: SecondFactorProof }
 
 /**
  * Where a fresh sign-in stands
@@ -37,12 +39,13 @@ const challenge = { way: FreshWay, passkeyAvailable, methods, proof: SecondFacto
  */
 export const State = S.TaggedUnion({
   Closed: {},
-  Asking: { way: FreshWay, passkeyAvailable, problem },
-  Checking: { way: FreshWay, passkeyAvailable },
+  Asking: { ...choices, problem },
+  Sending: choices,
+  Checking: choices,
   Challenge: { ...challenge, problem },
   Verifying: challenge,
-  Recovery: { way: FreshWay, passkeyAvailable },
-  Restoring: { way: FreshWay, passkeyAvailable, close: S.Boolean }
+  Recovery: choices,
+  Restoring: { ...choices, close: S.Boolean }
 }).pipe($I.annotate("FreshSignInState", { description: "Where a fresh sign-in stands" }))
 export type State = typeof State.Type
 export declare namespace State {
@@ -57,13 +60,26 @@ export declare namespace State {
         readonly _tag: "Asking"
         readonly way: FreshWay.Encoded
         readonly passkeyAvailable: boolean
+        readonly emailCodeAvailable: boolean
         readonly problem: FreshSignInProblem.Encoded | null
       }
-    | { readonly _tag: "Checking"; readonly way: FreshWay.Encoded; readonly passkeyAvailable: boolean }
+    | {
+        readonly _tag: "Sending"
+        readonly way: FreshWay.Encoded
+        readonly passkeyAvailable: boolean
+        readonly emailCodeAvailable: boolean
+      }
+    | {
+        readonly _tag: "Checking"
+        readonly way: FreshWay.Encoded
+        readonly passkeyAvailable: boolean
+        readonly emailCodeAvailable: boolean
+      }
     | {
         readonly _tag: "Challenge"
         readonly way: FreshWay.Encoded
         readonly passkeyAvailable: boolean
+        readonly emailCodeAvailable: boolean
         readonly methods: ReadonlyArray<SecondFactorMethod.Encoded>
         readonly proof: SecondFactorProof.Encoded
         readonly problem: FreshSignInProblem.Encoded | null
@@ -72,14 +88,21 @@ export declare namespace State {
         readonly _tag: "Verifying"
         readonly way: FreshWay.Encoded
         readonly passkeyAvailable: boolean
+        readonly emailCodeAvailable: boolean
         readonly methods: ReadonlyArray<SecondFactorMethod.Encoded>
         readonly proof: SecondFactorProof.Encoded
       }
-    | { readonly _tag: "Recovery"; readonly way: FreshWay.Encoded; readonly passkeyAvailable: boolean }
+    | {
+        readonly _tag: "Recovery"
+        readonly way: FreshWay.Encoded
+        readonly passkeyAvailable: boolean
+        readonly emailCodeAvailable: boolean
+      }
     | {
         readonly _tag: "Restoring"
         readonly way: FreshWay.Encoded
         readonly passkeyAvailable: boolean
+        readonly emailCodeAvailable: boolean
         readonly close: boolean
       }
 }
@@ -91,10 +114,13 @@ export declare namespace State {
  * @category models
  */
 export const Message = S.TaggedUnion({
-  Needed: { passkeyAvailable },
+  Needed: { passkeyAvailable, emailCodeAvailable },
   WayChosen: { way: FreshWay },
   PasswordGiven: { password: secret },
   PasskeyChosen: {},
+  EmailCodeGiven: { code: secret },
+  EmailSent: {},
+  EmailRequested: {},
   SecondFactorAsked: { methods },
   ProofChosen: { proof: SecondFactorProof },
   CodeGiven: { code: secret },
@@ -114,10 +140,13 @@ export declare namespace Message {
    * @category models
    */
   export type Encoded =
-    | { readonly _tag: "Needed"; readonly passkeyAvailable: boolean }
+    | { readonly _tag: "Needed"; readonly passkeyAvailable: boolean; readonly emailCodeAvailable: boolean }
     | { readonly _tag: "WayChosen"; readonly way: FreshWay.Encoded }
     | { readonly _tag: "PasswordGiven"; readonly password: Redacted.Redacted<string> }
     | { readonly _tag: "PasskeyChosen" }
+    | { readonly _tag: "EmailCodeGiven"; readonly code: Redacted.Redacted<string> }
+    | { readonly _tag: "EmailSent" }
+    | { readonly _tag: "EmailRequested" }
     | { readonly _tag: "SecondFactorAsked"; readonly methods: ReadonlyArray<SecondFactorMethod.Encoded> }
     | { readonly _tag: "ProofChosen"; readonly proof: SecondFactorProof.Encoded }
     | { readonly _tag: "CodeGiven"; readonly code: Redacted.Redacted<string> }
@@ -139,6 +168,8 @@ export declare namespace Message {
 export const Intent = S.TaggedUnion({
   CheckPassword: { password: secret },
   CheckPasskey: {},
+  CheckEmailCode: { code: secret },
+  SendEmail: {},
   Verify: { proof: SecondFactorProof, code: secret },
   Restore: {},
   Resume: { again: S.Boolean }
@@ -155,6 +186,8 @@ export declare namespace Intent {
   export type Encoded =
     | { readonly _tag: "CheckPassword"; readonly password: Redacted.Redacted<string> }
     | { readonly _tag: "CheckPasskey" }
+    | { readonly _tag: "CheckEmailCode"; readonly code: Redacted.Redacted<string> }
+    | { readonly _tag: "SendEmail" }
     | { readonly _tag: "Verify"; readonly proof: SecondFactorProof.Encoded; readonly code: Redacted.Redacted<string> }
     | { readonly _tag: "Restore" }
     | { readonly _tag: "Resume"; readonly again: boolean }
@@ -171,10 +204,21 @@ type Stepped = { readonly state: State; readonly intents: ReadonlyArray<Intent> 
 const stay = (state: State): Stepped => ({ state, intents: [] })
 const resume = (again: boolean): Stepped => ({ state: initial, intents: [Intent.cases.Resume.make({ again })] })
 
+const choicesOf = ({ way, passkeyAvailable, emailCodeAvailable }: Exclude<State, { readonly _tag: "Closed" }>) => ({
+  way,
+  passkeyAvailable,
+  emailCodeAvailable
+})
+
 const canRestore = State.isAnyOf(["Challenge", "Recovery"])
 const wasConfirming = State.isAnyOf(["Checking", "Verifying", "Restoring"])
 
-const restore = (input: { readonly way: FreshWay; readonly passkeyAvailable: boolean; readonly close: boolean }) => ({
+const restore = (input: {
+  readonly way: FreshWay
+  readonly passkeyAvailable: boolean
+  readonly emailCodeAvailable: boolean
+  readonly close: boolean
+}) => ({
   state: State.cases.Restoring.make(input),
   intents: [Intent.cases.Restore.make({})]
 })
@@ -193,7 +237,7 @@ export const update: {
    * import { pipe } from "effect/Function"
    * import * as FreshSignInState from "@inventory/access-web/Session/FreshSignIn.state"
    *
-   * const needed = FreshSignInState.Message.cases.Needed.make({ passkeyAvailable: false })
+   * const needed = FreshSignInState.Message.cases.Needed.make({ passkeyAvailable: false, emailCodeAvailable: true })
    * pipe(FreshSignInState.initial, FreshSignInState.update(needed)).state._tag // => "Asking"
    * ```
    */
@@ -206,7 +250,7 @@ export const update: {
    * ```ts
    * import * as FreshSignInState from "@inventory/access-web/Session/FreshSignIn.state"
    *
-   * const needed = FreshSignInState.Message.cases.Needed.make({ passkeyAvailable: false })
+   * const needed = FreshSignInState.Message.cases.Needed.make({ passkeyAvailable: false, emailCodeAvailable: true })
    * const open = FreshSignInState.update(FreshSignInState.initial, needed).state
    * const next = FreshSignInState.update(open, FreshSignInState.Message.cases.Closed.make({}))
    * next.state._tag // => "Closed"
@@ -216,25 +260,64 @@ export const update: {
   (state: State, message: Message): Stepped
 } = dual(2, (state: State, message: Message): Stepped =>
   Message.match(message, {
-    Needed: ({ passkeyAvailable }) =>
+    Needed: ({ passkeyAvailable, emailCodeAvailable }) =>
       State.guards.Closed(state)
-        ? stay(State.cases.Asking.make({ way: FreshWay.Enum.Password, passkeyAvailable, problem: O.none() }))
+        ? stay(
+            State.cases.Asking.make({
+              way: FreshWay.Enum.Password,
+              passkeyAvailable,
+              emailCodeAvailable,
+              problem: O.none()
+            })
+          )
         : stay(state),
     WayChosen: ({ way }) =>
-      State.guards.Asking(state) && (FreshWay.is.Password(way) || state.passkeyAvailable)
-        ? stay(State.cases.Asking.make({ way, passkeyAvailable: state.passkeyAvailable, problem: O.none() }))
+      State.guards.Asking(state) && (FreshWay.is.Password(way) || (FreshWay.is.Passkey(way) && state.passkeyAvailable))
+        ? stay(
+            State.cases.Asking.make({
+              way,
+              passkeyAvailable: state.passkeyAvailable,
+              emailCodeAvailable: state.emailCodeAvailable,
+              problem: O.none()
+            })
+          )
+        : stay(state),
+    EmailRequested: () =>
+      State.guards.Asking(state) && state.emailCodeAvailable
+        ? {
+            state: State.cases.Sending.make(choicesOf(state)),
+            intents: [Intent.cases.SendEmail.make({})]
+          }
+        : stay(state),
+    EmailSent: () =>
+      State.guards.Sending(state)
+        ? stay(
+            State.cases.Asking.make({
+              way: FreshWay.Enum.EmailCode,
+              passkeyAvailable: state.passkeyAvailable,
+              emailCodeAvailable: state.emailCodeAvailable,
+              problem: O.none()
+            })
+          )
+        : stay(state),
+    EmailCodeGiven: ({ code }) =>
+      State.guards.Asking(state) && FreshWay.is.EmailCode(state.way) && state.emailCodeAvailable
+        ? {
+            state: State.cases.Checking.make(choicesOf(state)),
+            intents: [Intent.cases.CheckEmailCode.make({ code })]
+          }
         : stay(state),
     PasswordGiven: ({ password }) =>
       State.guards.Asking(state) && FreshWay.is.Password(state.way)
         ? {
-            state: State.cases.Checking.make({ way: state.way, passkeyAvailable: state.passkeyAvailable }),
+            state: State.cases.Checking.make(choicesOf(state)),
             intents: [Intent.cases.CheckPassword.make({ password })]
           }
         : stay(state),
     PasskeyChosen: () =>
       State.guards.Asking(state) && FreshWay.is.Passkey(state.way)
         ? {
-            state: State.cases.Checking.make({ way: state.way, passkeyAvailable: state.passkeyAvailable }),
+            state: State.cases.Checking.make(choicesOf(state)),
             intents: [Intent.cases.CheckPasskey.make({})]
           }
         : stay(state),
@@ -242,8 +325,7 @@ export const update: {
       State.guards.Checking(state)
         ? stay(
             State.cases.Challenge.make({
-              way: state.way,
-              passkeyAvailable: state.passkeyAvailable,
+              ...choicesOf(state),
               methods,
               proof: A.contains(methods, SecondFactorMethod.Enum.totp)
                 ? SecondFactorProof.Enum.Authenticator
@@ -257,8 +339,7 @@ export const update: {
       (SecondFactorProof.is.RecoveryCode(proof) || A.contains(state.methods, SecondFactorMethod.Enum.totp))
         ? stay(
             State.cases.Challenge.make({
-              way: state.way,
-              passkeyAvailable: state.passkeyAvailable,
+              ...choicesOf(state),
               methods: state.methods,
               proof,
               problem: O.none()
@@ -269,8 +350,7 @@ export const update: {
       State.guards.Challenge(state)
         ? {
             state: State.cases.Verifying.make({
-              way: state.way,
-              passkeyAvailable: state.passkeyAvailable,
+              ...choicesOf(state),
               methods: state.methods,
               proof: state.proof
             }),
@@ -278,19 +358,17 @@ export const update: {
           }
         : stay(state),
     Refused: ({ problem }) =>
-      State.guards.Checking(state)
+      State.guards.Checking(state) || State.guards.Sending(state)
         ? stay(
             State.cases.Asking.make({
-              way: state.way,
-              passkeyAvailable: state.passkeyAvailable,
+              ...choicesOf(state),
               problem: O.some(problem)
             })
           )
         : State.guards.Verifying(state)
           ? stay(
               State.cases.Challenge.make({
-                way: state.way,
-                passkeyAvailable: state.passkeyAvailable,
+                ...choicesOf(state),
                 methods: state.methods,
                 proof: state.proof,
                 problem: O.some(problem)
@@ -301,16 +379,14 @@ export const update: {
     StartAgain: () =>
       canRestore(state)
         ? restore({
-            way: state.way,
-            passkeyAvailable: state.passkeyAvailable,
+            ...choicesOf(state),
             close: false
           })
         : stay(state),
     Closed: () =>
       canRestore(state)
         ? restore({
-            way: state.way,
-            passkeyAvailable: state.passkeyAvailable,
+            ...choicesOf(state),
             close: true
           })
         : State.guards.Asking(state)
@@ -322,12 +398,12 @@ export const update: {
         ? state.close
           ? resume(false)
           : stay(
-              State.cases.Asking.make({ way: state.way, passkeyAvailable: state.passkeyAvailable, problem: O.none() })
+              State.cases.Asking.make({
+                ...choicesOf(state),
+                problem: O.none()
+              })
             )
         : stay(state),
-    RestoreFailed: () =>
-      wasConfirming(state)
-        ? stay(State.cases.Recovery.make({ way: state.way, passkeyAvailable: state.passkeyAvailable }))
-        : stay(state)
+    RestoreFailed: () => (wasConfirming(state) ? stay(State.cases.Recovery.make(choicesOf(state))) : stay(state))
   })
 )

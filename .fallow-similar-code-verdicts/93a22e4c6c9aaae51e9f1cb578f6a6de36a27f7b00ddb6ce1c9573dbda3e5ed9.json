@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93a22e4c6c9aaae51e9f1cb578f6a6de36a27f7b00ddb6ce1c9573dbda3e5ed9",
+  "review_key": "similar-code:review:v1:e842fe9554a895975aa6890bd3fbf1ab931667d9edf025ac4174c0521d70d681",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "invitationMail decodes an organization and invitation identifier and calls deliverInvitation. handedCode validates six digits and a purpose for deliver. They already share dieUndelivered while their wire schemas and delivery operations differ."
+}

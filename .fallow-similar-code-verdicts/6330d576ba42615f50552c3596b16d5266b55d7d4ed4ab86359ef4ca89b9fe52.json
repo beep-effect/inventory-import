@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6330d576ba42615f50552c3596b16d5266b55d7d4ed4ab86359ef4ca89b9fe52",
+  "review_key": "similar-code:review:v1:9b56539f1f43a78ce62a20b0c4bb28932164cd49d5ea50ac61622fcf515b08a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "whenVerified performs the account lookup and withholds mail for an unverified address. signInCodeSent selects that policy for sign-in and reset and dispatches verification or change directly. Applying the lookup to every purpose would prevent address verification."
+}

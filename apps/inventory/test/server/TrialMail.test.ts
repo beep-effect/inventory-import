@@ -16,7 +16,7 @@ import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCo
 import { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 
-import { trialMail } from "../../src/server/SignInCodeDelivery.layer.ts"
+import { previewMail, trialMail } from "../../src/server/SignInCodeDelivery.layer.ts"
 
 const mail = {
   send: () => throwInTest(new Error("Reading the trial bindings must not send a message."))
@@ -72,7 +72,7 @@ describe("the trial's mail bindings", () => {
 
 const recipient = "operator@example.test"
 const code = "123456"
-const messageTo = (to: string) => SignInCodeMessage.decodeUnknownEffect({ to, code })
+const messageTo = (to: string) => SignInCodeMessage.decodeUnknownEffect({ to, code, purpose: "sign-in" })
 
 const resendAnswering = (input: { readonly response: Response; readonly recipient: string }) => {
   const sent: Array<HttpClientRequest.HttpClientRequest> = []
@@ -198,10 +198,73 @@ describe("the Resend trial sender", () => {
         recipient: "delivered@resend.dev"
       })
       const { deliver } = yield* inbox.delivery
-      const message = yield* SignInCodeMessage.decodeUnknownEffect({ to, code })
+      const message = yield* SignInCodeMessage.decodeUnknownEffect({ to, code, purpose: "sign-in" })
       const result = yield* deliver(message).pipe(Effect.result)
       assertFailure(result, SignInCodeUndelivered.make({ provider: "Resend" }))
       expect(inbox.sent).toHaveLength(0)
+    })
+  )
+})
+
+const preview = {
+  BETTER_AUTH_URL: "https://inventory-website-pr-123-abc12.account.workers.dev",
+  AUTH_PREVIEW_FROM: sender,
+  AUTH_PREVIEW_RESEND_KEY: "synthetic",
+  AUTH_PREVIEW_RECIPIENTS: "reader@example.test, Operator@Example.test"
+}
+
+describe("D1 preview code delivery", () => {
+  it("leaves production, local sites and incomplete senders off even with copied settings", () => {
+    for (const bindings of [
+      { ...preview, BETTER_AUTH_URL: "https://inventory.beep-effect.com" },
+      { ...preview, BETTER_AUTH_URL: "http://localhost:5173" },
+      { ...preview, BETTER_AUTH_URL: preview.BETTER_AUTH_URL + ".example.test" },
+      { ...preview, AUTH_PREVIEW_FROM: "invalid" },
+      { ...preview, AUTH_PREVIEW_RECIPIENTS: "reader@example.test," },
+      { ...preview, AUTH_PREVIEW_RESEND_KEY: " " },
+      { BETTER_AUTH_URL: preview.BETTER_AUTH_URL }
+    ])
+      assertNone(previewMail(bindings))
+  })
+
+  it.effect.each([
+    { purpose: "sign-in", subject: "Your Inventory sign-in code" },
+    { purpose: "forget-password", subject: "Your Inventory password reset code" },
+    { purpose: "email-verification", subject: "Your Inventory address verification code" },
+    { purpose: "change-email", subject: "Your Inventory email change code" }
+  ])(
+    "sends one $purpose message only to a named preview recipient",
+    Effect.fnUntraced(function* ({
+      purpose,
+      subject
+    }): Effect.fn.Return<void, Cause.NoSuchElementError | S.SchemaError | SignInCodeUndelivered> {
+      const open = yield* Effect.fromOption(previewMail(preview))
+      const sent: Array<HttpClientRequest.HttpClientRequest> = []
+      const { deliver } = open(
+        HttpClient.make((request) =>
+          Effect.sync(() => {
+            sent.push(request)
+            return HttpClientResponse.fromWeb(request, Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" }))
+          })
+        )
+      )
+      const outside = yield* SignInCodeMessage.decodeUnknownEffect({ to: "outside@example.test", code, purpose })
+      const refused = yield* Effect.result(deliver(outside))
+      assertFailure(refused, SignInCodeUndelivered.make({ provider: "Resend" }))
+      expect(sent).toHaveLength(0)
+      const message = yield* SignInCodeMessage.decodeUnknownEffect({ to: recipient, code, purpose })
+      yield* deliver(message)
+      expect(sent).toHaveLength(1)
+      const [request] = sent
+      assertDefined(request)
+      assertInstanceOf(request.body, HttpBody.Uint8Array)
+      const body = yield* UnknownValue.FromJson.decodeUnknownEffect(new TextDecoder().decode(request.body.body))
+      expect(body).toEqual({
+        from: sender,
+        to: [recipient],
+        subject,
+        text: `${subject} is 123456. It expires in five minutes.`
+      })
     })
   )
 })

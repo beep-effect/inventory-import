@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89c8545d6020043db91561e4ba35c576e601455e621e4df268a6d31213d9b7db",
+  "review_key": "similar-code:review:v1:ed4dfde45d00aba3e20245323c7434a0fc29d605ec406eba02b26f3d9e1447cc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ProofFields renders the field and Turnstile for the selected method. ProofForm reads and clears the submitted secret and drives the state machine. Both consume proofMode so the input and submission agree without sharing their separate responsibilities."
+}

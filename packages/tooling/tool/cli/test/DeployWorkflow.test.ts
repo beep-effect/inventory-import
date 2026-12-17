@@ -278,6 +278,8 @@ layer(here)("the deploy workflow", (it) => {
         )
       expect(R.map(jobs, read)).toEqual({
         preview: [
+          "secrets.AUTH_PREVIEW_FROM",
+          "secrets.AUTH_PREVIEW_RESEND_KEY",
           "secrets.CLOUDFLARE_API_TOKEN",
           "secrets.PREVIEW_ACCESS",
           "secrets.PREVIEW_AGENT_CLIENT_ID",
@@ -557,6 +559,10 @@ layer(here)("the deploy workflow", (it) => {
       const ciSha = "${{ github.event.workflow_run.head_sha }}"
       const onHead = "steps.head.outputs.deploy == 'true'"
       const ciCommit = { ref: "${{ github.event.workflow_run.head_sha }}" }
+      const previewSender = {
+        AUTH_PREVIEW_RESEND_KEY: "${{ secrets.AUTH_PREVIEW_RESEND_KEY }}",
+        AUTH_PREVIEW_FROM: "${{ secrets.AUTH_PREVIEW_FROM }}"
+      }
       expect(R.map(jobs, steps)).toEqual({
         preview: [
           checkout({ "fetch-depth": 0 }),
@@ -569,9 +575,9 @@ layer(here)("the deploy workflow", (it) => {
             when: "always",
             told: { BASE: "HEAD^1", PLAN: "${{ needs.plan.outputs.plan }}" }
           }),
-          runs("Show the plan", showThePlan('"$STAGE"'), {}),
+          runs("Show the plan", showThePlan('"$STAGE"'), { told: previewSender }),
           runs("Stop a plan that loses the database", planGuard, {}),
-          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', {}),
+          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', { told: previewSender }),
           // The seed reads the operator's password and the Access pair in its own step, and nothing else does.
           runs("Seed the preview's people", seedThePreview, {
             told: {

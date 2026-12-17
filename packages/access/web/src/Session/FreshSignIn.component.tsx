@@ -10,6 +10,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import { SecondFactorMethod, SecondFactorProof } from "@beep/better-auth/ClientSchema"
@@ -22,8 +23,10 @@ import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { OTPInput, OTPInputGroup, OTPInputSlot } from "@inventory/ui/components/otp-input"
 
+import { CodeStepStatus, codeStepStatusBook } from "../SignIn/CodeStep.catalog.ts"
+import { codeStepProblemBook } from "../SignIn/CodeStepProblem.catalog.ts"
 import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
-import { freshSignIn } from "./FreshSignIn.atoms.ts"
+import { freshEmail, freshSignIn } from "./FreshSignIn.atoms.ts"
 import { FreshSignInCopy, FreshSignInProblem, freshSignInBook } from "./FreshSignIn.catalog.ts"
 import * as FreshSignInState from "./FreshSignIn.state.ts"
 import { sessionView } from "./Session.atoms.ts"
@@ -33,7 +36,9 @@ const readPassword = readScalarForm(
   S.Struct({ password: S.RedactedFromValue(S.String).annotateKey({ description: "The account's password" }) })
 )
 const readCode = readScalarForm(
-  S.Struct({ code: S.RedactedFromValue(S.String).annotateKey({ description: "The authenticator or recovery code" }) })
+  S.Struct({
+    code: S.RedactedFromValue(S.String).annotateKey({ description: "The email, authenticator or recovery code" })
+  })
 )
 
 const { Message, State } = FreshSignInState
@@ -46,14 +51,29 @@ type ProofProps = { readonly state: ProofState; readonly waiting: boolean }
 
 const isChallenge = State.isAnyOf(["Challenge", "Verifying"])
 const hasProblem = State.isAnyOf(["Asking", "Challenge"])
-const isWaiting = State.isAnyOf(["Checking", "Verifying", "Restoring"])
+const isWaiting = State.isAnyOf(["Sending", "Checking", "Verifying", "Restoring"])
 
-function ProofCode({ recovery, waiting }: { readonly recovery: boolean; readonly waiting: boolean }) {
-  const say = useAtomValue(readerWording).say(freshSignInBook)
+function ProofCode({
+  email,
+  recovery,
+  waiting
+}: {
+  readonly email: boolean
+  readonly recovery: boolean
+  readonly waiting: boolean
+}) {
+  const words = useAtomValue(readerWording)
+  const say = words.say(freshSignInBook)
+  const { address } = useAtomValue(freshEmail)
   return (
     <Field>
+      {email && O.isSome(address) && (
+        <p role="status" className="text-sm wrap-anywhere">
+          {words.say(CodeStepStatus.cases.SignIn.make({ address: Redacted.value(address.value) }), codeStepStatusBook)}
+        </p>
+      )}
       <FieldLabel htmlFor="fresh-code">
-        {say(recovery ? copy.RecoveryLabel.make({}) : copy.CodeLabel.make({}))}
+        {say(email ? copy.EmailLabel.make({}) : recovery ? copy.RecoveryLabel.make({}) : copy.CodeLabel.make({}))}
       </FieldLabel>
       {recovery ? (
         <Input id="fresh-code" name="code" autoComplete="off" className="h-11" autoFocus required disabled={waiting} />
@@ -80,26 +100,66 @@ function ProofCode({ recovery, waiting }: { readonly recovery: boolean; readonly
   )
 }
 
+function EmailChoice({ email, waiting }: { readonly email: boolean; readonly waiting: boolean }) {
+  const words = useAtomValue(readerWording)
+  const say = words.say(freshSignInBook)
+  const { seconds } = useAtomValue(freshEmail)
+  const tell = useAtomSet(freshSignIn)
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="touch"
+      className="h-auto min-h-11 whitespace-normal"
+      disabled={waiting || seconds > 0}
+      onClick={() => tell(Message.cases.EmailRequested.make({}))}
+    >
+      {seconds > 0
+        ? words.say(CodeStepStatus.cases.ResendIn.make({ seconds }), codeStepStatusBook)
+        : say(email ? copy.ResendEmail.make({}) : copy.SendEmail.make({}))}
+    </Button>
+  )
+}
+
+function CredentialChoices({ state, waiting }: ProofProps) {
+  const say = useAtomValue(readerWording).say(freshSignInBook)
+  const tell = useAtomSet(freshSignIn)
+  const email = FreshWay.is.EmailCode(state.way)
+  return (
+    <>
+      {!FreshWay.is.Password(state.way) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="touch"
+          disabled={waiting}
+          onClick={() => tell(Message.cases.WayChosen.make({ way: FreshWay.Enum.Password }))}
+        >
+          {say(copy.UsePassword.make({}))}
+        </Button>
+      )}
+      {state.passkeyAvailable && !FreshWay.is.Passkey(state.way) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="touch"
+          disabled={waiting}
+          onClick={() => tell(Message.cases.WayChosen.make({ way: FreshWay.Enum.Passkey }))}
+        >
+          {say(copy.UsePasskey.make({}))}
+        </Button>
+      )}
+      {state.emailCodeAvailable && <EmailChoice email={email} waiting={waiting} />}
+    </>
+  )
+}
+
 function ProofChoices({ state, waiting }: ProofProps) {
   const say = useAtomValue(readerWording).say(freshSignInBook)
   const tell = useAtomSet(freshSignIn)
   const challenge = isChallenge(state)
   if (!challenge) {
-    if (!state.passkeyAvailable) return null
-    const passkey = FreshWay.is.Passkey(state.way)
-    return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="touch"
-        disabled={waiting}
-        onClick={() =>
-          tell(Message.cases.WayChosen.make({ way: passkey ? FreshWay.Enum.Password : FreshWay.Enum.Passkey }))
-        }
-      >
-        {say(passkey ? copy.UsePassword.make({}) : copy.UsePasskey.make({}))}
-      </Button>
-    )
+    return <CredentialChoices state={state} waiting={waiting} />
   }
   const hasAuthenticator = A.contains(state.methods, SecondFactorMethod.Enum.totp)
   const recovery = SecondFactorProof.is.RecoveryCode(state.proof)
@@ -135,44 +195,43 @@ function ProofChoices({ state, waiting }: ProofProps) {
   )
 }
 
-function ProofForm({ state, waiting }: ProofProps) {
+function ProofProblem({ problem, email }: { readonly problem: O.Option<FreshSignInProblem>; readonly email: boolean }) {
+  const words = useAtomValue(readerWording)
+  const sayCodeProblem = words.say(codeStepProblemBook)
+  const say = words.say(freshSignInBook)
+  return O.match(problem, {
+    onNone: () => null,
+    onSome: (message) => (
+      <p role="alert" className="text-sm text-destructive">
+        {email && FreshSignInProblem.guards.ChallengeAttemptsUsed(message)
+          ? sayCodeProblem("EmailAttemptsUsed")
+          : say(message)}
+      </p>
+    )
+  })
+}
+
+const proofMode = (state: ProofState) => ({
+  email: FreshWay.is.EmailCode(state.way),
+  passkey: FreshWay.is.Passkey(state.way)
+})
+
+function ProofFields({ state, waiting }: ProofProps) {
   const { features } = useAtomValue(sessionView)
-  const tell = useAtomSet(freshSignIn)
   const say = useAtomValue(readerWording).say(freshSignInBook)
   const challenge = isChallenge(state)
-  const passkey = FreshWay.is.Passkey(state.way)
-  const problem = hasProblem(state) ? state.problem : O.none()
+  const { email, passkey } = proofMode(state)
   return (
-    <form
-      key={challenge ? state.proof : state.way}
-      className="grid gap-3"
-      aria-busy={waiting}
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (waiting) return
-        const form = event.currentTarget
-        if (challenge) {
-          O.map(readCode(form), ({ code }) => {
-            form.reset()
-            tell(Message.cases.CodeGiven.make({ code }))
-          })
-        } else if (passkey) {
-          tell(Message.cases.PasskeyChosen.make({}))
-        } else {
-          O.map(readPassword(form), ({ password }) => {
-            form.reset()
-            tell(Message.cases.PasswordGiven.make({ password }))
-          })
-        }
-      }}
-    >
+    <>
+      {!challenge && (!passkey || state.emailCodeAvailable) && <TurnstileChallenge features={features} />}
       {challenge ? (
-        <ProofCode recovery={SecondFactorProof.is.RecoveryCode(state.proof)} waiting={waiting} />
+        <ProofCode email={false} recovery={SecondFactorProof.is.RecoveryCode(state.proof)} waiting={waiting} />
+      ) : email ? (
+        <ProofCode email recovery={false} waiting={waiting} />
       ) : passkey ? (
         <p className="text-sm">{say(copy.PasskeyLine.make({}))}</p>
       ) : (
         <Field>
-          <TurnstileChallenge features={features} />
           <FieldLabel htmlFor="fresh-password">{say(copy.Password.make({}))}</FieldLabel>
           <Input
             id="fresh-password"
@@ -186,21 +245,53 @@ function ProofForm({ state, waiting }: ProofProps) {
           />
         </Field>
       )}
-      {O.match(problem, {
-        onNone: () => null,
-        onSome: (message) => (
-          <p role="alert" className="text-sm text-destructive">
-            {say(message)}
-          </p>
-        )
-      })}
+    </>
+  )
+}
+
+function ProofForm({ state, waiting }: ProofProps) {
+  const tell = useAtomSet(freshSignIn)
+  const say = useAtomValue(readerWording).say(freshSignInBook)
+  const challenge = isChallenge(state)
+  const { email, passkey } = proofMode(state)
+  const problem = hasProblem(state) ? state.problem : O.none()
+  return (
+    <form
+      key={challenge ? state.proof : state.way}
+      className="grid min-w-0 grid-cols-1 gap-3"
+      aria-busy={waiting}
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (waiting) return
+        const form = event.currentTarget
+        if (challenge || email) {
+          O.map(readCode(form), ({ code }) => {
+            form.reset()
+            tell(challenge ? Message.cases.CodeGiven.make({ code }) : Message.cases.EmailCodeGiven.make({ code }))
+          })
+        } else if (passkey) {
+          tell(Message.cases.PasskeyChosen.make({}))
+        } else {
+          O.map(readPassword(form), ({ password }) => {
+            form.reset()
+            tell(Message.cases.PasswordGiven.make({ password }))
+          })
+        }
+      }}
+    >
+      <ProofFields state={state} waiting={waiting} />
+      <ProofProblem problem={problem} email={email && !challenge} />
       <ProofChoices state={state} waiting={waiting} />
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" size="touch" disabled={waiting} onClick={() => tell(close)}>
           {say(copy.Cancel.make({}))}
         </Button>
         <Button type="submit" size="touch" disabled={waiting}>
-          {waiting ? say(copy.Checking.make({})) : say(copy.Confirm.make({}))}
+          {State.guards.Sending(state)
+            ? say(copy.Sending.make({}))
+            : waiting
+              ? say(copy.Checking.make({}))
+              : say(copy.Confirm.make({}))}
         </Button>
       </div>
     </form>
