@@ -10,6 +10,8 @@ CodeRabbit's review of [#2098](https://github.com/beep-effect/inventory-import/p
 `rows` reads and decodes every stream of a projection in D1, and the queries then keep one organization's. The
 organization id sits inside the JSON `state`, so SQL cannot filter on it.
 
-Step 4 adds the routes that first read these rows over HTTP. It also gives `knowledgeRow` its own organization column
-and the port's `rows` an organization, so a page decodes one organization's streams only. Until then the rows are
-the repository's own work items, a few hundred streams at most.
+The model Worker's member Api, which #2098 hosts behind the Worker's session, already serves these queries
+(`ListReviewQueue` among them) over HTTP. Step 4 adds the dedicated `knowledge:propose` and `knowledge:read` routes on
+the site Worker, and with them the filter in SQL: `knowledgeRow` gains its own organization column and the port's
+`rows` an organization, so a page decodes one organization's streams only. Until then the rows are the repository's
+own work items, a few hundred streams at most.
