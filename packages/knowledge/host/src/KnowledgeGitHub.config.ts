@@ -46,6 +46,7 @@ export const knowledgeGitHubSettings = {
  *
  * It holds letters, digits, `.`, `_` and `-`.
  *
+ * @see {@link GitHubName.Encoded} for the form it is read from.
  * @category models
  */
 export const GitHubName = S.String.check(S.isPattern(/^[A-Za-z0-9._-]+$/)).pipe(
@@ -56,6 +57,7 @@ export declare namespace GitHubName {
   /**
    * The name as written in the setting.
    *
+   * @see {@link GitHubName} for how the schema reads it.
    * @category models
    */
   export type Encoded = string
@@ -68,6 +70,7 @@ export declare namespace GitHubName {
  *
  * Its name holds letters, digits, `.`, `_`, `-` and `/`.
  *
+ * @see {@link BranchName.Encoded} for the form it is read from.
  * @category models
  */
 export const BranchName = S.String.check(S.isPattern(/^[A-Za-z0-9._/-]+$/)).pipe(
@@ -78,6 +81,7 @@ export declare namespace BranchName {
   /**
    * The branch as written in the setting.
    *
+   * @see {@link BranchName} for how the schema reads it.
    * @category models
    */
   export type Encoded = string
@@ -86,6 +90,7 @@ export declare namespace BranchName {
 /**
  * The repository the knowledge model reads, whose knowledge it holds, and the token it reads with.
  *
+ * @see {@link KnowledgeGitHubSource.Encoded} for the form it is read from.
  * @category models
  */
 export class KnowledgeGitHubSource extends S.Opaque<KnowledgeGitHubSource, { readonly brand: unique symbol }>()(
@@ -107,6 +112,7 @@ export declare namespace KnowledgeGitHubSource {
   /**
    * The source as its settings give it.
    *
+   * @see {@link KnowledgeGitHubSource} for how the schema reads it.
    * @category models
    */
   export interface Encoded {

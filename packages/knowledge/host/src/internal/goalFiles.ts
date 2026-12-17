@@ -28,6 +28,7 @@ import { $I } from "./identity.ts"
  *
  * It is lowercase words joined by `-`.
  *
+ * @see {@link GoalSlug.Encoded} for the form it is read from.
  * @category models
  */
 export const GoalSlug = S.String.check(S.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(
@@ -38,6 +39,7 @@ export declare namespace GoalSlug {
   /**
    * The folder name as GitHub lists it.
    *
+   * @see {@link GoalSlug} for how the schema reads it.
    * @category models
    */
   export type Encoded = string
@@ -97,6 +99,7 @@ const fieldsOf = (text: string): R.ReadonlyRecord<string, string> => {
  * Each value is unquoted; there are no fields when the file opens with no `---`
  * block.
  *
+ * @see {@link Frontmatter.Encoded} for the form it is read from.
  * @category models
  */
 export const Frontmatter = S.String.pipe(
@@ -111,6 +114,7 @@ export declare namespace Frontmatter {
   /**
    * The file's text.
    *
+   * @see {@link Frontmatter} for how the schema reads it.
    * @category models
    */
   export type Encoded = string
@@ -123,6 +127,7 @@ export declare namespace Frontmatter {
  *
  * It holds its step number, its status cell and the row as written.
  *
+ * @see {@link PlanStepRow.Encoded} for the form it is read from.
  * @category models
  */
 export class PlanStepRow extends S.Opaque<PlanStepRow, { readonly brand: unique symbol }>()(
@@ -139,6 +144,7 @@ export declare namespace PlanStepRow {
   /**
    * The row's fields.
    *
+   * @see {@link PlanStepRow} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
@@ -183,6 +189,7 @@ const stepRowsOf = (text: string): ReadonlyArray<PlanStepRow.Encoded> => {
  *
  * There are none when the plan has no step table.
  *
+ * @see {@link PlanTable.Encoded} for the form it is read from.
  * @category models
  */
 export const PlanTable = S.String.pipe(
@@ -197,6 +204,7 @@ export declare namespace PlanTable {
   /**
    * The plan's text.
    *
+   * @see {@link PlanTable} for how the schema reads it.
    * @category models
    */
   export type Encoded = string
@@ -209,6 +217,7 @@ export declare namespace PlanTable {
  *
  * It holds its status and how many Acceptance boxes are left unchecked.
  *
+ * @see {@link SpecStanding.Encoded} for the form it is read from.
  * @category models
  */
 export class SpecStanding extends S.Opaque<SpecStanding, { readonly brand: unique symbol }>()(
@@ -229,6 +238,7 @@ export declare namespace SpecStanding {
   /**
    * The standing's fields.
    *
+   * @see {@link SpecStanding} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
@@ -261,6 +271,7 @@ const standingOf = (text: string): SpecStanding.Encoded => {
  *
  * The standing is its status and its unchecked Acceptance boxes.
  *
+ * @see {@link SpecText.Encoded} for the form it is read from.
  * @category models
  */
 export const SpecText = S.String.pipe(
@@ -275,6 +286,7 @@ export declare namespace SpecText {
   /**
    * The SPEC's text.
    *
+   * @see {@link SpecText} for how the schema reads it.
    * @category models
    */
   export type Encoded = string

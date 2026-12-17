@@ -43,6 +43,7 @@ import { $I } from "./identity.ts"
  *
  * A merged one is closed with a merge time.
  *
+ * @see {@link GitHubPullRequestState.Encoded} for the form it is read from.
  * @category models
  */
 // literal-case: GitHub's REST API spells a pull request's state this way.
@@ -54,6 +55,7 @@ export declare namespace GitHubPullRequestState {
   /**
    * The state as GitHub writes it.
    *
+   * @see {@link GitHubPullRequestState} for how the schema reads it.
    * @category models
    */
   export type Encoded = "open" | "closed"
@@ -62,6 +64,7 @@ export declare namespace GitHubPullRequestState {
 /**
  * Where a check run is on GitHub.
  *
+ * @see {@link GitHubCheckStatus.Encoded} for the form it is read from.
  * @category models
  */
 // literal-case: GitHub's REST API spells a check run's status this way.
@@ -78,6 +81,7 @@ export declare namespace GitHubCheckStatus {
   /**
    * The status as GitHub writes it.
    *
+   * @see {@link GitHubCheckStatus} for how the schema reads it.
    * @category models
    */
   export type Encoded = "queued" | "in_progress" | "completed" | "waiting" | "requested" | "pending"
@@ -86,6 +90,7 @@ export declare namespace GitHubCheckStatus {
 /**
  * How a completed check run ended on GitHub.
  *
+ * @see {@link GitHubCheckConclusion.Encoded} for the form it is read from.
  * @category models
  */
 // literal-case: GitHub's REST API spells a check run's conclusion this way.
@@ -105,6 +110,7 @@ export declare namespace GitHubCheckConclusion {
   /**
    * The conclusion as GitHub writes it.
    *
+   * @see {@link GitHubCheckConclusion} for how the schema reads it.
    * @category models
    */
   export type Encoded =
@@ -122,6 +128,7 @@ export declare namespace GitHubCheckConclusion {
 /**
  * The commit a pull request's head is at.
  *
+ * @see {@link GitHubCommitRef.Encoded} for the form it is read from.
  * @category models
  */
 export class GitHubCommitRef extends S.Opaque<GitHubCommitRef, { readonly brand: unique symbol }>()(
@@ -133,6 +140,7 @@ export declare namespace GitHubCommitRef {
   /**
    * The head as GitHub writes it.
    *
+   * @see {@link GitHubCommitRef} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
@@ -143,6 +151,7 @@ export declare namespace GitHubCommitRef {
 /**
  * The fields of a GitHub pull request the model reads.
  *
+ * @see {@link GitHubPullRequest.Encoded} for the form it is read from.
  * @category models
  */
 export class GitHubPullRequest extends S.Opaque<GitHubPullRequest, { readonly brand: unique symbol }>()(
@@ -159,6 +168,7 @@ export declare namespace GitHubPullRequest {
   /**
    * The pull request as GitHub writes it, its other fields left out.
    *
+   * @see {@link GitHubPullRequest} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
@@ -174,6 +184,7 @@ export declare namespace GitHubPullRequest {
 /**
  * What a check run wrote of its result.
  *
+ * @see {@link GitHubCheckOutput.Encoded} for the form it is read from.
  * @category models
  */
 export class GitHubCheckOutput extends S.Opaque<GitHubCheckOutput, { readonly brand: unique symbol }>()(
@@ -186,6 +197,7 @@ export declare namespace GitHubCheckOutput {
   /**
    * The output as GitHub writes it.
    *
+   * @see {@link GitHubCheckOutput} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
@@ -197,6 +209,7 @@ export declare namespace GitHubCheckOutput {
 /**
  * The fields of a GitHub check run the model reads.
  *
+ * @see {@link GitHubCheckRun.Encoded} for the form it is read from.
  * @category models
  */
 export class GitHubCheckRun extends S.Opaque<GitHubCheckRun, { readonly brand: unique symbol }>()(
@@ -215,6 +228,7 @@ export declare namespace GitHubCheckRun {
   /**
    * The check run as GitHub writes it, its other fields left out.
    *
+   * @see {@link GitHubCheckRun} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
