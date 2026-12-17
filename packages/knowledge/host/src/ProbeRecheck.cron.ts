@@ -26,9 +26,11 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
-import { Actor, CurrentActor } from "@inventory/knowledge-domain/Actor/Actor.context"
+import { CurrentActor } from "@inventory/knowledge-domain/Actor/Actor.context"
+import { actorOfCaller } from "@inventory/knowledge-domain/Actor/Caller.rules"
 import { currentClaim } from "@inventory/knowledge-domain/WorkItem/Correction.rules"
 import { ProbeReader } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
 import { challengeOf, probesToRecheck } from "@inventory/knowledge-domain/WorkItem/Recheck.rules"
@@ -128,17 +130,22 @@ const totalsOf = (outcomes: ReadonlyArray<RecheckOutcome>): RecheckTotals =>
 /** What a run that could not read the steps did: nothing, and the next hour's run asks again. */
 const nothingRaised = RecheckTotals.make({ raised: 0, alreadyChallenged: 0, refused: 0 })
 
+/** The run the recheck acts under: an agent named `Recheck`, capped at editor. */
+const recheckRun = AgentRun.make({ agent: "Recheck", maxRole: Role.Enum.editor })
+
 /**
- * The recheck as it acts on the model: the system, as an agent named `Recheck` capped at editor, in the step's
- * organization. `SubmitProposal` takes a `Recheck` proposer from this actor only.
+ * The recheck as it acts on the model: the system, as the `Recheck` agent, in the step's organization.
+ * `SubmitProposal` takes a `Recheck` proposer from this actor only.
  */
 const rechecker = (organizationId: OrganizationId) =>
-  Actor.make({
-    organizationId,
-    memberId: MemberId.make("system"),
-    role: Role.Enum.editor,
-    agent: O.some(AgentRun.make({ agent: "Recheck", maxRole: Role.Enum.editor }))
-  })
+  actorOfCaller(
+    KnowledgeCaller.cases.Agent.make({
+      organizationId,
+      memberId: MemberId.make("system"),
+      role: recheckRun.maxRole,
+      run: recheckRun
+    })
+  )
 
 /**
  * The id a challenge is proposed and sent under: the step, the head it was read at, the probe's place in the version,

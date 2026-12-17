@@ -4,35 +4,19 @@
  * @packageDocumentation
  */
 
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 
 import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 
 /**
- * Check both the dependency and its target before treating a probe as evidence.
- *
- * @category predicates
- */
-export const matchesDependency = (reason: Reason): ((probe: Probe) => boolean) => {
-  if (Reason.guards.WaitsOnPullRequest(reason))
-    return (probe) => Probe.guards.PullRequestState(probe) && probe.number === reason.number && probe.is === "Merged"
-  if (Reason.guards.WaitsOnGoal(reason) || Reason.guards.WaitsOnStep(reason))
-    return (probe) => Probe.guards.GoalDone(probe) && probe.goal === reason.goal
-  if (Reason.guards.WaitsOnDecision(reason))
-    return (probe) => Probe.guards.DecisionAnswered(probe) && probe.decision === reason.decision
-  if (Reason.guards.CheckFailing(reason))
-    return (probe) => Probe.guards.CheckConclusion(probe) && probe.check === reason.check && probe.is === "Success"
-  return () => false
-}
-
-/**
  * The probe the recheck asks of a Blocked step: the one that holds once the dependency its reason names is met.
  *
  * **Details**
  *
- * Each probe it gives is one {@link matchesDependency} accepts for the same reason: a pull request merged, the goal
- * done (for a step of a goal too, since a probe names no step), a decision answered.
+ * A pull request merged, the goal done (for a step of a goal too, since a probe names no step), a decision answered.
+ * {@link matchesDependency} accepts exactly this probe as evidence for the same reason, and a passing check besides.
  *
  * **Gotchas**
  *
@@ -50,3 +34,20 @@ export const dependencyProbe = (reason: Reason): O.Option<Probe> =>
     CheckFailing: () => O.none(),
     WaitsOnBenjamin: () => O.none()
   })
+
+/**
+ * Check both the dependency and its target before treating a probe as evidence.
+ *
+ * **Details**
+ *
+ * A probe is evidence when it is the reason's own {@link dependencyProbe}; for a failing check, when it asks that check
+ * to succeed on any commit.
+ *
+ * @category predicates
+ */
+export const matchesDependency =
+  (reason: Reason) =>
+  (probe: Probe): boolean =>
+    Reason.guards.CheckFailing(reason)
+      ? Probe.guards.CheckConclusion(probe) && probe.check === reason.check && probe.is === "Success"
+      : O.exists(dependencyProbe(reason), (wanted) => Eq.equals(wanted, probe))
