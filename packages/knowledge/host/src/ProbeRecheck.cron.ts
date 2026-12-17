@@ -20,6 +20,7 @@ import * as S from "effect/Schema"
 
 import type { Identifier } from "@alchemy.run/domain/Aggregate"
 
+import * as Span from "@beep/observability/Span"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
@@ -173,7 +174,7 @@ const sendChallenge = Effect.fn("ProbeRecheck.send")(function* (
     Effect.catchTag("AlreadyChallenged", () => Effect.succeed(RecheckOutcome.Enum.AlreadyChallenged)),
     Effect.catch((refusal) =>
       Effect.logWarning("The probe recheck's challenge was refused; the next run asks again").pipe(
-        Effect.annotateLogs({ "error.type": refusal._tag, "app.knowledge.item": challenge.item }),
+        Effect.annotateLogs({ "error.type": Span.errorType(refusal), "app.knowledge.item": challenge.item }),
         Effect.as(RecheckOutcome.Enum.Refused)
       )
     )

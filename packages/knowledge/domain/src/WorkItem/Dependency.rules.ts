@@ -20,7 +20,7 @@ import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
  *
  * **Gotchas**
  *
- * A failing check gives none: its probe names the commit to check, which the reason does not hold. Waiting on Benjamin
+ * A failing check gives none: its probe names the commit to check, which the reason does not hold. Waiting on a person's ruling
  * gives none, since no probe can witness it.
  *
  * @category getters

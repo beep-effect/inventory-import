@@ -1,6 +1,6 @@
 /**
  * The hourly recheck, on the knowledge model over the memory platform. A step is published Blocked, waiting
- * on pull request 704; the pull request merges; one run raises one `Recheck` challenge proposing Cleared with the
+ * on a pull request; the pull request merges; one run raises one `Recheck` challenge proposing Cleared with the
  * published version's own support, and the published answer stays as it was. A second run, an hour later, is refused
  * `AlreadyChallenged` and raises nothing.
  *
@@ -58,7 +58,7 @@ const blockedFrom = DateTime.makeUnsafe("2026-12-02T10:00:00.000Z")
 const mergedAt = DateTime.makeUnsafe("2026-12-03T09:00:00.000Z")
 const platformNow = DateTime.makeUnsafe("2026-12-03T10:00:00.000Z")
 
-/** The step waits on pull request 704; its probe, as GitHub answers it after the merge, holds. */
+/** The step waits on a pull request; its probe, as GitHub answers it after the merge, holds. */
 const merged = ProbeResult.make({
   probe: Probe.cases.PullRequestState.make({ number: 704, is: "Merged" }),
   answer: "Holds",
@@ -168,19 +168,13 @@ layer(RecheckHost)("the hourly probe recheck", (it) => {
     "raises one Recheck challenge for a merged pull request with the version's support, changes no answer, and a second run hits AlreadyChallenged",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      never,
+      unknown,
       Identifier<typeof WorkItem> | VersionRows | ProbeReader
     > {
       const steps = yield* WorkItem
       const ref = WorkItem.ref(`${organizationId}/${item}`)
-      const submitted = yield* steps
-        .send(blocked, { commandId: "submit-p-blocked" })
-        .pipe(Effect.provideService(CurrentActor, agent), Effect.result)
-      const ruled = yield* steps
-        .send(accepted, { commandId: acceptId })
-        .pipe(Effect.provideService(CurrentActor, benjamin), Effect.result)
-      expect(submitted).toMatchObject({ _tag: "Success" })
-      expect(ruled).toMatchObject({ _tag: "Success" })
+      yield* steps.send(blocked, { commandId: "submit-p-blocked" }).pipe(Effect.provideService(CurrentActor, agent))
+      yield* steps.send(accepted, { commandId: acceptId }).pipe(Effect.provideService(CurrentActor, benjamin))
       yield* memory.control.drain
       const before = yield* steps.get(ref)
       expect(A.map(versionsOf(before), (version) => version.state)).toEqual(["Blocked"])
