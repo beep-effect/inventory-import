@@ -323,7 +323,8 @@ const addStored = Effect.fnUntraced(function* ({
 })
 
 /**
- * Adds the directory's bound account through today's People write, with a fresh membership and the admin's audit line.
+ * Adds the directory's bound account with a fresh membership and the admin's audit line. Returns
+ * {@link AddPersonOutcome} through the stored write that {@link addPerson} uses before founding.
  *
  * @category programs
  */
@@ -462,7 +463,8 @@ const adminOver = Effect.fnUntraced(function* (
 })
 
 /**
- * Changes a stored role as the current admin, using the ordinary People write and its last-admin guard.
+ * Changes a role as the current admin through the stored write that {@link changeRole} uses before founding.
+ * Refuses with {@link LastAdmin} if the change would leave the organization without an admin.
  *
  * @category programs
  */
