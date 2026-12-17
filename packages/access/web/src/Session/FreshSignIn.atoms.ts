@@ -28,6 +28,7 @@ import { SessionState } from "@inventory/access-contract/Session/SessionState.re
 import { UserId } from "@inventory/kernel/Ids"
 
 import { auth } from "../Access/Auth.browser.ts"
+import { withAccountSelection } from "./AccountSelection.browser.ts"
 import { authAnswer } from "./AuthAnswer.browser.ts"
 import { FreshSignInProblem } from "./FreshSignIn.catalog.ts"
 import * as FreshSignInState from "./FreshSignIn.state.ts"
@@ -189,7 +190,9 @@ const refused = (error: unknown) => Message.cases.Refused.make({ problem: proofP
 const accepted = Message.cases.Accepted.make({})
 
 const didSignIn = (pending: Pending) =>
-  confirm(pending).pipe(Effect.match({ onSuccess: () => accepted, onFailure: refused }))
+  confirm(pending).pipe(
+    Effect.match({ onSuccess: () => accepted, onFailure: () => Message.cases.RestoreFailed.make({}) })
+  )
 
 const check = Atom.fn(
   Effect.fnUntraced(function* (intent: Check, get: Atom.FnContext): Effect.fn.Return<void> {
@@ -230,7 +233,13 @@ const check = Atom.fn(
         ),
       Restore: () => restoreOriginal(owner),
       Resume: () => Effect.succeed(Message.cases.Closed.make({}))
-    }).pipe(withFreshAccount(owner.account))
+    }).pipe(
+      withFreshAccount(owner.account),
+      withAccountSelection,
+      Effect.orElseSucceed(() =>
+        Intent.guards.Restore(intent) ? Message.cases.RestoreFailed.make({}) : refused(undefined)
+      )
+    )
     get.set(freshSignIn, message)
     // An interrupted caller still lets the current cookie write finish, then dismisses the prompt.
     if (!Message.guards.RestoreFailed(message) && Deferred.isDoneUnsafe(owner.answer))

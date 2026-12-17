@@ -51,6 +51,8 @@ export const viewOfPath = (path: string): SignInView =>
 export const formOfPath = (path: string): ShownForm =>
   path === signUpPath ? ShownForm.Enum.SignUp : ShownForm.Enum.SignIn
 
+const returnOrigin = "https://inventory.invalid"
+
 /**
  * True for a return address the page may follow: a path of this site that is no signed-out view. `//host` and
  * `/\host` are another origin to a browser, so they are refused with every address that does not start with one `/`.
@@ -61,7 +63,8 @@ export const isSafeReturn = (to: string): boolean =>
   Str.startsWith("/")(to) &&
   !Str.startsWith("//")(to) &&
   !Str.startsWith("/\\")(to) &&
-  !isSignedOutPath(Str.split("?")(to)[0])
+  !/[\t\r\n]/.test(to) &&
+  !isSignedOutPath(new URL(to, returnOrigin).pathname)
 
 /**
  * Where the person goes once signed in: where they were, when that is no signed-out view; else the return address the
@@ -72,6 +75,7 @@ export const isSafeReturn = (to: string): boolean =>
 export const returnAddressOf = (at: At): string => {
   if (!isSignedOutPath(at.path)) {
     const query = at.params.toString()
+    if (!isSafeReturn(at.path)) return "/"
     return Str.isEmpty(query) ? at.path : `${at.path}?${query}`
   }
   return O.fromNullishOr(at.params.get(returnKey)).pipe(

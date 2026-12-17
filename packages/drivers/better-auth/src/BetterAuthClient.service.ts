@@ -359,11 +359,11 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Asks for a sign-in code at the verified address. */
   readonly requestCode: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
-  /** Exchanges the code for a browser session. */
+  /** Exchanges the code for a session or a pending second factor. */
   readonly redeemCode: (input: {
     readonly email: Redacted.Redacted<string>
     readonly code: Redacted.Redacted<string>
-  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  }) => Effect.Effect<SignInOutcome, BetterAuthRefused | NotLoaded>
   /** Asks for a code that marks the address verified. */
   readonly requestVerification: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Marks the address verified when the code matches. */
@@ -499,12 +499,13 @@ export const makeBetterAuthClient = <NotLoaded>(
   redeemCode: Effect.fn("BetterAuthClient.redeemCode")(function* ({
     email,
     code
-  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+  }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
     const options = yield* challengeOptions
-    return yield* asked(() =>
+    const answer = yield* answered(() =>
       client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
     )
+    return signInOutcomeOf(answer)
   }),
   requestVerification: Effect.fn("BetterAuthClient.requestVerification")((email) =>
     sentCode({ load, email, type: "email-verification" })

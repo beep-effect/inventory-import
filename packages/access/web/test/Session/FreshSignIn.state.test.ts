@@ -125,6 +125,18 @@ describe("the second-factor step", () => {
     ])
   })
 
+  it("requires restoration before closing after a committed proof loses its workspace", () => {
+    const recovery = after([Message.cases.RestoreFailed.make({})])(checkingPassword)
+    expect(State.guards.Recovery(recovery)).toBe(true)
+    expect(FreshSignInState.update(recovery, enteredCode).intents).toEqual([])
+    const closing = FreshSignInState.update(recovery, close)
+    expect(closing.intents).toEqual([Intent.cases.Restore.make({})])
+    expect(FreshSignInState.update(closing.state, Message.cases.RestoreFailed.make({})).state).toEqual(recovery)
+    expect(FreshSignInState.update(closing.state, Message.cases.Restored.make({})).intents).toEqual([
+      Intent.cases.Resume.make({ again: false })
+    ])
+  })
+
   it("restores the original account before closing or starting over", () => {
     const closing = FreshSignInState.update(challenged, close)
     expect(closing.intents).toEqual([Intent.cases.Restore.make({})])
@@ -132,12 +144,12 @@ describe("the second-factor step", () => {
       Intent.cases.Resume.make({ again: false })
     ])
     const failedClose = FreshSignInState.update(closing.state, Message.cases.RestoreFailed.make({}))
-    expect(State.guards.Challenge(failedClose.state)).toBe(true)
+    expect(State.guards.Recovery(failedClose.state)).toBe(true)
     expect(failedClose.intents).toEqual([])
     const starting = FreshSignInState.update(challenged, Message.cases.StartAgain.make({}))
     expect(starting.intents).toEqual([Intent.cases.Restore.make({})])
     const failed = FreshSignInState.update(starting.state, Message.cases.RestoreFailed.make({}))
-    expect(State.guards.Challenge(failed.state)).toBe(true)
+    expect(State.guards.Recovery(failed.state)).toBe(true)
     expect(failed.intents).toEqual([])
     expect(FreshSignInState.update(starting.state, Message.cases.Restored.make({}))).toEqual({
       state: open,

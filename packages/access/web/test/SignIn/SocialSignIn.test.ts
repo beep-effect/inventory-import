@@ -26,7 +26,7 @@ describe("social provider returns", () => {
     ["state_mismatch", "Expired"],
     ["email_not_verified", "Unverified"],
     ["account_not_linked", "Unverified"],
-    ["signup_disabled", "Unverified"],
+    ["signup_disabled", "RegistrationClosed"],
     ["BANNED_USER", "Banned"],
     ["unrecognized", "Unavailable"],
     ["__proto__", "Unavailable"]

@@ -24,7 +24,7 @@ import { OTPInput, OTPInputGroup, OTPInputSlot } from "@inventory/ui/components/
 
 import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
 import { freshSignIn } from "./FreshSignIn.atoms.ts"
-import { FreshSignInCopy, freshSignInBook } from "./FreshSignIn.catalog.ts"
+import { FreshSignInCopy, FreshSignInProblem, freshSignInBook } from "./FreshSignIn.catalog.ts"
 import * as FreshSignInState from "./FreshSignIn.state.ts"
 import { sessionView } from "./Session.atoms.ts"
 import { FreshWay } from "./values/FreshWay.value.ts"
@@ -41,7 +41,7 @@ const copy = FreshSignInCopy.cases
 const slots = A.range(0, 5)
 const close = Message.cases.Closed.make({})
 
-type ProofState = Exclude<FreshSignInState.State, { readonly _tag: "Closed" | "Restoring" }>
+type ProofState = Exclude<FreshSignInState.State, { readonly _tag: "Closed" | "Restoring" | "Recovery" }>
 type ProofProps = { readonly state: ProofState; readonly waiting: boolean }
 
 const isChallenge = State.isAnyOf(["Challenge", "Verifying"])
@@ -207,6 +207,28 @@ function ProofForm({ state, waiting }: ProofProps) {
   )
 }
 
+function PromptStep({ state }: { readonly state: FreshSignInState.State }) {
+  const tell = useAtomSet(freshSignIn)
+  const say = useAtomValue(readerWording).say(freshSignInBook)
+  return State.guards.Restoring(state) ? (
+    <p role="status" className="text-sm">
+      {say(copy.Restoring.make({}))}
+    </p>
+  ) : State.guards.Recovery(state) ? (
+    <>
+      <p role="alert">{say(FreshSignInProblem.cases.RestoreFailed.make({}))}</p>
+      <Button size="touch" onClick={() => tell(Message.cases.StartAgain.make({}))}>
+        {say(copy.StartAgain.make({}))}
+      </Button>
+      <Button size="touch" variant="outline" onClick={() => tell(close)}>
+        {say(copy.Cancel.make({}))}
+      </Button>
+    </>
+  ) : !State.guards.Closed(state) ? (
+    <ProofForm state={state} waiting={isWaiting(state)} />
+  ) : null
+}
+
 /**
  * Show the fresh sign-in and any second factor over the signed-in page.
  *
@@ -237,13 +259,7 @@ export function FreshSignInDialog() {
           <DialogTitle>{say(copy.Title.make({}))}</DialogTitle>
           <DialogDescription>{say(copy.Line.make({}))}</DialogDescription>
         </DialogHeader>
-        {State.guards.Restoring(state) ? (
-          <p role="status" className="text-sm">
-            {say(copy.Restoring.make({}))}
-          </p>
-        ) : open ? (
-          <ProofForm state={state} waiting={waiting} />
-        ) : null}
+        <PromptStep state={state} />
       </DialogContent>
     </Dialog>
   )

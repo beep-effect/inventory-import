@@ -11,12 +11,15 @@ import type * as Redacted from "effect/Redacted"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { SignInOutcome } from "@beep/better-auth/ClientSchema"
 import { perKey } from "@beep/browser/PerKey"
 
 import { auth } from "../Access/Auth.browser.ts"
 import { refreshSession } from "../Session/Session.atoms.ts"
 import { checkFailureOf, codeProblemOf, retryAfterOf } from "./CodeStep.rules.ts"
 import * as CodeStepState from "./CodeStep.state.ts"
+import * as SignInState from "./SignIn.state.ts"
+import { signInCard } from "./SignInCard.atoms.ts"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
 /** The state of each purpose's step, kept for the page's life so a view left and opened again is where it was. */
@@ -47,7 +50,20 @@ const checkFor = ({
   readonly intent: CodeStepState.Intent.CheckCode
 }) =>
   CodePurpose.match(purpose, {
-    SignIn: () => auth.redeemCode({ email: intent.address, code: intent.code }),
+    SignIn: () =>
+      auth.redeemCode({ email: intent.address, code: intent.code }).pipe(
+        Effect.flatMap((outcome) =>
+          Effect.map(AtomRegistry.AtomRegistry, (registry) =>
+            SignInOutcome.match(outcome, {
+              SignedIn: () => registry.set(refreshSession, undefined),
+              SecondFactorAsked: ({ methods }) => {
+                registry.set(heldOf(CodePurpose.Enum.SignIn), CodeStepState.initial)
+                registry.set(signInCard, SignInState.Message.cases.SecondFactorAsked.make({ methods }))
+              }
+            })
+          )
+        )
+      ),
     ResetPassword: () =>
       O.match(intent.second, {
         onNone: () => Effect.void,
@@ -74,6 +90,12 @@ export const codeStepOf = perKey((purpose: CodePurpose): Atom.Writable<CodeStepS
     (ctx, message) => {
       const { state, intents } = CodeStepState.update(ctx.get(heldOf(purpose)), message)
       ctx.set(heldOf(purpose), state)
+      if (
+        CodePurpose.is.NewAddress(purpose) &&
+        CodeStepState.Message.guards.Back(message) &&
+        CodeStepState.State.guards.Asking(state)
+      )
+        ctx.set(codeStepOf(CodePurpose.Enum.CurrentAddress), message)
       for (const intent of intents) {
         CodeStepState.Intent.match(intent, {
           SendCode: ({ address }) => ctx.set(sendCodeOf(purpose), address),
@@ -121,7 +143,7 @@ const sendCodeOf = perKey((purpose: CodePurpose) =>
   ).pipe(Atom.keepAlive)
 )
 
-/** After a code is right: sign-in and a verified or new address read the session again; the current address opens the new one's step. */
+/** After a code is right: a verified or new address read the session again; the current address opens the new one's step. */
 const afterAccepted = ({
   purpose,
   check
@@ -131,7 +153,7 @@ const afterAccepted = ({
 }) =>
   Effect.map(AtomRegistry.AtomRegistry, (registry) =>
     CodePurpose.match(purpose, {
-      SignIn: () => registry.set(refreshSession, undefined),
+      SignIn: () => undefined,
       ResetPassword: () => undefined,
       VerifyAddress: () => registry.set(refreshSession, undefined),
       CurrentAddress: () =>

@@ -64,6 +64,20 @@ describe("a sign-in's outcome", () => {
   )
 
   it.effect(
+    "preserves a pending authenticator challenge after emailed-code redemption",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
+      const requestFetch = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json({ twoFactorRedirect: true, twoFactorMethods: ["totp"] }))
+      const outcome = yield* clientWithFetch(requestFetch).redeemCode({
+        email: credentials.email,
+        code: Redacted.make("123456")
+      })
+      expect(outcome).toStrictEqual(SignInOutcome.cases.SecondFactorAsked.make({ methods: ["totp"] }))
+    })
+  )
+
+  it.effect(
     "is the same for a username",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
       const requestFetch = vi

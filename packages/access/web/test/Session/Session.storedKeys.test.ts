@@ -47,6 +47,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import {
   SwitchRefused,
   askedWhenChangedElsewhere,
+  confirmingAccount,
   refreshSession,
   reloadStalePage,
   session,
@@ -85,6 +86,7 @@ const auth = vi.hoisted(() => ({
   refuseSwitch: false,
   refuseSignOut: false,
   refuseSignIn: false,
+  challenge: false,
   wrongPassword: false
 }))
 const refused = BetterAuthRefused.make({ status: O.none(), sentence: O.some("Refused") })
@@ -115,7 +117,7 @@ vi.mock("@beep/better-auth/Client", () => ({
     signInUsername: () => Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
     verifySecondFactor: () => Effect.void,
     requestCode: () => Effect.void,
-    redeemCode: () => Effect.void,
+    redeemCode: () => Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
     requestVerification: () => Effect.void,
     verifyEmail: () => Effect.void,
     requestPasswordReset: () => Effect.void,
@@ -123,9 +125,10 @@ vi.mock("@beep/better-auth/Client", () => ({
     requestEmailChange: () => Effect.void,
     changeEmail: () => Effect.void,
     signIn: (credentials) =>
-      Effect.suspend(() => {
+      Effect.suspend((): Effect.Effect<SignInOutcome, BetterAuthRefused> => {
         auth.calls.push("SignIn")
         auth.credentials.push(credentials)
+        if (auth.challenge) return Effect.succeed(SignInOutcome.cases.SecondFactorAsked.make({ methods: ["totp"] }))
         return auth.refuseSignIn
           ? Effect.fail(auth.wrongPassword ? wrongPassword : refused)
           : Effect.succeed(SignInOutcome.cases.SignedIn.make({}))
@@ -215,6 +218,7 @@ afterEach(() => {
   auth.refuseSwitch = false
   auth.refuseSignOut = false
   auth.refuseSignIn = false
+  auth.challenge = false
   auth.wrongPassword = false
   server.pending.length = 0
   vi.restoreAllMocks()
@@ -476,6 +480,53 @@ describe("a browser that refuses every write to its storage", () => {
       expect(route.exits).toEqual(["/"])
       expect(shared).toEqual({})
       expect(tab).toEqual({ "signed-out-here": "yes" })
+    })
+  )
+
+  it.live(
+    "discards an in-flight signed-out answer during proof and accepts the restored member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      openPage({ shared: {}, tab: {} })
+      const registry = yield* askedOnce({ answer: dana, heard: false })
+      const pending = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+      server.pending.push(pending)
+      registry.refresh(session)
+      yield* Effect.repeat(Effect.yieldNow, { until: () => server.asked.length === 2 })
+      registry.set(confirmingAccount, true)
+      const signedOut = yield* SessionState.FromJson.encodeEffect(nobody)
+      yield* Deferred.succeed(pending, new Response(signedOut))
+      const duringProof = yield* settled(registry)
+      expect(duringProof).toEqual(dana)
+      assertNone(registry.get(stalePage))
+      expect(route.exits).toEqual([])
+      server.pending.length = 0
+      registry.set(confirmingAccount, false)
+      registry.set(refreshSession, undefined)
+      const afterProof = yield* settled(registry)
+      expect(afterProof).toEqual(dana)
+      assertNone(registry.get(stalePage))
+      expect(server.asked.length).toBe(3)
+    })
+  )
+
+  it.effect(
+    "opens the verifier before announcing a completed test-account switch",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
+      const shared: Record<string, string> = {}
+      openPage({ shared, tab: {} })
+      auth.challenge = true
+      const forget = vi.fn()
+      yield* signInAs({
+        email,
+        password: Redacted.make("fixture"),
+        forgetProgress: Effect.sync(() => {
+          forget()
+        })
+      })
+      expect(forget).not.toHaveBeenCalled()
+      expect(route.exits).toEqual(["/sign-in/second-factor"])
+      expect(shared[changedKey]).toBeUndefined()
+      expect(signedOutHere()).toBe(true)
     })
   )
 

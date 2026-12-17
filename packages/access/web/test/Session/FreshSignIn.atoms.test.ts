@@ -129,7 +129,7 @@ const outcome = Effect.fnUntraced(function* (
   if (verify) registry.set(freshSignIn, Message.cases.CodeGiven.make({ code: Redacted.make("123456") }))
   else registry.set(freshSignIn, Message.cases.Closed.make({}))
   if (verify && fixture.verifiedAs === "other") {
-    yield* waitFor(() => expect(FreshSignInState.State.guards.Challenge(registry.get(freshSignIn))).toBe(true))
+    yield* waitFor(() => expect(FreshSignInState.State.guards.Recovery(registry.get(freshSignIn))).toBe(true))
     registry.set(freshSignIn, Message.cases.Closed.make({}))
   }
   const result = yield* Fiber.join(first)

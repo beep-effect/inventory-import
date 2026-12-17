@@ -67,9 +67,14 @@ export const socialProviderBook = {
  * @see {@link SocialSignInProblem.Encoded} for the reasons a provider can refuse a sign-in
  * @category models
  */
-export const SocialSignInProblem = LiteralKit(["Cancelled", "Expired", "Unverified", "Banned", "Unavailable"]).pipe(
-  $I.annotate("SocialSignInProblem", { description: "A social sign-in failure the card can explain" })
-)
+export const SocialSignInProblem = LiteralKit([
+  "Cancelled",
+  "Expired",
+  "Unverified",
+  "RegistrationClosed",
+  "Banned",
+  "Unavailable"
+]).pipe($I.annotate("SocialSignInProblem", { description: "A social sign-in failure the card can explain" }))
 
 export type SocialSignInProblem = typeof SocialSignInProblem.Type
 
@@ -80,7 +85,7 @@ export declare namespace SocialSignInProblem {
    * @see {@link SocialSignInProblem} for the schema that checks the reasons a provider can refuse a sign-in
    * @category models
    */
-  export type Encoded = "Cancelled" | "Expired" | "Unverified" | "Banned" | "Unavailable"
+  export type Encoded = "Cancelled" | "Expired" | "Unverified" | "RegistrationClosed" | "Banned" | "Unavailable"
 }
 
 /**
@@ -95,6 +100,8 @@ export const socialSignInProblemBook = {
     Expired: "This sign-in attempt has expired or is no longer valid. Start sign-in again.",
     Unverified:
       "This sign-in needs an email address verified by your provider and by Inventory. Verify your address or sign in with your password.",
+    RegistrationClosed:
+      "New accounts are not open here. Ask the person who runs this app to add your email, then try again.",
     Banned: "This account is banned. Contact your administrator for help.",
     Unavailable: "That provider did not sign you in. Try again or choose another sign-in method."
   },
@@ -130,6 +137,13 @@ export const socialSignInProblemBook = {
     Unavailable: modelEntry({
       text: "Ese proveedor no le permitió iniciar sesión. Vuelva a intentarlo o elija otro método de inicio de sesión.",
       sourceHash: "7a9374785fe2247237a82525b651ac5ca8d9aba5e8f36221c4674c25140c30d7",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    RegistrationClosed: modelEntry({
+      text: "No se permiten nuevas cuentas aquí. Pida a la persona que administra esta aplicación que añada su correo electrónico y, después, vuelva a intentarlo.",
+      sourceHash: "fa4ac52eefbc9fa615279b0b2753862721a934a002025b2c506db29ba9e49df5",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
       reviewed: false

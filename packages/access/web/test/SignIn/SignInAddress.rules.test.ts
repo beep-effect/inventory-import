@@ -47,6 +47,10 @@ describe("the view an address opens", () => {
 })
 
 describe("a return address", () => {
+  it("drops a decoded tab between the two slashes of a network address", () => {
+    expect(returnAddressOf(at("/sign-in/code?to=%2F%09%2Felsewhere.test"))).toBe("/")
+  })
+
   it.each(["/items", "/items?search=oak", "/people"])("follows %s, a path of this site", (to) => {
     expect(isSafeReturn(to)).toBe(true)
   })
@@ -55,6 +59,11 @@ describe("a return address", () => {
     "https://elsewhere.test/",
     "//elsewhere.test/",
     "/\\elsewhere.test",
+    "/\t/elsewhere.test",
+    "/\n/elsewhere.test",
+    "/\r/elsewhere.test",
+    "/items/../sign-in/code",
+    "/sign-in#step",
     "javascript:alert(1)",
     "items",
     "/sign-in/code",

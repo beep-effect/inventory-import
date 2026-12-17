@@ -41,7 +41,8 @@ export const State = S.TaggedUnion({
   Checking: { way: FreshWay, passkeyAvailable },
   Challenge: { ...challenge, problem },
   Verifying: challenge,
-  Restoring: { ...challenge, close: S.Boolean }
+  Recovery: { way: FreshWay, passkeyAvailable },
+  Restoring: { way: FreshWay, passkeyAvailable, close: S.Boolean }
 }).pipe($I.annotate("FreshSignInState", { description: "Where a fresh sign-in stands" }))
 export type State = typeof State.Type
 export declare namespace State {
@@ -74,12 +75,11 @@ export declare namespace State {
         readonly methods: ReadonlyArray<SecondFactorMethod.Encoded>
         readonly proof: SecondFactorProof.Encoded
       }
+    | { readonly _tag: "Recovery"; readonly way: FreshWay.Encoded; readonly passkeyAvailable: boolean }
     | {
         readonly _tag: "Restoring"
         readonly way: FreshWay.Encoded
         readonly passkeyAvailable: boolean
-        readonly methods: ReadonlyArray<SecondFactorMethod.Encoded>
-        readonly proof: SecondFactorProof.Encoded
         readonly close: boolean
       }
 }
@@ -171,13 +171,10 @@ type Stepped = { readonly state: State; readonly intents: ReadonlyArray<Intent> 
 const stay = (state: State): Stepped => ({ state, intents: [] })
 const resume = (again: boolean): Stepped => ({ state: initial, intents: [Intent.cases.Resume.make({ again })] })
 
-const restore = (input: {
-  readonly way: FreshWay
-  readonly passkeyAvailable: boolean
-  readonly proof: SecondFactorProof
-  readonly methods: ReadonlyArray<SecondFactorMethod>
-  readonly close: boolean
-}) => ({
+const canRestore = State.isAnyOf(["Challenge", "Recovery"])
+const wasConfirming = State.isAnyOf(["Checking", "Verifying", "Restoring"])
+
+const restore = (input: { readonly way: FreshWay; readonly passkeyAvailable: boolean; readonly close: boolean }) => ({
   state: State.cases.Restoring.make(input),
   intents: [Intent.cases.Restore.make({})]
 })
@@ -302,22 +299,18 @@ export const update: {
           : stay(state),
     Accepted: () => (State.guards.Checking(state) || State.guards.Verifying(state) ? resume(true) : stay(state)),
     StartAgain: () =>
-      State.guards.Challenge(state)
+      canRestore(state)
         ? restore({
             way: state.way,
             passkeyAvailable: state.passkeyAvailable,
-            proof: state.proof,
-            methods: state.methods,
             close: false
           })
         : stay(state),
     Closed: () =>
-      State.guards.Challenge(state)
+      canRestore(state)
         ? restore({
             way: state.way,
             passkeyAvailable: state.passkeyAvailable,
-            proof: state.proof,
-            methods: state.methods,
             close: true
           })
         : State.guards.Asking(state)
@@ -333,16 +326,8 @@ export const update: {
             )
         : stay(state),
     RestoreFailed: () =>
-      State.guards.Restoring(state)
-        ? stay(
-            State.cases.Challenge.make({
-              way: state.way,
-              passkeyAvailable: state.passkeyAvailable,
-              methods: state.methods,
-              proof: state.proof,
-              problem: O.some(FreshSignInProblem.cases.RestoreFailed.make({}))
-            })
-          )
+      wasConfirming(state)
+        ? stay(State.cases.Recovery.make({ way: state.way, passkeyAvailable: state.passkeyAvailable }))
         : stay(state)
   })
 )

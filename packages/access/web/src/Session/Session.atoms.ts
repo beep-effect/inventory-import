@@ -131,6 +131,9 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
     language = O.some(resolved)
   }).pipe(
     Effect.flatMap((answer) => {
+      // A read started before proof may see the temporary absence of a session cookie.
+      // Resume refreshes the session once the challenge or restoration has settled.
+      if (get.registry.get(confirmingAccount) && O.isSome(before)) return Effect.succeed(before.value)
       const leave = () => {
         if (SessionState.guards.SignedOut(answer)) rememberEnded(had)
         leavePage()
@@ -171,6 +174,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
     }),
     Effect.tap((answer) =>
       Effect.sync(() => {
+        if (get.registry.get(confirmingAccount)) return
         // Ends the switch only once Better Auth has answered it: a read from before then is not its answer.
         get.set(
           switchingTo,
@@ -252,7 +256,7 @@ const some = <A>(value: A): O.Some<A> => {
 export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): SessionView => {
   const shown = result.pipe(
     AsyncResult.value,
-    O.filter((answer) => !result.waiting || SessionState.guards.Ready(answer))
+    O.filter((answer) => !result.waiting || !SessionState.guards.SignedOut(answer))
   )
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   if (O.isNone(shown)) {

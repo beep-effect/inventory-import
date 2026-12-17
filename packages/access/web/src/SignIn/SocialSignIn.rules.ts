@@ -18,7 +18,8 @@ const reason = SocialSignInProblem.Enum
 const callbackProblem = Match.type<string>().pipe(
   Match.when("access_denied", () => reason.Cancelled),
   Match.whenOr("state_not_found", "state_invalid", "state_mismatch", "expired_token", () => reason.Expired),
-  Match.whenOr("email_not_verified", "account_not_linked", "signup_disabled", () => reason.Unverified),
+  Match.whenOr("email_not_verified", "account_not_linked", () => reason.Unverified),
+  Match.when("signup_disabled", () => reason.RegistrationClosed),
   Match.when("BANNED_USER", () => reason.Banned),
   Match.orElse(() => reason.Unavailable)
 )
