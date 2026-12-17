@@ -30,7 +30,7 @@ export declare namespace TeamChannelUnavailable {
   /**
    * The `TeamChannelUnavailable` failure as it is encoded.
    *
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "TeamChannelUnavailable"
