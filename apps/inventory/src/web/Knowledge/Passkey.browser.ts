@@ -24,6 +24,7 @@ import { $I } from "../../internal/identity.ts"
  * The person closed the prompt, no passkey of theirs answered, or the browser offers none. `cause` is what the browser
  * answered, kept for the log; the person reads that nothing was recorded.
  *
+ * @see {@link PasskeyNotSigned.Encoded} for the form it is encoded as.
  * @category errors
  */
 export class PasskeyNotSigned extends S.TaggedError<PasskeyNotSigned, { readonly brand: unique symbol }>(
@@ -42,6 +43,7 @@ export declare namespace PasskeyNotSigned {
   /**
    * `PasskeyNotSigned` as it is encoded.
    *
+   * @see {@link PasskeyNotSigned} for the error it encodes.
    * @category models
    */
   export interface Encoded {

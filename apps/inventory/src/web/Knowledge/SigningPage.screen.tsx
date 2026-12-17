@@ -252,6 +252,56 @@ function PendingClaim(props: { readonly pending: PendingProposalAnswer.Pending }
   )
 }
 
+/** What the page shows while the proposal loads: the words, and placeholders where the claim will be. */
+function SigningLoading() {
+  return (
+    <div className="flex flex-col gap-3" role="status">
+      <p className="text-sm text-muted-foreground">{signingWords.loading}</p>
+      <Skeleton className="h-6 w-full" />
+      <Skeleton className="h-32 w-full" />
+    </div>
+  )
+}
+
+/** A proposal no longer waiting for a ruling. */
+function NoLongerPending() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{signingWords.notPending}</EmptyTitle>
+      </EmptyHeader>
+    </Empty>
+  )
+}
+
+/** The read's failure in the person's words, with Try again. */
+function SigningReadFailed(props: { readonly failure: unknown; readonly onRetry: () => void }) {
+  const words = said(props.failure)
+  return (
+    <ReadFailed
+      title={signingWords.readFailed}
+      sentence={words.sentence}
+      reference={words.reference}
+      onRetry={props.onRetry}
+    />
+  )
+}
+
+/** The proposal as read: loading, failed, no longer waiting, or the claim to sign. */
+function SigningBody(props: {
+  readonly failed: O.Option<unknown>
+  readonly answer: O.Option<PendingProposalAnswer>
+  readonly pending: O.Option<PendingProposalAnswer.Pending>
+  readonly onRetry: () => void
+}) {
+  if (O.isSome(props.failed)) return <SigningReadFailed failure={props.failed.value} onRetry={props.onRetry} />
+  if (O.isNone(props.answer)) return <SigningLoading />
+  return O.match(props.pending, {
+    onNone: () => <NoLongerPending />,
+    onSome: (one) => <PendingClaim pending={one} />
+  })
+}
+
 /**
  * The signing page: the proposal its address names, what a ruling on it signs, and the two rulings. Loading says so
  * with both buttons disabled; a proposal no longer waiting says so with none; a failed read says why with Try again.
@@ -267,63 +317,28 @@ export function SigningPage() {
   const answer = AsyncResult.value(read)
   const pending = O.flatMap(answer, O.liftPredicate(PendingProposalAnswer.guards.Pending))
   const recorded = AsyncResult.isSuccess(accepted) || AsyncResult.isSuccess(returned)
-  const busy = accepted.waiting || returned.waiting || recorded
+  const failed = AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none()
+  const settled = recorded || O.isSome(failed) || O.exists(answer, PendingProposalAnswer.guards.NotPending)
   const acceptNow = () => O.match(pending, { onNone: () => {}, onSome: (one) => accept(one) })
   const rejectAgain = () =>
     O.match(O.all({ one: pending, returnReason: chosen }), {
       onNone: () => {},
       onSome: ({ one, returnReason }) => reject({ pending: one, returnReason })
     })
-  const failed = AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none()
   return (
     <div className="flex h-full flex-col">
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>{signingWords.title}</PageHeaderTitle>
         </PageHeaderContent>
-        {recorded || O.isSome(failed) || O.exists(answer, PendingProposalAnswer.guards.NotPending) ? null : (
-          <RulingActions pending={pending} busy={busy} onAccept={acceptNow} />
+        {settled ? null : (
+          <RulingActions pending={pending} busy={accepted.waiting || returned.waiting} onAccept={acceptNow} />
         )}
       </PageHeader>
       <div className="flex max-w-3xl flex-col gap-6 px-4 py-6 sm:px-9">
         <RulingOutcome result={accepted} done={signingWords.accepted} onRetry={acceptNow} />
         <RulingOutcome result={returned} done={signingWords.returned} onRetry={rejectAgain} />
-        {recorded
-          ? null
-          : O.match(failed, {
-              onSome: (failure) => {
-                const words = said(failure)
-                return (
-                  <ReadFailed
-                    title={signingWords.readFailed}
-                    sentence={words.sentence}
-                    reference={words.reference}
-                    onRetry={readAgain}
-                  />
-                )
-              },
-              onNone: () =>
-                O.match(answer, {
-                  onNone: () => (
-                    <div className="flex flex-col gap-3" role="status">
-                      <p className="text-sm text-muted-foreground">{signingWords.loading}</p>
-                      <Skeleton className="h-6 w-full" />
-                      <Skeleton className="h-32 w-full" />
-                    </div>
-                  ),
-                  onSome: () =>
-                    O.match(pending, {
-                      onNone: () => (
-                        <Empty>
-                          <EmptyHeader>
-                            <EmptyTitle>{signingWords.notPending}</EmptyTitle>
-                          </EmptyHeader>
-                        </Empty>
-                      ),
-                      onSome: (one) => <PendingClaim pending={one} />
-                    })
-                })
-            })}
+        {recorded ? null : <SigningBody failed={failed} answer={answer} pending={pending} onRetry={readAgain} />}
       </div>
     </div>
   )

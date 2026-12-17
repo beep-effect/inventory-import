@@ -34,6 +34,7 @@ import { RulingRecorded } from "./values/RulingRecorded.value.ts"
 /**
  * A knowledge route refused the call: its name for the refusal, and which of its checks refused when one did.
  *
+ * @see {@link KnowledgeRouteRefused.Encoded} for the form it is encoded as.
  * @category errors
  */
 export class KnowledgeRouteRefused extends S.TaggedError<KnowledgeRouteRefused, { readonly brand: unique symbol }>(
@@ -58,6 +59,7 @@ export declare namespace KnowledgeRouteRefused {
   /**
    * `KnowledgeRouteRefused` as it is encoded.
    *
+   * @see {@link KnowledgeRouteRefused} for the error it encodes.
    * @category models
    */
   export interface Encoded {
