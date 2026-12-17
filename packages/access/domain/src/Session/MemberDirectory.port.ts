@@ -36,7 +36,7 @@ import type { SignedInUser } from "./values/SignedInUser.value.ts"
  */
 export interface MemberDirectoryShape {
   /**
-   * The member a signed-in user acts as: in the organization they chose, or, with none chosen, their earliest
+   * The member a {@link SignedInUser} acts as: in the organization they chose, or, with none chosen, their earliest
    * membership. Removed from the chosen one: none, so the session stays and the access does not.
    */
   readonly actorFor: (user: SignedInUser) => Effect.Effect<O.Option<Member>, StorageUnavailable>
@@ -71,6 +71,7 @@ const joinOrder = Order.combine(
 /**
  * People and their organizations, for the identity seam.
  *
+ * @see {@link MemberDirectoryShape} for the lookups this directory provides
  * @category services
  */
 export class MemberDirectory extends Context.Service<MemberDirectory, MemberDirectoryShape>()(

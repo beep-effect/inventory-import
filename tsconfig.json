@@ -119,6 +119,7 @@
     { "path": "./packages/drivers/m365-mcp/tsconfig.test.json" },
     { "path": "./packages/drivers/hubspot/tsconfig.test.json" },
     { "path": "./packages/drivers/box/tsconfig.test.json" },
-    { "path": "./packages/drivers/phoenix/tsconfig.test.json" }
+    { "path": "./packages/drivers/phoenix/tsconfig.test.json" },
+    { "path": "./packages/knowledge/host/tsconfig.test.json" }
   ]
 }

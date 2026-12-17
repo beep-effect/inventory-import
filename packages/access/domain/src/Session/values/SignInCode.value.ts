@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  * A sign-in code of exactly six digits
  *
  * @see {@link SignInCodeDigits.Encoded} for the text accepted before redaction
+ * @see {@link SignInCode} for the schema that redacts the validated digits
  * @category models
  */
 export const SignInCodeDigits = S.String.check(
@@ -58,6 +59,8 @@ export declare namespace SignInCode {
  * One sign-in code on its way to an account's mailbox
  *
  * @see {@link SignInCodeMessage.Encoded} for the recipient and code supplied for delivery
+ * @see {@link SignInCode} for the redacted code the message carries
+ * @see {@link AccountEmail} for the recipient address rule
  * @category models
  */
 export class SignInCodeMessage extends S.Opaque<SignInCodeMessage, { readonly brand: unique symbol }>()(

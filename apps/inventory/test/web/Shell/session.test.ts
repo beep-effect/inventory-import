@@ -62,6 +62,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import type { HostedModelsShape } from "@inventory/model-app/Models"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
@@ -1359,6 +1360,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
         Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
       ),
       accessStores: AccessModelStoresMemory,
+      knowledgeStores: KnowledgeModelStoresMemory,
       receipts: modelApp.processReceiptKey
     })
   )

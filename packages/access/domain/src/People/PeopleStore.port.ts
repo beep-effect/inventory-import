@@ -331,12 +331,12 @@ export interface PeopleStoreShape {
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
   readonly add: (write: AddPersonWrite) => Effect.Effect<AddWrite, StorageUnavailable>
   /**
-   * Gives a current `member` the role, unless that would leave no admin. {@link lineFor} selects the audit entry
-   * for the role stored as it lands, written only if that role differs from the one asked for.
+   * Gives a current `member` the role, only if {@link keepsAnAdmin} allows it. {@link lineFor} selects the audit
+   * entry for the stored role. The store writes it only when the requested role differs.
    */
   readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite, StorageUnavailable>
   /**
-   * Removes `member`, unless that would leave no admin. The row stays (the audit trail and their imports point at
+   * Removes `member` only if {@link keepsAnAdmin} allows it. The row stays (the audit trail and their imports point at
    * it); unlinking the account ends their access at once.
    */
   readonly remove: (write: RemovePersonWrite) => Effect.Effect<RemoveWrite, StorageUnavailable>
@@ -349,7 +349,7 @@ export interface PeopleStoreShape {
  * @category services
  */
 export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I.id("PeopleStore")) {
-  /** The people over the shared in-memory state, deciding the last-admin rule by {@link keepsAnAdmin}. */
+  /** The people share state through {@link AccessMemoryRef}. {@link keepsAnAdmin} enforces the last-admin rule. */
   static readonly memory: Layer.Layer<PeopleStore, never, AccessMemoryRef> = Layer.effect(
     PeopleStore,
     Effect.gen(function* () {

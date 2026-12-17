@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 
@@ -44,7 +45,7 @@ export class ListOpenBlockers extends Domain.Query(
       challenged: S.Boolean.annotateKey({ description: "A pending recheck disputes the head." })
     }),
     middleware: [Session],
-    rejects: [NotPermitted],
+    rejects: [NotPermitted, StorageUnavailable],
     paged: true,
     waitsFor: [ProposalRowsProjection, VersionRowsProjection]
   },
@@ -62,7 +63,7 @@ export const ListOpenBlockersLive = ListOpenBlockers.toLayer(
     const store = yield* ProposalRows
     return Effect.fn("ListOpenBlockers.read")(function* (input, page): Effect.fn.Return<
       Domain.Query.ResultOf<typeof ListOpenBlockers>,
-      NotPermitted,
+      NotPermitted | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* reviewer

@@ -39,6 +39,7 @@ import { UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import { authDatabaseOver, sessionsOver } from "@inventory/model-app/SignIn"
@@ -62,6 +63,7 @@ const reviewSite = Effect.gen(function* () {
       sessions,
       catalogStores: CatalogTwins,
       accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none), Layer.provide(sessions)),
+      knowledgeStores: KnowledgeModelStoresMemory,
       receipts: processReceiptKey,
       demoClaims: demoClaims(database)
     }).pipe(Layer.provideMerge(sessions))

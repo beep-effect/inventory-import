@@ -61,7 +61,7 @@ export interface MemberCommandsShape {
   ) => Effect.Effect<Query.AtLeastInput, RemoveMember.Refusal | StorageUnavailable>
   /**
    * Read the organization's {@link Person} records once the rows include the acts named by `atLeast`.
-   * A `ConsistencyTimeout` after ten seconds leaves those acts committed.
+   * A {@link ConsistencyTimeout} after ten seconds leaves those acts committed.
    */
   readonly people: (
     atLeast: Query.AtLeastInput

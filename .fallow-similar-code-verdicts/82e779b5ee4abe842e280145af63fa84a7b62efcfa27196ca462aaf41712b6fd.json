@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82e779b5ee4abe842e280145af63fa84a7b62efcfa27196ca462aaf41712b6fd",
+  "review_key": "similar-code:review:v1:eed7b657009146de3c17cd59f8becdab3186e272ac4906e06e52396c4e1d5702",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readRefused maps the access host's reads, BetterAuthError and SqlError among them, to a Read refusal; refused maps only the knowledge rows' D1Error and SchemaError, for a read or a write named by its caller. Different failure sets in different hosts' internals, which neither may import from the other."
+}

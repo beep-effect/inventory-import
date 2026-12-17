@@ -44,6 +44,7 @@ const fixture = Effect.gen(function* () {
     ...sources,
     "packages/access/host/src/internal",
     "packages/catalog/host/src/internal",
+    "packages/knowledge/host/src/internal",
     ...A.map(
       [
         "cli/src",

@@ -31,9 +31,12 @@ const refused = <A, R>(statement: Effect.Effect<A, SqlError.SqlError, R>) =>
     Effect.map((error) => `${error.reason._tag}: ${String(error.reason.cause)}`)
   )
 
-// Tables that are not one organization's data: the tenants themselves, Better Auth's own, and the search index's
-// shadow tables (the index rows carry organizationId and are only ever queried with it).
+// Tables that are not one organization's data: the tenants themselves, Better Auth's own, the knowledge model's read
+// rows (the repository's own work items, which no organization owns), and the search index's shadow tables (the index
+// rows carry organizationId and are only ever queried with it).
 const notTenantData = [
+  "knowledgeProjectionMarker",
+  "knowledgeRow",
   "organization",
   "user",
   "session",

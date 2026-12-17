@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0bc4f99e58d2384a15fd733396fabf625210568d6e8fc9afbb1a76be57d4b8bd",
+  "review_key": "similar-code:review:v1:1bc8f1ef5521c9f2e85413f3c4301b2c1af89ccf63e427f97108510af8211249",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerOn builds on modelsOn: it calls modelsOn, merges the models with telemetry and runs modelsWorker; modelsOn builds the HostedModels service. The fourth model's knowledgeStores lengthened both parameter lists alike. Caller and callee."
+}

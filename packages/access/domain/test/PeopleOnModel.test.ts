@@ -1,11 +1,14 @@
 /**
- * The People page's acts for an organization the access model holds as founded, over the in-memory twins and a stub
- * of the model's commands: an add, a change of role and a removal go to the model and are answered from its list; an
- * organization the model does not hold is written as today. Two admins adding one account settle on the first; a
+ * The People page's acts for an organization the access model holds as founded use the in-memory twins
+ * ({@link accessMemory}) and a stub of the model's commands ({@link MemberCommands}). An add ({@link addPerson}),
+ * a role change ({@link changeRoleOf}) and a removal ({@link removePerson}) go to the model and are
+ * answered from its list. An organization the model does not hold
+ * is written as today. Two admins adding one account settle on the first; a
  * member removed between those two sends is held and shown; an admin the record has since demoted reads the role the
- * record holds; a list that has not caught up answers the person as recorded and says the list follows. An organization
- * whose people rows the model has written is the model's even before its view of the founding caught up. The one
- * thing not to break: an act the model recorded is never reported as refused, only as not yet shown.
+ * record holds; a list that has not caught up answers the person as recorded and says the list follows
+ * ({@link ListBehind}). Once the model writes an organization's people rows, the organization belongs to the
+ * model even before its founding view catches up.
+ * The one thing not to break: an act the model recorded is never reported as refused, only as not yet shown.
  *
  * @packageDocumentation
  */
@@ -60,7 +63,10 @@ const sam = DisplayName.make("Sam Okafor")
 /** An act the test did not expect the model to be sent. */
 const unexpected = (act: string) => Effect.die(Invariant.make({ message: `The test did not expect ${act}` }))
 
-/** The model's commands with every act refused as unexpected, the organization founded, and the list empty. */
+/**
+ * A {@link MemberCommandsShape} that refuses every act as {@link unexpected}, reports the organization
+ * as founded and returns an empty list.
+ */
 const refusing: MemberCommandsShape = {
   founded: () => Effect.succeed(true),
   add: () => unexpected("an add"),
@@ -69,10 +75,10 @@ const refusing: MemberCommandsShape = {
   people: () => Effect.succeed([])
 }
 
-/** `refusing`, with the acts a test answers in its place. */
+/** {@link refusing}, with the acts a test answers in its place. */
 const model = (answers: Partial<MemberCommandsShape>) => MemberCommands.of({ ...refusing, ...answers })
 
-/** Where a stub of the model says it committed an act: what the people read after it must wait for. */
+/** The commit position that {@link MemberCommandsShape.people} must wait for after an act. */
 const committed: Query.AtLeastInput = [{ stream: "Member/mem_marcus", version: 3 }]
 
 /** The person an add made, as the model's list shows them. */
@@ -92,7 +98,7 @@ const recordingAdds = (sent: Ref.Ref<ReadonlyArray<AddMember.Command>>) =>
     people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
   })
 
-/** A list that has not caught up within the model's ten seconds. */
+/** A list that has not caught up within the ten seconds {@link MemberCommandsShape.people} waits. */
 const behind = ConsistencyTimeout.make({ view: "MemberRows", key: "org_prairie", stream: "Member/x", version: 1 })
 
 /** What each act of these tests needs: the twins of the records, and the ids it mints. */
@@ -114,7 +120,10 @@ const WithStoredSam = Layer.mergeAll(
   SecureRandom.layerWebCrypto
 )
 
-/** The twins with the organization's people rows written by the model's `MemberRows`: a marker stands for it. */
+/**
+ * A marker stands for the rows the model's `MemberRows` wrote for the organization in the twins.
+ * {@link PeopleStoreShape.rowsWritten} reads that marker.
+ */
 const RowsWritten = Layer.mergeAll(
   accessMemory({ ...seed, memberRowsWritten: [dana.member.organizationId] }),
   SecureRandom.layerWebCrypto

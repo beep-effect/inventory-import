@@ -1,5 +1,6 @@
 /**
- * Add an account to an organization as a member: what its decision decides of it, and the refusals only it returns.
+ * When adding an account to an organization, {@link decide} distinguishes three conflicts,
+ * {@link AlreadyMember}, {@link AddedUnderAnotherId} and {@link MemberIdTaken}.
  * The one thing not to break: a member id names one account in one organization for good, and an account is in an
  * organization under one member id at a time, so an add never records on a member who joined or was removed under
  * that id, nor on an account another member holds.
@@ -37,6 +38,7 @@ import { NotPermitted, OperatorNotPermitted, PersonNotFound, openAdding } from "
  * `memberId` is the member they are and `role` the role they hold, so the words can say it ("… is already in … as an
  * editor"). Nothing is changed: a change of role is `ChangeRole`, asked apart.
  *
+ * @see {@link decide} for why repeating the same role does nothing and a different role raises this refusal
  * @category errors
  */
 export class AlreadyMember extends Domain.Rejection(
@@ -64,7 +66,7 @@ export class AlreadyMember extends Domain.Rejection(
  *
  * `memberId` is the member who holds the account there, so the add can be sent again under that id, which answers it
  * as the member stands, or `AlreadyMember` naming the role they hold. If that member is removed before the add is
- * sent again, the add under their id is refused `MemberIdTaken`, and the account is free to be added under a fresh id.
+ * sent again, the retry returns {@link MemberIdTaken}. The account can then be added under a fresh id.
  *
  * @see {@link AlreadyMember} for the case where the member ID matches but the role differs
  * @category errors
@@ -160,10 +162,10 @@ export type Refusal = MembershipRefusal | AlreadyMember | AddedUnderAnotherId | 
  *
  * **Details**
  *
- * It opens with `openAdding`, which refuses whoever may not add a member to this organization. A member under this id
- * who is in with this account answers the same add with nothing when the role is the one asked, and `AlreadyMember`
- * naming them and the role they hold when it is not. A member under this id with another account, or one removed, is
- * `MemberIdTaken`. An account another member of the organization holds is `AddedUnderAnotherId`, naming that member.
+ * {@link openAdding} checks who may add a member to this organization. If the member ID already belongs to
+ * this account, requesting the same role records nothing. A different role returns {@link AlreadyMember}.
+ * An ID that belongs to another account or a removed member returns {@link MemberIdTaken}. If the account
+ * already belongs to the organization under a different ID, {@link AddedUnderAnotherId} supplies that ID.
  * Otherwise the member records `MemberJoined`, the organization `JoinCounted`, with the role asked and the sender, and
  * the account's claim `AccountClaimed`. A person removed can be added again: their claim was released, and the add is
  * under a new member id.

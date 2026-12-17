@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { $I } from "../internal/identity.ts"
@@ -41,7 +43,7 @@ export class GetPulse extends Domain.Query(
       Withdrawn: S.Natural.annotateKey({ description: "Withdrawn steps." })
     }),
     middleware: [Session],
-    rejects: [NotPermitted],
+    rejects: [NotPermitted, StorageUnavailable],
     waitsFor: [VersionRowsProjection]
   },
   $I.named("GetPulse", { description: "Counts of open plan steps by their published answer." })
@@ -58,7 +60,7 @@ export const GetPulseLive = GetPulse.toLayer(
     const plans = yield* PlanSteps
     return Effect.fn("GetPulse.read")(function* (input): Effect.fn.Return<
       Domain.Query.ResultOf<typeof GetPulse>,
-      NotPermitted,
+      NotPermitted | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* reviewer

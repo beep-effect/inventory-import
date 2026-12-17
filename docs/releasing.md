@@ -266,7 +266,8 @@ Use the same retention flags as the workflow for an authorized staging deploymen
 bunx alchemy deploy --stage staging \
   --retain-protected-resource Database=Cloudflare.D1Database \
   --retain-protected-resource ModelWorker=Cloudflare.Worker \
-  --allow-added-storage ModelWorker=Access.Domain
+  --allow-added-storage ModelWorker=Access.Domain \
+  --allow-added-storage ModelWorker=Knowledge.Domain
 ```
 
 The retention flags make Alchemy check the plan it will apply. They require both names to retain

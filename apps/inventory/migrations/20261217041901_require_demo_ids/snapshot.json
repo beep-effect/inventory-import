@@ -12914,6 +12914,147 @@
       "name": "projectionMarker_importId_encoded",
       "value": "typeof(\"importId\") = 'text'",
       "entityType": "checks"
+    },
+    {
+      "name": "knowledgeProjectionMarker",
+      "entityType": "tables"
+    },
+    {
+      "name": "knowledgeRow",
+      "entityType": "tables"
+    },
+    {
+      "table": "knowledgeProjectionMarker",
+      "name": "projection",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledgeProjectionMarker",
+      "name": "stream",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledgeProjectionMarker",
+      "name": "seq",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "projection",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "stream",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "seq",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledgeProjectionMarker",
+      "name": "knowledgeProjectionMarker_pk",
+      "columns": [
+        "projection",
+        "stream",
+        "seq"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "knowledgeRow_pk",
+      "columns": [
+        "projection",
+        "stream"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "knowledgeProjectionMarker",
+      "name": "knowledgeProjectionMarker_projection_encoded",
+      "value": "typeof(\"projection\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "knowledgeProjectionMarker",
+      "name": "knowledgeProjectionMarker_stream_encoded",
+      "value": "typeof(\"stream\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "knowledgeProjectionMarker",
+      "name": "knowledgeProjectionMarker_seq_encoded",
+      "value": "typeof(\"seq\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "knowledgeRow_projection_encoded",
+      "value": "typeof(\"projection\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "knowledgeRow_stream_encoded",
+      "value": "typeof(\"stream\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "knowledgeRow_seq_encoded",
+      "value": "typeof(\"seq\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "knowledgeRow",
+      "name": "knowledgeRow_state_encoded",
+      "value": "typeof(\"state\") = 'text'",
+      "entityType": "checks"
     }
   ]
 }

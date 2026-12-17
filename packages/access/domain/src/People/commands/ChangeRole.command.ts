@@ -71,9 +71,10 @@ export type Refusal = MembershipRefusal | LastAdmin
  *
  * **Details**
  *
- * It opens with `openMembership`, which refuses whoever may not change this member. The role the member holds
- * already records nothing. The only admin is not demoted (`LastAdmin`), by another admin or by themselves. Otherwise
- * the member records `RoleChanged` and the organization `RoleChangeCounted`, by the sender.
+ * It opens with {@link openMembership}, which refuses whoever may not change this member. The role the member holds
+ * already records nothing. No one can demote the only admin ({@link LastAdmin}), even that admin. Otherwise
+ * the member records {@link RoleChanged.Event} to set the new role. The organization records
+ * {@link RoleChangeCounted.Event} to adjust its admin count and identify the sender.
  *
  * @see {@link Decided} for the events returned after changing a role
  * @see {@link Refusal} for the reasons the request can fail

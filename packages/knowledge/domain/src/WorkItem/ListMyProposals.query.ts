@@ -12,6 +12,7 @@ import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ProposalStatus } from "@inventory/knowledge-contract/values/ProposalStatus.value"
 import { ReturnReason } from "@inventory/knowledge-contract/values/ReturnReason.value"
 
@@ -41,7 +42,7 @@ export class ListMyProposals extends Domain.Query(
       itemWithdrawn: S.Boolean.annotateKey({ description: "Whether the step was withdrawn." })
     }),
     middleware: [Session],
-    rejects: [NotPermitted],
+    rejects: [NotPermitted, StorageUnavailable],
     paged: true,
     waitsFor: [ProposalRowsProjection]
   },
@@ -60,7 +61,7 @@ export const ListMyProposalsLive = ListMyProposals.toLayer(
     const store = yield* ProposalRows
     return Effect.fn("ListMyProposals.read")(function* (_input, page): Effect.fn.Return<
       Domain.Query.ResultOf<typeof ListMyProposals>,
-      NotPermitted,
+      NotPermitted | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* CurrentActor

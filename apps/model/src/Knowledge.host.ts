@@ -1,0 +1,96 @@
+/**
+ * Hosts the knowledge model's member and server APIs behind the Worker's session: one `WorkItem` instance for each
+ * goal step, its receipts kept as long as every other model's on the Worker's one platform. The deployed Worker writes
+ * `VersionRows` and `ProposalRows` through the D1 adapters, and tests supply the stores' twins in memory.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-09-the-knowledge-model-is-a-fourth-model-in-apps-model
+ *
+ * @packageDocumentation
+ */
+
+import type * as D1Client from "@effect/sql-d1/D1Client"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+
+import type { D1 } from "@beep/d1/D1"
+
+import { Invariant } from "@inventory/kernel/Invariant"
+import type { KnowledgeModelPorts } from "@inventory/knowledge-domain/Knowledge.model"
+import { Knowledge, KnowledgeHandlers } from "@inventory/knowledge-domain/Knowledge.model"
+import type { EvidenceReaderShape } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
+import { EvidenceReader } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
+import type { PlanStepsShape } from "@inventory/knowledge-domain/WorkItem/PlanSteps.port"
+import { PlanSteps } from "@inventory/knowledge-domain/WorkItem/PlanSteps.port"
+import { ProposalRowsD1 } from "@inventory/knowledge-host/ProposalRowsD1"
+import { VersionRowsD1 } from "@inventory/knowledge-host/VersionRowsD1"
+
+/**
+ * How the Worker hosts the knowledge model, apart from its handlers.
+ *
+ * **Details**
+ *
+ * - `legacyData: false`: the knowledge model starts without an earlier Durable Object class to adopt.
+ * - `telemetry`: no span for each event a view applies, as the catalog's and the access model's. Commands, decisions
+ *   and reads are traced all the same.
+ *
+ * @category constants
+ */
+export const knowledgeLayerOptions = {
+  legacyData: false,
+  telemetry: { views: false }
+} as const
+
+/**
+ * The knowledge model hosted, on the platform provided to it, with its handlers on the ports a host gives
+ * (`KnowledgeModelPorts`: `ProposalRows`, `VersionRows`, `EvidenceReader` and `PlanSteps`).
+ *
+ * **Details**
+ *
+ * The platform is the one every model of the Worker shares, so the knowledge model keeps its receipts for as long as
+ * that platform keeps every model's (`Retention.data.ts`): a command sent again under its id, however late, returns
+ * its first receipt.
+ *
+ * @category layers
+ */
+export const KnowledgeHosted = Knowledge.layer(KnowledgeHandlers, knowledgeLayerOptions)
+
+/**
+ * The sources the knowledge model's reads open, on a Worker that reads none yet: `OpenEvidence` and `GetPulse` die
+ * with the reason, and the rest of the model answers.
+ *
+ * **Details**
+ *
+ * Opening a cited pointer reads git, GitHub and the agent record, and listing plan steps reads the goals' plans. The
+ * Worker has no reader of either, so each says so as a defect rather than answer that nothing was found.
+ *
+ * @category layers
+ */
+export const KnowledgeSourcesUnread: Layer.Layer<EvidenceReader | PlanSteps> = Layer.merge(
+  Layer.sync(EvidenceReader, () => {
+    const open: EvidenceReaderShape["open"] = Effect.fn("EvidenceReader.open")(() =>
+      Effect.die(Invariant.make({ message: "EvidenceReader.open: the model Worker reads no cited source" }))
+    )
+    return EvidenceReader.of({ open })
+  }),
+  Layer.sync(PlanSteps, () => {
+    const list: PlanStepsShape["list"] = Effect.fn("PlanSteps.list")(() =>
+      Effect.die(Invariant.make({ message: "PlanSteps.list: the model Worker reads no goal plan" }))
+    )
+    return PlanSteps.of({ list })
+  })
+)
+
+/**
+ * The knowledge model's stores on D1: where `VersionRows` and `ProposalRows` write and their queries read
+ * (`VersionRowsD1`, `ProposalRowsD1`, both in `knowledgeRow`), with `KnowledgeSourcesUnread` for the sources, on
+ * whatever D1 client the context holds.
+ *
+ * @category layers
+ */
+export const KnowledgeStoresD1: Layer.Layer<KnowledgeModelPorts, never, D1 | D1Client.D1Client> = Layer.mergeAll(
+  VersionRowsD1,
+  ProposalRowsD1,
+  KnowledgeSourcesUnread
+)

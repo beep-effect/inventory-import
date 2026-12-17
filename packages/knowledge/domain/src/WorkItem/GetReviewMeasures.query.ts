@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ProposalStatus } from "@inventory/knowledge-contract/values/ProposalStatus.value"
 
 import type { CurrentActor } from "../Actor/Actor.context.ts"
@@ -56,7 +57,7 @@ export class GetReviewMeasures extends Domain.Query(
       ).annotateKey({ description: "Proposal counts." })
     }),
     middleware: [Session],
-    rejects: [NotPermitted],
+    rejects: [NotPermitted, StorageUnavailable],
     waitsFor: [VersionRowsProjection, ProposalRowsProjection]
   },
   $I.named("GetReviewMeasures", {
@@ -75,7 +76,7 @@ export const GetReviewMeasuresLive = GetReviewMeasures.toLayer(
     const store = yield* ProposalRows
     return Effect.fn("GetReviewMeasures.read")(function* (input): Effect.fn.Return<
       Domain.Query.ResultOf<typeof GetReviewMeasures>,
-      NotPermitted,
+      NotPermitted | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* reviewer

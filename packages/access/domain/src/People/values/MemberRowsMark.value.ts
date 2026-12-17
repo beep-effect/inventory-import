@@ -43,7 +43,7 @@ export declare namespace MemberRowsMark {
    *
    * @see {@link MemberRowsMark} for the schema that reads this input.
    *
-   * @see {@link WritePlace} for the event's place it carries.
+   * @see {@link WritePlace.Encoded} for the stream and sequence number supplied as the place.
    *
    * @category models
    */

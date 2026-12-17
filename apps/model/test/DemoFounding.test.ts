@@ -40,6 +40,7 @@ import { MemberId, RequestId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModels, modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 
 import { CatalogTwins } from "./support/binding.ts"
@@ -92,6 +93,7 @@ const setup = Effect.fnUntraced(function* (
       sessions,
       catalogStores: CatalogTwins,
       accessStores: Layer.succeedContext(stores),
+      knowledgeStores: KnowledgeModelStoresMemory,
       receipts: processReceiptKey,
       demoClaims: {
         grant: (id) => (id === grant.invitationId ? Effect.succeedSome(grant) : Effect.succeedNone)

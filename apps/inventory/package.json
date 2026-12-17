@@ -79,6 +79,7 @@
     "@inventory/catalog-web": "workspace:*",
     "@inventory/client": "workspace:*",
     "@inventory/kernel": "workspace:*",
+    "@inventory/knowledge-domain": "workspace:*",
     "@inventory/model-app": "workspace:*",
     "@inventory/review": "workspace:*",
     "@inventory/ui": "workspace:*",

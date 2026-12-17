@@ -36,6 +36,7 @@ import { AccessStoresD1 } from "./Access.host.ts"
 import { boundDatabase, receiptKeyBinding } from "./Bindings.rules.ts"
 import { CatalogStoresD1 } from "./Catalog.host.ts"
 import { modelD1 } from "./Database.layer.ts"
+import { KnowledgeStoresD1 } from "./Knowledge.host.ts"
 import { modelsOn } from "./Models.host.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
 import { ModelLogging, ModelObservability } from "./Telemetry.layer.ts"
@@ -130,6 +131,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
         catalogStores: CatalogStoresD1,
         accessStores: signedIn,
         demoClaims: { grant: (invitationId) => Effect.flatMap(database, (db) => demoClaims(db).grant(invitationId)) },
+        knowledgeStores: KnowledgeStoresD1,
         // Every isolate of the Worker signs with the stack's one secret, so a receipt one signs, another checks.
         receipts: Domain.SecretReceiptKey(Config.Redacted(receiptKeyBinding))
       })
