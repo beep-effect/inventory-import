@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 
@@ -92,10 +93,10 @@ export const GetPendingProposalLive = GetPendingProposal.toLayer(
     > {
       const actor = yield* reviewer
       const streams = yield* store.rows(actor.organizationId)
-      const waiting = A.sortWith(
-        A.filter(pendingOf(actor.organizationId)(streams), (row) => row.proposal.proposalId === input.proposalId),
-        (row) => row.proposal.item,
-        Order.String
+      const waiting = pipe(
+        pendingOf(actor.organizationId)(streams),
+        A.filter((row) => row.proposal.proposalId === input.proposalId),
+        A.sortWith((row) => row.proposal.item, Order.String)
       )
       const row = A.head(waiting)
       if (O.isNone(row)) return PendingProposalAnswer.cases.NotPending.make({})
