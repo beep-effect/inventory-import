@@ -292,7 +292,7 @@ it.effect(
     } as const
     const options = { choices: [], note: O.none(), proposal: O.none(), rivals: O.none() }
     const arrays = { alternatives: [], labels: [], targets: [] }
-    expect(Proposal.make(proposal)).toEqual(proposal)
+    expect(Proposal.make(proposal)).toEqual({ ...proposal, score: O.none() })
     expect(Problem.make(problem)).toEqual({ ...problem, ...options })
     const proposalWire = {
       ...Struct.omit(proposal, ["reading"]),
