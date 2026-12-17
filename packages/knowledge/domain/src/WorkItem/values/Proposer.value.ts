@@ -20,13 +20,13 @@ import { SessionLabel } from "./SessionLabel.value.ts"
  * @category models
  */
 export const Proposer = S.TaggedUnion({
+  Person: { memberId: MemberId.annotateKey({ description: "Member submitting the claim." }) },
   Agent: {
     memberId: MemberId.annotateKey({ description: "Responsible member." }),
     agent: S.NonEmptyString.annotateKey({ description: "Name from the agent run." }),
     session: SessionLabel.annotateKey({ description: "Session attribution." }).pipe(S.OptionFromOptionalKey),
     model: S.NonEmptyString.annotateKey({ description: "Model used by the agent." }).pipe(S.OptionFromOptionalKey)
   },
-  Person: { memberId: MemberId.annotateKey({ description: "Member submitting the claim." }) },
   Recheck: {
     result: ProbeResult.annotateKey({ description: "Failed check." }),
     against: Revision.annotateKey({ description: "Published revision challenged." })

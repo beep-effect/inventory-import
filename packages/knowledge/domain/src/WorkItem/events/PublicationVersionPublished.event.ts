@@ -14,8 +14,8 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 
 import { $I } from "../../internal/identity.ts"
-import { evolveOpen, recorded } from "../Ruling.rules.ts"
-import { Published, WorkItemState } from "../WorkItem.state.ts"
+import { evolveOpen, recorded, reviewOf } from "../Ruling.rules.ts"
+import { Published, WorkItemStatus } from "../WorkItem.state.ts"
 import { Version } from "../values/Version.value.ts"
 
 /**
@@ -34,6 +34,19 @@ export class Event extends Domain.Event(
 ) {}
 
 /**
+ * Retain all previous revisions in publication order.
+ *
+ * @category combinators
+ */
+export const appendVersion = ({
+  versions,
+  version
+}: {
+  readonly versions: Published["versions"]
+  readonly version: Version
+}) => A.append(versions, version)
+
+/**
  * Append the accepted version using the recorded event time.
  *
  * @category combinators
@@ -45,10 +58,10 @@ export const evolve = evolveOpen<Event>(({ state, event, at }) => {
     organizationId: event.organizationId,
     item: event.item,
     head: version.revision,
-    pending: state.pending,
-    ruled: state.ruled,
+    ...reviewOf(state),
     challenges: state.challenges,
     lastRecordedAt: O.some(recordedAt),
-    versions: WorkItemState.guards.Published(state) ? A.append(state.versions, version) : [version]
+    versions:
+      state.status === WorkItemStatus.Enum.Published ? appendVersion({ versions: state.versions, version }) : [version]
   })
 })

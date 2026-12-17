@@ -16,24 +16,23 @@ import * as Struct from "effect/Struct"
 import * as Domain from "@alchemy.run/domain"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
-import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
-import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 
 import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { latestClaim, unrefuted } from "../Correction.rules.ts"
-import { proposalDigest } from "../Digest.rules.ts"
+import { allHold, canRefute, currentClaim, hasProbes, startsTooEarly, targetsBlocker } from "../Correction.rules.ts"
+import { matchesDependency } from "../Dependency.rules.ts"
+import { validatedProposalDigest } from "../Digest.rules.ts"
+import { proposalField, reviewOf } from "../Ruling.rules.ts"
 import { mayPropose } from "../Separation.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
-import type { Published } from "../WorkItem.state.ts"
-import { WorkItemState } from "../WorkItem.state.ts"
+import type { Published, WorkItemState } from "../WorkItem.state.ts"
+import { WorkItemStatus } from "../WorkItem.state.ts"
 import * as ProposalSubmitted from "../events/ProposalSubmitted.event.ts"
 import { Proposal } from "../values/Proposal.value.ts"
 import { Proposer } from "../values/Proposer.value.ts"
@@ -75,30 +74,32 @@ export class Command extends Domain.Command(
   $I.named("SubmitProposal", { description: "Submit evidence for a claim about a numbered step." })
 ) {}
 
-const matches = (reason: Reason): ((probe: Probe) => boolean) => {
-  if (Reason.guards.WaitsOnPullRequest(reason))
-    return (probe) => Probe.guards.PullRequestState(probe) && probe.number === reason.number && probe.is === "Merged"
-  if (Reason.guards.WaitsOnGoal(reason) || Reason.guards.WaitsOnStep(reason))
-    return (probe) => Probe.guards.GoalDone(probe) && probe.goal === reason.goal
-  if (Reason.guards.WaitsOnDecision(reason))
-    return (probe) => Probe.guards.DecisionAnswered(probe) && probe.decision === reason.decision
-  if (Reason.guards.CheckFailing(reason))
-    return (probe) => Probe.guards.CheckConclusion(probe) && probe.check === reason.check && probe.is === "Success"
-  return () => false
-}
-
 type Submission = { readonly state: WorkItemState; readonly cmd: Command }
 type CurrentClaim = O.Option<Published["versions"][number]>
 type SubmissionFailure = InstanceType<(typeof Command.rejects)[number]>
 
 const represents = (actor: Actor) => (who: Proposer) =>
-  Proposer.guards.Recheck(who)
+  Proposer.isAnyOf(["Recheck"])(who)
     ? actor.memberId === "system" && O.exists(actor.agent, (run) => run.agent === "Recheck" && run.maxRole === "editor")
     : actor.memberId === who.memberId &&
-      (Proposer.guards.Agent(who) ? O.exists(actor.agent, (run) => run.agent === who.agent) : O.isNone(actor.agent))
+      (Proposer.isAnyOf(["Agent"])(who)
+        ? O.exists(actor.agent, (run) => run.agent === who.agent)
+        : O.isNone(actor.agent))
 
 const canSubmit = (actor: Actor) => (cmd: Command) =>
   actor.organizationId === cmd.organizationId && mayPropose(actor) && represents(actor)(cmd.proposer)
+
+/**
+ * Neither pending nor settled proposal identifiers may be reused.
+ *
+ * @category predicates
+ */
+export const proposalIdTaken = ({
+  pending,
+  ruled,
+  id
+}: Pick<Published, "pending" | "ruled"> & { readonly id: ProposalId }) =>
+  HashMap.has(pending, id) || HashSet.has(ruled, id)
 
 const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
   state,
@@ -106,37 +107,32 @@ const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
 }: Submission): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
   const actor = yield* CurrentActor
   if (!canSubmit(actor)(cmd)) return yield* Rejection.NotPermitted.make({})
-  if (WorkItemState.guards.Withdrawn(state)) return yield* Rejection.WorkItemWithdrawn.make({})
+  if (state.status === WorkItemStatus.Enum.Withdrawn) return yield* Rejection.WorkItemWithdrawn.make({})
   if (cmd.head !== state.head) return yield* Rejection.HeadMoved.make({})
-  if (HashMap.has(state.pending, cmd.proposalId) || HashSet.has(state.ruled, cmd.proposalId))
-    return yield* Rejection.ProposalIdTaken.make({})
+  if (proposalIdTaken({ ...reviewOf(state), id: cmd.proposalId })) return yield* Rejection.ProposalIdTaken.make({})
 })
 
 const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
   state,
   cmd
 }: Submission): Effect.fn.Return<CurrentClaim, SubmissionFailure> {
-  if (!WorkItemState.guards.Published(state)) {
+  if (state.status !== WorkItemStatus.Enum.Published) {
     if (O.isSome(cmd.correction)) return yield* Rejection.NothingToCorrect.make({})
     return O.none()
   }
   if (O.isNone(cmd.correction)) return yield* Rejection.CorrectionMissing.make({})
-  const live = unrefuted(state.versions)
-  const current: CurrentClaim = A.match(live, {
-    onEmpty: () => O.none(),
-    onNonEmpty: (versions) => O.some(latestClaim(versions))
-  })
+  const current = currentClaim(state.versions)
   const change = cmd.correction.value
   if (Correction.guards.Changed(change)) {
-    if (O.exists(current, (v) => DateTime.isLessThanOrEqualTo(cmd.validFrom, v.validFrom)))
-      return yield* Rejection.StartsTooEarly.make({})
-  } else if (!A.some(live, (v) => v.revision === change.refutes)) return yield* Rejection.RefutesUnknownVersion.make({})
+    if (startsTooEarly({ current, start: cmd.validFrom })) return yield* Rejection.StartsTooEarly.make({})
+  } else if (!canRefute({ versions: state.versions, revision: change.refutes }))
+    return yield* Rejection.RefutesUnknownVersion.make({})
   return current
 })
 
 const requiresProbe = (cmd: Command) =>
-  !Proposer.guards.Person(cmd.proposer) &&
-  (BlockerState.is.Cleared(cmd.state) || O.exists(cmd.correction, Correction.guards.Refuted))
+  !Proposer.isAnyOf(["Person"])(cmd.proposer) &&
+  (cmd.state === BlockerState.Enum.Cleared || O.exists(cmd.correction, Correction.guards.Refuted))
 
 const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   cmd,
@@ -145,31 +141,72 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   readonly cmd: Command
   readonly current: CurrentClaim
 }): Effect.fn.Return<void, SubmissionFailure> {
-  if (requiresProbe(cmd) && A.isReadonlyArrayEmpty(cmd.probes)) return yield* Rejection.NeedsProbe.make({})
+  if (requiresProbe(cmd) && !hasProbes(cmd.probes)) return yield* Rejection.NeedsProbe.make({})
   if (
-    BlockerState.is.Cleared(cmd.state) &&
-    A.isReadonlyArrayNonEmpty(cmd.probes) &&
-    O.exists(current, (v) => BlockerState.is.Blocked(v.state) && !A.some(cmd.probes, (p) => matches(v.reason)(p.probe)))
+    cmd.state === BlockerState.Enum.Cleared &&
+    hasProbes(cmd.probes) &&
+    !targetsBlocker({ current, probes: cmd.probes })
   )
     return yield* Rejection.ProbeNotForThisBlocker.make({})
-  if (A.some(cmd.probes, (p) => p.answer !== "Holds")) return yield* Rejection.ProbeDoesNotHold.make({})
+  if (!allHold(cmd.probes)) return yield* Rejection.ProbeDoesNotHold.make({})
 })
 
-const reversesClaim = (cmd: Command) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {
-  if (BlockerState.is.Cleared(v.state))
+type ChallengedClaim = Pick<Command, "state" | "support" | "reason">
+
+const reversesClaim = (cmd: ChallengedClaim) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {
+  if (v.state === BlockerState.Enum.Cleared)
     return (
-      BlockerState.is.Blocked(cmd.state) &&
+      cmd.state === BlockerState.Enum.Blocked &&
       who.result.answer === "Fails" &&
       A.some(v.probes, (p) => Eq.equals(p.probe, who.result.probe))
     )
-  return BlockerState.is.Cleared(cmd.state) && who.result.answer === "Holds" && matches(v.reason)(who.result.probe)
+  return (
+    cmd.state === BlockerState.Enum.Cleared &&
+    who.result.answer === "Holds" &&
+    matchesDependency(v.reason)(who.result.probe)
+  )
 }
 
-const challengesClaim = (cmd: Command) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {
-  if (v.revision !== who.against || !Eq.equals(v.support, cmd.support) || !Eq.equals(v.reason, cmd.reason)) return false
-  if (!O.exists(cmd.correction, Correction.guards.Changed)) return false
-  return reversesClaim(cmd)(who)(v)
-}
+/**
+ * A recheck must contradict the exact claim still in force.
+ *
+ * @category predicates
+ */
+export const challengesCurrent = ({
+  current,
+  cmd,
+  who
+}: {
+  readonly current: CurrentClaim
+  readonly cmd: ChallengedClaim
+  readonly who: Proposer.Recheck
+}): boolean =>
+  O.exists(
+    current,
+    (v) =>
+      v.revision === who.against &&
+      Eq.equals(v.support, cmd.support) &&
+      Eq.equals(v.reason, cmd.reason) &&
+      reversesClaim(cmd)(who)(v)
+  )
+
+/**
+ * Remember a recheck even after the reviewer settles its proposal.
+ *
+ * @category predicates
+ */
+export const alreadyChallenged = ({
+  challenges,
+  who
+}: {
+  readonly challenges: WorkItemState["challenges"]
+  readonly who: Proposer.Recheck
+}): boolean =>
+  A.some(
+    challenges,
+    (c) =>
+      c.against === who.against && Eq.equals(c.result.probe, who.result.probe) && c.result.answer === who.result.answer
+  )
 
 /**
  * Check authority, history and evidence before recording the submitted claim.
@@ -190,38 +227,25 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
   const current = yield* checkCorrection({ state, cmd })
   yield* checkProbes({ cmd, current })
   const who = cmd.proposer
-  if (Proposer.guards.Recheck(who)) {
-    if (
-      A.some(
-        state.challenges,
-        (c) =>
-          c.against === who.against &&
-          Eq.equals(c.result.probe, who.result.probe) &&
-          c.result.answer === who.result.answer
-      )
-    )
-      return yield* Rejection.AlreadyChallenged.make({})
-    if (!O.exists(current, challengesClaim(cmd)(who))) return yield* Rejection.ProbeNotForThisBlocker.make({})
+  if (Proposer.isAnyOf(["Recheck"])(who)) {
+    if (alreadyChallenged({ challenges: state.challenges, who })) return yield* Rejection.AlreadyChallenged.make({})
+    if (!O.exists(cmd.correction, Correction.guards.Changed)) return yield* Rejection.ProbeNotForThisBlocker.make({})
+    const claim = { state: cmd.state, support: cmd.support, reason: proposalField({ proposal: cmd, key: "reason" }) }
+    if (!challengesCurrent({ current, cmd: claim, who })) return yield* Rejection.ProbeNotForThisBlocker.make({})
   }
-  const digest = yield* Effect.fromResult(proposalDigest(cmd)).pipe(
-    Effect.catch((error) =>
-      Effect.die(Invariant.make({ message: `Cannot fingerprint the validated proposal: ${error._tag}` }))
-    )
-  )
+  const digest = validatedProposalDigest(cmd)
   const proposal = Proposal.make({
-    ...Struct.pick(cmd, [
-      "item",
-      "proposalId",
-      "state",
-      "reason",
-      "validFrom",
-      "correction",
-      "support",
-      "probes",
-      "proposer",
-      "head",
-      "note"
-    ]),
+    item: cmd.item,
+    proposalId: cmd.proposalId,
+    state: cmd.state,
+    reason: proposalField({ proposal: cmd, key: "reason" }),
+    validFrom: cmd.validFrom,
+    correction: cmd.correction,
+    support: cmd.support,
+    probes: cmd.probes,
+    proposer: cmd.proposer,
+    head: cmd.head,
+    note: proposalField({ proposal: cmd, key: "note" }),
     digest,
     submittedAt: now
   })

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "rules": {
+    "Knowledge": {
+      "WorkItem.OnlyAPersonRules": {
+        "kind": "transition",
+        "source": "forRulingActor(\n  (actor, command) => O.isNone(actor.agent) && O.isNone(command.ruler.agent)\n)"
+      },
+      "WorkItem.OnlyAnAdminRules": {
+        "kind": "transition",
+        "source": "forRulingActor(\n  (actor, command) =>\n    actor.role === \"admin\"\n    && actor.organizationId === command.organizationId\n    && actor.memberId === command.ruler.memberId\n)"
+      },
+      "WorkItem.EveryRulingIsSigned": {
+        "kind": "transition",
+        "source": "({ command, events }) => {\n  if (WorkItemCommand.isAnyOf([\"SubmitProposal\"])(command) || A.isReadonlyArrayEmpty(events)) return true\n  const signed = command.ruler.signed\n  if (O.isNone(signed)) return false\n  return A.every(events, (event) => {\n    if (\"version\" in event) return event.version.signedWith === signed.value.keyId\n    if (\"withdrawal\" in event) return event.withdrawal.signedWith === signed.value.keyId\n    if (\"ruler\" in event) return O.exists(event.ruler.signed, (proof) => proof.keyId === signed.value.keyId)\n    if (\"origin\" in event && \"ruler\" in event.origin)\n      return O.exists(event.origin.ruler.signed, (proof) => proof.keyId === signed.value.keyId)\n    return true\n  })\n}"
+      },
+      "WorkItem.AcceptedAtTheReviewedHead": {
+        "kind": "transition",
+        "source": "({ before, command, events }) =>\n  !A.some(events, (event) => \"version\" in event) || command.head === before.head"
+      },
+      "WorkItem.AWithdrawalIsFinal": {
+        "kind": "transition",
+        "source": "({ before, events }) =>\n  before.status !== WorkItemStatus.Enum.Withdrawn || A.isReadonlyArrayEmpty(events)"
+      },
+      "WorkItem.RecordedTimeNeverGoesBack": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  O.isNone(before.lastRecordedAt)\n  || (O.isSome(after.lastRecordedAt)\n    && DateTime.isGreaterThanOrEqualTo(after.lastRecordedAt.value, before.lastRecordedAt.value))"
+      },
+      "WorkItem.AnAgentsClearedCarriesItsProbe": {
+        "kind": "transition",
+        "source": "forAgentSubmissions((claim, before) => {\n  if (claim.state !== BlockerState.Enum.Cleared) return true\n  const current = before.status === WorkItemStatus.Enum.Published ? currentClaim(before.versions) : O.none()\n  return hasProbes(claim.probes) && allHold(claim.probes) && targetsBlocker({ current, probes: claim.probes })\n})"
+      },
+      "WorkItem.AnAgentsRefutedCarriesAProbe": {
+        "kind": "transition",
+        "source": "forAgentSubmissions(\n  (claim) =>\n    !O.exists(claim.correction, Correction.guards.Refuted) || (hasProbes(claim.probes) && allHold(claim.probes))\n)"
+      }
+    }
+  }
+}

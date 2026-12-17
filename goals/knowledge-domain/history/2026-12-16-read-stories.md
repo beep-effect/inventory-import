@@ -26,3 +26,7 @@ On 2026-12-16 Benjamin approved adding `proposalId` to the
 Two proposers can submit the same claim at the same head. The reviewer chooses whose submission to
 publish or return, and accepting one can close the other. The claim digest stays the same across
 those submissions. The ruling digest now differs. Withdrawals still identify the step by `item`.
+
+[Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/49809618986) passed on
+`ff63d5a094`, including the eight read stories and the command regressions.
+[PR #2034](https://github.com/beep-effect/inventory-import/pull/2034) merged as `38e7080634`.

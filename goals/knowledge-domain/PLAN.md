@@ -23,8 +23,8 @@ the [acceptance criteria](SPEC.md#acceptance).
 | 2 | Compute proposal and ruling digests. Cover set order, changed inputs and Unicode distinctions. | 9–14 | done [history](history/2026-12-16-digest-checks.md) |
 | 3 | Fold versions by valid time and recorded time. Exercise T-17, correction chains and withdrawal. | 15–23 | done [history](history/2026-12-16-historical-answers.md) |
 | 4 | Implement the four commands and five events. Exercise permissions, probes, signatures, competing proposals and retries. | 24–43 | done [history](history/2026-12-16-command-stories.md) |
-| 5 | Wire the eight reads to in-memory ports. Check evidence access, version history, queue counts, blockers, pulse and review measures. | 44–51 | doing [history](history/2026-12-16-read-stories.md) |
-| 6 | Check the server and member APIs, prove the transition rules and verify the model against its lock. | 52–54 | todo |
+| 5 | Wire the eight reads to in-memory ports. Check evidence access, version history, queue counts, blockers, pulse and review measures. | 44–51 | done [history](history/2026-12-16-read-stories.md) |
+| 6 | Check the server and member APIs, prove the transition rules and verify the model against its lock. | 52–54 | doing [history](history/2026-12-16-model-verification.md) |
 
 ## Closeout
 

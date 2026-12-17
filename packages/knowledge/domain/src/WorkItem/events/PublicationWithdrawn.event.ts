@@ -4,13 +4,14 @@
  * @packageDocumentation
  */
 
+import * as HashMap from "effect/HashMap"
 import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { $I } from "../../internal/identity.ts"
 import { evolveOpen } from "../Ruling.rules.ts"
-import { Withdrawn, WorkItemState } from "../WorkItem.state.ts"
+import { Withdrawn, WorkItemStatus } from "../WorkItem.state.ts"
 import { Withdrawal } from "../values/Withdrawal.value.ts"
 
 /**
@@ -30,10 +31,16 @@ export class Event extends Domain.Event(
  * @category combinators
  */
 export const evolve = evolveOpen<Event>(({ state, event, at }) => {
-  if (!WorkItemState.guards.Published(state)) return state
+  if (state.status !== WorkItemStatus.Enum.Published) return state
   const withdrawal = Withdrawal.make(Struct.assign(event.withdrawal, { at }))
   return Withdrawn.make({
-    ...Struct.pick(state, ["item", "organizationId", "versions", "ruled", "challenges", "lastRecordedAt"]),
+    item: state.item,
+    organizationId: state.organizationId,
+    versions: state.versions,
+    pending: HashMap.empty(),
+    ruled: state.ruled,
+    challenges: state.challenges,
+    lastRecordedAt: state.lastRecordedAt,
     head: withdrawal.revision,
     withdrawal
   })

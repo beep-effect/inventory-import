@@ -5,7 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -34,9 +37,12 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
+import { reviewOf, settledIds } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { Unpublished, WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
+import * as ProposalRejected from "@inventory/knowledge-domain/WorkItem/events/ProposalRejected.event"
 import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
+import { RejectionOrigin } from "@inventory/knowledge-domain/WorkItem/values/RejectionOrigin.value"
 import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
 import { SessionLabel } from "@inventory/knowledge-domain/WorkItem/values/SessionLabel.value"
 import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value"
@@ -58,28 +64,29 @@ it.effect(
   })
 )
 
+const claim = {
+  proposalId: "p1",
+  item,
+  state: "Blocked",
+  reason: Reason.cases.WaitsOnPullRequest.make({ number: 704 }),
+  validFrom: instant,
+  head: 0,
+  probes: [],
+  submittedAt: instant,
+  digest: Str.repeat("a", 64),
+  proposer: Proposer.cases.Person.make({ memberId: MemberId.make("reviewer") }),
+  support: [
+    {
+      pointer: Pointer.cases.PullRequest.make({ number: 704, head: Str.repeat("b", 40) }),
+      authorship: "Independent"
+    }
+  ]
+}
+
 it.effect(
   "3. requires support and keeps claims open ended with only two claimable states",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Proposal> {
     const decode = Proposal.decodeUnknownEffect
-    const claim = {
-      proposalId: "p1",
-      item,
-      state: "Blocked",
-      reason: Reason.cases.WaitsOnPullRequest.make({ number: 704 }),
-      validFrom: instant,
-      head: 0,
-      probes: [],
-      submittedAt: instant,
-      digest: Str.repeat("a", 64),
-      proposer: Proposer.cases.Person.make({ memberId: MemberId.make("reviewer") }),
-      support: [
-        {
-          pointer: Pointer.cases.PullRequest.make({ number: 704, head: Str.repeat("b", 40) }),
-          authorship: "Independent"
-        }
-      ]
-    }
     expect(Version.fields).not.toHaveProperty("note")
     yield* decode(claim)
     yield* decode({ ...claim, state: "Cleared" })
@@ -172,5 +179,39 @@ it.effect(
       yield* Effect.flip(decode({ ...fields, validAt: instant }))
       yield* Effect.flip(decode({ ...fields, knownAt: instant }))
     }
+  })
+)
+
+it.effect(
+  "a duplicate return recorded before batching still settles exactly its own proposal",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const origin = yield* S.decodeEffect(S.fromJsonString(RejectionOrigin))(
+      '{"_tag":"AlreadyPublished","acceptedProposalId":"accepted"}'
+    )
+    const event = ProposalRejected.Event.make({ proposalId: ProposalId.make("duplicate"), origin })
+    expect(settledIds(event)).toEqual(["duplicate"])
+  })
+)
+
+it.effect(
+  "unpublished steps read both absent collections and previously stored pending and ruled IDs",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const decode = S.decodeUnknownEffect(Unpublished)
+    const initial = yield* decode({ status: "Unpublished", head: 0, challenges: [] })
+    assertNone(initial.pending)
+    assertNone(initial.ruled)
+    const empty = reviewOf(initial)
+    expect(HashMap.isEmpty(empty.pending)).toBe(true)
+    expect(HashSet.isEmpty(empty.ruled)).toBe(true)
+    const previous = yield* decode({
+      status: "Unpublished",
+      head: 0,
+      challenges: [],
+      pending: HashMap.make(["p1", claim]),
+      ruled: HashSet.make("settled")
+    })
+    const stored = reviewOf(previous)
+    expect(HashMap.has(stored.pending, ProposalId.make("p1"))).toBe(true)
+    expect(HashSet.has(stored.ruled, ProposalId.make("settled"))).toBe(true)
   })
 )

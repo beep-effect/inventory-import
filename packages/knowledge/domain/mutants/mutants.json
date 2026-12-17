@@ -37,7 +37,7 @@
       "kind": "Check",
       "file": "src/WorkItem/Ruling.rules.ts",
       "anchors": ["export const review ="],
-      "old": "  if (found.value.digest !== cmd.digest) return yield* Refusal.DigestChanged.make({})\n",
+      "old": "  if (digest !== cmd.digest) return yield* Refusal.DigestChanged.make({})\n",
       "new": "",
       "expect": "Story",
       "trialRules": [],

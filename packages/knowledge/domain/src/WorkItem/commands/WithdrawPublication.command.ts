@@ -18,7 +18,8 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
 import { authorize, nextHead } from "../Ruling.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
-import { WorkItemState } from "../WorkItem.state.ts"
+import type { WorkItemState } from "../WorkItem.state.ts"
+import { WorkItemStatus } from "../WorkItem.state.ts"
 import * as PublicationWithdrawn from "../events/PublicationWithdrawn.event.ts"
 import { Proposal } from "../values/Proposal.value.ts"
 import { Ruler } from "../values/Ruler.value.ts"
@@ -71,8 +72,8 @@ export const decide = Effect.fn("WorkItem.WithdrawPublication")(function* ({
   InstanceType<(typeof Command.rejects)[number]>,
   CurrentActor
 > {
-  const keyId = yield* authorize({ state, cmd, commandId: ctx.commandId })
-  if (WorkItemState.guards.Unpublished(state)) return yield* Rejection.NothingPublished.make({})
+  const keyId = yield* authorize({ state, cmd, commandId: ctx.commandId, ruling: "Withdraw" })
+  if (state.status === WorkItemStatus.Enum.Unpublished) return yield* Rejection.NothingPublished.make({})
   if (state.head !== cmd.head) return yield* Rejection.HeadMoved.make({})
   const withdrawal = Withdrawal.make({
     revision: nextHead(state),
