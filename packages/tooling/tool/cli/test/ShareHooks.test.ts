@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 
+import { RepoError } from "../src/Cli.errors.ts"
 import { given } from "../src/Groups.command.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { conflictsInstallCommand } from "../src/commands/Conflicts/Conflicts.command.ts"
@@ -150,7 +151,10 @@ it.effect("refreshes from the local tracking ref on each install without a user 
       const repo = yield* Repo
       yield* repo.run("git", ["remote", "add", "origin", canonical])
       const runner = repoRunLayer((tool, args, options) => {
-        if (A.contains(args, "fetch")) return Effect.die("install attempted a fetch")
+        if (A.contains(args, "fetch"))
+          return Effect.die(
+            RepoError.make({ path: "git fetch", message: "Installation must use the local tracking ref" })
+          )
         if (A.contains(args, "systemctl")) return unavailable
         return repo.run(tool, args, options)
       })
@@ -188,7 +192,10 @@ it.effect("leaves forks, CI and opted-out clones alone", () =>
       yield* repo.run("git", ["remote", "add", "origin", repo.root])
       yield* repo.run("git", ["update-ref", tracking, "HEAD"])
       const runner = repoRunLayer((tool, args, options) => {
-        if (A.contains(args, "systemctl") || A.contains(args, "fetch")) return Effect.die("unexpected setup")
+        if (A.contains(args, "systemctl") || A.contains(args, "fetch"))
+          return Effect.die(
+            RepoError.make({ path: "hook setup", message: "An excluded clone attempted automatic setup" })
+          )
         return repo.run(tool, args, options)
       })
       const install = installSharedHooks.pipe(given(runner))
