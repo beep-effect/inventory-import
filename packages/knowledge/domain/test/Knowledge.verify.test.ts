@@ -43,13 +43,34 @@ const commits = {
   WithdrawPublication: { next: "withdrawn", events: ["PublicationWithdrawn"] }
 } as const
 
-const expected = (stage: Stage, action: (typeof commands)[number]["action"]) => {
-  if (stage === "withdrawn") return "WorkItemWithdrawn"
-  if (action === "SubmitProposal") return stage === "initial" ? commits[action] : "ProposalIdTaken"
-  if (action === "WithdrawPublication") return stage === "published" ? commits[action] : "NothingPublished"
-  if (stage === "initial") return "ProposalNotFound"
-  return stage === "pending" ? commits[action] : "NotPending"
-}
+const settled = {
+  SubmitProposal: "ProposalIdTaken",
+  AcceptProposal: "NotPending",
+  RejectProposal: "NotPending",
+  WithdrawPublication: "NothingPublished"
+} as const
+const expected = {
+  initial: {
+    SubmitProposal: commits.SubmitProposal,
+    AcceptProposal: "ProposalNotFound",
+    RejectProposal: "ProposalNotFound",
+    WithdrawPublication: "NothingPublished"
+  },
+  pending: {
+    ...settled,
+    AcceptProposal: commits.AcceptProposal,
+    RejectProposal: commits.RejectProposal
+  },
+  rejected: settled,
+  published: { ...settled, WithdrawPublication: commits.WithdrawPublication },
+  withdrawn: {
+    SubmitProposal: "WorkItemWithdrawn",
+    AcceptProposal: "WorkItemWithdrawn",
+    RejectProposal: "WorkItemWithdrawn",
+    WithdrawPublication: "WorkItemWithdrawn"
+  }
+} as const
+type Prediction = (typeof expected)[Stage][(typeof commands)[number]["action"]]
 
 const replay = Effect.fnUntraced(function* (
   sequence: ReadonlyArray<(typeof commands)[number]>
@@ -63,7 +84,7 @@ const replay = Effect.fnUntraced(function* (
       " → "
     )} at step ${index + 1}`
     const outcome = yield* send(request)
-    const prediction: ReturnType<typeof expected> = expected(stage, command.action)
+    const prediction: Prediction = expected[stage][command.action]
     if (typeof prediction === "string") {
       expect(outcome, trace).toMatchObject({ ...states[stage], result: prediction, events: [] })
     } else {
