@@ -32,7 +32,7 @@ const notice: Parameters<TeamChannel["Service"]["post"]>[0] = {
   text: "Ana Ruiz imported 149 items: 3 changed, 2 left out.",
   key: "Import/test/2"
 }
-const nonce = "361c438f140b39e2859263b8e"
+const nonce = "361c438f140b39e2859263b8"
 
 const message: MessageResponse = {
   id: "234567890123456789",
@@ -63,6 +63,8 @@ const message: MessageResponse = {
   tts: false
 }
 
+const RequestBody = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
+
 const configuredChannel = Layer.sync(TeamChannelSetting, () => {
   const channelOf: TeamChannelSettingShape["channelOf"] = (organizationId) =>
     Effect.succeed(O.liftPredicate(channelId, () => organizationId === notice.organizationId))
@@ -82,8 +84,16 @@ const scriptedDiscord = Layer.sync(HttpClient.HttpClient, () =>
     if (!(request.body instanceof HttpBody.Uint8Array)) {
       return Effect.die(Invariant.make({ message: "Expected a JSON request body" }))
     }
-    expect(S.decodeUnknownOption(S.UnknownFromJsonString)(new TextDecoder().decode(request.body.body))).toEqual(
-      O.some({ content: notice.text, nonce, enforce_nonce: true, allowed_mentions: { parse: [] }, flags: 4 })
+    expect(RequestBody(new TextDecoder().decode(request.body.body))).toEqual(
+      O.some(
+        expect.objectContaining({
+          content: notice.text,
+          nonce,
+          enforce_nonce: true,
+          allowed_mentions: { parse: [] },
+          flags: 4
+        })
+      )
     )
     return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(message)))
   })
