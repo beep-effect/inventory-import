@@ -4,7 +4,7 @@ title: Finding behavioral counterexamples
 description: How an agent can discover a missing rule and find a short sequence of calls that breaks it, starting with workflow.
 status: graduated
 stage: graduated
-next: The workflow-counterexamples goal waits for an explicit launch.
+next: Follow the workflow-counterexamples trial.
 ---
 
 # Finding behavioral counterexamples
@@ -19,7 +19,7 @@ on the wrong result. What else can an agent observe that would give the mistake 
 ## Where the work stands
 
 Benjamin approved the [brief](BRIEF.md). The [goal](../../goals/workflow-counterexamples/SPEC.md)
-waits for an explicit launch. No open question blocks the first trial. Real actions and any
+[started on 2026-12-16](../../goals/workflow-counterexamples/history/2026-12-16-launch.md). Real actions and any
 shared tooling wait for domain requirements and evidence from the trial.
 
 Run `bun run beep docs links explorations/behavioral-counterexamples` or search with
