@@ -850,6 +850,10 @@ const rehearsal = {
     S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
     S.annotateKey({ description: "No model key: the rules answer" })
   ),
+  scoreKey: NotGiven.pipe(
+    S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
+    S.annotateKey({ description: "No scoring key: a model fix shows no score" })
+  ),
   signUp: NotGiven.pipe(
     S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
     S.annotateKey({ description: "Sign-up is closed to everyone" })
@@ -884,6 +888,10 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
       S.annotateKey({ description: "No seed file: production holds people's own data" })
     ),
     modelKey: fromVariable("OPENROUTER_API_KEY", "The model's key, read from this variable at deploy"),
+    scoreKey: fromVariable(
+      "TYPESAFE_AI_API_KEY",
+      "The key that scores a model fix, read from this variable at deploy; unset, no score is shown"
+    ),
     signUp: fromVariable(
       signUpVariable,
       "The emails that may sign up, read from this variable at deploy; unset, closed"
@@ -914,6 +922,8 @@ export declare namespace ProductionPlan {
     readonly seeds: readonly []
     // literal-case: an environment variable name the deploy reads
     readonly modelKey: { readonly from: "Environment"; readonly variable: "OPENROUTER_API_KEY" }
+    // literal-case: an environment variable name the deploy reads
+    readonly scoreKey: { readonly from: "Environment"; readonly variable: "TYPESAFE_AI_API_KEY" }
     // literal-case: an environment variable name the deploy reads
     readonly signUp: { readonly from: "Environment"; readonly variable: "SIGN_UP" }
     readonly access: NotGiven.Encoded
@@ -958,6 +968,7 @@ export declare namespace AuthIntegrationPlan {
     readonly address: IntegrationHostname.Encoded
     readonly seeds: readonly []
     readonly modelKey: NotGiven.Encoded
+    readonly scoreKey: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     readonly access: NotGiven.Encoded
     readonly telemetry: SendsNothing.Encoded
@@ -1037,6 +1048,7 @@ export declare namespace StagingPlan {
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
+    readonly scoreKey: NotGiven.Encoded
     // literal-case: an environment variable name the deploy reads
     readonly signUp: { readonly from: "Environment"; readonly variable: "SIGN_UP" }
     // literal-case: an environment variable name the deploy reads
@@ -1091,6 +1103,7 @@ export declare namespace PreviewPlan {
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
+    readonly scoreKey: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     // literal-case: an environment variable name the deploy reads
     readonly access: { readonly from: "Environment"; readonly variable: "PREVIEW_ACCESS" }
@@ -1129,6 +1142,7 @@ export declare namespace TestPlan {
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
+    readonly scoreKey: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     readonly access: NotGiven.Encoded
     readonly telemetry: SendsNothing.Encoded
@@ -1166,6 +1180,7 @@ export declare namespace PersonalPlan {
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
+    readonly scoreKey: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     readonly access: NotGiven.Encoded
     readonly telemetry: SendsNothing.Encoded

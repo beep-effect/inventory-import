@@ -96,6 +96,7 @@ export const modelWorkerEnv = (bound: {
     readonly fallbackModels: string
     readonly key?: Cloudflare.WorkerBindingResource
   }
+  readonly scoreKey?: Cloudflare.WorkerBindingResource
 }): Cloudflare.WorkerBindingProps => ({
   // The model a suggestion pass asks: the same ids and key the site is given, read by `aiSettings`.
   ...O.match(O.fromUndefinedOr(bound.ai), {
@@ -106,6 +107,8 @@ export const modelWorkerEnv = (bound: {
       ...R.getSomes({ OPENROUTER_API_KEY: O.fromUndefinedOr(key) })
     })
   }),
+  // The key the Decider scores a model fix with, read by `DeciderFromSettings`; none, and no fix shows a score.
+  ...R.getSomes({ TYPESAFE_AI_API_KEY: O.fromUndefinedOr(bound.scoreKey) }),
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
   ...R.getSomes({ [operatorsBinding]: O.fromUndefinedOr(bound.operators) }),
   ...O.match(O.fromUndefinedOr(bound.localTelemetry), {
