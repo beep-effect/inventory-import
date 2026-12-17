@@ -263,3 +263,12 @@ identify the proved relation and searched invariants, the link state that ends a
 membership, the claim state a release can leave unchanged, the founding check for
 routing writes, the audit and person records, the founding view and the three
 handlers exercised by the model test. These edits still need both readers.
+
+All 28 hosted checks passed on `16d1bb30d4`. The reread took 27 minutes 33 seconds
+and made 82 calls. Both ballots matched the item IDs in all 148 batches covering
+765 distinct items. The previous ten findings cleared. Seven other blocks remained
+open, none at three rounds. Both readers wanted the account link state on `userOf`.
+On the six splits, the edits link the layer's output, the in-memory ports, the
+shared reference and the admins of both test organizations. The membership re-export
+describes the three states directly because re-exporting `MembershipLink` does not
+bind it locally and an import used only in prose failed CI on PR #2064.

@@ -130,6 +130,7 @@ export type AccessHosted =
  * a service outside {@link AccessModelPorts} and the model's own blocks ({@link AccessHosted}) does not
  * type-check here. That includes a driver, SQL or another context's service.
  *
+ * @see {@link AccessHandled} for the projection and query handlers this layer must provide
  * @see {@link AccessModelPorts} for the stores needed to run the handlers
  * @category layers
  */

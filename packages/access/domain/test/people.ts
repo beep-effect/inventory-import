@@ -44,9 +44,9 @@ import type { Role } from "@inventory/kernel/Role"
  */
 export const accessHandlersInMemory = AccessHandlers.pipe(Layer.provide(AccessModelStoresMemory))
 
-/** The organization with two admins. */
+/** The organization with two admins, {@link ana} and {@link cy}. */
 export const prairie = OrganizationId.make("org-prairie")
-/** The organization with one admin. */
+/** The organization with one admin, {@link hal}. */
 export const harbor = OrganizationId.make("org-harbor")
 /** An organization no founding was recorded for. */
 export const unfounded = OrganizationId.make("org-unfounded")

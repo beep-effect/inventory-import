@@ -198,7 +198,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
   static readonly retire = (row: MemoryMembership): MemoryMembership =>
     MemoryMembership.make(Struct.assign(row, { link: MembershipLink.cases.Removed.make({}) }))
 
-  /** The account the membership signs in as, if it is linked to one. */
+  /** The sign-in account when the {@link MembershipLink} is Linked, or none when Unlinked or Removed. */
   static readonly userOf = (row: MemoryMembership): O.Option<UserId> =>
     MembershipLink.match(row.link, {
       Linked: ({ userId }) => O.some(userId),

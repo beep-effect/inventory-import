@@ -349,7 +349,7 @@ export interface PeopleStoreShape {
  * @category services
  */
 export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I.id("PeopleStore")) {
-  /** The people over the shared in-memory state, deciding the last-admin rule by {@link keepsAnAdmin}. */
+  /** The people share state through {@link AccessMemoryRef}. {@link keepsAnAdmin} enforces the last-admin rule. */
   static readonly memory: Layer.Layer<PeopleStore, never, AccessMemoryRef> = Layer.effect(
     PeopleStore,
     Effect.gen(function* () {

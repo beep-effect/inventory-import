@@ -55,7 +55,7 @@ export {
    *
    * **Details**
    *
-   * The row's `MembershipLink` distinguishes a linked account, an unlinked member and a removed membership.
+   * The row records whether the member has a linked account, has no account link or has been removed.
    *
    * @see {@link AccessMemoryState} for the tables that hold memberships and accounts
    * @category models
