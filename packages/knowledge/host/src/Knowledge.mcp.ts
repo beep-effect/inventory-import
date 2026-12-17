@@ -22,6 +22,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { McpCall } from "@inventory/kernel/McpCall"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeRefused, refusalStatus } from "@inventory/knowledge-contract/Knowledge.rejection"
 import { KnowledgeCredentials } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
@@ -69,25 +70,6 @@ const McpMethod = LiteralKit(["initialize", "tools/list", "tools/call"]).pipe(
   $I.annotate("KnowledgeMcpMethod", { description: "An MCP method the knowledge route answers" })
 )
 
-class RpcCall extends S.Opaque<RpcCall, { readonly brand: unique symbol }>()(
-  S.Struct({
-    jsonrpc:
-      // literal-case: JSON-RPC writes the version as 2.0
-      S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
-    id: S.Union([S.String, S.Finite, S.Null]).pipe(S.annotateKey({ description: "The caller's request id" })),
-    method: S.String.pipe(S.annotateKey({ description: "The MCP method" })),
-    params: S.OptionFromOptionalKey(
-      S.Struct({
-        name: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The tool's name" })),
-        arguments: S.Unknown.pipe(
-          S.withDecodingDefaultKey(Effect.succeed({})),
-          S.annotateKey({ description: "The tool's arguments, an empty object when none are sent" })
-        )
-      })
-    ).pipe(S.annotateKey({ description: "The method's arguments, when the call has any" }))
-  }).pipe($I.annotate("KnowledgeRpcCall", { description: "One JSON-RPC call to the knowledge MCP route" }))
-) {}
-
 const protocolVersion = "2025-06-18"
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -123,7 +105,7 @@ const tools = [
  * A JSON-RPC reply, answered with `status`: its `result`, or its `error` with a code and a message.
  */
 const replied = (reply: {
-  readonly id: RpcCall["id"]
+  readonly id: McpCall["id"]
   readonly outcome:
     | { readonly result: unknown }
     | { readonly error: { readonly code: number; readonly message: string } }
@@ -136,7 +118,7 @@ const toolResult = (text: string) => ({ result: { content: [{ type: "text", text
 
 /** What a read the model refused answers. */
 const unread = (reply: {
-  readonly id: RpcCall["id"]
+  readonly id: McpCall["id"]
   readonly failure: NotPermitted | StorageUnavailable
 }): HttpServerResponse.HttpServerResponse =>
   NotPermitted.is(reply.failure)
@@ -151,11 +133,11 @@ const unread = (reply: {
         status: 200
       })
 
-const unreadableArguments = (id: RpcCall["id"]): HttpServerResponse.HttpServerResponse =>
+const unreadableArguments = (id: McpCall["id"]): HttpServerResponse.HttpServerResponse =>
   replied({ id, outcome: { error: { code: -32602, message: "The tool's arguments could not be read." } }, status: 200 })
 
 const workItem = Effect.fn("KnowledgeMcp.workItem")(function* (call: {
-  readonly id: RpcCall["id"]
+  readonly id: McpCall["id"]
   readonly caller: KnowledgeCaller
   readonly arguments: unknown
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
@@ -169,7 +151,7 @@ const workItem = Effect.fn("KnowledgeMcp.workItem")(function* (call: {
 })
 
 const myProposals = Effect.fn("KnowledgeMcp.myProposals")(function* (call: {
-  readonly id: RpcCall["id"]
+  readonly id: McpCall["id"]
   readonly caller: KnowledgeCaller
   readonly arguments: unknown
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
@@ -183,15 +165,15 @@ const myProposals = Effect.fn("KnowledgeMcp.myProposals")(function* (call: {
 })
 
 const toolCall = Effect.fn("KnowledgeMcp.toolCall")(function* (call: {
-  readonly rpc: RpcCall
+  readonly rpc: McpCall
   readonly caller: KnowledgeCaller
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
   const id = call.rpc.id
   const asked = O.flatMap(call.rpc.params, (params) =>
-    O.map(O.flatMap(params.name, S.decodeUnknownOption(KnowledgeTool)), (tool) => ({
-      tool,
-      arguments: params.arguments
-    }))
+    params.name.pipe(
+      O.flatMap(S.decodeUnknownOption(KnowledgeTool)),
+      O.map((tool) => ({ tool, arguments: params.arguments }))
+    )
   )
   if (O.isNone(asked))
     return replied({ id, outcome: { error: { code: -32601, message: "That tool is not available." } }, status: 200 })
@@ -203,7 +185,7 @@ const toolCall = Effect.fn("KnowledgeMcp.toolCall")(function* (call: {
 })
 
 const dispatch = Effect.fn("KnowledgeMcp.dispatch")(function* (call: {
-  readonly rpc: RpcCall
+  readonly rpc: McpCall
   readonly caller: KnowledgeCaller
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
   const id = call.rpc.id
@@ -259,14 +241,14 @@ const answerMcp = Effect.fn("KnowledgeMcp.call")(function* (): Effect.fn.Return<
   const credentials = yield* KnowledgeCredentials
   const caller = yield* credentials.identify({ headers: request.headers, need: "Read" }).pipe(Effect.result)
   if (Result.isFailure(caller)) return refusedGrant(caller.failure)
-  const rpc = yield* HttpServerRequest.schemaBodyJson(RpcCall).pipe(Effect.option)
+  const rpc = yield* HttpServerRequest.schemaBodyJson(McpCall).pipe(Effect.option)
   if (O.isNone(rpc))
     return replied({
       id: null,
       outcome: { error: { code: -32600, message: "The call could not be read." } },
       status: 400
     })
-  return yield* dispatch({ rpc: rpc.value, caller: caller.value })
+  return yield* dispatch({ rpc: rpc.value, caller: caller.success })
 })
 
 /**
