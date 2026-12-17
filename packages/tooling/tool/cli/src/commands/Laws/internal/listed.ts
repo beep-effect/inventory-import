@@ -1406,6 +1406,27 @@ const heldTo = (at: {
   })
 }
 
+/** What one file says against the ledger, read from the folder or through the reader an edit captured. */
+const saidOf = Effect.fnUntraced(function* (at: {
+  readonly spec: ListedSpec
+  readonly file: string
+  readonly edit: CapturedEdit | undefined
+  readonly ledger: Ledger
+  readonly quiet: boolean
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
+  const { spec, file } = at
+  const repo = yield* Repo
+  const reader =
+    at.edit === undefined
+      ? listedReader({ file, source: yield* repo.text(repo.join(repo.root, file)) })
+      : yield* at.edit.reader
+  return LawRead.$match(reader(spec.offsets), {
+    Stopped: ({ line, unread }) =>
+      A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
+    Read: ({ found }) => heldTo({ spec, file, found, ledger: at.ledger, quiet: at.quiet })
+  })
+})
+
 /** A listed law over the whole tree, the files named on the command line, or the files changed since main. */
 const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
@@ -1431,18 +1452,7 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   const quiet = named || main !== undefined
   const found = yield* Effect.forEach(
     files,
-    (file) =>
-      Effect.map(
-        law.edit === undefined
-          ? Effect.map(repo.text(repo.join(repo.root, file)), (source) => listedReader({ file, source }))
-          : law.edit.reader,
-        (reader): ReadonlyArray<ListedFinding> =>
-          LawRead.$match(reader(spec.offsets), {
-            Stopped: ({ line, unread }) =>
-              A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
-            Read: ({ found }) => heldTo({ spec, file, found, ledger: ledger.success, quiet })
-          })
-      ),
+    (file) => saidOf({ spec, file, edit: law.edit, ledger: ledger.success, quiet }),
     { concurrency: 1 }
   )
   // By file, the ledger's lines for the named files are compared with main's, against every file the law reads.
