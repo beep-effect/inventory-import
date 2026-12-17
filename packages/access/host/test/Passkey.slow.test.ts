@@ -31,7 +31,7 @@ import { $I } from "../src/internal/identity.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptions.ts"
 import type { AssertionAnswer, SoftPasskey } from "./support/softAuthenticator.ts"
-import { makeSoftPasskey, rulingChallenge } from "./support/softAuthenticator.ts"
+import { ClientDataJson, makeSoftPasskey, rulingChallenge } from "./support/softAuthenticator.ts"
 
 const origin = new URL("https://inventory-trial.example.test")
 const previewOrigin = "https://inventory-website-pr-999.example.test"
@@ -105,10 +105,6 @@ const handler = (authStore: AuthStore) =>
   })
 
 const JsonRecord = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
-  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
-)
-
-const ClientDataJson = S.fromJsonString(S.Struct({ type: S.String, challenge: S.String, origin: S.String })).pipe(
   withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
 )
 
@@ -198,7 +194,8 @@ it.effect(
     const previewRegClientData = yield* ClientDataJson.encodeEffect({
       type: "webauthn.create",
       challenge: regChallenge,
-      origin: previewOrigin
+      origin: previewOrigin,
+      crossOrigin: false
     }).pipe(Effect.mapBoth({ onFailure: rejectedAuthCall, onSuccess: Base64Url.encode }))
     const previewRegBody = {
       name: "Preview key",
@@ -243,7 +240,8 @@ it.effect(
     const previewAuthClientData = yield* ClientDataJson.encodeEffect({
       type: "webauthn.get",
       challenge: authChallenge,
-      origin: previewOrigin
+      origin: previewOrigin,
+      crossOrigin: false
     }).pipe(Effect.mapBoth({ onFailure: rejectedAuthCall, onSuccess: Base64Url.encode }))
     const crossSiteAuth = yield* callAuth({
       app,
@@ -277,7 +275,7 @@ class StoredPasskey extends S.Opaque<StoredPasskey, { readonly brand: unique sym
   S.Struct({
     credentialID: S.String.pipe(S.annotateKey({ description: "The credential ID, base64url" })),
     publicKey: S.String.pipe(S.annotateKey({ description: "The COSE public key, base64" })),
-    counter: S.Number.pipe(S.annotateKey({ description: "The signature counter last seen" }))
+    counter: S.Finite.pipe(S.annotateKey({ description: "The signature counter last seen" }))
   }).pipe($I.annotate("StoredPasskey", { description: "A passkey row as the passkey plugin stores it" }))
 ) {}
 
@@ -359,8 +357,11 @@ it.effect(
     const reject = yield* rulingChallenge("org_1 proposal_1 head_3 Reject command_1")
     const signed = yield* second.assert(accept)
 
-    expect(yield* verifiesRuling({ key: secondRow, answer: signed, challenge: accept })).toBe(true)
-    expect(yield* verifiesRuling({ key: secondRow, answer: signed, challenge: reject })).toBe(false)
-    expect(yield* verifiesRuling({ key: firstRow, answer: signed, challenge: accept })).toBe(false)
+    const signedRuling = yield* verifiesRuling({ key: secondRow, answer: signed, challenge: accept })
+    const otherRuling = yield* verifiesRuling({ key: secondRow, answer: signed, challenge: reject })
+    const otherKey = yield* verifiesRuling({ key: firstRow, answer: signed, challenge: accept })
+    expect(signedRuling).toBe(true)
+    expect(otherRuling).toBe(false)
+    expect(otherKey).toBe(false)
   })
 )

@@ -7,10 +7,18 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 import * as Base64Url from "effect/encoding/Base64Url"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthCallFailed } from "./authOptions.ts"
 import { rejectedAuthCall } from "./authOptions.ts"
+
+/** The client data a browser signs over, as JSON text. */
+export const ClientDataJson = S.fromJsonString(
+  S.Struct({ type: S.String, challenge: S.String, origin: S.String, crossOrigin: S.Boolean })
+).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 const signing = { name: "ECDSA", namedCurve: "P-256" } as const
 
@@ -107,8 +115,13 @@ export const makeSoftPasskey = Effect.fnUntraced(function* (input: {
     point.subarray(33, 65)
   ])
 
-  const clientData = (part: { readonly type: string; readonly challenge: string }): Uint8Array =>
-    utf8(JSON.stringify({ type: part.type, challenge: part.challenge, origin: input.site.origin, crossOrigin: false }))
+  const clientData = (part: {
+    readonly type: string
+    readonly challenge: string
+  }): Effect.Effect<Uint8Array, AuthCallFailed> =>
+    ClientDataJson.encodeEffect({ ...part, origin: input.site.origin, crossOrigin: false }).pipe(
+      Effect.mapBoth({ onFailure: rejectedAuthCall, onSuccess: utf8 })
+    )
 
   const register = Effect.fnUntraced(function* (
     challenge: string
@@ -131,13 +144,14 @@ export const makeSoftPasskey = Effect.fnUntraced(function* (input: {
       cborText("authData"),
       cborBytes(authData)
     ])
+    const data = yield* clientData({ type: "webauthn.create", challenge })
     return {
       id: credentialId,
       rawId: credentialId,
       type: "public-key",
       clientExtensionResults: {},
       response: {
-        clientDataJSON: Base64Url.encode(clientData({ type: "webauthn.create", challenge })),
+        clientDataJSON: Base64Url.encode(data),
         attestationObject: Base64Url.encode(attestation),
         transports: ["internal"]
       }
@@ -147,8 +161,9 @@ export const makeSoftPasskey = Effect.fnUntraced(function* (input: {
   const assert = Effect.fnUntraced(function* (challenge: string): Effect.fn.Return<AssertionAnswer, AuthCallFailed> {
     // Flags: user present and user verified; the counter moves to one.
     const authData = joined([rpIdHash, Uint8Array.of(0x05, 0, 0, 0, 1)])
-    const data = clientData({ type: "webauthn.get", challenge })
-    const signed = joined([authData, yield* sha256(data)])
+    const data = yield* clientData({ type: "webauthn.get", challenge })
+    const dataHash = yield* sha256(data)
+    const signed = joined([authData, dataHash])
     const raw = yield* Effect.tryPromise({
       try: () => crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, keys.privateKey, signed),
       catch: rejectedAuthCall
