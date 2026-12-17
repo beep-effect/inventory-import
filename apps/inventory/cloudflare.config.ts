@@ -19,7 +19,7 @@ export default defineConfig({
     // Resolve the isolated exercise before the inventory SPA fallback.
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*"]
+      runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*", "/knowledge/*"]
     },
     env: {
       // Local dev and the tests ignore this id. Wrangler's configuration file names the same database for

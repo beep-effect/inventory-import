@@ -1,18 +1,24 @@
 /**
  * Hosts the knowledge model's member and server APIs behind the Worker's session: one `WorkItem` instance for each
  * goal step, its receipts kept as long as every other model's on the Worker's one platform. The deployed Worker writes
- * `VersionRows` and `ProposalRows` through the D1 adapters, and tests supply the stores' twins in memory.
+ * `VersionRows` and `ProposalRows` through the D1 adapters and reads its evidence, probes and plans from GitHub when it
+ * is given a token, and tests supply the stores' twins in memory.
  *
  * **Details**
  *
  * decision: 2026-12-09-the-knowledge-model-is-a-fourth-model-in-apps-model
+ * decision: 2026-12-17-the-model-worker-reads-github-for-evidence-and-plans
  *
  * @packageDocumentation
  */
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import type { D1 } from "@beep/d1/D1"
 
@@ -25,6 +31,10 @@ import type { PlanStepsShape } from "@inventory/knowledge-domain/WorkItem/PlanSt
 import { PlanSteps } from "@inventory/knowledge-domain/WorkItem/PlanSteps.port"
 import type { ProbeReaderShape } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
 import { ProbeReader } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
+import { EvidenceReaderGitHub } from "@inventory/knowledge-host/EvidenceReaderGitHub"
+import { knowledgeGitHubSettings } from "@inventory/knowledge-host/KnowledgeGitHub"
+import { PlanStepsGitHub } from "@inventory/knowledge-host/PlanStepsGitHub"
+import { ProbeReaderGitHub } from "@inventory/knowledge-host/ProbeReaderGitHub"
 import { ProposalRowsD1 } from "@inventory/knowledge-host/ProposalRowsD1"
 import { VersionRowsD1 } from "@inventory/knowledge-host/VersionRowsD1"
 
@@ -59,14 +69,15 @@ export const knowledgeLayerOptions = {
 export const KnowledgeHosted = Knowledge.layer(KnowledgeHandlers, knowledgeLayerOptions)
 
 /**
- * The sources the knowledge model's reads open, on a Worker that reads none yet: `OpenEvidence`, `ReadEvidence` and
+ * The sources the knowledge model's reads open, on a Worker given no GitHub token: `OpenEvidence`, `ReadEvidence` and
  * `GetPulse` die with the reason, `ObserveProbe` observes nothing, and the rest of the model answers.
  *
  * **Details**
  *
- * Opening a cited pointer reads git, GitHub and the agent record, and listing plan steps reads the goals' plans. The
- * Worker has no reader of either, so each says so as a defect rather than answer that nothing was found. A probe it
- * cannot observe is answered with no observation, which the routes refuse as unread: that is the truth, not a guess.
+ * Opening a cited pointer reads git, GitHub and the agent record, and listing plan steps reads the goals' plans. A
+ * Worker given no token has no reader of either, so each says so as a defect rather than answer that nothing was
+ * found. A probe it cannot observe is answered with no observation, which the routes refuse as unread: that is the
+ * truth, not a guess.
  *
  * @category layers
  */
@@ -90,14 +101,50 @@ export const KnowledgeSourcesUnread: Layer.Layer<EvidenceReader | PlanSteps | Pr
 )
 
 /**
+ * The sources the knowledge model's reads open, read from GitHub: the cited excerpts, the goals' plans and the probes,
+ * from the repository, branch and organization the Worker's settings name (`knowledgeGitHubSource`).
+ *
+ * @category layers
+ */
+export const KnowledgeSourcesGitHub: Layer.Layer<
+  EvidenceReader | PlanSteps | ProbeReader,
+  Config.ConfigError,
+  HttpClient.HttpClient
+> = Layer.mergeAll(EvidenceReaderGitHub, PlanStepsGitHub, ProbeReaderGitHub)
+
+/**
+ * The sources the knowledge model's reads open, from the Worker's own settings, sent with `fetch`: GitHub where the
+ * Worker is given `KNOWLEDGE_GITHUB_TOKEN`, and `KnowledgeSourcesUnread` where it is not.
+ *
+ * **Details**
+ *
+ * A Worker given no token reads nothing, as a preview or local development does, and the rest of the model answers.
+ * Once the token is given, the other settings must read: a missing organization or a bad owner is a defect of the
+ * deployment, not a refusal a read could answer, so the Worker fails at start.
+ *
+ * @see {@link KnowledgeSourcesGitHub} for what it reads with a token
+ * @category layers
+ */
+export const KnowledgeSourcesFromSettings: Layer.Layer<EvidenceReader | PlanSteps | ProbeReader> = Layer.unwrap(
+  Effect.gen(function* () {
+    const token = yield* Config.option(Config.Redacted(knowledgeGitHubSettings.token))
+    return O.match(token, {
+      onNone: (): Layer.Layer<EvidenceReader | PlanSteps | ProbeReader, Config.ConfigError, HttpClient.HttpClient> =>
+        KnowledgeSourcesUnread,
+      onSome: () => KnowledgeSourcesGitHub
+    })
+  })
+).pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie)
+
+/**
  * The knowledge model's stores on D1: where `VersionRows` and `ProposalRows` write and their queries read
  * (`VersionRowsD1` in `knowledgeRow`, `ProposalRowsD1` in `knowledgeRow` and `knowledgeProposalRow`, each row under its
- * organization), with `KnowledgeSourcesUnread` for the sources, on whatever D1 client the context holds.
+ * organization), with `KnowledgeSourcesFromSettings` for the sources, on whatever D1 client the context holds.
  *
  * @category layers
  */
 export const KnowledgeStoresD1: Layer.Layer<KnowledgeModelPorts, never, D1 | D1Client.D1Client> = Layer.mergeAll(
   VersionRowsD1,
   ProposalRowsD1,
-  KnowledgeSourcesUnread
+  KnowledgeSourcesFromSettings
 )
