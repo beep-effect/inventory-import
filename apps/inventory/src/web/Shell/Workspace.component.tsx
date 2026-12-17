@@ -48,6 +48,7 @@ import type { AppPage } from "./Pages.data.ts"
 import { Qualification } from "./Qualification.component.tsx"
 import { noImport, pageLabel, qualificationView } from "./Shell.atoms.ts"
 import { offeredPages } from "./Shell.rules.ts"
+import { TeamChannel } from "./TeamChannel.component.tsx"
 import { AppPath } from "./values/AppPath.value.ts"
 
 import "@/Runtime/Catalog.runtime"
@@ -232,7 +233,13 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
                   props={{ view: PeopleView.is(view) ? view : PeopleView.Enum.people, onViewChange: showPeopleView }}
                 />
               ),
-              "/organization": () => <LazyScreen key="/organization" screen={organizationScreen} props={{}} />,
+              "/organization": () => (
+                <LazyScreen
+                  key="/organization"
+                  screen={organizationScreen}
+                  props={{ adminSections: (member) => <TeamChannel member={member} /> }}
+                />
+              ),
               "/model-calls": () => <LazyScreen key="/model-calls" screen={modelCallsPageScreen} props={{}} />,
               "/qualification": () => <Qualification />
             })}

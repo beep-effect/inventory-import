@@ -22,7 +22,6 @@ import { TestAccountsCard } from "@inventory/access-web/SignIn/TestAccountsCard.
 
 import type { settingsPages } from "./Pages.data.ts"
 import { signInSaid } from "./Shell.atoms.ts"
-import { TeamChannel } from "./TeamChannel.component.tsx"
 
 type SettingsSectionProps = { readonly section: (typeof settingsPages)[number]["label"] }
 
@@ -65,10 +64,8 @@ function DevelopmentAccounts() {
  * @category constructors
  */
 export function SettingsSection({ section }: SettingsSectionProps) {
-  const { actor, features } = useAtomValue(sessionView)
+  const { features } = useAtomValue(sessionView)
   const say = useAtomValue(settingsLabels)
-  if (section === "Organization")
-    return O.isSome(actor) && actor.value.role === "admin" ? <TeamChannel member={actor.value} /> : null
   if (section === "Profile") return <ProfileSettings features={features} />
   if (section === "Security") return <Security />
   if (section === "Apps")

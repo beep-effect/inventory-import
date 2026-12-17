@@ -7,7 +7,10 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 
+import type * as React from "react"
+
 import { readerWording } from "@inventory/client/Reader.atoms"
+import type { Member } from "@inventory/kernel/Member"
 import { hasRole } from "@inventory/kernel/Role"
 import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 
@@ -16,10 +19,16 @@ import { organizationBook } from "./Organization.catalog.ts"
 import { OrganizationName } from "./OrganizationName.component.tsx"
 import { SingleSignOn } from "./SingleSignOn.component.tsx"
 
-/** Members see the current name. Only admins see controls, with SSO limited to stages that serve it.
+type OrganizationProps = {
+  /** Sections the app adds for an admin below the access controls, such as the catalog's team channel. */
+  readonly adminSections?: (member: Member) => React.ReactNode
+}
+
+/** Members see the current name. Only admins see controls, with SSO limited to stages that serve it, and the
+ * sections the app adds for them.
  * @category constructors
  */
-export function Organization() {
+export function Organization({ adminSections }: OrganizationProps) {
   const { actor, features } = useAtomValue(sessionView)
   const busy = useAtomValue(signedInAsked)
   const say = useAtomValue(readerWording).say(organizationBook)
@@ -45,6 +54,7 @@ export function Organization() {
             </section>
           )}
           {admin && sso ? <SingleSignOn organizationId={organizationId} busy={busy} /> : null}
+          {admin && adminSections !== undefined ? adminSections(actor.value) : null}
         </div>
       </div>
     </div>

@@ -48,6 +48,7 @@ export function TeamChannel({ member }: { readonly member: Member }) {
   const failure = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   return (
     <form
+      aria-label="Team channel"
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -55,7 +56,7 @@ export function TeamChannel({ member }: { readonly member: Member }) {
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{member.organizationName}</h2>
+        <h2 className="font-semibold">Team channel</h2>
         <div className="flex gap-2">
           {O.isSome(saved) ? (
             <Button
@@ -74,7 +75,7 @@ export function TeamChannel({ member }: { readonly member: Member }) {
         </div>
       </div>
       <Field>
-        <FieldLabel htmlFor="team-channel">Team channel</FieldLabel>
+        <FieldLabel htmlFor="team-channel">Discord channel ID</FieldLabel>
         <Input
           id="team-channel"
           className="min-h-11 font-mono"

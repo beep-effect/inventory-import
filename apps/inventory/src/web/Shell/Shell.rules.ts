@@ -13,7 +13,7 @@ import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
 
 import type { AppPage } from "./Pages.data.ts"
-import { appPages, purchasingPages, settingsPages } from "./Pages.data.ts"
+import { appPages, purchasingPages } from "./Pages.data.ts"
 import { QualificationSelection } from "./values/QualificationSelection.value.ts"
 
 /**
@@ -94,14 +94,4 @@ export const addressInAnother = (at: { readonly pathname: string; readonly searc
 export const offeredPages = (role: O.Option<Role>): ReadonlyArray<AppPage> =>
   A.filter(appPages, (page) =>
     O.match(role, { onNone: () => hasRole("viewer", page.role), onSome: (own) => hasRole(own, page.role) })
-  )
-
-/**
- * Apply the same role and feature gates to settings links and direct visits.
- *
- * @category getters
- */
-export const offeredSettings = ({ role, apps }: { readonly role: O.Option<Role>; readonly apps: boolean }) =>
-  A.filter(settingsPages, (page) =>
-    "role" in page ? O.exists(role, (own) => hasRole(own, page.role)) : page.label !== "Apps" || apps
   )
