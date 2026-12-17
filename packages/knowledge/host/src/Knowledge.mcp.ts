@@ -272,8 +272,8 @@ const answerMcp = Effect.fn("KnowledgeMcp.call")(function* (): Effect.fn.Return<
   if (Result.isFailure(caller)) return refusedGrant(caller.failure)
   const body = yield* request.json.pipe(Effect.option)
   // A notification has no id and wants no reply: MCP's HTTP transport accepts it with an empty 202.
-  if (O.isSome(O.flatMap(body, S.decodeUnknownOption(McpNotification)))) return accepted
-  const rpc = O.flatMap(body, S.decodeUnknownOption(McpCall))
+  if (body.pipe(O.flatMap(S.decodeUnknownOption(McpNotification)), O.isSome)) return accepted
+  const rpc = body.pipe(O.flatMap(S.decodeUnknownOption(McpCall)))
   if (O.isNone(rpc))
     return replied({
       id: null,
