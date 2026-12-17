@@ -34,6 +34,7 @@
     "./Model": "./src/Answerer.adapter.ts",
     "./AiSettings": "./src/AiSettings.config.ts",
     "./Suggester": "./src/Suggester.adapter.ts",
+    "./Decider": "./src/Decider.adapter.ts",
     "./ViewReader": "./src/ViewReader.adapter.ts",
     "./CallAllowance": "./src/CallAllowance.adapter.ts",
     "./SuggestionStoreD1": "./src/SuggestionStore.adapter.ts",
@@ -86,6 +87,7 @@
     "@beep/openrouter": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/text": "workspace:*",
+    "@effect/ai-typesafe": "4.2.1",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-host": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
@@ -98,6 +100,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "alchemy": "2.0.0-beta.88-6f7c0aa",
     "vitest": "catalog:"
   },
   "beep": {

@@ -7,6 +7,7 @@ Generated from effect 4.2.1 by `bun run beep effect-idioms index --write`. Do no
 | `@effect/ai-anthropic` | An Anthropic provider integration for Effect AI SDK | `@beep/anthropic` |
 | `@effect/ai-openai` | An OpenAI provider integration for Effect AI SDK | `@beep/openai` |
 | `@effect/ai-openrouter` | An OpenRouter provider integration for Effect AI SDK | `@beep/openrouter` |
+| `@effect/ai-typesafe` | A TypeSafe DecisionModel provider for Effect |  |
 | `effect/ai/AgUi` | Converts between `effect/ai` values and the Agent User Interaction (AG-UI) protocol. |  |
 | `effect/ai/AgUiSchema` | Defines schemas for the Agent User Interaction (AG-UI) protocol. |  |
 | `effect/ai/AgUiServer` | Serves Agent User Interaction (AG-UI) runs over HTTP. |  |
