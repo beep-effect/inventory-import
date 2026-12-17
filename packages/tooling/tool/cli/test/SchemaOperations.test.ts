@@ -70,6 +70,17 @@ it("avoids loading imports for edits without an operation site", () => {
 })
 
 it.each([
+  'import { render } from "./Big"; render({ title: "ok" })',
+  'import { run } from "./Big"; run(() => 1)',
+  'import { emit } from "./Big"; emit("ready")',
+  'import { save } from "./Big"; save([1, 2])'
+])("avoids a type program for ordinary data and callbacks in %s", (source) => {
+  expect(mayReadSchemaOperations({ file: "packages/example/src/Leaf.ts", source })).toBe(false)
+})
+
+it.each([
+  "render({ decode: read(Wire) })",
+  "consume([read(Wire)])",
   'import { read as go } from "./reexport"; go(Wire)',
   'const decode = (Wire["decodeEffect"] as Decoder)',
   "const guard = Wire.guards.Ready",
