@@ -26,7 +26,7 @@ const resolvedFrom = ({ from, specifier }: { readonly from: string; readonly spe
 /**
  * Reports every missing caller or test from the source texts keyed by repository file.
  *
- * @category rendering
+ * @category formatting
  */
 export const clientFindings = (sources: R.ReadonlyRecord<string, string>): ReadonlyArray<Line> => {
   const problems = A.flatMap(outsideClients, (client) => {
