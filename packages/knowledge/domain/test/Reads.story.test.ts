@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -202,8 +203,8 @@ it.effect(
   "the signing read gives an admin the pending claim, its sources and the ruling digests the model checks",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const { pending, selfSourced, cleared } = yield* signingStory
+    assertTrue(PendingProposalAnswer.guards.Pending(pending))
     expect(pending).toMatchObject({
-      _tag: "Pending",
       item,
       proposalId: "p1",
       state: "Blocked",
@@ -222,8 +223,9 @@ it.effect(
       O.map(answer, (read) => read.reject.digest)
     )
     expect(O.exists(answer, (read) => read.accept.digest !== read.reject.digest)).toBe(true)
-    expect(selfSourced).toMatchObject({ _tag: "Pending", proposalId: "self", independent: false })
-    expect(cleared).toMatchObject({ _tag: "Pending", state: "Cleared", probes: [{ answer: "Holds" }] })
+    assertTrue(A.every([selfSourced, cleared], PendingProposalAnswer.guards.Pending))
+    expect(selfSourced).toMatchObject({ proposalId: "self", independent: false })
+    expect(cleared).toMatchObject({ state: "Cleared", probes: [{ answer: "Holds" }] })
   })
 )
 
@@ -231,11 +233,7 @@ it.effect(
   "the signing read answers a ruled, unknown or other organization's proposal alike and refuses anyone who cannot rule",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const { otherOrganization, unknown, ruled, byEditor, byAgent } = yield* signingStory
-    expect({ otherOrganization, unknown, ruled }).toEqual({
-      otherOrganization: { _tag: "NotPending" },
-      unknown: { _tag: "NotPending" },
-      ruled: { _tag: "NotPending" }
-    })
+    assertTrue(A.every([otherOrganization, unknown, ruled], PendingProposalAnswer.guards.NotPending))
     expect({ byEditor, byAgent }).toEqual({ byEditor: "NotPermitted", byAgent: "NotPermitted" })
   })
 )

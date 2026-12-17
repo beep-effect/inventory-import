@@ -23,10 +23,14 @@ in order; the [brief](../../explorations/federated-knowledge/BRIEF.md#appetite) 
 | 1 | Prove a passkey assertion over a ruling digest on the PostgreSQL store. A failure stops the goal for a new decision. | 1 | done [history](history/2026-12-17-step-1-passkey-proof.md) |
 | 2 | Check that `toCli`, `toMcp` and any `ExternalSystem` are declared in npm beta.88. | 2 | done [history](history/2026-12-17-step-2-beta-88-blocks.md) |
 | 3 | Make `packages/knowledge/host` and register the fourth model in `apps/model`: concurrent accepts, receipts after 31 days, D1 guards and redelivery. | 3–5 | done |
-| 4 | Add the `knowledge:propose` and `knowledge:read` scopes and the routes on the site Worker. | 6–7 | done [history](history/2026-12-17-step-4-reads-by-organization.md), [row limit](history/2026-12-17-step-4-proposal-rows-stay-under-the-row-limit.md) |
+| 4 | Add the `knowledge:propose` and `knowledge:read` scopes and the routes on the site Worker. | 6–7 | done [history](history/2026-12-17-step-4-reads-by-organization.md) |
 | 5 | Build the CLI forwarded by `bun run beep knowledge` and the read-only MCP tools. | 8–9 | todo |
-| 6 | Add the signing page and the hourly `ProbeRecheck.cron.ts`. | 10 | doing: the signing page and its read route built; the recheck not started |
+| 6 | Add the signing page and the hourly `ProbeRecheck.cron.ts`. | 10 | doing |
 | 7 | Deploy to staging and run T-17 and one real goal step end to end. | 11 | todo |
+
+## History
+
+- [Proposal rows stay under the row limit](history/2026-12-17-step-4-proposal-rows-stay-under-the-row-limit.md), step 4
 
 ## Decisions
 

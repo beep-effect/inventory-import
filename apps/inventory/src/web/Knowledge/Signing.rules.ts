@@ -45,8 +45,8 @@ export const proposalIdOf = (path: string): O.Option<ProposalId> =>
 export const shortened = (text: string): string => Str.takeLeft(12)(text)
 
 /**
- * The claim as the ruling signs it: "goals/ui-grammar#12 is blocked from 2 Dec 10:00, waits on pull request 704.
- * Reviewed at revision 0."
+ * The claim as the ruling signs it: the step, its state and since when, the reason it gives, and the revision it was
+ * reviewed at, as one sentence.
  *
  * @category formatting
  */
