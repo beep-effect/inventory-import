@@ -24,7 +24,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Invariant } from "@inventory/kernel/Invariant"
-import { McpCall } from "@inventory/kernel/McpCall"
+import { McpCall, McpNotification } from "@inventory/kernel/McpCall"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeRefused, refusalStatus } from "@inventory/knowledge-contract/Knowledge.rejection"
 import { KnowledgeCredentials } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
@@ -252,6 +252,9 @@ const refusedGrant = (failure: KnowledgeRefused | StorageUnavailable): HttpServe
         status: 503
       })
 
+/** What a notification is answered: an empty 202, with no JSON-RPC reply. */
+const accepted = HttpServerResponse.empty({ status: 202 })
+
 const noGrant = HttpServerResponse.jsonUnsafe(
   { jsonrpc: "2.0", id: null, error: { code: -32001, message: "This call needs a grant." } },
   { status: 401, headers: { "www-authenticate": "Bearer" } }
@@ -267,7 +270,10 @@ const answerMcp = Effect.fn("KnowledgeMcp.call")(function* (): Effect.fn.Return<
   const credentials = yield* KnowledgeCredentials
   const caller = yield* credentials.identify({ headers: request.headers, need: "Read" }).pipe(Effect.result)
   if (Result.isFailure(caller)) return refusedGrant(caller.failure)
-  const rpc = yield* HttpServerRequest.schemaBodyJson(McpCall).pipe(Effect.option)
+  const body = yield* request.json.pipe(Effect.option)
+  // A notification has no id and wants no reply: MCP's HTTP transport accepts it with an empty 202.
+  if (O.isSome(O.flatMap(body, S.decodeUnknownOption(McpNotification)))) return accepted
+  const rpc = O.flatMap(body, S.decodeUnknownOption(McpCall))
   if (O.isNone(rpc))
     return replied({
       id: null,

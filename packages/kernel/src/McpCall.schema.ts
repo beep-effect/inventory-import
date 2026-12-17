@@ -63,3 +63,41 @@ export declare namespace McpCall {
     }
   }
 }
+
+/**
+ * A JSON-RPC notification to an MCP route: a method with no id, which is answered with no reply
+ *
+ * **Details**
+ *
+ * A client sends `notifications/initialized` after `initialize`. The route accepts it with an empty 202 and sends
+ * nothing back, as MCP's HTTP transport asks.
+ *
+ * @see {@link McpNotification.Encoded} for the form it is read from.
+ * @category models
+ */
+export class McpNotification extends S.Opaque<McpNotification, { readonly brand: unique symbol }>()(
+  S.Struct({
+    jsonrpc:
+      // literal-case: JSON-RPC writes the version as 2.0
+      S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
+    method: S.String.check(S.isPattern(/^notifications\//)).pipe(
+      S.annotateKey({ description: "The notification, named under notifications/" })
+    )
+  }).pipe(
+    $I.annotate("McpNotification", {
+      description: "A JSON-RPC notification to an MCP route: a method with no id, which is answered with no reply"
+    })
+  )
+) {}
+export declare namespace McpNotification {
+  /**
+   * The notification as a client sends it.
+   *
+   * @see {@link McpNotification} for how the schema reads it.
+   * @category models
+   */
+  export interface Encoded {
+    readonly jsonrpc: "2.0"
+    readonly method: string
+  }
+}

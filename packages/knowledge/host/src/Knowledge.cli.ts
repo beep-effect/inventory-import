@@ -160,7 +160,8 @@ export declare namespace KnowledgeCallRefused {
  *
  * **Details**
  *
- * `KNOWLEDGE_SITE` is the site's address (a URL) and `KNOWLEDGE_TOKEN` the bearer grant. Nothing was sent.
+ * `KNOWLEDGE_SITE` is the site's address (an https URL, or plain http to this machine alone) and `KNOWLEDGE_TOKEN` the
+ * bearer grant. Nothing was sent.
  *
  * @see {@link KnowledgeUnset.Encoded} for the failure on the wire.
  * @category errors
@@ -195,10 +196,24 @@ export declare namespace KnowledgeUnset {
   }
 }
 
-/** The site's address and the bearer grant, read from the environment on each call and never written anywhere. */
+/** The hosts plain http may reach: this machine alone, for local development. */
+const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"]
+
+/** True when the grant may be sent to `site`: over https, or over plain http to this machine alone. */
+const carriesGrantSafely = (site: URL): boolean =>
+  site.protocol === "https:" || (site.protocol === "http:" && A.contains(loopbackHosts, site.hostname))
+
+/**
+ * The site's address and the bearer grant, read from the environment on each call and never written anywhere. An
+ * address the grant would cross in clear text (plain http to another machine) is refused as unreadable, so the token
+ * never leaves without TLS.
+ */
 const grant = Effect.all(
   {
-    site: Config.URL("KNOWLEDGE_SITE").pipe(Effect.mapError(() => KnowledgeUnset.make({ setting: "KNOWLEDGE_SITE" }))),
+    site: Config.URL("KNOWLEDGE_SITE").pipe(
+      Effect.filterOrFail(carriesGrantSafely, () => KnowledgeUnset.make({ setting: "KNOWLEDGE_SITE" })),
+      Effect.mapError(() => KnowledgeUnset.make({ setting: "KNOWLEDGE_SITE" }))
+    ),
     token: Config.Redacted("KNOWLEDGE_TOKEN").pipe(
       Effect.mapError(() => KnowledgeUnset.make({ setting: "KNOWLEDGE_TOKEN" }))
     )

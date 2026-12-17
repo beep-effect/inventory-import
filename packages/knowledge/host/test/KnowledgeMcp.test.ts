@@ -71,11 +71,10 @@ class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>
   static readonly decodeEffect = S.decodeEffect(S.fromJsonString(this))
 }
 
-/** One JSON-RPC call to the MCP route, with the token given, and what the site's grant check and model saw. */
-const called = Effect.fnUntraced(function* (call: {
+/** One JSON-RPC message posted to the MCP route, with the token given, and what the site's grant check and model saw. */
+const posted = Effect.fnUntraced(function* (call: {
   readonly token: O.Option<string>
-  readonly method: string
-  readonly params: S.Json
+  readonly message: S.Json
 }): Effect.fn.Return<
   {
     readonly status: number
@@ -89,12 +88,9 @@ const called = Effect.fnUntraced(function* (call: {
   const asked = yield* Ref.make<ReadonlyArray<KnowledgeNeed>>([])
   const sent = yield* Ref.make<ReadonlyArray<string>>([])
   const client = yield* siteClient({ routes: KnowledgeMcp, asked, sent })
-  const body = yield* UnknownValue.FromJson.encodeEffect({
-    jsonrpc: "2.0",
-    id: 1,
-    method: call.method,
-    params: call.params
-  }).pipe(Effect.mapError(() => CallFailed.make({ step: "encode" })))
+  const body = yield* UnknownValue.FromJson.encodeEffect(call.message).pipe(
+    Effect.mapError(() => CallFailed.make({ step: "encode" }))
+  )
   const unsigned = HttpClientRequest.post(`http://site.test${knowledgeMcpPath}`).pipe(
     HttpClientRequest.bodyText(body, "application/json")
   )
@@ -108,6 +104,25 @@ const called = Effect.fnUntraced(function* (call: {
   const sentLines = yield* Ref.get(sent)
   return { status: response.status, text, asked: askedNeeds, sent: sentLines }
 })
+
+/** One JSON-RPC call, numbered 1, to the MCP route. */
+const called = (call: { readonly token: O.Option<string>; readonly method: string; readonly params: S.Json }) =>
+  posted({ token: call.token, message: { jsonrpc: "2.0", id: 1, method: call.method, params: call.params } })
+
+it.effect(
+  "accepts the initialized notification after initialize with an empty 202, as MCP's HTTP transport asks",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailed, Scope.Scope> {
+    const started = yield* called({ token: O.some(grantToken), method: "initialize", params: {} })
+    expect(started.status).toBe(200)
+    const initialized = yield* posted({
+      token: O.some(grantToken),
+      message: { jsonrpc: "2.0", method: "notifications/initialized" }
+    })
+    expect(initialized.status).toBe(202)
+    expect(initialized.text).toBe("")
+    expect(initialized.sent).toEqual([])
+  }, Effect.scoped)
+)
 
 it.effect(
   "refuses a call with no grant, or a grant the check refuses, before anything is read",

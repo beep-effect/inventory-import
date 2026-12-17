@@ -119,7 +119,7 @@ const machine = Layer.mergeAll(
 type Machine = Path.Path | Stdio.Stdio | Terminal.Terminal | ChildProcessSpawner.ChildProcessSpawner
 
 /** The environment an agent's shell holds: the site's address and the grant. */
-const granted = { KNOWLEDGE_SITE: "http://site.test", KNOWLEDGE_TOKEN: grantToken }
+const granted = { KNOWLEDGE_SITE: "https://site.test", KNOWLEDGE_TOKEN: grantToken }
 
 /**
  * Runs the CLI with `words`, `environment` as its environment and `client` as its connection: none when it ended
@@ -241,9 +241,24 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
       const claim = yield* claimJson
       const run = yield* ranAgainstSite({
         words: ["propose", "--json", claim],
-        environment: { KNOWLEDGE_SITE: "http://site.test" }
+        environment: { KNOWLEDGE_SITE: "https://site.test" }
       })
       assertSome(run.failed, "Not sent: KNOWLEDGE_TOKEN is not set or cannot be read.")
+      expect(run.asked).toEqual([])
+      expect(run.sent).toEqual([])
+      expect(run.writes).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "refuses to send the grant in clear text to another machine, naming the site setting",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* claimJson
+      const run = yield* ranAgainstSite({
+        words: ["propose", "--json", claim],
+        environment: { KNOWLEDGE_SITE: "http://site.test", KNOWLEDGE_TOKEN: grantToken }
+      })
+      assertSome(run.failed, "Not sent: KNOWLEDGE_SITE is not set or cannot be read.")
       expect(run.asked).toEqual([])
       expect(run.sent).toEqual([])
       expect(run.writes).toEqual([])
