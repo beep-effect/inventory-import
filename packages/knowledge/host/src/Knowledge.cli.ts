@@ -25,6 +25,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { examplesAt, helpTreeCommand } from "@beep/cli-help/Mount"
 
+import { Invariant } from "@inventory/kernel/Invariant"
 import { ProposePayload } from "@inventory/knowledge-contract/Propose.payload"
 import { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
 import { ListMyProposalsInput } from "@inventory/knowledge-contract/values/ListMyProposalsInput.value"
@@ -247,7 +248,9 @@ export const proposeCommand = Command.make(
   > {
     const request = yield* HttpClientRequest.post(knowledgePaths.propose).pipe(
       HttpClientRequest.schemaBodyJson(ProposePayload)(claim),
-      Effect.orDie
+      Effect.catchTag("HttpBodyError", () =>
+        Effect.die(Invariant.make({ message: "The ProposePayload body did not encode as JSON" }))
+      )
     )
     yield* sent(request)
   })
@@ -293,7 +296,9 @@ export const getWorkItemCommand = Command.make(
   > {
     const request = yield* HttpClientRequest.post(knowledgePaths.workItem).pipe(
       HttpClientRequest.schemaBodyJson(GetWorkItemInput)(GetWorkItemInput.make({ item, validAt, knownAt })),
-      Effect.orDie
+      Effect.catchTag("HttpBodyError", () =>
+        Effect.die(Invariant.make({ message: "The GetWorkItemInput body did not encode as JSON" }))
+      )
     )
     yield* sent(request)
   })
@@ -330,7 +335,9 @@ export const listMyProposalsCommand = Command.make(
   > {
     const request = yield* HttpClientRequest.post(knowledgePaths.myProposals).pipe(
       HttpClientRequest.schemaBodyJson(ListMyProposalsInput)(ListMyProposalsInput.make({ after })),
-      Effect.orDie
+      Effect.catchTag("HttpBodyError", () =>
+        Effect.die(Invariant.make({ message: "The ListMyProposalsInput body did not encode as JSON" }))
+      )
     )
     yield* sent(request)
   })

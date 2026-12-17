@@ -21,7 +21,9 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { Invariant } from "@inventory/kernel/Invariant"
 import { McpCall } from "@inventory/kernel/McpCall"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeRefused, refusalStatus } from "@inventory/knowledge-contract/Knowledge.rejection"
@@ -67,7 +69,7 @@ export declare namespace KnowledgeTool {
 
 // literal-case: MCP's own method names, as a client sends them
 const McpMethod = LiteralKit(["initialize", "tools/list", "tools/call"]).pipe(
-  $I.annotate("KnowledgeMcpMethod", { description: "An MCP method the knowledge route answers" })
+  $I.annotate("McpMethod", { description: "An MCP method the knowledge route answers" })
 )
 
 const protocolVersion = "2025-06-18"
@@ -136,32 +138,56 @@ const unread = (reply: {
 const unreadableArguments = (id: McpCall["id"]): HttpServerResponse.HttpServerResponse =>
   replied({ id, outcome: { error: { code: -32602, message: "The tool's arguments could not be read." } }, status: 200 })
 
-const workItem = Effect.fn("KnowledgeMcp.workItem")(function* (call: {
-  readonly id: McpCall["id"]
-  readonly caller: KnowledgeCaller
-  readonly arguments: unknown
-}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
-  const input = yield* S.decodeUnknownEffect(GetWorkItemInput)(call.arguments).pipe(Effect.option)
-  if (O.isNone(input)) return unreadableArguments(call.id)
-  const commands = yield* KnowledgeCommands
-  const answer = yield* commands.workItem({ caller: call.caller, input: input.value }).pipe(Effect.result)
-  if (Result.isFailure(answer)) return unread({ id: call.id, failure: answer.failure })
-  const text = yield* S.encodeEffect(S.fromJsonString(WorkItemAnswer))(answer.success).pipe(Effect.orDie)
-  return replied({ id: call.id, outcome: toolResult(text), status: 200 })
+/**
+ * One read tool: the arguments it decodes, the model's read it sends them to, and the answer it encodes as the tool's
+ * text. Arguments that do not decode and a read the model refused are answered as JSON-RPC errors.
+ */
+const reading = <I, IE, A, AE>(tool: {
+  readonly name: KnowledgeTool
+  readonly input: S.Codec<I, IE>
+  readonly answer: S.Codec<A, AE>
+  readonly read: (read: {
+    readonly caller: KnowledgeCaller
+    readonly input: I
+  }) => Effect.Effect<A, NotPermitted | StorageUnavailable, KnowledgeCommands>
+}) => {
+  const answerText = S.fromJsonString(tool.answer).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
+  return Effect.fn("KnowledgeMcp.reading")(function* (call: {
+    readonly id: McpCall["id"]
+    readonly caller: KnowledgeCaller
+    readonly arguments: unknown
+  }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
+    const input = yield* S.decodeUnknownEffect(tool.input)(call.arguments).pipe(Effect.option)
+    if (O.isNone(input)) return unreadableArguments(call.id)
+    const answer = yield* tool.read({ caller: call.caller, input: input.value }).pipe(Effect.result)
+    if (Result.isFailure(answer)) return unread({ id: call.id, failure: answer.failure })
+    const text = yield* answerText
+      .encodeEffect(answer.success)
+      .pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: `The ${tool.name} tool's answer did not encode as JSON` }))
+        )
+      )
+    return replied({ id: call.id, outcome: toolResult(text), status: 200 })
+  })
+}
+
+/** `GetWorkItem`: what is published about one step, as known at one time. */
+const workItem = reading({
+  name: KnowledgeTool.Enum.GetWorkItem,
+  input: GetWorkItemInput,
+  answer: WorkItemAnswer,
+  read: (read) => KnowledgeCommands.pipe(Effect.flatMap((commands) => commands.workItem(read)))
 })
 
-const myProposals = Effect.fn("KnowledgeMcp.myProposals")(function* (call: {
-  readonly id: McpCall["id"]
-  readonly caller: KnowledgeCaller
-  readonly arguments: unknown
-}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
-  const input = yield* S.decodeUnknownEffect(ListMyProposalsInput)(call.arguments).pipe(Effect.option)
-  if (O.isNone(input)) return unreadableArguments(call.id)
-  const commands = yield* KnowledgeCommands
-  const page = yield* commands.myProposals({ caller: call.caller, input: input.value }).pipe(Effect.result)
-  if (Result.isFailure(page)) return unread({ id: call.id, failure: page.failure })
-  const text = yield* S.encodeEffect(S.fromJsonString(MyProposalPage))(page.success).pipe(Effect.orDie)
-  return replied({ id: call.id, outcome: toolResult(text), status: 200 })
+/** `ListMyProposals`: a page of the caller's own proposals. */
+const myProposals = reading({
+  name: KnowledgeTool.Enum.ListMyProposals,
+  input: ListMyProposalsInput,
+  answer: MyProposalPage,
+  read: (read) => KnowledgeCommands.pipe(Effect.flatMap((commands) => commands.myProposals(read)))
 })
 
 const toolCall = Effect.fn("KnowledgeMcp.toolCall")(function* (call: {
