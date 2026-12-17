@@ -311,3 +311,27 @@ the details to explain where the tables and normalized keys come from.
 The follow-up links the table definitions in `AccessMemoryState` and the
 email key derivation in `SeedAccount`, keeping the encoded link. Both
 symbols were already in scope. This edit still needs independent review.
+
+## Closed inventory on 2026-12-17
+
+The seed correction landed on the branch of [PR #2115](https://github.com/beep-effect/inventory-import/pull/2115)
+at `0717899161a9005718ffa392f895a525e1d51bb9`. The local documentation-link law
+passed all 236 tasks. A browser test timed out waiting for the second account
+menu. The [retry](https://github.com/beep-effect/inventory-import/actions/runs/49998631927/job/154136218109)
+and [aggregate check](https://github.com/beep-effect/inventory-import/actions/runs/49998631927/job/154139962316)
+passed without edits. All four required checks passed.
+
+After a subscription limit interrupted the first attempt, the full inventory
+resumed on the same commit. It took 9 minutes 27 seconds and made 18 reader
+calls. Both readers accepted the seed correction. All 777 items in 149 batches
+had paired verdicts, with zero exclusions, open findings or escalations.
+An independent check matched all block hashes and both verdicts per item
+against the receipts and checked 190 source and target files against Git.
+The local archive of receipts, report and run log has SHA-256
+`462535240cbc0b01275dcdbd1d55ae0fa1981293541a80433a6d26db6f261436`.
+
+PR #2115 merged as [`6ecfd2505a`](https://github.com/beep-effect/inventory-import/commit/6ecfd2505a41edf8e6aca6f1edd170d55305edeb).
+The verified result covers the pilot commit. The merged tree also includes
+changes to AccessServer.api, Operator.context, DemoFounding.handler,
+DemoInvitations.port and DemoGrant.value. Refresh the access inventory
+on the integrated revision during the package sweep.

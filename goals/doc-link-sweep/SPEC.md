@@ -27,7 +27,7 @@ Wait for the law. Start each batch from a checked commit. Use one PR per package
 ## Acceptance
 
 - [x] Run `bun run test` for missing verdicts, no-change decisions, interrupted work, changed targets, newly added files and an unchanged rerun with no work.
-- [ ] Run the planned full-inventory mode of `bun run beep docs loop @inventory/access-domain`. Record timings, corrections, disagreements, checks and independent verdicts for every item. Escalate open findings after three rounds.
+- [x] Run the planned full-inventory mode of `bun run beep docs loop @inventory/access-domain`. Record timings, corrections, disagreements, checks and independent verdicts for every item. Escalate open findings after three rounds.
 - [ ] Reconcile `bun run beep docs link-inventory` against both readers’ receipts at the final revision. Require no omitted blocks or unresolved findings. Record each merged PR and its checks in history.
 - [ ] Remove the comparison and run `bun run beep laws doc-links` and `bun run check` at absolute zero. Prove a fresh missing direction fails without a merge base.
 
