@@ -19,6 +19,7 @@ export const accessKeys = {
   members: ["identity", "members"],
   activity: ["activity"],
   people: ["people"],
+  directoryChanges: ["people", "directory-changes"],
   teams: ["people", "teams"],
   roles: ["people", "roles"]
 } as const

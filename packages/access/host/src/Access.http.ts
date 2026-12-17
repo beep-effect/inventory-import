@@ -35,6 +35,7 @@ import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
+import type { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import type { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { Team, TeamId } from "@inventory/access-contract/People/values/Team.value"
@@ -42,16 +43,17 @@ import type { SessionState } from "@inventory/access-contract/Session/SessionSta
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
+import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Activity } from "@inventory/kernel/Activity"
-import { CurrentActor } from "@inventory/kernel/Actor"
+import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ReaderPreferences } from "./ReaderPreferences.adapter.ts"
 import { Sessions } from "./SessionIdentity.adapter.ts"
@@ -146,6 +148,24 @@ export const peopleEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<void | ListBehind, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports), withCommands)
   })
+  const held = yield* Effect.serviceOption(HeldDirectoryChanges)
+  const directoryChanges = () => O.match(held, { onNone: () => Effect.succeed([]), onSome: (service) => service.list })
+  const confirmDirectoryChange = ({ payload }: { readonly payload: HeldDirectoryKey }) =>
+    O.match(held, {
+      onNone: () => requireRole("admin").pipe(Effect.asVoid),
+      onSome: (service) =>
+        O.match(commands, {
+          onNone: () =>
+            requireRole("admin").pipe(Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Write" })))),
+          onSome: (model) =>
+            service.confirm(payload).pipe(Effect.provideContext(ports), Effect.provideService(MemberCommands, model))
+        })
+    })
+  const dismissDirectoryChange = ({ payload }: { readonly payload: HeldDirectoryKey }) =>
+    O.match(held, {
+      onNone: () => requireRole("admin").pipe(Effect.asVoid),
+      onSome: (service) => service.dismiss(payload)
+    })
   const listTeams = Effect.fn("people.listTeams")(function* (): Effect.fn.Return<
     ReadonlyArray<Team>,
     StorageUnavailable,
@@ -225,6 +245,9 @@ export const peopleEndpoints = Effect.gen(function* () {
     add,
     setRole,
     remove,
+    directoryChanges,
+    confirmDirectoryChange,
+    dismissDirectoryChange,
     listTeams,
     createTeam,
     renameTeam,

@@ -6,12 +6,11 @@
  *
  * **Details**
  *
- * Six files hold named exceptions with exact place counts: `PeopleStore.remove` (soft unlink preserving foreign
- * keys), `GroupStore.grant`/`revoke` (custom `member.definedRole`), `DirectoryHandoff.relinkRemoved` and
- * `grantDirectoryViewer` (tombstone relink and headerless SCIM directory actor), `AccountRecovery.reset`
- * (atomic single-statement PostgreSQL CTE for operator two-factor recovery), `MemberRowStore.write` (the
- * projection that writes an organization's events to its member rows and its anchor) and the first demo claim
- * (one verified account inserted together with spending a private invitation).
+ * Five files hold named exceptions with exact place counts. `PeopleStore.remove` preserves foreign keys on
+ * unlink. `GroupStore.grant` and `revoke` set the custom `member.definedRole`. `AccountRecovery.reset` clears
+ * the second factor in a single PostgreSQL statement. `MemberRowStore.write` projects organization events to
+ * member rows and their anchor. The first demo claim inserts one verified account in the same batch that
+ * spends the invitation proof.
  *
  * decision: account-recovery-user-write-stays-ours
  *
@@ -54,12 +53,6 @@ export const authTableWritesSpec: ListedSpec = {
       places: 1,
       reason:
         "GroupStore.grant and GroupStore.revoke write the custom member.definedRole column, which has no Better Auth endpoint, while storing a defined role in member.role would change every read of admin, editor and viewer"
-    },
-    {
-      file: "packages/access/host/src/DirectoryHandoff.adapter.ts",
-      places: 2,
-      reason:
-        'relinkRemoved re-links a retained member tombstone so member.id stays unchanged for activity and imports, and grantDirectoryViewer updates member.role for the SCIM directory actor whose userId is NULL and has no Better Auth session (decision "2026-12-10-directory-handoff-role-grant-stays-ours")'
     },
     {
       file: "packages/access/host/src/internal/recoveryActivity.ts",

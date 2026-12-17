@@ -1,6 +1,6 @@
 /**
- * Where an organization's people are read and changed. Every write carries its audit line, which is written in the
- * same atomic write as the change or not at all, and every write is scoped by that line's organization.
+ * {@link PeopleStore} reads and changes an organization's members. Each change and its audit line are written
+ * together or not at all. The audit line's organization scopes the write.
  *
  * @packageDocumentation
  */

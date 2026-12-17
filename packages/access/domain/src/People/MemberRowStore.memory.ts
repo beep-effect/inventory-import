@@ -234,7 +234,7 @@ const rowOf = Effect.fnUntraced(function* ({
   return row.value
 })
 
-/** The line an event writes: its id made from the event's place, which a write handed again makes the same. */
+/** {@link lineIdOf} derives the activity ID from the event's stream and sequence, so replay preserves it. */
 const lineOf = Effect.fnUntraced(function* ({
   write,
   actorId,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27c4e8472f90d645b797d909911631f4d3a65f4f35dea4e4bd712a15dbc7ad01",
+  "review_key": "similar-code:review:v1:14aef814df4d6abc0070d69e9a620e769a3da35739df2e9491555987d87f3c9e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are one UPDATE of heldDirectoryChange under the link's lock, but they write different columns for different reasons. moveHeld changes state, for the key's own revision or for every older one, and is what supersede, confirm and dismiss settle with. confirming sets or clears confirmingBy on one revision and leaves its state Held. Folding them into one statement builder would put a column switch and a revision-comparison switch into one function and hide which of the two a caller writes."
+}

@@ -303,11 +303,10 @@ copied tests included, with no override.
   `apikey` through Drizzle (`.insert`, `.update`, `.delete`, across imported, aliased, namespaced and local table
   bindings) or raw SQL (`INSERT INTO`, `REPLACE INTO`, `UPDATE ... SET`, `DELETE FROM`, `TRUNCATE`, across literals,
   templates, `sql` tagged templates and static concatenations). Reads, writes to application-owned tables (`activity`,
-  `directoryLink`, `accountRecovery`), Better Auth adapter calls and prose strings pass. No ledger. Six files hold
+  `directoryLink`, `accountRecovery`), Better Auth adapter calls and prose strings pass. No ledger. Five files hold
   named exceptions at exact place counts: `PeopleStore.adapter.ts` (1, soft unlink in `remove`;
   `goals/better-auth-api/decisions/2026-12-09-removing-a-member-stays-our-own-write.md`), `GroupStore.adapter.ts` (1,
-  custom `member.definedRole` in `grant`/`revoke`), `DirectoryHandoff.adapter.ts` (2, `relinkRemoved` and
-  `grantDirectoryViewer`; `goals/better-auth-api/decisions/2026-12-10-directory-handoff-role-grant-stays-ours.md`),
+  custom `member.definedRole` in `grant`/`revoke`),
   `internal/recoveryActivity.ts` (1, atomic operator two-factor recovery CTE;
   `goals/better-auth-api/decisions/2026-12-11-account-recovery-user-write-stays-ours.md`),
   `MemberRowStore.adapter.ts` (5, projecting organization events) and `internal/demoAccount.ts`
