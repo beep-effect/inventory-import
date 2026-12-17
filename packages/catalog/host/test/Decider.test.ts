@@ -1,5 +1,4 @@
 import { expect, it, layer } from "@effect/vitest"
-import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -40,14 +39,18 @@ layer(success)("a configured scorer", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AiUnavailable, Layer.Success<typeof success>> {
       const decider = yield* Decider
       const availability = yield* DeciderStatus
-      expect(yield* availability.status()).toEqual({ availability: "On" })
-      expect(yield* decider.score(fix)).toEqual({ probability: 0.83 })
+      const status = yield* availability.status()
+      const scored = yield* decider.score(fix)
+      expect(status).toEqual({ availability: "On" })
+      expect(scored).toEqual({ probability: 0.83 })
     })
   )
 })
 
 const rateLimited = scripted(
-  Effect.fail(AiError.make({ module: "ScriptedDecider", method: "decide", reason: new AiError.RateLimitError({}) }))
+  AiError.make({ module: "ScriptedDecider", method: "decide", reason: AiError.RateLimitError.make({}) }).pipe(
+    Effect.fail
+  )
 )
 
 layer(rateLimited)("a rate-limited scorer", (it) => {
@@ -72,7 +75,8 @@ const expectNoKey = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const decider = yield* Decider
   const availability = yield* DeciderStatus
-  expect(yield* availability.status()).toEqual({ availability: "NoKey" })
+  const status = yield* availability.status()
+  expect(status).toEqual({ availability: "NoKey" })
   const error = yield* decider.score(fix).pipe(Effect.flip, Effect.orDie)
   expect(error).toMatchObject({ _tag: "AiUnavailable", kind: "NoKey", retryable: false })
 })
@@ -84,16 +88,10 @@ const fromSettings = (settings: { readonly TYPESAFE_AI_API_KEY?: string }) =>
     Layer.provideMerge(RuntimeContext.phantom)
   )
 
-it.effect(
-  "reports NoKey when the TypeSafe key is absent",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-    yield* expectNoKey().pipe(Effect.provide(fromSettings({})))
-  })
-)
+layer(fromSettings({}))("a Worker with no TypeSafe key", (it) => {
+  it.effect("reports NoKey when the TypeSafe key is absent", expectNoKey)
+})
 
-it.effect(
-  "treats a whitespace-only TypeSafe key as missing",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-    yield* expectNoKey().pipe(Effect.provide(fromSettings({ TYPESAFE_AI_API_KEY: "  " })))
-  })
-)
+layer(fromSettings({ TYPESAFE_AI_API_KEY: "  " }))("a Worker with a blank TypeSafe key", (it) => {
+  it.effect("treats a whitespace-only TypeSafe key as missing", expectNoKey)
+})

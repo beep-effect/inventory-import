@@ -83,8 +83,7 @@ export const DeciderViaDecisionModel: Layer.Layer<
           AiUnavailable.mapError,
           Effect.flatMap(({ answers }) =>
             S.decodeEffect(SuggestionScore)(answers.correct.probability).pipe(
-              Effect.map((probability) => ({ probability })),
-              Effect.mapError(badAnswer)
+              Effect.mapBoth({ onSuccess: (probability) => ({ probability }), onFailure: badAnswer })
             )
           )
         )
