@@ -29,7 +29,7 @@ export const teamChannelEndpoints = Effect.gen(function* () {
   const writer = yield* TeamChannelWriter
   const teamChannel = Effect.fn("imports.teamChannel")(function* (): Effect.fn.Return<
     Destination,
-    never,
+    StorageUnavailable,
     CurrentActor
   > {
     const actor = yield* CurrentActor
