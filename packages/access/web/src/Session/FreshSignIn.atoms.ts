@@ -178,7 +178,9 @@ const proofProblem = (error: unknown): FreshSignInProblem => {
   if (PromptCancelled.is(error)) return problems.PromptClosed.make({})
   if (!BetterAuthRefused.is(error)) return problems.TryAgain.make({})
   if (O.contains(error.status, 429)) return problems.WaitToTry.make({})
-  return O.flatMap(error.code, (code) => R.get(proofProblems, code)).pipe(O.getOrElse(() => problems.TryAgain.make({})))
+  const known = O.flatMap(error.code, (code) => R.get(proofProblems, code))
+  if (O.isSome(known)) return known.value
+  return problems.TryAgain.make({})
 }
 
 type Check = Exclude<FreshSignInState.Intent, { readonly _tag: "Resume" }>
