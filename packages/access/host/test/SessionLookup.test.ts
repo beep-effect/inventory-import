@@ -59,7 +59,7 @@ const elena = Member.make({
   organizationId: OrganizationId.make("org_northline"),
   organizationName: "Sample Supply Co. (test)"
 })
-/** Removed from Example Works: the row stays, with no account, as on D1. */
+/** {@link membership} marks Priya as removed from Example Works, keeping her row without an account as on D1. */
 const priya = Member.make({
   id: MemberId.make("mem_priya"),
   name: "Priya Raman",

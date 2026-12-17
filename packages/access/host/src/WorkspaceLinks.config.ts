@@ -1,5 +1,5 @@
 /**
- * Personal demo invitations and return sign-in on the site's own Better Auth handler.
+ * {@link workspaceLinks} serves personal demo invitations and return sign-in on the site's own Better Auth handler.
  *
  * @packageDocumentation
  */

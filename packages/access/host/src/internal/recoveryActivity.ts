@@ -41,9 +41,9 @@ const operator = `SELECT u.id, u.name FROM "user" u JOIN session s ON s."userId"
     AND lower(u.email)=ANY($3::text[]) AND (to_jsonb(s)->>'impersonatedBy') IS NULL`
 
 /**
- * Revoke the target's sessions, factor, pending challenges and trusted devices together with the activity record. A
- * retry with the same operation ID never resets a newly enrolled factor. {@link reviewRecoveryAccount} identifies the
- * target before the reset.
+ * Revoke the target's sessions, factor, pending challenges and trusted devices together with the activity record
+ * that {@link recoveryActivity} reads. A retry with the same operation ID never resets a newly enrolled factor.
+ * {@link reviewRecoveryAccount} identifies the target before the reset.
  *
  * **Details**
  *

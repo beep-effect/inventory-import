@@ -19,7 +19,7 @@ import { organization } from "./Organization.table.ts"
 import { activityChecks } from "./internal/activityChecks.ts"
 
 /**
- * `activity`: one line of the audit trail.
+ * `activity`: one line of the audit trail for an {@link organization}, attributed to a {@link member}.
  *
  * @category models
  */

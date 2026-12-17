@@ -1,8 +1,9 @@
 /**
  * {@link accountOperators} gates Better Auth's Admin plugin on the same `AUTH_OPERATOR_EMAILS` list that
  * account recovery reads. An organization role never grants access. {@link closedOperatorPaths} disables
- * password, role, membership, create and remove routes. Ban, unban, ending sessions and signing in as a person
- * are recorded on `operatorActivity`.
+ * setting passwords and roles, creating, updating and removing users, and checking permissions.
+ * {@link requireOperator} guards bans, unbans, session revocation and impersonation. The plugin records
+ * those actions in `operatorActivity`.
  *
  * @packageDocumentation
  */
@@ -143,7 +144,8 @@ const clock = Effect.fn("Operators.clock")(function* (): Effect.fn.Return<
 })
 
 /**
- * Require the verified, named operator's own session for an administrative action.
+ * Require the operator's own session for an administrative action. {@link namesOperator} checks the address
+ * against the configured list, and {@link VerifiedFlag} must decode the verification flag as true.
  *
  * @category programs
  */

@@ -1,5 +1,5 @@
 /**
- * Browser sign-in and directory requests on the dedicated authentication stage.
+ * {@link trialSignIn} answers browser sign-in and directory requests on the dedicated authentication stage.
  *
  * @packageDocumentation
  */
@@ -152,7 +152,10 @@ const pluginPaths = HashSet.fromIterable([
  */
 const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete", "/api/auth/organization/create"])
 
-/** The browser routes and non-creating prefixes always; the integration-only plugin routes when `pluginRoutes` is on. */
+/**
+ * Allows {@link browserPaths} and {@link browserPrefixes}. When `pluginRoutes` is on, it also allows
+ * {@link pluginPaths} and {@link pluginPrefixes}. Paths in {@link closedPaths} are always excluded.
+ */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
   !HashSet.has(closedPaths, path) &&
   (HashSet.has(browserPaths, path) ||
@@ -195,9 +198,10 @@ const trialApiSecret = ({
   )
 
 /**
- * Runs the SCIM plugin installed by {@link directoryPlugins} in {@link BetterAuth} against the session view and applies
- * acknowledged directory writes through {@link AccessAdaptersD1}. A failed handoff returns a retryable error while both
- * Workers withhold the pending grant.
+ * Runs the SCIM plugin installed by {@link directoryPlugins} in {@link BetterAuth} against the session view.
+ * Before acknowledging a directory write, it calls {@link captureDirectoryIntent} to hold each pending revision
+ * for review. The capture runs in a context that includes {@link AccessAdaptersD1}. A failed handoff returns a
+ * retryable error while both Workers withhold the pending grant.
  *
  * @category layers
  */
@@ -208,9 +212,12 @@ export const trialSignIn = (input: {
   readonly delivery: O.Option<SignInCodeDeliveryShape>
   readonly challenge: O.Option<AuthPluginDeclaration>
   readonly production: boolean
-  /** The integration stage's own switch: serve the plugin routes and check passwords against HIBP. */
+  /**
+   * The integration stage's own switch enables {@link pluginPaths} and {@link pluginPrefixes}
+   * and tells the stage to check passwords against HIBP.
+   */
   readonly pluginRoutes: boolean
-  /** Item reader for Agent Auth capability execution, when mounted beside Catalog imports. */
+  /** Item reader used by {@link agentAccess} for Agent Auth capability execution when mounted beside Catalog imports. */
   readonly agentItems?: Layer.Layer<McpItemSource>
 }) =>
   Layer.effect(
@@ -246,7 +253,10 @@ export const trialSignIn = (input: {
         directory: O.none(),
         agent
       }
-      /** The browser driver: the D1 session view, outbound codes and the browser's plugins. */
+      /**
+       * The browser driver combines {@link trialBrowserDatabase} over the pool and D1 binding with outbound codes
+       * and the browser's plugins.
+       */
       const browserParts = (pool: Pool) => ({
         database: trialBrowserDatabase({ pool, binding: input.d1 }),
         outbound: input.delivery,
@@ -256,7 +266,10 @@ export const trialSignIn = (input: {
         },
         reference: input.pluginRoutes
       })
-      /** The directory driver: the Postgres directory tables and the SCIM plugin alone. */
+      /**
+       * The directory driver uses the PostgreSQL directory tables through {@link trialDirectoryDatabase}
+       * and the SCIM plugin from {@link directoryPlugins} alone.
+       */
       const directoryParts = (pool: Pool) => ({
         database: trialDirectoryDatabase(pool),
         outbound: O.none(),
@@ -401,7 +414,10 @@ export const trialSignIn = (input: {
         verify: dual(2, (request: Request, options: BearerOptions) => verifyMcp({ request, options })),
         consentStands
       }
-      /** Capture the directory revisions for admin review before acknowledging a write. */
+      /**
+       * Capture each pending directory revision for admin review with {@link captureDirectoryIntent}
+       * before acknowledging a write.
+       */
       const directoryCaptured = Effect.fn("Trial.directoryCaptured")(
         function* (pool: Pool): Effect.fn.Return<boolean, never, BetterAuth | SecureRandom.SecureRandom> {
           const pending = yield* Effect.promise(() =>

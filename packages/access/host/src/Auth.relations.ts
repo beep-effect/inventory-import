@@ -49,9 +49,9 @@ export const authTables = {
 }
 
 /**
- * The joins that {@link authJoins} defines over {@link authTables} and the passkey table for Better Auth: a user's
- * sessions, accounts, memberships and the invitations they sent; an organization's members and invitations; and the
- * one row each of those points back at.
+ * The joins that {@link authJoins} defines over {@link authTables} and the {@link passkey} table for Better Auth:
+ * a user's sessions, accounts, memberships and the invitations they sent; an organization's members and invitations;
+ * and the one row each of those points back at.
  *
  * @category models
  */

@@ -80,14 +80,14 @@ export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option
   )
 
 /**
- * A request's headers, as Effect holds them, in the form Better Auth's `getSession` takes.
+ * Convert Effect request headers to the web headers {@link requestSession} accepts for Better Auth's `getSession`.
  *
  * @category converting
  */
 export const webHeadersOf = (headers: R.ReadonlyRecord<string, string>): Headers => new Headers(headers)
 
 /**
- * The session the reader middleware already resolved for this request, including a signed-out result.
+ * The result the reader middleware stores in {@link RequestSession}, including a signed-out result.
  *
  * @category services
  */

@@ -25,7 +25,7 @@ import { $I } from "./identity.ts"
 const account = alias(user, "existingAccount")
 
 /**
- * An occupied address remains with its original account even if sign-up raced the invitation.
+ * An occupied address remains with its original {@link user} account even if sign-up raced the invitation.
  *
  * @category constructors
  */
@@ -38,7 +38,7 @@ export const unoccupied = (input: { readonly db: DrizzleBuilders; readonly email
   )
 
 /**
- * The current proof must still belong to the issuing site and be live at the instant of redemption.
+ * The proof on the {@link invitation} must still belong to the issuing site and be live at redemption.
  *
  * @category constructors
  */

@@ -107,9 +107,9 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
 /**
  * The test implementation of the kernel's {@link SessionLookup}, the counterpart of {@link HeaderIdentity} for
  * what reads a session itself (the usage model the site's Worker runs in memory, the forwarding route's check of
- * a live read's address): the member the header names, or `defaultMemberId` with none, as the directory gives
- * them, trusted for a minute. Marked pure, so a production bundle, which never provides it, leaves it out. The
- * Worker is given `SessionLookupLive`.
+ * a live read's address): the member the header names, or `defaultMemberId` with none, as
+ * {@link MemberDirectory} gives them, trusted for a minute. Marked pure, so a production bundle, which never provides
+ * it, leaves it out. The Worker is given `SessionLookupLive`.
  *
  * @category layers
  */

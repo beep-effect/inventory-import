@@ -6,6 +6,7 @@
  * member as they are called now and the roles the event names; a removal keeps the row unlinked and dated; and
  * a change for a member with no row, an add whose stored row is linked to another account or was removed, or a
  * batch D1 refuses, stops the write with nothing written.
+ * {@link OrganizationMirrorBetterAuth} creates the auth organization once without writing a membership.
  *
  * @packageDocumentation
  */

@@ -1,6 +1,6 @@
 /**
- * {@link organizationBilling} leaves Stripe billing off until {@link billingReferences} has both secrets.
- * {@link StripeSecretSetting} rejects live keys.
+ * {@link billingReferences} accepts both Stripe secrets or neither and rejects a partial pair.
+ * {@link organizationBilling} leaves billing off without secrets. {@link StripeSecretSetting} rejects live keys.
  *
  * @packageDocumentation
  */

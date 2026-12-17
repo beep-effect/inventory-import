@@ -451,6 +451,7 @@ const sessionRenewalAge = Duration.days(1)
 
 /**
  * The window and maximum every authentication route shares, including use of an organization API key.
+ * {@link authRules} sets lower limits for sign-in, sign-up, username claims and demo requests and redemptions.
  *
  * @category constants
  */

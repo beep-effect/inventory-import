@@ -1,6 +1,7 @@
 /**
  * What both sign-in Workers read before Better Auth starts: the settings, the named operators, the sign-in
  * providers, the username directory when one is wired, and the billing and lead plugins those settings turn on.
+ * {@link authStartup} assembles these values into an {@link AuthStartup}.
  *
  * @packageDocumentation
  */

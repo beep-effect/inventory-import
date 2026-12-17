@@ -21,14 +21,14 @@ import { PluginStores } from "./AuthComposition.config.ts"
 import { sharedRateLimit } from "./AuthOptions.config.ts"
 
 /**
- * The configuration id of the organization-owned keys.
+ * The ID that {@link organizationKeys} assigns to the configuration for organization-owned keys.
  *
  * @category constants
  */
 export const organizationKeyConfigId = "organization"
 
 /**
- * The configuration id of a member's own keys.
+ * The ID that {@link organizationKeys} assigns to the configuration for a member's personal keys.
  *
  * @category constants
  */

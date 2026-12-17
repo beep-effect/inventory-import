@@ -1,5 +1,5 @@
 /**
- * Device authorization for the read-only items grant: a member approves, a denial and an expired code yield no token,
+ * Device authorization for {@link itemsReadScope}. A member approves, a denial and an expired code yield no token,
  * polling again too soon is refused, a second exchange is refused, revoking the consent stops the next read, and a
  * Prairie token does not name Northline.
  *

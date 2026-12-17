@@ -108,9 +108,8 @@ const handleUpdateFailure = (failure: BetterAuthApiError): Effect.Effect<never, 
     : storageUnreachable({ during: "Write", failure })
 
 /**
- * Implements {@link ReaderPreferences}. Looks up the same active or earliest membership as the member directory
- * through the {@link BetterAuth} adapter, and saves `user.language` through `BetterAuth.api.updateUser` with the
- * acting person's headers.
+ * Implements {@link ReaderPreferences}. {@link activeOrEarliestMembership} selects the membership through
+ * the {@link BetterAuth} adapter. The update saves `user.language` with the acting person's headers.
  *
  * @category layers
  */

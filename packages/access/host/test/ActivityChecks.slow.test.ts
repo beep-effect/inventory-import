@@ -38,7 +38,7 @@ const Database = D1Test.layer(
 
 const runs = { arbitrary: { runs: 80 } }
 
-/** A reference as a trace id, one near it, any text, or none. */
+/** Generate trace IDs, near misses, arbitrary text or no reference to test what {@link TraceId} accepts. */
 const ReferenceText = S.Union([
   S.String.check(S.isPattern(/^[0-9a-f]{32}$/)),
   S.String.check(S.isPattern(/^[0-9A-Fa-f]{31,33}$/)),

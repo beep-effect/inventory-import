@@ -159,8 +159,8 @@ export declare namespace BillingSecretsIncomplete {
 }
 
 /**
- * Whether an env file has turned billing on. Both names must be `op://` references. A raw key, including a live key,
- * is not configuration.
+ * Billing stays off when both settings are absent. Otherwise both must be `op://` references. A missing partner
+ * or a raw key produces {@link BillingSecretsIncomplete}.
  *
  * @category getters
  */

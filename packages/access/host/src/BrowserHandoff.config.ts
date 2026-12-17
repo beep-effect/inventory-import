@@ -22,7 +22,7 @@ import { PluginStores } from "./AuthComposition.config.ts"
 import { newHandoffToken, withHandoffExpiry } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
-/** Bind both actions to the public origin Better Auth resolved for the request. */
+/** Bind both {@link browserHandoff} actions to the public origin Better Auth resolved for the request. */
 const issuingRequest = ({
   request,
   publicUrl

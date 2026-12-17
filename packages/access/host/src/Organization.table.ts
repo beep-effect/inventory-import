@@ -1,5 +1,5 @@
 /**
- * The tenant, `organization`, as the migrations store it: shared with Better Auth's organization plugin, which reads
+ * The tenant, {@link organization}, as the migrations store it: shared with Better Auth's organization plugin, which reads
  * and writes its columns. Every table of customer data points at it.
  *
  * @packageDocumentation

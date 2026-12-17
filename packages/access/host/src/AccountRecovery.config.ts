@@ -1,5 +1,6 @@
 /**
  * Account-private authenticator recovery in the PostgreSQL stage's browser handler.
+ * The {@link accountRecovery} plugin limits account review and resets to {@link namedOperators}.
  *
  * @packageDocumentation
  */
@@ -51,7 +52,8 @@ export const organizationCreation = (host: { readonly postgresAuth?: boolean }) 
 
 /**
  * An {@link AuthPluginDeclaration} exposing {@link recoveryActivity} for personal history and
- * {@link resetAuthenticator} for operators from {@link namedOperators}. Both use the session store.
+ * {@link reviewRecoveryAccount} followed by {@link resetAuthenticator} for operators from {@link namedOperators}.
+ * All three endpoints use the session store.
  *
  * @category constructors
  */

@@ -289,7 +289,7 @@ const apply = Effect.fn("HeldDirectoryChanges.apply")(function* (input: {
 
 const replaced = () => refused("A newer directory change replaced this one.")
 
-/** A held change as stored, and the admin whose confirmation of it began, if one did. */
+/** A {@link HeldDirectoryChange} stored as JSON text and the admin who began confirming it, if any. */
 interface Pending {
   readonly payload: string
   readonly confirmingBy: O.Option<MemberId>

@@ -71,7 +71,7 @@ const reservedName = /^\s*(?:admin|editor|viewer|owner|member)\s*$/i
 
 const reserved = (name: string): boolean => reservedName.test(name)
 
-/** Refuses a defined role that would grant more than its base. */
+/** Refuses a role when {@link permissionsFitBase} finds permissions beyond its base role. */
 const guardCreateRole = (body: unknown): Effect.Effect<void, APIError> => {
   const decoded = CreateRoleBody.decodeUnknownOption(body)
   if (O.isNone(decoded) || reserved(decoded.value.role)) return Effect.fail(beyondBase)

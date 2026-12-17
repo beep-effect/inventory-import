@@ -31,6 +31,8 @@ export const freshAccount = (ctx: RequestHeaders): O.Option<string> =>
 
 /**
  * The browser must open a new prompt if its account changed during this one.
+ * {@link freshAccountGuard} checks before authentication and {@link boundSessionCreation} checks again when
+ * Better Auth creates the session.
  *
  * @category constructors
  */

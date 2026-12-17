@@ -114,14 +114,14 @@ const codeRoutes = ({ store, delivery }: { readonly store: Store; readonly deliv
     )
   )
 
-/** The store and the routes over the synthetic mailbox. */
+/** The store and routes backed by the mailbox from {@link SignInCodeDelivery.synthetic}. */
 const synthetic = Effect.gen(function* () {
   const store = yield* makeStore()
   const delivery = yield* SignInCodeDelivery
   return { store, call: codeRoutes({ store, delivery }) }
 })
 
-/** The newest code the synthetic mailbox holds, opened: what the person would type. None held fails the test. */
+/** Open the newest code in {@link SyntheticMailbox} as the person would type it. An empty mailbox fails the test. */
 const newestCode = Effect.gen(function* () {
   const mailbox = yield* SyntheticMailbox
   const received = yield* mailbox.received

@@ -31,3 +31,38 @@ The package checks found unresolved targets including the private
 `isSamlAssertion` helper. The route now links to the request source
 schema and names the private predicate in code text. The full inventory
 needs fresh readings on the edited commit.
+
+## First verification
+
+The similar-code review identified two sign-in configurations. The D1
+site permits sign-up according to its policy. The trial disables sign-up
+and separates browser sessions from the SCIM directory. The recorded
+verdict keeps those configurations separate. Restoring two decision
+pointers to their own lines cleared the provenance and pointer checks.
+
+The review on `605a9e501c` stopped after 16 paired batches and one
+single reading to correct three review comments. The HTTP overview now
+includes the request and reader locale, passkey registration requires a
+session, and the Dub lead includes the sign-up event name.
+
+All four required checks passed on `69c0cc69ec`. The resumed review
+made 291 calls in 1 hour 53 minutes 43 seconds. Verification matched
+290 source and target hashes and 910 block hashes with both verdicts.
+The new inventory includes the profile verification and D1 email files.
+The previously undocumented encoded test failure now has a declaration
+block, replacing the earlier export entry.
+
+Of the 439 original findings, 416 closed under the same identifier,
+one identifier changed and 22 remained open. Another 72 findings brought
+the total to 94, including 55 splits. No required companion direction
+was missing. The local receipt archive has SHA-256
+`9a471a73172dc6ad549895330ba0e47b59ee05e721e8715dea80e401c96d5568`.
+
+## Second edits
+
+The next pass addressed 92 findings across 52 files. The checker could
+resolve neither the vendored email schema nor the local decoder, so
+the operator predicate describes trimming, case conversion and the
+treatment of invalid addresses. All seven package checks returned zero
+findings. The two third-round splits on the identity and people endpoint
+summaries were referred for a decision.

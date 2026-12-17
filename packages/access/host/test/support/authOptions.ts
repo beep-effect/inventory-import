@@ -41,10 +41,10 @@ export declare namespace AuthCallFailed {
   }
 }
 
-/** Keep an unexpected Better Auth rejection in the test's error channel. */
+/** Keep an unexpected Better Auth rejection in the test's error channel as an {@link AuthCallFailed}. */
 export const rejectedAuthCall = (cause: unknown) => AuthCallFailed.make({ cause })
 
-/** A response's JSON body read as `schema`: an unreadable or unexpected body fails the test. */
+/** Read the JSON response as `schema`. An unreadable or unexpected body fails with {@link AuthCallFailed}. */
 export const readJson = <A, I>(schema: S.Codec<A, I>) =>
   Effect.fnUntraced(function* (response: Response): Effect.fn.Return<A, AuthCallFailed> {
     const body = yield* Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall })

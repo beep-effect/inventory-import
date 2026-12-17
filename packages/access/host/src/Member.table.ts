@@ -7,8 +7,7 @@
  *
  * **Details**
  *
- * The check on `role` is stored unnamed; it is declared here under the name a check takes, and the database is not
- * renamed until the checks ship.
+ * The database stores the `role` check without a name. {@link authChecks} supplies its name in the table declaration.
  *
  * @packageDocumentation
  */

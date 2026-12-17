@@ -46,7 +46,8 @@ import { requestSession, signedIn } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
 /**
- * Resolves {@link CurrentActor} from the Better Auth session on the request, or fails with {@link NotSignedIn} (401).
+ * Implements {@link Identity} using {@link SessionLookupLive}. The membership verdict supplies {@link CurrentActor}.
+ * The lookup can fail with {@link NotSignedIn} (401) or {@link StorageUnavailable}.
  *
  * @category layers
  */

@@ -23,6 +23,7 @@ import { hook } from "@beep/better-auth/Hooks"
 
 /**
  * Where Better Auth serves its document, relative to its base path (`/api/auth`).
+ * {@link authReferenceUrl} gives the full path on this origin.
  *
  * @category constants
  */
@@ -36,8 +37,8 @@ export const authReferencePath = "/open-api/generate-schema"
 export const authReferenceUrl = `/api/auth${authReferencePath}` as const
 
 /**
- * The name of the one security scheme the document lists, the same name the Inventory API's document gives its
- * session cookie, so the reference page selects it for either source.
+ * The name of the one security scheme that {@link inventoryAuthDocument} lists, the same name the
+ * Inventory API's document gives its session cookie, so the reference page selects it for either source.
  *
  * @category constants
  */

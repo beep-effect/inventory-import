@@ -1,6 +1,7 @@
 /**
- * Reads one organization's items with an organization or personal API key. The key is verified for the items-read
- * permission. A key for another organization is refused, and a personal key is refused once its member is gone.
+ * {@link readOrganizationItems} reads one organization's items with an organization or personal API key.
+ * {@link verifyOrganizationKey} checks the key for {@link itemsReadPermission}. A key for another organization
+ * or a personal key whose member is gone yields {@link ApiKeyRefused}.
  *
  * @packageDocumentation
  */

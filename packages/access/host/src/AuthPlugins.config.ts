@@ -50,11 +50,11 @@ export const authPlugins = (input: {
    * passkeys.
    */
   readonly passkeySite: O.Option<URL>
-  /** A site with a private review mailbox can offer individual demo workspaces. */
+  /** A site with a private review mailbox can offer individual demo workspaces through {@link workspaceLinks}. */
   readonly demo?: O.Option<WorkspaceLinks>
   /** The browser challenge configured for this website. */
   readonly challenge: O.Option<AuthPluginDeclaration>
-  /** The private registry for this browser authentication handler. */
+  /** The private registry that {@link memberUsernames} uses for this browser authentication handler. */
   readonly usernames: O.Option<UsernameClient>
   /** Where email codes and invitations go; none offers no email code and sends no invitation. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>

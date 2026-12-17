@@ -1,5 +1,6 @@
 /**
- * Google and Microsoft sign-in, and Google One Tap, each present only when its client id and secret are both set.
+ * Google and Microsoft sign-in use {@link socialAuthOptions}. {@link googleOneTap} enables Google One Tap.
+ * {@link configuredProviders} includes a provider only when its client ID and secret are both set.
  * A provider never creates an account: it opens an existing verified account when the provider also says the address
  * is verified. Membership is unchanged.
  *
@@ -27,7 +28,7 @@ export interface ProviderClient {
 }
 
 /**
- * The providers whose client id and secret were both configured.
+ * The providers selected by {@link configuredProviders} for use by {@link socialAuthOptions}.
  *
  * @category models
  */

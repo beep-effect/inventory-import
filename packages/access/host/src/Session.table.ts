@@ -13,7 +13,8 @@ import { sessionFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `session`: one signed-in browser, and the organization it acts in.
+ * `session`: one signed-in browser, and the organization it acts in. {@link sessionFields} defines the shared
+ * columns, including the reference to the owning {@link user}.
  *
  * @category models
  */

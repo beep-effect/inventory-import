@@ -97,7 +97,7 @@ export const sessionColumns = () => ({
 })
 
 /**
- * A browser session and the organization selected for that session.
+ * A browser session and the {@link organization} selected for that session.
  *
  * @category constants
  */
@@ -211,7 +211,7 @@ export const organization = pgTable(
 )
 
 /**
- * The organization's subscription, recorded from Stripe's webhook.
+ * The {@link organization}'s subscription, recorded from Stripe's webhook.
  *
  * @category constants
  */
@@ -225,7 +225,8 @@ export const subscription = pgTable(
 )
 
 /**
- * The membership model expected by the pinned auth adapter. D1 owns product grants.
+ * The membership model expected by the pinned auth adapter links a {@link user} account to an {@link organization}.
+ * D1 owns product grants.
  *
  * @category constants
  */
@@ -249,7 +250,7 @@ export const member = pgTable(
 )
 
 /**
- * Invitations described by the organization plugin in its generated schema.
+ * Invitations to join an {@link organization}, as described by the organization plugin in its generated schema.
  *
  * @category constants
  */
@@ -288,7 +289,8 @@ export const teamMember = pgTable("teamMember", teamMemberFields({ kinds: trialC
 ])
 
 /**
- * An admin-defined role. `base` is admin, editor or viewer. `permission` is the plugin permissions it keeps.
+ * An admin-defined role in one {@link organization}. `base` is admin, editor or viewer. `permission` is the plugin
+ * permissions it keeps.
  *
  * @category constants
  */
@@ -332,7 +334,7 @@ export const scimConnectionBinding = pgTable(
 )
 
 /**
- * The retained identity of a removed directory resource.
+ * The retained identity of a removed directory resource and its link to the {@link user} account.
  *
  * @category constants
  */
@@ -379,7 +381,7 @@ export const scimSubject = pgTable(
 )
 
 /**
- * The user resource and its current state at a particular directory.
+ * The user resource for a {@link user} account and its current state at a particular directory.
  *
  * @category constants
  */
@@ -419,7 +421,7 @@ export const scimUser = pgTable(
 )
 
 /**
- * The effective grant projected from a directory assignment.
+ * The effective grant projected from a directory assignment for a {@link scimUser} onto its {@link user} account.
  *
  * @category constants
  */
@@ -452,7 +454,7 @@ export const scimProjectionGrant = pgTable(
 )
 
 /**
- * A group supplied by the directory connection.
+ * A group supplied by the directory connection, with its members recorded in {@link scimGroupMember}.
  *
  * @category constants
  */
@@ -597,7 +599,7 @@ export const oauthClient = pgTable(
 export const oauthResource = pgTable("oauthResource", oauthResourceFields({ kinds: trialColumnKinds }))
 
 /**
- * Better Auth model `oauthClientResource`.
+ * Better Auth model `oauthClientResource`. Grants an {@link oauthClient} access to a protected {@link oauthResource}.
  *
  * @category constants
  */
@@ -612,7 +614,8 @@ export const oauthClientResource = pgTable(
 )
 
 /**
- * Better Auth model `oauthRefreshToken`.
+ * Better Auth model `oauthRefreshToken`. A refresh token issued to an {@link oauthClient} for a {@link user}.
+ * Deleting the issuing {@link session} clears the session reference and leaves the token in place.
  *
  * @category constants
  */
@@ -628,7 +631,9 @@ export const oauthRefreshToken = pgTable(
 )
 
 /**
- * Better Auth model `oauthAccessToken`.
+ * Better Auth model `oauthAccessToken`. An access token issued to an {@link oauthClient}, optionally for a
+ * {@link user}. If the token references an {@link oauthRefreshToken}, deleting that refresh token also deletes the
+ * access token.
  *
  * @category constants
  */
@@ -645,7 +650,8 @@ export const oauthAccessToken = pgTable(
 )
 
 /**
- * Better Auth model `oauthConsent`.
+ * Better Auth model `oauthConsent`. Records the scopes granted to an {@link oauthClient} and the {@link user} who
+ * granted them, when recorded.
  *
  * @category constants
  */

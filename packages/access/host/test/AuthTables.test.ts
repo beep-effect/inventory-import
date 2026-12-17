@@ -36,7 +36,7 @@ import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import { choices, secret } from "./support/authOptions.ts"
 
-/** The app's own Better Auth configuration, with the choices the `auth schema` command builds it from. */
+/** {@link authOptions} builds the app's Better Auth configuration from the same {@link choices} as `auth schema`. */
 const options = authOptions({ ...choices, database: memoryAdapter({}), secret })
 
 /**

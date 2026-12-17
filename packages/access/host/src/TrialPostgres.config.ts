@@ -43,7 +43,8 @@ export const trialConnection = (address: Effect.Effect<string>) =>
   )
 
 /**
- * The PostgreSQL database through which Better Auth performs native transactions.
+ * The PostgreSQL database through which Better Auth performs native transactions. It uses the pool opened by
+ * {@link trialConnection} and the relations in {@link schema.authRelations}.
  *
  * @category constructors
  */
@@ -74,8 +75,8 @@ export const directoryAdapterOptions = {
 } as const
 
 /**
- * {@link directoryAdapterOptions} maps this view to `session` for the SCIM adapter,
- * {@link trialDirectoryDatabase}. A directory can end sessions for a disabled user and organization pair.
+ * {@link directoryAdapterOptions} maps this view to `session` for the SCIM adapter, {@link trialDirectoryDatabase}. A
+ * directory can end sessions for a user and organization pair whose {@link directoryLink} row is inactive.
  *
  * @category constants
  */

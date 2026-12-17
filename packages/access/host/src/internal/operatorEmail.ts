@@ -1,5 +1,5 @@
 /**
- * {@link namesOperator} normalizes both the account email and the stage's operator list with `EmailString`.
+ * {@link namesOperator} compares a signed-in account with the operator addresses configured for the stage.
  * After trimming spaces and folding case, `Ops@Example.com` and `ops@example.com` name one operator.
  *
  * @packageDocumentation
@@ -15,8 +15,8 @@ import { EmailString } from "@beep/schema/Email"
 const emailOf = S.decodeOption(EmailString)
 
 /**
- * Whether the named list holds this email after normalization by `EmailString`. A text on either side that is not
- * an email names no operator.
+ * Trims whitespace and lowercases both sides before comparing valid email addresses. An invalid account
+ * address never matches, and invalid entries in the operator list are ignored.
  *
  * @category predicates
  */

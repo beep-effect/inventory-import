@@ -110,8 +110,8 @@ export type Link = typeof directoryLink.$inferSelect
 const notBound = () => new APIError("FORBIDDEN", { message: "Directory identity has no approved organization binding" })
 
 /**
- * The role a directory user's state requests. A missing or inactive assignment is held closed. Only the specifically
- * mapped group requests a role.
+ * The role a directory user's state requests. A missing or inactive assignment is held closed. Only the
+ * `inventory-viewers` group mapped by {@link linkedDirectory} requests the viewer role.
  */
 const requestedRole = (input: SCIMProjectedUserState) =>
   input.active && A.some(input.grants, (grant) => grant.role === "viewer") ? "viewer" : null
@@ -207,7 +207,8 @@ export const trialDirectoryConnection = (credential: Redacted.Redacted<string>):
 ]
 
 /**
- * Configures SCIM with {@link trialDirectoryConnection} instead of managed-connection tables.
+ * Configures SCIM with the identity and projection rules from {@link linkedDirectory} and
+ * {@link trialDirectoryConnection} instead of managed-connection tables.
  * {@link directoryRecords} exposes the app's {@link directoryLink} record. SCIM needs native transactions, so
  * the {@link PluginStores} selection limits it to PostgreSQL.
  *

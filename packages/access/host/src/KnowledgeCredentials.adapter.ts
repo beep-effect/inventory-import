@@ -1,7 +1,7 @@
 /**
- * Who calls a knowledge route, and which passkey signed a ruling, read from the request's own credential. A bearer
- * token is verified for the one scope the route needs, then its consent and its member; a session is judged by the
- * one session lookup. A ruling takes a session and a passkey of that person: every bearer token is refused it.
+ * {@link KnowledgeCredentialsLive} reads the request's credential to identify the caller and the passkey that
+ * signed a ruling. A bearer token must pass checks for the route's scope, consent and membership.
+ * {@link SessionLookup} checks sessions. A ruling requires a session and that person's passkey, never a bearer token.
  *
  * @packageDocumentation
  */
@@ -60,7 +60,7 @@ const refused = (reason: KnowledgeRefusalReason) => Effect.fail(KnowledgeRefused
 /** A request carrying an `Authorization` header asks as a token, whatever its scheme: it is never read as a session. */
 const asksWithToken = (headers: Headers.Headers): boolean => O.isSome(Headers.get(headers, "authorization"))
 
-/** The verdict's refusal: a token without the scope is forbidden, any other an unreadable grant. */
+/** A rejected {@link McpBearerVerdict} means missing scope for HTTP 403 and an unreadable grant otherwise. */
 const tokenRefusal = (response: Response): KnowledgeRefusalReason =>
   response.status === 403 ? "ScopeMissing" : "UnreadableGrant"
 
@@ -168,7 +168,8 @@ const verifies = Effect.fn("KnowledgeCredentials.verifies")(function* (call: {
  *
  * - A request with an `Authorization` header is an agent's: its token is verified for the scope the route needs
  *   (`scopeFor`), so a `knowledge:read` token cannot propose, a `knowledge:propose` token cannot read, an `items:read`
- *   token reaches neither, and no token reaches a ruling. Its consent and its member must still stand.
+ *   token reaches neither, and no token reaches a ruling.
+ *   {@link grantedMember} checks that consent and membership still stand.
  * - Any other request is a person's, judged by the session lookup as every model call is.
  * - A ruling's assertion is verified with the signed-in person's own passkey, the one it names, against the ruling
  *   digest as the challenge, on the site's public origin. A site with no public origin verifies none.

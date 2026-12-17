@@ -52,7 +52,7 @@ export const mcpIssuer = (origin: O.Option<string>): string =>
   McpIssuerOrigin.make(R.getSomes({ issuer: origin })).issuer
 
 /**
- * The protected resource identifier access tokens are bound to.
+ * Appends `/mcp` to the origin from {@link mcpIssuer}. {@link oauthAndMcp} binds access tokens to this resource.
  *
  * @category getters
  */
@@ -68,7 +68,8 @@ export const consentPath = "/consent"
 /**
  * One {@link AuthPluginDeclaration} for JWT and MCP, sharing the origin selected by {@link mcpIssuer}. The
  * consent is stored against the session's active organization, and that id is a claim on the access token
- * (`organization_id`). The session `/token` route is closed.
+ * (`organization_id`). The session `/token` route is closed. The plugin list includes {@link mcpRegistration}
+ * and the device grant flow from {@link deviceGrantPlugins}.
  *
  * @category constructors
  */

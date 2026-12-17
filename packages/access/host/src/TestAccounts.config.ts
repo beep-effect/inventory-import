@@ -110,7 +110,7 @@ export declare namespace MembershipAction {
     }
   }
   /**
-   * The tagged membership operation before {@link SeededMembership} converts it to the CLI row.
+   * The member and organization IDs tagged with the operation. Only `CreateMembership` carries a role.
    *
    * @see {@link MembershipAction} for the schema that decodes the tagged operation
    * @category models

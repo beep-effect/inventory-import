@@ -1,5 +1,5 @@
 /**
- * The access adapters on the application's D1 migrations and seeded memberships.
+ * {@link database} applies the application's D1 migrations and seeds memberships for the access adapter tests.
  *
  * @packageDocumentation
  */
