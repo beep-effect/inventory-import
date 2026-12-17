@@ -52,6 +52,7 @@ export const knowledgeMcpPath = "/knowledge/mcp"
  *
  * A proposal is sent through the CLI's `propose`, never through MCP.
  *
+ * @see {@link KnowledgeTool.Encoded} for the tool names an MCP client sends.
  * @category models
  */
 export const KnowledgeTool = LiteralKit(["GetWorkItem", "ListMyProposals"]).pipe(
@@ -62,6 +63,7 @@ export declare namespace KnowledgeTool {
   /**
    * `KnowledgeTool` encodes as `"GetWorkItem"` or `"ListMyProposals"`.
    *
+   * @see {@link KnowledgeTool} for the schema that reads a tool's name into one of the two reads.
    * @category models
    */
   export type Encoded = "GetWorkItem" | "ListMyProposals"
