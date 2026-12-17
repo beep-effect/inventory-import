@@ -44,7 +44,9 @@ const ana = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "ed
 const memberRecord = Layer.sync(SessionLookup, () => {
   const memberNow: SessionLookupShape["memberNow"] = (scope) =>
     Effect.succeed(Member.makeOption({ ...scope, name: "Ana Ruiz", role: "editor", organizationName: "Prairie" }))
-  return SessionLookup.of({ memberNow, verdictOf: noVerdict, operatorOf: noOperator })
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ memberNow, verdictOf, operatorOf })
 })
 
 const story = Story.make(ChannelStory, {
