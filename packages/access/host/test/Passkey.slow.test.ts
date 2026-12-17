@@ -31,7 +31,7 @@ import { $I } from "../src/internal/identity.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptions.ts"
 import type { AssertionAnswer, SoftPasskey } from "./support/softAuthenticator.ts"
-import { makeSoftPasskey } from "./support/softAuthenticator.ts"
+import { makeSoftPasskey, rulingChallenge } from "./support/softAuthenticator.ts"
 
 const origin = new URL("https://inventory-trial.example.test")
 const previewOrigin = "https://inventory-website-pr-999.example.test"
@@ -284,13 +284,6 @@ class StoredPasskey extends S.Opaque<StoredPasskey, { readonly brand: unique sym
 const StoredPasskeys = S.Array(StoredPasskey).pipe(
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
-
-/** A stand-in ruling digest: SHA-256 over a ruling's fields, base64url, as a WebAuthn challenge carries it. */
-const rulingChallenge = (ruling: string): Effect.Effect<string, AuthCallFailed> =>
-  Effect.tryPromise({
-    try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(ruling)),
-    catch: rejectedAuthCall
-  }).pipe(Effect.map((digest) => Base64Url.encode(new Uint8Array(digest))))
 
 /** Whether the server accepts `answer` as signed by the stored `key` over `challenge`; any refusal reads false. */
 const verifiesRuling = (input: {
