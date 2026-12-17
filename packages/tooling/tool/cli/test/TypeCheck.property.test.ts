@@ -6,7 +6,6 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -38,8 +37,8 @@ describe("TypeCheckQuestion", () => {
   )
 
   const refuses = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<void> {
-    const result = yield* Effect.result(S.decodeUnknownEffect(TypeCheckQuestion)(input))
-    expect(Result.isFailure(result)).toBe(true)
+    // Flipped, the decode's failure is the success: a question that decoded would fail the test.
+    yield* Effect.flip(S.decodeUnknownEffect(TypeCheckQuestion)(input))
   })
 
   it.effect("refuses a relative checkout", () => refuses({ ...question, root: "work/one" }))
