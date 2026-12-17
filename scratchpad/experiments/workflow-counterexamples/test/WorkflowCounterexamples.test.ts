@@ -10,28 +10,32 @@ import * as O from "effect/Option"
 
 import type { ObservationError } from "./Observe.ts"
 import { observe } from "./Observe.ts"
-import type { Observation, Schedule } from "./Schedules.ts"
+import type { Example, Schedule } from "./Schedules.ts"
 import { byKey, findings, key, schedules, smaller, target } from "./Schedules.ts"
 
 const report = (line: string) =>
   Effect.sync(() => {
     stdout.write(line + "\n")
   })
-const evidence = (s: Schedule, o: Observation) =>
+const evidence = ({ s, o }: Example) =>
   `${key(s)} [${A.join(findings({ s, o }), ",")}] ${A.join(o.trace, " ")} stored=${A.join(o.stored, ",")}`
 
-const shrink = Effect.fnUntraced(function* (
-  engine: boolean,
-  seed: Schedule,
-  rule: string
-): Effect.fn.Return<{ readonly current: Schedule; readonly attempts: number }, ObservationError> {
+const shrink = Effect.fnUntraced(function* ({
+  engine,
+  seed,
+  rule
+}: {
+  readonly engine: boolean
+  readonly seed: Schedule
+  readonly rule: string
+}): Effect.fn.Return<{ readonly current: Schedule; readonly attempts: number }, ObservationError> {
   let current = seed
   let attempts = 0
   for (;;) {
     let changed = false
     for (const s of smaller(current)) {
       attempts++
-      const o = yield* observe(engine, s)
+      const o = yield* observe({ engine, s })
       if (findings({ s, o }).includes(rule)) {
         current = s
         changed = true
@@ -46,23 +50,27 @@ interface Hit {
   readonly rule: string
   readonly seed: Schedule
   readonly firstMs: number
-  count: number
+  readonly count: number
 }
 
-const tally = Effect.fnUntraced(function* (
-  hits: Array<Hit>,
-  start: number,
-  s: Schedule,
-  o: Observation
-): Effect.fn.Return<void> {
+interface Tally extends Example {
+  readonly hits: ReadonlyArray<Hit>
+  readonly start: number
+}
+
+const tally = Effect.fnUntraced(function* ({ hits, start, s, o }: Tally): Effect.fn.Return<ReadonlyArray<Hit>> {
+  let updated = hits
   for (const rule of findings({ s, o })) {
-    const hit = A.findFirst(hits, (h) => h.rule === rule)
-    if (O.isSome(hit)) hit.value.count++
-    else {
-      const now = yield* Clock.currentTimeMillis
-      hits.push({ rule, seed: s, firstMs: now - start, count: 1 })
-    }
+    const now = yield* Clock.currentTimeMillis
+    updated = O.match(
+      A.findFirstIndex(updated, (h) => h.rule === rule),
+      {
+        onNone: () => A.append(updated, { rule, seed: s, firstMs: now - start, count: 1 }),
+        onSome: (index) => A.map(updated, (hit, i) => (i === index ? { ...hit, count: hit.count + 1 } : hit))
+      }
+    )
   }
+  return updated
 })
 
 const checksProgress = (s: Schedule) => s.hold !== "none" && A.some(s.calls, (c) => target(c) === "two")
@@ -74,13 +82,13 @@ const runnerVerdict = (hits: ReadonlyArray<Hit>) => {
 }
 
 const search = Effect.fnUntraced(function* (engine: boolean): Effect.fn.Return<void, ObservationError> {
-  const hits: Array<Hit> = []
+  let hits: ReadonlyArray<Hit> = []
   const start = yield* Clock.currentTimeMillis
   let total = 0
   let independent = 0
   let progressed = 0
   for (const batch of A.chunksOf(Array.from(schedules()), 12)) {
-    const observations = yield* Effect.forEach(batch, (s) => observe(engine, s), { concurrency: 12 })
+    const observations = yield* Effect.forEach(batch, (s) => observe({ engine, s }), { concurrency: 12 })
     for (const [i, s] of batch.entries()) {
       const o = A.getUnsafe(observations, i)
       total++
@@ -88,7 +96,7 @@ const search = Effect.fnUntraced(function* (engine: boolean): Effect.fn.Return<v
         independent++
         progressed += Number(o.progress)
       }
-      yield* tally(hits, start, s, o)
+      hits = yield* tally({ hits, start, s, o })
     }
   }
   const end = yield* Clock.currentTimeMillis
@@ -97,10 +105,10 @@ const search = Effect.fnUntraced(function* (engine: boolean): Effect.fn.Return<v
     `${engine ? "engine" : "memory"} runner=${verdict} cases=${total} searchMs=${end - start} progress=${progressed}/${independent}`
   )
   for (const hit of hits) {
-    const [elapsed, { current, attempts }] = yield* Effect.timed(shrink(engine, hit.seed, hit.rule))
-    const [replay, o] = yield* Effect.timed(observe(engine, current))
+    const [elapsed, { current, attempts }] = yield* Effect.timed(shrink({ engine, seed: hit.seed, rule: hit.rule }))
+    const [replay, o] = yield* Effect.timed(observe({ engine, s: current }))
     yield* report(
-      `${hit.rule} count=${hit.count} seed=${key(hit.seed)} firstMs=${hit.firstMs} attempts=${attempts} shrinkMs=${Duration.toMillis(elapsed)} replayMs=${Duration.toMillis(replay)} reproduced=${findings({ s: current, o }).includes(hit.rule)} ${evidence(current, o)}`
+      `${hit.rule} count=${hit.count} seed=${key(hit.seed)} firstMs=${hit.firstMs} attempts=${attempts} shrinkMs=${Duration.toMillis(elapsed)} replayMs=${Duration.toMillis(replay)} reproduced=${findings({ s: current, o }).includes(hit.rule)} ${evidence({ s: current, o })}`
     )
   }
 })
@@ -115,7 +123,7 @@ const examples = [
   "AD-none-notify-provisional"
 ]
 
-const checkExample = (s: Schedule, o: Observation) => {
+const checkExample = ({ s, o }: Example) => {
   const conflict = s.fault === "notify" && !s.provisional
   expect(
     A.filter(findings({ s, o }), (rule) => rule !== "read-during-action" && rule !== "read-after-release")
@@ -136,12 +144,12 @@ for (const engine of [false, true]) {
       if (mode === "search") return yield* search(engine)
       for (const id of selectedExamples(mode)) {
         const s = byKey(id)
-        const [elapsed, o] = yield* Effect.timed(observe(engine, s))
+        const [elapsed, o] = yield* Effect.timed(observe({ engine, s }))
         if (mode !== "test") {
-          yield* report(`${engine ? "engine" : "memory"} replayMs=${Duration.toMillis(elapsed)} ${evidence(s, o)}`)
+          yield* report(`${engine ? "engine" : "memory"} replayMs=${Duration.toMillis(elapsed)} ${evidence({ s, o })}`)
           continue
         }
-        checkExample(s, o)
+        checkExample({ s, o })
       }
     }),
     120000

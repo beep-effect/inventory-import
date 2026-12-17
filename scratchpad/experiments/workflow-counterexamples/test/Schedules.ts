@@ -60,69 +60,79 @@ function* orders(rest: ReadonlyArray<Reply>): Generator<ReadonlyArray<Reply>> {
   }
 }
 
-interface Prediction {
-  snapshot: string
-  injected: boolean
-  readonly actions: Array<string>
-  readonly messages: Array<string>
+export interface Example {
+  readonly s: Schedule
+  readonly o: Observation
 }
 
-const recordActions = (p: Prediction, s: Schedule, run: string, event: string, fails: boolean) => {
-  p.actions.push(`${run}:publish:${event}`)
-  if (fails && s.fault === "publish") return
-  const provisional = s.provisional && event === "approve"
-  p.messages.push(`${run}:${event}:${provisional ? "provisional" : "final"}`)
-  if (event === "approve") p.actions.push(`${run}:notify:approve`)
+interface RunExample extends Example {
+  readonly run: string
 }
 
-const finish = (p: Prediction, event: string) => {
-  const state = event === "approve" ? "Approved" : "Denied"
-  p.snapshot = `${state}/Draft>${event}>${state}`
-  return `Finished:${event === "approve" ? "publish,notify" : "publish"}:${p.snapshot}`
+// Each candidate order gets its own sequential model.
+const model = ({ s, o, run }: RunExample) => {
+  let snapshot = "Draft"
+  let injected = false
+  const actions: Array<string> = []
+  const messages: Array<string> = []
+
+  const recordActions = ({ event, fails }: { readonly event: string; readonly fails: boolean }) => {
+    actions.push(`${run}:publish:${event}`)
+    if (fails && s.fault === "publish") return
+    const provisional = s.provisional && event === "approve"
+    messages.push(`${run}:${event}:${provisional ? "provisional" : "final"}`)
+    if (event === "approve") actions.push(`${run}:notify:approve`)
+  }
+
+  const finish = (event: string) => {
+    const state = event === "approve" ? "Approved" : "Denied"
+    snapshot = `${state}/Draft>${event}>${state}`
+    return `Finished:${event === "approve" ? "publish,notify" : "publish"}:${snapshot}`
+  }
+
+  const shouldInject = () => run === "one" && !injected && s.fault !== "none"
+  // The frozen model allows either replaying a stored failure or trying the action again.
+  const matchesReply = (call: Reply) => {
+    if (snapshot !== "Draft") return call.result === `Refused:AlreadyFinished:${snapshot}`
+    const event = decision(call.letter)
+    const sameEvent = event === decision(A.headNonEmpty(s.calls))
+    if (injected && sameEvent && call.result === "Failed") return true
+    const fails = sameEvent && shouldInject()
+    recordActions({ event, fails })
+    if (!fails) return call.result === finish(event)
+    injected = true
+    return call.result === "Failed"
+  }
+
+  const observed = (actual: ReadonlyArray<string>) => A.join(A.filter(actual, Str.startsWith(`${run}:`)), "|")
+  const matchesHistory = () =>
+    observed(o.stored) === `${run}:${snapshot}` &&
+    observed(o.actions) === A.join(actions, "|") &&
+    observed(o.messages) === A.join(messages, "|")
+  return { matchesReply, matchesHistory }
 }
 
-// The frozen model allows either replaying a stored failure or trying the action again.
-const matchesReply = (p: Prediction, s: Schedule, run: string, call: Reply) => {
-  if (p.snapshot !== "Draft") return call.result === `Refused:AlreadyFinished:${p.snapshot}`
-  const event = decision(call.letter)
-  const sameEvent = event === decision(A.headNonEmpty(s.calls))
-  if (p.injected && sameEvent && call.result === "Failed") return true
-  const fails = sameEvent && shouldInject(p, s, run)
-  recordActions(p, s, run, event, fails)
-  if (!fails) return call.result === finish(p, event)
-  p.injected = true
-  return call.result === "Failed"
-}
-
-const shouldInject = (p: Prediction, s: Schedule, run: string) => run === "one" && !p.injected && s.fault !== "none"
-
-const legal = (s: Schedule, o: Observation, run: string, order: ReadonlyArray<Reply>) => {
+const legal = (example: RunExample) => (order: ReadonlyArray<Reply>) => {
+  const { s, o, run } = example
   // Entry proves admission of the held call. No order is imposed on its waiters.
   if (s.hold !== "none" && run === "one" && order[0] !== o.replies[0]) return false
-  const p: Prediction = { snapshot: "Draft", actions: [], messages: [], injected: false }
-  if (!A.every(order, (call) => matchesReply(p, s, run, call))) return false
-  return matchesHistory(o, run, p)
+  const prediction = model(example)
+  return A.every(order, prediction.matchesReply) && prediction.matchesHistory()
 }
 
-const matchesHistory = (o: Observation, run: string, { snapshot, actions, messages }: Prediction) => {
-  const same = (actual: ReadonlyArray<string>, expected: ReadonlyArray<string>) =>
-    A.join(A.filter(actual, Str.startsWith(`${run}:`)), "|") === A.join(expected, "|")
-  return same(o.stored, [`${run}:${snapshot}`]) && same(o.actions, actions) && same(o.messages, messages)
-}
-
-const runFindings = (s: Schedule, o: Observation, run: string) => {
+const runFindings = ({ s, o, run }: RunExample) => {
   const rules: Array<string> = []
   const calls = A.filter(o.replies, (call) => target(call.letter) === run)
   if (A.filter(calls, (call) => Str.startsWith(call.result, "Finished:")).length > 1) rules.push("two-winners")
-  if (!A.some(Array.from(orders(calls)), (order) => legal(s, o, run, order))) rules.push("no-serial-order")
+  if (!A.some(Array.from(orders(calls)), legal({ s, o, run }))) rules.push("no-serial-order")
   // A recipient can act on either final decision.
   if (o.messages.includes(`${run}:approve:final`) && o.messages.includes(`${run}:deny:final`))
     rules.push("conflicting-finals")
   return rules
 }
 
-export const findings = ({ s, o }: { s: Schedule; o: Observation }) => {
-  const rules = A.flatMap(A.dedupe(A.map(s.calls, target)), (run) => runFindings(s, o, run))
+export const findings = ({ s, o }: Example) => {
+  const rules = A.flatMap(A.dedupe(A.map(s.calls, target)), (run) => runFindings({ s, o, run }))
   if (o.trace.includes("overlap")) rules.push("concurrent-admission")
   if (!o.progress) rules.push("progress-inconclusive")
   if (o.read !== "absent") rules.push(Str.startsWith(o.read, "waited:") ? "read-after-release" : "read-during-action")

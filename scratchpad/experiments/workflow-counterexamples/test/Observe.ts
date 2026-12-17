@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 
 import { InMemory } from "@alchemy.run/domain"
 
@@ -22,6 +21,14 @@ import type { WorkflowSnapshot } from "@beep/workflow/WorkflowSnapshot"
 import type { Observation, Reply, Schedule } from "./Schedules.ts"
 import { decision, target } from "./Schedules.ts"
 
+interface Site {
+  readonly first: boolean
+  readonly name: string
+}
+interface Delivery {
+  readonly run: string
+  readonly event: string
+}
 const publish = CatalogName.make("publish")
 const notify = CatalogName.make("notify")
 const definition = (events: ReadonlyArray<string>) => {
@@ -55,10 +62,13 @@ const view = (snapshot: WorkflowSnapshot) =>
 
 export type ObservationError = DefinitionNotFound | DefinitionRefused | VersionTaken | RunNotFound | Cause.TimeoutError
 
-export const observe = Effect.fnUntraced(function* (
-  engine: boolean,
-  s: Schedule
-): Effect.fn.Return<Observation, ObservationError> {
+export const observe = Effect.fnUntraced(function* ({
+  engine,
+  s
+}: {
+  readonly engine: boolean
+  readonly s: Schedule
+}): Effect.fn.Return<Observation, ObservationError> {
   const entered = yield* Deferred.make<void>()
   const release = yield* Deferred.make<void>()
   const trace: Array<string> = []
@@ -68,24 +78,24 @@ export const observe = Effect.fnUntraced(function* (
   let held = false
   let paused = false
   let injected = false
-  const reserveFault = (first: boolean, name: string) => {
+  const reserveFault = ({ first, name }: Site) => {
     const fail = first && !injected && name === s.fault
     if (fail) injected = true
     return fail
   }
-  const pause = Effect.fnUntraced(function* (first: boolean, name: string): Effect.fn.Return<void> {
+  const pause = Effect.fnUntraced(function* ({ first, name }: Site): Effect.fn.Return<void> {
     if (!first || paused || name !== s.hold) return
     paused = true
     held = true
     yield* Deferred.succeed(entered, undefined)
     yield* Deferred.await(release)
   })
-  const deliver = (run: string, event: string) => {
+  const deliver = ({ run, event }: Delivery) => {
     const message = `${run}:${event}:${event === "approve" && s.provisional ? "provisional" : "final"}`
     messages.push(message)
     trace.push(`deliver:${message}`)
   }
-  const isFirstEvent = (run: string, event: string) => run === "one" && event === decision(A.headNonEmpty(s.calls))
+  const isFirstEvent = ({ run, event }: Delivery) => run === "one" && event === decision(A.headNonEmpty(s.calls))
   const catalog = WorkflowCatalog.layerMemory({
     guards: [],
     events: A.map(events, (name) => ({ name, decode: (payload) => Effect.succeed(payload === "one" ? "one" : "two") })),
@@ -97,15 +107,15 @@ export const observe = Effect.fnUntraced(function* (
         actions.push(action)
         trace.push(`enter:${action}`)
         if (held && run === "one") trace.push("overlap")
-        const first = isFirstEvent(run, event.name)
+        const first = isFirstEvent({ run, event: event.name })
         // Reserve the fault before waiting so a duplicate cannot steal it.
-        const fail = reserveFault(first, name)
-        yield* pause(first, name)
+        const fail = reserveFault({ first, name })
+        yield* pause({ first, name })
         if (fail) {
           trace.push(`fault:${action}`)
           return yield* Effect.die("injected")
         }
-        if (name === publish) deliver(run, event.name)
+        if (name === publish) deliver({ run, event: event.name })
         trace.push(`leave:${action}`)
       })
     }))
@@ -120,13 +130,21 @@ export const observe = Effect.fnUntraced(function* (
     const one = yield* service.start("decision", 1)
     const second = A.some(s.calls, (letter) => target(letter) === "two")
     const two = second ? yield* service.start("decision", 1) : one
-    const send = Effect.fnUntraced(function* (letter: string, index: number): Effect.fn.Return<Reply> {
+    const send = Effect.fnUntraced(function* ({
+      letter,
+      index
+    }: {
+      readonly letter: string
+      readonly index: number
+    }): Effect.fn.Return<Reply> {
       const run = target(letter)
       const start = trace.push(`call:${index}:${letter}`)
       const exit = yield* service.send(run === "one" ? one : two, decision(letter), run).pipe(Effect.exit)
-      const result = Exit.isFailure(exit)
-        ? "Failed"
-        : `${exit.value.kind}:${exit.value.kind === "Refused" ? exit.value.refusal.kind : A.join(exit.value.actions, ",")}:${view(exit.value.snapshot)}`
+      const result = Exit.match(exit, {
+        onFailure: () => "Failed",
+        onSuccess: (value) =>
+          `${value.kind}:${value.kind === "Refused" ? value.refusal.kind : A.join(value.actions, ",")}:${view(value.snapshot)}`
+      })
       if (held && run === "one" && index !== 0) trace.push("overlap")
       const end = trace.push(`return:${index}:${result}`)
       return { start, end, letter, result }
@@ -136,11 +154,13 @@ export const observe = Effect.fnUntraced(function* (
     let progress = true
     if (s.hold === "none") {
       for (const [i, letter] of s.calls.entries()) {
-        const reply = yield* send(letter, i)
+        const reply = yield* send({ letter, index: i })
         replies.push(reply)
       }
     } else {
-      const first = yield* send(A.headNonEmpty(s.calls), 0).pipe(Effect.forkChild({ startImmediately: true }))
+      const first = yield* send({ letter: A.headNonEmpty(s.calls), index: 0 }).pipe(
+        Effect.forkChild({ startImmediately: true })
+      )
       const waiting: Array<Fiber.Fiber<Reply>> = []
       const probe = yield* Effect.gen(function* () {
         yield* Deferred.await(entered).pipe(Effect.timeout("2 seconds"))
@@ -155,17 +175,22 @@ export const observe = Effect.fnUntraced(function* (
           Effect.forkChild({ startImmediately: true })
         )
         for (const [i, letter] of A.tailNonEmpty(s.calls).entries()) {
-          const child = yield* send(letter, i + 1).pipe(Effect.forkChild({ startImmediately: true }))
+          const child = yield* send({ letter, index: i + 1 }).pipe(Effect.forkChild({ startImmediately: true }))
           waiting.push(child)
         }
         yield* Effect.yieldNow
         for (const [i, letter] of A.tailNonEmpty(s.calls).entries()) {
           if (target(letter) === "two") {
-            const done = yield* Fiber.join(A.getUnsafe(waiting, i)).pipe(Effect.timeoutOption("1 second"))
-            if (O.isNone(done)) {
-              trace.push(`pending:${i + 1}`)
-              progress = false
-            }
+            yield* Fiber.join(A.getUnsafe(waiting, i)).pipe(
+              Effect.timeoutOrElse({
+                duration: "1 second",
+                orElse: () =>
+                  Effect.sync(() => {
+                    trace.push(`pending:${i + 1}`)
+                    progress = false
+                  })
+              })
+            )
           }
         }
         return pending
