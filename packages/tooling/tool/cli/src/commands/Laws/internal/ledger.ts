@@ -1684,10 +1684,10 @@ export const editLedger = (): EditLedger => {
     const tree = yield* O.match(known, {
       onSome: Effect.succeed,
       onNone: Effect.fnUntraced(function* (): Effect.fn.Return<EditTree, RepoError, Repo> {
-        const base = yield* O.match(HashMap.get(bases, repo.root), {
-          onSome: Effect.succeedSome,
-          onNone: leftMain
-        })
+        const base = yield* bases.pipe(
+          HashMap.get(repo.root),
+          O.match({ onSome: Effect.succeedSome, onNone: leftMain })
+        )
         if (O.isNone(base)) return yield* RepoError.make({ path: shard, message: "No merge base with main" })
         bases = HashMap.set(bases, repo.root, base.value)
         const listed = yield* repo.run("git", [
