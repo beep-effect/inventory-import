@@ -15,6 +15,7 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
+import { installSharedHooks } from "../Hook/ShareHooks.task.ts"
 import { census } from "./Conflicts.task.ts"
 import { runDriver, runInstall } from "./Driver.task.ts"
 import { regeneratePages } from "./Regenerate.task.ts"
@@ -95,12 +96,21 @@ export const conflictsMergeCommand = Command.make(
  *
  * @category programs
  */
-export const conflictsInstallCommand = Command.make("install", {}, () => runInstall()).pipe(
+export const conflictsInstallCommand = Command.make(
+  "install",
+  {
+    shareHooks: Flag.Boolean("share-hooks").pipe(
+      Flag.withDescription("Set up automatic hook updates for this clone during bun install"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ shareHooks }) => (shareHooks ? Effect.andThen(runInstall(), installSharedHooks) : runInstall())
+).pipe(
   Command.withShortDescription(
-    "Register the merge driver, the documentation and orphaned-folder hooks and Lefthook, and set the SSH keepalive"
+    "Register the merge driver, the documentation and orphaned-folder hooks and Lefthook, and set the SSH keepalive. With --share-hooks, set up hook updates too"
   ),
   Command.withDescription(
-    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. It registers the post-checkout and post-merge hooks too, which run `leftovers folders --hook --remove`: a checkout, a merge or a rebase that takes a package away has what it left of the package removed, in that checkout only; they do nothing where nothing is installed and never fail a checkout. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It also sets `core.sshCommand` to `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6`, so a push's connection stays alive while the pre-push hook runs: only where no git configuration it reads (the clone's, the person's, the system's) has a `core.sshCommand`; one already set is left as it is, and the line says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over it, and a `GIT_SSH` in the environment no longer applies once it is written. A keepalive git could not write is a sentence on standard error, never a failed install. It writes the same values each time, and outside a git clone it says so and writes nothing."
+    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. It registers the post-checkout and post-merge hooks too, which run `leftovers folders --hook --remove`: a checkout, a merge or a rebase that takes a package away has what it left of the package removed, in that checkout only; they do nothing where nothing is installed and never fail a checkout. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It also sets `core.sshCommand` to `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6`, so a push's connection stays alive while the pre-push hook runs: only where no git configuration it reads (the clone's, the person's, the system's) has a `core.sshCommand`; one already set is left as it is, and the line says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over it, and a `GIT_SSH` in the environment no longer applies once it is written. A keepalive git could not write is a sentence on standard error, never a failed install. Outside a git clone it says so and writes nothing. With --share-hooks, bun install also selects the latest locally fetched origin/main hooks and, when available, enables a systemd user timer. It skips this step in CI or when beep.autoShareHooks is false."
   ),
   examples([{ does: "Registers the merge driver and sets a push's SSH keepalive in this clone" }])
 )

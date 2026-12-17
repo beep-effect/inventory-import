@@ -52,7 +52,7 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
-import { SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import { DeciderOff, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -162,7 +162,7 @@ const hosted = Effect.fnUntraced(function* (input: {
   const built = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
-      Layer.provide(Layer.mergeAll(suggester, status, allowance)),
+      Layer.provide(Layer.mergeAll(suggester, status, allowance, DeciderOff)),
       Layer.provide(SuggestionStoreOnDrafts),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
