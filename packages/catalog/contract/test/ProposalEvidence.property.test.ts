@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -96,13 +97,21 @@ it.effect(
       })
     )
     expect(withId.suggestionId).toBe(id)
+    expect(withId).not.toHaveProperty("score")
     const withoutId = yield* Proposal.encodeEffect(
       Proposal.make({ ...traits, reading: ProposalReading.cases.Question.make({}) })
     )
     expect(withoutId).not.toHaveProperty("suggestionId")
 
     const suggested = yield* Proposal.decodeEffect(withId)
+    expect(suggested.score).toEqual(O.none())
     expect(suggested.reading).toEqual(ProposalReading.cases.Suggested.make({ suggestionId: id, confidence: "Low" }))
+    const scored = yield* Proposal.decodeEffect({ ...withId, score: 0.83 })
+    expect(scored.score).toEqual(O.some(0.83))
+    expect(scored.reading).toEqual(suggested.reading)
+    const scoredWire = yield* Proposal.encodeEffect(scored)
+    expect(scoredWire).toEqual({ ...withId, score: 0.83 })
+
     const question = yield* Proposal.decodeEffect(withoutId)
     expect(question.reading).toEqual(ProposalReading.cases.Question.make({}))
     const form = yield* Proposal.decodeEffect({ ...withoutId, confidence: "High", lossless: true })

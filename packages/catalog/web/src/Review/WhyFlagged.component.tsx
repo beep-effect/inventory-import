@@ -26,8 +26,9 @@ import { readerFormatters, readerWording } from "@inventory/client/Reader.atoms"
 import type { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Code } from "@inventory/ui/Code.component"
 
+import { SuggestionConfidence } from "../Import/SuggestionConfidence.component.tsx"
 import { ReviewScreen, reviewKindLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
-import { readerProposalSentence } from "./WhyFlagged.rules.ts"
+import { readerProposalPresentation } from "./WhyFlagged.rules.ts"
 
 /** How many rows the panel lists in full; past it, it says how many more and how to narrow the view. */
 const listed = 100
@@ -136,11 +137,20 @@ export function WhyFlagged(props: WhyFlaggedProps) {
                   {words.say(problem.reason, rowReasons)}
                   {O.match(problem.proposal, {
                     onNone: () => null,
-                    onSome: (proposal) => (
-                      <span className="block text-muted-foreground">
-                        {readerProposalSentence(words)(proposal)} {words.say(proposal.basis, proposalEvidence)}
-                      </span>
-                    )
+                    onSome: (proposal) => {
+                      const { confidence, scoreLabel, sentence } = readerProposalPresentation(words)(proposal)
+                      return (
+                        <span className="block text-muted-foreground">
+                          {sentence}{" "}
+                          {O.isSome(scoreLabel) ? (
+                            <>
+                              <SuggestionConfidence confidence={confidence} scoreLabel={scoreLabel} />{" "}
+                            </>
+                          ) : null}
+                          {words.say(proposal.basis, proposalEvidence)}
+                        </span>
+                      )
+                    }
                   })}
                 </li>
               ))}

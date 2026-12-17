@@ -40,6 +40,10 @@ export function Reason(props: ReasonProps) {
           by: props.fix.by,
           confidence: props.fix.confidence
         })}
+        {O.match(props.fix.why.scoreLabel, {
+          onNone: () => null,
+          onSome: (label) => <span className="font-normal text-muted-foreground">{` · ${label}`}</span>
+        })}
         .
       </span>{" "}
       {why.basis}

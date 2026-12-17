@@ -21,6 +21,11 @@ import { $I } from "../../internal/identity.ts"
 export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
   S.Struct({
     basis: S.String.pipe(S.annotateKey({ description: "The rule or the model behind the fix" })),
+    scoreLabel: S.String.pipe(
+      S.annotateKey({ description: "The reader's wording for the model's score, when one is available" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     detail: S.String.pipe(
       S.annotateKey({ description: "A few more words, when the basis needs them" }),
       S.OptionFromOptionalKey,
@@ -110,6 +115,7 @@ export declare namespace Why {
    */
   export interface Encoded {
     readonly basis: string
+    readonly scoreLabel?: string
     readonly detail?: string
     readonly alternatives?: ReadonlyArray<string>
     readonly labels?: ReadonlyArray<string>

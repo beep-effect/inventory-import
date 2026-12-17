@@ -60,6 +60,7 @@ import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 
+import { suggestionScoreLabel } from "../Import/SuggestionScore.rules.ts"
 import { dimensionsCellText, tagsCellText, vendorsCellText } from "../Items/ItemText.rules.ts"
 import { storedChoice } from "./ImportReview.data.ts"
 import { ReviewScreen, reviewFieldLabel, reviewKindLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
@@ -122,6 +123,7 @@ const toFix: {
     label: ProblemKindId.is.Spaces(proposal.kind) ? O.some(words.say(c.TrimValue.make({}), reviewScreen)) : O.none(),
     why: {
       basis: words.say(proposal.basis, proposalEvidence),
+      scoreLabel: suggestionScoreLabel(words)(proposal),
       // What each value means, when the values do not speak for themselves (for example, which part of an ambiguous
       // date is the month): the words on
       // the buttons that take them.
