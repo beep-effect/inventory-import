@@ -10,7 +10,6 @@ import * as Domain from "@alchemy.run/domain"
 
 import { $I } from "../internal/identity.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
-import type { Decider } from "./Decider.external.ts"
 
 /**
  * Whether the model asked to score fixes can be asked now
@@ -21,7 +20,6 @@ import type { Decider } from "./Decider.external.ts"
  * when one will be made. It is declared apart from `Decider`, the scorer's answer, and every adapter of the one gives
  * the other.
  *
- * @see {@link Decider} for the score it guards
  * @category models
  */
 export class DeciderStatus extends Domain.ExternalSystem(
