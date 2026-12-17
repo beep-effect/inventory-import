@@ -63,7 +63,12 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
         (name) => `*** Update File: ${repo.join(other, "packages/x/src", name + ".ts")}`
       )
       const reply = yield* repo.run("bun", [repo.join(repo.root, cli, "src/bin.main.ts"), "hook", "edit"], {
-        stdin: json({ conversation_id: "private-cursor-id", tool_input: { patch: A.join(files, "\n") } }),
+        stdin: json({
+          session_id: null,
+          sessionId: 42,
+          conversation_id: "private-cursor-id",
+          tool_input: { patch: A.join(files, "\n") }
+        }),
         env: { BEEP_EDIT_HARNESS: "cursor" }
       })
       expect(reply.code, reply.stderr).toBe(0)
@@ -96,7 +101,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       yield* repo.write(stage, before + "\n// A different checkout revision.\n")
       const mixed = yield* repo.run("bun", [repo.join(repo.root, cli, "src/bin.main.ts"), "hook", "edit"], {
         stdin: json({ tool_input: { file_path: repo.join(other, "packages/x/src/first.ts") } }),
-        env: { BEEP_EDIT_HARNESS: "codex" }
+        env: { BEEP_EDIT_HARNESS: "codex", CODEX_THREAD_ID: "private-codex-thread" }
       })
       expect(mixed.code).toBe(2)
       expect(mixed.stderr).toContain("dual:check")
@@ -105,6 +110,8 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       expect(updated).toHaveLength(4)
       const last = yield* Effect.fromOption(A.last(updated))
       const forwarded = yield* EditRecord.FromJson.decodeEffect(last)
+      expect(after).not.toContain("private-codex-thread")
+      const codexHash = yield* Effect.fromOption(forwarded.sessionHash)
       expect(forwarded.hookDigest).toEqual(O.none())
       expect(O.flatMap(forwarded.diagnostic, (timing) => timing.first)).toEqual(A.head(first))
 
@@ -150,6 +157,30 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       expect(selected).toHaveLength(2)
       expect(A.head(selected)).toEqual(A.head(digests))
       expect(A.last(selected)).not.toEqual(A.head(digests))
+
+      yield* repo.write(primaryStage, before)
+      // A clean shared checkout with the report but only the old entry point must stay unused.
+      const program = repo.join(repo.root, cli, "src/commands/Hook/EditOnce.task.ts")
+      const current = yield* repo.text(program)
+      yield* repo.write(program, Str.replace("export const editHookWithSession", "const editHookWithSession")(current))
+      yield* committed("simulate the older session decoder")
+      yield* git(["update-ref", "refs/remotes/origin/main", "HEAD"])
+      const fallback = yield* repo.run("bun", [repo.join(other, cli, "src/bin.main.ts"), "hook", "edit"], {
+        cwd: other,
+        stdin: json({ tool_input: { file_path: "packages/x/src/first.ts" } }),
+        env: { BEEP_EDIT_HARNESS: "claude-code", CLAUDE_CODE_SESSION_ID: "private-claude-session" }
+      })
+      expect(fallback.code, fallback.stderr).toBe(2)
+      const log = yield* repo.text(repo.join(repo.root, ".git/beep/edit-hook.ndjson"))
+      expect(log).not.toContain("private-claude-session")
+      const observed = yield* readLines(log)
+      expect(observed).toHaveLength(7)
+      const latest = yield* Effect.fromOption(A.last(observed))
+      const attributed = yield* EditRecord.FromJson.decodeEffect(latest)
+      expect(attributed.harness).toEqual(O.some("claude-code"))
+      expect(attributed.hookRoute).toEqual(O.some("Local"))
+      const claudeHash = yield* Effect.fromOption(attributed.sessionHash)
+      expect(claudeHash).not.toBe(codexHash)
     })
   )
 )

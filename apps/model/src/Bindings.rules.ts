@@ -4,12 +4,14 @@
  * also receives an uncached Hyperdrive binding. Where the stack names operators, both Workers read the same operator
  * list, so the model's Worker knows a named operator's own session. Bundled Workers read their bindings from the
  * execution environment.
- * In local development both Workers receive the same OTLP endpoint and headers.
+ * In local development both Workers receive the same OTLP endpoint and headers. Where the stack is given a GitHub
+ * token for the knowledge model, the model's Worker alone reads the repository with it.
  *
  * **Details**
  *
  * decision: 2026-11-27-model-database-declaration
  * decision: 2026-12-16-the-models-worker-reads-the-operator-list-itself
+ * decision: 2026-12-17-the-model-worker-reads-github-for-evidence-and-plans
  *
  * @packageDocumentation
  */
@@ -25,6 +27,7 @@ import type * as Cloudflare from "@alchemy.run/cloudflare"
 import type { D1Database } from "@cloudflare/workers-types"
 
 import { Invariant } from "@inventory/kernel/Invariant"
+import { knowledgeGitHubSettings } from "@inventory/knowledge-host/KnowledgeGitHub"
 
 import { $I } from "./internal/identity.ts"
 
@@ -96,7 +99,21 @@ export const modelWorkerEnv = (bound: {
     readonly fallbackModels: string
     readonly key?: Cloudflare.WorkerBindingResource
   }
+  readonly knowledge?: {
+    readonly token: Cloudflare.WorkerBindingResource
+    readonly organization: string
+  }
 }): Cloudflare.WorkerBindingProps => ({
+  // The repository the knowledge model reads its evidence, probes and plans from, read by `knowledgeGitHubSource`.
+  ...O.match(O.fromUndefinedOr(bound.knowledge), {
+    onNone: () => ({}),
+    onSome: ({ token, organization }) => ({
+      [knowledgeGitHubSettings.token]: token,
+      [knowledgeGitHubSettings.organization]: organization,
+      [knowledgeGitHubSettings.owner]: "beep-effect",
+      [knowledgeGitHubSettings.repo]: "inventory-import"
+    })
+  }),
   // The model a suggestion pass asks: the same ids and key the site is given, read by `aiSettings`.
   ...O.match(O.fromUndefinedOr(bound.ai), {
     onNone: () => ({}),

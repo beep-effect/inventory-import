@@ -104,8 +104,11 @@ means the version could not be established. A refusal shows the hook caught a pr
 `Shared` means the selected shared program ran. `Local` includes intentional local calls and
 fallbacks. `Relayed` means another checkout answered. Its revision can be unknown with older
 hooks. Session hashes use the clone's common Git directory, harness and the first nonblank
-`session_id`, `sessionId` or `conversation_id` in the original payload. Only the hash goes
-into the existing local edit log. The report abbreviates hashes and counts unidentified records
+`session_id`, `sessionId` or `conversation_id` in the original payload. Non-string fields are ignored. If none is usable,
+Claude Code and Codex fall back to their respective `CLAUDE_CODE_SESSION_ID` and
+`CODEX_THREAD_ID` environment values. These can name a parent session when inherited.
+An updated caller keeps its own edit program until the shared program also supports
+independent ID fields and the harness fallback. Only the hash goes into the existing local edit log. The report abbreviates hashes and counts unidentified records
 separately. It covers the current log and its previous rotation. A quiet session can remain
 listed after it exits, and a session with no recorded edits cannot appear.
 

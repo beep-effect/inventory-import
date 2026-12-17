@@ -116,6 +116,10 @@ jobs:
       TELEMETRY_TRACE_SAMPLING_RATE: ${{ vars.TELEMETRY_TRACE_SAMPLING_RATE }}
       TELEMETRY_COLLECTOR_URL: ${{ vars.TELEMETRY_COLLECTOR_URL }}
       TELEMETRY_COLLECTOR_AUTHORIZATION: ${{ secrets.TELEMETRY_COLLECTOR_AUTHORIZATION }}
+      # The read-only token the model Worker reads the repository's evidence and plans with (a secret), and the
+      # organization whose knowledge the repository holds (a variable). Both unset, the readers read nothing.
+      KNOWLEDGE_GITHUB_TOKEN: ${{ secrets.KNOWLEDGE_GITHUB_TOKEN }}
+      KNOWLEDGE_GITHUB_ORGANIZATION: ${{ vars.KNOWLEDGE_GITHUB_ORGANIZATION }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -240,6 +244,10 @@ jobs:
       TELEMETRY_TRACE_SAMPLING_RATE: ${{ vars.TELEMETRY_TRACE_SAMPLING_RATE }}
       TELEMETRY_COLLECTOR_URL: ${{ vars.TELEMETRY_COLLECTOR_URL }}
       TELEMETRY_COLLECTOR_AUTHORIZATION: ${{ secrets.TELEMETRY_COLLECTOR_AUTHORIZATION }}
+      # The read-only token the model Worker reads the repository's evidence and plans with (a secret), and the
+      # organization whose knowledge the repository holds (a variable). Both unset, the readers read nothing.
+      KNOWLEDGE_GITHUB_TOKEN: ${{ secrets.KNOWLEDGE_GITHUB_TOKEN }}
+      KNOWLEDGE_GITHUB_ORGANIZATION: ${{ vars.KNOWLEDGE_GITHUB_ORGANIZATION }}
     steps:
       # The release commit: the one CI checked and the guard passed.
       - uses: actions/checkout@v7

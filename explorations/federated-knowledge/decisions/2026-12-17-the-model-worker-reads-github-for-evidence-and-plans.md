@@ -18,6 +18,9 @@ governs:
   - packages/knowledge/host/src/PlanSteps.adapter.ts
   - packages/knowledge/host/src/ProbeReader.adapter.ts
   - apps/inventory/src/server/Knowledge.layer.ts
+  - apps/model/src/Bindings.rules.ts
+  - apps/model/src/Knowledge.host.ts
+  - packages/infra/src/Inventory.stack.ts
 ---
 
 # The model Worker reads GitHub for evidence, probes and plans
