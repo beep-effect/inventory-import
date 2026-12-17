@@ -32,9 +32,12 @@ import { $I } from "../../internal/identity.ts"
  * import * as Effect from "effect/Effect"
  * import { WorkItemKey } from "@inventory/knowledge-domain/WorkItem/values/WorkItemKey.value"
  *
- * const organizationOf = WorkItemKey.decodeEffect("org_prairie/goals/forms#7").pipe(
- *   Effect.map(([organizationId]) => organizationId)
+ * const organizationOf = await WorkItemKey.decodeEffect("org_prairie/goals/forms#7").pipe(
+ *   Effect.map(([organizationId]) => organizationId),
+ *   Effect.runPromise
  * )
+ * organizationOf
+ * // => "org_prairie"
  * ```
  *
  * @see {@link WorkItemKey.Encoded} for the key as the aggregate writes it.
