@@ -45,7 +45,10 @@ const holdsWhen = (held: boolean): ProbeAnswer => (held ? "Holds" : "Fails")
 const stateOf = (pull: GitHubPullRequest): Probe.PullRequestState["is"] =>
   O.isSome(pull.merged_at)
     ? "Merged"
-    : GitHubPullRequestState.match(pull.state, { open: () => "Open", closed: () => "Closed" })
+    : GitHubPullRequestState.match(pull.state, {
+        open: (): Probe.PullRequestState["is"] => "Open",
+        closed: (): Probe.PullRequestState["is"] => "Closed"
+      })
 
 /** A finished check run's conclusion in the probe's words, none for one the probe has no word for. */
 const conclusionOf = (run: GitHubCheckRun): O.Option<Conclusion> =>
@@ -96,24 +99,31 @@ export const ProbeReaderGitHub: Layer.Layer<ProbeReader, Config.ConfigError, Htt
     > {
       const asked = Probe.match(probe, {
         PullRequestState: (wanted) =>
-          github
-            .pullRequest(wanted.number)
-            .pipe(Effect.map((pull) => holdsWhen(O.exists(pull, (found) => stateOf(found) === wanted.is)))),
+          github.pullRequest(wanted.number).pipe(
+            Effect.map((pull) =>
+              pull.pipe(
+                O.exists((found) => stateOf(found) === wanted.is),
+                holdsWhen
+              )
+            )
+          ),
         GoalDone: (wanted) =>
           github.texts([`${branch}:goals/${wanted.goal}/SPEC.md`, `${branch}:goals/${wanted.goal}/PLAN.md`]).pipe(
             Effect.flatMap((files) =>
               unreadable(
                 Effect.all(
                   {
-                    spec: Effect.transposeOption(O.map(O.flatten(A.get(files, 0)), S.decodeEffect(SpecText))),
-                    plan: Effect.transposeOption(O.map(O.flatten(A.get(files, 1)), S.decodeEffect(PlanTable)))
+                    spec: A.get(files, 0).pipe(O.flatten, O.map(S.decodeEffect(SpecText)), Effect.transposeOption),
+                    plan: A.get(files, 1).pipe(O.flatten, O.map(S.decodeEffect(PlanTable)), Effect.transposeOption)
                   },
                   { concurrency: 1 }
                 )
               )
             ),
             Effect.map(({ plan, spec }) =>
-              holdsWhen(O.exists(spec, SpecStanding.isDone) && !A.some(A.flatten(O.toArray(plan)), PlanStepRow.isOpen))
+              holdsWhen(
+                O.exists(spec, SpecStanding.isDone) && !plan.pipe(O.toArray, A.flatten, A.some(PlanStepRow.isOpen))
+              )
             )
           ),
         CheckConclusion: (wanted) =>
@@ -123,26 +133,34 @@ export const ProbeReaderGitHub: Layer.Layer<ProbeReader, Config.ConfigError, Htt
                 onNone: (): ProbeAnswer => "Fails",
                 onSome: (run): ProbeAnswer =>
                   GitHubCheckStatus.is.completed(run.status)
-                    ? holdsWhen(O.contains(conclusionOf(run), wanted.is))
+                    ? conclusionOf(run).pipe(O.contains(wanted.is), holdsWhen)
                     : "NotChecked"
               })
             )
           ),
         FileDigestAtHead: (wanted) =>
-          github
-            .file({ path: wanted.path, ref: branch })
-            .pipe(Effect.map((bytes) => holdsWhen(O.exists(bytes, (found) => contentDigest(found) === wanted.digest)))),
+          github.file({ path: wanted.path, ref: branch }).pipe(
+            Effect.map((bytes) =>
+              bytes.pipe(
+                O.exists((found) => contentDigest(found) === wanted.digest),
+                holdsWhen
+              )
+            )
+          ),
         DecisionAnswered: (wanted) =>
           github.file({ path: `${wanted.decision}.md`, ref: branch }).pipe(
             Effect.flatMap((bytes) =>
-              unreadable(
-                Effect.transposeOption(
-                  O.map(bytes, (found) => S.decodeEffect(Frontmatter)(new TextDecoder().decode(found)))
-                )
+              bytes.pipe(
+                O.map((found) => S.decodeEffect(Frontmatter)(new TextDecoder().decode(found))),
+                Effect.transposeOption,
+                unreadable
               )
             ),
             Effect.map((fields) =>
-              holdsWhen(O.exists(fields, (found) => O.contains(R.get(found, "state"), "answered")))
+              fields.pipe(
+                O.exists((found) => O.contains(R.get(found, "state"), "answered")),
+                holdsWhen
+              )
             )
           )
       })

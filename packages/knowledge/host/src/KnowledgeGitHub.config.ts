@@ -40,7 +40,7 @@ export const knowledgeGitHubSettings = {
 } as const
 
 /**
- * A GitHub account or repository name: letters, digits, `.`, `_` and `-`.
+ * A GitHub account or repository name. It holds letters, digits, `.`, `_` and `-`.
  *
  * @category models
  */
@@ -58,7 +58,7 @@ export declare namespace GitHubName {
 }
 
 /**
- * A branch name: letters, digits, `.`, `_`, `-` and `/`.
+ * The branch the knowledge model reads plans and decisions at. Its name holds letters, digits, `.`, `_`, `-` and `/`.
  *
  * @category models
  */

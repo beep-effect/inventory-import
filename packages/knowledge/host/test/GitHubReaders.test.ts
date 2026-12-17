@@ -31,6 +31,7 @@ import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import type { ProbeAnswer } from "@inventory/knowledge-contract/values/ProbeAnswer.value"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
+import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { EvidenceReader } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
 import { PlanSteps } from "@inventory/knowledge-domain/WorkItem/PlanSteps.port"
 import { ProbeReader } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
@@ -216,11 +217,13 @@ const settings = ConfigProvider.layer(
 )
 
 const readers: Layer.Layer<EvidenceReader | PlanSteps | ProbeReader | Requests> = Layer.unwrap(
-  Effect.map(recordingHttp(), (http) =>
-    Layer.mergeAll(EvidenceReaderGitHub, PlanStepsGitHub, ProbeReaderGitHub).pipe(
-      Layer.provideMerge(http),
-      Layer.provide(settings),
-      Layer.orDie
+  recordingHttp().pipe(
+    Effect.map((http) =>
+      Layer.mergeAll(EvidenceReaderGitHub, PlanStepsGitHub, ProbeReaderGitHub).pipe(
+        Layer.provideMerge(http),
+        Layer.provide(settings),
+        Layer.orDie
+      )
     )
   )
 ).pipe(Layer.merge(capturedLogs))
@@ -299,7 +302,7 @@ describe("the knowledge model's GitHub readers", () => {
         const steps = yield* plans.list(organizationId)
         const stranger = yield* plans.list(otherOrganization)
 
-        deepStrictEqual(steps, ["goals/alpha#2", "goals/alpha#3"])
+        deepStrictEqual(steps, [WorkItemRef.make("goals/alpha#2"), WorkItemRef.make("goals/alpha#3")])
         deepStrictEqual(stranger, [])
       })
     )
@@ -321,12 +324,12 @@ describe("the knowledge model's GitHub readers", () => {
       "refuses a GitHub 5xx as StorageUnavailable, and a probe on it as not checked",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, EvidenceReader | ProbeReader> {
         const reader = yield* EvidenceReader
-        const refusal = yield* reader
+        const during = yield* reader
           .open({ organizationId, pointer: Pointer.cases.PullRequest.make({ number: 500, head }) })
-          .pipe(Effect.flip)
+          .pipe(Effect.match({ onFailure: (refusal): string => refusal.during, onSuccess: (): string => "Opened" }))
         const probed = yield* answerOf(Probe.cases.PullRequestState.make({ number: 500, is: "Merged" }))
 
-        strictEqual(refusal.during, "Read")
+        strictEqual(during, "Read")
         assertSome(probed, "NotChecked")
       })
     )
@@ -337,14 +340,20 @@ describe("the knowledge model's GitHub readers", () => {
         const reader = yield* EvidenceReader
         const refusal = yield* reader
           .open({ organizationId, pointer: Pointer.cases.PullRequest.make({ number: 500, head }) })
-          .pipe(Effect.flip)
+          .pipe(
+            Effect.match({
+              onFailure: (refused) => ({ during: refused.during, text: Formatter.format(refused) }),
+              onSuccess: () => ({ during: "Opened", text: "" })
+            })
+          )
         const requests = yield* Requests
         const seen = yield* requests.all
 
         assertTrue(A.every(seen, (request) => O.contains(request.authorization, `Bearer ${token}`)))
         assertTrue(A.isReadonlyArrayNonEmpty(logged))
         assertFalse(A.some(logged, Str.includes(token)))
-        assertFalse(Str.includes(token)(Formatter.format(refusal)))
+        strictEqual(refusal.during, "Read")
+        assertFalse(Str.includes(token)(refusal.text))
       })
     )
   })

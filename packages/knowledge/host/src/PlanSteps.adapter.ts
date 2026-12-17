@@ -54,25 +54,27 @@ export const PlanStepsGitHub: Layer.Layer<PlanSteps, Config.ConfigError, HttpCli
       const slugs = A.filter(folders.names, S.is(GoalSlug))
       const specs = yield* github.texts(A.map(slugs, (slug) => `${folders.commit}:goals/${slug}/SPEC.md`))
       const standings = yield* unreadable(
-        Effect.forEach(specs, (spec) => Effect.transposeOption(O.map(spec, S.decodeEffect(SpecText))), {
+        Effect.forEach(specs, (spec) => spec.pipe(O.map(S.decodeEffect(SpecText)), Effect.transposeOption), {
           concurrency: 1
         })
       )
       const active = A.getSomes(
-        A.zipWith(slugs, standings, (slug, standing) => O.as(O.filter(standing, SpecStanding.isActive), slug))
+        A.zipWith(slugs, standings, (slug, standing) => standing.pipe(O.filter(SpecStanding.isActive), O.as(slug)))
       )
       const plans = yield* github.texts(A.map(active, (slug) => `${folders.commit}:goals/${slug}/PLAN.md`))
       const tables = yield* unreadable(
-        Effect.forEach(plans, (plan) => Effect.transposeOption(O.map(plan, S.decodeEffect(PlanTable))), {
+        Effect.forEach(plans, (plan) => plan.pipe(O.map(S.decodeEffect(PlanTable)), Effect.transposeOption), {
           concurrency: 1
         })
       )
       return A.flatten(
         A.zipWith(active, tables, (slug, table) =>
-          A.getSomes(
-            A.map(A.filter(A.flatten(O.toArray(table)), PlanStepRow.isOpen), (row) =>
-              S.decodeOption(WorkItemRef)(`goals/${slug}#${row.step}`)
-            )
+          table.pipe(
+            O.toArray,
+            A.flatten,
+            A.filter(PlanStepRow.isOpen),
+            A.map((row) => S.decodeOption(WorkItemRef)(`goals/${slug}#${row.step}`)),
+            A.getSomes
           )
         )
       )

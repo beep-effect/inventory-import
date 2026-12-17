@@ -22,7 +22,7 @@ import * as Str from "effect/String"
 import { $I } from "./identity.ts"
 
 /**
- * A goal's folder name under `goals/`: lowercase words joined by `-`.
+ * A goal's folder name under goals/. It is lowercase words joined by `-`.
  *
  * @category models
  */
@@ -86,7 +86,8 @@ const fieldsOf = (text: string): R.ReadonlyRecord<string, string> => {
 }
 
 /**
- * A Markdown file's frontmatter fields, each value unquoted; no fields when the file opens with no `---` block.
+ * A Markdown file's frontmatter fields. Each value is unquoted; there are no fields when the file opens with no `---`
+ * block.
  *
  * @category models
  */
@@ -108,7 +109,7 @@ export declare namespace Frontmatter {
 }
 
 /**
- * One row of a plan's step table: its step number, its status cell and the row as written.
+ * One row of a plan's step table. It holds its step number, its status cell and the row as written.
  *
  * @category models
  */
@@ -164,7 +165,7 @@ const stepRowsOf = (text: string): ReadonlyArray<PlanStepRow.Encoded> => {
 }
 
 /**
- * The rows of a plan's step table; none when the plan has no step table.
+ * The rows of a plan's step table. There are none when the plan has no step table.
  *
  * @category models
  */
@@ -186,7 +187,7 @@ export declare namespace PlanTable {
 }
 
 /**
- * What a goal's SPEC says of its completion: its status and how many Acceptance boxes are left unchecked.
+ * What a goal's SPEC says of its completion. It holds its status and how many Acceptance boxes are left unchecked.
  *
  * @category models
  */
@@ -234,7 +235,7 @@ const standingOf = (text: string): SpecStanding.Encoded => {
 }
 
 /**
- * A goal's SPEC read for its standing: its status and its unchecked Acceptance boxes.
+ * A goal's SPEC read for its standing. The standing is its status and its unchecked Acceptance boxes.
  *
  * @category models
  */

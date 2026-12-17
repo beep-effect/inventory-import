@@ -37,7 +37,7 @@ import { knowledgeGitHubSource } from "../KnowledgeGitHub.config.ts"
 import { $I } from "./identity.ts"
 
 /**
- * Whether a pull request is open or closed, as GitHub says it; a merged one is closed with a merge time.
+ * Whether a pull request is open or closed on GitHub. A merged one is closed with a merge time.
  *
  * @category models
  */
@@ -55,7 +55,7 @@ export declare namespace GitHubPullRequestState {
 }
 
 /**
- * Where a check run is, as GitHub says it.
+ * Where a check run is on GitHub.
  *
  * @category models
  */
@@ -78,7 +78,7 @@ export declare namespace GitHubCheckStatus {
 }
 
 /**
- * How a completed check run ended, as GitHub says it.
+ * How a completed check run ended on GitHub.
  *
  * @category models
  */
@@ -134,7 +134,7 @@ export declare namespace GitHubCommitRef {
 }
 
 /**
- * The fields of a GitHub pull request the knowledge model reads.
+ * The fields of a GitHub pull request the model reads.
  *
  * @category models
  */
@@ -188,7 +188,7 @@ export declare namespace GitHubCheckOutput {
 }
 
 /**
- * The fields of a GitHub check run the knowledge model reads.
+ * The fields of a GitHub check run the model reads.
  *
  * @category models
  */
@@ -410,7 +410,7 @@ export const GitHubReadsLive: Layer.Layer<GitHubReads, Config.ConfigError, HttpC
             ): Effect.Effect<O.Option<HttpClientResponse.HttpClientResponse>, HttpClientError.HttpClientError> =>
               response.status === 404
                 ? Effect.succeedNone
-                : Effect.map(HttpClientResponse.filterStatusOk(response), O.some)
+                : response.pipe(HttpClientResponse.filterStatusOk, Effect.asSome)
           )
         )
     const json = HttpClientRequest.accept("application/vnd.github+json")
@@ -432,8 +432,9 @@ export const GitHubReadsLive: Layer.Layer<GitHubReads, Config.ConfigError, HttpC
       )
       const read = found(asked).pipe(
         Effect.flatMap((response) =>
-          Effect.transposeOption(
-            O.map(response, (answer) => Effect.map(answer.arrayBuffer, (bytes) => new Uint8Array(bytes)))
+          response.pipe(
+            O.map((answer) => Effect.map(answer.arrayBuffer, (bytes) => new Uint8Array(bytes))),
+            Effect.transposeOption
           )
         )
       )
@@ -444,7 +445,7 @@ export const GitHubReadsLive: Layer.Layer<GitHubReads, Config.ConfigError, HttpC
       function* (number): Effect.fn.Return<O.Option<GitHubPullRequest>, StorageUnavailable> {
         const read = found(HttpClientRequest.get(`${repository}/pulls/${number}`).pipe(json)).pipe(
           Effect.flatMap((response) =>
-            Effect.transposeOption(O.map(response, HttpClientResponse.schemaBodyJson(GitHubPullRequest)))
+            response.pipe(O.map(HttpClientResponse.schemaBodyJson(GitHubPullRequest)), Effect.transposeOption)
           )
         )
         return yield* unreadable(read)
@@ -455,7 +456,7 @@ export const GitHubReadsLive: Layer.Layer<GitHubReads, Config.ConfigError, HttpC
       function* (runId): Effect.fn.Return<O.Option<GitHubCheckRun>, StorageUnavailable> {
         const read = found(HttpClientRequest.get(`${repository}/check-runs/${runId}`).pipe(json)).pipe(
           Effect.flatMap((response) =>
-            Effect.transposeOption(O.map(response, HttpClientResponse.schemaBodyJson(GitHubCheckRun)))
+            response.pipe(O.map(HttpClientResponse.schemaBodyJson(GitHubCheckRun)), Effect.transposeOption)
           )
         )
         return yield* unreadable(read)
@@ -470,7 +471,7 @@ export const GitHubReadsLive: Layer.Layer<GitHubReads, Config.ConfigError, HttpC
         )
         const read = found(asked).pipe(
           Effect.flatMap((response) =>
-            Effect.transposeOption(O.map(response, HttpClientResponse.schemaBodyJson(GitHubCheckRuns)))
+            response.pipe(O.map(HttpClientResponse.schemaBodyJson(GitHubCheckRuns)), Effect.transposeOption)
           ),
           Effect.map(O.match({ onNone: A.empty<GitHubCheckRun>, onSome: (runs) => runs.check_runs }))
         )
@@ -510,7 +511,7 @@ export const GitHubReadsLive: Layer.Layer<GitHubReads, Config.ConfigError, HttpC
       const files = answer.data.repository
       return A.map(expressions, (_, index) =>
         R.get(files, `f${index}`).pipe(
-          O.flatMap(O.flatten),
+          O.flatten,
           O.flatMap((blob) => blob.text)
         )
       )

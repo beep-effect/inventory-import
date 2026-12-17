@@ -22,7 +22,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
-import type { Span } from "@inventory/knowledge-contract/values/Span.value"
+import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import type { EvidenceReaderShape, Excerpt } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
 import { EvidenceReader } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
 
@@ -82,9 +82,9 @@ export const EvidenceReaderGitHub: Layer.Layer<EvidenceReader, Config.ConfigErro
           GitRange: (range) =>
             github.file({ path: range.path, ref: range.commit }).pipe(
               Effect.map((bytes) =>
-                O.map(
-                  O.flatMap(bytes, (found) => citedRange(new TextDecoder().decode(found), range.span)),
-                  excerptOf
+                bytes.pipe(
+                  O.flatMap((found) => citedRange(new TextDecoder().decode(found), Span.make(range.span))),
+                  O.map(excerptOf)
                 )
               )
             ),
@@ -95,9 +95,9 @@ export const EvidenceReaderGitHub: Layer.Layer<EvidenceReader, Config.ConfigErro
           CheckRun: (cited) =>
             github.checkRun(cited.runId).pipe(
               Effect.map((run) =>
-                O.map(
-                  O.filter(run, (found) => found.head_sha === cited.commit),
-                  (found) =>
+                run.pipe(
+                  O.filter((found) => found.head_sha === cited.commit),
+                  O.map((found) =>
                     excerptOf(
                       A.join(
                         [
@@ -110,22 +110,23 @@ export const EvidenceReaderGitHub: Layer.Layer<EvidenceReader, Config.ConfigErro
                         "\n"
                       )
                     )
+                  )
                 )
               )
             ),
           PlanRow: (cited) =>
             github.file({ path: `goals/${cited.goal}/PLAN.md`, ref: cited.commit }).pipe(
               Effect.flatMap((bytes) =>
-                unreadable(
-                  Effect.transposeOption(
-                    O.map(bytes, (found) => S.decodeEffect(PlanTable)(new TextDecoder().decode(found)))
-                  )
+                bytes.pipe(
+                  O.map((found) => S.decodeEffect(PlanTable)(new TextDecoder().decode(found))),
+                  Effect.transposeOption,
+                  unreadable
                 )
               ),
               Effect.map((table) =>
-                O.map(
-                  O.flatMap(table, (rows) => A.findFirst(rows, (row) => row.step === cited.step)),
-                  (row) => excerptOf(row.line)
+                table.pipe(
+                  O.flatMap((rows) => A.findFirst(rows, (row) => row.step === cited.step)),
+                  O.map((row) => excerptOf(row.line))
                 )
               )
             ),
