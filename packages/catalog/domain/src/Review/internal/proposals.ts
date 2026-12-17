@@ -20,6 +20,7 @@ import {
   suggestionField as suggestionFieldOf,
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { SuggestionBy } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import {
   Category,
   categories as categoryValues,
@@ -216,6 +217,7 @@ const proposeStored: {
         kind: Suggestion.guards.Name(s) ? "Missing" : "Category",
         to: Suggestion.guards.Category(s) && Category.is(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
+        score: SuggestionBy.guards.Model(s.by) ? s.score : O.none(),
         reading: proposalReadings.Suggested.make({ suggestionId: s.id, confidence: s.confidence }),
         basis: s.basis,
         group: groups.Suggested.make({ field, row: row.id })

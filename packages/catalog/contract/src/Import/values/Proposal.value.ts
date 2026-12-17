@@ -10,7 +10,10 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 
+import { absentAsNone } from "@beep/schema/Wire"
+
 import { SuggestionByKind } from "../../Suggestion/values/SuggestionBy.value.ts"
+import { SuggestionScore } from "../../Suggestion/values/SuggestionScore.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { SuggestionId } from "../../values/SuggestionId.id.ts"
@@ -29,6 +32,12 @@ const proposalWireFields = {
   }),
   lossless: S.Boolean.annotateKey({ description: "Whether the change alters form alone and has only one reading" }),
   confidence: Confidence.annotateKey({ description: "How strongly the file supports the proposed change" }),
+  score: SuggestionScore.pipe(
+    absentAsNone({
+      description: "The probability that the proposed change is right, when its model suggestion was scored"
+    }),
+    S.withConstructorDefault(Effect.succeedNone)
+  ),
   basis: ProposalEvidence.annotateKey({ description: "The evidence for proposing the change" }),
   alternatives: S.Array(S.String.annotateKey({ description: "Another possible value for the field" })).pipe(
     S.withConstructorDefault(Effect.succeed([])),
@@ -156,12 +165,14 @@ const chooseReading = (fields: ReadingFields): ProposalReading => {
 }
 
 /**
- * The review's Proposal record.
+ * The review's Proposal record
  *
  * **Details**
  *
  * A change offered for one cell, with its source, evidence and possible readings.
+ * A scored model suggestion also carries its probability alongside the guard's reading.
  *
+ * @see {@link Proposal.Encoded} for the flat proposal on the wire
  * @category models
  */
 export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
@@ -169,7 +180,7 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
     S.decodeTo(
       S.toType(
         S.Struct({
-          ...Struct.pick(proposalWireFields, ["field", "kind", "to", "by", "basis", "group"]),
+          ...Struct.pick(proposalWireFields, ["field", "kind", "to", "by", "basis", "group", "score"]),
           reading: ProposalReading
         })
       ),
@@ -181,7 +192,7 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
         encode: ({ reading, ...data }) => ({ ...data, ...proposalTraits(reading) })
       })
     ),
-    $I.annotate("Proposal", { description: "The review's Proposal record." })
+    $I.annotate("Proposal", { description: "The review's Proposal record" })
   )
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
@@ -191,6 +202,7 @@ export declare namespace Proposal {
   /**
    * The encoded form accepted by the `Proposal` schema.
    *
+   * @see {@link Proposal} for the decoded reading and score
    * @category models
    */
   export interface Encoded {
@@ -212,6 +224,7 @@ export declare namespace Proposal {
     readonly lossless: boolean
     /** high: form only, one reading. medium: a likely reading to accept or reject. low: a question, nothing preselected. */
     readonly confidence: Confidence.Encoded
+    readonly score?: SuggestionScore.Encoded
     /** One sentence of evidence, with counts from the file's rows. */
     readonly basis: ProposalEvidence.Encoded
     /** The other values the person may pick when the proposal is a question (`confidence` low). */

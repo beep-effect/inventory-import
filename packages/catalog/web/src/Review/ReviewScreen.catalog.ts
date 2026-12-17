@@ -174,6 +174,10 @@ export const ReviewScreen = S.TaggedUnion({
   Asks: { who: S.String, values: S.String },
   ProposesHigh: { who: S.String, value: S.String },
   ProposesMedium: { who: S.String, value: S.String },
+  ProposesScored: {
+    who: S.String.annotateKey({ description: "The source proposing the value" }),
+    value: S.String.annotateKey({ description: "The value the source proposes" })
+  },
   FieldSku: {},
   FieldName: {},
   FieldDescription: {},
@@ -227,6 +231,7 @@ export const ReviewScreen = S.TaggedUnion({
   FileRows: { fileRows: S.Natural, rows: S.Natural },
   Fixed: { count: S.Natural },
   UseColumn: { heading: S.String, field: S.String },
+  ScoreLikelyRight: { percent: S.Natural.annotateKey({ description: "The score rounded to a whole percent" }) },
   Matching: { label: S.String }
 }).pipe($I.annotate("ReviewScreen", { description: "Messages and parameters used by the inventory Review screen." }))
 export type ReviewScreen = typeof ReviewScreen.Type
@@ -390,6 +395,7 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "Asks"; readonly who: string; readonly values: string }
     | { readonly _tag: "ProposesHigh"; readonly who: string; readonly value: string }
     | { readonly _tag: "ProposesMedium"; readonly who: string; readonly value: string }
+    | { readonly _tag: "ProposesScored"; readonly who: string; readonly value: string }
     | { readonly _tag: "FieldSku" }
     | { readonly _tag: "FieldName" }
     | { readonly _tag: "FieldDescription" }
@@ -443,6 +449,7 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "FileRows"; readonly fileRows: number; readonly rows: number }
     | { readonly _tag: "Fixed"; readonly count: number }
     | { readonly _tag: "UseColumn"; readonly heading: string; readonly field: string }
+    | { readonly _tag: "ScoreLikelyRight"; readonly percent: number }
     | { readonly _tag: "Matching"; readonly label: string }
 }
 
@@ -629,6 +636,7 @@ export const reviewScreen = {
     Asks: "{$who} asks: {$values}?",
     ProposesHigh: "{$who} proposes {$value} (high confidence).",
     ProposesMedium: "{$who} proposes {$value} (medium confidence).",
+    ProposesScored: "{$who} proposes {$value}.",
     FieldSku: "SKU",
     FieldName: "Name",
     FieldDescription: "Description",
@@ -683,6 +691,7 @@ export const reviewScreen = {
     FileRows: "{$fileRows} rows in the file, {$rows} items",
     Fixed: "{$count} values fixed automatically",
     UseColumn: "Use column “{$heading}” for {$field}",
+    ScoreLikelyRight: "{$percent}% likely right",
     Matching: "Matching {$label}"
   },
   es: {

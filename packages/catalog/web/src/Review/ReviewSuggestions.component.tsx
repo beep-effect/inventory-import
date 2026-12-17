@@ -26,9 +26,10 @@ import { Spinner } from "@inventory/ui/components/spinner"
 
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { askSuggestions, sendSuggestionAskOf, suggestionPassOf } from "../Import/Imports.atoms.ts"
+import { ColumnOffers } from "./ColumnOffers.component.tsx"
 import type { ColumnSuggestion } from "./ReviewBody.rules.ts"
 import { reviewLocalOf } from "./ReviewDraft.atoms.ts"
-import { ReviewScreen, reviewFieldLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { followSuggestionPassOf, passAskedOf } from "./ReviewSuggestions.atoms.ts"
 
 /**
@@ -108,36 +109,6 @@ function SuggestButton(props: {
   )
 }
 
-/** One button for each suggested file column, matching it when pressed. */
-function ColumnButtons(
-  props: Pick<ReviewSuggestionsProps, "columnSuggestions" | "canMatch" | "onMatch"> & {
-    readonly reader: WordsShape
-  }
-) {
-  const { reader } = props
-  const say = reader.say(reviewScreen)
-  return (
-    <>
-      {A.map(props.columnSuggestions, (suggestion) => (
-        <Button
-          key={suggestion.id}
-          variant="outline"
-          size="xs"
-          disabled={!props.canMatch}
-          onClick={() => props.onMatch({ field: suggestion.field, column: O.some(suggestion.column) })}
-        >
-          {say(
-            ReviewScreen.cases.UseColumn.make({
-              heading: suggestion.heading,
-              field: reviewFieldLabel(reader)(suggestion.field)
-            })
-          )}
-        </Button>
-      ))}
-    </>
-  )
-}
-
 /**
  * Asks for suggestions where the rules have none (nothing a pass makes changes a row: each waits for the person),
  * offers each suggested column, and says what the last pass did once none is running.
@@ -160,8 +131,8 @@ export function ReviewSuggestions(props: ReviewSuggestionsProps) {
   return (
     <>
       {props.canSuggest ? <SuggestButton importId={props.importId} suggesting={suggesting} reader={reader} /> : null}
-      <ColumnButtons
-        columnSuggestions={props.columnSuggestions}
+      <ColumnOffers
+        suggestions={props.columnSuggestions}
         canMatch={props.canMatch}
         onMatch={props.onMatch}
         reader={reader}
