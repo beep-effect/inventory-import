@@ -191,6 +191,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks afte
       const root = yield* checkout({
         "packages/x/src/bare.ts": "export const empty = (xs: ReadonlyArray<number>) => xs.length === 0\n",
         "packages/x/src/good.ts": `${header}export const one = 1\n`,
+        "packages/x/src/data.json": json({ value: "S.is(Row)" }),
         "packages/x/src/notes.md": "# notes\n"
       })
       const says = (file: string) =>
@@ -203,6 +204,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks afte
       const quiet = yield* Effect.all(
         [
           says("packages/x/src/good.ts"),
+          says("packages/x/src/data.json"),
           says("packages/x/src/notes.md"),
           says("packages/x/src/missing.ts"),
           lawHookSays({ hook: "idioms", payload: "not json", here: root }).pipe(fromRoot(root)),

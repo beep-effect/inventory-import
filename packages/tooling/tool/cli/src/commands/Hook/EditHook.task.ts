@@ -46,7 +46,6 @@ import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts
 import { causeStringSpec, dieSpec, reportingSpec, runsSpec, squashSpec, swallowSpec } from "../Laws/Failures.check.ts"
 import { FormatHookInput } from "../Laws/FormatHook.task.ts"
 import { emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec } from "../Laws/IdiomRules.check.ts"
-import { schemaOperationHints } from "../Laws/SchemaOperations.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
@@ -330,7 +329,11 @@ export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
         schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
       )
   })
-  const ownership = schemaOperationHints({ root: edited.root, file, source })
+  // Only an advisory pass needs the TypeScript checker and the template sources it imports.
+  const ownership = Effect.flatMap(
+    Effect.promise(() => import("../Laws/SchemaOperations.check.ts")),
+    ({ schemaOperationHints }) => schemaOperationHints({ root: edited.root, file, source })
+  )
   const inCheckout: Effect.Effect<ReadonlyArray<string>, RepoError, Repo | Platform> = repo.root === edited.root
     ? ownership
     : ownership.pipe(within(Repo.layer({ cwd: edited.root })))
