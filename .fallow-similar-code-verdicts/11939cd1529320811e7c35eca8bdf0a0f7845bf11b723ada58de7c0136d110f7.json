@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11939cd1529320811e7c35eca8bdf0a0f7845bf11b723ada58de7c0136d110f7",
+  "review_key": "similar-code:review:v1:c565ce899dda8e318abbed8c2c91761d767e156e6171c45f720f1ebd26323ad2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "typeDeclaredBy in propsTypesCode inspects an oxc/ESTree Node for any top-level type alias or interface whether exported or bare, while exportedName in sdkSurface inspects a TypeScript compiler API ts.Statement for exported interfaces, classes and type aliases only. Different AST libraries, declaration kinds and export filtering."
+}
