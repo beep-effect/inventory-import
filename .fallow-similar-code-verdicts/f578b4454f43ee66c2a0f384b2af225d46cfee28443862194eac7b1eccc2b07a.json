@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f578b4454f43ee66c2a0f384b2af225d46cfee28443862194eac7b1eccc2b07a",
+  "review_key": "similar-code:review:v1:5cf3062b8e6770f2b93d4a13b9e70f63f8cd1b4c39222142b084887ab8bb475d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review calls makeContext to match the columns, read the rows and gather the stored items, and then decides every row and its SKU group. Caller and callee."
+}

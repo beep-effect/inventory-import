@@ -631,8 +631,7 @@ export declare namespace UnitTotal {
 }
 
 /**
- * The rows that share a SKU, once for the whole review: under each group's key, the ids (`rowId`) of the rows a row of
- * the group is told apart from, in file order.
+ * The ids of the rows that share each SKU, in file order, held once for the whole review
  *
  * **When to use**
  *
@@ -640,7 +639,7 @@ export declare namespace UnitTotal {
  *
  * **Details**
  *
- * A group lists every row that shares the SKU; once one of them holds a keep, only the rows kept or decided on
+ * Under each group's key, the ids (`rowId`) of the rows a row of the group is told apart from. A group lists every row that shares the SKU; once one of them holds a keep, only the rows kept or decided on
  * purpose, since the rows left out for the keep are no longer in question. A row's rivals are its group's ids without
  * its own. Rows already there share no group.
  *
@@ -701,9 +700,11 @@ export const rivalsNamed = (input: {
   readonly groups: RivalGroups
   readonly rowId: string
 }): ReadonlyArray<string> =>
-  A.filter(
-    A.flatten(A.fromOption(O.flatMap(input.rivals, (key) => R.get(input.groups, key)))),
-    (id) => id !== input.rowId
+  input.rivals.pipe(
+    O.flatMap((key) => R.get(input.groups, key)),
+    A.fromOption,
+    A.flatten,
+    A.filter((id) => id !== input.rowId)
   )
 
 /**
@@ -1409,9 +1410,11 @@ export const review = (input: {
     const lead = A.head(named)
     return {
       keeper,
-      kept,
       named,
       lead,
+      // Whether a row with this standing is among the named rows, and whether it still contends.
+      isNamed: (standing: RivalStanding): boolean => !kept || contends(standing, kept),
+      isContender: (standing: RivalStanding): boolean => contends(standing, kept),
       alike: !O.exists(lead, (head) => A.some(named, (other) => !sameValues(head.values, other.values))),
       contenders: A.countBy(group, (other) => contends(other.rivalStanding, kept))
     }
@@ -1423,9 +1426,10 @@ export const review = (input: {
       onNone: () => ({ keeper: O.none<Entry>(), rivals: O.none<RowRivals>(), contending: false }),
       onSome: (side) => {
         const own = entry.rivalStanding
-        const listed = !side.kept || contends(own, side.kept)
-        // Left out by the keep of another row with its SKU: the first kept row, while this row is undecided.
-        const keeper = entry.out || !RivalStanding.is.Undecided(own) ? O.none<Entry>() : side.keeper
+        const listed = side.isNamed(own)
+        // Left out by the keep of another row with its SKU: the first kept row, while this row is undecided (a row
+        // the person left out is not undecided).
+        const keeper = O.filter(side.keeper, () => RivalStanding.is.Undecided(own))
         const shown = A.filter(A.take(side.named, maxRowsNamed + 1), (other) => other.row.id !== entry.row.id)
         const rivals: RowRivals = {
           group: rivalKey(entry.key),
@@ -1436,7 +1440,7 @@ export const review = (input: {
         return {
           keeper,
           rivals: O.some(rivals),
-          contending: side.contenders - (contends(own, side.kept) ? 1 : 0) > 0
+          contending: side.contenders - (side.isContender(own) ? 1 : 0) > 0
         }
       }
     })
