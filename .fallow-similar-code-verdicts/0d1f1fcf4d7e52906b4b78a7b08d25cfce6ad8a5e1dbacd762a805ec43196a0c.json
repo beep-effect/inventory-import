@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d1f1fcf4d7e52906b4b78a7b08d25cfce6ad8a5e1dbacd762a805ec43196a0c",
+  "review_key": "similar-code:review:v1:88764925e74d6d10943424a80f954fdfc27823cbf696990c4c2f1f1541bb6037",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both construct a 409 response, but browser-account operations return BROWSER_ACCOUNT_CHANGED and direct the user to the account menu. The fresh sign-in guard returns FRESH_ACCOUNT_CHANGED, which the proof flow handles by requiring a new prompt. The application codes and recovery actions have different contracts."
+}

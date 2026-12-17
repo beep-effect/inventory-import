@@ -66,6 +66,19 @@ const secondFactorProblems: R.ReadonlyRecord<string, CodeStepProblem> = {
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "SecondFactorAttemptsUsed"
 }
 
+const unrecognizedRefusal = ({
+  error,
+  fallback
+}: {
+  readonly error: BetterAuthRefused
+  readonly fallback: CodeStepProblem
+}): CodeStepProblem => {
+  if (O.isNone(error.status)) return "Disconnected"
+  if (O.contains(error.sentence, "Email already in use")) return "AddressTaken"
+  if (fallback === "ChangeFailed" && O.contains(error.status, 401)) return "SessionEnded"
+  return fallback
+}
+
 /**
  * Classifies a refusal for rendering in the current language. The same provider code can give different next steps
  * depending on whether the proof came from email or an authenticator.
@@ -83,10 +96,7 @@ export const codeProblemOf =
       O.orElse(step === "SecondFactor" ? R.get(secondFactorProblems, code) : O.none(), () => R.get(codeProblems, code))
     )
     if (O.isSome(known)) return known.value
-    if (O.isNone(error.status)) return "Disconnected"
-    if (O.contains(error.sentence, "Email already in use")) return "AddressTaken"
-    if (fallback === "ChangeFailed" && O.contains(error.status, 401)) return "SessionEnded"
-    return fallback
+    return unrecognizedRefusal({ error, fallback })
   }
 
 const secret = S.RedactedFromValue(S.String)

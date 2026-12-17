@@ -63,8 +63,7 @@ const sentenceOfAnswer = ({
   const credential = O.flatMap(refused.code, (code) => R.get(credentialProblems, code))
   if (O.isSome(credential)) return O.some(words.say(credential.value, signInBook))
   const known = O.flatMap(refused.code, (code) => R.get(byCode, code))
-  if (O.isSome(known)) return known
-  return O.contains(refused.sentence, "Email already in use") ? O.some(addressTaken) : O.none()
+  return O.orElse(known, () => (O.contains(refused.sentence, "Email already in use") ? O.some(addressTaken) : O.none()))
 }
 
 /** The sentence the status and the step decide: a session that ended, a closed sign-up, no answer, or not done. */

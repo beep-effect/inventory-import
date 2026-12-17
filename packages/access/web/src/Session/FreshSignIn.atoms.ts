@@ -9,6 +9,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -98,8 +99,7 @@ const sameWorkspace = (expected: Pending) => (answer: SessionState) =>
     Eq.equals(expected.organization)
   )
 
-const sameAddress = (pending: Pending) => (answer: SessionState) =>
-  !SessionState.guards.SignedOut(answer) && Eq.equals(pending.email, answer.email)
+const sameAddress = (pending: Pending) => matchesPage(pending.email)
 
 const requireAccount = (pending: Pending) =>
   activeAccount.pipe(
@@ -161,26 +161,24 @@ const restoreOriginal = (pending: Pending) =>
 
 const isProblem = S.is(FreshSignInProblem)
 
+const proofProblems: R.ReadonlyRecord<string, FreshSignInProblem> = {
+  FRESH_ACCOUNT_CHANGED: problems.IdentityChanged.make({}),
+  MISSING_RESPONSE: problems.MissingChallenge.make({}),
+  VERIFICATION_FAILED: problems.ChallengeFailed.make({}),
+  INVALID_EMAIL_OR_PASSWORD: problems.PasswordWrong.make({}),
+  INVALID_CODE: problems.CodeWrong.make({}),
+  INVALID_BACKUP_CODE: problems.RecoveryWrong.make({}),
+  INVALID_TWO_FACTOR_COOKIE: problems.ChallengeExpired.make({}),
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: problems.ChallengeAttemptsUsed.make({}),
+  ACCOUNT_TEMPORARILY_LOCKED: problems.WaitToTry.make({})
+}
+
 const proofProblem = (error: unknown): FreshSignInProblem => {
   if (isProblem(error)) return error
   if (PromptCancelled.is(error)) return problems.PromptClosed.make({})
   if (!BetterAuthRefused.is(error)) return problems.TryAgain.make({})
   if (O.contains(error.status, 429)) return problems.WaitToTry.make({})
-  return O.match(error.code, {
-    onNone: () => problems.TryAgain.make({}),
-    onSome: (code) => {
-      if (code === "FRESH_ACCOUNT_CHANGED") return problems.IdentityChanged.make({})
-      if (code === "MISSING_RESPONSE") return problems.MissingChallenge.make({})
-      if (code === "VERIFICATION_FAILED") return problems.ChallengeFailed.make({})
-      if (code === "INVALID_EMAIL_OR_PASSWORD") return problems.PasswordWrong.make({})
-      if (code === "INVALID_CODE") return problems.CodeWrong.make({})
-      if (code === "INVALID_BACKUP_CODE") return problems.RecoveryWrong.make({})
-      if (code === "INVALID_TWO_FACTOR_COOKIE") return problems.ChallengeExpired.make({})
-      if (code === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE") return problems.ChallengeAttemptsUsed.make({})
-      if (code === "ACCOUNT_TEMPORARILY_LOCKED") return problems.WaitToTry.make({})
-      return problems.TryAgain.make({})
-    }
-  })
+  return O.flatMap(error.code, (code) => R.get(proofProblems, code)).pipe(O.getOrElse(() => problems.TryAgain.make({})))
 }
 
 type Check = Exclude<FreshSignInState.Intent, { readonly _tag: "Resume" }>
@@ -259,6 +257,18 @@ export const freshSignIn: Atom.Writable<FreshSignInState.State, FreshSignInState
   }
 )
 
+const matchesPage = (email: Email) => (session: SessionState) =>
+  !SessionState.guards.SignedOut(session) && Eq.equals(email, session.email)
+
+const hasPasskey = ({ account, offered }: { readonly account: UserId; readonly offered: boolean }) =>
+  offered
+    ? memberPasskeys.list.pipe(
+        withFreshAccount(account),
+        Effect.map(A.isReadonlyArrayNonEmpty),
+        Effect.orElseSucceed(() => false)
+      )
+    : Effect.succeed(false)
+
 /**
  * Open the prompt on a freshness refusal and retry once. A concurrent action retains its own refusal while this
  * prompt belongs to the first action. Closing it returns that action's original refusal.
@@ -279,8 +289,7 @@ export const withFreshSignIn = <A, E, R>(
         if (O.isNone(pageEmail)) return yield* error
         const account = yield* Effect.mapError(activeAccount, () => error)
         const session = yield* Effect.mapError(currentSession, () => error)
-        if (SessionState.guards.SignedOut(session)) return yield* error
-        if (!Eq.equals(pageEmail.value, session.email)) return yield* error
+        if (!matchesPage(pageEmail.value)(session)) return yield* error
         const organization = O.map(page.actor, ({ organizationId }) => organizationId)
         if (
           !Eq.equals(
@@ -289,13 +298,10 @@ export const withFreshSignIn = <A, E, R>(
           )
         )
           return yield* error
-        const passkeyAvailable = O.exists(page.features, ({ passkey }) => O.contains(passkey, true))
-          ? yield* memberPasskeys.list.pipe(
-              withFreshAccount(account),
-              Effect.map(A.isReadonlyArrayNonEmpty),
-              Effect.orElseSucceed(() => false)
-            )
-          : false
+        const passkeyAvailable = yield* hasPasskey({
+          account,
+          offered: O.exists(page.features, ({ passkey }) => O.contains(passkey, true))
+        })
         const answer = yield* Deferred.make<boolean>()
         if (!State.guards.Closed(registry.get(held))) return yield* error
         registry.set(

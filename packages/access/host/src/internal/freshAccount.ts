@@ -99,6 +99,20 @@ const pendingAccountRoutes = HashSet.fromIterable<string>([
 
 const emailAddress = S.decodeUnknownOption(S.String.pipe(S.decode(SchemaTransformation.toLowerCase())))
 
+const requireEmailOwner = Effect.fnUntraced(function* ({
+  ctx,
+  account
+}: {
+  readonly ctx: GenericEndpointContext
+  readonly account: string
+}): Effect.fn.Return<void, APIError> {
+  const body: unknown = ctx.body
+  const email = P.hasProperty(body, "email") ? emailAddress(body.email) : O.none()
+  if (O.isNone(email)) return yield* Effect.fail(freshAccountChanged())
+  const found = yield* Effect.promise(() => ctx.context.internalAdapter.findUserByEmail(email.value))
+  if (found?.user.id !== account) return yield* Effect.fail(freshAccountChanged())
+})
+
 const requireOriginalAccount = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
 ): Effect.fn.Return<void, APIError> {
@@ -113,13 +127,7 @@ const requireOriginalAccount = Effect.fnUntraced(function* (
     return
   }
   if (!O.contains(current, expected.value)) return yield* Effect.fail(freshAccountChanged())
-  if (ctx.path === "/sign-in/email") {
-    const body: unknown = ctx.body
-    const email = P.hasProperty(body, "email") ? emailAddress(body.email) : O.none()
-    if (O.isNone(email)) return yield* Effect.fail(freshAccountChanged())
-    const found = yield* Effect.promise(() => ctx.context.internalAdapter.findUserByEmail(email.value))
-    if (found?.user.id !== expected.value) return yield* Effect.fail(freshAccountChanged())
-  }
+  if (ctx.path === "/sign-in/email") yield* requireEmailOwner({ ctx, account: expected.value })
 })
 
 /**

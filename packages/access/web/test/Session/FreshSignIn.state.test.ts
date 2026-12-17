@@ -6,19 +6,16 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
 import * as FreshSignInState from "@inventory/access-web/Session/FreshSignIn.state"
 
 import { FreshSignInProblem } from "../../src/Session/FreshSignIn.catalog.ts"
+import { afterMessages } from "../support/afterMessages.ts"
 
 const { Intent, Message, State } = FreshSignInState
-const after =
-  (messages: ReadonlyArray<FreshSignInState.Message>) =>
-  (state: FreshSignInState.State): FreshSignInState.State =>
-    A.reduce(messages, state, (at, message) => FreshSignInState.update(at, message).state)
+const after = afterMessages<FreshSignInState.State, FreshSignInState.Message>(FreshSignInState.update)
 const needed = Message.cases.Needed.make({ passkeyAvailable: true })
 const password = Redacted.make("local-test-password")
 const open = after([needed])(FreshSignInState.initial)

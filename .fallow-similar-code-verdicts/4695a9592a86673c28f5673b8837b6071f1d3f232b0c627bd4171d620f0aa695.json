@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4695a9592a86673c28f5673b8837b6071f1d3f232b0c627bd4171d620f0aa695",
+  "review_key": "similar-code:review:v1:5ed6f7da26d4ab943651cb5c4e47143cb229b59fb6efe11d1cdd09c08a64a1e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CodeStep chooses a view for the current state and renders CodeStepEntry only when a code can be entered or resent. CodeStepEntry renders the proof form, validates its submitted fields and sends state-machine messages. The parent dispatcher and its form have distinct inputs and responsibilities."
+}

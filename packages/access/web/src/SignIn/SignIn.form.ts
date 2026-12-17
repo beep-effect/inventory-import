@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, flow, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -419,6 +420,17 @@ const askSecondFactor = Effect.fnUntraced(function* (
   registry.set(signInCard, SignInState.Message.cases.SecondFactorAsked.make({ methods }))
 })
 
+const fieldLabels = [
+  [identifierPresent, "IdentifierMissing"],
+  [identifierAllowed, "IdentifierRefused"],
+  [emailPresent, "EmailMissing"],
+  [emailAllowed, "EmailRefused"],
+  [personNamed, "NameMissing"],
+  [organizationNamed, "OrganizationMissing"],
+  [passwordPresent, "PasswordMissing"],
+  [newPasswordPresent, "PasswordMissing"]
+] as const
+
 /**
  * The credential forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
  * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in. A
@@ -439,16 +451,15 @@ export const makeSignInForms = (options: {
     formIssueFormatterWith({
       words: options.words,
       fieldCheck: ({ filter }) => {
-        if (filter === identifierPresent) return say("IdentifierMissing")
-        if (filter === identifierAllowed) return say("IdentifierRefused")
-        if (filter === emailPresent) return say("EmailMissing")
-        if (filter === emailAllowed) return say("EmailRefused")
-        if (filter === personNamed) return say("NameMissing")
-        if (filter === organizationNamed) return say("OrganizationMissing")
-        if (filter === passwordPresent || filter === newPasswordPresent) return say("PasswordMissing")
         if (filter === longEnough)
           return options.words.say(PasswordHint.cases.Short.make({ count: shortestPassword }), passwordHintBook)
-        return undefined
+        return O.match(
+          A.findFirst(fieldLabels, ([check]) => check === filter),
+          {
+            onSome: ([, label]) => say(label),
+            onNone: () => undefined
+          }
+        )
       }
     })
   )

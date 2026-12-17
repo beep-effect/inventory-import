@@ -6,17 +6,15 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
 import * as SignInState from "@inventory/access-web/SignIn/SignIn.state"
 
+import { afterMessages } from "../support/afterMessages.ts"
+
 const { Intent, Message, State } = SignInState
-const after =
-  (messages: ReadonlyArray<SignInState.Message>) =>
-  (state: SignInState.State): SignInState.State =>
-    A.reduce(messages, state, (at, message) => SignInState.update(at, message).state)
+const after = afterMessages<SignInState.State, SignInState.Message>(SignInState.update)
 const asked = Message.cases.SecondFactorAsked.make({ methods: ["totp"] })
 const code = Redacted.make("123456")
 const submit = Message.cases.Submit.make({ code })

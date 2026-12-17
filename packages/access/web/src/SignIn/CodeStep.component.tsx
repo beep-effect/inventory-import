@@ -98,6 +98,32 @@ function CodeStepAddress({
   )
 }
 
+function ResendCode({
+  purpose,
+  state
+}: {
+  readonly purpose: CodePurpose
+  readonly state: CodeStepState.State.Entering | CodeStepState.State.Checking | CodeStepState.State.Sending
+}) {
+  const tell = useAtomSet(codeStepOf(purpose))
+  const words = useAtomValue(readerWording)
+  const say = words.say(codeStepBook)
+  const wait = CodeStepState.waitOf(state)
+  if (CodePurpose.is.NewAddress(purpose)) return null
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="touch"
+      className="h-auto min-h-11 whitespace-normal"
+      disabled={!CodeStepState.State.guards.Entering(state) || wait > 0}
+      onClick={() => tell(CodeStepState.Message.cases.Send.make({ address: state.address }))}
+    >
+      {wait > 0 ? words.say(CodeStepStatus.cases.ResendIn.make({ seconds: wait }), codeStepStatusBook) : say("Resend")}
+    </Button>
+  )
+}
+
 function CodeStepEntry({
   purpose,
   state,
@@ -115,7 +141,6 @@ function CodeStepEntry({
   const words = useAtomValue(readerWording)
   const say = words.say(codeStepBook)
   const waiting = !CodeStepState.State.guards.Entering(state)
-  const wait = CodeStepState.waitOf(state)
   const problem = CodeStepState.State.guards.Entering(state) ? state.problem : O.none()
   const id = `${purpose}-code`
   return (
@@ -165,20 +190,7 @@ function CodeStepEntry({
       >
         {say(`${purpose}Submit`)}
       </Button>
-      {CodePurpose.is.NewAddress(purpose) ? null : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="touch"
-          className="h-auto min-h-11 whitespace-normal"
-          disabled={waiting || wait > 0}
-          onClick={() => tell(CodeStepState.Message.cases.Send.make({ address: state.address }))}
-        >
-          {wait > 0
-            ? words.say(CodeStepStatus.cases.ResendIn.make({ seconds: wait }), codeStepStatusBook)
-            : say("Resend")}
-        </Button>
-      )}
+      <ResendCode purpose={purpose} state={state} />
       {fixed ? null : (
         <Button
           type="button"

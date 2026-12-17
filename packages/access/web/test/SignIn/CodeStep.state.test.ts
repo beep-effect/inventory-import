@@ -6,20 +6,18 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
 import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
 
+import { afterMessages } from "../support/afterMessages.ts"
+
 const { Message, State } = CodeStepState
 const address = Redacted.make("dana@example.com")
 /** The state after these messages, one after another. */
-const after =
-  (messages: ReadonlyArray<CodeStepState.Message>) =>
-  (state: CodeStepState.State): CodeStepState.State =>
-    A.reduce(messages, state, (at, message) => CodeStepState.update(at, message).state)
+const after = afterMessages<CodeStepState.State, CodeStepState.Message>(CodeStepState.update)
 const send = Message.cases.Send.make({ address })
 const sent = Message.cases.Sent.make({})
 const submit = Message.cases.Submit.make({ code: Redacted.make("123456"), second: O.none() })

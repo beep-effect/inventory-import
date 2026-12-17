@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbc2ca98f309040dde974de84f37ff730fae53621e188fc584efec909a291995",
+  "review_key": "similar-code:review:v1:26a2014a2cdcf0d6192b688623ba54ffcb1e28c1535198fb12e7c18127b9a6aa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ProofForm handles proof inputs, submit dispatch and form errors. ProofChoices is rendered by ProofForm and changes the proof method or restarts the challenge. Their shared state and wording support separate form and navigation behavior."
+}

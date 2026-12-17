@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e2e918ad1b12938e89d73c45d99e875b8610b9b87c9498213a0053fe78a5bd2e",
+  "review_key": "similar-code:review:v1:5e87cac6accd8585064f665147d12b21fe496173b0e794be0708353ca7916133",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkFor calls the auth driver to validate the entered code. afterAccepted runs only after a successful check and updates the atom registry, either refreshing the session or opening the new-address step. The same purpose enum selects different effects at different times."
+}
