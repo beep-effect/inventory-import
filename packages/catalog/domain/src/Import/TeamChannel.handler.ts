@@ -11,8 +11,7 @@ import * as O from "effect/Option"
 import { InvalidTeamChannel } from "@inventory/catalog-contract/Catalog.contract"
 import { DiscordChannelId } from "@inventory/catalog-contract/Import/DiscordChannelId.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
-import type { CurrentActor } from "@inventory/kernel/Actor"
-import { requireRole } from "@inventory/kernel/Actor"
+import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TeamChannelSetting, TeamChannelWriter } from "./TeamChannelSetting.port.ts"
@@ -21,7 +20,7 @@ type Destination = { readonly channelId: O.Option<DiscordChannelId> }
 type Refused = Forbidden | StorageUnavailable
 
 /**
- * Read, replace and clear only the administrator's own organization's channel.
+ * Any member reads their own organization's channel; only an administrator replaces or clears it.
  *
  * @category programs
  */
@@ -30,10 +29,10 @@ export const teamChannelEndpoints = Effect.gen(function* () {
   const writer = yield* TeamChannelWriter
   const teamChannel = Effect.fn("imports.teamChannel")(function* (): Effect.fn.Return<
     Destination,
-    Refused,
+    never,
     CurrentActor
   > {
-    const actor = yield* requireRole("admin")
+    const actor = yield* CurrentActor
     return { channelId: yield* settings.channelOf(actor.organizationId) }
   })
   const setTeamChannel = Effect.fn("imports.setTeamChannel")(function* ({

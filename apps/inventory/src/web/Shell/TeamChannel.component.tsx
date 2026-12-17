@@ -103,7 +103,7 @@ function ChannelForm({ member, saved }: { readonly member: Member; readonly save
         <FieldLabel htmlFor="team-channel">Discord channel ID</FieldLabel>
         <Input
           id="team-channel"
-          className="min-h-11 font-mono"
+          className="min-h-11"
           inputMode="numeric"
           autoComplete="off"
           placeholder="Not set"

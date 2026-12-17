@@ -94,7 +94,7 @@ const importId = {
 
 /**
  * Bringing a file in: stage it, read it back, confirm it, and take it back. Reading needs membership of the organization.
- * Import writes need an editor. Only admins may read or change the team channel. The browser never sends an item: it sends the file's rows once, and the
+ * Import writes need an editor. Any member may read the team channel; only admins may change it. The browser never sends an item: it sends the file's rows once, and the
  * server works out what to write from them.
  *
  * @category models
@@ -103,9 +103,9 @@ const importId = {
 export class ImportsApi extends HttpApiGroup.make("imports")
   .add(
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("teamChannel", "/team-channel", { success: destination, error: Forbidden }).annotate(
+    HttpApiEndpoint.get("teamChannel", "/team-channel", { success: destination }).annotate(
       OpenApi.Summary,
-      "Read the organization's team channel as an admin"
+      "Read the organization's team channel"
     ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.put("setTeamChannel", "/team-channel", {
