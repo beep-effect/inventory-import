@@ -16,7 +16,7 @@ refusals by check, and is what every later step is compared with.
 | --- | --- | --- | --- | --- |
 | 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | doing [the week so far](history/2026-12-14-step-0-week-so-far.md) |
 | 1 | The edit stage in every harness: Codex, Cursor, Junie and Grok run `bun run beep hook edit` after an edit as Claude Code does, each through its own hook or the nearest thing it has | four harnesses no longer wait for CI to hear a law | nothing | doing [Junie waits](history/2026-12-14-step-1-junie.md) |
-| 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | todo |
+| 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | doing [laws at the edit](history/2026-12-17-step-2-laws-at-the-edit.md) |
 | 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | todo |
 | 4 | The checks that read more than a file: each whole-tree law, the Fallow audit and the similar-code review, with what it can say at the edit or the commit under the ceiling, proved against the whole run, or the reason it stays in CI | the kinds that fail first most often, earlier or named | step 0's counts | todo |
 | 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | done [told whole](history/2026-12-14-step-5-done.md) |
@@ -25,8 +25,8 @@ refusals by check, and is what every later step is compared with.
 ## Blocker
 
 None for step 0. Step 0 reads GitHub and a file and runs no check; its before week ends 2026-12-17. Step 1's last
-proof, one refused Junie edit, waits for Junie's JetBrains cycle, which resets 2026-12-17. Step 2 waits on
-[check-selection](../check-selection/PLAN.md)'s step 3, which proves a law by file. Step 3 waits for step 0's
+proof, one refused Junie edit, waits for Junie's JetBrains cycle, which resets 2026-12-17. Step 2 uses
+[check-selection](../check-selection/PLAN.md)'s step 3 and awaits measurements for one hook version. Step 3 waits for step 0's
 seven-day report ([decision](../../explorations/check-selection/decisions/2026-12-14-back-pressure-step-3-waits-for-step-0-report.md)).
 Per [Benjamin's 2026-12-15 split-tracks ruling](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md),
 steps 0–2 proceed on `2026-12-17` independently of the `~2026-12-22` hosted CI measurement window.

@@ -276,6 +276,13 @@ copied tests included, with no override.
   `claude-code` when that is unset) and the peak memory (`peak`, bytes) when `/proc/self/status` gives one, never a
   path or code. A line written before those two fields reads them back as absent.
 
+  The idioms pass also runs the laws on check-selection’s by-file list. `literal-aliases` checks string unions and
+  `readonly` checks properties. `option-identity` checks identity matches outside the defaults law’s scope.
+  `test-asserts` and `test-bodies` read only tests. `unrun-examples` checks example fences in doc comments, with
+  an allowance for `ts check` and none for `ts broken`. They share the edited file’s syntax tree. The hook reads
+  the relevant package ledger at the merge base with main once per batch, so raising a local count cannot silence
+  a refusal. `bun run beep laws late-checks` names any law missing from the edit stage and prints the entry to add.
+
   When a second worktree judges the file, its hook returns counts to the caller. The caller records
   the larger of the two process peaks and times delivery from the start of the batch through its own
   reply. A refusal beyond Cursor’s limit still counts, with delivery unknown. An older checkout can
