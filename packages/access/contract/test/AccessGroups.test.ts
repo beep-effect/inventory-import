@@ -1,7 +1,7 @@
 /**
- * The access groups as a client meets them: who must be signed in for each request, and the status each refusal
- * answers with, so the People page can tell "that person is gone" (404) from "the last admin cannot go" (409), and a
- * recorded people act whose list is behind answers 202, never as a refusal.
+ * Check which requests in {@link IdentityApi}, {@link PeopleApi} and {@link ActivityApi} require {@link Identity}.
+ * The People page distinguishes a missing person (404) from a last-admin refusal (409). A recorded change
+ * whose list is still behind returns 202.
  *
  * @packageDocumentation
  */

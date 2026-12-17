@@ -1,6 +1,6 @@
 /**
- * The generated OpenAPI document describes the fields of the session and people requests in the words of each field.
- * The tests read the descriptions from the document itself, including fields that refer to a shared schema.
+ * Check the field descriptions generated for {@link IdentityApi} and {@link PeopleApi} in the OpenAPI document,
+ * including fields that refer to a shared schema.
  *
  * @packageDocumentation
  */
@@ -34,7 +34,7 @@ declare namespace WithProperties {
   }
 }
 
-/** A schema of the document that is one of several object schemas (`anyOf`), as a `Result` is written. */
+/** An `anyOf` whose alternatives each match {@link WithProperties}, as in a `Result` schema. */
 class Alternatives extends S.Opaque<Alternatives, { readonly brand: unique symbol }>()(
   S.Struct({ anyOf: S.Array(WithProperties) }).pipe(
     $I.annotate("Alternatives", { description: "A schema of the document that is one of several object schemas" })
@@ -49,7 +49,7 @@ declare namespace Alternatives {
 const isWithProperties = S.is(S.toType(WithProperties))
 const isAlternatives = S.is(S.toType(Alternatives))
 
-/** The fields of one schema of the document: an object's, or every alternative's of an `anyOf`. */
+/** Collects the fields of one {@link WithProperties} or all branches of {@link Alternatives}. */
 const fieldsOf = (schema: unknown): O.Option<R.ReadonlyRecord<string, unknown>> =>
   isWithProperties(schema)
     ? O.some(schema.properties)
@@ -57,7 +57,10 @@ const fieldsOf = (schema: unknown): O.Option<R.ReadonlyRecord<string, unknown>> 
       ? O.some(R.fromEntries(A.flatMap(schema.anyOf, (one) => R.toEntries(one.properties))))
       : O.none()
 
-/** A field's description, found by its schema's component name and its key. */
+/**
+ * Finds a component by name, selects a key from {@link fieldsOf} and reads the field's description
+ * with {@link descriptionOf}.
+ */
 const fieldDescription = (field: { readonly schema: string; readonly key: string }): O.Option<string> =>
   R.get(document.components.schemas, `_inventory_access-contract_${field.schema}`).pipe(
     O.flatMap(fieldsOf),

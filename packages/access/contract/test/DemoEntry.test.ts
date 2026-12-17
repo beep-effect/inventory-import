@@ -1,5 +1,6 @@
 /**
- * Only the email proof crosses the redemption boundary. The browser cannot supply an identity or a role.
+ * Only the {@link DemoTicket} crosses the redemption boundary in {@link DemoEntry}.
+ * The browser cannot supply an identity or a role.
  *
  * @packageDocumentation
  */

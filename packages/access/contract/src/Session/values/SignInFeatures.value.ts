@@ -22,6 +22,7 @@ import { TestAccountsOffer } from "./TestAccountsOffer.value.ts"
  * Whether the sign-in page offers making an account: to anyone, to the emails the owner named, or to nobody. Which
  * emails are named is never sent to the browser.
  *
+ * @see {@link SignUpOffer.Encoded} for the sign-up modes sent to the browser
  * @category models
  */
 export const SignUpOffer = LiteralKit(["Open", "Invited", "Closed"]).pipe(
@@ -33,6 +34,7 @@ export declare namespace SignUpOffer {
   /**
    * The sign-up mode offered by the current server.
    *
+   * @see {@link SignUpOffer} for the schema that distinguishes who can create an account
    * @category models
    */
   export type Encoded = "Open" | "Invited" | "Closed"
@@ -46,8 +48,8 @@ const selfServiceCreation = Effect.succeed(true)
  *
  * **Details**
  *
- * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
- * test accounts' one password is in the README, and they exist only in a local database.
+ * The page reads these settings before sign-in. Everything here is public. The accounts in {@link TestAccountsOffer}
+ * exist only in a local database and share the password published in the README.
  *
  * @see {@link SignInFeatures.Encoded} for the session wire shape.
  * @category models

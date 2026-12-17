@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  *
  * The email an account signs in with: at most 254 characters, one `@`, no spaces. Compared whatever its case.
  *
+ * @see {@link AccountEmail.Encoded} for the address before decoding
  * @category models
  */
 export const AccountEmail = S.String.check(S.isMaxLength(254)).pipe(
@@ -36,6 +37,7 @@ export declare namespace AccountEmail {
   /**
    * The account email address as plain text at the contract boundary.
    *
+   * @see {@link AccountEmail} for the schema that checks the sign-in address
    * @category models
    */
   export type Encoded = string

@@ -13,8 +13,8 @@ import { $I } from "../../internal/identity.ts"
 import { AccountEmail } from "../../values/AccountEmail.value.ts"
 
 /**
- * What the email to find is, in words: the limit is checked after the trim, so the document's own `maxLength` cannot
- * state it, and the sentence does.
+ * The description of {@link EmailToFind} explains that the length limit applies after trimming.
+ * The document's `maxLength` alone cannot express that rule.
  *
  * @category constants
  */
@@ -26,9 +26,9 @@ export const emailDescription =
  *
  * **Details**
  *
- * The email an admin types to add a person, as the lookup key: the spaces around it dropped and its letters
- * lower-cased, because an account is found whatever the case it was typed in.
+ * The lookup trims the address an admin types and lowercases it before decoding it as an {@link AccountEmail}.
  *
+ * @see {@link EmailToFind.Encoded} for the submitted text before normalization
  * @category models
  */
 export const EmailToFind = S.Trim.pipe(
@@ -51,6 +51,7 @@ export declare namespace EmailToFind {
   /**
    * The submitted email text before the lookup normalizes it.
    *
+   * @see {@link EmailToFind} for the schema that trims and lowercases the lookup address
    * @category models
    */
   export type Encoded = string

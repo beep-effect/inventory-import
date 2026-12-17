@@ -19,6 +19,7 @@ import { Person } from "./values/Person.value.ts"
 /**
  * Add the person who signed up with this email, with this role
  *
+ * @see {@link AddPerson.Encoded} for the submitted email and initial role
  * @category models
  */
 export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export declare namespace AddPerson {
   /**
    * The email and role an administrator submits when adding a person.
    *
+   * @see {@link AddPerson} for the schema that reads the email and role for a new member
    * @category models
    */
   export interface Encoded {
@@ -52,6 +54,7 @@ export declare namespace AddPerson {
 /**
  * Give a member this role
  *
+ * @see {@link ChangeRole.Encoded} for the replacement role in the request body
  * @category models
  */
 export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique symbol }>()(
@@ -72,6 +75,7 @@ export declare namespace ChangeRole {
   /**
    * The member's replacement role sent by an administrator.
    *
+   * @see {@link ChangeRole} for the schema that reads a member's new role
    * @category models
    */
   export interface Encoded {
@@ -84,10 +88,10 @@ export declare namespace ChangeRole {
  *
  * **Details**
  *
- * What adding a person comes to: the person added (or already there with that role), or why not
- * (`AddPersonProblem`), answered with 200 either way: an email nobody signed up with is a problem with what the admin
- * typed, not a request error.
+ * The HTTP 200 response is a `Result`. Its success value is the {@link Person} added or already in the organization
+ * with that role. Its failure value is the {@link AddPersonProblem} the form shows beside the email.
  *
+ * @see {@link AddPersonOutcome.Encoded} for the two possible response shapes
  * @category models
  */
 export const AddPersonOutcome = S.Result(
@@ -106,8 +110,10 @@ export const AddPersonOutcome = S.Result(
 export type AddPersonOutcome = typeof AddPersonOutcome.Type
 export declare namespace AddPersonOutcome {
   /**
-   * The person added or the problem the form should show beside the email.
+   * The HTTP response carries a `Result`. On success, {@link Person} decodes the membership details.
+   * On failure, {@link AddPersonProblem} decodes the reason and the suggested action for the admin.
    *
+   * @see {@link AddPersonOutcome} for the schema that distinguishes a person from a form problem
    * @category models
    */
   export type Encoded = Result.Result<Person.Encoded, AddPersonProblem.Encoded>

@@ -23,6 +23,7 @@ const reason = Sentence.pipe(S.annotateKey({ description: "What happened and wha
  *
  * The member in the address is not in this organization (removed meanwhile, or never there).
  *
+ * @see {@link PersonNotFound.Encoded} for the response tag for an absent member
  * @category errors
  */
 export class PersonNotFound extends S.TaggedError<PersonNotFound, { readonly brand: unique symbol }>(
@@ -44,6 +45,7 @@ export declare namespace PersonNotFound {
   /**
    * The refusal when the requested member is absent from the organization.
    *
+   * @see {@link PersonNotFound} for the refusal for an unknown or removed member
    * @category models
    */
   export interface Encoded {
@@ -55,6 +57,7 @@ export declare namespace PersonNotFound {
 /**
  * The change would leave the organization with no admin, so nobody could manage it afterwards
  *
+ * @see {@link LastAdmin.Encoded} for the response tag for a change that would leave no admin
  * @category errors
  */
 export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique symbol }>($I.id("LastAdmin"))(
@@ -78,6 +81,7 @@ export declare namespace LastAdmin {
   /**
    * The refusal that explains why an organization must keep its final administrator.
    *
+   * @see {@link LastAdmin} for the refusal that protects the last administrator
    * @category models
    */
   export interface Encoded {

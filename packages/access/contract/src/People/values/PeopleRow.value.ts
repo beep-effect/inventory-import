@@ -32,6 +32,7 @@ const drawnBy = (name: string) => ColumnDrawing.cases.Cell.make({ name: CellName
  * People opens with: the name, the email (redacted on the row, opened in the browser by the table), the role and when
  * they joined, in that order, the role a quick filter, the name always shown.
  *
+ * @see {@link PeopleRow.Encoded} for the table row's encoded shape in the browser
  * @category models
  */
 export class PeopleRow extends S.Opaque<PeopleRow, { readonly brand: unique symbol }>()(
@@ -90,6 +91,7 @@ export declare namespace PeopleRow {
   /**
    * `PeopleRow` encoded: it is never sent, so this is the schema's own encoded side.
    *
+   * @see {@link PeopleRow} for the schema for a row of the People table
    * @category models
    */
   export interface Encoded {

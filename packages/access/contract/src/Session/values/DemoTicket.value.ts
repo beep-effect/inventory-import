@@ -39,7 +39,8 @@ export declare namespace DemoTicket {
 }
 
 /**
- * Paths relative to the site's Better Auth handler. A link alone opens a page. Only a deliberate POST spends it.
+ * Paths relative to the site's Better Auth handler. Opening a link displays a page.
+ * Only a deliberate POST spends the {@link DemoTicket}.
  *
  * @category constants
  */

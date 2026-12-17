@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  * organization the access model holds, the member another admin had just added them as was removed meanwhile, so the
  * add is held for the admin to send again.
  *
+ * @see {@link AddPersonProblemKind.Encoded} for the three reason codes the form can receive
  * @category models
  */
 export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember", "RemovedMeanwhile"]).pipe(
@@ -33,8 +34,9 @@ export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember", "R
 export type AddPersonProblemKind = typeof AddPersonProblemKind.Type
 export declare namespace AddPersonProblemKind {
   /**
-   * Whether the email has no account or the account is already a member.
+   * The reason code for a missing account, an existing membership or a concurrent removal.
    *
+   * @see {@link AddPersonProblemKind} for the schema that recognizes each reason an add failed
    * @category models
    */
   export type Encoded = "NoAccount" | "AlreadyMember" | "RemovedMeanwhile"
@@ -45,10 +47,11 @@ export declare namespace AddPersonProblemKind {
  *
  * **Details**
  *
- * Why an admin's "add a person" could not add them, as data the form shows beside the email typed: nobody has
- * signed up with that email (`noAccount`), or they are already in the organization with another role
- * (`alreadyMember`). A problem with what the person typed, so never a request error.
+ * The {@link AddPersonProblemKind} distinguishes an unknown email (`NoAccount`), membership with another role
+ * (`AlreadyMember`) and a member removed during the add (`RemovedMeanwhile`). The form shows the reason and
+ * a suggested action beside the email.
  *
+ * @see {@link AddPersonProblem.Encoded} for the reason, message and suggested action sent to the form
  * @category models
  */
 export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly brand: unique symbol }>()(
@@ -73,6 +76,7 @@ export declare namespace AddPersonProblem {
   /**
    * A reason and an action for the add-person form, with the problem kind.
    *
+   * @see {@link AddPersonProblem} for the schema that reads the problem shown beside the email
    * @category models
    */
   export interface Encoded {

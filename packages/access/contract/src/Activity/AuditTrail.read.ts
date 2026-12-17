@@ -19,8 +19,9 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * The organization's audit trail: at most its newest 500 lines, newest first.
+ * The trail contains at most the 500 most recent entries, newest first. {@link Activity.json} decodes each entry.
  *
+ * @see {@link AuditTrail.Encoded} for the newest audit entries as the Activity page receives them
  * @category models
  */
 export const AuditTrail = S.Array(Activity.json)
@@ -35,8 +36,9 @@ export const AuditTrail = S.Array(Activity.json)
 export type AuditTrail = typeof AuditTrail.Type
 export declare namespace AuditTrail {
   /**
-   * The organization audit entries in newest-first order, each encoded by the kernel's activity schema.
+   * The organization audit entries in newest-first order, each encoded by {@link Activity.json}.
    *
+   * @see {@link AuditTrail} for the schema that reads each entry with the kernel activity codec
    * @category models
    */
   export type Encoded = ReadonlyArray<{

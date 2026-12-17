@@ -1,6 +1,6 @@
 /**
- * A role an admin defines for one organization. It picks admin, editor or viewer as its base and can only take
- * plugin permissions away from that base. The stored membership role stays one of the three.
+ * An admin can define a role for one organization by taking permissions away from a base {@link Role}.
+ * The {@link PluginPermissions} describe what remains. The member keeps the stored role of admin, editor or viewer.
  *
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import { DefinedRoleName, PluginPermissions } from "./PluginPermissions.value.ts
 /**
  * A role an admin defined. It sits under admin, editor or viewer and can only take permissions away.
  *
+ * @see {@link DefinedRole.Encoded} for the role definition returned to the People page
  * @category models
  */
 export class DefinedRole extends S.Opaque<DefinedRole, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace DefinedRole {
   /**
    * A defined role as the People page reads it.
    *
+   * @see {@link DefinedRole} for the schema that reads a role and its permissions
    * @category models
    */
   export interface Encoded {
@@ -48,8 +50,9 @@ export declare namespace DefinedRole {
  *
  * **Details**
  *
- * Their stored role is still the base.
+ * The member's stored role remains the base of the assigned {@link DefinedRole}.
  *
+ * @see {@link DefinedRoleGrant.Encoded} for the assignment returned to the People page
  * @category models
  */
 export class DefinedRoleGrant extends S.Opaque<DefinedRoleGrant, { readonly brand: unique symbol }>()(
@@ -63,6 +66,7 @@ export declare namespace DefinedRoleGrant {
   /**
    * A grant as the People page reads it.
    *
+   * @see {@link DefinedRoleGrant} for the schema that associates a member with a defined role
    * @category models
    */
   export interface Encoded {
