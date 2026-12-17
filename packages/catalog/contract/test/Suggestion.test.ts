@@ -1,7 +1,8 @@
 import { describe, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
@@ -17,13 +18,14 @@ const said = {
 
 describe("a suggestion before it is stored", () => {
   it.effect(
-    "reads each kind with no id, and refuses a kind it does not know",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    "reads each kind with no id and no score, and refuses a kind it does not know",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoding = new TestSchema.Asserts(NewSuggestion).decoding()
       const name = { kind: "Name", rowId: "row-7", rowNumber: 7, from: "", to: "Nylon Coil", ...said } as const
       const column = { kind: "Column", field: "sku", column: 0, heading: "Part code", ...said } as const
-      yield* decoding.succeedEffect(name, { ...name, score: O.none() })
-      yield* decoding.succeedEffect(column, { ...column, score: O.none() })
+      for (const made of [name, column]) {
+        assertNone((yield* S.decodeUnknownEffect(NewSuggestion)(made)).score)
+      }
       yield* decoding.failEffect({ kind: "price", ...said }, `Expected ${$I.id("NewSuggestion")}`)
     })
   )
