@@ -441,7 +441,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     (userId: UserId): (row: MemoryMembership) => boolean
   } = dual(2, (row: MemoryMembership, userId: UserId): boolean => O.contains(MemoryMembership.userOf(row), userId))
 
-  /** Whether the membership is current in the given organization. */
+  /** Whether the membership belongs to the given organization and its {@link MembershipLink} is not Removed. */
   static readonly isCurrentIn: {
     /**
      * Data-first. Check a membership against its organization.

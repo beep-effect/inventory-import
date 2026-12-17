@@ -24,7 +24,7 @@ const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArra
     Order.String
   )
 
-/** The names of the model's queries an Api serves, in order. */
+/** The names of the {@link Access} queries an API serves, in order. */
 const queriesOf = (serves: ReadonlyArray<unknown>): ReadonlyArray<string> =>
   A.sort(
     A.map(

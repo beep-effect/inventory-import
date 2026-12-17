@@ -68,8 +68,9 @@ const leavesNoAdmin = (input: { readonly person: string; readonly organization: 
 const missingPerson = () => Effect.fail(missingPersonError())
 
 /**
- * The access model's people acts when it holds the actor's organization as founded; none, and the act takes today's
- * path. Writes resolve founding again at the handler. Callers without {@link MemberCommands} use the stored path.
+ * Use the model's commands when {@link peopleFounded} confirms the actor's organization was founded.
+ * Writes check founding again at the handler. If the check returns false or {@link MemberCommands} is absent,
+ * the handler uses the stored path.
  */
 const modelActsFor: {
   (
@@ -232,7 +233,7 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   )
 })
 
-/** The audit line of something `actor` did to their organization's people, stamped now. */
+/** The {@link Activity} entry for what `actor` did to their organization's people, stamped now. */
 const auditLine: {
   (said: Said): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
   (actor: Member, said: Said): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
@@ -241,7 +242,7 @@ const auditLine: {
 )
 
 /**
- * Everyone in the actor's organization. Any member may read it.
+ * One {@link Person} per member in the actor's organization. Any member may read the list.
  *
  * @category programs
  */

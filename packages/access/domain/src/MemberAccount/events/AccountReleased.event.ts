@@ -37,7 +37,7 @@ export class Event extends Domain.Event(
  *
  * **Details**
  *
- * A claim held by another member, or free already, is left as it is.
+ * The {@link MemberAccountState.State} stays unchanged if another member holds the claim or it is already free.
  *
  * **Example** (Release a held account)
  *

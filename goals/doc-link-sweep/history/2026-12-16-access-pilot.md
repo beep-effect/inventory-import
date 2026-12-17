@@ -250,3 +250,16 @@ in 148 batches across 145 files. Both ballots matched the item IDs in every batc
 Of 21 open findings, only `ChangeRole.decide` reached three rounds. The last pair
 split on `notProved`. Its new link points to `decisionFailures` because a report can
 have problems even when every individual rule is proved. The edits await rereading.
+
+On `7fa7cd3b4d`, all four required checks passed after a timeout retry. The readers
+saved 56 readings before an incomplete ballot stopped the run and another 68 before
+the restart. The final resume took 8 minutes 27 seconds and made 14 calls. Both
+ballots matched every item ID in all 148 batches covering 765 distinct items.
+Ten findings remained open. None reached three rounds.
+
+Both readers wanted the member state that accepts a role change and the model whose
+queries the API test lists. On the other eight blocks the readers split. The edits
+identify the proved relation and searched invariants, the link state that ends a
+membership, the claim state a release can leave unchanged, the founding check for
+routing writes, the audit and person records, the founding view and the three
+handlers exercised by the model test. These edits still need both readers.

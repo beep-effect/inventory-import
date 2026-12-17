@@ -54,8 +54,9 @@ import { $I } from "./internal/identity.ts"
  * {@link Founding}, {@link AddingMember}, {@link ChangingRole} and {@link RemovingMember} record events on
  * {@link Organization}, {@link Member} and {@link MemberAccount}. The {@link MemberRows} projection writes the
  * rows that {@link People} and {@link AuditTrail} read. {@link OrganizationRecord} shows whether an organization
- * was founded. The relation is proved. The two invariants are checked only over short sequences. Each
- * `sometimes` rule shows that at least one sequence records that act's event.
+ * was founded. The relation {@link AMemberWhoIsInIsCounted} is proved. The two invariants,
+ * {@link TheCountsAreTheMembers} and {@link TheClaimsAreTheMembers}, are checked only over short sequences.
+ * Each `sometimes` rule shows that at least one sequence records that act's event.
  *
  * @see {@link AccessHandlers} for the projection and query handlers a host must provide
  * @category models

@@ -1,7 +1,8 @@
 /**
  * The People page's acts for an organization the access model holds as founded use the in-memory twins
- * ({@link accessMemory}) and a stub of the model's commands ({@link MemberCommands}). An add, a change of role
- * and a removal go to the model and are answered from its list. An organization the model does not hold
+ * ({@link accessMemory}) and a stub of the model's commands ({@link MemberCommands}). An add ({@link addPerson}),
+ * a role change ({@link changeRoleOf}) and a removal ({@link removePerson}) go to the model and are
+ * answered from its list. An organization the model does not hold
  * is written as today. Two admins adding one account settle on the first; a
  * member removed between those two sends is held and shown; an admin the record has since demoted reads the role the
  * record holds; a list that has not caught up answers the person as recorded and says the list follows
