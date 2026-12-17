@@ -24,3 +24,9 @@ export { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
  * @category programs
  */
 export { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+/**
+ * Build the admin endpoints for the organization's team channel.
+ *
+ * @category programs
+ */
+export { teamChannelEndpoints } from "@inventory/catalog-domain/Import/TeamChannel.handler"
