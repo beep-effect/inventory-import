@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { sayError } from "@inventory/client/SayError.rules"
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
 import { KnowledgeRefusalReason } from "@inventory/knowledge-contract/Knowledge.rejection"
 import { Authorship } from "@inventory/knowledge-contract/values/Authorship.value"
@@ -93,7 +94,11 @@ export const probeText = (probe: Probe): string =>
  * @category formatting
  */
 export const probeTone = (answer: ProbeAnswer): Tone =>
-  ProbeAnswer.match(answer, { Holds: () => "Success", Fails: () => "Danger", NotChecked: () => "Warning" })
+  ProbeAnswer.match(answer, {
+    Holds: (): Tone => "Success",
+    Fails: (): Tone => "Danger",
+    NotChecked: (): Tone => "Warning"
+  })
 
 /**
  * The colour a source's authorship is shown in: independent is success, self-sourced a warning, unknown neutral.
@@ -102,9 +107,9 @@ export const probeTone = (answer: ProbeAnswer): Tone =>
  */
 export const authorshipTone = (authorship: Authorship): Tone =>
   Authorship.match(authorship, {
-    Independent: () => "Success",
-    SelfSourced: () => "Warning",
-    AuthorUnknown: () => "Neutral"
+    Independent: (): Tone => "Success",
+    SelfSourced: (): Tone => "Warning",
+    AuthorUnknown: (): Tone => "Neutral"
   })
 
 const notRecorded = (sentence: string): RefusalWords => ({ title: signingWords.notRecorded, sentence })
@@ -113,7 +118,7 @@ const notRecorded = (sentence: string): RefusalWords => ({ title: signingWords.n
 const signInAgain = (): RefusalWords => notRecorded("Sign in again, then sign the ruling. Nothing was recorded.")
 
 /** A route's refusal of a ruling or of the read, in words: a check of the route's by which check it was. */
-const routeWords = (refused: KnowledgeRouteRefused): RefusalWords =>
+const routeSentence = (refused: KnowledgeRouteRefused): RefusalWords =>
   RouteRefusalName.match(refused.refused, {
     KnowledgeRefused: () =>
       O.match(refused.reason, {
@@ -156,6 +161,13 @@ const routeWords = (refused: KnowledgeRouteRefused): RefusalWords =>
  */
 export const signingRefusal = (error: unknown): O.Option<RefusalWords> => {
   if (PasskeyNotSigned.is(error)) return O.some(signingWords.notSigned)
-  if (KnowledgeRouteRefused.is(error)) return O.some(routeWords(error))
+  if (KnowledgeRouteRefused.is(error)) return error.pipe(routeSentence, O.some)
   return O.none()
 }
+
+/**
+ * A failure of the signing page in the person's words, the page's own refusals first.
+ *
+ * @category formatting
+ */
+export const signingFailureSaid = sayError({ fields: {}, refusal: signingRefusal })

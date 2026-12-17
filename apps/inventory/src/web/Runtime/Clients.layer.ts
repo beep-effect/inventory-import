@@ -101,5 +101,10 @@ export const clients = Layer.mergeAll(
   UsageClientLive,
   CatalogClientLive,
   AccessMemberClientLive,
-  KnowledgeClientLive
+  KnowledgeClientLive.pipe(
+    Layer.provide(
+      HttpClient.HttpClient.pipe(Effect.service, Effect.map(ofThisPage), Layer.effect(HttpClient.HttpClient))
+    ),
+    Layer.provide(FetchHttpClient.layer)
+  )
 )

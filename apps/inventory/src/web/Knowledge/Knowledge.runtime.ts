@@ -10,7 +10,6 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
@@ -23,8 +22,6 @@ import { KnowledgeRefusalReason } from "@inventory/knowledge-contract/Knowledge.
 import { AcceptPayload, RejectPayload } from "@inventory/knowledge-contract/Ruling.payload"
 import { GetPendingProposalInput } from "@inventory/knowledge-contract/values/GetPendingProposalInput.value"
 import { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
-
-import { ofThisPage } from "@/Runtime/OfThisPage.rules"
 
 import { $I } from "../../internal/identity.ts"
 import { RouteRefusal } from "./values/RouteRefusal.value.ts"
@@ -138,14 +135,15 @@ const posted = <A, B>(call: {
   )
 
 /**
- * The knowledge client over the browser's fetch, its requests named for the page's member as every API request is.
+ * The knowledge client over the HTTP client it is given: the runtime gives it the page's, its requests named for the
+ * page's member as every API request is.
  *
  * @category layers
  */
 export const KnowledgeClientLive = Layer.effect(
   KnowledgeClient,
   Effect.gen(function* () {
-    const http = ofThisPage(yield* HttpClient.HttpClient)
+    const http = yield* HttpClient.HttpClient
     const pendingProposal: KnowledgeClientShape["pendingProposal"] = (input) =>
       posted({
         http,
@@ -155,12 +153,24 @@ export const KnowledgeClientLive = Layer.effect(
         answer: PendingProposalAnswer
       })
     const accept: KnowledgeClientShape["accept"] = (payload) =>
-      posted({ http, path: routes.accept, sent: AcceptPayload, body: payload, answer: RulingRecorded })
+      posted<AcceptPayload, RulingRecorded>({
+        http,
+        path: routes.accept,
+        sent: AcceptPayload,
+        body: payload,
+        answer: RulingRecorded
+      })
     const reject: KnowledgeClientShape["reject"] = (payload) =>
-      posted({ http, path: routes.reject, sent: RejectPayload, body: payload, answer: RulingRecorded })
+      posted<RejectPayload, RulingRecorded>({
+        http,
+        path: routes.reject,
+        sent: RejectPayload,
+        body: payload,
+        answer: RulingRecorded
+      })
     return KnowledgeClient.of({ pendingProposal, accept, reject })
   })
-).pipe(Layer.provide(FetchHttpClient.layer))
+)
 
 /**
  * The signing page's read and its rulings as atoms on the app's runtime.
