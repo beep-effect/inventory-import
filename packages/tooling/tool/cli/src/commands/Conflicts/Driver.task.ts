@@ -232,6 +232,36 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
   return [KeepaliveStep.keepaliveClause(step), A.empty<Line>()] as const
 })
 
+/**
+ * A clone may already have guarded launchers for worktrees that predate the loader.
+ * Keep only an exact match with the clone's saved launcher. Never install a saved copy.
+ */
+const pendingLaunchers = Effect.fn("Driver.pendingLaunchers")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
+  const names = ["pre-push", "pre-commit", "prepare-commit-msg"]
+  const repo = yield* Repo
+  const selection = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
+  if (selection.code !== 0 || Str.isEmpty(Str.trim(selection.stdout))) return names
+  const hooks = yield* gitHooksDir
+  if (O.isNone(hooks)) return names
+  const dir = hooks.value
+  const prepared = repo.join(repo.dirname(dir), "beep/hook-adapter/prepared")
+  return yield* Effect.filter(
+    names,
+    Effect.fnUntraced(function* (name: string) {
+      const saved = repo.join(prepared, name)
+      const installed = repo.join(dir, name)
+      if (!(yield* repo.exists(saved)) || !(yield* repo.exists(installed))) return true
+      const current = yield* repo.text(installed)
+      const expected = yield* repo.text(saved)
+      return current !== expected
+    })
+  )
+})
+
 /** Installs the pinned Lefthook git hook shims when `lefthook.yml` is present at the repository root. */
 const installLefthookHooks = Effect.fn("Driver.installLefthookHooks")(function* (): Effect.fn.Return<
   void,
@@ -241,15 +271,9 @@ const installLefthookHooks = Effect.fn("Driver.installLefthookHooks")(function* 
   const repo = yield* Repo
   const hasLefthook = yield* repo.exists(repo.join(repo.root, "lefthook.yml"))
   if (!hasLefthook) return
-  const hook = yield* repo.run("bun", [
-    "run",
-    "--silent",
-    "lefthook",
-    "install",
-    "pre-push",
-    "pre-commit",
-    "prepare-commit-msg"
-  ])
+  const names = yield* pendingLaunchers()
+  if (A.isReadonlyArrayEmpty(names)) return
+  const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", ...names])
   if (hook.code !== 0)
     return yield* RepoError.make({
       path: "lefthook",

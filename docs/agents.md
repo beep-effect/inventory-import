@@ -93,6 +93,11 @@ No harness can undo an edit from this hook: each hears the refusal after the fil
 
 ### Share hook programs across worktrees
 
+After installing dependencies, run `bun run beep hook share` once in any worktree of a clone
+you trust. This opts the clone into running hook programs from `origin/main` as they merge.
+The command needs a Linux systemd user manager. On other systems, run
+`bun run beep hook share --once` from a scheduler in the clone for each refresh.
+
 The shared loader runs merged hook programs from a dedicated checkout of `origin/main`.
 The CLI in a new worktree includes this loader. An older worktree can reach the same programs
 through a workstation adapter before its own CLI starts. With either route, changes to the
@@ -131,33 +136,34 @@ checks the detached source before it reads any input. Existing Bun options take 
 An unrelated CLI, an edit relay or a command asking for help keeps its own entry point.
 
 The adapter leaves tracked files, missing registrations and other clones alone. An agent
-that bypasses mise still needs a checkout with the loader. Reinstalling Lefthook can replace
-its launcher files, so check their adapter registration after an install. The shared checkout
+that bypasses mise still needs a checkout with the loader. The repository installer preserves an active
+Git launcher that matches the adapter's saved copy. Running Lefthook directly or installing
+from a branch without this protection can still replace a launcher. The shared checkout
 must support the caller's origin before it can supply the Bash guard and the per-file hints
 and rules. Until then those calls stay local.
 
-#### Install the shared checkout
+#### Check or stop updates
 
-On a Linux workstation with the user manager running, run these commands once from the primary
-clone with dependencies installed. Use an unused directory for the dedicated checkout.
+The command creates a locked, detached worktree under the primary checkout at
+`.claude/worktrees/beep-edit-runtime`. It leaves the primary branch and every agent's
+branch alone. It refuses an occupied destination, a different hook selection or a changed
+unit file. It prints the revision, directory and, when installed, the timer name. Separate
+clones get separate timers. A matching installation from the earlier manual instructions
+keeps its original name. Running `--once` leaves installed timers alone.
+
+Use `systemctl --user list-timers 'inventory-import-edit-hook*.timer'` to find the timer.
+For the last refresh, substitute its name for `NAME.timer` and use the matching service
+with `journalctl --user -u NAME.service -n 10`. Compare the two revisions below after a
+successful refresh. The recorded `hookDigest` identifies the program an agent actually ran.
 
 ```sh
-git fetch origin main
-runtime="$PWD/.claude/worktrees/beep-edit-runtime"
-git -c core.hooksPath=/dev/null worktree add --detach --lock --reason 'Shared edit hook' "$runtime" origin/main
-mkdir -p "$HOME/.config/systemd/user"
-printf 'EDIT_ROOT="%s"\nEDIT_HEAD="%s/HEAD"\n' "$runtime" "$(git -C "$runtime" rev-parse --absolute-git-dir)" > "$HOME/.config/inventory-import-edit-hook.env"
-install -m 0644 packages/tooling/tool/cli/systemd/inventory-import-edit-hook.* "$HOME/.config/systemd/user/"
-systemctl --user daemon-reload
-systemctl --user enable --now inventory-import-edit-hook.timer
-git config --local beep.editHookRoot "$runtime"
+git -C "$(git config --local beep.editHookRoot)" rev-parse HEAD refs/remotes/origin/main
 ```
 
-Check the last refresh with `journalctl --user -u inventory-import-edit-hook.service -n 10`.
-Compare `git -C "$(git config --local beep.editHookRoot)" rev-parse HEAD refs/remotes/origin/main`
-and check the recorded `hookDigest` across agents. To return to checkout-local hooks, run
-`git config --local --unset beep.editHookRoot` and
-`systemctl --user disable --now inventory-import-edit-hook.timer`.
+To return to local hooks, disable the clone's timer with
+`systemctl --user disable --now NAME.timer` or remove the scheduled `--once` call.
+Then run `git config --local --unset beep.editHookRoot`. This leaves the detached
+checkout available for reuse.
 
 ## Query local telemetry from an agent
 
