@@ -27,6 +27,7 @@ import {
   leftOutForKept,
   noHistory,
   review,
+  rivalsNamed,
   standingOf
 } from "@inventory/catalog-domain/Review/Review.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
@@ -151,7 +152,11 @@ describe("a keep and its rivals", () => {
     const typed = { "row-2": kept, "row-3": RowDecision.fromFlags({ edits: { name: "Oak Crate, large" } }) }
     expect(statuses(typed)).toEqual(["Needs", "Needs", "Out", "Ready"])
     // The kept row names the row it still has to be told from, not the one left out for it.
-    expect(A.map(rowOf(typed, "row-2").problems, (problem) => problem.rivals)).toEqual([["row-3"]])
+    expect(
+      A.map(rowOf(typed, "row-2").problems, (problem) =>
+        rivalsNamed({ rivals: problem.rivals, groups: reviewed(typed).rivalGroups, rowId: "row-2" })
+      )
+    ).toEqual([["row-3"]])
     const twoKeeps = { "row-2": kept, "row-4": kept }
     expect(statuses(twoKeeps)).toEqual(["Needs", "Out", "Needs", "Ready"])
     expect(A.map(rowOf(twoKeeps, "row-2").problems, (problem) => problem.kind)).toEqual(["Clash"])

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "a364461b-35a1-41e1-8292-816b5f21c263",
+  "id": "778164c1-d303-4fd4-bbcd-aecec610c7bc",
   "prevIds": [
     "ecc166ac-f830-49c7-96e8-af292063f638"
   ],
@@ -20,10 +20,6 @@
     },
     {
       "name": "apikey",
-      "entityType": "tables"
-    },
-    {
-      "name": "demoInvitation",
       "entityType": "tables"
     },
     {
@@ -80,10 +76,6 @@
     },
     {
       "name": "organizationRole",
-      "entityType": "tables"
-    },
-    {
-      "name": "passkey",
       "entityType": "tables"
     },
     {
@@ -718,86 +710,6 @@
       "table": "apikey",
       "name": "metadata",
       "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "invitationId",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "origin",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "email",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "issuerId",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "userId",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "digest",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "expiresAt",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "resendAt",
-      "type": "date",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -2378,116 +2290,6 @@
       "table": "organizationRole",
       "name": "updatedAt",
       "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "name",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "publicKey",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "userId",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "credentialID",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "counter",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "deviceType",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "backedUp",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "transports",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "createdAt",
-      "type": "date",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "passkey",
-      "name": "aaguid",
-      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -5305,6 +5107,16 @@
       "entityType": "columns"
     },
     {
+      "table": "importSuggestion",
+      "name": "score",
+      "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "importUpload",
       "name": "id",
       "type": "text",
@@ -6187,24 +5999,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "demoInvitation",
-      "name": "demoInvitation_origin_email",
-      "columns": [
-        {
-          "value": "origin",
-          "isExpression": false
-        },
-        {
-          "value": "email",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "deviceCode",
       "name": "deviceCode_deviceCode_uidx",
       "columns": [
@@ -6598,34 +6392,6 @@
         }
       ],
       "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_credentialID_uidx",
-      "columns": [
-        {
-          "value": "credentialID",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_userId_idx",
-      "columns": [
-        {
-          "value": "userId",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -7271,21 +7037,6 @@
       "entityType": "fks"
     },
     {
-      "table": "demoInvitation",
-      "name": "fk_demoInvitation_userId_user_id_fk",
-      "columns": [
-        "userId"
-      ],
-      "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "invitation",
       "name": "fk_invitation_organizationId_organization_id_fk",
       "columns": [
@@ -7532,21 +7283,6 @@
         "organizationId"
       ],
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "passkey",
-      "name": "fk_passkey_userId_user_id_fk",
-      "columns": [
-        "userId"
-      ],
-      "tableTo": "user",
       "columnsTo": [
         "id"
       ],
@@ -8725,15 +8461,6 @@
       "entityType": "pks"
     },
     {
-      "table": "demoInvitation",
-      "name": "demoInvitation_pk",
-      "columns": [
-        "invitationId"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "deviceCode",
       "name": "deviceCode_pk",
       "columns": [
@@ -8860,15 +8587,6 @@
       "entityType": "pks"
     },
     {
-      "table": "passkey",
-      "name": "passkey_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "rateLimit",
       "name": "rateLimit_pk",
       "columns": [
@@ -8970,24 +8688,6 @@
       "columns": [
         "organizationId",
         "skuKey"
-      ],
-      "nameExplicit": false,
-      "entityType": "uniques"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_userId_unique",
-      "columns": [
-        "userId"
-      ],
-      "nameExplicit": false,
-      "entityType": "uniques"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_digest_unique",
-      "columns": [
-        "digest"
       ],
       "nameExplicit": false,
       "entityType": "uniques"
@@ -9374,60 +9074,6 @@
       "table": "apikey",
       "name": "apikey_metadata_text",
       "value": "\"metadata\" IS NULL OR typeof(\"metadata\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_invitationId_encoded",
-      "value": "typeof(\"invitationId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_origin_encoded",
-      "value": "typeof(\"origin\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_email_encoded",
-      "value": "typeof(\"email\") = 'text' AND length(\"email\") <= 254",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_issuerId_encoded",
-      "value": "typeof(\"issuerId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_userId_encoded",
-      "value": "\"userId\" IS NULL OR typeof(\"userId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_digest_encoded",
-      "value": "\"digest\" IS NULL OR typeof(\"digest\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_expiresAt_encoded",
-      "value": "\"expiresAt\" IS NULL OR typeof(\"expiresAt\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_resendAt_encoded",
-      "value": "\"resendAt\" IS NULL OR typeof(\"resendAt\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "demoInvitation",
-      "name": "demoInvitation_expiresAt_pair",
-      "value": "(\"digest\" IS NULL) = (\"expiresAt\" IS NULL)",
       "entityType": "checks"
     },
     {
@@ -10376,72 +10022,6 @@
       "table": "organizationRole",
       "name": "organizationRole_updatedAt_encoded",
       "value": "(\"updatedAt\" IS NULL OR typeof(\"updatedAt\") = 'text') AND (\"updatedAt\" IS NULL OR (strftime('%Y-%m-%dT%H:%M:%fZ', \"updatedAt\", '+0 days') IS \"updatedAt\"))",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_id_shape",
-      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_name_text",
-      "value": "\"name\" IS NULL OR typeof(\"name\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_publicKey_text",
-      "value": "\"publicKey\" IS NULL OR typeof(\"publicKey\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_userId_text",
-      "value": "\"userId\" IS NULL OR typeof(\"userId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_credentialID_text",
-      "value": "\"credentialID\" IS NULL OR typeof(\"credentialID\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_counter_integer",
-      "value": "\"counter\" IS NULL OR typeof(\"counter\") = 'integer'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_deviceType_text",
-      "value": "\"deviceType\" IS NULL OR typeof(\"deviceType\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_backedUp_integer",
-      "value": "\"backedUp\" IS NULL OR typeof(\"backedUp\") = 'integer'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_transports_text",
-      "value": "\"transports\" IS NULL OR typeof(\"transports\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_createdAt_instant",
-      "value": "\"createdAt\" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', \"createdAt\", '+0 days') IS \"createdAt\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "passkey",
-      "name": "passkey_aaguid_text",
-      "value": "\"aaguid\" IS NULL OR typeof(\"aaguid\") = 'text'",
       "entityType": "checks"
     },
     {
@@ -12312,6 +11892,12 @@
     },
     {
       "table": "importSuggestion",
+      "name": "importSuggestion_score_encoded",
+      "value": "\"score\" IS NULL OR typeof(\"score\") = 'real' OR typeof(\"score\") = 'real'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importSuggestion",
       "name": "importSuggestion_kind_known",
       "value": "\"kind\" IN ('Name', 'Category', 'Column')",
       "entityType": "checks"
@@ -12326,6 +11912,12 @@
       "table": "importSuggestion",
       "name": "importSuggestion_confidence_known",
       "value": "\"confidence\" IN ('Medium', 'Low')",
+      "entityType": "checks"
+    },
+    {
+      "table": "importSuggestion",
+      "name": "importSuggestion_score_probability",
+      "value": "\"score\" IS NULL OR (\"score\" >= 0 AND \"score\" <= 1)",
       "entityType": "checks"
     },
     {

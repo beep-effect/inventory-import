@@ -39,38 +39,19 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line, Report } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
 import { IdiomHookOutput } from "../IdiomHook/IdiomHook.schema.ts"
-import { collections, collectionsSentence } from "../Laws/Collections.check.ts"
+import { collectionsSpec } from "../Laws/Collections.check.ts"
 import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts"
-import {
-  causeString,
-  causeStringSentence,
-  die,
-  dieSentence,
-  reporting,
-  reportingSentence,
-  runs,
-  runsSentence,
-  squash,
-  squashSentence,
-  swallow,
-  swallowSentence
-} from "../Laws/Failures.check.ts"
+import { causeStringSpec, dieSpec, reportingSpec, runsSpec, squashSpec, swallowSpec } from "../Laws/Failures.check.ts"
 import { FormatHookInput } from "../Laws/FormatHook.task.ts"
-import {
-  emptyChecks,
-  emptyChecksSentence,
-  moduleHeaders,
-  moduleHeadersSentence,
-  nativeArrays,
-  nativeArraysSentence
-} from "../Laws/IdiomRules.check.ts"
+import { emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec } from "../Laws/IdiomRules.check.ts"
 import { schemaOperationHints } from "../Laws/SchemaOperations.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
 import { UnionsFinding, unionsFiles } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
-import { ListedFinding } from "../Laws/internal/listed.ts"
+import type { ListedEdit, ListedSpec } from "../Laws/internal/listed.ts"
+import { ListedFinding, listedEdit, listedSentence } from "../Laws/internal/listed.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { LawRefused } from "./EditOnce.schema.ts"
 import { filterIdiomHints } from "./FilterIdioms.rules.ts"
@@ -99,12 +80,20 @@ const judgment =
     useful: A.some(findings, actionable)
   })
 
-const listedJudgment = judgment<ListedFinding>(ListedFinding.guards.At)
+interface EditInput {
+  readonly file: string
+  readonly listed: ListedEdit
+}
+
+const listedReport = (spec: ListedSpec) => {
+  const judge = judgment<ListedFinding>(ListedFinding.guards.At)(listedSentence(spec))
+  return ({ listed }: EditInput) => Effect.map(listed(spec), judge)
+}
 
 /** One law of an edit hook: its name, as `bun run beep laws <name>` takes it, and its report on one file. */
 interface EditLaw {
   readonly law: string
-  readonly report: (file: string) => Effect.Effect<Judgment, RepoError | S.SchemaError, Repo>
+  readonly report: (input: EditInput) => Effect.Effect<Judgment, RepoError | S.SchemaError, Repo>
 }
 
 /** What an edit hook reads, and its laws in the order their words are said. */
@@ -115,7 +104,7 @@ interface LawHookSpec {
 
 /**
  * The laws of each hook that refuses, as the shell hooks ran them: `laws defaults <file>`, `laws shapes <file>` and
- * then `unions:check` on the file for newly introduced violations, and for `idioms` the seven idiom
+ * then `unions:check` on the file for newly introduced violations, and for `idioms` the ten idiom
  * and failure laws in the order the shell hook looped over them, now in one process.
  */
 const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
@@ -124,7 +113,7 @@ const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
     laws: [
       {
         law: "defaults",
-        report: (file) =>
+        report: ({ file }) =>
           Effect.map(
             defaults([file], { write: false, exempt: exemptions }),
             judgment<DefaultsFinding>(DefaultsFinding.guards.Over)(DefaultsFinding.defaultsSentence)
@@ -137,12 +126,12 @@ const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
     laws: [
       {
         law: "shapes",
-        report: (file) =>
+        report: ({ file }) =>
           Effect.map(sweepFiles([file]), judgment<SweepFinding>(SweepFinding.guards.Broke)(SweepFinding.sweepSentence))
       },
       {
         law: "unions",
-        report: (file) =>
+        report: ({ file }) =>
           Effect.map(
             unionsFiles([file]),
             judgment<UnionsFinding>(UnionsFinding.guards.At)(UnionsFinding.unionsSentence)
@@ -153,22 +142,16 @@ const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
   idioms: {
     endings: codeFile,
     laws: [
-      { law: "empty-checks", report: (file) => Effect.map(emptyChecks([file]), listedJudgment(emptyChecksSentence)) },
-      {
-        law: "module-headers",
-        report: (file) => Effect.map(moduleHeaders([file]), listedJudgment(moduleHeadersSentence))
-      },
-      {
-        law: "native-arrays",
-        report: (file) => Effect.map(nativeArrays([file]), listedJudgment(nativeArraysSentence))
-      },
-      { law: "collections", report: (file) => Effect.map(collections([file]), listedJudgment(collectionsSentence)) },
-      { law: "squash", report: (file) => Effect.map(squash([file]), listedJudgment(squashSentence)) },
-      { law: "cause-string", report: (file) => Effect.map(causeString([file]), listedJudgment(causeStringSentence)) },
-      { law: "swallow", report: (file) => Effect.map(swallow([file]), listedJudgment(swallowSentence)) },
-      { law: "reporting", report: (file) => Effect.map(reporting([file]), listedJudgment(reportingSentence)) },
-      { law: "die", report: (file) => Effect.map(die([file]), listedJudgment(dieSentence)) },
-      { law: "runs", report: (file) => Effect.map(runs([file]), listedJudgment(runsSentence)) }
+      { law: "empty-checks", report: listedReport(emptyChecksSpec) },
+      { law: "module-headers", report: listedReport(moduleHeadersSpec) },
+      { law: "native-arrays", report: listedReport(nativeArraysSpec) },
+      { law: "collections", report: listedReport(collectionsSpec) },
+      { law: "squash", report: listedReport(squashSpec) },
+      { law: "cause-string", report: listedReport(causeStringSpec) },
+      { law: "swallow", report: listedReport(swallowSpec) },
+      { law: "reporting", report: listedReport(reportingSpec) },
+      { law: "die", report: listedReport(dieSpec) },
+      { law: "runs", report: listedReport(runsSpec) }
     ]
   }
 }
@@ -252,23 +235,29 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
   readonly spec: LawHookSpec
   readonly edited: Edited
 }): Effect.fn.Return<ReadonlyArray<LawSaid>, RepoError | PlatformError.BadArgument, Platform> {
-  return yield* Effect.forEach(
-    input.spec.laws,
-    ({ law, report }) =>
-      report(input.edited.file).pipe(
-        Effect.map(({ report: found, useful }): LawSaid => ({
-          law,
-          useful,
-          lines: found.failed ? A.map(found.lines, (line) => line.text) : []
-        })),
-        Effect.catchCause((cause) =>
-          Effect.logDebug("A law of an edit hook failed; it says nothing", cause).pipe(
-            Effect.as<LawSaid>({ law, useful: false, lines: [] })
-          )
-        )
-      ),
-    { concurrency: 1 }
-  ).pipe(within(Repo.layer({ cwd: input.edited.root })))
+  const file = input.edited.file
+  return yield* listedEdit(file).pipe(
+    Effect.flatMap((listed) =>
+      Effect.forEach(
+        input.spec.laws,
+        ({ law, report }) =>
+          report({ file, listed }).pipe(
+            Effect.map(({ report: found, useful }): LawSaid => ({
+              law,
+              useful,
+              lines: found.failed ? A.map(found.lines, (line) => line.text) : []
+            })),
+            Effect.catchCause((cause) =>
+              Effect.logDebug("A law of an edit hook failed; it says nothing", cause).pipe(
+                Effect.as<LawSaid>({ law, useful: false, lines: [] })
+              )
+            )
+          ),
+        { concurrency: 1 }
+      )
+    ),
+    within(Repo.layer({ cwd: input.edited.root }))
+  )
 })
 
 /** The laws that refused, each with how many lines its refusal said. */

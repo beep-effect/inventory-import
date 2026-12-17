@@ -558,6 +558,37 @@ describe("the baseline", () => {
   )
 
   it.effect(
+    "a named run probes its file and possible rename credits but leaves unrelated files alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const file = "packages/a/src/new.ts"
+      const other = "packages/a/src/other.ts"
+      const old = "packages/a/src/old.ts"
+      yield* inTree(
+        { [old]: twoFallbacks, [other]: twoFallbacks, [baselineFile]: baseline(R.singleton(old, [2, 0, 0, 0]), {}) },
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          yield* repo.run("git", ["mv", old, file])
+          yield* repo.write(repo.join(repo.root, old), "export const fresh = true")
+          const checked: Array<string> = []
+          const measured = Repo.of({
+            ...repo,
+            exists: Effect.fn("Repo.exists")((path: string) => {
+              checked.push(path)
+              return repo.exists(path)
+            })
+          })
+          const found = yield* defaults([file], { write: false, exempt: [] }).pipe(
+            Effect.provideService(Repo, measured)
+          )
+          strictEqual(A.some(found, DefaultsFinding.guards.Over), true)
+          strictEqual(A.contains(checked, repo.join(repo.root, other)), false)
+        })
+      )
+    })
+  )
+
+  it.effect(
     "the vendored kit, the tooling and files that are not named are left alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(

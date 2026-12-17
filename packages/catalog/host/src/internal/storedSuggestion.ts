@@ -38,7 +38,10 @@ const fields = {
   model: S.OptionFromNullOr(S.String).pipe(
     $I.annotate("Model", { description: "The model recorded for a suggestion, when one supplied it." })
   ),
-  confidence: Suggestion.cases.Column.fields.confidence
+  confidence: Suggestion.cases.Column.fields.confidence,
+  score: S.OptionFromNullOr(S.Finite).pipe(
+    $I.annotate("Score", { description: "The probability recorded for a scored model suggestion, when it was scored." })
+  )
 }
 const current = {
   ...fields,

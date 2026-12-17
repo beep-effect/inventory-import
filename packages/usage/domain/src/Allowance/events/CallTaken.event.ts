@@ -22,7 +22,7 @@ import * as AllowanceState from "../Allowance.state.ts"
 
 // What a stored call names: a purpose a call is sent with (`ModelCallPurpose`), or `Check`, which no call is sent with
 // any more and calls stored before its endpoint went still carry.
-const RecordedPurpose = LiteralKit(["View", "Check", "Suggest"]).pipe(
+const RecordedPurpose = LiteralKit(["View", "Check", "Suggest", "Score"]).pipe(
   $I.annotate("RecordedPurpose", { description: "What a stored model call was for" })
 )
 type RecordedPurpose = typeof RecordedPurpose.Type
@@ -33,6 +33,7 @@ const purposeOf = {
   View: "View",
   Check: "Check",
   Suggest: "Suggest",
+  Score: "Score",
   view: "View",
   check: "Check",
   suggest: "Suggest"

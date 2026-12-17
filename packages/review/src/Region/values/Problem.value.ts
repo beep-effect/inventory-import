@@ -12,12 +12,13 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
-import { RowKey } from "../../Draft/values/RowKey.value.ts"
+import type { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { Choice } from "./Choice.value.ts"
 import { Fix } from "./Fix.value.ts"
 import { ProblemAnswer } from "./ProblemAnswer.value.ts"
 import { ProblemTone } from "./ProblemKind.value.ts"
+import { RivalGroup } from "./RivalGroup.value.ts"
 
 const noAnswer: ProblemAnswer = { kind: "None" }
 
@@ -74,17 +75,16 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    rivals: S.Array(RowKey)
-      .check(S.isMinLength(1))
-      .pipe(
-        S.annotateKey({
-          description:
-            "Rows that cannot all be imported (copies). Keeping this row leaves those out. Never empty: a problem with " +
-            "no rival would make the row Ready without a word (Benjamin, 2026-12-01)."
-        }),
-        S.OptionFromOptionalKey,
-        S.withConstructorDefault(Effect.succeedNone)
-      )
+    rivals: RivalGroup.pipe(
+      S.annotateKey({
+        description:
+          "The rows that cannot all be imported with this one (copies): the group's ids without this row's own. " +
+          "Keeping this row leaves those out. One group is held once for all its rows, so a key on thousands of rows " +
+          "is never copied onto each."
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("Problem", { description: "Why a row needs the person, and what would settle it" }))
 ) {
   /** The cell the problem is in, when it is in one. */
@@ -125,24 +125,25 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       () => problem
     )
 
-  /** The problem naming only these rivals. */
+  /** The problem naming only the rows of this group as its rivals. */
   static readonly withRivals: {
     /**
-     * Data-last. Keeping the original rival list intact.
+     * Data-last. Keeping the original rival group intact.
      *
-     * **Example** (Keeping the original rival list intact)
+     * **Example** (Keeping the original rival group intact)
      *
      * ```ts
      * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
      * import * as O from "effect/Option"
      *
-     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(["row-2"]) })
+     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(RivalGroup.make({ ids: ["row-2"] })) })
      *
-     * const revised = Problem.withRivals(["row-6"])(issue)
-     * Array.of(O.getOrNull(issue.rivals), O.getOrNull(revised.rivals)) // => [["row-2"], ["row-6"]]
+     * const revised = Problem.withRivals(RivalGroup.make({ ids: ["row-6"] }))(issue)
+     * Problem.rivalsOf(revised, "row-4") // => ["row-6"]
      * ```
      */
-    (rivals: ReadonlyArray<RowKey>): (problem: Problem) => Problem
+    (rivals: RivalGroup): (problem: Problem) => Problem
     /**
      * Data-first. Replacing the rows named as duplicates.
      *
@@ -150,16 +151,93 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
      *
      * ```ts
      * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
      * import * as O from "effect/Option"
      *
-     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(["row-2"]) })
+     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(RivalGroup.make({ ids: ["row-2"] })) })
      *
-     * O.getOrNull(Problem.withRivals(issue, ["row-8"]).rivals) // => ["row-8"]
+     * Problem.rivalsOf(Problem.withRivals(issue, RivalGroup.make({ ids: ["row-8"] })), "row-4") // => ["row-8"]
      * ```
      */
-    (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem
-  } = dual(2, (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem =>
+    (problem: Problem, rivals: RivalGroup): Problem
+  } = dual(2, (problem: Problem, rivals: RivalGroup): Problem =>
     Problem.make(Struct.assign(problem, { rivals: O.some(rivals) }))
+  )
+
+  /** The rows a problem names as the rivals of this row: its group's ids without the row's own, or none. */
+  static readonly rivalsOf: {
+    /**
+     * Data-last. Naming the other rows of a group.
+     *
+     * **Example** (Naming the other rows of a group)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
+     * import * as O from "effect/Option"
+     *
+     * const issue = Problem.make({ kind: "copy", rivals: O.some(RivalGroup.make({ ids: ["row-2", "row-3"] })) })
+     *
+     * Problem.rivalsOf("row-3")(issue) // => ["row-2"]
+     * ```
+     */
+    (rowId: string): (problem: Problem) => ReadonlyArray<RowKey>
+    /**
+     * Data-first. Reading a problem that names no group.
+     *
+     * **Example** (Reading a problem that names no group)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     *
+     * Problem.rivalsOf(Problem.make({ kind: "missing" }), "row-3") // => []
+     * ```
+     */
+    (problem: Problem, rowId: string): ReadonlyArray<RowKey>
+  } = dual(2, (problem: Problem, rowId: string): ReadonlyArray<RowKey> =>
+    problem.rivals.pipe(
+      O.map((group) => group.otherThan(rowId)),
+      A.fromOption,
+      A.flatten
+    )
+  )
+
+  /** The first row a problem names as a rival of this row, without walking its group. */
+  static readonly firstRivalOf: {
+    /**
+     * Data-last. Finding the row a row is shown beside.
+     *
+     * **Example** (Finding the row a row is shown beside)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
+     * import * as O from "effect/Option"
+     *
+     * const issue = Problem.make({ kind: "copy", rivals: O.some(RivalGroup.make({ ids: ["row-2", "row-3"] })) })
+     *
+     * Problem.firstRivalOf("row-2")(issue) // => O.some("row-3")
+     * ```
+     */
+    (rowId: string): (problem: Problem) => O.Option<RowKey>
+    /**
+     * Data-first. Skipping the row's own id.
+     *
+     * **Example** (Skipping the row's own id)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
+     * import * as O from "effect/Option"
+     *
+     * const issue = Problem.make({ kind: "copy", rivals: O.some(RivalGroup.make({ ids: ["row-2", "row-3"] })) })
+     *
+     * Problem.firstRivalOf(issue, "row-3") // => O.some("row-2")
+     * ```
+     */
+    (problem: Problem, rowId: string): O.Option<RowKey>
+  } = dual(2, (problem: Problem, rowId: string): O.Option<RowKey> =>
+    O.flatMap(problem.rivals, (group) => group.firstOtherThan(rowId))
   )
 
   /** The direct choice when the caller supplied exactly one. */
@@ -191,6 +269,6 @@ export declare namespace Problem {
     readonly answer?: ProblemAnswer.Encoded
     readonly ask?: string
     readonly note?: string
-    readonly rivals?: ReadonlyArray<RowKey.Encoded>
+    readonly rivals?: RivalGroup.Encoded
   }
 }

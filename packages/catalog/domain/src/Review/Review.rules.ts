@@ -216,7 +216,7 @@ const problemFields = {
   choices: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
   note: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
   proposal: S.Option(Proposal).pipe(S.withConstructorDefault(Effect.succeedNone)),
-  rivals: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([])))
+  rivals: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
 }
 
 const ProblemTone = LiteralKit(["Blocker", "Decision"])
@@ -255,8 +255,11 @@ export declare namespace Problem {
     /** A few words beside the tag ("also row 31"). */
     readonly note: O.Option<string>
     readonly proposal: O.Option<Proposal.Encoded>
-    /** The ids (`rowId`) of the other rows that share this row's SKU. */
-    readonly rivals: ReadonlyArray<string>
+    /**
+     * The key, in the review's `rivalGroups`, of the rows that share this row's SKU: the row's rivals are that group's
+     * ids without its own (`rivalsNamed`). Held as a key so a SKU on thousands of rows lists them once, not on every row.
+     */
+    readonly rivals: O.Option<string>
   }
   interface EncodedBlocker extends EncodedFields {
     readonly tone: "Blocker"
@@ -628,6 +631,85 @@ export declare namespace UnitTotal {
 }
 
 /**
+ * The ids of the rows that share each SKU, in file order, held once for the whole review
+ *
+ * **When to use**
+ *
+ * Read the rivals a problem names through `rivalsNamed`, with the key the problem carries in `rivals`.
+ *
+ * **Details**
+ *
+ * Under each group's key, the ids (`rowId`) of the rows a row of the group is told apart from. A group lists every row that shares the SKU; once one of them holds a keep, only the rows kept or decided on
+ * purpose, since the rows left out for the keep are no longer in question. A row's rivals are its group's ids without
+ * its own. Rows already there share no group.
+ *
+ * **Gotchas**
+ *
+ * The list is held once per group, not once per row: a SKU on thousands of rows costs one list of thousands. Code that
+ * needs every row's rivals indexes the groups once instead of calling `rivalsNamed` for each row.
+ *
+ * @see {@link RivalGroups.Encoded} for the lists of row ids a caller supplies under each group's key.
+ * @category models
+ */
+export const RivalGroups = S.Record(S.String, S.Array(S.String)).pipe(
+  $I.annotate("RivalGroups", {
+    description: "The ids of the rows that share each SKU, in file order, held once for the whole review"
+  })
+)
+export type RivalGroups = typeof RivalGroups.Type
+export declare namespace RivalGroups {
+  /**
+   * The `RivalGroups` shape as it is encoded.
+   *
+   * @see {@link RivalGroups} for the schema that reads this input.
+   * @category models
+   */
+  export type Encoded = { readonly [key: string]: ReadonlyArray<string> }
+}
+
+/**
+ * The ids of the rows a problem names as the rivals of its row: its group's ids without the row's own, in file order,
+ * and none when the problem names no group.
+ *
+ * **When to use**
+ *
+ * For one row at a time, such as the rows a keep of that row leaves out.
+ *
+ * **Details**
+ *
+ * The same list a problem carried before the groups were held once: every other row with the SKU, or once a row of
+ * the group is kept, the other rows kept or decided on purpose.
+ *
+ * **Gotchas**
+ *
+ * Each call walks its whole group. Calling it for every row of a large group costs the square of its size.
+ *
+ * **Example** (Name the other rows of a group)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { rivalsNamed } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const groups = { "sku:AAA-0001": ["row-2", "row-3", "row-4"] }
+ * rivalsNamed({ rivals: O.some("sku:AAA-0001"), groups, rowId: "row-3" }) // => ["row-2", "row-4"]
+ * rivalsNamed({ rivals: O.none(), groups, rowId: "row-3" }) // => []
+ * ```
+ *
+ * @category getters
+ */
+export const rivalsNamed = (input: {
+  readonly rivals: O.Option<string>
+  readonly groups: RivalGroups
+  readonly rowId: string
+}): ReadonlyArray<string> =>
+  input.rivals.pipe(
+    O.flatMap((key) => R.get(input.groups, key)),
+    A.fromOption,
+    A.flatten,
+    A.filter((id) => id !== input.rowId)
+  )
+
+/**
  * The review's Review record.
  *
  * **Details**
@@ -641,6 +723,7 @@ export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>(
     mapping: S.Array(ColumnMatch),
     unusedColumns: S.Array(UnusedColumn),
     rows: S.Array(ReviewedRow),
+    rivalGroups: RivalGroups.pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, ReadonlyArray<string>>()))),
     totalRows: S.Array(S.Finite),
     counts: S.Struct({
       rows: S.Natural,
@@ -668,6 +751,8 @@ export declare namespace Review {
     /** The file's columns no field reads ("Internal Notes"), each with how many rows hold a value. Never stored. */
     readonly unusedColumns: ReadonlyArray<UnusedColumn.Encoded>
     readonly rows: ReadonlyArray<ReviewedRow.Encoded>
+    /** The rows that share each SKU, once for the review: what a problem's `rivals` key names. */
+    readonly rivalGroups: RivalGroups.Encoded
     /** Rows the file uses to add itself up. A check, never an item. */
     readonly totalRows: ReadonlyArray<number>
     readonly counts: {
@@ -743,7 +828,17 @@ const typedValue: {
   (decision: RowDecision, field: Field): O.Option<string>
 } = dual(2, (decision: RowDecision, field: Field): O.Option<string> => R.get(decision.edits, field))
 
-type Rival = { readonly id: string; readonly place: ReturnType<typeof placeOf>; readonly same: boolean }
+// What one row needs to say about the rows that share its SKU, in a size that does not grow with them: the group's
+// key, the first rows to name, how many there are in all, and whether every one of them agrees with this row.
+type RowRivals = {
+  readonly group: string
+  readonly places: ReadonlyArray<ReturnType<typeof placeOf>>
+  readonly count: number
+  readonly copies: boolean
+}
+
+// The key of a SKU's group, as `rivalGroups` and a problem's `rivals` hold it.
+const rivalKey = (key: string): string => `sku:${key}`
 
 /**
  * Where a row that shares its SKU with others stands, from its own decision alone
@@ -794,6 +889,17 @@ export const standingOf = (decision: RowDecision): RivalStanding =>
         ? "Decided"
         : "Undecided"
 
+// Whether a row with this standing still contends for its SKU, as `amongRivals` reads it: a row the person left out
+// never does, and while a row of the group is kept an undecided one does not either.
+const contends: {
+  (kept: boolean): (standing: RivalStanding) => boolean
+  (standing: RivalStanding, kept: boolean): boolean
+} = dual(
+  2,
+  (standing: RivalStanding, kept: boolean): boolean =>
+    !RivalStanding.is.LeftOut(standing) && !(kept && RivalStanding.is.Undecided(standing))
+)
+
 /**
  * The rule for rows that share a SKU (decision 14 of the alchemy-domain brief): a keep is one decision, on the kept
  * row, and nothing is written on the others. While a row sharing the SKU holds a keep, an undecided rival is left out
@@ -824,10 +930,7 @@ export const amongRivals = <Rival extends { readonly standing: RivalStanding }>(
   const kept = RivalStanding.is.Kept(input.own) || O.isSome(keeper)
   return {
     leftOutFor: RivalStanding.is.Undecided(input.own) ? keeper : O.none(),
-    contenders: A.filter(
-      input.rivals,
-      (rival) => !RivalStanding.is.LeftOut(rival.standing) && !(kept && RivalStanding.is.Undecided(rival.standing))
-    )
+    contenders: A.filter(input.rivals, (rival) => contends(rival.standing, kept))
   }
 }
 
@@ -850,22 +953,19 @@ const rivalProblems = ({
   sku,
   formatters
 }: {
-  readonly rivals: ReadonlyArray<Rival>
+  readonly rivals: RowRivals
   readonly sku: string
   readonly formatters: Formatters
 }): ReadonlyArray<Problem> => {
-  const ids = A.map(rivals, (rival) => rival.id)
   // The first rows by name, then how many more: a SKU on thousands of rows would otherwise name them all.
-  const places = A.map(A.take(rivals, maxRowsNamed), (rival) => rival.place)
-  const remaining = rivals.length - places.length
+  const { places, count, copies } = rivals
+  const remaining = count - places.length
   const first = A.join(
     A.map(places, (place) => named(rowPlace(place))),
     ", "
   )
-  const where =
-    rivals.length > maxRowsNamed ? `${first} and ${formatters.count(rivals.length - maxRowsNamed)} more` : first
+  const where = count > maxRowsNamed ? `${first} and ${formatters.count(count - maxRowsNamed)} more` : first
   // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
-  const copies = A.every(rivals, (rival) => rival.same)
   return A.isReadonlyArrayNonEmpty(places)
     ? [
         Problem.make({
@@ -882,7 +982,7 @@ const rivalProblems = ({
               }),
           ask: O.some("Type another SKU"),
           note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
-          rivals: ids
+          rivals: O.some(rivals.group)
         })
       ]
     : []
@@ -898,14 +998,14 @@ const problemsOf: {
   (
     ctx: Context,
     values: R.ReadonlyRecord<Field, string>,
-    rivals: ReadonlyArray<Rival>,
+    rivals: O.Option<RowRivals>,
     changed: O.Option<Problem>
   ): (row: FileRow) => ReadonlyArray<Problem>
   (
     row: FileRow,
     ctx: Context,
     values: R.ReadonlyRecord<Field, string>,
-    rivals: ReadonlyArray<Rival>,
+    rivals: O.Option<RowRivals>,
     changed: O.Option<Problem>
   ): ReadonlyArray<Problem>
 } = dual(
@@ -914,7 +1014,7 @@ const problemsOf: {
     row: FileRow,
     ctx: Context,
     values: R.ReadonlyRecord<Field, string>,
-    rivals: ReadonlyArray<Rival>,
+    rivals: O.Option<RowRivals>,
     changed: O.Option<Problem>
   ): ReadonlyArray<Problem> => {
     const found = keepSome(fields, (field): O.Option<Problem> =>
@@ -951,7 +1051,9 @@ const problemsOf: {
             })
           ]
         : []
-    const twice = rivalProblems({ rivals, sku: values.sku, formatters: ctx.formatters })
+    const twice = A.flatMap(A.fromOption(rivals), (rivals) =>
+      rivalProblems({ rivals, sku: values.sku, formatters: ctx.formatters })
+    )
     const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => proposalTraits(p.reading).lossless)
     return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
   }
@@ -1285,6 +1387,7 @@ export const review = (input: {
       values,
       changes,
       key,
+      rivalStanding: standingOf(decision),
       out: RowPlace.guards.LeftOut(decision.place)
     }
   })
@@ -1292,28 +1395,57 @@ export const review = (input: {
   // One item per SKU: rows that share a key are rivals, whatever the person has done to them so far.
   const groups = A.groupBy(
     A.filter(first, (entry) => Str.isNonEmpty(entry.key) && !entry.already),
-    (entry) => `sku:${entry.key}`
+    (entry) => rivalKey(entry.key)
   )
   type Entry = (typeof first)[number]
+  // `amongRivals` for a whole group at once, in one pass over it, so a SKU on thousands of rows costs thousands of
+  // steps and not their square. While a row of the group is kept, the kept row's undecided rivals are left out for the
+  // first kept row, and only the rows kept or decided on purpose still contend and are named; with no keep every row
+  // still in the file contends and every row is named.
+  const sides = R.map(groups, (group) => {
+    const keeper = A.findFirst(group, (other) => RivalStanding.is.Kept(other.rivalStanding))
+    const kept = O.isSome(keeper)
+    // Once a row is kept, the rows left out for it are no longer in question: only the ones still contending are named.
+    const named = kept ? A.filter(group, (other) => contends(other.rivalStanding, kept)) : group
+    // Whether the named rows all agree in every field: then a row agrees with all of them as soon as it agrees with the
+    // first, and when they do not, no row agrees with all the others (`sameValues` is an equivalence).
+    const lead = A.head(named)
+    return {
+      keeper,
+      named,
+      lead,
+      // Whether a row with this standing is among the named rows, and whether it still contends.
+      isNamed: (standing: RivalStanding): boolean => !kept || contends(standing, kept),
+      isContender: (standing: RivalStanding): boolean => contends(standing, kept),
+      alike: !O.exists(lead, (head) => A.some(named, (other) => !sameValues(head.values, other.values))),
+      contenders: A.countBy(group, (other) => contends(other.rivalStanding, kept))
+    }
+  })
   const rivalsOf = (entry: Entry) => {
-    const group = O.match(R.get(groups, `sku:${entry.key}`), { onNone: A.empty, onSome: identity })
-    const twins = A.filter(group, (other) => other.row.id !== entry.row.id)
-    const kept = A.some(group, (other) => RivalStanding.is.Kept(standingOf(other.decision)))
-    const among = amongRivals({
-      own: standingOf(entry.decision),
-      rivals: A.map(twins, (other) => ({ standing: standingOf(other.decision), entry: other }))
+    // A row already there is skipped whatever its rivals hold.
+    const side = O.filter(R.get(sides, rivalKey(entry.key)), () => !entry.already)
+    return O.match(side, {
+      onNone: () => ({ keeper: O.none<Entry>(), rivals: O.none<RowRivals>(), contending: false }),
+      onSome: (side) => {
+        const own = entry.rivalStanding
+        const listed = side.isNamed(own)
+        // Left out by the keep of another row with its SKU: the first kept row, while this row is undecided (a row
+        // the person left out is not undecided).
+        const keeper = O.filter(side.keeper, () => RivalStanding.is.Undecided(own))
+        const shown = A.filter(A.take(side.named, maxRowsNamed + 1), (other) => other.row.id !== entry.row.id)
+        const rivals: RowRivals = {
+          group: rivalKey(entry.key),
+          places: A.map(A.take(shown, maxRowsNamed), (other) => placeOf(other.row)),
+          count: side.named.length - (listed ? 1 : 0),
+          copies: side.alike && (listed || O.exists(side.lead, (head) => sameValues(entry.values, head.values)))
+        }
+        return {
+          keeper,
+          rivals: O.some(rivals),
+          contending: side.contenders - (side.isContender(own) ? 1 : 0) > 0
+        }
+      }
     })
-    // Left out by the keep of another row with its SKU. A row already there is skipped whatever its rivals hold.
-    const keeper = entry.out || entry.already ? O.none<Entry>() : O.map(among.leftOutFor, (rival) => rival.entry)
-    const rivals = entry.already
-      ? []
-      : // Once a row is kept, the rows left out for it are no longer in question: only the ones still contending are named.
-        A.map(kept ? A.map(among.contenders, (rival) => rival.entry) : twins, (other) => ({
-          id: other.row.id,
-          place: placeOf(other.row),
-          same: sameValues(entry.values, other.values)
-        }))
-    return { keeper, rivals, contending: A.isReadonlyArrayNonEmpty(among.contenders) }
   }
 
   const storedProblem = (entry: Entry): O.Option<Problem> => {
@@ -1459,6 +1591,7 @@ export const review = (input: {
     mapping: ctx.mapping,
     unusedColumns: ctx.unusedColumns,
     rows,
+    rivalGroups: R.map(sides, (side) => A.map(side.named, (other) => other.row.id)),
     totalRows: A.map(ctx.totals, (row) => row.rowNumber),
     counts: {
       rows: rows.length,
@@ -1488,6 +1621,11 @@ export const review = (input: {
  * The review screen calls this after the person types a value, so the next thing wrong with the row shows at once.
  * It sees one row: a SKU typed to match another row's is caught by `review` on the next pass and by the commit.
  *
+ * **Details**
+ *
+ * The problem comes with the one group its `rivals` key names, if any: the other rows whose file SKU is the one the
+ * row now reads, so `rivalsNamed` reads a rechecked problem as it reads the review's.
+ *
  * @category getters
  */
 export const recheckRow = (input: {
@@ -1497,13 +1635,16 @@ export const recheckRow = (input: {
   readonly storedItems: ReadonlyArray<ItemFields>
   readonly itemsOf: ItemsOfRow
   readonly suggestions: ReadonlyArray<Suggestion>
-}): ((row: { readonly id: string; readonly values: R.ReadonlyRecord<string, string> }) => O.Option<Problem>) => {
+}): ((row: {
+  readonly id: string
+  readonly values: R.ReadonlyRecord<string, string>
+}) => O.Option<{ readonly problem: Problem; readonly rivalGroups: RivalGroups }>) => {
   const ctx = makeContext(input)
   // Keyed by plain text: the screen asks by the key its region holds for the row.
   const byId: R.ReadonlyRecord<string, (typeof ctx.rows)[number]> = R.fromIterableBy(ctx.rows, (row) => row.id)
   const byKey = A.groupBy(
     A.filter(ctx.rows, (row) => Str.isNonEmpty(skuKey({ sku: row.file.sku }))),
-    (row) => `sku:${skuKey({ sku: row.file.sku })}`
+    (row) => rivalKey(skuKey({ sku: row.file.sku }))
   )
   return (row) => {
     const known = R.get(byId, row.id)
@@ -1513,13 +1654,30 @@ export const recheckRow = (input: {
       const text = O.match(R.get(row.values, field), { onNone: () => emptyText, onSome: identity })
       return text === known.value.file[field] ? text : canonical(field, text)
     })
-    const rivals = R.get(byKey, `sku:${skuKey({ sku: values.sku })}`).pipe(
+    // One row's rivals, walked once for this one check.
+    const group = rivalKey(skuKey({ sku: values.sku }))
+    const others = R.get(byKey, group).pipe(
       O.toArray,
       A.flatten,
-      A.filter((other) => other.id !== row.id),
-      A.map((other) => ({ id: other.id, place: placeOf(other), same: sameValues(values, other.file) }))
+      A.filter((other) => other.id !== row.id)
     )
-    return A.head(problemsOf(known.value, ctx, values, rivals, O.none()))
+    const rivals: RowRivals = {
+      group,
+      places: A.map(A.take(others, maxRowsNamed), placeOf),
+      count: others.length,
+      copies: A.every(others, (other) => sameValues(values, other.file))
+    }
+    return O.map(A.head(problemsOf(known.value, ctx, values, O.some(rivals), O.none())), (problem) => ({
+      problem,
+      rivalGroups: O.match(problem.rivals, {
+        onNone: () => R.empty<string, ReadonlyArray<string>>(),
+        onSome: (key) =>
+          R.singleton(
+            key,
+            A.map(others, (other) => other.id)
+          )
+      })
+    }))
   }
 }
 

@@ -5,7 +5,7 @@
  */
 
 import { sql } from "drizzle-orm"
-import { check, foreignKey, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
+import { check, foreignKey, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
 import { member } from "@inventory/access-host/Member.table"
 
@@ -13,7 +13,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 import { draftLinks } from "./internal/draftLinks.ts"
 
 /**
- * A proposed change to a row or a column, with its source and confidence.
+ * A proposed change to a row or a column, with its source, confidence, and optional probability score.
  *
  * @category models
  */
@@ -36,7 +36,8 @@ export const importSuggestion = sqliteTable(
     basis: text("basis").notNull(),
     askedById: text("askedById").notNull(),
     createdAt: text("createdAt").notNull(),
-    basisFormat: text("basisFormat")
+    basisFormat: text("basisFormat"),
+    score: real("score")
   },
   (t) => [
     ...catalogChecks({ table: "importSuggestion", columns: t }),
@@ -46,6 +47,7 @@ export const importSuggestion = sqliteTable(
     unique().on(t.organizationId, t.importId, t.rowId, t.field),
     check("importSuggestion_kind_known", sql`${t.kind} IN ('Name', 'Category', 'Column')`),
     check("importSuggestion_madeBy_known", sql`${t.madeBy} IN ('Model', 'Rule')`),
-    check("importSuggestion_confidence_known", sql`${t.confidence} IN ('Medium', 'Low')`)
+    check("importSuggestion_confidence_known", sql`${t.confidence} IN ('Medium', 'Low')`),
+    check("importSuggestion_score_probability", sql`${t.score} IS NULL OR (${t.score} >= 0 AND ${t.score} <= 1)`)
   ]
 )

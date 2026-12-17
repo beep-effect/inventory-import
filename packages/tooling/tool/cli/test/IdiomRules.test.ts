@@ -5,13 +5,14 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
@@ -32,7 +33,7 @@ import {
   isSourceModule,
   nativeArrayCalls
 } from "../src/commands/Laws/internal/idiomsCode.ts"
-import { listedLawOf, readListed } from "../src/commands/Laws/internal/listed.ts"
+import { ListedFinding, listedEdit, listedLawOf, readListed } from "../src/commands/Laws/internal/listed.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 const sampleFiles = [
@@ -247,6 +248,84 @@ describe("the idiom-rules laws over a repository", () => {
       const two = yield* law("export const a = cells.length === 0\nexport const b = cells.length > 0\n")
       expect(one).toContain("empty-checks:check OK")
       expect(two).toContain(`err: ${file}:8`)
+    })
+  )
+
+  it.effect(
+    "checks one literal path once across laws and takes a fresh snapshot on the next edit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/x/src/[a].ts"
+      const other = "packages/x/src/a.ts"
+      const broken = "export const empty = (xs: readonly number[]) => xs.length === 0"
+      yield* inTree(
+        { [file]: broken, [other]: broken },
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const target = repo.join(repo.root, file)
+          const expected = yield* emptyChecks([target])
+          const headers = yield* moduleHeaders([target])
+          const checked: Array<string> = []
+          const reads: Array<string> = []
+          const measured = Repo.of({
+            ...repo,
+            exists: Effect.fn("Repo.exists")((path: string) => {
+              checked.push(path)
+              return repo.exists(path)
+            }),
+            text: Effect.fn("Repo.text")((path: string) => {
+              reads.push(path)
+              return repo.text(path)
+            })
+          })
+          const ask = yield* listedEdit(target).pipe(Effect.provideService(Repo, measured))
+          const first = yield* ask(emptyChecksSpec).pipe(Effect.provideService(Repo, measured))
+          const second = yield* ask(moduleHeadersSpec).pipe(Effect.provideService(Repo, measured))
+          expect(first).toEqual(expected)
+          expect(second).toEqual(headers)
+          expect(checked).toEqual([target])
+          expect(reads).toEqual([target])
+          yield* repo.write(target, `${header}export const n = 1`)
+          const next = yield* listedEdit(file)
+          const fixed = yield* next(emptyChecksSpec)
+          expect(fixed).not.toEqual(first)
+          const fullRead = yield* emptyChecks([file])
+          expect(fixed).toEqual(fullRead)
+        })
+      )
+    })
+  )
+
+  it.effect(
+    "a failed source read lets the next law retry and share the recovered source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/x/src/a.ts"
+      yield* inTree(
+        { [file]: "export const empty = (xs: readonly number[]) => xs.length === 0" },
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const target = repo.join(repo.root, file)
+          const reads: Array<string> = []
+          const transient = RepoError.make({ path: target, message: "temporarily unavailable" })
+          const measured = Repo.of({
+            ...repo,
+            text: Effect.fn("Repo.text")((path: string) => {
+              if (path !== target) return repo.text(path)
+              reads.push(path)
+              return reads.length === 1 ? Effect.fail(transient) : repo.text(path)
+            })
+          })
+          const ask = yield* listedEdit(file).pipe(Effect.provideService(Repo, measured))
+          const first = yield* ask(moduleHeadersSpec).pipe(Effect.provideService(Repo, measured), Effect.result)
+          assertFailure(first, transient)
+          const empty = yield* ask(emptyChecksSpec).pipe(Effect.provideService(Repo, measured))
+          const header = yield* ask(moduleHeadersSpec).pipe(Effect.provideService(Repo, measured))
+          expect(A.some(empty, ListedFinding.guards.At)).toBe(true)
+          expect(A.some(header, ListedFinding.guards.At)).toBe(true)
+          expect(reads).toEqual([target, target])
+        })
+      )
     })
   )
 

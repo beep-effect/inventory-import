@@ -430,7 +430,8 @@ export function act(input: ActInput): Outcome {
         const foundView = O.filter(d.viewOf(rowId), RowView.guards.Needs)
         if (O.isNone(foundView)) return O.none()
         const view = foundView.value
-        const rivals = view.problem.rivals
+        // This one row's rivals, read once from its group for the notice.
+        const rivals = O.map(view.problem.rivals, (group) => group.otherThan(rowId))
         if (O.isNone(rivals)) return O.none()
         return O.some({
           writes: [

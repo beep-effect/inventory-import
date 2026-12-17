@@ -27,6 +27,7 @@ import {
 import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import {
   regionKinds,
+  regionRivalGroups,
   toRegionDecisions,
   toRegionProblem,
   toRegionRows,
@@ -83,10 +84,13 @@ const screen: {
   const input = { ...noHistory, table, choices: [], storedItems }
   const check = recheckRow({ ...input, formatters: englishReviewFormatters })
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
-    const problem = check({ id: asked.row.id, values: asked.cells })
+    const checked = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
-    if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
-    return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
+    if (O.exists(checked, ({ problem }) => problem.kind === "Changed") && answered)
+      return ReviewRow.problemOf(asked.row)
+    return O.map(checked, ({ problem, rivalGroups }) =>
+      toRegionProblem(problem, { withoutRivals: false, groups: regionRivalGroups(rivalGroups), stored: [] })
+    )
   }
   // As the review step holds them: the server's shape, and the region's state restored from the region's shape.
   let decisions: SavedDecisions = firstDecisions({ table, choices: [], mode, itemsOf: itemsOfRow })
@@ -246,9 +250,9 @@ describe("the screen and the server apply decisions the same way", () => {
               const view = A.findFirst(after.views, (view) => view.row.id === row.id)
               expect(O.map(view, (view) => [view.status, RowView.openProblem(view)])).toEqual(O.some(["Out", O.none()]))
               const offer = O.flatMap(view, (view) => RowView.rivalOf(view))
-              expect(O.map(offer, (offer) => [offer.kind, offer.rivals, Problem.columnOf(offer)])).toEqual(
-                O.some(["Clash", O.some([rivals.row.id]), O.some("sku")])
-              )
+              expect(
+                O.map(offer, (offer) => [offer.kind, Problem.rivalsOf(offer, row.id), Problem.columnOf(offer)])
+              ).toEqual(O.some(["Clash", [rivals.row.id], O.some("sku")]))
               expect(O.flatMap(offer, (offer) => offer.ask)).toEqual(
                 O.flatMap(RowView.openProblem(rivals), (problem) => problem.ask)
               )
@@ -285,8 +289,7 @@ describe("the screen and the server apply decisions the same way", () => {
             })
             // Two keeps of one SKU are a clash on both rows: neither is ready, here or on the server.
             RowView.openProblem(rivals).pipe(
-              O.flatMap((problem) => problem.rivals),
-              O.flatMap(A.head),
+              O.flatMap(Problem.firstRivalOf(rivals.row.id)),
               O.map((rival) => {
                 // The rival holds no decision, so the screen offers it no keep: the second keep is another person's.
                 const both = R.set(s.decisions, rival, RowDecision.fromFlags({ kept: true }))

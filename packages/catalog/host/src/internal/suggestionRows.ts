@@ -23,7 +23,7 @@ import { importSuggestion } from "../ImportSuggestion.table.ts"
  *
  * @category constants
  */
-export const wholeSuggestionWhere: SQL = sql`(CASE WHEN ${importSuggestion.kind} = 'column'
+export const wholeSuggestionWhere: SQL = sql`(CASE WHEN ${importSuggestion.kind} = 'Column'
       THEN ${importSuggestion.columnIndex} IS NOT NULL AND ${importSuggestion.columnIndex} >= 0
       ELSE ${importSuggestion.rowId} <> '' AND ${importSuggestion.rowNumber} IS NOT NULL END)
     AND (${importSuggestion.madeBy} <> 'Model' OR ${importSuggestion.model} IS NULL

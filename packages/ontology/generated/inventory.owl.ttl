@@ -947,6 +947,8 @@ inv:MembershipStatusScheme-suspended a owl:NamedIndividual .
 
 inv:ModelCallPurposeScheme-check a owl:NamedIndividual .
 
+inv:ModelCallPurposeScheme-score a owl:NamedIndividual .
+
 inv:ModelCallPurposeScheme-suggest a owl:NamedIndividual .
 
 inv:ModelCallPurposeScheme-view a owl:NamedIndividual .
