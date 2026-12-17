@@ -9,7 +9,9 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The probability that a model's proposed fix is right.
+ * The probability that a model's proposed fix is right
+ *
+ * **Details**
  *
  * A finite number from 0 to 1 inclusive.
  *
