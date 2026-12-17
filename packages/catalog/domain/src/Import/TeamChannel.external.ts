@@ -26,6 +26,14 @@ export class TeamChannelUnavailable extends S.TaggedError<TeamChannelUnavailable
   $I.id("TeamChannelUnavailable")
 )("TeamChannelUnavailable", {}, { description: "The team channel could not be reached" }) {}
 
+/** The team channel failure as it crosses a boundary */
+export declare namespace TeamChannelUnavailable {
+  /** The encoded failure: its tag alone */
+  export interface Encoded {
+    readonly _tag: "TeamChannelUnavailable"
+  }
+}
+
 /**
  * The organization's team channel for import notices
  *

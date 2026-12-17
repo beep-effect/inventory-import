@@ -10,13 +10,14 @@ import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import type { MessageResponse } from "@distilled.cloud/discord/discord"
 import { RuntimeContext } from "alchemy/RuntimeContext"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { TeamChannelUnavailable } from "@inventory/catalog-domain/Import/TeamChannel.external"
 import { TeamChannel } from "@inventory/catalog-domain/Import/TeamChannel.external"
@@ -63,7 +64,7 @@ const message: MessageResponse = {
   tts: false
 }
 
-const RequestBody = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
+const RequestBody = UnknownValue.FromJson.decodeUnknownOption
 
 const configuredChannel = Layer.sync(TeamChannelSetting, () => {
   const channelOf: TeamChannelSettingShape["channelOf"] = (organizationId) =>
