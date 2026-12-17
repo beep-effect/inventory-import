@@ -76,6 +76,10 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "The site offers sign-in by email code." })
     ),
+    demoLinks: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Reviewers can request another sign-in link for their own demo." })
+    ),
     googleClientId: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The public Google client id, when Google sign-in and One Tap are configured." }),
       S.OptionFromOptionalKey,
@@ -135,6 +139,7 @@ export declare namespace SignInFeatures {
     readonly passkey?: boolean
     readonly authenticator?: boolean
     readonly emailCode?: boolean
+    readonly demoLinks?: boolean
     readonly googleClientId?: string
     readonly microsoft?: boolean
     readonly sso?: boolean

@@ -26,6 +26,8 @@ import { startTelemetry } from "@/Telemetry/Telemetry.layer"
 import { asksForAgent, installAgentBridge } from "./Shell/AgentBridge.browser.ts"
 import { Root } from "./Shell/Root.component.tsx"
 
+// Scrub an emailed demo link before imports that start the browser runtime.
+import "./Shell/DemoLaunch.browser.ts"
 import "./index.css"
 
 // Install the model's trouble messages before drawing the app.

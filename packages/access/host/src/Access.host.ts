@@ -42,6 +42,7 @@ export const accessServices = (build: {
   readonly passkey?: boolean
   readonly authenticator?: boolean
   readonly emailCode?: boolean
+  readonly demoLinks?: boolean
   readonly sso?: boolean
   readonly widgetSiteKey?: string | undefined
 }) => Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))

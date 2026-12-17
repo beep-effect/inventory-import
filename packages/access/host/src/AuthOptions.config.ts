@@ -53,6 +53,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.catalog"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
+import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -645,6 +646,8 @@ export const authRules = (input: AuthRulesInput) => {
       // Paths are relative to basePath: "/sign-in/email", not "/api/auth/sign-in/email".
       customRules: {
         "/sign-in/email": { window, max: 10 },
+        [demoPaths.request]: { window, max: 5 },
+        [demoPaths.redeem]: { window, max: 10 },
         "/sign-in/username": { window, max: 10 },
         "/username/claim": { window, max: 10 },
         "/sign-up/email": { window, max: 5 }

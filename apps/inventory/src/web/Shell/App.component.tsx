@@ -24,6 +24,7 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { ready } from "@/Runtime/Api.runtime"
 
 import { AppShell } from "./AppShell.component.tsx"
+import { openedFromDemoLink } from "./DemoLaunch.browser.ts"
 import { settingsPages } from "./Pages.data.ts"
 import { workspace } from "./Preload.browser.ts"
 import { SignedIn } from "./SignedIn.component.tsx"
@@ -39,6 +40,10 @@ const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency:
 )
 
 const settingsScreen = loadChunk(() => import("./Settings.screen.tsx")).pipe(Effect.map((module) => module.Settings))
+
+const demoEntryScreen = loadChunk(() => import("./DemoEntry.component.tsx")).pipe(
+  Effect.map((module) => module.DemoEntryScreen)
+)
 
 const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
   if (consent) return "Allow access"
@@ -80,6 +85,41 @@ const developmentGallery = (path: string) => {
   return O.none()
 }
 
+function SignedInPage({ path }: { readonly path: string }) {
+  const settings = A.findFirst(settingsPages, (entry) => entry.path === path)
+  if (O.isSome(settings))
+    return (
+      <SignedIn title="Inventory" accountPage>
+        <React.Suspense fallback={<Skeleton className="mx-auto mt-8 h-64 max-w-xl" />}>
+          <LazyScreen screen={settingsScreen} props={{ section: settings.value.label }} />
+        </React.Suspense>
+      </SignedIn>
+    )
+  const consent = path === "/consent"
+  const device = path === "/device"
+  const title = pageTitle({ consent, device })
+  return (
+    <SignedIn title={title}>
+      {consent ? (
+        <Consent />
+      ) : device ? (
+        <Device />
+      ) : (
+        <React.Suspense
+          fallback={
+            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+            <AppShell title="Inventory import">
+              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+            </AppShell>
+          }
+        >
+          <LazyScreen screen={workspaceScreen} props={{}} />
+        </React.Suspense>
+      )}
+    </SignedIn>
+  )
+}
+
 /**
  * The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization.
  *
@@ -89,42 +129,23 @@ export default function App() {
   const { path } = useAtomValue(location)
   const gallery = developmentGallery(path)
   if (O.isSome(gallery)) return gallery.value
-  const settings = A.findFirst(settingsPages, (entry) => entry.path === path)
-  if (O.isSome(settings))
-    return (
-      <>
-        <StalePage />
-        <SignedIn title="Inventory" accountPage>
-          <React.Suspense fallback={<Skeleton className="mx-auto mt-8 h-64 max-w-xl" />}>
-            <LazyScreen screen={settingsScreen} props={{ section: settings.value.label }} />
-          </React.Suspense>
-        </SignedIn>
-      </>
-    )
-  const consent = path === "/consent"
-  const device = path === "/device"
-  const title = pageTitle({ consent, device })
+  const signedIn = <SignedInPage path={path} />
   return (
     <>
       <StalePage />
-      <SignedIn title={title}>
-        {consent ? (
-          <Consent />
-        ) : device ? (
-          <Device />
-        ) : (
-          <React.Suspense
-            fallback={
-              // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-              <AppShell title="Inventory import">
-                <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-              </AppShell>
-            }
-          >
-            <LazyScreen screen={workspaceScreen} props={{}} />
-          </React.Suspense>
-        )}
-      </SignedIn>
+      {openedFromDemoLink ? (
+        <React.Suspense
+          fallback={
+            <AppShell title="Inventory import">
+              <Skeleton aria-label="Loading" className="mx-auto h-48 w-full max-w-sm" />
+            </AppShell>
+          }
+        >
+          <LazyScreen screen={demoEntryScreen} props={{ children: signedIn }} />
+        </React.Suspense>
+      ) : (
+        signedIn
+      )}
     </>
   )
 }

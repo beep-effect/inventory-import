@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2eef1e7fb53f4bc75dd77b51548010fa5784834e6fa394383f7c7abea6b16fd3",
+  "review_key": "similar-code:review:v1:96063a1a9a1b073791cdcf3e91152b7b12c4792b6a5415483a8c261f924a3b8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The Twirp fixture delegates to a supplied reader of malformed responses. The mail fixture records each send in its own outbox and always acknowledges delivery with a synthetic message id."
+}

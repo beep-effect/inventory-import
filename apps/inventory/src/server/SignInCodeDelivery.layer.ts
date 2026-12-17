@@ -1,5 +1,5 @@
 /**
- * Send a sign-in code from the trial site to its configured recipient.
+ * Deliver private mail through a stage's restricted sender.
  *
  * @packageDocumentation
  */
@@ -84,14 +84,19 @@ const mailDelivery = ({
   return { deliver, deliverInvitation }
 }
 
-const resendSend = ({
+/**
+ * A sender confined to the addresses chosen by the stage. Never log the address, body or provider response.
+ *
+ * @category constructors
+ */
+export const restrictedSender = ({
   from,
-  recipient,
+  allows,
   key,
   http
 }: {
   readonly from: string
-  readonly recipient: string
+  readonly allows: (to: string) => boolean
   readonly key: Redacted.Redacted<string>
   readonly http: HttpClient.HttpClient
 }) => {
@@ -101,7 +106,7 @@ const resendSend = ({
   )
   const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
   return (mail: OutboundMail): Effect.Effect<void, SignInCodeUndelivered> => {
-    if (!allowedTrialRecipient({ recipient, to: mail.to })) return Effect.fail(refused())
+    if (!allows(mail.to)) return Effect.fail(refused())
     return Resend.createEmail({ from, to: [mail.to], subject: mail.subject, text: mail.text }).pipe(
       Effect.provideContext(provider),
       Effect.asVoid,
@@ -145,7 +150,14 @@ export const trialMail = ({
               key: key.pipe(O.filter(hasText), O.map(Redacted.make)),
               http: O.fromUndefinedOr(http)
             }),
-            (target) => mailDelivery({ prefix: "Resend", send: resendSend(target) })
+            ({ recipient, ...target }) =>
+              mailDelivery({
+                prefix: "Resend",
+                send: restrictedSender({
+                  ...target,
+                  allows: (address) => allowedTrialRecipient({ recipient, to: address })
+                })
+              })
           )
     return { ready: O.isSome(delivery), delivery }
   }
