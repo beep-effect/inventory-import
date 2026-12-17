@@ -397,8 +397,8 @@ export const inventory = Effect.gen(function* () {
   const modelKey = yield* Effect.fromResult(
     modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
-  // decision: 2026-12-14-moves-8-to-10-brief-recommendations-adopted (D46): production's model Worker scores a
-  // model fix with the TypeSafe key; a stage without it shows no score, and nothing refuses the deploy.
+  // Production's model Worker scores a model fix with the TypeSafe key; a stage without it shows no score, and
+  // nothing refuses the deploy.
   const scoreKey = yield* secretFrom(plan.scoreKey)
   // decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
   const signUp = yield* signUpFrom(plan.signUp)
