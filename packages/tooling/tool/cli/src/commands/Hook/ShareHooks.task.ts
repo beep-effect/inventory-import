@@ -7,14 +7,17 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { isolatedGit } from "../../internal/isolatedGit.ts"
+import { pushOrigin } from "../Pr/Push.rules.ts"
 
 const source = "refs/remotes/origin/main"
 const key = "beep.editHookRoot"
@@ -90,11 +93,9 @@ const inspect = Effect.fn("ShareHooks.inspect")(function* (input: {
   return head
 })
 
-const checkout = Effect.fn("ShareHooks.checkout")(function* (): Effect.fn.Return<
-  { readonly root: string; readonly head: string },
-  RepoError,
-  Repo
-> {
+const checkout = Effect.fn("ShareHooks.checkout")(function* (input: {
+  readonly fetch: boolean
+}): Effect.fn.Return<{ readonly root: string; readonly head: string }, RepoError, Repo> {
   const repo = yield* Repo
   const common = yield* git("rev-parse", "--path-format=absolute", "--git-common-dir")
   if (repo.join(repo.dirname(common), ".git") !== common)
@@ -104,16 +105,17 @@ const checkout = Effect.fn("ShareHooks.checkout")(function* (): Effect.fn.Return
     })
   const root = repo.join(repo.dirname(common), ".claude/worktrees/beep-edit-runtime")
   yield* checkSetting(root)
-  yield* git(
-    "fetch",
-    "--quiet",
-    "--no-tags",
-    "--no-write-fetch-head",
-    "--no-auto-maintenance",
-    "--no-recurse-submodules",
-    "origin",
-    `refs/heads/main:${source}`
-  )
+  if (input.fetch)
+    yield* git(
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      "--no-write-fetch-head",
+      "--no-auto-maintenance",
+      "--no-recurse-submodules",
+      "origin",
+      `refs/heads/main:${source}`
+    )
   yield* git("cat-file", "-e", `${source}:${cli}/src/commands/Hook/LatestHook.task.ts`)
   if (!(yield* repo.exists(root)))
     yield* git("worktree", "add", "--detach", "--lock", "--reason", lockReason, root, source)
@@ -143,6 +145,18 @@ const writeNew = Effect.fn("ShareHooks.writeNew")(function* (input: {
     )
 })
 
+const systemctl = (...words: ReadonlyArray<string>) => run({ tool: "systemctl", args: ["--user", ...words] })
+const userManager = systemctl("show", "--property=Version")
+
+const startTimer = Effect.fn("ShareHooks.startTimer")(function* (
+  timer: string
+): Effect.fn.Return<void, RepoError, Repo> {
+  const enabled = yield* Effect.isSuccess(systemctl("is-enabled", "--quiet", timer))
+  if (enabled && (yield* Effect.isSuccess(systemctl("is-active", "--quiet", timer)))) return
+  yield* systemctl("daemon-reload")
+  yield* systemctl("enable", "--now", timer)
+})
+
 const enableTimer = Effect.fn("ShareHooks.enableTimer")(function* (input: {
   readonly root: string
   readonly head: string
@@ -157,8 +171,6 @@ const enableTimer = Effect.fn("ShareHooks.enableTimer")(function* (input: {
       path: root,
       message: "Use a checkout path without quotes, backslashes or newlines."
     })
-  const systemctl = (...words: ReadonlyArray<string>) => run({ tool: "systemctl", args: ["--user", ...words] })
-  yield* systemctl("show", "--property=Version")
   const folder = repo.join(home, ".config")
   const content = `EDIT_ROOT="${root}"\nEDIT_HEAD="${head}"\n`
   const legacy = repo.join(folder, unit + ".env")
@@ -171,9 +183,9 @@ const enableTimer = Effect.fn("ShareHooks.enableTimer")(function* (input: {
     const file = repo.join(folder, "systemd/user", `${name}.${extension}`)
     yield* writeNew({ file, content: Str.replace(template, unit + ".env", name + ".env") })
   }
-  yield* systemctl("daemon-reload")
-  yield* systemctl("enable", "--now", name + ".timer")
-  return name + ".timer"
+  const timer = name + ".timer"
+  yield* startTimer(timer)
+  return timer
 })
 
 /**
@@ -185,9 +197,38 @@ const enableTimer = Effect.fn("ShareHooks.enableTimer")(function* (input: {
 export const shareHooks = Effect.fn("ShareHooks.shareHooks")(function* (input: {
   readonly once: boolean
 }): Effect.fn.Return<string, RepoError, Repo | FileSystem.FileSystem> {
-  const copy = yield* checkout()
+  const copy = yield* checkout({ fetch: true })
   const revision = yield* git("-C", copy.root, "rev-parse", "HEAD")
+  if (!input.once) yield* userManager
   const schedule = input.once ? "Refreshed once" : `Enabled ${yield* enableTimer(copy)}`
   yield* git("config", "--local", key, copy.root)
   return `${schedule}. Shared hooks at ${revision} in ${copy.root}.`
 })
+
+/** Use the same repository URL policy as publication, applied to the fetch remote. */
+const automatic = Effect.gen(function* () {
+  const hosted = yield* Config.option(Config.String("CI")).pipe(Effect.orElseSucceed(() => O.some("true")))
+  if (O.isSome(hosted)) return false
+  const repo = yield* Repo
+  const runner = isolatedGit(repo)
+  const origin = yield* runner.run("git", ["remote", "get-url", "--all", "origin"])
+  if (origin.code !== 0 || O.isNone(pushOrigin(origin.stdout))) return false
+  const setting = yield* runner.run("git", ["config", "--local", "--bool", "--get", "beep.autoShareHooks"])
+  return setting.code === 1 || (setting.code === 0 && Str.trim(setting.stdout) === "true")
+})
+
+/**
+ * Select locally fetched hooks during dependency installation. The user timer handles
+ * network refreshes. Without a user manager the next install picks up new merges.
+ * A setup failure leaves dependency installation and the existing hook choice intact.
+ *
+ * @category programs
+ */
+export const installSharedHooks = Effect.gen(function* () {
+  if (!(yield* automatic)) return
+  const copy = yield* checkout({ fetch: false })
+  const scheduled = yield* Effect.isSuccess(userManager)
+  const updates = scheduled ? `updates via ${yield* enableTimer(copy)}` : "refreshes on install"
+  yield* git("config", "--local", key, copy.root)
+  yield* Console.log(`Shared hooks in ${copy.root} (${updates}).`)
+}).pipe(Effect.catch((error) => Console.warn(`Skipped automatic hook setup. ${error.message}`)))

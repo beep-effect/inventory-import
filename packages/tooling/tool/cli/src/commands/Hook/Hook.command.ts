@@ -246,7 +246,7 @@ export const hookRedactCommand = Command.make("redact", {}, () => redactHook()).
   })
 )
 
-/** Select merged programs only on an explicit request from the clone's owner. */
+/** Refresh merged programs on demand, independently of dependency installation. */
 const shareCommand = Command.make(
   "share",
   {
