@@ -32,7 +32,8 @@ import {
   readerRegionProblem,
   readerRegionRows,
   regionColumns,
-  regionKindsFor
+  regionKindsFor,
+  regionRivalGroups
 } from "./ImportReview.rules.ts"
 import { liveReviewDecisionsOf, liveReviewReadyOf } from "./LiveReview.atoms.ts"
 import { reviewInputOf } from "./ReviewDraft.atoms.ts"
@@ -170,14 +171,23 @@ export const recheckOf = perKey((id: ImportId) =>
         readonly row: ReviewRow
         readonly cells: R.ReadonlyRecord<string, string>
       }): O.Option<Problem> => {
-        const problem = check({ id: asked.row.id, values: asked.cells })
+        const checked = check({ id: asked.row.id, values: asked.cells })
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(problem, (open) => ProblemKindId.is.Changed(open.kind)) && answered)
+        if (O.exists(checked, ({ problem }) => ProblemKindId.is.Changed(problem.kind)) && answered)
           return ReviewRow.problemOf(asked.row)
-        // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here.
-        return O.map(problem, (problem) => readerRegionProblem({ problem, withoutRivals: false, stored: [], words }))
+        // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here. Its problem comes
+        // with the one group of rows it names, made here once for this row.
+        return O.map(checked, ({ problem, rivalGroups }) =>
+          readerRegionProblem({
+            problem,
+            withoutRivals: false,
+            groups: regionRivalGroups(rivalGroups),
+            stored: [],
+            words
+          })
+        )
       }
     })
   )

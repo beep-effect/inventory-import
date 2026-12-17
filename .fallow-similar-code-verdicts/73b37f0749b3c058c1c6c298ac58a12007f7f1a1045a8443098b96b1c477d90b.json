@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73b37f0749b3c058c1c6c298ac58a12007f7f1a1045a8443098b96b1c477d90b",
+  "review_key": "similar-code:review:v1:8ba801c9ab826c3a5a5a023b22ae1425ac85782e19534afbfe0db30f5b1c5572",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review decides every row of the file and works out each SKU group once (its keeper, its contenders, whether its rows agree); recheckRow checks one edited row against the rows whose file SKU it now reads, walking that one group for that one check. Both hand problemsOf a row's rivals; neither is a copy of the other."
+}

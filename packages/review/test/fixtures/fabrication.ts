@@ -24,6 +24,7 @@ import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
 
 import { $I } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
@@ -607,7 +608,7 @@ export function makeRows(input: {
           kind: "copy",
           answer: { kind: "Type", column: "sku" },
           ask: O.some("Type a new SKU"),
-          rivals: O.some([`r${otherPosition + 1}`])
+          rivals: O.some(RivalGroup.make({ ids: [`r${otherPosition + 1}`] }))
         })
       }
       Role.match(role, {
@@ -735,10 +736,7 @@ export function makeRows(input: {
   // The later row of each pair repeats the earlier row's SKU: that is what makes them copies.
   const byId = MutableHashMap.fromIterable(A.map(withEvidence, (row) => [row.id, row] as const))
   return A.map(withEvidence, (row) => {
-    const rival = ReviewRow.problemOf(row).pipe(
-      O.flatMap((problem) => problem.rivals),
-      O.flatMap(A.head)
-    )
+    const rival = ReviewRow.problemOf(row).pipe(O.flatMap(Problem.firstRivalOf(row.id)))
     const other = O.flatMap(rival, (id) => MutableHashMap.get(byId, id))
     return O.match(other, {
       onNone: () => row,
