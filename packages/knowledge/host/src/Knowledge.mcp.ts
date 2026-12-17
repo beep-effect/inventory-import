@@ -142,13 +142,13 @@ const unreadableArguments = (id: McpCall["id"]): HttpServerResponse.HttpServerRe
  * One read tool: the arguments it decodes, the model's read it sends them to, and the answer it encodes as the tool's
  * text. Arguments that do not decode and a read the model refused are answered as JSON-RPC errors.
  */
-const reading = <I, IE, A, AE>(tool: {
+const reading = <In extends S.ConstraintDecoder<unknown>, A, AE>(tool: {
   readonly name: KnowledgeTool
-  readonly input: S.Codec<I, IE>
+  readonly input: In
   readonly answer: S.Codec<A, AE>
   readonly read: (read: {
     readonly caller: KnowledgeCaller
-    readonly input: I
+    readonly input: In["Type"]
   }) => Effect.Effect<A, NotPermitted | StorageUnavailable, KnowledgeCommands>
 }) => {
   const answerText = S.fromJsonString(tool.answer).pipe(
