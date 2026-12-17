@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -40,11 +41,15 @@ import {
 } from "../src/commands/Telemetry/TelemetryBinding.service.ts"
 import { cliOf, ranIn } from "./support/folder.ts"
 
-const dockerWith = (run: (typeof Docker.Service)["run"]) =>
-  Layer.effect(
+const withDocker = (run: (typeof Docker.Service)["run"]) =>
+  Effect.provideServiceEffect(
     Docker,
-    Effect.map(Docker, (client) => Docker.of({ ...client, run }))
-  ).pipe(Layer.provide(dockerLive()))
+    Layer.build(dockerLive()).pipe(
+      Effect.map(Context.get(Docker)),
+      Effect.map((client) => Docker.of({ ...client, run })),
+      Effect.scoped
+    )
+  )
 
 const output = (stdout: string): CommandOutput => ({ exitCode: ChildProcessSpawner.ExitCode(0), stdout, stderr: "" })
 
@@ -139,7 +144,7 @@ describe("private telemetry", () => {
             expect(calls).toContainEqual([...base, "down", "--volumes"])
             expect(calls).toContainEqual(["alias", proxy.name("grafana"), "40001"])
             expect(MutableRef.get(routeProbes)).toBe(2)
-          }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config), Effect.provide(dockerWith(docker)))
+          }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config), withDocker(docker))
         }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
         tools: Effect.fnUntraced(function* (root): Effect.fn.Return<Partial<AppShape>, never, FileSystem.FileSystem> {
           const fs = yield* FileSystem.FileSystem
@@ -194,7 +199,7 @@ describe("private telemetry", () => {
           const config = yield* inLockedChild()
           yield* telemetry(["telemetry", "down"]).pipe(
             Effect.provideService(ConfigProvider.ConfigProvider, config),
-            Effect.provide(dockerWith(() => Effect.die("Docker ran while the lease was held")))
+            withDocker(() => Effect.die("Docker ran while the lease was held"))
           )
         }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
         tools: () =>
@@ -229,7 +234,7 @@ describe("private telemetry", () => {
             Result.fail(CommandFailed.make({ message: message(proxy.name("inventory-telemetry")) }))
           )
         }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
-      }).pipe(Effect.provideService(HttpClient.HttpClient, answering), Effect.provide(dockerWith(run))),
+      }).pipe(Effect.provideService(HttpClient.HttpClient, answering), withDocker(run)),
       tools: () =>
         Effect.succeed({
           installed: () => Effect.succeed("portless"),
