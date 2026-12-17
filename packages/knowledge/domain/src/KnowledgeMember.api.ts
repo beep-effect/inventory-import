@@ -28,7 +28,8 @@ export class KnowledgeMember extends Domain.Api(
       "OpenEvidence",
       "ListOpenBlockers",
       "GetPulse",
-      "GetReviewMeasures"
+      "GetReviewMeasures",
+      "GetPendingProposal"
     ]
   },
   $I.named("KnowledgeMember", { description: "Reads available to members through the session boundary." })

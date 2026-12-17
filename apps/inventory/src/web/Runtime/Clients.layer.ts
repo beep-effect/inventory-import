@@ -1,6 +1,7 @@
 /**
  * The clients the browser's one runtime holds: the client for the app's whole API, seen by the access and the catalog
- * screens through the groups each may call, and the member clients of the usage, the catalog and the access models. The one thing
+ * screens through the groups each may call, the member clients of the usage, the catalog and the access models, and
+ * the signing page's client of the site's knowledge routes. The one thing
  * a reader must not break: nothing the page loads first imports this module. It brings the API's whole contract and
  * the catalog's domain, so `Api.runtime.ts` asks for it with `import()` as the runtime is built, and the sign-in screen
  * is drawn without waiting for it.
@@ -22,6 +23,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import { AccessClient } from "@inventory/access-web/Access.runtime"
 import { CatalogClient } from "@inventory/catalog-web/Catalog.runtime"
 import { takeEarly } from "@inventory/client/Early.browser"
+
+import { KnowledgeClientLive } from "@/Knowledge/Knowledge.runtime"
 
 import { Api } from "../../api/v1/Api.contract.ts"
 import { $I } from "../../internal/identity.ts"
@@ -97,5 +100,11 @@ export const clients = Layer.mergeAll(
   ).pipe(Layer.provideMerge(ApiClient.layer)),
   UsageClientLive,
   CatalogClientLive,
-  AccessMemberClientLive
+  AccessMemberClientLive,
+  KnowledgeClientLive.pipe(
+    Layer.provide(
+      HttpClient.HttpClient.pipe(Effect.service, Effect.map(ofThisPage), Layer.effect(HttpClient.HttpClient))
+    ),
+    Layer.provide(FetchHttpClient.layer)
+  )
 )

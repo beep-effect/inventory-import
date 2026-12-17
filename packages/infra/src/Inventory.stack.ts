@@ -691,9 +691,18 @@ export const inventory = Effect.gen(function* () {
     }
   }
   yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
+  // The signing page (/knowledge/sign/*) is a page of the app, not a knowledge route: it is served the app's page.
   const assets = {
     notFoundHandling: "single-page-application" as const,
-    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*", "/knowledge/*"]
+    runWorkerFirst: [
+      "/api/*",
+      "/.well-known/*",
+      "/mcp",
+      "/purchasing",
+      "/purchasing/*",
+      "/knowledge/*",
+      "!/knowledge/sign/*"
+    ]
   }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {

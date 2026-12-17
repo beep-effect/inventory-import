@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:efdd9be85bbe7bc206708d262b4a27b7b0a0215fc33b9a15855bc3badd05916e",
+  "review_key": "similar-code:review:v1:9988c5567c12a774ac367fcc3482cb42cbe04c3846735d32036dd01a9092f42a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sealed (signing page) copies the pending answer's fields into a ruling payload for the Accept or Reject route; recomputed (model test) is an independent oracle that feeds the same answer's fields to expectedRulingDigest to check the digest the read gave. They read the same fields for different ends: a request body and a recomputed hash."
+}

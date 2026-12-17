@@ -5,13 +5,20 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
+import { expectedRulingDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
+
+import { evidence, item, organizationId } from "./commandStory.ts"
 import {
   blockerStory,
   closureStory,
@@ -21,6 +28,7 @@ import {
   privacyStory,
   pulseStory,
   queueStory,
+  signingStory,
   spanStory,
   versionStory
 } from "./readStory.ts"
@@ -168,5 +176,64 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const measures = yield* closureStory
     expect(measures).toMatchObject({ minutesPerRuling: 3, groups: [{ proposed: 4, accepted: 1, rejected: 3 }] })
+  })
+)
+
+/** The pending answer `read` gave, if it gave one. */
+const signable = (read: PendingProposalAnswer | string): O.Option<PendingProposalAnswer.Pending> =>
+  P.isString(read) ? O.none() : O.filter(O.some(read), PendingProposalAnswer.guards.Pending)
+
+/** The ruling digest the model recomputes for the named ruling of the answer, under the command id it gave. */
+const recomputed =
+  (ruling: {
+    readonly name: "Accept" | "Reject"
+    readonly signed: (answer: PendingProposalAnswer.Pending) => PendingProposalAnswer.Pending["accept"]
+  }) =>
+  (answer: PendingProposalAnswer.Pending) =>
+    expectedRulingDigest({
+      organizationId,
+      head: answer.head,
+      commandId: ruling.signed(answer).commandId,
+      ruling: ruling.name,
+      proposalId: answer.proposalId,
+      proposalDigest: answer.digest
+    })
+
+it.effect(
+  "the signing read gives an admin the pending claim, its sources and the ruling digests the model checks",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { pending, selfSourced, cleared } = yield* signingStory
+    assertTrue(PendingProposalAnswer.guards.Pending(pending))
+    expect(pending).toMatchObject({
+      item,
+      proposalId: "p1",
+      state: "Blocked",
+      head: 0,
+      support: [evidence],
+      probes: [],
+      independent: true,
+      accept: { commandId: "accept:goals/t-17#1:p1@0" },
+      reject: { commandId: "reject:goals/t-17#1:p1@0" }
+    })
+    const answer = signable(pending)
+    expect(O.flatMap(answer, recomputed({ name: "Accept", signed: (read) => read.accept }))).toEqual(
+      O.map(answer, (read) => read.accept.digest)
+    )
+    expect(O.flatMap(answer, recomputed({ name: "Reject", signed: (read) => read.reject }))).toEqual(
+      O.map(answer, (read) => read.reject.digest)
+    )
+    expect(O.exists(answer, (read) => read.accept.digest !== read.reject.digest)).toBe(true)
+    assertTrue(A.every([selfSourced, cleared], PendingProposalAnswer.guards.Pending))
+    expect(selfSourced).toMatchObject({ proposalId: "self", independent: false })
+    expect(cleared).toMatchObject({ state: "Cleared", probes: [{ answer: "Holds" }] })
+  })
+)
+
+it.effect(
+  "the signing read answers a ruled, unknown or other organization's proposal alike and refuses anyone who cannot rule",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { otherOrganization, unknown, ruled, byEditor, byAgent } = yield* signingStory
+    assertTrue(A.every([otherOrganization, unknown, ruled], PendingProposalAnswer.guards.NotPending))
+    expect({ byEditor, byAgent }).toEqual({ byEditor: "NotPermitted", byAgent: "NotPermitted" })
   })
 )

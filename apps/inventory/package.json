@@ -87,6 +87,7 @@
     "@inventory/ui": "workspace:*",
     "@inventory/usage-contract": "workspace:*",
     "@inventory/usage-domain": "workspace:*",
+    "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",
     "@ui-sdk/react": "catalog:",
@@ -157,6 +158,7 @@
     "modules": [
       "Activity",
       "Gallery",
+      "Knowledge",
       "Runtime",
       "Shell",
       "Telemetry",

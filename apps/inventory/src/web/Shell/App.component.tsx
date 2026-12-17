@@ -23,6 +23,7 @@ import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
+import { signingPathPrefix, signingWords } from "@/Knowledge/Signing.data"
 import { ready } from "@/Runtime/Api.runtime"
 
 import { AppShell } from "./AppShell.component.tsx"
@@ -42,6 +43,11 @@ const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency:
 )
 
 const settingsScreen = loadChunk(() => import("./Settings.screen.tsx")).pipe(Effect.map((module) => module.Settings))
+
+// The signing page is its own chunk, drawn once the runtime's clients are here: its read and its rulings run there.
+const signingScreen = Effect.all([loadChunk(() => import("@/Knowledge/SigningPage.screen")), ready], {
+  concurrency: "unbounded"
+}).pipe(Effect.map(([module]) => module.SigningPage))
 
 const demoEntryScreen = loadChunk(() => import("./DemoEntry.component.tsx")).pipe(
   Effect.map((module) => module.DemoEntryScreen)
@@ -92,6 +98,17 @@ function SignedInPage({ path }: { readonly path: string }) {
         <React.Suspense fallback={<Skeleton className="mx-auto mt-8 h-64 max-w-xl" />}>
           <LazyScreen screen={settingsScreen} props={{ section: settings.value.label }} />
         </React.Suspense>
+      </SignedIn>
+    )
+  if (Str.startsWith(signingPathPrefix)(path))
+    return (
+      <SignedIn title={signingWords.title}>
+        <OperatorBanner />
+        <AppShell title="Inventory import">
+          <React.Suspense fallback={<Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />}>
+            <LazyScreen screen={signingScreen} props={{}} />
+          </React.Suspense>
+        </AppShell>
       </SignedIn>
     )
   if (path === "/consent")

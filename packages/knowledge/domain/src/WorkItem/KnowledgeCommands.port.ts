@@ -1,6 +1,7 @@
 /**
  * What the knowledge routes send the model through, once they have read what only the server may fill: the four
- * commands of the server Api and the two reads an agent's `knowledge:read` token reaches, each sent as its caller.
+ * commands of the server Api, the two reads an agent's `knowledge:read` token reaches, and the pending proposal a
+ * person signs a ruling on, each sent as its caller.
  *
  * @packageDocumentation
  */
@@ -10,9 +11,11 @@ import type * as Effect from "effect/Effect"
 
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { Digest } from "@inventory/knowledge-contract/values/Digest.value"
+import type { GetPendingProposalInput } from "@inventory/knowledge-contract/values/GetPendingProposalInput.value"
 import type { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
 import type { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { ListMyProposalsInput } from "@inventory/knowledge-contract/values/ListMyProposalsInput.value"
+import type { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
 import type { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import type { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import type { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
@@ -108,6 +111,11 @@ export interface KnowledgeCommandsShape {
     readonly caller: KnowledgeCaller
     readonly input: ListMyProposalsInput
   }) => Effect.Effect<MyProposalPage, NotPermitted | StorageUnavailable>
+  /** Read one proposal waiting for a ruling, with the rulings to sign, as its caller. */
+  readonly pendingProposal: (read: {
+    readonly caller: KnowledgeCaller
+    readonly input: GetPendingProposalInput
+  }) => Effect.Effect<PendingProposalAnswer, NotPermitted | StorageUnavailable>
 }
 
 /**
