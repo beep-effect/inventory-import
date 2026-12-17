@@ -136,6 +136,7 @@ import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/Seede
 import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
+import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/DeciderStatus.external"
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
@@ -348,6 +349,7 @@ type MemoryHost<A, E, R, E2, R2> = {
     | Context.Service.Identifier<typeof Suggester>
     | Context.Service.Identifier<typeof SuggesterStatus>
     | Context.Service.Identifier<typeof Decider>
+    | Context.Service.Identifier<typeof DeciderStatus>
     | ImportListStore,
     E2,
     R2

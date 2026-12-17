@@ -106,6 +106,7 @@ import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
 import { Staging } from "./Staging/Staging.decision.ts"
 import type { Decider } from "./Suggestion/Decider.external.ts"
+import type { DeciderStatus } from "./Suggestion/DeciderStatus.external.ts"
 import { SuggestOnAsk, SuggestOnAskLive } from "./Suggestion/SuggestOnAsk.policy.ts"
 import type { Suggester } from "./Suggestion/Suggester.external.ts"
 import type { SuggesterStatus } from "./Suggestion/SuggesterStatus.external.ts"
@@ -222,7 +223,7 @@ export class Catalog extends Domain.Model(
  * and `ItemsBySku` ask (`ItemPages`), the lists of confirmed imports and of the values imports wrote, which
  * `PastImports` and `ImportChanges` read (`ImportListStore`), and what a suggestion pass calls: where suggestions are
  * kept (`SuggestionStore`), the model that suggests (`Suggester`), whether it can be asked (`SuggesterStatus`),
- * the scorer and its status (`Decider`), and the day's allowance of calls (`CallAllowance`). A host gives these
+ * the scorer (`Decider`), whether it can be asked (`DeciderStatus`), and the day's allowance of calls (`CallAllowance`). A host gives these
  * dependencies. The model supplies its own aggregates, views and streams.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
@@ -243,6 +244,7 @@ export type CatalogModelPorts =
   | Context.Service.Identifier<typeof Suggester>
   | Context.Service.Identifier<typeof SuggesterStatus>
   | Context.Service.Identifier<typeof Decider>
+  | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
 
 /**

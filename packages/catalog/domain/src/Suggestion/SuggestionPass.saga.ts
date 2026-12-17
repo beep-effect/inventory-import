@@ -49,6 +49,7 @@ import { NotReady } from "../internal/stepRetry.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { Decider } from "./Decider.external.ts"
+import { DeciderStatus } from "./DeciderStatus.external.ts"
 import { Suggester } from "./Suggester.external.ts"
 import { SuggesterStatus } from "./SuggesterStatus.external.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
@@ -137,7 +138,7 @@ type Steps = WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
  * allowance or a failed suggestion answer, the rules answer and the lines say why. If the store cannot be reached
  * after retries, the pass ends as `Failed` so the person can ask again.
  *
- * @see {@link Decider} for the scorer's question and availability
+ * @see {@link Decider} for the scorer's question
  * @category layers
  */
 export const SuggestionPassLive = SuggestionPass.toLayer(
@@ -148,6 +149,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
     const model = yield* Suggester
     const modelStatus = yield* SuggesterStatus
     const decider = yield* Decider
+    const deciderStatus = yield* DeciderStatus
     const allowance = yield* CallAllowance
     const random = yield* SecureRandom.SecureRandom
     return Effect.fn("SuggestionPass.run")(function* ({
@@ -214,7 +216,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         const availability = yield* Activity.make({
           name: "SuggestionPass.scoreStatus",
           success: ModelAvailability,
-          execute: Effect.map(decider.status(), (status) => status.availability)
+          execute: Effect.map(deciderStatus.status(), (status) => status.availability)
         })
         if (!ModelAvailability.is.On(availability)) return found
 

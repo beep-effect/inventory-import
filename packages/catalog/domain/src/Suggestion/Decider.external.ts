@@ -14,15 +14,14 @@ import { SuggestionScore } from "@inventory/catalog-contract/Suggestion/values/S
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 import { $I } from "../internal/identity.ts"
-import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 
 /**
  * The model asked for the probability that one proposed fix is right
  *
  * **Details**
  *
- * `status` reports whether the scorer can be asked before the pass takes a call. `score` asks about one
- * guarded fix. For a column match, `from` is empty because the column is unassigned, `to` is the catalog
+ * `score` asks about one guarded fix; whether the scorer can be asked at all is `DeciderStatus`, declared
+ * apart as `SuggesterStatus` is from `Suggester`. For a column match, `from` is empty because the column is unassigned, `to` is the catalog
  * field it would be assigned to, and `heading` identifies the source column. For a cell fix, `from` and
  * `to` are the original and proposed cell values.
  *
@@ -32,11 +31,6 @@ import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 export class Decider extends Domain.ExternalSystem(
   "Decider",
   {
-    status: {
-      success: {
-        availability: ModelAvailability.pipe(S.annotateKey({ description: "Whether the scorer can be asked now" }))
-      }
-    },
     score: {
       args: {
         field: Field.pipe(S.annotateKey({ description: "The catalog field the fix is for" })),

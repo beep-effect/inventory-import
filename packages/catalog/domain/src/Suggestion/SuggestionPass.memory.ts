@@ -31,6 +31,7 @@ import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
 import { Decider } from "./Decider.external.ts"
+import { DeciderStatus } from "./DeciderStatus.external.ts"
 import { Suggester } from "./Suggester.external.ts"
 import { SuggesterStatus } from "./SuggesterStatus.external.ts"
 import type { SuggestionStoreShape } from "./SuggestionStore.port.ts"
@@ -39,20 +40,16 @@ import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 /**
- * The scorer with no key set.
- *
- * **Details**
- *
- * The status lets a pass skip scoring before taking any scoring calls.
+ * `Decider` and `DeciderStatus` with no key set: the scorer cannot be asked, so a pass takes no scoring call.
  *
  * @see {@link Decider} for the scoring contract
  * @category layers
  */
-export const DeciderOff = Decider.toLayer(
-  Effect.succeed({
-    status: () => Effect.succeed({ availability: "NoKey" as const }),
-    score: () => Effect.fail(aiUnavailable({ kind: "NoKey", retryable: false }))
-  })
+export const DeciderOff: Layer.Layer<
+  Context.Service.Identifier<typeof Decider> | Context.Service.Identifier<typeof DeciderStatus>
+> = Layer.merge(
+  Decider.toLayer(Effect.succeed({ score: () => Effect.fail(aiUnavailable({ kind: "NoKey", retryable: false })) })),
+  DeciderStatus.toLayer(Effect.succeed({ status: () => Effect.succeed({ availability: "NoKey" as const }) }))
 )
 
 /**
@@ -180,6 +177,7 @@ export const suggestionPassMemory: Layer.Layer<
   | Context.Service.Identifier<typeof Suggester>
   | Context.Service.Identifier<typeof SuggesterStatus>
   | Context.Service.Identifier<typeof Decider>
+  | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>,
   never,
   DraftRowsMemory
@@ -197,5 +195,6 @@ export const suggestionPassTwins: Layer.Layer<
   | Context.Service.Identifier<typeof Suggester>
   | Context.Service.Identifier<typeof SuggesterStatus>
   | Context.Service.Identifier<typeof Decider>
+  | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
 > = suggestionPassMemory.pipe(Layer.provide(DraftRowsMemory.layer))

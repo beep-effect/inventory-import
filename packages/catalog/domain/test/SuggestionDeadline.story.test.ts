@@ -58,6 +58,7 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
+import { DeciderStatus } from "@inventory/catalog-domain/Suggestion/DeciderStatus.external"
 import { passEndsAfter } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
@@ -327,7 +328,7 @@ const answerWithColumns: ReadonlyArray<Step> = [
     value: SuggestAnswer.make({ names: [], categories: [], columns: columnFixes }),
     answeredBy: model
   }),
-  Story.call(Decider.status, undefined)
+  Story.call(DeciderStatus.status, undefined)
 ]
 
 const columnsStored = outcomeText(
@@ -345,7 +346,7 @@ const scoringStory = Effect.fnUntraced(function* (
   const ref = yield* Ref.make(draftWithFile)
   const scored = Story.make(Catalog, {
     layer: handlersWithFile(Layer.succeed(DraftRowsMemory, DraftRowsMemory.of({ ref }))),
-    stub: [Suggester, SuggesterStatus, CallAllowance, Decider]
+    stub: [Suggester, SuggesterStatus, CallAllowance, Decider, DeciderStatus]
   })
   yield* scored(
     ...stagedAndPressed,
@@ -354,7 +355,7 @@ const scoringStory = Effect.fnUntraced(function* (
     Story.then(life, ended({ pass: 1, outcome: columnsStored }))
   )
   const { compared } = yield* Ref.get(ref)
-  const held = O.getOrThrow(HashMap.get(compared, importId))
+  const held = compared.pipe(HashMap.get(importId), O.getOrThrow)
   expect(
     A.map(held.suggestions, (suggestion) => [
       suggestionField(suggestion),
@@ -371,7 +372,7 @@ const scoreTake = Story.call(CallAllowance.take, {
   role: "editor",
   purpose: "Score"
 })
-const scoreOn = Story.succeed(Decider.status, { availability: "On" })
+const scoreOn = Story.succeed(DeciderStatus.status, { availability: "On" })
 
 const scoreQuestion = ({
   field,
@@ -399,7 +400,7 @@ it.effect("stores a distinct probability for each model fix and keeps the guard'
 )
 
 it.effect("takes no scoring calls and keeps every model fix when the scorer has no key", () =>
-  scoringStory([null, null, null], Story.succeed(Decider.status, { availability: "NoKey" }))
+  scoringStory([null, null, null], Story.succeed(DeciderStatus.status, { availability: "NoKey" }))
 )
 
 it.effect("keeps the fix with no score when scoring fails and still scores later fixes", () =>
@@ -422,6 +423,9 @@ it.effect("stops taking calls once the day is used up and keeps the remaining fi
     ...scoreQuestion(columnFixes[0]),
     Story.succeed(Decider.score, { probability: 0.1 }),
     scoreTake,
-    Story.succeed(CallAllowance.take, AllowanceAnswer.cases.UsedUp.make({ reason: "Today's calls are used up." }))
+    Story.succeed(
+      CallAllowance.take,
+      AllowanceAnswer.cases.UsedUp.make({ dailyCalls: O.some(40), reason: "Today's calls are used up." })
+    )
   )
 )
