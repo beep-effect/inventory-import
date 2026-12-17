@@ -114,21 +114,28 @@ export const KnowledgeSourcesGitHub: Layer.Layer<
 
 /**
  * The sources the knowledge model's reads open, from the Worker's own settings, sent with `fetch`: GitHub where the
- * Worker is given `KNOWLEDGE_GITHUB_TOKEN`, and `KnowledgeSourcesUnread` where it is not.
+ * Worker is given its repository (`KNOWLEDGE_GITHUB_OWNER`), and `KnowledgeSourcesUnread` where it is not.
  *
  * **Details**
  *
- * A Worker given no token reads nothing, as a preview or local development does, and the rest of the model answers.
- * Once the token is given, the other settings must read: a missing organization or a bad owner is a defect of the
- * deployment, not a refusal a read could answer, so the Worker fails at start.
+ * The stack binds the repository only on the deployed Worker, and only with the token and the organization, so a
+ * Worker given no repository reads nothing, as a preview or local development does, and the rest of the model
+ * answers. Once the repository is given, the other settings must read: a missing organization or a bad owner is a
+ * defect of the deployment, not a refusal a read could answer, so the Worker fails at start.
  *
- * @see {@link KnowledgeSourcesGitHub} for what it reads with a token
+ * **Gotchas**
+ *
+ * The deploy plans the Worker in its own process, whose environment holds the token and the organization the stack
+ * reads but never the repository. Choosing by the token there read the rest from that environment and failed the
+ * plan.
+ *
+ * @see {@link KnowledgeSourcesGitHub} for what it reads once given its repository
  * @category layers
  */
 export const KnowledgeSourcesFromSettings: Layer.Layer<EvidenceReader | PlanSteps | ProbeReader> = Layer.unwrap(
   Effect.gen(function* () {
-    const token = yield* Config.option(Config.Redacted(knowledgeGitHubSettings.token))
-    return O.match(token, {
+    const repository = yield* Config.option(Config.String(knowledgeGitHubSettings.owner))
+    return O.match(repository, {
       onNone: (): Layer.Layer<EvidenceReader | PlanSteps | ProbeReader, Config.ConfigError, HttpClient.HttpClient> =>
         KnowledgeSourcesUnread,
       onSome: () => KnowledgeSourcesGitHub
