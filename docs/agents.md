@@ -62,8 +62,8 @@ written file against main’s allowance. The two test laws run only on tests. Wh
 formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
 hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
 one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir. The line names the
-harness (`BEEP_EDIT_HARNESS`, or `claude-code` when that is unset), the call's time (`ms.total`) and its peak memory
-when `/proc/self/status` gives one. `jq -c . "$(git rev-parse
+harness (`BEEP_EDIT_HARNESS`, or `claude-code` when that is unset), the call's time (`ms.total`), the original file size
+(`fileBytes`) when read, and resident memory at hook entry (`startRss`) and peak (`peak`) in bytes when `/proc/self/status` gives one. `jq -c . "$(git rev-parse
 --git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries. `bun run beep check pressure`
 reads the record and `ci.yml`'s runs and prints each refusal.
 

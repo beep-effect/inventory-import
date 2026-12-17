@@ -273,8 +273,11 @@ copied tests included, with no override.
   the fixing ended, the passes, each law's places fixed (`fixed`) and the lines its
   refusal said (`refusedLines`, headings included: the judging laws hand out rendered lines, not places), the
   milliseconds of the fixing and of the call (`ms.total`), the harness (`harness`: `BEEP_EDIT_HARNESS`, or
-  `claude-code` when that is unset) and the peak memory (`peak`, bytes) when `/proc/self/status` gives one, never a
-  path or code. A line written before those two fields reads them back as absent.
+  `claude-code` when that is unset) and the original file size (`fileBytes`, before fixes or formatting) when read.
+  When `/proc/self/status` is available, `startRss` is resident memory on entry to the hook and `peak` is the
+  process high-water mark through this file, both in bytes. Files in a batch share the start reading and a later
+  peak can reflect an earlier file. A relay pairs the larger peak with its process's start reading. Older lines
+  leave missing measurements absent. The record contains no path, file name or code.
 
   The idioms pass also runs the laws on check-selection’s by-file list. `literal-aliases` checks string unions and
   `readonly` checks properties. `option-identity` checks identity matches outside the defaults law’s scope.
