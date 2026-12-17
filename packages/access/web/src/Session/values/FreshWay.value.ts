@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Their password, or one of their passkeys. An emailed code joins them once codes are sent on every stage.
  *
+ * @see {@link FreshWay.Encoded} for the password and passkey choices for confirming an account
  * @category models
  */
 export const FreshWay = LiteralKit(["Password", "Passkey"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace FreshWay {
   /**
    * The way, as written.
    *
+   * @see {@link FreshWay} for the schema that checks the password and passkey choices for confirming an account
    * @category models
    */
   export type Encoded = "Password" | "Passkey"

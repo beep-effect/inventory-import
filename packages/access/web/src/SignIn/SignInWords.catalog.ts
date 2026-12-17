@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A label or instruction on the sign-in card
  *
+ * @see {@link SignInCopy.Encoded} for the sentence keys used across sign-in methods
  * @category models
  */
 export const SignInCopy = LiteralKit([
@@ -93,6 +94,7 @@ export declare namespace SignInCopy {
   /**
    * The message key on the wire.
    *
+   * @see {@link SignInCopy} for the schema that checks the sentence keys used across sign-in methods
    * @category models
    */
   export type Encoded =
@@ -720,6 +722,7 @@ export const signInBook = {
 /**
  * Password guidance for account creation
  *
+ * @see {@link PasswordHint.Encoded} for the arguments for a password strength hint
  * @category models
  */
 export const PasswordHint = S.TaggedUnion({
@@ -730,6 +733,7 @@ export const PasswordHint = S.TaggedUnion({
 export type PasswordHint = typeof PasswordHint.Type
 export declare namespace PasswordHint {
   /** The minimum length shown on the form.
+   * @see {@link PasswordHint} for the schema that checks the arguments for a password strength hint
    * @category models
    */
   export type Encoded =

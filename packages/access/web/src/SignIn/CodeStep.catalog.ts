@@ -323,6 +323,7 @@ const Address = S.String.annotateKey({ description: "The typed code recipient, r
 /**
  * An emailed-code status carrying the address or seconds
  *
+ * @see {@link CodeStepStatus.Encoded} for the progress labels shown while sending or checking a code
  * @category models
  */
 export const CodeStepStatus = S.TaggedUnion({
@@ -340,6 +341,7 @@ export declare namespace CodeStepStatus {
   /**
    * The wire shape of the status and its parameter.
    *
+   * @see {@link CodeStepStatus} for the schema that checks the progress labels shown while sending or checking a code
    * @category models
    */
   export type Encoded =

@@ -28,6 +28,7 @@ const Secret = S.Redacted(S.String)
 /**
  * Where the sign-in card's second factor stands
  *
+ * @see {@link State.Encoded} for the fields held by each view of the sign-in card
  * @category models
  */
 export const State = S.TaggedUnion({
@@ -117,6 +118,7 @@ export declare namespace State {
   /**
    * Every encoded case of the sign-in card's second factor.
    *
+   * @see {@link State} for the schema that checks the fields held by each view of the sign-in card
    * @category models
    */
   export type Encoded = Credentials.Encoded | Proving.Encoded | Checking.Encoded
@@ -125,6 +127,7 @@ export declare namespace State {
 /**
  * What the server or the person says to the sign-in card
  *
+ * @see {@link Message.Encoded} for the events that move between sign-in methods
  * @category models
  */
 export const Message = S.TaggedUnion({
@@ -293,6 +296,7 @@ export declare namespace Message {
   /**
    * Every encoded message to the sign-in card.
    *
+   * @see {@link Message} for the schema that checks the events that move between sign-in methods
    * @category models
    */
   export type Encoded =
@@ -308,6 +312,7 @@ export declare namespace Message {
 /**
  * Work the sign-in card asks for once its new state is shown
  *
+ * @see {@link Intent.Encoded} for the operations requested by the sign-in card
  * @category models
  */
 export const Intent = S.TaggedUnion({
@@ -408,6 +413,7 @@ export declare namespace Intent {
   /**
    * Every encoded intent of the sign-in card.
    *
+   * @see {@link Intent} for the schema that checks the operations requested by the sign-in card
    * @category models
    */
   export type Encoded = ShowSecondFactor.Encoded | ShowPassword.Encoded | Verify.Encoded | RefreshSession.Encoded

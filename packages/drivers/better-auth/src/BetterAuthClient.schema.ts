@@ -195,6 +195,7 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
  *
  * decision: 2026-12-16-the-driver-adds-outcomes-beside-its-refusals
  *
+ * @see {@link FreshSignInNeeded.Encoded} for the tag that requests another sign-in
  * @category errors
  */
 export class FreshSignInNeeded extends S.TaggedError<FreshSignInNeeded, { readonly brand: unique symbol }>(
@@ -207,6 +208,7 @@ export declare namespace FreshSignInNeeded {
   /**
    * Only the tag is stored.
    *
+   * @see {@link FreshSignInNeeded} for the schema that checks the tag that requests another sign-in
    * @category models
    */
   export interface Encoded {
@@ -224,6 +226,7 @@ export declare namespace FreshSignInNeeded {
  *
  * decision: 2026-12-16-the-driver-adds-outcomes-beside-its-refusals
  *
+ * @see {@link PromptCancelled.Encoded} for the tag sent when the person dismisses a prompt
  * @category errors
  */
 export class PromptCancelled extends S.TaggedError<PromptCancelled, { readonly brand: unique symbol }>(
@@ -240,6 +243,7 @@ export declare namespace PromptCancelled {
   /**
    * Only the tag is stored.
    *
+   * @see {@link PromptCancelled} for the schema that checks the tag sent when the person dismisses a prompt
    * @category models
    */
   export interface Encoded {
@@ -254,6 +258,7 @@ export declare namespace PromptCancelled {
  *
  * `SESSION_NOT_FRESH` asks for a fresh sign-in; `AUTH_CANCELLED` is a passkey prompt the person closed.
  *
+ * @see {@link OutcomeCode.Encoded} for the server codes for freshness and cancellation
  * @category models
  */
 // literal-case: Better Auth's error codes, as its answers carry them
@@ -268,6 +273,7 @@ export declare namespace OutcomeCode {
   /**
    * The code as Better Auth writes it.
    *
+   * @see {@link OutcomeCode} for the schema that checks the server codes for freshness and cancellation
    * @category models
    */
   export type Encoded = "SESSION_NOT_FRESH" | "AUTH_CANCELLED"
@@ -281,6 +287,7 @@ export declare namespace OutcomeCode {
  * `totp` is an authenticator app's code (its recovery codes come with it); `otp` is a code sent by mail. A name not
  * listed is dropped, so the step offers only what the page can show.
  *
+ * @see {@link SecondFactorMethod.Encoded} for the method names advertised by the second-factor challenge
  * @category models
  */
 // literal-case: Better Auth's names for its second-factor methods
@@ -297,6 +304,7 @@ export declare namespace SecondFactorMethod {
   /**
    * The method name Better Auth sends.
    *
+   * @see {@link SecondFactorMethod} for the schema that checks the method names advertised by the second-factor challenge
    * @category models
    */
   export type Encoded = "totp" | "otp"
@@ -305,6 +313,7 @@ export declare namespace SecondFactorMethod {
 /**
  * What the person types at the second step: their authenticator's code, or one of their recovery codes
  *
+ * @see {@link SecondFactorProof.Encoded} for the proof choices for an authenticator or recovery code
  * @category models
  */
 export const SecondFactorProof = LiteralKit(["Authenticator", "RecoveryCode"]).pipe(
@@ -319,6 +328,7 @@ export declare namespace SecondFactorProof {
   /**
    * The proof's name.
    *
+   * @see {@link SecondFactorProof} for the schema that checks the proof choices for an authenticator or recovery code
    * @category models
    */
   export type Encoded = "Authenticator" | "RecoveryCode"
@@ -331,6 +341,7 @@ export declare namespace SecondFactorProof {
  *
  * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
  *
+ * @see {@link SignInOutcome.Encoded} for the reply fields for a completed sign-in or a pending challenge
  * @category models
  */
 export const SignInOutcome = S.TaggedUnion({
@@ -353,6 +364,7 @@ export declare namespace SignInOutcome {
   /**
    * The outcome as stored.
    *
+   * @see {@link SignInOutcome} for the schema that checks the reply fields for a completed sign-in or a pending challenge
    * @category models
    */
   export type Encoded =

@@ -32,6 +32,7 @@ const challenge = { way: FreshWay, passkeyAvailable, methods, proof: SecondFacto
 /**
  * Where a fresh sign-in stands
  *
+ * @see {@link State.Encoded} for the fields retained at each fresh sign-in step
  * @category models
  */
 export const State = S.TaggedUnion({
@@ -46,6 +47,7 @@ export type State = typeof State.Type
 export declare namespace State {
   /**
    * The encoded prompt stages.
+   * @see {@link State} for the schema that checks the fields retained at each fresh sign-in step
    * @category models
    */
   export type Encoded =
@@ -85,6 +87,7 @@ export declare namespace State {
 /**
  * What the server or the person says to the fresh sign-in
  *
+ * @see {@link Message.Encoded} for the events that advance or cancel a fresh sign-in
  * @category models
  */
 export const Message = S.TaggedUnion({
@@ -107,6 +110,7 @@ export type Message = typeof Message.Type
 export declare namespace Message {
   /**
    * The encoded prompt messages.
+   * @see {@link Message} for the schema that checks the events that advance or cancel a fresh sign-in
    * @category models
    */
   export type Encoded =
@@ -129,6 +133,7 @@ export declare namespace Message {
 /**
  * Work the fresh sign-in asks for once its new state is shown
  *
+ * @see {@link Intent.Encoded} for the operations requested by the fresh sign-in dialog
  * @category models
  */
 export const Intent = S.TaggedUnion({
@@ -144,6 +149,7 @@ export type Intent = typeof Intent.Type
 export declare namespace Intent {
   /**
    * The encoded work for the prompt.
+   * @see {@link Intent} for the schema that checks the operations requested by the fresh sign-in dialog
    * @category models
    */
   export type Encoded =

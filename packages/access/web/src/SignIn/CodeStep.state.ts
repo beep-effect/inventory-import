@@ -28,6 +28,7 @@ const Wait = S.Int.annotateKey({ description: "Seconds before another code may b
 /**
  * Where one emailed-code step stands
  *
+ * @see {@link State.Encoded} for the fields retained while waiting for an emailed code
  * @category models
  */
 export const State = S.TaggedUnion({
@@ -174,6 +175,7 @@ export declare namespace State {
   /**
    * Every encoded case of a code step.
    *
+   * @see {@link State} for the schema that checks the fields retained while waiting for an emailed code
    * @category models
    */
   export type Encoded = Asking.Encoded | Sending.Encoded | Entering.Encoded | Checking.Encoded | Done.Encoded
@@ -184,6 +186,7 @@ const Secret = S.Redacted(S.String)
 /**
  * What the person, the server or the clock says to a code step
  *
+ * @see {@link Message.Encoded} for the events from the code form and its countdown
  * @category models
  */
 export const Message = S.TaggedUnion({
@@ -387,6 +390,7 @@ export declare namespace Message {
   /**
    * Every encoded message to a code step.
    *
+   * @see {@link Message} for the schema that checks the events from the code form and its countdown
    * @category models
    */
   export type Encoded =
@@ -403,6 +407,7 @@ export declare namespace Message {
 /**
  * Work a code step asks for once its new state is shown
  *
+ * @see {@link Intent.Encoded} for the operations that send or redeem an emailed code
  * @category models
  */
 export const Intent = S.TaggedUnion({
@@ -485,6 +490,7 @@ export declare namespace Intent {
   /**
    * Every encoded intent of a code step.
    *
+   * @see {@link Intent} for the schema that checks the operations that send or redeem an emailed code
    * @category models
    */
   export type Encoded = SendCode.Encoded | CheckCode.Encoded | CountDown.Encoded

@@ -28,6 +28,7 @@ const problems = {
 /**
  * What stopped a fresh sign-in
  *
+ * @see {@link FreshSignInProblem.Encoded} for the reasons a fresh sign-in can fail
  * @category models
  */
 export const FreshSignInProblem = S.TaggedUnion(problems).pipe(
@@ -37,6 +38,7 @@ export type FreshSignInProblem = typeof FreshSignInProblem.Type
 export declare namespace FreshSignInProblem {
   /**
    * The encodings of the prompt's problems, which have no parameters.
+   * @see {@link FreshSignInProblem} for the schema that checks the reasons a fresh sign-in can fail
    * @category models
    */
   export type Encoded = FreshSignInProblem
@@ -45,6 +47,7 @@ export declare namespace FreshSignInProblem {
 /**
  * What the fresh sign-in prompt says
  *
+ * @see {@link FreshSignInCopy.Encoded} for the sentence keys for the fresh sign-in prompt
  * @category models
  */
 export const FreshSignInCopy = S.TaggedUnion({
@@ -69,6 +72,7 @@ export type FreshSignInCopy = typeof FreshSignInCopy.Type
 export declare namespace FreshSignInCopy {
   /**
    * The encodings of the prompt's sentences, which have no parameters.
+   * @see {@link FreshSignInCopy} for the schema that checks the sentence keys for the fresh sign-in prompt
    * @category models
    */
   export type Encoded = FreshSignInCopy
