@@ -467,7 +467,7 @@ it.effect(
   "a passkey registered on the Postgres store signs a ruling digest, verified for that digest and that key only",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | S.SchemaError> {
     const store = yield* makeStore()
-    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres })
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres, demo: O.none() })
     const signedIn = yield* callAuth({
       app,
       path: "/api/auth/sign-in/email",
