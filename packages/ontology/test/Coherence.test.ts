@@ -287,8 +287,8 @@ describe("gate 4, vocabulary coherence", () => {
       const exceptions = yield* decodeExceptions(constructsExceptions)
       expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
       // The copy's own terms name decisions 12, 33 and 35, each a heading of the real log (rule C12), beside the
-      // kernel's 111 and 176.
-      expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 180, 33, 35])
+      // kernel's 111, 176, 180 and 181.
+      expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 180, 33, 35, 181])
     })
   )
 
