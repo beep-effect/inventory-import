@@ -35,10 +35,10 @@ import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.va
 import { EvidenceReader } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
 import { PlanSteps } from "@inventory/knowledge-domain/WorkItem/PlanSteps.port"
 import { ProbeReader } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
+import { EvidenceReaderGitHub } from "@inventory/knowledge-host/EvidenceReaderGitHub"
+import { PlanStepsGitHub } from "@inventory/knowledge-host/PlanStepsGitHub"
+import { ProbeReaderGitHub } from "@inventory/knowledge-host/ProbeReaderGitHub"
 
-import { EvidenceReaderGitHub } from "../src/EvidenceReader.adapter.ts"
-import { PlanStepsGitHub } from "../src/PlanSteps.adapter.ts"
-import { ProbeReaderGitHub } from "../src/ProbeReader.adapter.ts"
 import { $I } from "../src/internal/identity.ts"
 
 const token = "knowledge-reader-test-token-never-logged"

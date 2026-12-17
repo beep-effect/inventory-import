@@ -30,8 +30,8 @@ import { GoalSlug, PlanStepRow, PlanTable, SpecStanding, SpecText } from "./inte
  *
  * **Details**
  *
- * Three GitHub queries at one commit, the branch's head: the folders under `goals/`, every goal's `SPEC.md`, and the
- * `PLAN.md` of each goal whose SPEC says `status: active`. A step is listed when its row of the plan's step table has a
+ * Three GitHub queries at one commit, the branch's head: the goals' folders, every goal's SPEC, and the plan of each
+ * goal whose SPEC says `status: active`. A step is listed when its row of the plan's step table has a
  * status other than `done` or `dropped`, as `goals/<slug>#<step>`. A goal without a SPEC, a plan or a step table lists
  * nothing. Only the organization the repository belongs to reads it: any other organization lists no step.
  *

@@ -41,6 +41,7 @@ import { $I } from "./identity.ts"
  *
  * @category models
  */
+// literal-case: GitHub's REST API spells a pull request's state this way.
 export const GitHubPullRequestState = LiteralKit(["open", "closed"]).pipe(
   $I.annotate("GitHubPullRequestState", { description: "Whether a pull request is open or closed on GitHub." })
 )
@@ -59,6 +60,7 @@ export declare namespace GitHubPullRequestState {
  *
  * @category models
  */
+// literal-case: GitHub's REST API spells a check run's status this way.
 export const GitHubCheckStatus = LiteralKit([
   "queued",
   "in_progress",
@@ -82,6 +84,7 @@ export declare namespace GitHubCheckStatus {
  *
  * @category models
  */
+// literal-case: GitHub's REST API spells a check run's conclusion this way.
 export const GitHubCheckConclusion = LiteralKit([
   "success",
   "failure",
@@ -233,6 +236,7 @@ class GraphQlRequest extends S.Opaque<GraphQlRequest, { readonly brand: unique s
   }).pipe($I.annotate("GraphQlRequest", { description: "A GraphQL request to GitHub." }))
 ) {}
 
+// literal-case: GitHub's GraphQL API spells a tree entry's type this way.
 const GitHubTreeEntryType = LiteralKit(["tree", "blob", "commit"]).pipe(
   $I.annotate("GitHubTreeEntryType", { description: "What a git tree's entry is." })
 )
