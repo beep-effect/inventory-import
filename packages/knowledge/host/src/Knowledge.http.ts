@@ -1,8 +1,8 @@
 /**
- * The knowledge routes on the site Worker: Propose, Accept, Reject, Withdraw and the work-item read. Each names its
- * caller from the request's credential before it reads a body, and sends the model a command built here, never one
- * the caller wrote: a Propose route opens every cited pointer itself and labels its authorship from what it read,
- * so a label in the body is never trusted.
+ * The knowledge routes on the site Worker: Propose, Accept, Reject, Withdraw, the work-item read and the read of a
+ * pending proposal a person signs a ruling on. Each names its caller from the request's credential before it reads a
+ * body, and sends the model a command built here, never one the caller wrote: a Propose route opens every cited
+ * pointer itself and labels its authorship from what it read, so a label in the body is never trusted.
  *
  * @packageDocumentation
  */
@@ -24,16 +24,19 @@ import { ProposePayload } from "@inventory/knowledge-contract/Propose.payload"
 import { AcceptPayload, RejectPayload, WithdrawPayload } from "@inventory/knowledge-contract/Ruling.payload"
 import type { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
+import { GetPendingProposalInput } from "@inventory/knowledge-contract/values/GetPendingProposalInput.value"
 import { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
 import { KnowledgeCaller, agentRunOf } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
 import { PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
+import { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
 import type { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import type { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { authorshipOf } from "@inventory/knowledge-domain/WorkItem/Authorship.rules"
 import { expectedRulingDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
 import { EvidenceReader } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
+import type { KnowledgeCommandsShape } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 import { ProbeReader } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
 import { EvidenceNotFound, NotPermitted } from "@inventory/knowledge-domain/WorkItem/WorkItem.rejection"
@@ -55,8 +58,8 @@ import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value
  *
  * **Details**
  *
- * `propose` sends a claim, `accept`, `reject` and `withdraw` rule on one, and `workItem` reads what is published
- * about one step.
+ * `propose` sends a claim, `accept`, `reject` and `withdraw` rule on one, `workItem` reads what is published about one
+ * step, and `pendingProposal` reads one proposal waiting for a ruling with the digests the signing page signs.
  *
  * **Example** (Path of the Propose route)
  *
@@ -335,19 +338,51 @@ const withdraw = Effect.fn("Knowledge.withdraw")(function* (): Effect.fn.Return<
   return HttpServerResponse.jsonUnsafe({ head: ruled.head })
 })
 
-const workItem = Effect.fn("Knowledge.workItem")(function* (): Effect.fn.Return<
-  HttpServerResponse.HttpServerResponse,
-  Refusal,
-  KnowledgeCredentials | KnowledgeCommands | HttpServerRequest.HttpServerRequest
-> {
-  const caller = yield* identified("Read")
-  const input = yield* bodyOf(GetWorkItemInput)
-  const commands = yield* KnowledgeCommands
-  const answer = yield* commands.workItem({ caller, input })
-  const encoded = yield* S.encodeEffect(WorkItemAnswer)(answer).pipe(
-    Effect.catch(() => Effect.die(Invariant.make({ message: "A work-item answer could not be encoded" })))
-  )
-  return HttpServerResponse.jsonUnsafe(encoded)
+/**
+ * A read the model makes for the caller the request's credential names: the body decoded by `input`, sent to the model
+ * by `ask`, and its answer written by `answer`. Both reads take `knowledge:read` or a session; the model refuses
+ * whoever may not read what is asked.
+ */
+const readRoute = <I, A>(read: {
+  readonly span: string
+  readonly what: string
+  readonly input: S.ConstraintDecoder<I>
+  readonly answer: S.Codec<A, unknown>
+  readonly ask: (call: {
+    readonly commands: KnowledgeCommandsShape
+    readonly caller: KnowledgeCaller
+    readonly input: I
+  }) => Effect.Effect<A, Refusal>
+}) =>
+  Effect.fn(read.span)(function* (): Effect.fn.Return<
+    HttpServerResponse.HttpServerResponse,
+    Refusal,
+    KnowledgeCredentials | KnowledgeCommands | HttpServerRequest.HttpServerRequest
+  > {
+    const caller = yield* identified("Read")
+    const input = yield* bodyOf(read.input)
+    const commands = yield* KnowledgeCommands
+    const answer = yield* read.ask({ commands, caller, input })
+    const encoded = yield* S.encodeEffect(read.answer)(answer).pipe(
+      Effect.catch(() => Effect.die(Invariant.make({ message: `A ${read.what} answer could not be encoded` })))
+    )
+    return HttpServerResponse.jsonUnsafe(encoded)
+  })
+
+const workItem = readRoute({
+  span: "Knowledge.workItem",
+  what: "work-item",
+  input: GetWorkItemInput,
+  answer: WorkItemAnswer,
+  ask: ({ commands, caller, input }) => commands.workItem({ caller, input })
+})
+
+const pendingProposal = readRoute({
+  span: "Knowledge.pendingProposal",
+  what: "pending-proposal",
+  input: GetPendingProposalInput,
+  answer: PendingProposalAnswer,
+  ask: ({ commands, caller, input }) => commands.pendingProposal({ caller, input })
 })
 
 /**
@@ -361,7 +396,7 @@ const workItem = Effect.fn("Knowledge.workItem")(function* (): Effect.fn.Return<
  * **Details**
  *
  * Every route names its caller before it reads the body: Propose needs the `knowledge:propose` scope or a session,
- * the work-item read `knowledge:read` or a session, and a ruling a session with no agent and a passkey assertion
+ * the work-item read and the pending-proposal read `knowledge:read` or a session, and a ruling a session with no agent and a passkey assertion
  * over the ruling digest. A refusal is answered with its status and a JSON body naming it, for example
  * `{ "refused": "KnowledgeRefused", "reason": "ScopeMissing" }` with 403, or `{ "refused": "EvidenceNotFound" }`
  * with 404 when a cited pointer could not be read.
@@ -409,6 +444,11 @@ export const KnowledgeRoutes = HttpRouter.use(
       "POST",
       knowledgePaths.workItem,
       Effect.suspend(() => answered(workItem()))
+    )
+    yield* router.add(
+      "POST",
+      knowledgePaths.pendingProposal,
+      Effect.suspend(() => answered(pendingProposal()))
     )
   })
 )

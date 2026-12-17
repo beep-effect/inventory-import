@@ -1,10 +1,12 @@
 /**
  * The knowledge model as the site's knowledge routes reach it: each command and the work-item read sent to the model's
- * server Api as the caller the route checked, and every pointer and probe a route opens read through the same Api,
- * since the model's Worker is the one that reads GitHub. Only the site's own call states an agent caller.
+ * server Api as the caller the route checked, the pending proposal a person signs read on its member Api, and every
+ * pointer and probe a route opens read through the server Api, since the model's Worker is the one that reads GitHub.
+ * Only the site's own call states an agent caller.
  *
  * **Details**
  *
+ * decision: 2026-12-17-the-signing-page-is-a-site-page-with-one-read-route
  * decision: 2026-12-17-knowledge-routes-mount-on-the-site-worker
  * decision: 2026-12-17-the-site-states-an-agent-caller-to-the-model-worker
  * decision: 2026-12-17-the-model-worker-reads-github-for-evidence-and-plans
@@ -28,6 +30,7 @@ import { KnowledgeCredentialsLive } from "@inventory/access-host/KnowledgeCreden
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
+import type { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
 import { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 import type { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import { StatedCaller, statedCallerHeader } from "@inventory/knowledge-contract/values/StatedCaller.value"
@@ -126,6 +129,8 @@ const ruledBy = (receipt: { readonly reply: { readonly head: Revision } }): Rule
  *
  * The work-item read goes to the server Api, not the member Api a page reaches: the member Api never reads a stated
  * caller, so an agent's `knowledge:read` token reaches the model only this way.
+ * The pending-proposal read goes to the member Api as the person's own session; an agent is refused it before it
+ * is sent, as the model refuses anyone who may not rule.
  *
  * @category layers
  */
@@ -222,8 +227,28 @@ export const KnowledgeCommandsOverModel = Layer.effect(
         )
       )
     }, Effect.scoped)
-    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = () =>
-      Effect.die(Invariant.make({ message: "The pending-proposal read is not built yet" }))
+    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = Effect.fn("KnowledgeCommands.pendingProposal")(
+      function* ({
+        caller,
+        input
+      }): Effect.fn.Return<PendingProposalAnswer, NotPermitted | StorageUnavailable, Scope.Scope> {
+        // A pending proposal is a person's to sign: it is read on the member Api, as the request's own session, and
+        // the member Api never reads a stated agent, so an agent is refused here as the model would refuse it.
+        if (KnowledgeCaller.guards.Agent(caller)) return yield* NotPermitted.make({})
+        const headers = yield* carriedNow
+        const member = yield* models.knowledgeMember
+        return yield* member
+          .GetPendingProposal({ proposalId: input.proposalId }, { headers })
+          .pipe(
+            Effect.catchIf(
+              NotPermitted.is,
+              Effect.fail,
+              workerFailed({ step: "KnowledgeCommands.pendingProposal", during: "Read" })
+            )
+          )
+      },
+      Effect.scoped
+    )
     return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
   })
 )

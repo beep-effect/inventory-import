@@ -12,6 +12,8 @@ options:
   - "Defer the page to goal 3"
 recommended: "Site page + one read route"
 answer: "Site page + one read route"
+governs:
+  - apps/inventory/src/server/Knowledge.layer.ts
 ---
 
 # The signing page is a site page with one read route
