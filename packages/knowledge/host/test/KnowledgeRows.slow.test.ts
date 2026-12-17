@@ -40,10 +40,10 @@ import { VersionRows } from "@inventory/knowledge-domain/WorkItem/VersionRows.po
 import { Unpublished } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
 import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
+import { knowledgeProposalRow } from "@inventory/knowledge-host/KnowledgeProposalRow.table"
 import { ProposalRowsD1 } from "@inventory/knowledge-host/ProposalRowsD1"
 import { VersionRowsD1 } from "@inventory/knowledge-host/VersionRowsD1"
 
-import { knowledgeProposalRow } from "../src/KnowledgeProposalRow.table.ts"
 import { projectionRows } from "../src/internal/projectionRows.ts"
 
 const database = D1Test.layer(
