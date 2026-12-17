@@ -151,6 +151,8 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageStep } from "@inventory/kernel/Storage"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
+import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import {
@@ -439,7 +441,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
    * holds. A test that sends what the model Worker itself sends (its cron's seed) builds these once and gives them to
-   * `overHosted` as well. The access model is hosted on its stores' twins in memory.
+   * `overHosted` as well. The access and knowledge models are hosted on their stores' twins in memory.
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
@@ -456,6 +458,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
       ),
       catalogStores: host.catalogStores,
       accessStores: AccessModelStoresMemory,
+      knowledgeStores: KnowledgeModelStoresMemory,
       // Every Api here runs in this one process, so a key of its own signs and checks every receipt.
       receipts: processReceiptKey
     })
@@ -471,7 +474,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const members: R.ReadonlyRecord<HostedModel, ApiServer> = {
           usage: yield* Effect.provideContext(UsageMemberApi, hosted.usage),
           catalog: yield* Effect.provideContext(CatalogMemberApi, hosted.catalog),
-          access: yield* Effect.provideContext(AccessMemberApi, hosted.access)
+          access: yield* Effect.provideContext(AccessMemberApi, hosted.access),
+          knowledge: yield* Effect.provideContext(KnowledgeMember, hosted.knowledge)
         }
         const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientInProcess.pipe(
           Effect.provideContext(hosted.usage),

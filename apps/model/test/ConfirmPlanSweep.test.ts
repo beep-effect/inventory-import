@@ -36,6 +36,7 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import type { ConfirmPlanSweepLauncherShape } from "../src/ConfirmPlanSweep.host.ts"
@@ -68,6 +69,7 @@ const Hosted = modelsOn({
   sessions: PeopleStillIn,
   catalogStores: CatalogTwins,
   accessStores: AccessModelStoresMemory,
+  knowledgeStores: KnowledgeModelStoresMemory,
   receipts: processReceiptKey
 })
 

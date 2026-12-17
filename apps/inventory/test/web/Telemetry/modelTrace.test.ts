@@ -35,6 +35,7 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { openPage, pageStart } from "../support/page.ts"
@@ -172,6 +173,7 @@ it.live(
           Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         ),
         accessStores: AccessModelStoresMemory,
+        knowledgeStores: KnowledgeModelStoresMemory,
         receipts: modelApp.processReceiptKey
       })
     )
