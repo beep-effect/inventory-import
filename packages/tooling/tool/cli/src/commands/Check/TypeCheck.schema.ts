@@ -22,6 +22,7 @@ const checkoutRoot = S.String.check(
 /**
  * One version of a file in one checkout
  *
+ * @see {@link TypeCheckQuestion.Encoded} for the root, file and digest a caller supplies.
  * @category models
  */
 export class TypeCheckQuestion extends S.Opaque<TypeCheckQuestion, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace TypeCheckQuestion {
   /**
    * The question as sent to the checker.
    *
+   * @see {@link TypeCheckQuestion} for the schema that refuses a relative root, a file outside it and a short digest.
    * @category models
    */
   export interface Encoded {
@@ -50,6 +52,7 @@ const positive = S.Int.check(S.isGreaterThan(0))
 /**
  * One type error located in the edited file
  *
+ * @see {@link FileDiagnostic.Encoded} for the line, column, code and message a checker supplies.
  * @category models
  */
 export class FileDiagnostic extends S.Opaque<FileDiagnostic, { readonly brand: unique symbol }>()(
@@ -65,6 +68,7 @@ export declare namespace FileDiagnostic {
   /**
    * The location and explanation as sent by the checker.
    *
+   * @see {@link FileDiagnostic} for the schema that holds each number above zero and the message non-empty.
    * @category models
    */
   export interface Encoded {
@@ -86,6 +90,7 @@ const unansweredReason = LiteralKit(["NotRunning", "Busy", "UnknownFile", "Timed
  *
  * Only Errors can refuse an edit. ContentChanged discards the request when the checker cannot match its bytes.
  *
+ * @see {@link TypeCheckAnswer.Encoded} for the tagged reply a checker supplies.
  * @category models
  */
 export const TypeCheckAnswer = S.TaggedUnion({
@@ -105,6 +110,7 @@ export declare namespace TypeCheckAnswer {
   /**
    * The reply to a single question as sent by the checker.
    *
+   * @see {@link TypeCheckAnswer} for the schema that reads the reply by its tag and refuses an empty list of errors.
    * @category models
    */
   export type Encoded =
