@@ -14,6 +14,7 @@ import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswer.value"
 import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 import { columns } from "@inventory/review/fixtures/fabrication"
 
@@ -42,9 +43,9 @@ const reasonFor = (input: { readonly standing: RowStanding; readonly kind: Probl
 
 describe("review refuses empty rivals and choices, and a blank reason falls back (answer 8)", () => {
   it("a problem with an empty rivals list is refused, so the row never turns Ready without a word", () => {
-    assertFalse(Problem.is(Struct.assign(Problem.make({ kind: "copy" }), { rivals: O.some([]) })))
-    assertTrue(Problem.is(Problem.make({ kind: "copy", rivals: O.some(["r2"]) })))
-    assertNone(Problem.decodeOption({ kind: "copy", rivals: [] }))
+    assertNone(RivalGroup.makeOption({ ids: [] }))
+    assertTrue(Problem.is(Problem.make({ kind: "copy", rivals: O.some(RivalGroup.make({ ids: ["r2"] })) })))
+    assertNone(Problem.decodeOption({ kind: "copy", rivals: { ids: [] } }))
   })
 
   it("a pick with no choices is refused, so no picker is drawn with nothing to press", () => {

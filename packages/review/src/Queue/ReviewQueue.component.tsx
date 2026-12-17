@@ -400,11 +400,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   )
   const mark = O.flatMap(subject, (column) => R.get(view.marks, column))
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
-  const rival = problem.pipe(
-    O.flatMap((problem) => problem.rivals),
-    O.flatMap(A.head),
-    O.flatMap(actions.peek)
-  )
+  const rival = problem.pipe(O.flatMap(Problem.firstRivalOf(view.row.id)), O.flatMap(actions.peek))
   const label = O.match(subject, {
     onNone: () => "",
     onSome: (subject) => labels.pipe(HashMap.get(subject), O.match({ onNone: () => subject, onSome: (label) => label }))
