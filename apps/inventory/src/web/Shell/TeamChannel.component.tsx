@@ -52,6 +52,32 @@ const doneLine = (waiting: boolean, finished: O.Option<boolean>): string | null 
         onSome: (set) => (set ? "Team channel saved." : "Team channel cleared.")
       })
 
+/** Clear, once a channel is saved, then Save, the one filled button, while the typed id differs from the saved one. */
+function ChannelButtons({
+  saved,
+  value,
+  waiting,
+  clear
+}: {
+  readonly saved: O.Option<string>
+  readonly value: string
+  readonly waiting: boolean
+  readonly clear: () => void
+}) {
+  return (
+    <div className="flex gap-2">
+      {O.isSome(saved) ? (
+        <Button type="button" size="touch" variant="outline" disabled={waiting} onClick={clear}>
+          Clear
+        </Button>
+      ) : null}
+      <Button type="submit" size="touch" disabled={waiting || O.contains(saved, value)}>
+        Save
+      </Button>
+    </div>
+  )
+}
+
 function ChannelForm({ member, saved }: { readonly member: Member; readonly saved: O.Option<string> }) {
   const editor = channelEditor(Member.key(member))
   const [draft, edit] = useAtom(editor.draft)
@@ -71,22 +97,7 @@ function ChannelForm({ member, saved }: { readonly member: Member; readonly save
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Team channel</h2>
-        <div className="flex gap-2">
-          {O.isSome(saved) ? (
-            <Button
-              type="button"
-              size="touch"
-              variant="outline"
-              disabled={result.waiting}
-              onClick={() => submit(O.none())}
-            >
-              Clear
-            </Button>
-          ) : null}
-          <Button type="submit" size="touch" disabled={result.waiting || O.contains(saved, value)}>
-            Save
-          </Button>
-        </div>
+        <ChannelButtons saved={saved} value={value} waiting={result.waiting} clear={() => submit(O.none())} />
       </div>
       <Field>
         <FieldLabel htmlFor="team-channel">Discord channel ID</FieldLabel>
