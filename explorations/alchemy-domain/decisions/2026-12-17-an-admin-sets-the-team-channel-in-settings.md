@@ -2,7 +2,7 @@
 type: Decision
 title: "An admin sets the team channel on an Organization tab of Settings"
 date: 2026-12-17
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#8
@@ -12,6 +12,8 @@ options:
   - "On the Model calls page"
 recommended: "Settings, Organization tab"
 answer: "Settings, Organization tab"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-17-the-team-channel-is-a-section-of-the-organization-page"
 ---
 
 Asked as catalog-46 slice 2 began: decision 53 (one channel per organization, set by its admin) left where the admin
