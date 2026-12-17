@@ -24,6 +24,10 @@ const sha256 = (bytes: Uint8Array): Effect.Effect<Uint8Array, AuthCallFailed> =>
     Effect.map((digest) => new Uint8Array(digest))
   )
 
+/** A ruling digest as a WebAuthn challenge carries it: SHA-256 over the ruling's text, base64url. */
+export const rulingChallenge = (ruling: string): Effect.Effect<string, AuthCallFailed> =>
+  sha256(utf8(ruling)).pipe(Effect.map(Base64Url.encode))
+
 /** A CBOR byte string of at most 255 bytes: major type 2 with a one-byte length. */
 const cborBytes = (bytes: Uint8Array): Uint8Array => joined([Uint8Array.of(0x58, bytes.length), bytes])
 
