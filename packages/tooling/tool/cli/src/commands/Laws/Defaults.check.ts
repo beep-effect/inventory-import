@@ -1611,19 +1611,28 @@ export const defaults: {
         DefaultsFinding.cases.Unlisted.make({ why: listed.failure })
       )
     }
-    if (write && A.isReadonlyArrayNonEmpty(only)) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
+    const narrowed = A.isReadonlyArrayNonEmpty(only)
+    if (write && narrowed) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
     const code = yield* readEntries(listed.success.code)
     const vendor = yield* readEntries(listed.success.vendor)
     const inScope = ownListedFiles(code, vendor)
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
-    const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
-    const files = namedIn({ asked, listed: present })
     const baselinePath = repo.join(repo.root, baselineFile)
     const kept = yield* repo.exists(baselinePath)
     const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
     const lines = O.match(stored, { onNone: (): DefaultsBaseline["files"] => ({}), onSome: (one) => one.files })
     const baseline: R.ReadonlyRecord<string, Held> = R.map(lines, heldOf)
+    // An edit can inherit a moved file's allowance only when nothing took its old name.
+    // Keep those possible credits in the presence check even if only the new name was requested.
+    const candidates = A.match(asked, {
+      onEmpty: () => inScope,
+      onNonEmpty: (names) => A.filter(inScope, (file) => A.contains(names, file) || R.has(baseline, file))
+    })
+    const present = yield* Effect.filter(candidates, (file) => repo.exists(repo.join(repo.root, file)), {
+      concurrency: 1
+    })
+    const files = namedIn({ asked, listed: present })
     const carried: R.ReadonlyRecord<string, Carried["from"]> = R.filterMap(lines, (line) =>
       BaselineLine.guards.Carried(line) ? Result.succeed(line.from) : Result.failVoid
     )
@@ -1636,7 +1645,7 @@ export const defaults: {
     // Given files, the law leaves the baseline to the run over the whole tree.
     const against = yield* againstWhen({
       kept,
-      narrowed: A.isReadonlyArrayNonEmpty(only),
+      narrowed,
       stale,
       main: { now: baseline, carried, write, base, inScope, present }
     })
@@ -1648,7 +1657,7 @@ export const defaults: {
     )
     // An exemption outlives its file only by mistake, and a new file at that path would inherit it.
     // Held against the files that are there, not git's list: a file deleted and not yet staged is still in the index.
-    const orphaned = orphanedOf({ narrowed: A.isReadonlyArrayNonEmpty(only), exempt, files })
+    const orphaned = orphanedOf({ narrowed, exempt, files })
     const read = yield* Effect.forEach(
       files,
       (file) =>
