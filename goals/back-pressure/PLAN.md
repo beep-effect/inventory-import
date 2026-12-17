@@ -25,11 +25,9 @@ refusals by check, and is what every later step is compared with.
 ## Blocker
 
 Step 0 is done. Step 1's last proof, one refused Junie edit, waited for Junie's JetBrains cycle, which reset
-2026-12-17. Step 2 is built on [check-selection](../check-selection/PLAN.md)'s step 3 and awaits its measurement:
-the ceiling of a call is
-[answered](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md),
-and the calls of the one hook version that holds the six laws are read against it. Step 3 waited for step 0's
-seven-day report
+2026-12-17. Step 2 is free to start: the ceiling of a call is
+[answered](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md), and each law it adds keeps the hook's 95th percentile under it. [check-selection](../check-selection/PLAN.md)'s
+step 3, which proves a law by file, is done. Step 3 waited for step 0's seven-day report
 ([decision](../../explorations/check-selection/decisions/2026-12-14-back-pressure-step-3-waits-for-step-0-report.md)),
 which is written; its measurement and its server's ceiling are still Benjamin's.
 Per [Benjamin's 2026-12-15 split-tracks ruling](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md),
