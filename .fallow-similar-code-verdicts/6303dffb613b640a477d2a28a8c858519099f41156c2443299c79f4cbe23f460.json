@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6303dffb613b640a477d2a28a8c858519099f41156c2443299c79f4cbe23f460",
+  "review_key": "similar-code:review:v1:18d8dd7ca70ab084373a3242318efd70a767e6360ed0d4954f4f43450158e463",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The breach lookup test computes a SHA-1 prefix input for its mock endpoint and reports a typed lookup error. Demo admission uses an origin-scoped SHA-256 digest of a redacted ticket. The two formats cannot be interchanged."
+}

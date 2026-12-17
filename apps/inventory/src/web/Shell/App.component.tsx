@@ -23,6 +23,7 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { ready } from "@/Runtime/Api.runtime"
 
 import { AppShell } from "./AppShell.component.tsx"
+import { openedFromDemoLink } from "./DemoLaunch.browser.ts"
 import { workspace } from "./Preload.browser.ts"
 import { SignedIn } from "./SignedIn.component.tsx"
 import { StalePage } from "./StalePage.component.tsx"
@@ -34,6 +35,10 @@ import { StalePage } from "./StalePage.component.tsx"
 // once the runtime's clients are here too (`ready`): they are asked for at the page's start and arrive beside it.
 const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency: "unbounded" }).pipe(
   Effect.map(([module]) => module.default)
+)
+
+const demoEntryScreen = loadChunk(() => import("./DemoEntry.component.tsx")).pipe(
+  Effect.map((module) => module.DemoEntryScreen)
 )
 
 const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
@@ -58,6 +63,32 @@ const gridGallery = import.meta.env.DEV
     )
   : O.none()
 
+function SignedInPage({ path }: { readonly path: string }) {
+  const consent = path === "/consent"
+  const device = path === "/device"
+  const title = pageTitle({ consent, device })
+  return (
+    <SignedIn title={title}>
+      {consent ? (
+        <Consent />
+      ) : device ? (
+        <Device />
+      ) : (
+        <React.Suspense
+          fallback={
+            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+            <AppShell title="Inventory import">
+              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+            </AppShell>
+          }
+        >
+          <LazyScreen screen={workspaceScreen} props={{}} />
+        </React.Suspense>
+      )}
+    </SignedIn>
+  )
+}
+
 /**
  * The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization.
  *
@@ -79,30 +110,23 @@ export default function App() {
       </React.Suspense>
     )
   }
-  const consent = path === "/consent"
-  const device = path === "/device"
-  const title = pageTitle({ consent, device })
+  const signedIn = <SignedInPage path={path} />
   return (
     <>
       <StalePage />
-      <SignedIn title={title}>
-        {consent ? (
-          <Consent />
-        ) : device ? (
-          <Device />
-        ) : (
-          <React.Suspense
-            fallback={
-              // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-              <AppShell title="Inventory import">
-                <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-              </AppShell>
-            }
-          >
-            <LazyScreen screen={workspaceScreen} props={{}} />
-          </React.Suspense>
-        )}
-      </SignedIn>
+      {openedFromDemoLink ? (
+        <React.Suspense
+          fallback={
+            <AppShell title="Inventory import">
+              <Skeleton aria-label="Loading" className="mx-auto h-48 w-full max-w-sm" />
+            </AppShell>
+          }
+        >
+          <LazyScreen screen={demoEntryScreen} props={{ children: signedIn }} />
+        </React.Suspense>
+      ) : (
+        signedIn
+      )}
     </>
   )
 }

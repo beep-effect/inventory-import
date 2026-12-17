@@ -15,6 +15,7 @@ import { Button } from "@inventory/ui/components/button"
 import { Separator } from "@inventory/ui/components/separator"
 
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
+import { DemoLinkRequest } from "./DemoLinkRequest.component.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import type { SignInProps } from "./SignIn.screen.tsx"
 import { signInView } from "./SignInView.atoms.ts"
@@ -77,6 +78,7 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
             {view === "EmailCode" ? <LastLoginHint method="email-otp" /> : null}
           </Button>
         ))}
+        {O.exists(features, (site) => O.contains(site.demoLinks, true)) ? <DemoLinkRequest /> : null}
       </nav>
     </div>
   )

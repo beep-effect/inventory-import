@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:424a4c96cfbb7074d4e9a4e94d0c7d7a66fbb26d9d78b5a8daed9386affc96d2",
+  "review_key": "similar-code:review:v1:03cdecca6e13694e92b8a8ce0930a27c869832c4b23c83c1dfa7572555e31fe6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeHandler varies the store, demo links and username lookup to test passkey availability and returns the request handler. makeAuth disables passkeys, trusts the SSO issuer and enforces known accounts and unique verification rows. Both already share composeAuth, authOptions and authPlugins. Combining the fixtures would couple separate sign-in policies."
+}

@@ -1028,26 +1028,38 @@ for (const stage of ["pr-42", "staging"] as const) {
   })
 }
 
-layer(
-  declarationLayer({
-    stage: "pr-42",
-    env: { PREVIEW_ACCESS: previewEmailList, PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword }
-  })
-)("a preview with no operator list", (it) => {
-  it.effect(
-    "binds no operator list to either Worker",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Effect.Error<typeof inventoryForStage>,
-      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
-    > {
-      yield* inventoryForStage
-      const stack = yield* Alchemy.Stack
-      expect(websiteEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
-      expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+for (const branch of ["fix/purchasing-guest-choice", "feat/qualification-sidebar"] as const) {
+  layer(
+    declarationLayer({
+      stage: "pr-42",
+      env: {
+        PREVIEW_ACCESS: previewEmailList,
+        PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+        GITHUB_HEAD_REF: branch
+      }
     })
-  )
-})
+  )(`${branch} with no operator list`, (it) => {
+    it.effect(
+      "binds no operator list to either Worker and leaves the retired preview without Purchasing",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<typeof inventoryForStage>,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+      > {
+        yield* inventoryForStage
+        const stack = yield* Alchemy.Stack
+        expect(websiteEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+        expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+        expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
+          expect.objectContaining({ sid: "purchasing-preview" })
+        )
+        expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
+          expect.objectContaining({ sid: "purchasing-production" })
+        )
+      })
+    )
+  })
+}
 
 layer(Layer.empty)("the integration switches outside the integration stage", (it) => {
   it("refuses a staging or production config that carries the test keys or the plugin routes", () => {
@@ -1176,12 +1188,12 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
-      GITHUB_HEAD_REF: "feat/qualification-sidebar"
+      GITHUB_HEAD_REF: "feat/demo-invitations"
     }
   })
 )("purchasing preview", (it) => {
   it.effect(
-    "binds only the private service on the preview Website and keeps the model key out",
+    "binds only the private Purchasing preview on the invitation Website and keeps provider settings out",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<typeof inventoryForStage>,
@@ -1197,6 +1209,7 @@ layer(
         expect.objectContaining({ sid: "purchasing-production" })
       )
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+      expect(websiteEnv(stack)).not.toHaveProperty("DEMO_MAIL")
       expect(resourceProps(stack, "Website")).toMatchObject({
         assets: { runWorkerFirst: expect.arrayContaining(["/purchasing", "/purchasing/*"]) }
       })

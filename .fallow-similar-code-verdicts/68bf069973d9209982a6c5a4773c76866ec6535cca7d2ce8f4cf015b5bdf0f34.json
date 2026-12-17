@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:68bf069973d9209982a6c5a4773c76866ec6535cca7d2ce8f4cf015b5bdf0f34",
+  "review_key": "similar-code:review:v1:a3e3b69bc626dc8ac61018b74112be32090c49872e3d113c7a18b36f2a073055",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OAuth consent links a client to scopes, requested claims and an optional user. The passkey has a mandatory account and a unique device credential. The existing column vocabulary is shared at the store boundary."
+}

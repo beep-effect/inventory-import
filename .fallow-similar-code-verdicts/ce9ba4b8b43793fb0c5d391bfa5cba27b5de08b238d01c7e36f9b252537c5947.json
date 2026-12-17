@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce9ba4b8b43793fb0c5d391bfa5cba27b5de08b238d01c7e36f9b252537c5947",
+  "review_key": "similar-code:review:v1:24b3c4f398373d2a3dbe0b22328fad4941c879effdd99b3ada1fea268d245b57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "An organization invitation names a recipient, inviter, role and expiry. A passkey belongs to an existing user and records the authenticator and its counter. The two tables share only the typed column builders."
+}

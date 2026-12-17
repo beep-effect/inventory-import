@@ -48,8 +48,10 @@ interface Page {
   readonly tab: Record<string, string>
   /** The names of the locks granted on this page. */
   readonly locks: ReadonlyArray<string>
-  /** The requests that asked who is signed in, oldest first: each is answered when the test says. */
+  /** Session reads and sign-in requests in send order, answered when the test says. */
   readonly asked: ReadonlyArray<{
+    readonly path: string
+    readonly method: string
     readonly headers: R.ReadonlyRecord<string, string>
     readonly answer: { (status: number): (body: string) => void; (body: string, status: number): void }
     readonly fail: () => void
@@ -66,12 +68,15 @@ vi.mock("effect/http/FetchHttpClient", () => ({
     HttpClient.HttpClient,
     HttpClient.make((request) =>
       Effect.callback<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>((resume) => {
+        const path = new URL(request.url, "http://localhost").pathname
         // This capability request has no session payload. Keep it out of the queue of identity reads.
-        if (new URL(request.url, "http://localhost").pathname === "/api/purchasing/available") {
+        if (path === "/api/purchasing/available") {
           const response = new Response(null, { status: 204, headers: { "x-purchasing": "available" } })
           return resume(Effect.succeed(HttpClientResponse.fromWeb(request, response)))
         }
         MutableRef.get(open)?.({
+          path,
+          method: request.method,
           headers: request.headers,
           answer: dual(2, (body: string, status: number): void =>
             resume(
@@ -171,10 +176,13 @@ export const openPage = (input: {
     asked.push(request)
   })
   MutableRef.set(locks, locksHeld)
+  // Effect HTTP resolves relative sign-in routes from the browser origin and path before invoking the client.
   const location = {
+    origin: "http://localhost",
     pathname: "/",
     search: "",
     href: "http://localhost/",
+    hash: "",
     assign: (to: string) => left.push(to),
     reload: () => {
       MutableRef.update(reloads, Num.increment)
@@ -182,9 +190,11 @@ export const openPage = (input: {
   }
   const goTo: History["pushState"] = (_state, _title, to) => {
     const url = new URL(String(to), "http://localhost")
+    location.origin = url.origin
     location.pathname = url.pathname
     location.search = url.search
     location.href = url.href
+    location.hash = url.hash
   }
   goTo(null, "", input.at)
   const window = Object.assign(new EventTarget(), {

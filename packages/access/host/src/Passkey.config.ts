@@ -49,7 +49,7 @@ export const stagePasskeys = (site: URL): AuthPluginDeclaration => {
   })
   return {
     id: plugin.id,
-    stores: PluginStores.Enum.Postgres,
+    stores: PluginStores.Enum.Both,
     plugins: [plugin],
     disabledPaths: ["/passkey/update-passkey"]
   }

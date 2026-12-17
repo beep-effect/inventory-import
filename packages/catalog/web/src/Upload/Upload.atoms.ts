@@ -385,6 +385,7 @@ const arrive = (input: {
   readonly done: Finished
   readonly startedAs: O.Option<MemberKey>
   readonly leaving: boolean
+  readonly mayOpen?: (() => boolean) | undefined
 }) => {
   const { registry } = input
   const { view, table, workbook } = input.done
@@ -408,7 +409,8 @@ const arrive = (input: {
     (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)
   )
   const next = importAddress(view.id, unmatched ? "match" : "review")
-  if (window.location.pathname === "/") navigate(next, { replace: false })
+  const stillHere = O.match(O.fromUndefinedOr(input.mayOpen), { onNone: () => true, onSome: (check) => check() })
+  if (window.location.pathname === "/" && stillHere) navigate(next, { replace: false })
   else
     toast(`${view.fileName} is ready to review`, {
       action: { label: "Open", onAction: () => navigate(next, { replace: false }) }
@@ -442,6 +444,7 @@ const start = (input: {
   readonly file: File
   readonly sheet: O.Option<string>
   readonly onEnd: (end: UploadEnd) => void
+  readonly mayOpen?: (() => boolean) | undefined
 }) => {
   const { file, registry } = input
   const running = registry.get(uploadRunning)
@@ -620,7 +623,7 @@ const start = (input: {
     if (Exit.isSuccess(exit)) {
       send(registry, UploadState.Message.cases.Ended.make({}))
       onEnd(UploadEnd.cases.Arrived.make({}))
-      arrive({ registry, file, done: exit.value, startedAs, leaving })
+      arrive({ registry, file, done: exit.value, startedAs, leaving, mayOpen: input.mayOpen })
       Deferred.doneUnsafe(ended, Exit.void)
       return
     }
@@ -681,12 +684,17 @@ const cancel = (registry: AtomRegistry.AtomRegistry): void => {
 /**
  * What starting an upload takes: the file, the sheet of a workbook, and who to tell how the upload ended.
  *
+ * **Details**
+ *
+ * An automatic upload can also provide a check that the person is still on the intended screen when the file arrives.
+ *
  * @category models
  */
 export interface UploadStart {
   readonly file: File
   readonly sheet: O.Option<string>
   readonly onEnd: (end: UploadEnd) => void
+  readonly mayOpen?: (() => boolean) | undefined
 }
 
 /**
@@ -696,7 +704,7 @@ export interface UploadStart {
  * @category constants
  */
 export const startUpload = Atom.fnSync((input: UploadStart, get) => {
-  start({ registry: get.registry, file: input.file, sheet: input.sheet, onEnd: input.onEnd })
+  start({ ...input, registry: get.registry })
 })
 
 /**

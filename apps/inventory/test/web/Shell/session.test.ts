@@ -20,6 +20,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -36,6 +37,10 @@ import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { browserTimeZone } from "@beep/locale/ReaderRequest"
 
+import { Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
+import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
@@ -53,6 +58,7 @@ import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { AccessReason } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -85,6 +91,9 @@ const auth: {
   readonly hold: MutableRef.MutableRef<O.Option<Deferred.Deferred<void>>>
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
 vi.mock("@beep/better-auth/Client", () => ({
+  memberPasskeys: {
+    add: () => Effect.die(Invariant.make({ message: "Only a person can choose to register a passkey." }))
+  },
   betterAuthClient: {
     currentUsername: Effect.succeedNone,
     claimUsername: () => Effect.void,
@@ -216,6 +225,128 @@ const loadAs: {
 
 /** The address the page is at. */
 const here = () => `${window.location.pathname}${window.location.search}`
+
+describe("opening a private demo from an email", () => {
+  const features = SignInFeatures.make({
+    testAccounts: O.none(),
+    pwnedPasswordCheck: false,
+    signUp: "Closed",
+    demoLinks: O.some(true),
+    passkey: O.some(true)
+  })
+  const expected = "mem_dana/org_prairie"
+  interface DemoVisit {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly entry: typeof import("../../../src/web/Shell/DemoEntry.atoms.ts")
+    readonly sample: typeof import("@inventory/catalog-web/Upload/DemoSample.atoms")
+  }
+  const visit = Effect.fnUntraced(function* (input: {
+    readonly firstUse: boolean
+    readonly member: string
+  }): Effect.fn.Return<DemoVisit, never, Scope.Scope> {
+    const visitor = yield* SessionState.FromJson.encodeEffect(SignedOut.make({ features })).pipe(Effect.orDie)
+    const t = yield* loadAs({ ...pageStart(), at: "/" + demoPaths.fragment + Str.repeat(32)("ab") }, visitor)
+    const [entry, sample] = yield* Effect.all(
+      [
+        Effect.promise(() => import("../../../src/web/Shell/DemoEntry.atoms.ts")),
+        Effect.promise(() => import("@inventory/catalog-web/Upload/DemoSample.atoms"))
+      ],
+      { concurrency: "unbounded" }
+    )
+    const receipt = yield* S.encodeEffect(S.fromJsonString(DemoSession))(
+      DemoSession.make({ firstUse: input.firstUse, member: MemberKey.make(input.member) })
+    ).pipe(Effect.orDie)
+    const { registry } = t
+    registry.subscribe(entry.demoReady, (ready) => registry.set(entry.enterDemo, ready), { immediate: true })
+    const unmountButton = registry.mount(entry.openDemo)
+    expect(window.location.hash).toBe("")
+    registry.set(entry.openDemo, false)
+    yield* settle
+    expect(t.page.asked).toHaveLength(1)
+    expect(registry.get(entry.demoRedemption)).toBe("Idle")
+
+    registry.set(entry.openDemo, true)
+    yield* settle
+    const sent = () => A.map(t.page.asked, (request) => [request.method, request.path])
+    const sessionRead = ["GET", "/api/v1/identity/session"]
+    const redemption = ["POST", "/api/auth" + demoPaths.redeem]
+    expect(registry.get(entry.demoRedemption)).toBe("Opening")
+    expect(sent()).toEqual([sessionRead, redemption])
+    // Opening replaces the button. The request stays active beyond the registry's 400 ms idle timeout.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    yield* Effect.sync(unmountButton).pipe(
+      Effect.andThen(settle),
+      Effect.andThen(
+        Effect.sync(() => {
+          vi.advanceTimersByTime(1000)
+        })
+      ),
+      Effect.andThen(settle),
+      Effect.ensuring(
+        Effect.sync(() => {
+          vi.useRealTimers()
+        })
+      )
+    )
+    expect(registry.get(entry.openDemo).waiting).toBe(true)
+    answerAt(t.page, 1, receipt, 200)
+    yield* AtomRegistry.getResult(registry, entry.openDemo, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    yield* settle
+    expect(registry.get(entry.demoRedemption)).toBe("Opened")
+    expect(sent()).toEqual([sessionRead, redemption, sessionRead])
+    expect(registry.get(entry.demoEntered)).toBe(false)
+    assertNone(registry.get(sample.demoSampleFor))
+    const answer = yield* SessionState.FromJson.decodeEffect(signedInAs({ who: "Dana", organization: "Prairie" })).pipe(
+      Effect.orDie
+    )
+    assertTrue(SessionState.guards.Ready(answer))
+    const ready = Ready.make({
+      actor: answer.actor,
+      organizations: answer.organizations,
+      email: answer.email,
+      features
+    })
+    const body = yield* SessionState.FromJson.encodeEffect(ready).pipe(Effect.orDie)
+    answerAt(t.page, 2, body, 200)
+    yield* AtomRegistry.getResult(registry, t.session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    yield* settle
+    return { registry, entry, sample }
+  })
+
+  it.effect(
+    "offers the sample once to the member who first opened the link, even if they skip the passkey",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { entry, sample, registry } = yield* visit({ firstUse: true, member: expected })
+      expect(registry.get(entry.demoEntered)).toBe(true)
+      expect(registry.get(entry.demoClosed)).toBe(false)
+      registry.set(entry.dismissDemo, undefined)
+      expect(registry.get(entry.demoClosed)).toBe(true)
+      expect(registry.get(sample.demoSampleFor)).toEqual(keyOf(expected))
+      expect(sample.claimDemoSample({ registry, member: MemberKey.make(expected) })).toBe(true)
+      registry.set(entry.enterDemo, true)
+      assertNone(registry.get(sample.demoSampleFor))
+    })
+  )
+
+  it.effect(
+    "leaves a returning member's existing workspace alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { entry, sample, registry } = yield* visit({ firstUse: false, member: expected })
+      expect(registry.get(entry.demoClosed)).toBe(true)
+      assertNone(registry.get(sample.demoSampleFor))
+    })
+  )
+
+  it.effect(
+    "starts nothing if the session answers for a different organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { entry, sample, registry } = yield* visit({ firstUse: true, member: "mem_dana/org_northline" })
+      expect(registry.get(entry.demoEntered)).toBe(false)
+      expect(registry.get(entry.demoClosed)).toBe(false)
+      assertNone(registry.get(sample.demoSampleFor))
+    })
+  )
+})
 
 describe("the page's start", () => {
   it.effect(
