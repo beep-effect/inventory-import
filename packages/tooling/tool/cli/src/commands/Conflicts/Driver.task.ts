@@ -251,7 +251,7 @@ const pendingLaunchers = Effect.fn("Driver.pendingLaunchers")(function* (): Effe
   const prepared = repo.join(repo.dirname(dir), "beep/hook-adapter/prepared")
   return yield* Effect.filter(
     names,
-    Effect.fnUntraced(function* (name: string) {
+    Effect.fnUntraced(function* (name: string): Effect.fn.Return<boolean, RepoError> {
       const saved = repo.join(prepared, name)
       const installed = repo.join(dir, name)
       if (!(yield* repo.exists(saved)) || !(yield* repo.exists(installed))) return true
