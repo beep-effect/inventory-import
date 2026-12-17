@@ -95,7 +95,8 @@ type ReaderRequestSettings = {
  *
  * **Details**
  *
- * The preferences as stored. A null column leaves its choice to the next source.
+ * If the saved language is null, {@link ReaderSettings.preferences} tries the organization's default language
+ * and then the request's `Accept-Language` header. If the saved time zone is null, it tries the browser's zone.
  *
  * @see {@link ReaderSettings.Encoded} for the nullable language and time-zone fields
  * @category models
