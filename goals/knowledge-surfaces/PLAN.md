@@ -28,15 +28,6 @@ in order; the [brief](../../explorations/federated-knowledge/BRIEF.md#appetite) 
 | 6 | Add the signing page and the hourly `ProbeRecheck.cron.ts`. | 10 | doing |
 | 7 | Deploy to staging and run T-17 and one real goal step end to end. | 11 | todo |
 
-## History
-
-- [Proposal rows stay under the row limit](history/2026-12-17-step-4-proposal-rows-stay-under-the-row-limit.md), step 4
-
-## Decisions
-
-- [The goal is seeded now](../../explorations/federated-knowledge/decisions/2026-12-17-knowledge-surfaces-is-seeded-now.md)
-- [The signing page is a site page with one read route](../../explorations/federated-knowledge/decisions/2026-12-17-the-signing-page-is-a-site-page-with-one-read-route.md)
-
 ## Closeout
 
 Record hosted CI results for the eleven tests and the staging run. Once the work has merged, close the goal in its
