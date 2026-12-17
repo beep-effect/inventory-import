@@ -97,7 +97,7 @@ describe("private telemetry", () => {
     "through the CLI, waits for the lease and live route before touching Docker or publishing the binding",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const ran = MutableRef.make(A.empty<ReadonlyArray<string>>())
-      const checkWithdrawn = (fs: FileSystem.FileSystem, root: string) =>
+      const checkWithdrawn = ({ fs, root }: { readonly fs: FileSystem.FileSystem; readonly root: string }) =>
         fs
           .exists(root + "/.wrangler/private-telemetry/http-port")
           .pipe(Effect.tap((exists) => Effect.sync(() => expect(exists).toBe(false))))
@@ -108,7 +108,7 @@ describe("private telemetry", () => {
         run: Effect.gen(function* () {
           const app = yield* App
           const fs = yield* FileSystem.FileSystem
-          const withdrawn = checkWithdrawn(fs, app.dir)
+          const withdrawn = checkWithdrawn({ fs, root: app.dir })
           const docker = Effect.fn("test.docker")(function* (
             args: Array<string>
           ): Effect.fn.Return<CommandOutput, PlatformError.PlatformError> {
@@ -150,7 +150,7 @@ describe("private telemetry", () => {
         }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
         tools: Effect.fnUntraced(function* (root): Effect.fn.Return<Partial<AppShape>, never, FileSystem.FileSystem> {
           const fs = yield* FileSystem.FileSystem
-          const withdrawn = checkWithdrawn(fs, root)
+          const withdrawn = checkWithdrawn({ fs, root })
           const lock = (tool: ToolRun) =>
             tool.args[0] === "--exclusive"
               ? withdrawn.pipe(Effect.as(""))
@@ -224,7 +224,13 @@ describe("private telemetry", () => {
     })
   )
 
-  const teardown = (run: (typeof Docker.Service)["run"], message: (project: string) => string) =>
+  const teardown = ({
+    run,
+    message
+  }: {
+    readonly run: (typeof Docker.Service)["run"]
+    readonly message: (project: string) => string
+  }) =>
     ranIn({
       tree: {},
       run: Effect.gen(function* () {
@@ -247,10 +253,11 @@ describe("private telemetry", () => {
   it.effect(
     "explains missing Docker on teardown",
     Effect.fn("test.missingDocker")(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const result = yield* teardown(
-        () => Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" })),
-        () => noDocker
-      )
+      const result = yield* teardown({
+        run: () =>
+          Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" })),
+        message: () => noDocker
+      })
       expect(result.result).toEqual(Result.succeed(undefined))
     })
   )
@@ -258,11 +265,11 @@ describe("private telemetry", () => {
   it.effect(
     "names the project and reports Compose stderr on a non-zero exit",
     Effect.fn("test.composeFailure")(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const result = yield* teardown(
-        () =>
+      const result = yield* teardown({
+        run: () =>
           Effect.succeed({ exitCode: ChildProcessSpawner.ExitCode(1), stdout: "", stderr: "  daemon unavailable\n" }),
-        (project) => `Docker Compose failed for ${project}. daemon unavailable`
-      )
+        message: (project) => `Docker Compose failed for ${project}. daemon unavailable`
+      })
       expect(result.result).toEqual(Result.succeed(undefined))
     })
   )
