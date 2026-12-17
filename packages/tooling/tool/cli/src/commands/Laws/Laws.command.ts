@@ -545,7 +545,11 @@ export const exportsCommand = Command.make("exports", {}, () =>
 export const clientsCommand = Command.make("clients", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./Clients.check.ts")),
-    ({ clients }) => Effect.flatMap(clients(), emit((line: Line) => line))
+    ({ clients }) =>
+      Effect.flatMap(
+        clients(),
+        emit((line: Line) => line)
+      )
   )
 ).pipe(
   Command.withDescription("Each outside client has a caller and a test that import its package"),
