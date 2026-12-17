@@ -36,6 +36,7 @@ const ratification = { decision: 111 } as const
 
 /** The decision that accepted report 18, the party slice's terms (decision 176). */
 const partySlice = { decision: 176 } as const
+const scoreTerm = { decision: 181 } as const
 
 /**
  * The vocabulary as written: the literal every name type of the vocabulary is derived from. Decode it with
@@ -1368,6 +1369,11 @@ export const vocabulary = {
           prefLabel: "Import suggestions",
           definition: "A model call purpose in which the app asks for proposals for the rows of an import.",
           ratification: partySlice
+        },
+        score: {
+          prefLabel: "Suggestion score",
+          definition: "A model call purpose in which the app asks how likely one proposed fix for a row is right.",
+          ratification: scoreTerm
         }
       },
       ratification: partySlice

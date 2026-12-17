@@ -55,7 +55,7 @@ describe("the vocabulary", () => {
         "hasAddress"
       ])
       expect(
-        coherenceFindings({ vocabulary: decoded, exceptions: list, decisions: HashSet.make(97, 111, 176, 180) })
+        coherenceFindings({ vocabulary: decoded, exceptions: list, decisions: HashSet.make(97, 111, 176, 180, 181) })
       ).toEqual([])
     })
   )
