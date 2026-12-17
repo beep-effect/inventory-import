@@ -49,6 +49,7 @@
     "typecheck:tsc": "effect-tsgo tsc -b"
   },
   "dependencies": {
+    "@alchemy.run/docker": "2.0.0-beta.88-6f7c0aa",
     "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/better-auth": "workspace:*",
     "@beep/browser": "workspace:*",

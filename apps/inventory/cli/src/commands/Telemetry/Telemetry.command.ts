@@ -19,6 +19,8 @@ import * as Command from "effect/cli/Command"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
+import { Docker } from "@alchemy.run/docker/Docker"
+
 import type { ToolAnswer } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
@@ -30,20 +32,21 @@ import { composeArgs, noAnswer, noDocker, runningText, stopped } from "./Telemet
 import { publishedPort, telemetryBinding } from "./TelemetryBinding.service.ts"
 
 type LifecycleError = CommandFailed | ToolUnstarted | Config.ConfigError | PlatformError.PlatformError
-type LifecycleServices = App | FileSystem.FileSystem | Path.Path
+type LifecycleServices = App | Docker | FileSystem.FileSystem | Path.Path
 
 const projectTools = Effect.gen(function* () {
   const app = yield* App
+  const client = yield* Docker
   const proxy = yield* localProxy
   const project = proxy.name("inventory-telemetry")
   const base = composeArgs({ file: app.file("telemetry", "compose.yaml"), project })
   const docker = Effect.fn("telemetry.docker")(function* (
     words: ReadonlyArray<string>
   ): Effect.fn.Return<string, CommandFailed> {
-    const result = yield* app
-      .capture({ command: "docker", args: [...base, ...words], env: {} })
+    const result = yield* client
+      .run([...base, ...words])
       .pipe(Effect.mapError(() => CommandFailed.make({ message: noDocker })))
-    if (result.code !== 0)
+    if (result.exitCode !== 0)
       return yield* CommandFailed.make({ message: `Docker Compose failed for ${project}. ${Str.trim(result.stderr)}` })
     return result.stdout
   })
