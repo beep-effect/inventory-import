@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "7a64fae2-f1d9-43e2-9254-0234c279a1db",
+  "id": "e68dc2f4-260d-48f4-bda5-a6b89d8cffc8",
   "prevIds": [
-    "ecc166ac-f830-49c7-96e8-af292063f638"
+    "778164c1-d303-4fd4-bbcd-aecec610c7bc"
   ],
   "ddl": [
     {
@@ -5108,6 +5108,16 @@
       "table": "importSuggestion",
       "name": "basisFormat",
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "importSuggestion",
+      "name": "score",
+      "type": "real",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -11981,6 +11991,12 @@
     },
     {
       "table": "importSuggestion",
+      "name": "importSuggestion_score_encoded",
+      "value": "\"score\" IS NULL OR typeof(\"score\") = 'real' OR typeof(\"score\") = 'real'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importSuggestion",
       "name": "importSuggestion_kind_known",
       "value": "\"kind\" IN ('Name', 'Category', 'Column')",
       "entityType": "checks"
@@ -11995,6 +12011,12 @@
       "table": "importSuggestion",
       "name": "importSuggestion_confidence_known",
       "value": "\"confidence\" IN ('Medium', 'Low')",
+      "entityType": "checks"
+    },
+    {
+      "table": "importSuggestion",
+      "name": "importSuggestion_score_probability",
+      "value": "\"score\" IS NULL OR (\"score\" >= 0 AND \"score\" <= 1)",
       "entityType": "checks"
     },
     {
