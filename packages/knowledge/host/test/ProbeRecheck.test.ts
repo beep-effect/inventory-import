@@ -42,6 +42,7 @@ import { reviewOf } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { VersionRowsMemory } from "@inventory/knowledge-domain/WorkItem/VersionRows.memory"
 import type { VersionRows } from "@inventory/knowledge-domain/WorkItem/VersionRows.port"
 import { WorkItem } from "@inventory/knowledge-domain/WorkItem/WorkItem.aggregate"
+import type { Published } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
 import { WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
 import * as Accept from "@inventory/knowledge-domain/WorkItem/commands/AcceptProposal.command"
 import * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
@@ -49,7 +50,6 @@ import type { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Propo
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
 import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value"
-import type { Version } from "@inventory/knowledge-domain/WorkItem/values/Version.value"
 import { RecheckRun, RecheckTotals, recheckProbes } from "@inventory/knowledge-host/ProbeRecheck"
 
 const organizationId = OrganizationId.make("org_recheck")
@@ -152,7 +152,7 @@ const RecheckHost = Knowledge.layer(KnowledgeHandlers).pipe(
 )
 
 /** The published versions of a step: none before its first accept. */
-const versionsOf = (state: WorkItemState): ReadonlyArray<Version> =>
+const versionsOf = (state: WorkItemState): ReadonlyArray<Published["versions"][number]> =>
   WorkItemState.guards.Unpublished(state) ? A.empty() : state.versions
 
 /** The pending proposals of a step that the recheck raised. */
