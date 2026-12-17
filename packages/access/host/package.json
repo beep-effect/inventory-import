@@ -138,6 +138,7 @@
     "@better-auth/utils": "0.5.3",
     "@effect/vitest": "catalog:",
     "@peculiar/x509": "catalog:",
+    "@simplewebauthn/server": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "samlify": "catalog:",

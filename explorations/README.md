@@ -180,7 +180,8 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 
 - [Federated knowledge](federated-knowledge/README.md) graduated on 2026-12-15 to
   [knowledge-domain](../goals/knowledge-domain/SPEC.md). The first goal proves in memory how a correction
-  changes what we know about a blocked step while preserving what we knew earlier. Launch waits for a goal slot.
+  changes what we know about a blocked step while preserving what we knew earlier; it is being built. The second,
+  [knowledge-surfaces](../goals/knowledge-surfaces/SPEC.md), was seeded on 2026-12-17.
 
 - [versioning](versioning/README.md) (graduated): what a version is across CLIs, MCP servers, schemas, and APIs, what counts as a
   breaking change, and the check that refuses one. Opened on 2026-12-14 in `capture` stage and graduated on 2026-12-15

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:71df40910bbb3de15dbd5cad851bc4ffef9e88febfcbb6aced4c2c530cf055b6",
+  "review_key": "similar-code:review:v1:29ea9be5ff367a98a24f26e8d5c3e1358e9d592ae9b270343391b65b34f4b8ee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two packages' test supports. catalog-web's sha256 returns the ArrayBuffer and fails with its own DigestFailed; access-host's soft authenticator returns a Uint8Array and fails with AuthCallFailed. No shared test package exists for one to import the other."
+}
