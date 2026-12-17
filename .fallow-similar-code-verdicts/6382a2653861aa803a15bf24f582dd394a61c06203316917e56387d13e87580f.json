@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6382a2653861aa803a15bf24f582dd394a61c06203316917e56387d13e87580f",
+  "review_key": "similar-code:review:v1:c80fed7583268c7dfb6583f4f7a49c4dd78c20bcce4d72e222eb161ba17ff38c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarFrame owns sidebar expansion, breadcrumbs and the header slot inside SidebarProvider. AppShell selects that frame or supplies the standalone signed-out header. They already share shellClasses and the skip link, and merging their hooks would give standalone screens a sidebar dependency."
+}

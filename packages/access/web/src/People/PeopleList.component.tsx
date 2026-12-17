@@ -22,6 +22,8 @@ import type { DisplayColumn } from "@inventory/data-table/HeldTable.rules"
 import { ReadFailed } from "@inventory/ui/ReadFailed.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 
+import { peopleLabels } from "./Groups.atoms.ts"
+import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
 import { askPeopleAgain, people } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
 import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
@@ -41,7 +43,7 @@ const skeletonColumns = (binding: typeof peopleBinding) =>
           label: O.some(display.label),
           width: display.width
         })
-        const own = A.map(A.zip(table.columns, table.definition.columns), ([column, { opening }]) => ({
+        const own = A.map(A.zip(bound.columns, table.definition.columns), ([column, { opening }]) => ({
           label: O.some(column.label),
           ...R.getSomes({ width: opening.width })
         }))
@@ -71,15 +73,50 @@ interface PeopleListProps {
  * @category constructors
  */
 export function PeopleList({ admin }: PeopleListProps) {
+  return (
+    <>
+      {admin ? <HeldDirectoryChangesPanel /> : null}
+      <Directory admin={admin} />
+    </>
+  )
+}
+
+function Directory({ admin }: PeopleListProps) {
+  const say = useAtomValue(peopleLabels)
   const list = useAtomValue(people)
   const askAgain = useAtomSet(askPeopleAgain)
-  const binding = admin ? adminPeopleBinding : peopleBinding
+  const columnLabel = (property: string) => {
+    if (property === "name") return say("Name")
+    if (property === "email") return say("Email")
+    if (property === "joined") return say("Joined")
+    return say("Role")
+  }
+  const binding = Result.map(admin ? adminPeopleBinding : peopleBinding, (bound) => ({
+    ...bound,
+    label: say("PeopleCaption"),
+    columns: A.map(bound.columns, (column) => ({ ...column, label: columnLabel(column.property.name) })),
+    display: A.map(bound.display, (column) => ({ ...column, label: say("Remove") })),
+    words: {
+      noun: { one: say("Person"), many: say("PeopleNoun") },
+      search: say("SearchPeople"),
+      noneMatch: say("Nothing"),
+      noneMatchSearch: {
+        before: say("SearchBefore"),
+        after: say("SearchAfter"),
+        withFilters: say("WithFilters"),
+        end: "."
+      },
+      clearSearch: say("ClearSearch"),
+      showAll: say("ShowAll"),
+      none: say("Nobody")
+    }
+  }))
   return list.pipe(
     readFailure,
     O.match({
       onSome: (error) => (
         <ReadFailed
-          title="The people could not be loaded"
+          title={say("PeopleFailed")}
           sentence={sayError(error, { fields: {} }).sentence}
           reference={sayError(error, { fields: {} }).reference}
           onRetry={askAgain}
@@ -89,19 +126,15 @@ export function PeopleList({ admin }: PeopleListProps) {
         list.pipe(
           AsyncResult.value,
           O.match({
-            onNone: () => <TableSkeleton caption="People in the organization" columns={skeletonColumns(binding)} />,
+            onNone: () => <TableSkeleton caption={say("PeopleCaption")} columns={skeletonColumns(binding)} />,
             onSome: () =>
               Result.match(binding, {
                 // The table could not be read from People's row: said, never a guess at a table.
-                onFailure: () => <p role="alert">The people table could not be drawn. Reload the page.</p>,
+                onFailure: () => <p role="alert">{say("TableFailed")}</p>,
                 onSuccess: (bound) => (
                   // The gutters are the page's; the table fills what is left and scrolls inside its own frame.
-                  <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
-                    <HeldTable
-                      key={bound.id}
-                      binding={bound}
-                      failed={<p role="alert">The people could not be shown. Reload the page.</p>}
-                    />
+                  <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9 max-md:[&_[data-slot=input-group]]:min-h-11 max-md:[&_button]:min-h-11 max-md:[&_input]:min-h-11">
+                    <HeldTable key={bound.id} binding={bound} failed={<p role="alert">{say("ShowFailed")}</p>} />
                   </div>
                 )
               })

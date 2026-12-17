@@ -164,7 +164,7 @@ describe("people", () => {
       > {
         const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
         const user = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
-        const session = yield* sessionState({ user, features })
+        const session = yield* sessionState({ impersonatorName: O.none(), user, features })
         const people = yield* listPeople().pipe(as(dana))
         const person = yield* Effect.fromOption(A.findFirst(people, (row) => O.isSome(row.email)))
         const lookup = yield* add("Nobody@Example.test", "viewer").pipe(as(dana))
@@ -610,17 +610,19 @@ describe("people", () => {
         const choices = [
           { id: "org_northline", memberId: O.some(danaAtSupply.member.id), name: "Sample Supply Co. (test)" }
         ]
-        const removedSession = yield* sessionState({ user, features })
+        const removedSession = yield* sessionState({ impersonatorName: O.none(), user, features })
         expect(removedSession).toEqual({
           status: "NoOrganization",
+          impersonatorName: O.none(),
           email: danaAccount.email,
           organizations: choices,
           features
         })
         const surviving = O.some(signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId }))
-        const remainingSession = yield* sessionState({ user: surviving, features })
+        const remainingSession = yield* sessionState({ impersonatorName: O.none(), user: surviving, features })
         expect(remainingSession).toEqual({
           status: "Ready",
+          impersonatorName: O.none(),
           actor: danaAtSupply.member,
           email: danaAccount.email,
           organizations: choices,

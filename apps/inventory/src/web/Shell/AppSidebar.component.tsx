@@ -48,9 +48,8 @@ import {
   useSidebar
 } from "@inventory/ui/components/sidebar"
 
-import { BrandMark } from "./BrandMark.component.tsx"
 import { purchasingPages, settingsPages } from "./Pages.data.ts"
-import { qualificationView, signOutSaid, switchSaid } from "./Shell.atoms.ts"
+import { pageLabel, qualificationView, signOutSaid, switchSaid } from "./Shell.atoms.ts"
 import { languageNames, themes } from "./Shell.data.ts"
 import { addressInAnother, offeredPages } from "./Shell.rules.ts"
 import { AppPath } from "./values/AppPath.value.ts"
@@ -61,6 +60,7 @@ import { Initials } from "./values/Initials.value.ts"
  * server changes the session's organization after checking membership, and everything on screen is asked for again.
  */
 function OrganizationPicker() {
+  const say = useAtomValue(settingsLabels)
   const { actor: member, organizations } = useAtomValue(sessionView)
   const switchTo = useAtomSet(switchSaid)
   // Keep the picker locked until the session confirms the chosen organization.
@@ -80,16 +80,19 @@ function OrganizationPicker() {
                 size="lg"
                 disabled={locked}
                 tooltip={actor.organizationName}
-                aria-label={`${actor.organizationName}, ${roleWords[actor.role]}. Choose an organization`}
+                aria-label={`${actor.organizationName}, ${say(roleWords[actor.role])}. ${say("ChooseOrganization")}`}
               />
             }
           >
             <span className="flex aspect-square size-8 items-center justify-center rounded-lg border bg-background">
-              <BrandMark className="size-6" />
+              {O.match(Initials.decodeOption(actor.organizationName), {
+                onNone: () => null,
+                onSome: (initials) => <bdi>{initials}</bdi>
+              })}
             </span>
             <span className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{actor.organizationName}</span>
-              <span className="truncate text-xs text-muted-foreground">{roleWords[actor.role]}</span>
+              <span className="truncate text-xs text-muted-foreground">{say(roleWords[actor.role])}</span>
             </span>
             <ChevronsUpDownIcon className="ml-auto" />
           </MenuTrigger>
@@ -100,10 +103,11 @@ function OrganizationPicker() {
             sideOffset={4}
           >
             <MenuGroup>
-              <MenuGroupLabel>Organizations</MenuGroupLabel>
+              <MenuGroupLabel>{say("Organizations")}</MenuGroupLabel>
               {A.map(organizations, (organization) => (
                 <MenuItem
                   key={organization.id}
+                  className="min-h-11"
                   disabled={locked}
                   onSelect={() => {
                     if (!locked && organization.id !== actor.organizationId) {
@@ -116,7 +120,7 @@ function OrganizationPicker() {
                 >
                   <span className="flex-1 truncate">{organization.name}</span>
                   <CheckIcon
-                    aria-label={organization.id === actor.organizationId ? "Current" : undefined}
+                    aria-label={organization.id === actor.organizationId ? say("CurrentOrganization") : undefined}
                     className={organization.id === actor.organizationId ? undefined : "invisible"}
                   />
                 </MenuItem>
@@ -308,6 +312,7 @@ function SupplierQualification(props: AppSidebarProps) {
  * @category constructors
  */
 export function AppSidebar(props: AppSidebarProps) {
+  const label = useAtomValue(pageLabel)
   const { isMobile, setOpenMobile } = useSidebar()
   const { actor } = useAtomValue(sessionView)
   // Only the pages offered to the member's role: an admin's page is not listed for a viewer or an editor.
@@ -327,7 +332,7 @@ export function AppSidebar(props: AppSidebarProps) {
                   <SidebarMenuItem key={page.path}>
                     <SidebarMenuButton
                       isActive={page.path === props.current}
-                      tooltip={page.label}
+                      tooltip={label(page)}
                       // In the phone's drawer a link is a finger's height, like every other control there.
                       size={isMobile ? "lg" : "default"}
                       render={
@@ -342,7 +347,7 @@ export function AppSidebar(props: AppSidebarProps) {
                       }
                     >
                       <page.icon />
-                      <span>{page.label}</span>
+                      <span>{label(page)}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}

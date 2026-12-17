@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c083e9b76e2ed44a6192f0aa53454606f40f6b8267630ab9e36170bd4011f5c",
+  "review_key": "similar-code:review:v1:85fb48c89bd7aa1e18d1b8fe02ccce69857540226b76380fd12ffc9102c70a1a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Demo entry treats 409 as an open account and 429 as throttling. The code step uses address conflicts, a change-specific 401 and a caller-supplied fallback. Their messages and recovery actions depend on the flow."
+}

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -51,6 +52,10 @@ const organizations = S.Array(
     description: "One organization the signed-in person can switch to"
   })
 ).pipe(S.annotateKey({ description: "The organizations the person can switch between" }))
+const impersonatorName = S.OptionFromOptionalKey(S.NonEmptyString).pipe(
+  S.withConstructorDefault(Effect.succeedNone),
+  S.annotateKey({ description: "The original operator while signed in as this account. Absent on a personal session" })
+)
 const email = AccountEmail.pipe(
   S.flip,
   S.annotateKey({ description: "The email of the signed-in account" }),
@@ -113,6 +118,7 @@ export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: u
       S.annotateKey({ description: "This session's state: signed in, with no organization to act in" })
     ),
     email,
+    impersonatorName,
     organizations,
     features
   }).pipe(
@@ -132,6 +138,7 @@ export declare namespace NoOrganization {
   export interface Encoded {
     readonly status: "NoOrganization"
     readonly email: AccountEmail.Encoded
+    readonly impersonatorName?: string
     readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
     readonly features: SignInFeatures.Encoded
   }
@@ -153,6 +160,7 @@ export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "This session's state: a member is ready to act" })
     ),
     email,
+    impersonatorName,
     actor: S.suspend(() => Member).annotateKey({
       description: "The member this session acts as: the same member the me endpoint answers"
     }),
@@ -173,6 +181,7 @@ export declare namespace Ready {
   export interface Encoded {
     readonly status: "Ready"
     readonly email: AccountEmail.Encoded
+    readonly impersonatorName?: string
     readonly actor: Member.Encoded
     readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
     readonly features: SignInFeatures.Encoded

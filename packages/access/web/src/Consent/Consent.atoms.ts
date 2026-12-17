@@ -1,85 +1,43 @@
 /**
- * The consent screen's reads and its Allow and Deny presses. The address carries the signed authorization query.
- * Allow and Deny post it back to Better Auth, which redirects the client with a code or with `access_denied`.
- *
+ * Read the public application before answering its signed OAuth query.
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as HttpBody from "effect/http/HttpBody"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import { answerConsent, publicClientName } from "@beep/better-auth/Client"
 
 import { location } from "@inventory/ui/Route.atoms"
 
-import { browserClient, decodeBody, withCookies } from "../Access/AuthRequest.browser.ts"
-import { $I } from "../internal/identity.ts"
+import { grantLabels, makeGrant } from "./Grant.atoms.ts"
 
-class PublicClient extends S.Opaque<PublicClient, { readonly brand: unique symbol }>()(
-  S.Struct({
-    client_name: S.OptionFromOptionalNullOr(S.String).pipe(
-      S.annotateKey({ description: "The name the client registered, when it registered one" })
-    )
-  }).pipe($I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }))
-) {}
-
-class ConsentRedirect extends S.Opaque<ConsentRedirect, { readonly brand: unique symbol }>()(
-  S.Struct({
-    redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
-    url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
-  }).pipe($I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }))
-) {}
-
-/**
- * The client id on the consent address, when the authorization redirect put one there.
- *
- * @category getters
+/** The consent page's translated tab title.
+ * @category constants
  */
-export const consentClientId: Atom.Atom<O.Option<string>> = Atom.map(location, ({ params }) =>
-  O.fromNullishOr(params.get("client_id"))
-)
+export const consentTitle = Atom.map(grantLabels, (say) => say("ConsentTitle"))
 
-const signedQuery = Atom.map(location, ({ params }) => params.toString())
-
-/**
- * The registered client's name, none when it registered none. A missing client reads as a failure the screen says in
- * words.
- *
- * @category getters
+/** An address without a client cannot be approved.
+ * @category constants
  */
-export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<O.Option<string>, string>> = Atom.make((get) => {
-  const id = get(consentClientId)
-  if (O.isNone(id)) return Effect.fail("This address does not name a client.")
-  const unread = "This client could not be read."
-  return browserClient().pipe(
-    Effect.flatMap((client) =>
-      client.get(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id.value)}`).pipe(withCookies)
-    ),
-    Effect.mapError(() => unread),
-    Effect.flatMap(decodeBody({ schema: PublicClient, failure: unread })),
-    Effect.map((client) => client.client_name)
-  )
+export const consentReview = Atom.make((get) => {
+  const { params } = get(location)
+  const id = O.fromNullishOr(params.get("client_id")).pipe(O.filter(Str.isNonEmpty))
+  if (O.isNone(id)) return Effect.succeedNone
+  const query = Redacted.make(params.toString())
+  return publicClientName(id.value).pipe(Effect.map((name) => O.some({ client: { id: id.value, name }, query })))
 })
 
-/**
- * Posts Allow or Deny. A successful answer leaves this page for the address Better Auth returns.
- *
- * @category programs
+/** Only follow the redirect returned for the reviewed query.
+ * @category constants
  */
-export const decideConsent = Atom.fn((accept: boolean, get) => {
-  const unsaved = "The choice could not be saved."
-  return browserClient().pipe(
-    Effect.flatMap((client) =>
-      client
-        .post("/api/auth/oauth2/consent", {
-          body: HttpBody.jsonUnsafe({ accept, oauth_query: get(signedQuery) })
-        })
-        .pipe(withCookies)
-    ),
-    Effect.mapError(() => unsaved),
-    Effect.flatMap(decodeBody({ schema: ConsentRedirect, failure: unsaved })),
-    Effect.tap((answer) => Effect.sync(() => window.location.assign(answer.url)))
-  )
+export const consentGrant = makeGrant({
+  review: consentReview,
+  send: ({ request, accept }) =>
+    answerConsent({ accept, query: request.query }).pipe(
+      Effect.flatMap((url) => Effect.sync(() => window.location.assign(Redacted.value(url))))
+    )
 })

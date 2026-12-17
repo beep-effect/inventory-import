@@ -20,6 +20,11 @@
     "./BetterAuthTest": "./src/BetterAuth.test-layer.ts",
     "./Client": "./src/BetterAuthClient.service.ts",
     "./ClientSchema": "./src/BetterAuthClient.schema.ts",
+    "./Consent": "./src/Consent.service.ts",
+    "./Device": "./src/Device.service.ts",
+    "./Operator": "./src/Operator.service.ts",
+    "./Organization": "./src/Organization.service.ts",
+    "./SessionBrowser": "./src/SessionBrowser.service.ts",
     "./Hooks": "./src/BetterAuth.hook.ts"
   },
   "scripts": {

@@ -1,93 +1,50 @@
 /**
- * The device approval page. A member enters the code a device showed, or opens the address that already carries it,
- * then approves or denies reading this organization's items.
- *
+ * Confirm the account before claiming a device code. A failed lookup leaves the form available.
  * @packageDocumentation
  */
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/device-authorization/device-authorization.tsx
+
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import type * as React from "react"
+import { Button } from "@inventory/ui/components/button"
 
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@inventory/ui/components/card"
-import { Input } from "@inventory/ui/components/input"
-import { Skeleton } from "@inventory/ui/components/skeleton"
+import { grantLabels, grantLocked } from "../Consent/Grant.atoms.ts"
+import * as GrantState from "../Consent/Grant.state.ts"
+import { GrantDecision } from "../Consent/GrantDecision.component.tsx"
+import { GrantFrame } from "../Consent/GrantFrame.component.tsx"
+import { deviceGrant, deviceReview, deviceTitle, submitDevice } from "./Device.atoms.ts"
+import { DeviceCode } from "./DeviceCode.component.tsx"
 
-import { FailureLine } from "../Access/FailureLine.component.tsx"
-import type { DeviceReview } from "./Device.atoms.ts"
-import { decideDevice, deviceReview, draftCode, requestedCode } from "./Device.atoms.ts"
-import { deviceWords } from "./Device.data.ts"
-import { DeviceActions } from "./DeviceActions.component.tsx"
-
-const readLine = (read: O.Option<DeviceReview>): React.ReactNode =>
-  O.match(read, {
-    onNone: () => <p>{deviceWords.missing}</p>,
-    onSome: (found) => (
-      <p>
-        <span className="font-semibold">
-          {O.match(found.name, {
-            onNone: () => deviceWords.unnamed,
-            onSome: (name) => <>{name}</>
-          })}
-        </span>{" "}
-        is asking to read the items of this organization.
-      </p>
-    )
-  })
-
-const reviewLine = (review: AsyncResult.AsyncResult<O.Option<DeviceReview>, string>): React.ReactNode =>
-  AsyncResult.match(review, {
-    onInitial: () => <Skeleton className="h-6 w-40" aria-label="Loading the code" />,
-    onFailure: (failure) => <FailureLine error={AsyncResult.error(failure)} fallback={deviceWords.unreadable} />,
-    onSuccess: (success) =>
-      success.waiting ? <Skeleton className="h-6 w-40" aria-label="Loading the code" /> : readLine(success.value)
-  })
-
-const decisionLine = (decision: AsyncResult.AsyncResult<string, string>): React.ReactNode =>
-  AsyncResult.match(decision, {
-    onInitial: () => null,
-    onFailure: (failure) => <FailureLine error={AsyncResult.error(failure)} fallback={deviceWords.unsaved} />,
-    onSuccess: (success) => (success.waiting ? null : <p>{success.value}</p>)
-  })
-
-/**
- * Approve or deny the user code for a device that wants to read this organization's items.
- *
+/** Check a code, then approve or deny the device.
  * @category constructors
  */
 export function Device() {
-  const code = useAtomValue(requestedCode)
+  const title = useAtomValue(deviceTitle)
+  const say = useAtomValue(grantLabels)
+  const submit = useAtomSet(submitDevice)
   const review = useAtomValue(deviceReview)
-  const decision = useAtomValue(decideDevice)
-  const [draft, setDraft] = useAtom(draftCode)
+  const state = useAtomValue(deviceGrant.state)
+  const choose = useAtomSet(deviceGrant.choose)
+  const locked = useAtomValue(grantLocked)
+  const busy = review.waiting || GrantState.State.isAnyOf(["Saving", "Finished"])(state)
+  const found = AsyncResult.value(review).pipe(O.flatten)
+  if (O.isNone(found))
+    return (
+      <GrantFrame title={title} busy={busy}>
+        <DeviceCode busy={busy} failed={AsyncResult.isFailure(review)} />
+      </GrantFrame>
+    )
   return (
-    <Card className="mx-auto w-full max-w-md">
-      <CardHeader>
-        <CardTitle>
-          <h1 className="text-xl font-semibold tracking-tight">{deviceWords.title}</h1>
-        </CardTitle>
-        <CardDescription>{deviceWords.description}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-3">
-          {reviewLine(review)}
-          {O.isNone(code) ? (
-            <Input
-              aria-label={deviceWords.codeLabel}
-              value={draft}
-              onChange={(event) => setDraft(event.currentTarget.value)}
-            />
-          ) : null}
-          {decisionLine(decision)}
-        </div>
-      </CardContent>
-      <CardFooter>
-        <div className="flex w-full justify-end gap-2">
-          <DeviceActions />
-        </div>
-      </CardFooter>
-    </Card>
+    <GrantFrame title={title} busy={busy}>
+      <GrantDecision client={found.value.client} state={state} device onChoose={choose} />
+      {busy ? null : (
+        <Button type="button" variant="outline" size="touch" disabled={locked} onClick={() => submit(O.none())}>
+          {say("Another")}
+        </Button>
+      )}
+    </GrantFrame>
   )
 }
