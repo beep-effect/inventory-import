@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
@@ -253,11 +254,15 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
                 Effect.option
               )
             })
-            return Suggestion.make({ ...suggestion, score })
+            return Suggestion.match(suggestion, {
+              Name: (cell): Suggestion => Suggestion.cases.Name.make(Struct.assign(cell, { score })),
+              Category: (cell): Suggestion => Suggestion.cases.Category.make(Struct.assign(cell, { score })),
+              Column: (column): Suggestion => Suggestion.cases.Column.make(Struct.assign(column, { score }))
+            })
           }),
           { concurrency: 1 }
         )
-        return Worked.make({ ...found, suggestions })
+        return Worked.make(Struct.assign(found, { suggestions }))
       })
       // The write, and how many of this pass's suggestions are stored after it: counted from what is stored, so a
       // write tried again after it landed still says what the pass made.

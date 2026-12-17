@@ -348,7 +348,7 @@ const scoringStory = Effect.fnUntraced(function* ({
 }) {
   const ref = yield* Ref.make(draftWithFile)
   const scored = Story.make(Catalog, {
-    layer: handlersWithFile(Layer.succeed(DraftRowsMemory, DraftRowsMemory.of({ ref }))),
+    layer: handlersWithFile(Layer.sync(DraftRowsMemory, () => DraftRowsMemory.of({ ref }))),
     stub: [Suggester, SuggesterStatus, CallAllowance, Decider, DeciderStatus]
   })
   yield* scored(
