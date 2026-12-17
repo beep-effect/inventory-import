@@ -541,6 +541,20 @@ interface Measurement {
 
 const higherPeak = Order.max(O.makeOrder(ByteSize.Order))
 
+// The outer call owns session identity and elapsed time even when another checkout did the fixing.
+const callerFields = (at: Measurement) => ({
+  at: at.began,
+  harness: at.harness,
+  sessionHash: at.source.sessionHash,
+  ms: EditTimes.make({
+    fix: O.match(at.call.child, {
+      onNone: () => O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.fixMs }),
+      onSome: (child) => child.ms.fix
+    }),
+    total: at.total
+  })
+})
+
 // The child timed its reply to the pipe. Only the caller knows if and when the whole reply
 // fit in the harness's output. Keep the larger process peak, never add two independent peaks.
 const relayedRecord =
@@ -548,13 +562,10 @@ const relayedRecord =
   (child: EditRecord): EditRecord =>
     EditRecord.make(
       Struct.assign(child, {
-        at: at.began,
-        sessionHash: at.source.sessionHash,
+        ...callerFields(at),
         hookRoute: O.some("Relayed" as const),
-        harness: at.harness,
         hookDigest: O.filter(child.hookDigest, (digest) => O.contains(at.hookDigest, digest)),
         peak: higherPeak(child.peak, at.peak),
-        ms: EditTimes.make({ fix: child.ms.fix, total: at.total }),
         diagnostic: O.zipWith(child.diagnostic, at.delivered, ({ first }, delivered) => ({
           written: at.written,
           delivered,
@@ -570,9 +581,8 @@ const recordOf = (at: Measurement): EditRecord => {
   const fixed = O.match(at.call.done, { onNone: A.empty, onSome: (done) => done.fixed })
   return EditRecord.make({
     v: 1,
-    at: at.began,
+    ...callerFields(at),
     hook: "edit",
-    sessionHash: at.source.sessionHash,
     hookRevision: at.source.hookRevision,
     hookRoute: at.shared ? O.some("Shared" as const) : O.some("Local" as const),
     hookDigest: O.isSome(at.call.done) ? at.hookDigest : O.none(),
@@ -594,11 +604,6 @@ const recordOf = (at: Measurement): EditRecord => {
               (entry) => entry.law
             )
           }),
-    ms: EditTimes.make({
-      fix: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.fixMs }),
-      total: at.total
-    }),
-    harness: at.harness,
     peak: at.peak
   })
 }
