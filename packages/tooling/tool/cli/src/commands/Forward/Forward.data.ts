@@ -28,6 +28,12 @@ export const forwardTargets: R.ReadonlyRecord<Forwarded, ForwardTarget> = {
     description:
       "The app's own CLI (apps/inventory/cli): its database, dev server, build, telemetry and journeys; every word after `app` is handed to it"
   }),
+  knowledge: ForwardTarget.make({
+    folder: "packages/knowledge/host",
+    entry: "src/bin.main.ts",
+    description:
+      "The knowledge CLI (packages/knowledge/host): propose a goal step's state and read what is published, with the grant in KNOWLEDGE_TOKEN; every word after `knowledge` is handed to it"
+  }),
   map: ForwardTarget.make({
     folder: "packages/tooling/tool/app-map",
     entry: "src/bin.main.ts",

@@ -65,6 +65,17 @@ export const appCommand = forwarding({
 )
 
 /**
+ * `beep knowledge <command>`: forwards the command and remaining arguments to the knowledge CLI.
+ *
+ * @category programs
+ */
+export const knowledgeCommand = forwarding({
+  cli: "knowledge",
+  description:
+    'The knowledge CLI (packages/knowledge/host) from the root: propose that a goal step is Blocked or Cleared, read what is published about a step, and list your own proposals, through the site\'s knowledge routes with the grant in KNOWLEDGE_TOKEN and the site in KNOWLEDGE_SITE; it writes nothing on this machine, and a call that cannot reach the site says "Not sent: no connection."; every word after `knowledge` is handed to it: `bun run beep knowledge list-my-proposals`, `bun run beep knowledge --help` for its commands.'
+}).pipe(example({ words: "--help", does: "Lists the knowledge CLI's commands" }))
+
+/**
  * `beep ontology <command>`: forwards the command and remaining arguments to the ontology CLI.
  *
  * @category programs

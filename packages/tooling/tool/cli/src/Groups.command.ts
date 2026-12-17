@@ -141,7 +141,7 @@ const caching = Effect.promise(() => import("./commands/Cache/TurboCache.service
 
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
-const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =>
+const forwarded = (cli: "agents" | "app" | "knowledge" | "map" | "ontology") => (call: Call) =>
   Effect.promise(() => import("./commands/Forward/Forward.task.ts")).pipe(
     Effect.flatMap(({ forward }) => forward({ cli, args: A.drop(call.args, 1) })),
     withRepo
@@ -219,6 +219,8 @@ const groups = {
   // The coding-agent record's own CLI.
   agents: forwarded("agents"),
   app: forwarded("app"),
+  // The knowledge CLI: proposals and reads over the site's knowledge routes.
+  knowledge: forwarded("knowledge"),
   map: forwarded("map"),
   // A machine's cache: what a run's plan reads, and the cache Worker over fetch.
   cache: (call: Call) =>
