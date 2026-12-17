@@ -6,14 +6,15 @@
 
 import * as S from "effect/Schema"
 
+import { ProposePayload } from "../Propose.payload.ts"
 import { $I } from "../internal/identity.ts"
-import { BlockerState } from "./BlockerState.value.ts"
-import { Correction } from "./Correction.value.ts"
+import type { BlockerState } from "./BlockerState.value.ts"
+import type { Correction } from "./Correction.value.ts"
 import { Digest } from "./Digest.value.ts"
 import { EvidenceRef } from "./EvidenceRef.value.ts"
 import { ProbeResult } from "./ProbeResult.value.ts"
 import { ProposalId } from "./ProposalId.id.ts"
-import { Reason } from "./Reason.value.ts"
+import type { Reason } from "./Reason.value.ts"
 import { Revision } from "./Revision.value.ts"
 import { RulingToSign } from "./RulingToSign.value.ts"
 import { WorkItemRef } from "./WorkItemRef.value.ts"
@@ -35,12 +36,11 @@ export const PendingProposalAnswer = S.TaggedUnion({
   Pending: {
     item: WorkItemRef.annotateKey({ description: "Step the claim is about." }),
     proposalId: ProposalId.annotateKey({ description: "Proposal to rule on." }),
-    state: BlockerState.annotateKey({ description: "Claim about the step." }),
-    reason: Reason.annotateKey({ description: "Dependency and target." }),
-    validFrom: S.DateTimeUtcFromString.annotateKey({ description: "Inclusive start of the claim." }),
-    correction: Correction.annotateKey({ description: "Change or refutation of an earlier publication." }).pipe(
-      S.OptionFromOptionalKey
-    ),
+    // The claim as it was proposed: the same keys as the Propose route's body.
+    state: ProposePayload.fields.state,
+    reason: ProposePayload.fields.reason,
+    validFrom: ProposePayload.fields.validFrom,
+    correction: ProposePayload.fields.correction,
     support: S.NonEmptyArray(EvidenceRef.annotateKey({ description: "One cited source." })).annotateKey({
       description: "Sources cited for the claim, each with its digest and authorship."
     }),

@@ -18,7 +18,6 @@ import { GetPendingProposalInput } from "@inventory/knowledge-contract/values/Ge
 import type { PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
 import { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
 import type { ReturnReason } from "@inventory/knowledge-contract/values/ReturnReason.value"
-import type { RulingToSign } from "@inventory/knowledge-contract/values/RulingToSign.value"
 import { location } from "@inventory/ui/Route.atoms"
 
 import type { KnowledgeCallFailure, KnowledgeClient, KnowledgeClientShape } from "./Knowledge.runtime.ts"
@@ -66,7 +65,7 @@ type SigningFailure = PasskeyNotSigned | KnowledgeCallFailure | NotSentElsewhere
 /** What both rulings carry: the proposal as reviewed, the ruling's own command id and the person's assertion. */
 const sealed = (ruling: {
   readonly pending: PendingProposalAnswer.Pending
-  readonly toSign: RulingToSign
+  readonly toSign: PendingProposalAnswer.Pending["accept"]
   readonly assertion: PasskeyAssertion
 }) => ({
   item: ruling.pending.item,
