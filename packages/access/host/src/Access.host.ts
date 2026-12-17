@@ -35,17 +35,8 @@ export const AccessAdaptersD1 = Layer.mergeAll(
  *
  * @category layers
  */
-export const accessServices = (build: {
-  readonly production: boolean
-  readonly postgresAuth?: boolean
-  readonly trialPluginRoutes?: boolean
-  readonly passkey?: boolean
-  readonly authenticator?: boolean
-  readonly emailCode?: boolean
-  readonly demoLinks?: boolean
-  readonly sso?: boolean
-  readonly widgetSiteKey?: string | undefined
-}) => Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
+export const accessServices = (build: Parameters<typeof Sessions.layer>[0]) =>
+  Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /**
  * The access context on D1 and Better Auth, for a build. The `Identity` middleware is not in it: the app chooses

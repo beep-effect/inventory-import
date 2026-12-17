@@ -54,6 +54,7 @@ import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
 import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
@@ -73,6 +74,17 @@ import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
+
+/**
+ * The website supplies one pending account and a verification-only sender.
+ *
+ * @category models
+ */
+export interface ProfileVerification {
+  readonly recipient: AccountEmail
+  readonly origin: string
+  readonly deliver: SignInCodeDeliveryShape["deliver"]
+}
 
 /**
  * The configured sign-in address is invalid

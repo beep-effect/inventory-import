@@ -9,6 +9,9 @@
     "url": "https://github.com/beep-effect/inventory-import.git",
     "directory": "packages/knowledge/host"
   },
+  "bin": {
+    "knowledge": "./src/bin.main.ts"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
@@ -16,6 +19,8 @@
     "./VersionRowsD1": "./src/VersionRows.adapter.ts",
     "./ProposalRowsD1": "./src/ProposalRows.adapter.ts",
     "./KnowledgeRoutes": "./src/Knowledge.http.ts",
+    "./KnowledgeCli": "./src/Knowledge.cli.ts",
+    "./KnowledgeMcp": "./src/Knowledge.mcp.ts",
     "./KnowledgeRow.table": "./src/KnowledgeRow.table.ts",
     "./KnowledgeProposalRow.table": "./src/KnowledgeProposalRow.table.ts",
     "./KnowledgeProjectionMarker.table": "./src/KnowledgeProjectionMarker.table.ts",
@@ -38,10 +43,12 @@
   },
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
+    "@beep/cli-help": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@effect/platform-bun": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@inventory/kernel": "workspace:*",
     "@inventory/knowledge-contract": "workspace:*",

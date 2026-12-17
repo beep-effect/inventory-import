@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a6ae9039f25f10dbd8d3d9def86c67a5ec0c2d31fe0978ac8158dc39edfe38d",
+  "review_key": "similar-code:review:v1:236ecd5755091b2477d8ba340ccfa1d700c25abe2d0fadc1a75b003a90cbdf29",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identifying (access host test) calls the real KnowledgeCredentialsLive with a grant's header to check its scopes; credentials (knowledge host test fixture) is a stub KnowledgeCredentials layer that accepts one token, refuses the rest and records each scope asked. A caller of the service and a double of it, in two packages' tests."
+}

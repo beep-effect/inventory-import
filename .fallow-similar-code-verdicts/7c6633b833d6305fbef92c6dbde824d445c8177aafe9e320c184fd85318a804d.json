@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c6633b833d6305fbef92c6dbde824d445c8177aafe9e320c184fd85318a804d",
+  "review_key": "similar-code:review:v1:f7297a753475b729ad319527202dd205ee23c8667594229311c6c4e23674ceaf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeRoutes mounts the deployed site's routes (MCP items, the knowledge routes and the knowledge MCP route) over the model binding. inMemoryApp builds the test site from in-memory stores and a supplied identity. They list the same routes because the tests exercise the same surface; sharing one builder would couple isolated HTTP tests to the deployed composition."
+}

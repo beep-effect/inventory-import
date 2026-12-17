@@ -21,7 +21,7 @@ export class KnowledgeServer extends Domain.Api(
     commands: ["SubmitProposal", "AcceptProposal", "RejectProposal", "WithdrawPublication"],
     streams: [],
     views: [],
-    queries: ["GetWorkItem", "ReadEvidence", "ObserveProbe"]
+    queries: ["GetWorkItem", "ListMyProposals", "ReadEvidence", "ObserveProbe"]
   },
   $I.named("KnowledgeServer", {
     description:

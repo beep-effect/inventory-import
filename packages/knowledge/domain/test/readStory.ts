@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
@@ -127,7 +128,7 @@ export const ownStory = Effect.gen(function* () {
   yield* commit({ ...accept, proposalId: "agent-b" })
   yield* commit({ ...withdraw, now: 20 })
   const page = yield* agent.ListMyProposals({}).pipe(Effect.orDie)
-  return A.map(page.entries, (row) => ({ ...row, returnReason: O.getOrThrow(row.returnReason) }))
+  return A.map(page.entries, (row) => Struct.assign(row, { returnReason: O.getOrThrow(row.returnReason) }))
 })
 
 export const evidenceStory = Effect.gen(function* () {

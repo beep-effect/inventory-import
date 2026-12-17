@@ -20,22 +20,22 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The first argument selects the inventory app or ontology CLI. The selected CLI parses the remaining arguments.
+ * The first argument selects the forwarded CLI: the agent record, the inventory app, the knowledge CLI, the app map or the ontology. The selected CLI parses the remaining arguments.
  *
  * @category models
  */
-// literal-case: typed on the command line: the group word of `bun run beep agents|app|ontology`
-export const Forwarded = LiteralKit(["agents", "app", "map", "ontology"]).pipe(
+// literal-case: typed on the command line: the group word of `bun run beep agents|app|knowledge|map|ontology`
+export const Forwarded = LiteralKit(["agents", "app", "knowledge", "map", "ontology"]).pipe(
   $I.annotate("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
 )
 export type Forwarded = typeof Forwarded.Type
 export declare namespace Forwarded {
   /**
-   * `Forwarded` encodes as `"agents"`, `"app"`, `"map"`, or `"ontology"`.
+   * `Forwarded` encodes as `"agents"`, `"app"`, `"knowledge"`, `"map"`, or `"ontology"`.
    *
    * @category models
    */
-  export type Encoded = "agents" | "app" | "map" | "ontology"
+  export type Encoded = "agents" | "app" | "knowledge" | "map" | "ontology"
 }
 
 /**

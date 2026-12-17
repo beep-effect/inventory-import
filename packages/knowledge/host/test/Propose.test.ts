@@ -20,7 +20,6 @@ import * as HttpRouter from "effect/http/HttpRouter"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
 import type { KnowledgeCredentialsShape } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
 import { KnowledgeCredentials } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
@@ -35,16 +34,12 @@ import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { EvidenceReaderMemory } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.memory"
-import type {
-  KnowledgeCommandsShape,
-  Sent,
-  Submitted
-} from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
-import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 import { ProbeReaderMemory } from "@inventory/knowledge-domain/WorkItem/ProbeReader.memory"
 import type * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { KnowledgeRoutes, knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
+
+import { recordingCommands } from "./knowledgeSite.ts"
 
 class RouteCallFailed extends S.TaggedError<RouteCallFailed, { readonly brand: unique symbol }>()("RouteCallFailed", {
   step: S.String.annotateKey({ description: "Which step of the call failed." })
@@ -89,23 +84,6 @@ const credentials = Layer.sync(KnowledgeCredentials, () => {
   const signedBy: KnowledgeCredentialsShape["signedBy"] = () => Effect.succeed(KeyId.make("unused"))
   return KnowledgeCredentials.of({ identify, signedBy })
 })
-
-const notInThisTest = () => Effect.die(Invariant.make({ message: "Only Propose is called in this test" }))
-
-const recordingCommands = (sent: Ref.Ref<ReadonlyArray<Submit.Command>>) =>
-  Layer.sync(KnowledgeCommands, () => {
-    const submit: KnowledgeCommandsShape["submit"] = Effect.fn("RecordingCommands.submit")(function* (
-      call: Sent<Submit.Command>
-    ): Effect.fn.Return<Submitted> {
-      yield* Ref.update(sent, A.append(call.command))
-      return { proposalId: call.command.proposalId, digest: craftedDigest }
-    })
-    const accept: KnowledgeCommandsShape["accept"] = notInThisTest
-    const reject: KnowledgeCommandsShape["reject"] = notInThisTest
-    const withdraw: KnowledgeCommandsShape["withdraw"] = notInThisTest
-    const workItem: KnowledgeCommandsShape["workItem"] = notInThisTest
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem })
-  })
 
 /** A cited source as a crafted body sends it: with an authorship label and a digest the route must ignore. */
 class CraftedSource extends S.Opaque<CraftedSource, { readonly brand: unique symbol }>()(
@@ -165,8 +143,11 @@ const proposed = Effect.fn("ProposeTest.proposed")(function* (call: {
   RouteCallFailed | S.SchemaError
 > {
   const sent = yield* Ref.make<ReadonlyArray<Submit.Command>>([])
+  const lines = yield* Ref.make<ReadonlyArray<string>>([])
   const mounted = KnowledgeRoutes.pipe(
-    Layer.provide(Layer.mergeAll(credentials, recordingCommands(sent), excerpts, ProbeReaderMemory([])))
+    Layer.provide(
+      Layer.mergeAll(credentials, recordingCommands({ sent: lines, submitted: sent }), excerpts, ProbeReaderMemory([]))
+    )
   )
   const body = yield* bodyCiting(call.pointers)
   return yield* Effect.acquireUseRelease(
