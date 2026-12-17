@@ -1,8 +1,8 @@
 /**
  * The middleware in front of every operator command of the access model: it finds the operator signed in under
  * their own name and provides them as {@link CurrentOperator}, or refuses. The one thing not to break: its server
- * half refuses a session marked as an operator acting as a member and an operator whose email is not verified, as
- * the operator list's own checks do today, so an operator command is never sent from a member's session.
+ * half returns {@link NotAnOperator} when an operator acts as a member or has an unverified email address.
+ * These checks match the operator list's rules so a member's session can never send an operator command.
  *
  * @packageDocumentation
  */

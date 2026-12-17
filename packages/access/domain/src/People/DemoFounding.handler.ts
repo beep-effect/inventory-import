@@ -25,7 +25,9 @@ import { MemberRows } from "./MemberRows.projection.ts"
 import * as FoundOrganization from "./commands/FoundOrganization.command.ts"
 
 /**
- * Resolves the founding authority and the target from a completed claim before touching the access model.
+ * Checks the supplied {@link DemoGrant} against the completed claim read through {@link DemoClaimsShape}.
+ * For a matching claim, {@link DemoGrant.workspace} identifies the workspace and the recorded issuer acts
+ * as {@link CurrentOperator} when the handler sends the command to {@link Founding}.
  *
  * @category constructors
  */

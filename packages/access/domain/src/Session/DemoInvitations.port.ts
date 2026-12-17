@@ -58,7 +58,7 @@ export interface DemoDeliveryShape {
 }
 
 /**
- * The invitation ledger and its one-time mail proofs, scoped to this stage.
+ * The operations {@link DemoInvitations} provides for this stage's invitation ledger and one-time mail proofs.
  *
  * @category services
  */
@@ -79,7 +79,7 @@ export interface DemoInvitationsShape {
 }
 
 /**
- * The only lookup needed by the access model to check the issuer and the founder on the private service binding.
+ * The model uses {@link DemoClaims} to check the issuer and founder over the private service binding.
  *
  * @category services
  */
@@ -89,7 +89,7 @@ export interface DemoClaimsShape {
 }
 
 /**
- * Read-only evidence for the model. Nothing on this service issues invitations or sends email.
+ * Read-only evidence for the model. The website uses {@link DemoInvitations} to issue invitations and send email.
  *
  * @category services
  */
@@ -105,7 +105,8 @@ export class DemoInvitations extends Context.Service<DemoInvitations, DemoInvita
 ) {}
 
 /**
- * Open or resume exactly the workspace named by a stored claim, using its id to deduplicate retries.
+ * Open or resume the workspace that {@link DemoGrant.workspace} derives from the stored claim.
+ * The invitation id deduplicates retries.
  *
  * @category services
  */
