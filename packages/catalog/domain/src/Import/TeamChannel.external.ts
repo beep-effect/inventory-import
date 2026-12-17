@@ -20,6 +20,7 @@ import { $I } from "../internal/identity.ts"
  * The failure is safe to report during a retry and carries no provider payload.
  *
  * @see {@link TeamChannel} for the operation that can fail
+ * @see {@link TeamChannelUnavailable.Encoded} for what a caller supplies: the tag alone
  * @category errors
  */
 export class TeamChannelUnavailable extends S.TaggedError<TeamChannelUnavailable, { readonly brand: unique symbol }>(
@@ -30,6 +31,7 @@ export declare namespace TeamChannelUnavailable {
   /**
    * The `TeamChannelUnavailable` failure as it is encoded.
    *
+   * @see {@link TeamChannelUnavailable} for the failure the schema reads this tag into
    * @category models
    */
   export interface Encoded {

@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  * A Discord channel snowflake
  *
  * @see {@link TeamChannelSetting} for the organization's configured destination
+ * @see {@link DiscordChannelId.Encoded} for what a caller supplies: the snowflake's digits as a string
  * @category models
  */
 export const DiscordChannelId = S.String.check(S.isPattern(/^[0-9]{1,20}$/)).pipe(
@@ -31,6 +32,7 @@ export declare namespace DiscordChannelId {
   /**
    * The `DiscordChannelId` shape as it is encoded.
    *
+   * @see {@link DiscordChannelId} for the check the schema reads these digits through
    * @category models
    */
   export type Encoded = string
