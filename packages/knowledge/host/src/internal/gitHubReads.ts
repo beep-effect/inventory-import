@@ -37,7 +37,11 @@ import { knowledgeGitHubSource } from "../KnowledgeGitHub.config.ts"
 import { $I } from "./identity.ts"
 
 /**
- * Whether a pull request is open or closed on GitHub. A merged one is closed with a merge time.
+ * Whether a pull request is open or closed on GitHub.
+ *
+ * **Details**
+ *
+ * A merged one is closed with a merge time.
  *
  * @category models
  */
