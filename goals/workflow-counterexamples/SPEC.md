@@ -8,8 +8,7 @@ from: explorations/behavioral-counterexamples
 
 # Finding workflow counterexamples
 
-**Launch on hold.** Benjamin [approved the brief and asked to seed this goal without starting it](../../explorations/behavioral-counterexamples/decisions/2026-12-16-workflow-counterexamples-brief-matches.md).
-All work in the [plan](PLAN.md) awaits an explicit launch.
+Benjamin [launched the trial](history/2026-12-16-launch.md) on 2026-12-16. Follow the [plan](PLAN.md).
 
 ## Objective
 
