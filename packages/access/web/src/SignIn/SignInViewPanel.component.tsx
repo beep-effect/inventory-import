@@ -9,10 +9,12 @@ import { useAtomSet } from "@effect/atom-react"
 import { Button } from "@inventory/ui/components/button"
 
 import { signInViewWords } from "../Access/AuthWords.data.ts"
-import { AuthenticatorSecondFactor } from "../Session/Authenticator.component.tsx"
 import { BrowserHandoffSignIn } from "../Session/BrowserHandoff.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { ResetPassword } from "./ResetPassword.screen.tsx"
+import { SecondFactorStep } from "./SecondFactorStep.component.tsx"
+import * as SignInState from "./SignIn.state.ts"
+import { signInCard } from "./SignInCard.atoms.ts"
 import { signInView } from "./SignInView.atoms.ts"
 import { VerifyAddress } from "./VerifyAddress.screen.tsx"
 import { WorkAccountSignIn } from "./WorkAccountSignIn.component.tsx"
@@ -28,6 +30,7 @@ type SignInViewPanelProps = { readonly view: SignInView }
  */
 export function SignInViewPanel({ view }: SignInViewPanelProps) {
   const open = useAtomSet(signInView)
+  const tell = useAtomSet(signInCard)
   return (
     <div className="grid gap-3">
       {SignInView.match(view, {
@@ -37,9 +40,15 @@ export function SignInViewPanel({ view }: SignInViewPanelProps) {
         ResetPassword: () => <ResetPassword />,
         VerifyAddress: () => <VerifyAddress primary />,
         Handoff: () => <BrowserHandoffSignIn />,
-        SecondFactor: () => <AuthenticatorSecondFactor />
+        SecondFactor: () => <SecondFactorStep />
       })}
-      <Button type="button" variant="ghost" onClick={() => open("Password")}>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() =>
+          SignInView.is.SecondFactor(view) ? tell(SignInState.Message.cases.Restart.make({})) : open("Password")
+        }
+      >
         {signInViewWords.back}
       </Button>
     </div>

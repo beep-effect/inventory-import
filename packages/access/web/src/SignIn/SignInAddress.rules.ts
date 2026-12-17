@@ -2,6 +2,8 @@
  * Reads a signed-out view from the address and writes the address of a view, carrying where the person was going. The
  * one thing not to break: a return address is followed only when it is a path of this site, never another origin.
  *
+ * **Details**
+ *
  * decision: 2026-12-16-each-signed-out-view-has-its-own-address
  *
  * @packageDocumentation

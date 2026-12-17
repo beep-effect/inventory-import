@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -14,21 +14,13 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
-import { Checkbox } from "@inventory/ui/components/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
-import { Label } from "@inventory/ui/components/label"
 
 import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
 import { matchAttempt } from "./Attempt.rules.ts"
-import {
-  authenticatorOpen,
-  browserTrusted,
-  enrollment,
-  recoveryCodeChosen,
-  secondFactor
-} from "./Authenticator.atoms.ts"
+import { authenticatorOpen, enrollment } from "./Authenticator.atoms.ts"
 import { RecoveryHistory } from "./RecoveryHistory.component.tsx"
 
 const readConfirmation = readScalarForm(
@@ -211,44 +203,5 @@ export function AuthenticatorDialog(props: AuthenticatorDialogProps) {
         ) : null}
       </DialogContent>
     </Dialog>
-  )
-}
-
-/**
- * The second step of a sign-in whose password was right, inside the sign-in card: the authenticator's code, with the
- * offer to trust this browser, or a recovery code. "Back to sign in" is the card's.
- *
- * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
- *
- * @category constructors
- */
-export function AuthenticatorSecondFactor() {
-  const [recovery, setRecovery] = useAtom(recoveryCodeChosen)
-  const [trustBrowser, setTrustBrowser] = useAtom(browserTrusted)
-  const result = useAtomValue(secondFactor)
-  const verify = useAtomSet(secondFactor)
-  return (
-    <div className="grid gap-4">
-      {recovery ? null : (
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="trust-browser"
-            checked={trustBrowser}
-            onCheckedChange={(value) => setTrustBrowser(value === true)}
-          />
-          <Label htmlFor="trust-browser">Trust this browser</Label>
-        </div>
-      )}
-      <ConfirmSecret
-        label={recovery ? "Recovery code" : "Code from your authenticator"}
-        button="Sign in"
-        failed={AsyncResult.isFailure(result)}
-        waiting={result.waiting}
-        submit={(code) => verify({ recovery, trustBrowser, code })}
-      />
-      <Button variant="outline" onClick={() => setRecovery(!recovery)}>
-        {recovery ? "Use authenticator app" : "Use a recovery code"}
-      </Button>
-    </div>
   )
 }

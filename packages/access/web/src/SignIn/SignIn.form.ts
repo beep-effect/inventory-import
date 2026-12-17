@@ -37,8 +37,8 @@ import type { AuthStep } from "../Access/values/AuthStep.value.ts"
 import { refreshSession } from "../Session/Session.atoms.ts"
 import { $I } from "../internal/identity.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
-import { signInView } from "./SignInView.atoms.ts"
-import { SignInView } from "./values/SignInView.value.ts"
+import * as SignInState from "./SignIn.state.ts"
+import { signInCard } from "./SignInCard.atoms.ts"
 
 /**
  * What the name box says when it is empty.
@@ -409,14 +409,14 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
 })
 
 /**
- * A correct password for an account with a second factor: the page goes to the step that asks for it.
+ * A correct password for an account with a second factor: the card moves to the step that asks for it.
  * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
  */
 const askSecondFactor = Effect.fnUntraced(function* (
-  _methods: ReadonlyArray<SecondFactorMethod>
+  methods: ReadonlyArray<SecondFactorMethod>
 ): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
   const registry = yield* AtomRegistry.AtomRegistry
-  registry.set(signInView, SignInView.Enum.SecondFactor)
+  registry.set(signInCard, SignInState.Message.cases.SecondFactorAsked.make({ methods }))
 })
 
 /**

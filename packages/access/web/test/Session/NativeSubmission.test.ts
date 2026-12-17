@@ -16,8 +16,6 @@ import * as ReactDOM from "react-dom"
 import * as ReactDOMClient from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { browserTrusted, recoveryCodeChosen, secondFactor } from "@inventory/access-web/Session/Authenticator.atoms"
-import { AuthenticatorSecondFactor } from "@inventory/access-web/Session/Authenticator.component"
 import { redeemHandoff } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffSignIn } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { changeEmailOpen } from "@inventory/access-web/Session/ChangeEmail.atoms"
@@ -30,6 +28,9 @@ import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.com
 import { codeStepOf } from "@inventory/access-web/SignIn/CodeStep.atoms"
 import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
 import { ResetPassword } from "@inventory/access-web/SignIn/ResetPassword.screen"
+import { SecondFactorStep } from "@inventory/access-web/SignIn/SecondFactorStep.component"
+import * as SignInState from "@inventory/access-web/SignIn/SignIn.state"
+import { signInCard } from "@inventory/access-web/SignIn/SignInCard.atoms"
 import { VerifyAddress } from "@inventory/access-web/SignIn/VerifyAddress.screen"
 
 expect.addEqualityTesters([
@@ -41,7 +42,7 @@ const values = MutableHashMap.empty<unknown, unknown>()
 const submitted = vi.fn()
 beforeEach(() => {
   const passkeys = passkeySettingsOf("member")
-  for (const action of [redeemHandoff, secondFactor, saveUsername, passkeys.list, passkeys.add, passkeys.remove]) {
+  for (const action of [redeemHandoff, saveUsername, passkeys.list, passkeys.add, passkeys.remove]) {
     MutableHashMap.set(values, action, AsyncResult.initial())
   }
 })
@@ -102,19 +103,26 @@ it("redeems only the first handoff control and clears both controls", () => {
   ReactDOM.flushSync(() => root.unmount())
 })
 
-it("clears the authenticator secret before sending the selected recovery and trust values", () => {
-  MutableHashMap.set(values, recoveryCodeChosen, true)
-  MutableHashMap.set(values, browserTrusted, false)
-  const root = render(React.createElement(AuthenticatorSecondFactor))
-  const field = input("confirmation")
+it("clears a recovery code before sending it to the sign-in card", () => {
+  MutableHashMap.set(
+    values,
+    signInCard,
+    SignInState.State.cases.Proving.make({
+      methods: ["totp"],
+      proof: "RecoveryCode",
+      trust: false,
+      problem: O.none()
+    })
+  )
+  const root = render(React.createElement(SecondFactorStep))
+  const field = input("code")
   refuseDisabledControl(field)
   field.value = "backup-code"
   submit(field)
-  expect(submitted).toHaveBeenCalledWith(secondFactor, {
-    recovery: true,
-    trustBrowser: false,
-    code: Redacted.make("backup-code")
-  })
+  expect(submitted).toHaveBeenCalledWith(
+    signInCard,
+    SignInState.Message.cases.Submit.make({ code: Redacted.make("backup-code") })
+  )
   expect(field.value).toBe("")
   ReactDOM.flushSync(() => root.unmount())
 })

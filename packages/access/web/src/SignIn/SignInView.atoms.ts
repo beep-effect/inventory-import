@@ -3,6 +3,8 @@
  * and opened by going to theirs; in the dialog that adds an account to a signed-in page they are held in memory, so the
  * page behind keeps its address.
  *
+ * **Details**
+ *
  * decision: 2026-12-16-each-signed-out-view-has-its-own-address
  *
  * @packageDocumentation

@@ -12,17 +12,15 @@ import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
-import { BetterAuthRefused, SecondFactorProof } from "@beep/better-auth/ClientSchema"
+import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { perKey } from "@beep/browser/PerKey"
 import { UnknownValue, withJsonText } from "@beep/schema/Wire"
 
 import { request } from "@inventory/client/Http.browser"
 import { UserId } from "@inventory/kernel/Ids"
 
-import { auth } from "../Access/Auth.browser.ts"
 import { takeChallenge } from "../SignIn/Turnstile.browser.ts"
 import { $I } from "../internal/identity.ts"
-import { refreshSession } from "./Session.atoms.ts"
 
 class AuthenticatorSettings extends S.Opaque<AuthenticatorSettings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -239,37 +237,3 @@ export const enrollment = {
     post({ path: "two-factor/verify-totp", fields: { code: Redacted.value(code) } }).pipe(Effect.asVoid)
   )
 }
-
-/**
- * Whether the second sign-in step takes a recovery code instead of the authenticator's code.
- *
- * @category constants
- */
-export const recoveryCodeChosen = Atom.make(false)
-
-/**
- * Whether the member asked this browser to be trusted for later sign-ins.
- *
- * @category constants
- */
-export const browserTrusted = Atom.make(false)
-
-/**
- * Finish the sign-in whose password was right with the second factor, through the driver, then ask who is signed in:
- * the page follows the answer to where the person was going.
- *
- * @category constants
- */
-export const secondFactor = Atom.fn(
-  (
-    input: { readonly recovery: boolean; readonly trustBrowser: boolean; readonly code: Redacted.Redacted<string> },
-    get
-  ) =>
-    auth
-      .verifySecondFactor({
-        proof: input.recovery ? SecondFactorProof.Enum.RecoveryCode : SecondFactorProof.Enum.Authenticator,
-        code: input.code,
-        trustBrowser: input.trustBrowser
-      })
-      .pipe(Effect.tap(() => Effect.sync(() => get.set(refreshSession, undefined))))
-)

@@ -128,6 +128,20 @@ const alreadyAnAccount = "An account with this email already exists. Sign in ins
 export const addressTaken = "That address is already an account. Choose another address."
 
 /**
+ * The words of the second sign-in step, after a correct password.
+ *
+ * @category constants
+ */
+export const secondFactorWords = {
+  codeLabel: "Code from your authenticator",
+  recoveryLabel: "Recovery code",
+  trust: "Trust this browser for 30 days",
+  submit: "Sign in",
+  useApp: "Use your authenticator app",
+  useRecovery: "Use a recovery code"
+} as const
+
+/**
  * The words every emailed-code step shares: the refusal's title, sending again and its count-down, and going back to
  * the address box.
  *
@@ -221,6 +235,12 @@ export const byCode: R.ReadonlyRecord<string, string> = {
   INVALID_OTP: "That code is wrong. Try again, or request another code.",
   OTP_EXPIRED: "That code has expired. Request another code.",
   TOO_MANY_ATTEMPTS: "Too many attempts. Request another code.",
+  OTP_HAS_EXPIRED: "That code has expired. Request another code.",
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Too many attempts. Request another code.",
+  INVALID_CODE:
+    "That code from your authenticator is wrong. Check the app shows this account, then enter its newest code.",
+  INVALID_BACKUP_CODE: "That recovery code is wrong or was already used. Each recovery code works once.",
+  INVALID_TWO_FACTOR_COOKIE: "This sign-in waited too long. Go back and sign in with your password again.",
   PASSWORD_TOO_SHORT: "This password is too short. Choose a longer one.",
   PASSWORD_TOO_LONG: "This password is too long. Choose a shorter one.",
   ORGANIZATION_ALREADY_EXISTS: nameTaken,
