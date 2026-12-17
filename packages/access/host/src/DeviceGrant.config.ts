@@ -1,6 +1,7 @@
 /**
  * Device authorization for a client with no browser. Better Auth's OAuth device grant issues the token; this plugin
- * binds that token to the approving member's open organization and to the same read-only items scope as MCP.
+ * binds that token to the approving member's open organization and to the scopes the code asked for, each one a
+ * scope MCP grants: reading items, proposing to the knowledge model or reading it.
  * The session exchange at `/device/token` stays closed on the declaration that mounts this plugin.
  *
  * @packageDocumentation
@@ -22,6 +23,8 @@ import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
 
+import type { McpScope } from "./McpScopes.config.ts"
+import { ScopeText } from "./McpScopes.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -53,11 +56,11 @@ export const deviceOrganizationRefusal = "Open an organization, then approve the
 export const deviceMembershipRefusal = "You are not a member of this organization."
 
 /**
- * Said when the code asks for something other than this site's items.
+ * Said when the code asks for a scope or a resource this site does not grant.
  *
  * @category constants
  */
-export const deviceScopeRefusal = "This code is not for reading this organization's items."
+export const deviceScopeRefusal = "This code asks for access this site does not grant."
 
 /**
  * Said when the code cannot be stored against the organization.
@@ -67,7 +70,7 @@ export const deviceScopeRefusal = "This code is not for reading this organizatio
 export const deviceUnreadable = "This code could not be read."
 
 type ExpectedGrant = {
-  readonly scope: string
+  readonly scopes: ReadonlyArray<McpScope>
   readonly resource: string
 }
 
@@ -80,6 +83,7 @@ type DeviceBinding = {
   readonly deviceCode: string
   readonly clientId: string
   readonly expiresAt: Date
+  readonly scopes: A.NonEmptyReadonlyArray<McpScope>
 }
 
 type GrantRequest = {
@@ -155,10 +159,16 @@ const textList = (value: unknown): O.Option<ReadonlyArray<string>> =>
     S.decodeUnknownOption(S.String)(value).pipe(O.flatMap(S.decodeOption(S.fromJsonString(S.Array(S.String)))))
   ])
 
-/** The code asks for exactly the scope and the resource this site grants. */
+/** The scopes a code asks for, when each is one this site grants. */
+const requestedScopes = (device: DeviceRow): O.Option<A.NonEmptyReadonlyArray<McpScope>> =>
+  O.flatMap(device.scope, S.decodeOption(ScopeText))
+
+/** The code asks only for scopes this site grants, and for the resource it grants them on. */
 const grantMatches = ({ device, expected }: { readonly device: DeviceRow; readonly expected: ExpectedGrant }) =>
-  O.exists(device.scope, (scope) => scope === expected.scope) &&
-  device.resources.pipe(O.flatMap(textList), O.exists(A.contains(expected.resource)))
+  O.exists(
+    requestedScopes(device),
+    A.every((scope) => A.contains(expected.scopes, scope))
+  ) && device.resources.pipe(O.flatMap(textList), O.exists(A.contains(expected.resource)))
 
 const expiresAtOf = (value: unknown): O.Option<Date> =>
   O.firstSomeOf([
@@ -172,8 +182,9 @@ const expiresAtOf = (value: unknown): O.Option<Date> =>
 const bindingOf = (device: DeviceRow): O.Option<DeviceBinding> =>
   O.all({
     expiresAt: expiresAtOf(device.expiresAt),
-    clientId: O.orElse(device.oauthClientId, () => device.clientId)
-  }).pipe(O.map(({ expiresAt, clientId }) => ({ deviceCode: device.deviceCode, clientId, expiresAt })))
+    clientId: O.orElse(device.oauthClientId, () => device.clientId),
+    scopes: requestedScopes(device)
+  }).pipe(O.map(({ expiresAt, clientId, scopes }) => ({ deviceCode: device.deviceCode, clientId, expiresAt, scopes })))
 
 const takeOrganization = (deviceCode: string): O.Option<string> => {
   const stored = MutableHashMap.get(organizationByDeviceCode, deviceCode)
@@ -231,7 +242,7 @@ const guardApproval = Effect.fn("device.guardApproval")(function* (
 const recordGrant = Effect.fn("device.recordGrant")(function* (
   request: GrantRequest
 ): Effect.fn.Return<void, HookRefused> {
-  const { ctx, expected } = request
+  const { ctx } = request
   const member = yield* requireMember(ctx)
   const device = yield* requireDevice(request)
   if (O.isNone(member) || O.isNone(device)) return yield* refused(deviceUnreadable)
@@ -259,7 +270,7 @@ const recordGrant = Effect.fn("device.recordGrant")(function* (
           clientId: device.value.clientId,
           userId: member.value.userId,
           referenceId: member.value.organizationId,
-          scopes: [expected.scope],
+          scopes: A.fromIterable(device.value.scopes),
           createdAt: now,
           updatedAt: now
         }
