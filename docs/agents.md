@@ -107,9 +107,8 @@ hooks. Session hashes use the clone's common Git directory, harness and the firs
 `session_id`, `sessionId` or `conversation_id` in the original payload. Non-string fields are ignored. If none is usable,
 Claude Code and Codex fall back to their respective `CLAUDE_CODE_SESSION_ID` and
 `CODEX_THREAD_ID` environment values. These can name a parent session when inherited.
-A caller that supports session reporting keeps its own edit program while the shared
-checkout predates reporting. Only the hash goes
-into the existing local edit log. The report abbreviates hashes and counts unidentified records
+An updated caller keeps its own edit program until the shared program also supports
+independent ID fields and the harness fallback. Only the hash goes into the existing local edit log. The report abbreviates hashes and counts unidentified records
 separately. It covers the current log and its previous rotation. A quiet session can remain
 listed after it exits, and a session with no recorded edits cannot appear.
 

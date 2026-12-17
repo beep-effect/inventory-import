@@ -157,6 +157,29 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       expect(selected).toHaveLength(2)
       expect(A.head(selected)).toEqual(A.head(digests))
       expect(A.last(selected)).not.toEqual(A.head(digests))
+
+      yield* repo.write(primaryStage, before)
+      // A clean shared checkout with the report but only the old entry point must stay unused.
+      const program = repo.join(repo.root, cli, "src/commands/Hook/EditOnce.task.ts")
+      const current = yield* repo.text(program)
+      yield* repo.write(program, Str.replace("export const editHookWithSession", "const editHookWithSession")(current))
+      yield* committed("simulate the older session decoder")
+      yield* git(["update-ref", "refs/remotes/origin/main", "HEAD"])
+      const fallback = yield* repo.run("bun", [repo.join(other, cli, "src/bin.main.ts"), "hook", "edit"], {
+        cwd: other,
+        stdin: json({ tool_input: { file_path: "packages/x/src/first.ts" } }),
+        env: { BEEP_EDIT_HARNESS: "claude-code", CLAUDE_CODE_SESSION_ID: "private-claude-session" }
+      })
+      expect(fallback.code, fallback.stderr).toBe(2)
+      const log = yield* repo.text(repo.join(repo.root, ".git/beep/edit-hook.ndjson"))
+      expect(log).not.toContain("private-claude-session")
+      const observed = yield* readLines(log)
+      expect(observed).toHaveLength(7)
+      const latest = yield* Effect.fromOption(A.last(observed))
+      const attributed = yield* EditRecord.FromJson.decodeEffect(latest)
+      expect(attributed.harness).toEqual(O.some("claude-code"))
+      expect(attributed.hookRoute).toEqual(O.some("Local"))
+      expect(O.isSome(attributed.sessionHash)).toBe(true)
     })
   )
 )

@@ -88,9 +88,8 @@ export const latestEdit = Effect.fn("LatestEdit.latestEdit")(function* (): Effec
   const repo = yield* Repo
   const path = yield* Path.Path
   const dir = repo.join(root.value, "commands/Hook")
-  // During rollout the shared checkout may still predate session recording.
-  if (!(yield* repo.exists(repo.join(dir, "HookSessions.task.ts")))) return O.none()
   const url = yield* path.toFileUrl(repo.join(dir, "EditOnce.task.ts"))
-  const shared = yield* Effect.promise<{ readonly editHookMain: typeof editHookMain }>(() => import(url.href))
-  return O.fromUndefinedOr(shared.editHookMain)
+  // A checkout can report sessions while still losing identifiers during decoding.
+  const shared = yield* Effect.promise<{ readonly editHookWithSession?: typeof editHookMain }>(() => import(url.href))
+  return O.fromUndefinedOr(shared.editHookWithSession)
 })

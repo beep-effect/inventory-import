@@ -865,3 +865,11 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
   })
   if (refused) return yield* HookRefused.make({})
 })
+
+/**
+ * Shared entry point with independent session fields and a harness fallback.
+ * Older callers continue to load {@link editHookMain}.
+ *
+ * @category programs
+ */
+export const editHookWithSession = editHookMain
