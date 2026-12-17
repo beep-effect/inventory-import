@@ -154,15 +154,63 @@ export declare namespace KnowledgeCallRefused {
   }
 }
 
+/**
+ * A setting the knowledge CLI needs is not in the environment
+ *
+ * **Details**
+ *
+ * `KNOWLEDGE_SITE` is the site's address (a URL) and `KNOWLEDGE_TOKEN` the bearer grant. Nothing was sent.
+ *
+ * @see {@link KnowledgeUnset.Encoded} for the failure on the wire.
+ * @category errors
+ */
+export class KnowledgeUnset extends S.TaggedError<KnowledgeUnset, { readonly brand: unique symbol }>(
+  $I.id("KnowledgeUnset")
+)(
+  "KnowledgeUnset",
+  { setting: S.String.pipe(S.annotateKey({ description: "The environment variable that is missing or unreadable" })) },
+  { description: "A setting the knowledge CLI needs is not in the environment" }
+) {
+  /** The setting, named. */
+  override get message(): string {
+    return `Not sent: ${this.setting} is not set or cannot be read.`
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+export declare namespace KnowledgeUnset {
+  /**
+   * The encoded form of KnowledgeUnset.
+   *
+   * @see {@link KnowledgeUnset} for what the CLI says.
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "KnowledgeUnset"
+    readonly setting: string
+  }
+}
+
 /** The site's address and the bearer grant, read from the environment on each call and never written anywhere. */
-const grant = Config.all({ site: Config.URL("KNOWLEDGE_SITE"), token: Config.Redacted("KNOWLEDGE_TOKEN") })
+const grant = Effect.all(
+  {
+    site: Config.URL("KNOWLEDGE_SITE").pipe(Effect.mapError(() => KnowledgeUnset.make({ setting: "KNOWLEDGE_SITE" }))),
+    token: Config.Redacted("KNOWLEDGE_TOKEN").pipe(
+      Effect.mapError(() => KnowledgeUnset.make({ setting: "KNOWLEDGE_TOKEN" }))
+    )
+  },
+  { concurrency: 1 }
+)
 
 /** Sends one call to the site with the grant, and prints the site's answer. */
 const sent = Effect.fn("KnowledgeCli.sent")(function* (
   request: HttpClientRequest.HttpClientRequest
 ): Effect.fn.Return<
   void,
-  KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused | Config.ConfigError,
+  KnowledgeUnset | KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused,
   HttpClient.HttpClient
 > {
   const { site, token } = yield* grant
@@ -194,7 +242,7 @@ export const proposeCommand = Command.make(
     claim
   }): Effect.fn.Return<
     void,
-    KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused | Config.ConfigError,
+    KnowledgeUnset | KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused,
     HttpClient.HttpClient
   > {
     const request = yield* HttpClientRequest.post(knowledgePaths.propose).pipe(
@@ -240,7 +288,7 @@ export const getWorkItemCommand = Command.make(
     knownAt
   }): Effect.fn.Return<
     void,
-    KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused | Config.ConfigError,
+    KnowledgeUnset | KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused,
     HttpClient.HttpClient
   > {
     const request = yield* HttpClientRequest.post(knowledgePaths.workItem).pipe(
@@ -277,7 +325,7 @@ export const listMyProposalsCommand = Command.make(
     after
   }): Effect.fn.Return<
     void,
-    KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused | Config.ConfigError,
+    KnowledgeUnset | KnowledgeNotSent | KnowledgeUnanswered | KnowledgeCallRefused,
     HttpClient.HttpClient
   > {
     const request = yield* HttpClientRequest.post(knowledgePaths.myProposals).pipe(
