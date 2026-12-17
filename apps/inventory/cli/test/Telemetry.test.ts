@@ -10,10 +10,11 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -21,10 +22,14 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import type { CommandOutput } from "@alchemy.run/docker/Docker"
+import { Docker, dockerLive } from "@alchemy.run/docker/Docker"
 
 import type { AppShape, ToolAnswer, ToolRun } from "../src/App.service.ts"
 import { App } from "../src/App.service.ts"
-import { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
+import { CommandFailed } from "../src/Cli.errors.ts"
 import { localProxy } from "../src/commands/Dev/LocalProxy.service.ts"
 import { telemetryCommand } from "../src/commands/Telemetry/Telemetry.command.ts"
 import { noDocker } from "../src/commands/Telemetry/Telemetry.rules.ts"
@@ -34,6 +39,14 @@ import {
   telemetryBinding
 } from "../src/commands/Telemetry/TelemetryBinding.service.ts"
 import { cliOf, ranIn } from "./support/folder.ts"
+
+const dockerWith = (run: (typeof Docker.Service)["run"]) =>
+  Layer.effect(
+    Docker,
+    Effect.map(Docker, (client) => Docker.of({ ...client, run }))
+  ).pipe(Layer.provide(dockerLive()))
+
+const output = (stdout: string): CommandOutput => ({ exitCode: ChildProcessSpawner.ExitCode(0), stdout, stderr: "" })
 
 const telemetry = cliOf(telemetryCommand)
 const answering = HttpClient.make((request) =>
@@ -76,13 +89,33 @@ describe("private telemetry", () => {
   it.live(
     "through the CLI, waits for the lease and live route before touching Docker or publishing the binding",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const ran = MutableRef.make(A.empty<ToolRun>())
+      const ran = MutableRef.make(A.empty<ReadonlyArray<string>>())
+      const checkWithdrawn = (fs: FileSystem.FileSystem, root: string) =>
+        fs
+          .exists(root + "/.wrangler/private-telemetry/http-port")
+          .pipe(Effect.tap((exists) => Effect.sync(() => expect(exists).toBe(false))))
       const routePort = MutableRef.make(O.none<number>())
       const routeProbes = MutableRef.make(0)
       const result = yield* ranIn({
         tree: {},
         run: Effect.gen(function* () {
           const app = yield* App
+          const fs = yield* FileSystem.FileSystem
+          const withdrawn = checkWithdrawn(fs, app.dir)
+          const docker = Effect.fn("test.docker")(function* (
+            args: Array<string>
+          ): Effect.fn.Return<CommandOutput, PlatformError.PlatformError> {
+            MutableRef.update(ran, A.append(args))
+            const last = A.last(args).pipe(O.getOrElse(() => ""))
+            if (last === "-d" || last === "--volumes") {
+              expect(MutableRef.get(routeProbes)).toBe(2)
+              yield* withdrawn
+              return output("")
+            }
+            const ports: R.ReadonlyRecord<string, string> = { "3000": "40001", "4318": "40002", "4317": "40003" }
+            const native = R.get(ports, last).pipe(O.getOrElse(() => expect.unreachable("unknown container port")))
+            return output("127.0.0.1:" + native)
+          })
           const config = yield* inLockedChild()
           yield* Effect.gen(function* () {
             const proxy = yield* localProxy
@@ -101,22 +134,16 @@ describe("private telemetry", () => {
               "-f",
               app.file("telemetry", "compose.yaml")
             ]
-            const calls = ran.pipe(
-              MutableRef.get,
-              A.map((tool) => tool.args)
-            )
+            const calls = MutableRef.get(ran)
             expect(calls).toContainEqual([...base, "up", "-d"])
             expect(calls).toContainEqual([...base, "down", "--volumes"])
             expect(calls).toContainEqual(["alias", proxy.name("grafana"), "40001"])
             expect(MutableRef.get(routeProbes)).toBe(2)
-          }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
+          }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config), Effect.provide(dockerWith(docker)))
         }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
         tools: Effect.fnUntraced(function* (root): Effect.fn.Return<Partial<AppShape>, never, FileSystem.FileSystem> {
           const fs = yield* FileSystem.FileSystem
-          const receipt = root + "/.wrangler/private-telemetry/http-port"
-          const withdrawn = fs
-            .exists(receipt)
-            .pipe(Effect.tap((exists) => Effect.sync(() => expect(exists).toBe(false))))
+          const withdrawn = checkWithdrawn(fs, root)
           const lock = (tool: ToolRun) =>
             tool.args[0] === "--exclusive"
               ? withdrawn.pipe(Effect.as(""))
@@ -133,19 +160,6 @@ describe("private telemetry", () => {
               ? "\n200 1"
               : "No app registered for <strong>grafana</strong>\n404 1"
           })
-          const docker = Effect.fnUntraced(function* (
-            tool: ToolRun
-          ): Effect.fn.Return<string, PlatformError.PlatformError> {
-            const last = A.last(tool.args).pipe(O.getOrElse(() => ""))
-            if (last === "-d" || last === "--volumes") {
-              expect(MutableRef.get(routeProbes)).toBe(2)
-              yield* withdrawn
-              return ""
-            }
-            const ports: R.ReadonlyRecord<string, string> = { "3000": "40001", "4318": "40002", "4317": "40003" }
-            const native = R.get(ports, last).pipe(O.getOrElse(() => expect.unreachable("unknown container port")))
-            return "127.0.0.1:" + native
-          })
           const alias = (tool: ToolRun) =>
             Effect.sync(() => {
               expect(tool.args[0]).toBe("alias")
@@ -156,11 +170,11 @@ describe("private telemetry", () => {
           const capture: AppShape["capture"] = Effect.fnUntraced(function* (
             tool
           ): Effect.fn.Return<ToolAnswer, PlatformError.PlatformError> {
-            MutableRef.update(ran, A.append(tool))
+            MutableRef.update(ran, A.append(tool.args))
             const commands: R.ReadonlyRecord<
               string,
               (input: ToolRun) => Effect.Effect<string, PlatformError.PlatformError>
-            > = { flock: lock, curl, docker, portless: alias }
+            > = { flock: lock, curl, portless: alias }
             const run = R.get(commands, tool.command).pipe(O.getOrElse(() => expect.unreachable("unknown tool")))
             return { stdout: yield* run(tool), stderr: "", code: 0 }
           }, Effect.orDie)
@@ -178,7 +192,10 @@ describe("private telemetry", () => {
         tree: { ".wrangler/private-telemetry/http-port": "40002" },
         run: Effect.gen(function* () {
           const config = yield* inLockedChild()
-          yield* telemetry(["telemetry", "down"]).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
+          yield* telemetry(["telemetry", "down"]).pipe(
+            Effect.provideService(ConfigProvider.ConfigProvider, config),
+            Effect.provide(dockerWith(() => Effect.die("Docker ran while the lease was held")))
+          )
         }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
         tools: () =>
           Effect.succeed({
@@ -200,25 +217,46 @@ describe("private telemetry", () => {
     })
   )
 
+  const teardown = (run: (typeof Docker.Service)["run"], message: (project: string) => string) =>
+    ranIn({
+      tree: {},
+      run: Effect.gen(function* () {
+        const config = yield* inLockedChild()
+        yield* Effect.gen(function* () {
+          const proxy = yield* localProxy
+          const result = yield* telemetry(["telemetry", "down"]).pipe(Effect.result)
+          expect(result).toEqual(
+            Result.fail(CommandFailed.make({ message: message(proxy.name("inventory-telemetry")) }))
+          )
+        }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
+      }).pipe(Effect.provideService(HttpClient.HttpClient, answering), Effect.provide(dockerWith(run))),
+      tools: () =>
+        Effect.succeed({
+          installed: () => Effect.succeed("portless"),
+          capture: (tool) => Effect.succeed({ code: tool.command === "curl" ? 7 : 0, stdout: "", stderr: "" })
+        })
+    })
+
   it.effect(
     "explains missing Docker on teardown",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const result = yield* ranIn({
-        tree: {},
-        run: Effect.gen(function* () {
-          const config = yield* inLockedChild()
-          yield* telemetry(["telemetry", "down"]).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config))
-        }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
-        tools: () =>
-          Effect.succeed({
-            installed: () => Effect.succeed("portless"),
-            capture: (tool) =>
-              tool.command === "docker"
-                ? Effect.fail(ToolUnstarted.make({ tool: "docker", reason: "ENOENT" }))
-                : Effect.succeed({ code: tool.command === "curl" ? 7 : 0, stdout: "", stderr: "" })
-          })
-      })
-      expect(result.result).toEqual(Result.fail(CommandFailed.make({ message: noDocker })))
+    Effect.fn("test.missingDocker")(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const result = yield* teardown(
+        () => Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" })),
+        () => noDocker
+      )
+      expect(result.result).toEqual(Result.succeed(undefined))
+    })
+  )
+
+  it.effect(
+    "names the project and reports Compose stderr on a non-zero exit",
+    Effect.fn("test.composeFailure")(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const result = yield* teardown(
+        () =>
+          Effect.succeed({ exitCode: ChildProcessSpawner.ExitCode(1), stdout: "", stderr: "  daemon unavailable\n" }),
+        (project) => `Docker Compose failed for ${project}. daemon unavailable`
+      )
+      expect(result.result).toEqual(Result.succeed(undefined))
     })
   )
 
