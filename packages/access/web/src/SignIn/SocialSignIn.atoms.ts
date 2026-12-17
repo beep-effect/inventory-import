@@ -6,14 +6,18 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Atom from "effect/reactivity/Atom"
 
 import { promptOneTap } from "@beep/better-auth/Client"
 import { perKey } from "@beep/browser/PerKey"
 
+import { location } from "@inventory/ui/Route.atoms"
+
 import { signInSocial } from "../Access/Auth.browser.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
 import type { SocialProvider } from "./SocialSignIn.catalog.ts"
+import { socialReturnProblem } from "./SocialSignIn.rules.ts"
 
 const idlePrompt = Atom.make(Effect.void)
 
@@ -39,8 +43,6 @@ export const signInWithSocial = Atom.fn((provider: SocialProvider) => withPageCo
  *
  * @category constants
  */
-export const socialReturn = Atom.make(() =>
-  O.flatMap(O.fromNullishOr(globalThis.location), (location) =>
-    O.fromNullishOr(new URLSearchParams(location.search).get("error"))
-  )
+export const socialReturn = Atom.readable((get) =>
+  P.isUndefined(globalThis.window) ? O.none() : socialReturnProblem(get(location).params)
 )

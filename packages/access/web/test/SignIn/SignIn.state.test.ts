@@ -42,14 +42,14 @@ describe("SignIn.state", () => {
       asked,
       Message.cases.ProofChosen.make({ proof: "RecoveryCode" }),
       submit,
-      Message.cases.Refused.make({ problem: "That recovery code is wrong." })
+      Message.cases.Refused.make({ problem: "WrongRecoveryCode" })
     ])(SignInState.initial)
     expect(refused).toEqual(
       State.cases.Proving.make({
         methods: ["totp"],
         proof: "RecoveryCode",
         trust: false,
-        problem: O.some("That recovery code is wrong.")
+        problem: O.some("WrongRecoveryCode")
       })
     )
   })
@@ -71,6 +71,22 @@ describe("SignIn.state", () => {
     expect(SignInState.offersRecovery(SignInState.assumed)).toBe(true)
     const otpOnly = after([Message.cases.SecondFactorAsked.make({ methods: ["otp"] })])(SignInState.initial)
     expect(State.guards.Proving(otpOnly) && SignInState.offersRecovery(otpOnly)).toBe(false)
+  })
+
+  it("does not send an authenticator proof when the server asks only for an unsupported factor", () => {
+    const otpOnly = after([Message.cases.SecondFactorAsked.make({ methods: ["otp"] })])(SignInState.initial)
+    expect(SignInState.update(otpOnly, submit)).toEqual({ state: otpOnly, intents: [] })
+  })
+
+  it("checks a recovery code without asking to trust the browser", () => {
+    const proving = after([
+      asked,
+      Message.cases.TrustChosen.make({ trust: true }),
+      Message.cases.ProofChosen.make({ proof: "RecoveryCode" })
+    ])(SignInState.initial)
+    expect(SignInState.update(proving, submit).intents).toEqual([
+      Intent.cases.Verify.make({ proof: "RecoveryCode", code, trust: false })
+    ])
   })
 
   it("goes back to the password form", () => {

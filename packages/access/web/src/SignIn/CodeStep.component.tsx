@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/email-otp/email-otp.tsx
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -12,15 +14,17 @@ import * as Redacted from "effect/Redacted"
 
 import type * as React from "react"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { OTPInput, OTPInputGroup, OTPInputSlot } from "@inventory/ui/components/otp-input"
 
-import { codeStepWords, emailCodeWords } from "../Access/AuthWords.data.ts"
 import { codeStepOf } from "./CodeStep.atoms.ts"
+import { CodeStepStatus, codeStepBook, codeStepStatusBook } from "./CodeStep.catalog.ts"
 import { needsSecond, readAddressOf, readCodeOf } from "./CodeStep.rules.ts"
 import * as CodeStepState from "./CodeStep.state.ts"
+import { CodeStepProblem } from "./CodeStepProblem.component.tsx"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
 const codeSlots = A.range(0, 5)
@@ -35,17 +39,6 @@ type CodeStepProps = {
   readonly primary?: boolean
 }
 
-function CodeStepProblem({ problem }: { readonly problem: O.Option<string> }) {
-  return O.match(problem, {
-    onNone: () => null,
-    onSome: (sentence) => (
-      <p role="alert" className="text-sm text-destructive">
-        {sentence}
-      </p>
-    )
-  })
-}
-
 function CodeStepAddress({
   purpose,
   state,
@@ -58,7 +51,8 @@ function CodeStepAddress({
   readonly primary: boolean
 }) {
   const tell = useAtomSet(codeStepOf(purpose))
-  const words = codeStepWords[purpose]
+  const words = useAtomValue(readerWording)
+  const say = words.say(codeStepBook)
   const waiting = CodeStepState.State.guards.Sending(state)
   const wait = CodeStepState.waitOf(state)
   const problem = CodeStepState.State.guards.Asking(state) ? state.problem : O.none()
@@ -75,20 +69,30 @@ function CodeStepAddress({
     >
       {O.isNone(address) ? (
         <Field>
-          <FieldLabel htmlFor={id}>{words.addressLabel}</FieldLabel>
+          <FieldLabel htmlFor={id}>{say(`${purpose}Address`)}</FieldLabel>
           <Input
             id={id}
             name="email"
             type="email"
             autoComplete="email"
+            className="min-h-11"
+            readOnly={waiting}
             required
             defaultValue={O.match(typed, { onNone: () => "", onSome: Redacted.value })}
           />
         </Field>
       ) : null}
       <CodeStepProblem problem={problem} />
-      <Button type="submit" variant={primary ? "default" : "outline"} disabled={waiting || wait > 0}>
-        {wait > 0 ? `${emailCodeWords.sendIn}${wait}${emailCodeWords.seconds}` : words.send}
+      <Button
+        type="submit"
+        variant={primary ? "default" : "outline"}
+        size="touch"
+        className="h-auto min-h-11 whitespace-normal"
+        disabled={waiting || wait > 0}
+      >
+        {wait > 0
+          ? words.say(CodeStepStatus.cases.ResendIn.make({ seconds: wait }), codeStepStatusBook)
+          : say(`${purpose}Send`)}
       </Button>
     </form>
   )
@@ -102,14 +106,15 @@ function CodeStepEntry({
   fixed
 }: {
   readonly purpose: CodePurpose
-  readonly state: CodeStepState.State.Entering | CodeStepState.State.Checking
+  readonly state: CodeStepState.State.Entering | CodeStepState.State.Checking | CodeStepState.State.Sending
   readonly second: React.ReactNode
   readonly primary: boolean
   readonly fixed: boolean
 }) {
   const tell = useAtomSet(codeStepOf(purpose))
-  const words = codeStepWords[purpose]
-  const waiting = CodeStepState.State.guards.Checking(state)
+  const words = useAtomValue(readerWording)
+  const say = words.say(codeStepBook)
+  const waiting = !CodeStepState.State.guards.Entering(state)
   const wait = CodeStepState.waitOf(state)
   const problem = CodeStepState.State.guards.Entering(state) ? state.problem : O.none()
   const id = `${purpose}-code`
@@ -120,57 +125,70 @@ function CodeStepEntry({
         event.preventDefault()
         const form = event.currentTarget
         const read = O.filter(readCodeOf(form), ({ second }) => O.isSome(second) || !needsSecond(purpose))
-        O.map(read, ({ code, second }) => {
+        if (O.isSome(read)) {
           form.reset()
-          tell(CodeStepState.Message.cases.Submit.make({ code, second }))
-        })
+          tell(CodeStepState.Message.cases.Submit.make(read.value))
+        }
       }}
     >
-      <p role="status" className="text-sm">
-        {words.sentBefore}
-        <span className="font-medium">{Redacted.value(state.address)}</span>
-        {words.sentAfter}
+      <p role="status" className="text-sm wrap-anywhere">
+        {words.say(CodeStepStatus.cases[purpose].make({ address: Redacted.value(state.address) }), codeStepStatusBook)}
       </p>
       <Field>
-        <FieldLabel htmlFor={id}>{words.codeLabel}</FieldLabel>
+        <FieldLabel htmlFor={id}>{say(`${purpose}Code`)}</FieldLabel>
         <OTPInput
           id={id}
           name="code"
           maxLength={6}
+          pattern="digits"
+          required
+          readOnly={waiting}
           autoFocus
           aria-invalid={CodeStepState.State.guards.Entering(state) && state.codeWrong}
           aria-busy={waiting}
         >
           <OTPInputGroup>
             {A.map(codeSlots, (index) => (
-              <OTPInputSlot key={index} index={index} />
+              <OTPInputSlot key={index} index={index} className="h-11" />
             ))}
           </OTPInputGroup>
         </OTPInput>
       </Field>
       {second}
       <CodeStepProblem problem={problem} />
-      <Button type="submit" variant={primary ? "default" : "outline"} disabled={waiting}>
-        {words.submit}
+      <Button
+        type="submit"
+        variant={primary ? "default" : "outline"}
+        size="touch"
+        className="h-auto min-h-11 whitespace-normal"
+        disabled={waiting}
+      >
+        {say(`${purpose}Submit`)}
       </Button>
       {CodePurpose.is.NewAddress(purpose) ? null : (
         <Button
           type="button"
           variant="ghost"
+          size="touch"
+          className="h-auto min-h-11 whitespace-normal"
           disabled={waiting || wait > 0}
           onClick={() => tell(CodeStepState.Message.cases.Send.make({ address: state.address }))}
         >
-          {wait > 0 ? `${emailCodeWords.sendIn}${wait}${emailCodeWords.seconds}` : emailCodeWords.again}
+          {wait > 0
+            ? words.say(CodeStepStatus.cases.ResendIn.make({ seconds: wait }), codeStepStatusBook)
+            : say("Resend")}
         </Button>
       )}
       {fixed ? null : (
         <Button
           type="button"
           variant="ghost"
+          size="touch"
+          className="h-auto min-h-11 whitespace-normal"
           disabled={waiting}
           onClick={() => tell(CodeStepState.Message.cases.Back.make({}))}
         >
-          {emailCodeWords.otherAddress}
+          {say("UseAnotherAddress")}
         </Button>
       )}
     </form>
@@ -184,10 +202,16 @@ function CodeStepEntry({
  */
 export function CodeStep({ purpose, address, second, primary = false }: CodeStepProps) {
   const state = useAtomValue(codeStepOf(purpose))
+  const words = useAtomValue(readerWording)
   const fixed = O.fromNullishOr(address)
   return CodeStepState.State.match(state, {
     Asking: (asking) => <CodeStepAddress purpose={purpose} state={asking} address={fixed} primary={primary} />,
-    Sending: (sending) => <CodeStepAddress purpose={purpose} state={sending} address={fixed} primary={primary} />,
+    Sending: (sending) =>
+      sending.again ? (
+        <CodeStepEntry purpose={purpose} state={sending} second={second} primary={primary} fixed={O.isSome(fixed)} />
+      ) : (
+        <CodeStepAddress purpose={purpose} state={sending} address={fixed} primary={primary} />
+      ),
     Entering: (entering) => (
       <CodeStepEntry purpose={purpose} state={entering} second={second} primary={primary} fixed={O.isSome(fixed)} />
     ),
@@ -196,7 +220,7 @@ export function CodeStep({ purpose, address, second, primary = false }: CodeStep
     ),
     Done: () => (
       <p role="status" className="text-sm">
-        {codeStepWords[purpose].done}
+        {words.say(`${purpose}Done`, codeStepBook)}
       </p>
     )
   })

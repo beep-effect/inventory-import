@@ -5,48 +5,16 @@
  */
 
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
-import { sayError } from "@inventory/client/SayError.rules"
+import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 
-import { emailCodeWords } from "../Access/AuthWords.data.ts"
-import { authSentence } from "../Access/AuthWords.rules.ts"
-import { AuthStep } from "../Access/values/AuthStep.value.ts"
+import { CodeStepProblem } from "./CodeStepProblem.catalog.ts"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
-
-/**
- * The step whose words say a purpose's refusals.
- *
- * @category getters
- */
-export const stepOfPurpose = CodePurpose.match({
-  SignIn: () => AuthStep.Enum.SignIn,
-  ResetPassword: () => AuthStep.Enum.ResetPassword,
-  VerifyAddress: () => AuthStep.Enum.VerifyEmail,
-  CurrentAddress: () => AuthStep.Enum.ChangeEmail,
-  NewAddress: () => AuthStep.Enum.ChangeEmail
-})
-
-/**
- * The person's sentence for a failed send or check, in the step's words.
- *
- * @category getters
- */
-export const problemOf =
-  (step: AuthStep) =>
-  (error: unknown): string =>
-    retryAfterOf(error) > 0
-      ? emailCodeWords.waitToSend
-      : sayError(error, {
-          fields: {},
-          refusal: (caught) =>
-            BetterAuthRefused.is(caught)
-              ? O.some({ title: emailCodeWords.refusedTitle, sentence: authSentence({ refused: caught, step }) })
-              : O.none()
-        }).sentence
 
 /**
  * The seconds the server asked to wait before another try: 0 when it asked none.
@@ -57,6 +25,69 @@ export const retryAfterOf = (error: unknown): number =>
   BetterAuthRefused.is(error)
     ? O.match(error.retryAfter, { onNone: () => 0, onSome: (seconds) => Math.max(seconds, 0) })
     : 0
+
+/**
+ * The failure case when a check has no provider code the step knows.
+ *
+ * @category getters
+ */
+export const checkFailureOf = CodePurpose.match({
+  SignIn: (): CodeStepProblem => "SignInFailed",
+  ResetPassword: (): CodeStepProblem => "ResetFailed",
+  VerifyAddress: (): CodeStepProblem => "VerifyFailed",
+  CurrentAddress: (): CodeStepProblem => "ChangeFailed",
+  NewAddress: (): CodeStepProblem => "ChangeFailed"
+})
+
+const codeProblems: R.ReadonlyRecord<string, CodeStepProblem> = {
+  INVALID_OTP: "WrongEmailCode",
+  OTP_EXPIRED: "ExpiredEmailCode",
+  OTP_HAS_EXPIRED: "ExpiredEmailCode",
+  TOO_MANY_ATTEMPTS: "EmailAttemptsUsed",
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "EmailAttemptsUsed",
+  INVALID_CODE: "WrongAuthenticatorCode",
+  INVALID_BACKUP_CODE: "WrongRecoveryCode",
+  INVALID_TWO_FACTOR_COOKIE: "ExpiredChallenge",
+  INVALID_EMAIL: "InvalidEmail",
+  USER_ALREADY_EXISTS: "AddressTaken",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "AddressTaken",
+  PASSWORD_TOO_SHORT: "PasswordTooShort",
+  PASSWORD_TOO_LONG: "PasswordTooLong",
+  PASSWORD_COMPROMISED: "PasswordCompromised",
+  MISSING_RESPONSE: "ChallengeMissing",
+  VERIFICATION_FAILED: "ChallengeRefused",
+  BANNED_USER: "Banned"
+}
+
+const secondFactorProblems: R.ReadonlyRecord<string, CodeStepProblem> = {
+  OTP_EXPIRED: "ExpiredAuthenticatorCode",
+  OTP_HAS_EXPIRED: "ExpiredAuthenticatorCode",
+  TOO_MANY_ATTEMPTS: "SecondFactorAttemptsUsed",
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "SecondFactorAttemptsUsed"
+}
+
+/**
+ * Classifies a refusal for rendering in the current language. The same provider code can give different next steps
+ * depending on whether the proof came from email or an authenticator.
+ *
+ * @category getters
+ */
+export const codeProblemOf =
+  (step: "Send" | "Check" | "SecondFactor") =>
+  ({ error, fallback }: { readonly error: unknown; readonly fallback: CodeStepProblem }): CodeStepProblem => {
+    if (ChunkNotLoaded.is(error)) return "Reload"
+    if (!BetterAuthRefused.is(error)) return fallback
+    if (step === "Send" && retryAfterOf(error) > 0) return "WaitToSend"
+    if (O.contains(error.status, 429)) return "RateLimited"
+    const known = O.flatMap(error.code, (code) =>
+      O.orElse(step === "SecondFactor" ? R.get(secondFactorProblems, code) : O.none(), () => R.get(codeProblems, code))
+    )
+    if (O.isSome(known)) return known.value
+    if (O.isNone(error.status)) return "Disconnected"
+    if (O.contains(error.sentence, "Email already in use")) return "AddressTaken"
+    if (fallback === "ChangeFailed" && O.contains(error.status, 401)) return "SessionEnded"
+    return fallback
+  }
 
 const secret = S.RedactedFromValue(S.String)
 

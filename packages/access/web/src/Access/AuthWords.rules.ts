@@ -13,8 +13,19 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
 
-import { addressTaken, byCode, signInAsRefused, signUpClosed, tooManyAttempts } from "./AuthWords.data.ts"
+import { signInBook } from "../SignIn/SignInWords.catalog.ts"
+import { socialSignInProblemBook } from "../SignIn/SocialSignIn.catalog.ts"
+import {
+  addressTaken,
+  byCode,
+  credentialProblems,
+  signInAsRefused,
+  signUpClosed,
+  tooManyAttempts
+} from "./AuthWords.data.ts"
 import { AuthStep } from "./values/AuthStep.value.ts"
 
 /** Said, by the step asked, of a refusal with no code the app knows. */
@@ -36,16 +47,21 @@ const notDone = AuthStep.match({
  */
 const sentenceOfAnswer = ({
   refused,
-  step
+  step,
+  words
 }: {
   readonly refused: BetterAuthRefused
   readonly step: AuthStep
+  readonly words: WordsShape
 }): O.Option<string> => {
   if (O.contains(refused.status, 429)) return O.some(tooManyAttempts)
   // A test account the menu could not sign in as has its own sentence, whatever the code: the person typed nothing to
   // check. With no answer at all, the connection is what to check.
   if (AuthStep.is.SignInAs(step) && O.isSome(refused.status)) return O.some(signInAsRefused)
+  if (O.contains(refused.code, "BANNED_USER")) return O.some(words.say("Banned", socialSignInProblemBook))
   // A code the app has a sentence for; no code, or one it does not know, is said by the status, then by the step.
+  const credential = O.flatMap(refused.code, (code) => R.get(credentialProblems, code))
+  if (O.isSome(credential)) return O.some(words.say(credential.value, signInBook))
   const known = O.flatMap(refused.code, (code) => R.get(byCode, code))
   if (O.isSome(known)) return known
   return O.contains(refused.sentence, "Email already in use") ? O.some(addressTaken) : O.none()
@@ -88,12 +104,17 @@ const sentenceOfStatus = ({
  */
 export const authSentence = ({
   refused,
-  step
+  step,
+  words
 }: {
   readonly refused: BetterAuthRefused
   readonly step: AuthStep
+  readonly words?: WordsShape
 }): string => {
-  const answered = sentenceOfAnswer({ refused, step })
+  const answered = O.match(O.fromNullishOr(words), {
+    onNone: () => sentenceOfAnswer({ refused, step, words: English.words }),
+    onSome: (reader) => sentenceOfAnswer({ refused, step, words: reader })
+  })
   if (O.isSome(answered)) return answered.value
   return sentenceOfStatus({ refused, step })
 }

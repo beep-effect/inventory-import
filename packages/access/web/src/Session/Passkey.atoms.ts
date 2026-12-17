@@ -8,8 +8,11 @@ import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 
 import { memberPasskeys } from "@beep/better-auth/Client"
+import { SignInOutcome } from "@beep/better-auth/ClientSchema"
 import { perKey } from "@beep/browser/PerKey"
 
+import * as SignInState from "../SignIn/SignIn.state.ts"
+import { signInCard } from "../SignIn/SignInCard.atoms.ts"
 import { withFreshSignIn } from "./FreshSignIn.atoms.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
@@ -34,7 +37,7 @@ export const passkeySettingsOf = perKey((_member: string) => {
         withFreshSignIn,
         Effect.tap(() => Effect.sync(() => get.refresh(list)))
       )
-    ),
+    ).pipe(Atom.keepAlive),
     remove: Atom.fn((id: string, get) =>
       memberPasskeys.remove(id).pipe(Effect.tap(() => Effect.sync(() => get.refresh(list))))
     )
@@ -47,5 +50,13 @@ export const passkeySettingsOf = perKey((_member: string) => {
  * @category constants
  */
 export const signInWithPasskey = Atom.fn((_: void, get) =>
-  memberPasskeys.signIn.pipe(Effect.tap(() => Effect.sync(() => get.set(refreshSession, undefined))))
-)
+  memberPasskeys.signIn.pipe(
+    Effect.map(
+      SignInOutcome.match({
+        SignedIn: () => get.set(refreshSession, undefined),
+        SecondFactorAsked: ({ methods }) =>
+          get.set(signInCard, SignInState.Message.cases.SecondFactorAsked.make({ methods }))
+      })
+    )
+  )
+).pipe(Atom.keepAlive)

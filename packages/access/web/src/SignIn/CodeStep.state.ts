@@ -17,10 +17,11 @@ import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
+import { CodeStepProblem } from "./CodeStepProblem.catalog.ts"
 
 const Address = S.Redacted(S.String).annotate({ description: "The address the code goes to, as the person typed it" })
-const Problem = S.OptionFromNullOr(S.String).annotateKey({
-  description: "What went wrong with the last send or code, in the person's words; none when nothing did"
+const Problem = S.OptionFromNullOr(CodeStepProblem).annotateKey({
+  description: "What went wrong with the last send or code, as a message case; none when nothing did"
 })
 const Wait = S.Int.annotateKey({ description: "Seconds before another code may be sent; 0 when one may be sent now" })
 
@@ -72,7 +73,7 @@ export declare namespace State {
     export interface Encoded {
       readonly _tag: "Asking"
       readonly address: Redacted.Redacted<string> | null
-      readonly problem: string | null
+      readonly problem: CodeStepProblem.Encoded | null
       readonly wait: number
     }
   }
@@ -120,7 +121,7 @@ export declare namespace State {
     export interface Encoded {
       readonly _tag: "Entering"
       readonly address: Redacted.Redacted<string>
-      readonly problem: string | null
+      readonly problem: CodeStepProblem.Encoded | null
       readonly codeWrong: boolean
       readonly wait: number
     }
@@ -191,14 +192,14 @@ export const Message = S.TaggedUnion({
   /** The server took the send. */
   Sent: {},
   /** The server refused the send; `wait` is its X-Retry-After, 0 without one. */
-  SendRefused: { problem: S.String, wait: Wait },
+  SendRefused: { problem: CodeStepProblem, wait: Wait },
   /** The person entered the code, with the step's second box (a new password, a new address) where it has one. */
   Submit: {
     code: Secret,
     second: S.OptionFromNullOr(Secret).annotateKey({ description: "The step's second box, where it has one" })
   },
   /** The server refused the code. */
-  Refused: { problem: S.String, wait: Wait },
+  Refused: { problem: CodeStepProblem, wait: Wait },
   /** The code was right. */
   Accepted: {},
   /** A second passed. */
@@ -270,7 +271,7 @@ export declare namespace Message {
      */
     export interface Encoded {
       readonly _tag: "SendRefused"
-      readonly problem: string
+      readonly problem: CodeStepProblem.Encoded
       readonly wait: number
     }
   }
@@ -316,7 +317,7 @@ export declare namespace Message {
      */
     export interface Encoded {
       readonly _tag: "Refused"
-      readonly problem: string
+      readonly problem: CodeStepProblem.Encoded
       readonly wait: number
     }
   }
@@ -530,15 +531,14 @@ export const update: {
    * **Example** (Sending a code from the address box)
    *
    * ```ts
-   * import { strict as assert } from "node:assert"
    * import { pipe } from "effect/Function"
    * import * as Redacted from "effect/Redacted"
    * import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
    *
    * const send = CodeStepState.Message.cases.Send.make({ address: Redacted.make("dana@example.com") })
    * const next = pipe(CodeStepState.initial, CodeStepState.update(send))
-   * assert.equal(next.state._tag, "Sending")
-   * assert.equal(next.intents[0]?._tag, "SendCode")
+   * next.state._tag // => "Sending"
+   * next.intents[0]?._tag // => "SendCode"
    * ```
    */
   (message: Message): (state: State) => Stepped
@@ -548,11 +548,10 @@ export const update: {
    * **Example** (A tick with nothing to wait for)
    *
    * ```ts
-   * import { strict as assert } from "node:assert"
    * import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
    *
    * const next = CodeStepState.update(CodeStepState.initial, CodeStepState.Message.cases.Tick.make({}))
-   * assert.equal(next.state, CodeStepState.initial)
+   * next.state === CodeStepState.initial // => true
    * ```
    */
   (state: State, message: Message): Stepped
@@ -593,7 +592,10 @@ export const update: {
             state: State.cases.Entering.make({
               address: state.address,
               problem: O.some(problem),
-              codeWrong: true,
+              codeWrong:
+                CodeStepProblem.is.WrongEmailCode(problem) ||
+                CodeStepProblem.is.ExpiredEmailCode(problem) ||
+                CodeStepProblem.is.EmailAttemptsUsed(problem),
               wait: Math.max(wait, state.wait)
             }),
             wait

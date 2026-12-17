@@ -1,40 +1,245 @@
 /**
- * Runs the fresh sign-in: the prompt's state, the password or passkey check through the driver, and the action that
- * waits for it. `withFreshSignIn` wraps an action the server may refuse as not fresh: it opens the prompt, waits, and
- * tries the action again once the person proved it is them.
+ * Runs proofs through the auth driver and retries the waiting action once the same account is fresh.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { memberPasskeys } from "@beep/better-auth/Client"
-import { Credentials, FreshSignInNeeded, PromptCancelled, SignInOutcome } from "@beep/better-auth/ClientSchema"
-import { Email } from "@beep/schema/Email"
+import { memberPasskeys, withFreshAccount } from "@beep/better-auth/Client"
+import {
+  BetterAuthRefused,
+  Credentials,
+  FreshSignInNeeded,
+  PromptCancelled,
+  SignInOutcome
+} from "@beep/better-auth/ClientSchema"
+import type { Email } from "@beep/schema/Email"
+
+import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { UserId } from "@inventory/kernel/Ids"
 
 import { auth } from "../Access/Auth.browser.ts"
-import { freshSignInWords } from "../Access/AuthWords.data.ts"
-import { AuthStep } from "../Access/values/AuthStep.value.ts"
-import { problemOf } from "../SignIn/CodeStep.rules.ts"
+import { authAnswer } from "./AuthAnswer.browser.ts"
+import { FreshSignInProblem } from "./FreshSignIn.catalog.ts"
 import * as FreshSignInState from "./FreshSignIn.state.ts"
-import { sessionView } from "./Session.atoms.ts"
+import { confirmingAccount, refreshSession, sessionView } from "./Session.atoms.ts"
+import { askSession } from "./Session.runtime.ts"
 
-/** The prompt's state, kept for the page's life. */
+const { Intent, Message, State } = FreshSignInState
+const problems = FreshSignInProblem.cases
 const held = Atom.make(FreshSignInState.initial).pipe(Atom.keepAlive)
 
-/** The action waiting for the prompt: told true to try again, false to fail as it was. None while none waits. */
-const waiting = Atom.make(O.none<Deferred.Deferred<boolean>>()).pipe(Atom.keepAlive)
+interface Pending {
+  readonly answer: Deferred.Deferred<boolean>
+  readonly email: Email
+  readonly account: UserId
+  readonly organization: O.Option<string>
+}
+
+const waiting = Atom.make(O.none<Pending>()).pipe(Atom.keepAlive)
+
+const activeAccount = authAnswer({
+  path: "/api/auth/browser-accounts/list",
+  init: { method: "GET" }
+}).pipe(
+  Effect.flatMap(S.decodeUnknownEffect(S.Struct({ current: UserId }))),
+  Effect.map(({ current }) => current)
+)
+
+const encodeSelection = S.encodeEffect(
+  S.fromJsonString(
+    S.Struct({
+      current: S.optionalKey(UserId),
+      account: S.optionalKey(UserId)
+    })
+  )
+)
+
+const changeAccount = (input: {
+  readonly path: "remember" | "continue"
+  readonly body: { readonly current?: UserId; readonly account?: UserId }
+}) =>
+  encodeSelection(input.body).pipe(
+    Effect.flatMap((body) =>
+      authAnswer({
+        path: "/api/auth/browser-accounts/" + input.path,
+        init: { method: "POST", body, headers: { "content-type": "application/json" } }
+      })
+    ),
+    Effect.mapError(() => problems.IdentityChanged.make({}))
+  )
+
+const currentSession = askSession(() => {})
+
+const pendingChallenge = authAnswer({
+  path: "/api/auth/browser-accounts/remaining",
+  init: { method: "GET" }
+}).pipe(Effect.flatMap(S.decodeUnknownEffect(S.Struct({ accounts: S.Array(S.Struct({ id: UserId })) }))))
+
+const requireChallenge = (pending: Pending) =>
+  pendingChallenge.pipe(
+    Effect.mapError(() => problems.TryAgain.make({})),
+    Effect.filterOrFail(
+      ({ accounts }) => A.some(accounts, ({ id }) => id === pending.account),
+      () => problems.IdentityChanged.make({})
+    )
+  )
+const sameWorkspace = (expected: Pending) => (answer: SessionState) =>
+  SessionState.actorOf(answer).pipe(
+    O.map(({ organizationId }) => organizationId),
+    Eq.equals(expected.organization)
+  )
+
+const sameAddress = (pending: Pending) => (answer: SessionState) =>
+  !SessionState.guards.SignedOut(answer) && Eq.equals(pending.email, answer.email)
+
+const requireAccount = (pending: Pending) =>
+  activeAccount.pipe(
+    Effect.mapError(() => problems.IdentityChanged.make({})),
+    Effect.filterOrFail(
+      (active) => active === pending.account,
+      () => problems.IdentityChanged.make({})
+    )
+  )
+
+/** Keep the old account available if the password or passkey causes Better Auth to clear the active cookie. */
+const remember = (pending: Pending) =>
+  requireAccount(pending).pipe(
+    Effect.andThen(changeAccount({ path: "remember", body: { current: pending.account } })),
+    Effect.mapError(() => problems.IdentityChanged.make({}))
+  )
+
+/** Confirm the account first, then restore its organization selection if the replacement session lost it. */
+const confirm = (pending: Pending) =>
+  requireAccount(pending).pipe(
+    Effect.andThen(currentSession),
+    Effect.filterOrFail(sameAddress(pending), () => problems.IdentityChanged.make({})),
+    Effect.flatMap((answer) =>
+      sameWorkspace(pending)(answer)
+        ? Effect.void
+        : O.match(pending.organization, {
+            onNone: () => Effect.fail(problems.IdentityChanged.make({})),
+            onSome: (organizationId) =>
+              auth.setActiveOrganization(organizationId).pipe(
+                Effect.andThen(requireAccount(pending)),
+                Effect.andThen(currentSession),
+                Effect.filterOrFail(
+                  (answer) => sameAddress(pending)(answer) && sameWorkspace(pending)(answer),
+                  () => problems.IdentityChanged.make({})
+                ),
+                Effect.asVoid
+              )
+          })
+    ),
+    Effect.mapError(() => problems.IdentityChanged.make({}))
+  )
+
+/** Continue a cleared cookie only. A choice made in another tab belongs to that tab. */
+const restoreOriginal = (pending: Pending) =>
+  activeAccount.pipe(
+    Effect.matchEffect({
+      onFailure: () =>
+        changeAccount({ path: "continue", body: { account: pending.account } }).pipe(
+          Effect.andThen(confirm(pending)),
+          Effect.as(Message.cases.Restored.make({}))
+        ),
+      onSuccess: (current): Effect.Effect<FreshSignInState.Message, FreshSignInProblem> =>
+        current === pending.account
+          ? confirm(pending).pipe(Effect.as(Message.cases.Restored.make({})))
+          : Effect.succeed(Message.cases.AccountSwitched.make({}))
+    }),
+    Effect.orElseSucceed(() => Message.cases.RestoreFailed.make({}))
+  )
+
+const isProblem = S.is(FreshSignInProblem)
+
+const proofProblem = (error: unknown): FreshSignInProblem => {
+  if (isProblem(error)) return error
+  if (PromptCancelled.is(error)) return problems.PromptClosed.make({})
+  if (!BetterAuthRefused.is(error)) return problems.TryAgain.make({})
+  if (O.contains(error.status, 429)) return problems.WaitToTry.make({})
+  return O.match(error.code, {
+    onNone: () => problems.TryAgain.make({}),
+    onSome: (code) => {
+      if (code === "FRESH_ACCOUNT_CHANGED") return problems.IdentityChanged.make({})
+      if (code === "MISSING_RESPONSE") return problems.MissingChallenge.make({})
+      if (code === "VERIFICATION_FAILED") return problems.ChallengeFailed.make({})
+      if (code === "INVALID_EMAIL_OR_PASSWORD") return problems.PasswordWrong.make({})
+      if (code === "INVALID_CODE") return problems.CodeWrong.make({})
+      if (code === "INVALID_BACKUP_CODE") return problems.RecoveryWrong.make({})
+      if (code === "INVALID_TWO_FACTOR_COOKIE") return problems.ChallengeExpired.make({})
+      if (code === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE") return problems.ChallengeAttemptsUsed.make({})
+      if (code === "ACCOUNT_TEMPORARILY_LOCKED") return problems.WaitToTry.make({})
+      return problems.TryAgain.make({})
+    }
+  })
+}
+
+type Check = Exclude<FreshSignInState.Intent, { readonly _tag: "Resume" }>
+
+const refused = (error: unknown) => Message.cases.Refused.make({ problem: proofProblem(error) })
+const accepted = Message.cases.Accepted.make({})
+
+const didSignIn = (pending: Pending) =>
+  confirm(pending).pipe(Effect.match({ onSuccess: () => accepted, onFailure: refused }))
+
+const check = Atom.fn(
+  Effect.fnUntraced(function* (intent: Check, get: Atom.FnContext): Effect.fn.Return<void> {
+    const pending = get(waiting)
+    if (O.isNone(pending)) return
+    const owner = pending.value
+    const afterCredential = SignInOutcome.match({
+      SignedIn: () => didSignIn(owner),
+      SecondFactorAsked: ({ methods }) => Effect.succeed(Message.cases.SecondFactorAsked.make({ methods }))
+    })
+    const message = yield* Intent.match(intent, {
+      CheckPassword: ({ password }) =>
+        remember(owner).pipe(
+          Effect.andThen(auth.signIn(Credentials.make({ email: owner.email, password }))),
+          Effect.matchEffect({
+            onFailure: (error) => Effect.succeed(refused(error)),
+            onSuccess: SignInOutcome.match({
+              SignedIn: () => didSignIn(owner),
+              SecondFactorAsked: ({ methods }) => Effect.succeed(Message.cases.SecondFactorAsked.make({ methods }))
+            })
+          })
+        ),
+      CheckPasskey: () =>
+        remember(owner).pipe(
+          Effect.andThen(memberPasskeys.signIn),
+          Effect.matchEffect({
+            onSuccess: afterCredential,
+            onFailure: (error) => Effect.succeed(refused(error))
+          })
+        ),
+      Verify: ({ proof, code }) =>
+        requireChallenge(owner).pipe(
+          Effect.andThen(auth.verifySecondFactor({ proof, code, trustBrowser: false })),
+          Effect.matchEffect({
+            onSuccess: () => didSignIn(owner),
+            onFailure: (error) => Effect.succeed(refused(error))
+          })
+        ),
+      Restore: () => restoreOriginal(owner),
+      Resume: () => Effect.succeed(Message.cases.Closed.make({}))
+    }).pipe(withFreshAccount(owner.account))
+    get.set(freshSignIn, message)
+    // An interrupted caller still lets the current cookie write finish, then dismisses the prompt.
+    if (!Message.guards.RestoreFailed(message) && Deferred.isDoneUnsafe(owner.answer))
+      get.set(freshSignIn, Message.cases.Closed.make({}))
+  })
+).pipe(Atom.keepAlive)
 
 /**
- * The fresh sign-in prompt: read its state, write a message to it. Writing publishes the next state, then starts the
- * work it asks for.
- *
+ * Read the prompt state or send it a message. The next state is installed before the proof starts.
  * @category constants
  */
 export const freshSignIn: Atom.Writable<FreshSignInState.State, FreshSignInState.Message> = Atom.writable(
@@ -42,65 +247,21 @@ export const freshSignIn: Atom.Writable<FreshSignInState.State, FreshSignInState
   (ctx, message) => {
     const { state, intents } = FreshSignInState.update(ctx.get(held), message)
     ctx.set(held, state)
+    ctx.set(confirmingAccount, !State.guards.Closed(state) && !State.guards.Asking(state))
     for (const intent of intents) {
-      FreshSignInState.Intent.match(intent, {
-        CheckPassword: ({ password }) => ctx.set(checkPassword, password),
-        CheckPasskey: () => ctx.set(checkPasskey, undefined),
-        Resume: ({ again }) => {
-          O.map(ctx.get(waiting), (deferred) => Deferred.doneUnsafe(deferred, Effect.succeed(again)))
-          ctx.set(waiting, O.none())
-        }
-      })
+      if (Intent.guards.Resume(intent)) {
+        const pending = ctx.get(waiting)
+        ctx.set(waiting, O.none())
+        ctx.set(refreshSession, undefined)
+        O.map(pending, ({ answer }) => Deferred.doneUnsafe(answer, Effect.succeed(intent.again)))
+      } else ctx.set(check, intent)
     }
   }
 )
 
-/** Tell the prompt the proof was accepted, or refused with this sentence. */
-const tell = (message: FreshSignInState.Message) =>
-  Effect.map(AtomRegistry.AtomRegistry, (registry) => registry.set(freshSignIn, message))
-
-const accepted = tell(FreshSignInState.Message.cases.Accepted.make({}))
-const refused = (problem: string) => tell(FreshSignInState.Message.cases.Refused.make({ problem }))
-
 /**
- * Signs in again as the signed-in account with its password. An account whose password asks a second factor is told to
- * use a passkey.
- */
-const checkPassword = Atom.fn((password: Redacted.Redacted<string>, get) => {
-  const current: O.Option<Redacted.Redacted<string>> = get(sessionView).email
-  return current.pipe(
-    O.map(Redacted.value<string>),
-    O.flatMap(S.decodeOption(Email)),
-    O.match({
-      onNone: () => refused(freshSignInWords.noAddress),
-      onSome: (email) =>
-        auth.signIn(Credentials.make({ email, password })).pipe(
-          Effect.matchEffect({
-            onSuccess: SignInOutcome.match({
-              SignedIn: () => accepted,
-              SecondFactorAsked: () => refused(freshSignInWords.secondFactor)
-            }),
-            onFailure: (error) => refused(error.pipe(problemOf(AuthStep.Enum.SignIn)))
-          })
-        )
-    })
-  )
-}).pipe(Atom.keepAlive)
-
-/** Signs in again with a passkey: the browser's prompt. */
-const checkPasskey = Atom.fn((_: void) =>
-  memberPasskeys.signIn.pipe(
-    Effect.matchEffect({
-      onSuccess: () => accepted,
-      onFailure: (error) =>
-        refused(PromptCancelled.is(error) ? freshSignInWords.promptClosed : problemOf(AuthStep.Enum.SignIn)(error))
-    })
-  )
-).pipe(Atom.keepAlive)
-
-/**
- * Run an action the server may refuse as not fresh: on that refusal the prompt opens over the page, and the action is
- * tried again once the person proved it is them. Closing the prompt fails it with the refusal it had.
+ * Open the prompt on a freshness refusal and retry once. A concurrent action retains its own refusal while this
+ * prompt belongs to the first action. Closing it returns that action's original refusal.
  *
  * @category combinators
  */
@@ -112,11 +273,50 @@ export const withFreshSignIn = <A, E, R>(
       (error): error is E & FreshSignInNeeded => FreshSignInNeeded.is(error),
       Effect.fnUntraced(function* (error): Effect.fn.Return<A, E, R | AtomRegistry.AtomRegistry> {
         const registry = yield* AtomRegistry.AtomRegistry
+        if (!State.guards.Closed(registry.get(held))) return yield* error
+        const page = registry.get(sessionView)
+        const pageEmail = page.email
+        if (O.isNone(pageEmail)) return yield* error
+        const account = yield* Effect.mapError(activeAccount, () => error)
+        const session = yield* Effect.mapError(currentSession, () => error)
+        if (SessionState.guards.SignedOut(session)) return yield* error
+        if (!Eq.equals(pageEmail.value, session.email)) return yield* error
+        const organization = O.map(page.actor, ({ organizationId }) => organizationId)
+        if (
+          !Eq.equals(
+            organization,
+            O.map(SessionState.actorOf(session), ({ organizationId }) => organizationId)
+          )
+        )
+          return yield* error
+        const passkeyAvailable = O.exists(page.features, ({ passkey }) => O.contains(passkey, true))
+          ? yield* memberPasskeys.list.pipe(
+              withFreshAccount(account),
+              Effect.map(A.isReadonlyArrayNonEmpty),
+              Effect.orElseSucceed(() => false)
+            )
+          : false
         const answer = yield* Deferred.make<boolean>()
-        registry.set(waiting, O.some(answer))
-        registry.set(freshSignIn, FreshSignInState.Message.cases.Needed.make({}))
-        const again = yield* Deferred.await(answer)
-        return again ? yield* action : yield* error
+        if (!State.guards.Closed(registry.get(held))) return yield* error
+        registry.set(
+          waiting,
+          O.some({
+            answer,
+            account,
+            email: pageEmail.value,
+            organization
+          })
+        )
+        registry.set(freshSignIn, Message.cases.Needed.make({ passkeyAvailable }))
+        const again = yield* Deferred.await(answer).pipe(
+          Effect.onInterrupt(() =>
+            Effect.sync(() => {
+              if (Deferred.doneUnsafe(answer, Effect.succeed(false)))
+                registry.set(freshSignIn, Message.cases.Closed.make({}))
+            })
+          )
+        )
+        return again ? yield* action.pipe(withFreshAccount(account)) : yield* error
       })
     )
   )

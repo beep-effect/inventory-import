@@ -5,6 +5,7 @@
  */
 
 import type { Book } from "@beep/locale/Catalog"
+import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
@@ -41,6 +42,96 @@ export const socialProviderBook = {
     google: "Sign in with Google",
     microsoft: "Sign in with Microsoft"
   },
-  es: {},
+  es: {
+    google: modelEntry({
+      text: "Inicie sesión con Google",
+      sourceHash: "1dbcee6824432178cc78fb788a641916632604e164350ba5df29375d365f31fa",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    microsoft: modelEntry({
+      text: "Inicie sesión con Microsoft",
+      sourceHash: "92fa49e9883214e51f4865dd3cabcd78793d66c73ffc604809f4c6d09d8e415a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    })
+  },
   "es-MX": {}
 } satisfies Book<typeof SocialProvider>
+
+/**
+ * A social sign-in failure the card can explain
+ *
+ * @category models
+ */
+export const SocialSignInProblem = LiteralKit(["Cancelled", "Expired", "Unverified", "Banned", "Unavailable"]).pipe(
+  $I.annotate("SocialSignInProblem", { description: "A social sign-in failure the card can explain" })
+)
+
+export type SocialSignInProblem = typeof SocialSignInProblem.Type
+
+export declare namespace SocialSignInProblem {
+  /**
+   * The card's message case.
+   *
+   * @category models
+   */
+  export type Encoded = "Cancelled" | "Expired" | "Unverified" | "Banned" | "Unavailable"
+}
+
+/**
+ * The card's red line for each failed provider return.
+ *
+ * @category constants
+ */
+export const socialSignInProblemBook = {
+  cases: SocialSignInProblem,
+  en: {
+    Cancelled: "Sign-in was cancelled. Try again or choose another sign-in method.",
+    Expired: "This sign-in attempt has expired or is no longer valid. Start sign-in again.",
+    Unverified:
+      "This sign-in needs an email address verified by your provider and by Inventory. Verify your address or sign in with your password.",
+    Banned: "This account is banned. Contact your administrator for help.",
+    Unavailable: "That provider did not sign you in. Try again or choose another sign-in method."
+  },
+  es: {
+    Cancelled: modelEntry({
+      text: "Se canceló el inicio de sesión. Vuelva a intentarlo o elija otro método de inicio de sesión.",
+      sourceHash: "d79361998b8557b6fbc45f27ca61c61a7bbab47d34b4582a773244491a9693e3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Expired: modelEntry({
+      text: "Este intento de inicio de sesión ha caducado o ya no es válido. Vuelva a iniciar sesión.",
+      sourceHash: "df2d0541468b80334168a7d08216e885c7098c22a4fff5bdea4017218ee24d36",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Unverified: modelEntry({
+      text: "Este inicio de sesión requiere una dirección de correo electrónico verificada por su proveedor y por Inventory. Verifique su dirección o inicie sesión con su contraseña.",
+      sourceHash: "5373a21e1bcde76f34635b6350c18eace3a23e6f255fa580aadcc6f98f86dfb0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Banned: modelEntry({
+      text: "Esta cuenta está suspendida. Póngase en contacto con su administrador para obtener ayuda.",
+      sourceHash: "5bb36ba6a1832214265dc98cc0c1fd4ed2ed3e3b9bfd8deadeda6b3b1b58a20c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Unavailable: modelEntry({
+      text: "Ese proveedor no le permitió iniciar sesión. Vuelva a intentarlo o elija otro método de inicio de sesión.",
+      sourceHash: "7a9374785fe2247237a82525b651ac5ca8d9aba5e8f36221c4674c25140c30d7",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    })
+  },
+  "es-MX": {}
+} satisfies Book<typeof SocialSignInProblem>

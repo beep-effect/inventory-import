@@ -15,7 +15,7 @@ import { perKey } from "@beep/browser/PerKey"
 
 import { auth } from "../Access/Auth.browser.ts"
 import { refreshSession } from "../Session/Session.atoms.ts"
-import { problemOf, retryAfterOf, stepOfPurpose } from "./CodeStep.rules.ts"
+import { checkFailureOf, codeProblemOf, retryAfterOf } from "./CodeStep.rules.ts"
 import * as CodeStepState from "./CodeStep.state.ts"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
@@ -102,7 +102,10 @@ const answer = ({
         registry.set(
           codeStepOf(purpose),
           CodeStepState.Message.cases[refused].make({
-            problem: problemOf(stepOfPurpose(purpose))(error),
+            problem:
+              refused === "SendRefused"
+                ? codeProblemOf("Send")({ error, fallback: "SendFailed" })
+                : codeProblemOf("Check")({ error, fallback: checkFailureOf(purpose) }),
             wait: retryAfterOf(error)
           })
         )
@@ -118,7 +121,7 @@ const sendCodeOf = perKey((purpose: CodePurpose) =>
   ).pipe(Atom.keepAlive)
 )
 
-/** After a code is right: sign-in and a new address read the session again; the current address opens the new one's step. */
+/** After a code is right: sign-in and a verified or new address read the session again; the current address opens the new one's step. */
 const afterAccepted = ({
   purpose,
   check
@@ -130,7 +133,7 @@ const afterAccepted = ({
     CodePurpose.match(purpose, {
       SignIn: () => registry.set(refreshSession, undefined),
       ResetPassword: () => undefined,
-      VerifyAddress: () => undefined,
+      VerifyAddress: () => registry.set(refreshSession, undefined),
       CurrentAddress: () =>
         O.map(check.second, (address) =>
           registry.set(codeStepOf("NewAddress"), CodeStepState.Message.cases.Send.make({ address }))

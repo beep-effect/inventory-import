@@ -16,6 +16,8 @@ import * as ReactDOM from "react-dom"
 import * as ReactDOMClient from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import * as English from "@beep/locale/English"
+
 import { redeemHandoff } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffSignIn } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { changeEmailOpen } from "@inventory/access-web/Session/ChangeEmail.atoms"
@@ -25,13 +27,17 @@ import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { accountUsername, saveUsername, usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
 import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
-import { codeStepOf } from "@inventory/access-web/SignIn/CodeStep.atoms"
+import { codeStepOf, codeStepWaitingOf } from "@inventory/access-web/SignIn/CodeStep.atoms"
 import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
 import { ResetPassword } from "@inventory/access-web/SignIn/ResetPassword.screen"
 import { SecondFactorStep } from "@inventory/access-web/SignIn/SecondFactorStep.component"
 import * as SignInState from "@inventory/access-web/SignIn/SignIn.state"
 import { signInCard } from "@inventory/access-web/SignIn/SignInCard.atoms"
+import { signInLabels } from "@inventory/access-web/SignIn/SignInWords.atoms"
 import { VerifyAddress } from "@inventory/access-web/SignIn/VerifyAddress.screen"
+import { readerWording } from "@inventory/client/Reader.atoms"
+
+import { signInBook } from "../../src/SignIn/SignInWords.catalog.ts"
 
 expect.addEqualityTesters([
   (left: unknown, right: unknown) =>
@@ -41,6 +47,9 @@ expect.addEqualityTesters([
 const values = MutableHashMap.empty<unknown, unknown>()
 const submitted = vi.fn()
 beforeEach(() => {
+  MutableHashMap.set(values, readerWording, English.words)
+  MutableHashMap.set(values, signInLabels, English.words.say(signInBook))
+  MutableHashMap.set(values, codeStepWaitingOf("ResetPassword"), false)
   const passkeys = passkeySettingsOf("member")
   for (const action of [redeemHandoff, saveUsername, passkeys.list, passkeys.add, passkeys.remove]) {
     MutableHashMap.set(values, action, AsyncResult.initial())

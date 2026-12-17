@@ -10,9 +10,8 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { auth } from "../Access/Auth.browser.ts"
-import { AuthStep } from "../Access/values/AuthStep.value.ts"
 import { refreshSession } from "../Session/Session.atoms.ts"
-import { problemOf } from "./CodeStep.rules.ts"
+import { codeProblemOf } from "./CodeStep.rules.ts"
 import * as SignInState from "./SignIn.state.ts"
 import { signInView } from "./SignInView.atoms.ts"
 import { SignInView } from "./values/SignInView.value.ts"
@@ -54,7 +53,9 @@ const verifySecondFactor = Atom.fn((verify: SignInState.Intent.Verify) =>
         Effect.map(AtomRegistry.AtomRegistry, (registry) =>
           registry.set(
             signInCard,
-            SignInState.Message.cases.Refused.make({ problem: problemOf(AuthStep.Enum.SignIn)(error) })
+            SignInState.Message.cases.Refused.make({
+              problem: codeProblemOf("SecondFactor")({ error, fallback: "SignInFailed" })
+            })
           )
         )
     })

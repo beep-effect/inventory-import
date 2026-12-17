@@ -38,21 +38,23 @@ describe("CodeStep.state", () => {
 
   it("keeps the address and starts the count-down when the first send is refused", () => {
     const next = pipe(CodeStepState.initial, CodeStepState.update(send), ({ state }) =>
-      CodeStepState.update(state, Message.cases.SendRefused.make({ problem: "Too many attempts.", wait: 42 }))
+      CodeStepState.update(state, Message.cases.SendRefused.make({ problem: "WaitToSend", wait: 42 }))
     )
     expect(next.state).toEqual(
-      State.cases.Asking.make({ address: O.some(address), problem: O.some("Too many attempts."), wait: 42 })
+      State.cases.Asking.make({ address: O.some(address), problem: O.some("WaitToSend"), wait: 42 })
     )
     expect(next.intents).toEqual([CodeStepState.Intent.cases.CountDown.make({})])
   })
 
   it("stays at the code box when sending another code is refused", () => {
-    const refused = after([send, Message.cases.SendRefused.make({ problem: "Wait.", wait: 3 })])(entering)
-    expect(refused).toEqual(State.cases.Entering.make({ address, problem: O.some("Wait."), codeWrong: false, wait: 3 }))
+    const refused = after([send, Message.cases.SendRefused.make({ problem: "WaitToSend", wait: 3 })])(entering)
+    expect(refused).toEqual(
+      State.cases.Entering.make({ address, problem: O.some("WaitToSend"), codeWrong: false, wait: 3 })
+    )
   })
 
   it("sends nothing while the wait runs, and sends again once it has counted down", () => {
-    const waiting = after([send, Message.cases.SendRefused.make({ problem: "Wait.", wait: 2 })])(entering)
+    const waiting = after([send, Message.cases.SendRefused.make({ problem: "WaitToSend", wait: 2 })])(entering)
     expect(CodeStepState.update(waiting, send)).toEqual({ state: waiting, intents: [] })
     const counted = after([Message.cases.Tick.make({}), Message.cases.Tick.make({}), Message.cases.Tick.make({})])(
       waiting
@@ -70,11 +72,18 @@ describe("CodeStep.state", () => {
   })
 
   it("comes back to the code box with the refusal's sentence, then ends when a code is right", () => {
-    const refused = after([submit, Message.cases.Refused.make({ problem: "That code is wrong.", wait: 0 })])(entering)
+    const refused = after([submit, Message.cases.Refused.make({ problem: "WrongEmailCode", wait: 0 })])(entering)
     expect(refused).toEqual(
-      State.cases.Entering.make({ address, problem: O.some("That code is wrong."), codeWrong: true, wait: 0 })
+      State.cases.Entering.make({ address, problem: O.some("WrongEmailCode"), codeWrong: true, wait: 0 })
     )
     expect(after([submit, Message.cases.Accepted.make({})])(refused)).toEqual(State.cases.Done.make({ address }))
+  })
+
+  it("leaves the code field valid when the new password was refused", () => {
+    const refused = after([submit, Message.cases.Refused.make({ problem: "PasswordCompromised", wait: 0 })])(entering)
+    expect(refused).toEqual(
+      State.cases.Entering.make({ address, problem: O.some("PasswordCompromised"), codeWrong: false, wait: 0 })
+    )
   })
 
   it("goes back to the address box with the address kept", () => {

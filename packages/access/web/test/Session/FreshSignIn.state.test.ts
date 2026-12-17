@@ -12,18 +12,26 @@ import * as Redacted from "effect/Redacted"
 
 import * as FreshSignInState from "@inventory/access-web/Session/FreshSignIn.state"
 
+import { FreshSignInProblem } from "../../src/Session/FreshSignIn.catalog.ts"
+
 const { Intent, Message, State } = FreshSignInState
 const after =
   (messages: ReadonlyArray<FreshSignInState.Message>) =>
   (state: FreshSignInState.State): FreshSignInState.State =>
     A.reduce(messages, state, (at, message) => FreshSignInState.update(at, message).state)
-const needed = Message.cases.Needed.make({})
+const needed = Message.cases.Needed.make({ passkeyAvailable: true })
 const password = Redacted.make("local-test-password")
 const open = after([needed])(FreshSignInState.initial)
 
+const checkingPassword = after([Message.cases.PasswordGiven.make({ password })])(open)
+const challenged = after([Message.cases.SecondFactorAsked.make({ methods: ["totp"] })])(checkingPassword)
+const code = Redacted.make("123456")
+const enteredCode = Message.cases.CodeGiven.make({ code })
+const close = Message.cases.Closed.make({})
+
 describe("FreshSignIn.state", () => {
   it("opens at the password when the server asks", () => {
-    expect(open).toEqual(State.cases.Asking.make({ way: "Password", problem: O.none() }))
+    expect(open).toEqual(State.cases.Asking.make({ way: "Password", passkeyAvailable: true, problem: O.none() }))
   })
 
   it("checks the password, then lets the waiting action be tried again", () => {
@@ -39,10 +47,14 @@ describe("FreshSignIn.state", () => {
     const refused = after([
       Message.cases.WayChosen.make({ way: "Passkey" }),
       Message.cases.PasskeyChosen.make({}),
-      Message.cases.Refused.make({ problem: "The passkey prompt was closed." })
+      Message.cases.Refused.make({ problem: FreshSignInProblem.cases.PromptClosed.make({}) })
     ])(open)
     expect(refused).toEqual(
-      State.cases.Asking.make({ way: "Passkey", problem: O.some("The passkey prompt was closed.") })
+      State.cases.Asking.make({
+        way: "Passkey",
+        passkeyAvailable: true,
+        problem: O.some(FreshSignInProblem.cases.PromptClosed.make({}))
+      })
     )
   })
 
@@ -56,5 +68,83 @@ describe("FreshSignIn.state", () => {
 
   it("asks for nothing on a proof while none is being checked", () => {
     expect(FreshSignInState.update(open, Message.cases.Accepted.make({})).intents).toEqual([])
+  })
+})
+
+describe("the second-factor step", () => {
+  it("keeps the original action waiting until the authenticator code is verified", () => {
+    expect(challenged).toEqual(
+      State.cases.Challenge.make({
+        way: "Password",
+        passkeyAvailable: true,
+        methods: ["totp"],
+        proof: "Authenticator",
+        problem: O.none()
+      })
+    )
+    expect(FreshSignInState.update(challenged, Message.cases.Accepted.make({}))).toEqual({
+      state: challenged,
+      intents: []
+    })
+    const verifying = FreshSignInState.update(challenged, enteredCode)
+    expect(verifying.intents).toEqual([Intent.cases.Verify.make({ proof: "Authenticator", code })])
+    expect(FreshSignInState.update(verifying.state, enteredCode).intents).toEqual([])
+    expect(FreshSignInState.update(verifying.state, close).intents).toEqual([])
+    expect(FreshSignInState.update(verifying.state, Message.cases.Accepted.make({})).intents).toEqual([
+      Intent.cases.Resume.make({ again: true })
+    ])
+  })
+
+  it("checks a recovery code and keeps that method when the code is refused", () => {
+    const recovery = after([Message.cases.ProofChosen.make({ proof: "RecoveryCode" })])(challenged)
+    const verifying = FreshSignInState.update(recovery, enteredCode)
+    expect(verifying.intents).toEqual([Intent.cases.Verify.make({ proof: "RecoveryCode", code })])
+    const retry = FreshSignInState.update(
+      verifying.state,
+      Message.cases.Refused.make({
+        problem: FreshSignInProblem.cases.RecoveryWrong.make({})
+      })
+    )
+    expect(retry).toEqual({
+      state: State.cases.Challenge.make({
+        way: "Password",
+        passkeyAvailable: true,
+        methods: ["totp"],
+        proof: "RecoveryCode",
+        problem: O.some(FreshSignInProblem.cases.RecoveryWrong.make({}))
+      }),
+      intents: []
+    })
+    expect(FreshSignInState.update(retry.state, enteredCode).intents).toEqual(verifying.intents)
+  })
+
+  it("uses recovery when the account has no authenticator app", () => {
+    const recovery = after([Message.cases.SecondFactorAsked.make({ methods: ["otp"] })])(checkingPassword)
+    expect(FreshSignInState.update(recovery, Message.cases.ProofChosen.make({ proof: "Authenticator" })).state).toBe(
+      recovery
+    )
+    expect(FreshSignInState.update(recovery, enteredCode).intents).toEqual([
+      Intent.cases.Verify.make({ proof: "RecoveryCode", code })
+    ])
+  })
+
+  it("restores the original account before closing or starting over", () => {
+    const closing = FreshSignInState.update(challenged, close)
+    expect(closing.intents).toEqual([Intent.cases.Restore.make({})])
+    expect(FreshSignInState.update(closing.state, Message.cases.Restored.make({})).intents).toEqual([
+      Intent.cases.Resume.make({ again: false })
+    ])
+    const failedClose = FreshSignInState.update(closing.state, Message.cases.RestoreFailed.make({}))
+    expect(State.guards.Challenge(failedClose.state)).toBe(true)
+    expect(failedClose.intents).toEqual([])
+    const starting = FreshSignInState.update(challenged, Message.cases.StartAgain.make({}))
+    expect(starting.intents).toEqual([Intent.cases.Restore.make({})])
+    const failed = FreshSignInState.update(starting.state, Message.cases.RestoreFailed.make({}))
+    expect(State.guards.Challenge(failed.state)).toBe(true)
+    expect(failed.intents).toEqual([])
+    expect(FreshSignInState.update(starting.state, Message.cases.Restored.make({}))).toEqual({
+      state: open,
+      intents: []
+    })
   })
 })

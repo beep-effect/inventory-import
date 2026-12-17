@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/two-factor/two-factor-challenge.tsx
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -12,6 +14,7 @@ import * as S from "effect/Schema"
 
 import { SecondFactorProof } from "@beep/better-auth/ClientSchema"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Checkbox } from "@inventory/ui/components/checkbox"
@@ -20,7 +23,9 @@ import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 import { OTPInput, OTPInputGroup, OTPInputSlot } from "@inventory/ui/components/otp-input"
 
-import { secondFactorWords } from "../Access/AuthWords.data.ts"
+import { CodeStepProblem as Problem } from "./CodeStepProblem.catalog.ts"
+import { CodeStepProblem } from "./CodeStepProblem.component.tsx"
+import { secondFactorBook } from "./SecondFactorStep.catalog.ts"
 import * as SignInState from "./SignIn.state.ts"
 import { signInCard } from "./SignInCard.atoms.ts"
 
@@ -43,6 +48,8 @@ const codeSlots = A.range(0, 5)
  */
 export function SecondFactorStep() {
   const state = useAtomValue(signInCard)
+  const words = useAtomValue(readerWording)
+  const say = words.say(secondFactorBook)
   const tell = useAtomSet(signInCard)
   const step = SignInState.State.match(state, {
     Credentials: () => SignInState.assumed,
@@ -52,6 +59,20 @@ export function SecondFactorStep() {
   })
   const waiting = SignInState.State.guards.Checking(state)
   const recovery = SecondFactorProof.is.RecoveryCode(step.proof)
+  const codeInvalid = O.exists(
+    step.problem,
+    (problem) =>
+      Problem.is.WrongAuthenticatorCode(problem) ||
+      Problem.is.ExpiredAuthenticatorCode(problem) ||
+      Problem.is.WrongRecoveryCode(problem)
+  )
+  if (!SignInState.offersRecovery(step)) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {say("Unavailable")}
+      </p>
+    )
+  }
   return (
     <form
       className="grid gap-4"
@@ -65,23 +86,33 @@ export function SecondFactorStep() {
       }}
     >
       <Field>
-        <FieldLabel htmlFor="second-factor-code">
-          {recovery ? secondFactorWords.recoveryLabel : secondFactorWords.codeLabel}
-        </FieldLabel>
+        <FieldLabel htmlFor="second-factor-code">{say(recovery ? "RecoveryCode" : "AppCode")}</FieldLabel>
         {recovery ? (
-          <Input id="second-factor-code" name="code" autoComplete="one-time-code" autoFocus required />
+          <Input
+            id="second-factor-code"
+            name="code"
+            className="min-h-11"
+            autoComplete="one-time-code"
+            autoFocus
+            readOnly={waiting}
+            aria-invalid={codeInvalid}
+            required
+          />
         ) : (
           <OTPInput
             id="second-factor-code"
             name="code"
             maxLength={6}
+            pattern="digits"
+            required
+            readOnly={waiting}
             autoFocus
-            aria-invalid={O.isSome(step.problem)}
+            aria-invalid={codeInvalid}
             aria-busy={waiting}
           >
             <OTPInputGroup>
               {A.map(codeSlots, (index) => (
-                <OTPInputSlot key={index} index={index} />
+                <OTPInputSlot key={index} index={index} className="h-11" />
               ))}
             </OTPInputGroup>
           </OTPInput>
@@ -91,39 +122,35 @@ export function SecondFactorStep() {
         <div className="flex items-center gap-2">
           <Checkbox
             id="trust-browser"
+            className="size-11"
+            disabled={waiting}
             checked={step.trust}
             onCheckedChange={(value) => tell(SignInState.Message.cases.TrustChosen.make({ trust: value === true }))}
           />
-          <Label htmlFor="trust-browser">{secondFactorWords.trust}</Label>
+          <Label htmlFor="trust-browser" className="min-h-11">
+            {say("Trust")}
+          </Label>
         </div>
       )}
-      {O.match(step.problem, {
-        onNone: () => null,
-        onSome: (sentence) => (
-          <p role="alert" className="text-sm text-destructive">
-            {sentence}
-          </p>
-        )
-      })}
-      <Button type="submit" disabled={waiting}>
-        {secondFactorWords.submit}
+      <CodeStepProblem problem={step.problem} />
+      <Button type="submit" size="touch" disabled={waiting}>
+        {say("Submit")}
       </Button>
-      {SignInState.offersRecovery(step) ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={waiting}
-          onClick={() =>
-            tell(
-              SignInState.Message.cases.ProofChosen.make({
-                proof: recovery ? SecondFactorProof.Enum.Authenticator : SecondFactorProof.Enum.RecoveryCode
-              })
-            )
-          }
-        >
-          {recovery ? secondFactorWords.useApp : secondFactorWords.useRecovery}
-        </Button>
-      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        size="touch"
+        disabled={waiting}
+        onClick={() =>
+          tell(
+            SignInState.Message.cases.ProofChosen.make({
+              proof: recovery ? SecondFactorProof.Enum.Authenticator : SecondFactorProof.Enum.RecoveryCode
+            })
+          )
+        }
+      >
+        {say(recovery ? "UseApp" : "UseRecovery")}
+      </Button>
     </form>
   )
 }

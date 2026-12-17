@@ -13,7 +13,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -71,6 +73,51 @@ type ClientReply = ReturnType<ClientCall>
 /** What a refused answer hands the hook: the response, whose headers carry Better Auth's X-Retry-After. */
 type RefusedContext = { readonly response: Response }
 
+const FreshAccount = Context.Reference<O.Option<string>>($I.id("FreshAccount"), { defaultValue: O.none })
+
+/**
+ * Bind fresh sign-in and its follow-up requests to the original Better Auth user ID for this Effect.
+ *
+ * @category combinators
+ */
+export const withFreshAccount: {
+  /**
+   * Data-last: supply the account in a pipe.
+   *
+   * **Example** (Restoring the original organization)
+   *
+   * ```ts
+   * import { betterAuthClient, withFreshAccount } from "@beep/better-auth/Client"
+   *
+   * const restore = betterAuthClient.setActiveOrganization("original-org").pipe(withFreshAccount("original-user"))
+   * typeof restore.pipe // => "function"
+   * ```
+   */
+  (
+    originalUserId: string
+  ): <A, E, Requirements>(self: Effect.Effect<A, E, Requirements>) => Effect.Effect<A, E, Requirements>
+  /**
+   * Data-first: supply the request and its account together.
+   *
+   * **Example** (Binding a request to the original account)
+   *
+   * ```ts
+   * import { betterAuthClient, withFreshAccount } from "@beep/better-auth/Client"
+   *
+   * const restore = withFreshAccount(betterAuthClient.setActiveOrganization("original-org"), "original-user")
+   * typeof restore.pipe // => "function"
+   * ```
+   */
+  <A, E, Requirements>(
+    self: Effect.Effect<A, E, Requirements>,
+    originalUserId: string
+  ): Effect.Effect<A, E, Requirements>
+} = dual(2, <A, E, Requirements>(self: Effect.Effect<A, E, Requirements>, originalUserId: string) =>
+  Effect.provideService(self, FreshAccount, O.some(originalUserId))
+)
+
+type WithHeaders = { readonly fetchOptions?: { readonly headers?: R.ReadonlyRecord<string, string> } }
+
 type WithChallenge = {
   readonly fetchOptions?: {
     readonly headers?: R.ReadonlyRecord<string, string>
@@ -88,6 +135,26 @@ const challengeOptions = ChallengeResponse.pipe(
     })
   )
 )
+
+const freshAccountHeader = "x-inventory-fresh-account"
+
+const freshAccountOptions = FreshAccount.pipe(
+  Effect.map(
+    O.match({
+      onNone: (): WithHeaders => ({}),
+      onSome: (account): WithHeaders => ({ fetchOptions: { headers: R.singleton(freshAccountHeader, account) } })
+    })
+  )
+)
+
+const freshPasswordOptions = Effect.gen(function* () {
+  const challenge = yield* challengeOptions
+  const fresh = yield* freshAccountOptions
+  return O.match(O.fromUndefinedOr(fresh.fetchOptions), {
+    onNone: () => challenge,
+    onSome: ({ headers }) => ({ fetchOptions: { headers: { ...challenge.fetchOptions?.headers, ...headers } } })
+  })
+})
 
 /**
  * The part of Better Auth's browser client (with its organization plugin) this driver calls: Better Auth's own
@@ -126,8 +193,10 @@ export interface BrowserClient {
     readonly email: (body: { readonly email: string; readonly password: string } & WithChallenge) => ClientReply
   }
   readonly twoFactor: {
-    readonly verifyTotp: (body: { readonly code: string; readonly trustDevice: boolean }) => ClientReply
-    readonly verifyBackupCode: (body: { readonly code: string; readonly trustDevice: boolean }) => ClientReply
+    readonly verifyTotp: (body: { readonly code: string; readonly trustDevice: boolean } & WithHeaders) => ClientReply
+    readonly verifyBackupCode: (
+      body: { readonly code: string; readonly trustDevice: boolean } & WithHeaders
+    ) => ClientReply
   }
   readonly signUp: {
     readonly email: (
@@ -139,7 +208,7 @@ export interface BrowserClient {
     readonly create: (body: { readonly name: string; readonly slug: string }) => ClientReply
     readonly setActive: (body: {
       readonly organizationId: string
-      readonly fetchOptions: { readonly signal: AbortSignal }
+      readonly fetchOptions: { readonly signal: AbortSignal; readonly headers?: R.ReadonlyRecord<string, string> }
     }) => ClientReply
   }
 }
@@ -364,7 +433,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const options = yield* challengeOptions
+    const options = yield* freshPasswordOptions
     const answer = yield* answered(() =>
       client.signIn.email({
         email: Redacted.value(email),
@@ -379,7 +448,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const options = yield* challengeOptions
+    const options = yield* freshPasswordOptions
     const answer = yield* answered(() =>
       client.signIn.username({ username: Redacted.value(username), password: Redacted.value(password), ...options })
     )
@@ -391,7 +460,8 @@ export const makeBetterAuthClient = <NotLoaded>(
     trustBrowser
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const body = { code: Redacted.value(code), trustDevice: trustBrowser }
+    const options = yield* freshAccountOptions
+    const body = { code: Redacted.value(code), trustDevice: trustBrowser, ...options }
     return yield* asked(() =>
       SecondFactorProof.match(proof, {
         Authenticator: () => client.twoFactor.verifyTotp(body),
@@ -528,7 +598,10 @@ export const makeBetterAuthClient = <NotLoaded>(
   setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
     function* (organizationId): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
       const client = yield* load
-      return yield* asked((signal) => client.organization.setActive({ organizationId, fetchOptions: { signal } }))
+      const options = yield* freshAccountOptions
+      return yield* asked((signal) =>
+        client.organization.setActive({ organizationId, fetchOptions: { ...options.fetchOptions, signal } })
+      )
     }
   )
 })
@@ -556,7 +629,7 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
 export const signInSocial = (provider: SocialProviderName) =>
   browserModule.pipe(
     Effect.flatMap(({ socialSignIn }) =>
-      asked(() => socialSignIn.start({ provider, callbackURL: "/", errorCallbackURL: "/" })).pipe(
+      asked(() => socialSignIn.start({ provider, callbackURL: "/", errorCallbackURL: "/sign-in" })).pipe(
         Effect.withSpan("BetterAuthClient.signInSocial")
       )
     )
@@ -608,10 +681,10 @@ export const promptOneTap = (clientId: string) =>
  * @category models
  */
 export interface PasskeyCalls {
-  readonly add: (body: { readonly name: string }) => ClientReply
-  readonly signIn: () => ClientReply
+  readonly add: (body: { readonly name: string } & WithHeaders) => ClientReply
+  readonly signIn: (options?: WithHeaders) => ClientReply
   readonly remove: (body: { readonly id: string }) => ClientReply
-  readonly list: () => ClientReply
+  readonly list: (options?: WithHeaders) => ClientReply
 }
 
 /**
@@ -635,7 +708,7 @@ export interface PasskeyCalls {
  *     list: () => Promise.resolve({ data: [] })
  *   })
  * )
- * const failure = await Effect.runPromise(Effect.flip(passkeys.signIn))
+ * const failure = await Effect.runPromise(passkeys.signIn.pipe(Effect.flip))
  * PromptCancelled.is(failure) // => true
  * ```
  *
@@ -643,22 +716,28 @@ export interface PasskeyCalls {
  */
 export const makeMemberPasskeys = <NotLoaded>(load: Effect.Effect<PasskeyCalls, NotLoaded>) => {
   /** A passkey step with its outcomes said as their cases. */
-  const withOutcomes = (step: Effect.Effect<void, BetterAuthRefused | NotLoaded>) =>
+  const withOutcomes = <A>(step: Effect.Effect<A, BetterAuthRefused | NotLoaded>) =>
     Effect.catchIf(step, BetterAuthRefused.is, outcomeOf)
+  const withFreshOptions = Effect.gen(function* () {
+    const passkeys = yield* load
+    const options = yield* freshAccountOptions
+    return { passkeys, options }
+  })
   return {
     add: (name: string) =>
-      load.pipe(
-        Effect.flatMap((passkeys) => asked(() => passkeys.add({ name }))),
+      withFreshOptions.pipe(
+        Effect.flatMap(({ passkeys, options }) => asked(() => passkeys.add({ name, ...options }))),
         withOutcomes
       ),
-    signIn: load.pipe(
-      Effect.flatMap((passkeys) => asked(() => passkeys.signIn())),
+    signIn: withFreshOptions.pipe(
+      Effect.flatMap(({ passkeys, options }) => answered(() => passkeys.signIn(options))),
+      Effect.map(signInOutcomeOf),
       withOutcomes
     ),
     remove: (id: string) => load.pipe(Effect.flatMap((passkeys) => asked(() => passkeys.remove({ id })))),
-    list: load.pipe(
-      Effect.flatMap((passkeys) =>
-        Effect.tryPromise({ try: () => passkeys.list(), catch: BetterAuthRefused.unanswered })
+    list: withFreshOptions.pipe(
+      Effect.flatMap(({ passkeys, options }) =>
+        Effect.tryPromise({ try: () => passkeys.list(options), catch: BetterAuthRefused.unanswered })
       ),
       Effect.flatMap((answer) =>
         PasskeyListAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))

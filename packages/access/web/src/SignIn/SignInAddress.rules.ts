@@ -9,6 +9,8 @@
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/packages/effect-ui/src/auth-view-paths.ts#L1
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"

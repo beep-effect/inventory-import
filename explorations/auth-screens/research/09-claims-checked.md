@@ -104,7 +104,7 @@ The frontmatter has no `date` key: the documents check refuses one on a Research
 | 02 | Commit `60e3cdedf8` removed the fixed centred classes | held | `git show 60e3cdedf8`: the line with `top-[50%] left-[50%]` is removed |
 | 02 | The accounts dialog closes when the page is stale | held | [BrowserAccounts.component.tsx](../../../packages/access/web/src/Session/BrowserAccounts.component.tsx):113-116 |
 | 02 | Consent keeps its buttons lit with no client | held; label corrected (5) | [Consent.screen.tsx](../../../packages/access/web/src/Consent/Consent.screen.tsx):71-76 |
-| 02 | "check its inbox" shows before anything is sent | held | [EmailCodeFlow.component.tsx](../../../packages/access/web/src/SignIn/EmailCodeFlow.component.tsx):147-149 |
+| 02 | "check its inbox" shows before anything is sent | held | [EmailCodeFlow.component.tsx](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeFlow.component.tsx):147-149 |
 | 02 | Tap targets must be 44 px | held | [phone.md](../../../docs/standards/phone.md):26 |
 | 02 | Measurements (rects, 44 px, contrast, focus), the 503 on draft removal | could not check | no dev server was run here |
 | 03 | The card is `max-w-sm`; the page route is one centred div; no block | held | `examples/start-shadcn-example/src/components/auth/sign-in.tsx`:140; `src/routes/auth/$path.tsx`:31 |

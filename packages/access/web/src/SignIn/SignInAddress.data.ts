@@ -1,10 +1,14 @@
 /**
  * The address of each signed-out view, so a refresh keeps the view and a mail can link to it.
  *
+ * **Details**
+ *
  * decision: 2026-12-16-each-signed-out-view-has-its-own-address
  *
  * @packageDocumentation
  */
+
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/packages/effect-ui/src/auth-view-paths.ts#L1
 
 /**
  * The path of each view reached from the password form; the password form itself shows wherever the person was.

@@ -385,7 +385,6 @@ function UserMenu() {
             </MenuGroup>
           </MenuContent>
         </Menu>
-        <UserMenuDialogs member={actor.id} features={features} offers={offers} />
       </SidebarMenuItem>
     </SidebarMenu>
   )
@@ -443,51 +442,57 @@ function SupplierQualification(props: AppSidebarProps) {
  */
 export function AppSidebar(props: AppSidebarProps) {
   const { isMobile, setOpenMobile } = useSidebar()
-  const { actor } = useAtomValue(sessionView)
+  const { actor, features } = useAtomValue(sessionView)
   // Only the pages offered to the member's role: an admin's page is not listed for a viewer or an editor.
   const pages = O.map(actor, (member) => member.role).pipe(offeredPages)
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <OrganizationPicker />
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Pages</SidebarGroupLabel>
-          <nav aria-label="Pages">
-            <SidebarMenu>
-              {A.map(pages, (page) => (
-                <SidebarMenuItem key={page.path}>
-                  <SidebarMenuButton
-                    isActive={page.path === props.current}
-                    tooltip={page.label}
-                    // In the phone's drawer a link is a finger's height, like every other control there.
-                    size={isMobile ? "lg" : "default"}
-                    render={
-                      <a
-                        aria-current={page.path === props.current ? "page" : undefined}
-                        // On a phone the sidebar is a drawer over the page: going somewhere closes it.
-                        {...linkTo(
-                          page.path,
-                          O.some(() => setOpenMobile(false))
-                        )}
-                      />
-                    }
-                  >
-                    <page.icon />
-                    <span>{page.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </nav>
-        </SidebarGroup>
-        <SupplierQualification current={props.current} />
-      </SidebarContent>
-      <SidebarFooter>
-        <UserMenu />
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
+    <>
+      <Sidebar collapsible="icon">
+        <SidebarHeader>
+          <OrganizationPicker />
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Pages</SidebarGroupLabel>
+            <nav aria-label="Pages">
+              <SidebarMenu>
+                {A.map(pages, (page) => (
+                  <SidebarMenuItem key={page.path}>
+                    <SidebarMenuButton
+                      isActive={page.path === props.current}
+                      tooltip={page.label}
+                      // In the phone's drawer a link is a finger's height, like every other control there.
+                      size={isMobile ? "lg" : "default"}
+                      render={
+                        <a
+                          aria-current={page.path === props.current ? "page" : undefined}
+                          // On a phone the sidebar is a drawer over the page: going somewhere closes it.
+                          {...linkTo(
+                            page.path,
+                            O.some(() => setOpenMobile(false))
+                          )}
+                        />
+                      }
+                    >
+                      <page.icon />
+                      <span>{page.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </nav>
+          </SidebarGroup>
+          <SupplierQualification current={props.current} />
+        </SidebarContent>
+        <SidebarFooter>
+          <UserMenu />
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+      {/* The phone drawer can unmount while the person is confirming a sign-in. */}
+      {O.isSome(actor) ? (
+        <UserMenuDialogs member={actor.value.id} features={features} offers={offersOf(features)} />
+      ) : null}
+    </>
   )
 }

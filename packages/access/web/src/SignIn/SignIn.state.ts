@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import { SecondFactorMethod, SecondFactorProof } from "@beep/better-auth/ClientSchema"
 
 import { $I } from "../internal/identity.ts"
+import { CodeStepProblem } from "./CodeStepProblem.catalog.ts"
 
 const Methods = S.Array(SecondFactorMethod).annotateKey({ description: "The second factors the account has" })
 const Trust = S.Boolean.annotateKey({ description: "Whether the person asked this browser to be trusted" })
@@ -35,7 +36,9 @@ export const State = S.TaggedUnion({
     methods: Methods,
     proof: SecondFactorProof,
     trust: Trust,
-    problem: S.OptionFromNullOr(S.String).annotateKey({ description: "The last refusal's sentence; none before one" })
+    problem: S.OptionFromNullOr(CodeStepProblem).annotateKey({
+      description: "The last refusal's message case; none before one"
+    })
   },
   Checking: { methods: Methods, proof: SecondFactorProof, trust: Trust }
 }).pipe($I.annotate("SignInState", { description: "Where the sign-in card's second factor stands" }))
@@ -84,7 +87,7 @@ export declare namespace State {
       readonly methods: ReadonlyArray<SecondFactorMethod.Encoded>
       readonly proof: SecondFactorProof.Encoded
       readonly trust: boolean
-      readonly problem: string | null
+      readonly problem: CodeStepProblem.Encoded | null
     }
   }
   /**
@@ -129,7 +132,7 @@ export const Message = S.TaggedUnion({
   ProofChosen: { proof: SecondFactorProof },
   TrustChosen: { trust: Trust },
   Submit: { code: Secret },
-  Refused: { problem: S.String },
+  Refused: { problem: CodeStepProblem },
   Accepted: {},
   Restart: {}
 }).pipe($I.annotate("SignInMessage", { description: "What the server or the person says to the sign-in card" }))
@@ -242,7 +245,7 @@ export declare namespace Message {
      */
     export interface Encoded {
       readonly _tag: "Refused"
-      readonly problem: string
+      readonly problem: CodeStepProblem.Encoded
     }
   }
   /**
@@ -462,14 +465,13 @@ export const update: {
    * **Example** (A correct password asks for the authenticator)
    *
    * ```ts
-   * import { strict as assert } from "node:assert"
    * import { pipe } from "effect/Function"
    * import * as SignInState from "@inventory/access-web/SignIn/SignIn.state"
    *
    * const asked = SignInState.Message.cases.SecondFactorAsked.make({ methods: ["totp"] })
    * const next = pipe(SignInState.initial, SignInState.update(asked))
-   * assert.equal(next.state._tag, "Proving")
-   * assert.equal(next.intents[0]?._tag, "ShowSecondFactor")
+   * next.state._tag // => "Proving"
+   * next.intents[0]?._tag // => "ShowSecondFactor"
    * ```
    */
   (message: Message): (state: State) => Stepped
@@ -479,12 +481,11 @@ export const update: {
    * **Example** (Going back to the password form)
    *
    * ```ts
-   * import { strict as assert } from "node:assert"
    * import * as SignInState from "@inventory/access-web/SignIn/SignIn.state"
    *
    * const next = SignInState.update(SignInState.assumed, SignInState.Message.cases.Restart.make({}))
-   * assert.equal(next.state._tag, "Credentials")
-   * assert.equal(next.intents[0]?._tag, "ShowPassword")
+   * next.state._tag // => "Credentials"
+   * next.intents[0]?._tag // => "ShowPassword"
    * ```
    */
   (state: State, message: Message): Stepped
@@ -503,7 +504,11 @@ export const update: {
       O.match(provingOf(state), {
         onNone: () => stay(state),
         onSome: (proving) =>
-          stay(State.cases.Proving.make({ methods: proving.methods, proof, trust: proving.trust, problem: O.none() }))
+          offersRecovery(proving)
+            ? stay(
+                State.cases.Proving.make({ methods: proving.methods, proof, trust: proving.trust, problem: O.none() })
+              )
+            : stay(state)
       }),
     TrustChosen: ({ trust }) =>
       O.match(provingOf(state), {
@@ -521,10 +526,16 @@ export const update: {
     Submit: ({ code }) =>
       O.match(provingOf(state), {
         onNone: () => stay(state),
-        onSome: ({ methods, proof, trust }) => ({
-          state: State.cases.Checking.make({ methods, proof, trust }),
-          intents: [Intent.cases.Verify.make({ proof, code, trust })]
-        })
+        onSome: (proving) => {
+          if (!offersRecovery(proving)) return stay(state)
+          const { methods, proof, trust } = proving
+          return {
+            state: State.cases.Checking.make({ methods, proof, trust }),
+            intents: [
+              Intent.cases.Verify.make({ proof, code, trust: SecondFactorProof.is.Authenticator(proof) && trust })
+            ]
+          }
+        }
       }),
     Refused: ({ problem }) =>
       State.guards.Checking(state)
@@ -539,6 +550,7 @@ export const update: {
         : stay(state),
     Accepted: () =>
       State.guards.Checking(state) ? { state: initial, intents: [Intent.cases.RefreshSession.make({})] } : stay(state),
-    Restart: () => ({ state: initial, intents: [Intent.cases.ShowPassword.make({})] })
+    Restart: () =>
+      State.guards.Checking(state) ? stay(state) : { state: initial, intents: [Intent.cases.ShowPassword.make({})] }
   })
 )

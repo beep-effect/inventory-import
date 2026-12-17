@@ -1,31 +1,48 @@
 /**
- * The prompt over the page that asks a signed-in person to prove it is still them, with the ways the account has: its
- * password or a passkey. The page and what was typed on it stay as they were.
+ * The fresh sign-in prompt keeps the page in place while the account's proofs are checked.
  *
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/reauthentication.tsx#L48-L69
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/two-factor/two-factor-challenge.tsx#L207-L376
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { SecondFactorMethod, SecondFactorProof } from "@beep/better-auth/ClientSchema"
+
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
+import { OTPInput, OTPInputGroup, OTPInputSlot } from "@inventory/ui/components/otp-input"
 
-import { freshSignInWords } from "../Access/AuthWords.data.ts"
+import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
 import { freshSignIn } from "./FreshSignIn.atoms.ts"
+import { FreshSignInCopy, freshSignInBook } from "./FreshSignIn.catalog.ts"
 import * as FreshSignInState from "./FreshSignIn.state.ts"
+import { sessionView } from "./Session.atoms.ts"
 import { FreshWay } from "./values/FreshWay.value.ts"
 
 const readPassword = readScalarForm(
   S.Struct({ password: S.RedactedFromValue(S.String).annotateKey({ description: "The account's password" }) })
 )
+const readCode = readScalarForm(
+  S.Struct({ code: S.RedactedFromValue(S.String).annotateKey({ description: "The authenticator or recovery code" }) })
+)
+
+const { Message, State } = FreshSignInState
+const copy = FreshSignInCopy.cases
+const slots = A.range(0, 5)
+const close = Message.cases.Closed.make({})
 
 /**
- * The fresh sign-in prompt, mounted once on a signed-in page; it opens only when the server asks.
+ * Show the fresh sign-in and any second factor over the signed-in page.
  *
  * **Details**
  *
@@ -35,79 +52,175 @@ const readPassword = readScalarForm(
  */
 export function FreshSignInDialog() {
   const state = useAtomValue(freshSignIn)
+  const { features } = useAtomValue(sessionView)
   const tell = useAtomSet(freshSignIn)
-  const open = !FreshSignInState.State.guards.Closed(state)
-  const way = FreshSignInState.State.match(state, {
-    Closed: () => FreshWay.Enum.Password,
-    Asking: (asking) => asking.way,
-    Checking: (checking) => checking.way
-  })
-  const waiting = FreshSignInState.State.guards.Checking(state)
-  const problem = FreshSignInState.State.guards.Asking(state) ? state.problem : O.none()
-  const passkey = FreshWay.is.Passkey(way)
+  const say = useAtomValue(readerWording).say(freshSignInBook)
+  const open = !State.guards.Closed(state)
+  const checking = State.guards.Checking(state) || State.guards.Verifying(state)
+  const restoring = State.guards.Restoring(state)
+  const waiting = checking || restoring
+  const challenge = State.guards.Challenge(state) || State.guards.Verifying(state)
+  const recovery = challenge && SecondFactorProof.is.RecoveryCode(state.proof)
+  const passkey = open && FreshWay.is.Passkey(state.way)
+  const problem = State.guards.Asking(state) || State.guards.Challenge(state) ? state.problem : O.none()
+  const hasAuthenticator = challenge && A.contains(state.methods, SecondFactorMethod.Enum.totp)
+  const formStep = challenge ? state.proof : open ? state.way : FreshWay.Enum.Password
+  const submit = checking ? say(copy.Checking.make({})) : say(copy.Confirm.make({}))
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => (next ? undefined : tell(FreshSignInState.Message.cases.Closed.make({})))}
+      closeOnOutsidePress={false}
+      onOpenChange={(next, details) => {
+        if (next) return
+        if (waiting) details.cancel()
+        else tell(close)
+      }}
     >
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{freshSignInWords.title}</DialogTitle>
-          <DialogDescription>{freshSignInWords.line}</DialogDescription>
+          <DialogTitle>{say(copy.Title.make({}))}</DialogTitle>
+          <DialogDescription>{say(copy.Line.make({}))}</DialogDescription>
         </DialogHeader>
-        <form
-          className="grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (passkey) return tell(FreshSignInState.Message.cases.PasskeyChosen.make({}))
-            const form = event.currentTarget
-            O.map(readPassword(form), ({ password }) => {
-              form.reset()
-              tell(FreshSignInState.Message.cases.PasswordGiven.make({ password }))
-            })
-          }}
-        >
-          {passkey ? (
-            <p className="text-sm">{freshSignInWords.passkeyLine}</p>
-          ) : (
-            <Field>
-              <FieldLabel htmlFor="fresh-password">{freshSignInWords.password}</FieldLabel>
-              <Input
-                id="fresh-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                autoFocus
-                required
-              />
-            </Field>
-          )}
-          {O.match(problem, {
-            onNone: () => null,
-            onSome: (sentence) => (
-              <p role="alert" className="text-sm text-destructive">
-                {sentence}
-              </p>
-            )
-          })}
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={waiting}
-            onClick={() =>
-              tell(
-                FreshSignInState.Message.cases.WayChosen.make({
-                  way: passkey ? FreshWay.Enum.Password : FreshWay.Enum.Passkey
+        {restoring ? (
+          <p role="status" className="text-sm">
+            {say(copy.Restoring.make({}))}
+          </p>
+        ) : (
+          <form
+            key={formStep}
+            className="grid gap-3"
+            aria-busy={waiting}
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (waiting) return
+              const form = event.currentTarget
+              if (challenge) {
+                O.map(readCode(form), ({ code }) => {
+                  form.reset()
+                  tell(Message.cases.CodeGiven.make({ code }))
                 })
-              )
-            }
+              } else if (passkey) {
+                tell(Message.cases.PasskeyChosen.make({}))
+              } else {
+                O.map(readPassword(form), ({ password }) => {
+                  form.reset()
+                  tell(Message.cases.PasswordGiven.make({ password }))
+                })
+              }
+            }}
           >
-            {passkey ? freshSignInWords.usePassword : freshSignInWords.usePasskey}
-          </Button>
-          <Button type="submit" disabled={waiting}>
-            {freshSignInWords.confirm}
-          </Button>
-        </form>
+            {!challenge && !passkey ? <TurnstileChallenge features={features} /> : null}
+            {challenge ? (
+              <Field>
+                <FieldLabel htmlFor="fresh-code">
+                  {say(recovery ? copy.RecoveryLabel.make({}) : copy.CodeLabel.make({}))}
+                </FieldLabel>
+                {recovery ? (
+                  <Input
+                    id="fresh-code"
+                    name="code"
+                    autoComplete="off"
+                    className="h-11"
+                    autoFocus
+                    required
+                    disabled={waiting}
+                  />
+                ) : (
+                  <OTPInput
+                    id="fresh-code"
+                    name="code"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    pattern="digits"
+                    autoFocus
+                    required
+                    disabled={waiting}
+                  >
+                    <OTPInputGroup>
+                      {A.map(slots, (index) => (
+                        <OTPInputSlot key={index} index={index} className="h-11" />
+                      ))}
+                    </OTPInputGroup>
+                  </OTPInput>
+                )}
+              </Field>
+            ) : passkey ? (
+              <p className="text-sm">{say(copy.PasskeyLine.make({}))}</p>
+            ) : (
+              <Field>
+                <FieldLabel htmlFor="fresh-password">{say(copy.Password.make({}))}</FieldLabel>
+                <Input
+                  id="fresh-password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  className="h-11"
+                  autoFocus
+                  required
+                  disabled={waiting}
+                />
+              </Field>
+            )}
+            {O.match(problem, {
+              onNone: () => null,
+              onSome: (message) => (
+                <p role="alert" className="text-sm text-destructive">
+                  {say(message)}
+                </p>
+              )
+            })}
+            {challenge && hasAuthenticator && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="touch"
+                disabled={waiting}
+                onClick={() =>
+                  tell(
+                    Message.cases.ProofChosen.make({
+                      proof: recovery ? SecondFactorProof.Enum.Authenticator : SecondFactorProof.Enum.RecoveryCode
+                    })
+                  )
+                }
+              >
+                {say(recovery ? copy.UseApp.make({}) : copy.UseRecovery.make({}))}
+              </Button>
+            )}
+            {!challenge && open && state.passkeyAvailable && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="touch"
+                disabled={waiting}
+                onClick={() =>
+                  tell(Message.cases.WayChosen.make({ way: passkey ? FreshWay.Enum.Password : FreshWay.Enum.Passkey }))
+                }
+              >
+                {say(passkey ? copy.UsePassword.make({}) : copy.UsePasskey.make({}))}
+              </Button>
+            )}
+            {challenge && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="touch"
+                disabled={waiting}
+                onClick={() => tell(Message.cases.StartAgain.make({}))}
+              >
+                {say(copy.StartAgain.make({}))}
+              </Button>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" size="touch" disabled={waiting} onClick={() => tell(close)}>
+                {say(copy.Cancel.make({}))}
+              </Button>
+              <Button type="submit" size="touch" disabled={waiting}>
+                {submit}
+              </Button>
+            </div>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   )

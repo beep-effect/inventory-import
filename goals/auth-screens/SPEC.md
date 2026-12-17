@@ -81,6 +81,7 @@ root `decisions/`:
 - [Sessions, change password and connected apps get screens](../../decisions/2026-12-16-sessions-password-and-connected-apps-get-screens.md)
 - [Account settings are one page with sections](../../decisions/2026-12-16-account-settings-are-one-page-with-sections.md)
 - [A fresh sign-in is asked in place](../../decisions/2026-12-16-a-fresh-sign-in-is-asked-in-place.md)
+- [Fresh sign-in stays with the original account](../../decisions/2026-12-17-fresh-sign-in-binds-the-original-account.md)
 - [A forgotten password is reset by mail on D1 stages too](../../decisions/2026-12-16-forgot-password-sends-mail-on-d1-stages.md)
   and [reaches previews now, production on release](../../decisions/2026-12-16-d1-mail-reaches-previews-now-and-production-on-release.md)
 - [Each code mail says what the code is for](../../decisions/2026-12-16-each-code-mail-says-what-the-code-is-for.md)

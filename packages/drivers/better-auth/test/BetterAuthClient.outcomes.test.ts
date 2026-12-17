@@ -161,9 +161,30 @@ describe("a refusal for too many attempts", () => {
 
 describe("a passkey's outcomes", () => {
   const answering = (error: { readonly status: number; readonly code: string }): PasskeyCalls => {
-    const refused = () => Promise.resolve({ data: null, error })
-    return { add: refused, signIn: refused, remove: refused, list: () => Promise.resolve({ data: [] }) }
+    const refused = vi.fn<PasskeyCalls["signIn"]>().mockResolvedValue({ data: null, error })
+    return {
+      add: refused,
+      signIn: refused,
+      remove: () => refused(),
+      list: vi.fn<PasskeyCalls["list"]>().mockResolvedValue({ data: [] })
+    }
   }
+
+  it.effect(
+    "preserves the challenge returned after passkey verification",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused | PromptCancelled | FreshSignInNeeded> {
+      const passkeys = makeMemberPasskeys(
+        Effect.succeed({
+          ...answering({ status: 400, code: "PASSKEY_NOT_FOUND" }),
+          signIn: vi
+            .fn<PasskeyCalls["signIn"]>()
+            .mockResolvedValue({ data: { twoFactorRedirect: true, twoFactorMethods: ["totp"] }, error: null })
+        })
+      )
+      const outcome = yield* passkeys.signIn
+      expect(outcome).toStrictEqual(SignInOutcome.cases.SecondFactorAsked.make({ methods: ["totp"] }))
+    })
+  )
 
   it.effect(
     "says a sign-in more than a day old as a fresh sign-in needed, not a refusal",

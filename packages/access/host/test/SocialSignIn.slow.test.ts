@@ -331,6 +331,19 @@ const oneTapCallback = Effect.fnUntraced(function* ({
 })
 
 layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
+  it.effect(
+    "sends a provider return with missing state to the sign-in card",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const { response } = yield* send({
+        auth: makeAuth(emptyStore()),
+        jar: Cookies.empty,
+        request: new Request(`${origin}/api/auth/callback/google?code=stub`)
+      })
+      expect(response.status).toBe(302)
+      expect(response.headers.get("location")).toBe("/sign-in?error=state_not_found")
+    })
+  )
+
   it.effect("leaves Google, Microsoft and One Tap off when their credentials are absent", () =>
     Effect.sync(() => {
       const rules = authOptions({

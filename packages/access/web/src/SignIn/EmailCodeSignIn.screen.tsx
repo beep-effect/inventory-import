@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/email-otp/email-otp.tsx
+
 import { CodeStep } from "./CodeStep.component.tsx"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 

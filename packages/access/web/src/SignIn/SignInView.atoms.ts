@@ -10,6 +10,8 @@
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/packages/effect-ui/src/auth-view-paths.ts#L1
+
 import * as P from "effect/Predicate"
 import * as Atom from "effect/reactivity/Atom"
 
