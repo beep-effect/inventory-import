@@ -25,6 +25,7 @@ import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { changeEmailOpen } from "@inventory/access-web/Session/ChangeEmail.atoms"
 import { ChangeEmailDialog } from "@inventory/access-web/Session/ChangeEmail.component"
+import { FreshSignInDialog } from "@inventory/access-web/Session/FreshSignIn.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import { passkeysOpen } from "@inventory/access-web/Session/Passkey.atoms"
 import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component"
@@ -328,6 +329,7 @@ function UserMenuDialogs({ member, features, offers }: UserMenuDialogsProps) {
       <UsernameDialog />
       {offers.emailCode ? <VerifyAddressDialog /> : null}
       {offers.emailCode ? <ChangeEmailDialog /> : null}
+      <FreshSignInDialog />
       {offers.passkeys ? <PasskeySettings key={member} member={member} /> : null}
       {offers.authenticator ? <AuthenticatorDialog key={member} features={features} /> : null}
     </>

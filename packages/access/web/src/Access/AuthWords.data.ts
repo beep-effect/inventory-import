@@ -128,6 +128,24 @@ const alreadyAnAccount = "An account with this email already exists. Sign in ins
 export const addressTaken = "That address is already an account. Choose another address."
 
 /**
+ * The words of the prompt that asks a signed-in person to prove it is still them.
+ *
+ * @category constants
+ */
+export const freshSignInWords = {
+  title: "Confirm it is you",
+  line: "For your security, sign in again before this change. Nothing on this page is lost.",
+  password: "Password",
+  usePassword: "Use your password",
+  usePasskey: "Use a passkey",
+  confirm: "Confirm",
+  passkeyLine: "Your browser will ask for your passkey.",
+  noAddress: "This account has no email to sign in with here. Use a passkey.",
+  secondFactor: "This account also asks for its authenticator. Use a passkey here.",
+  promptClosed: "The passkey prompt was closed. Try again, or use your password."
+} as const
+
+/**
  * The words of the second sign-in step, after a correct password.
  *
  * @category constants

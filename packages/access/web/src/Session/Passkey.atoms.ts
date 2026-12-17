@@ -10,6 +10,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { memberPasskeys } from "@beep/better-auth/Client"
 import { perKey } from "@beep/browser/PerKey"
 
+import { withFreshSignIn } from "./FreshSignIn.atoms.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
 /**
@@ -29,7 +30,10 @@ export const passkeySettingsOf = perKey((_member: string) => {
   return {
     list,
     add: Atom.fn((name: string, get) =>
-      memberPasskeys.add(name).pipe(Effect.tap(() => Effect.sync(() => get.refresh(list))))
+      memberPasskeys.add(name).pipe(
+        withFreshSignIn,
+        Effect.tap(() => Effect.sync(() => get.refresh(list)))
+      )
     ),
     remove: Atom.fn((id: string, get) =>
       memberPasskeys.remove(id).pipe(Effect.tap(() => Effect.sync(() => get.refresh(list))))
