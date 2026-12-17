@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -79,20 +80,50 @@ interface Refusal {
   readonly _tag: string
 }
 
-const statusOf = (refusal: Refusal): number => {
-  if (StorageUnavailable.is(refusal)) return 503
-  if (NotPermitted.is(refusal)) return 403
-  if (EvidenceNotFound.is(refusal)) return 404
-  return 409
+/** A refusal the routes know: how to recognise it, the name its JSON body gives it and its status. */
+interface NamedRefusal {
+  readonly is: (refusal: Refusal) => boolean
+  readonly name: string
+  readonly status: number
 }
 
-const refusalResponse = (refusal: Refusal): HttpServerResponse.HttpServerResponse =>
+const namedRejection = (named: {
+  readonly rejection: S.Constraint & { readonly tag: string }
+  readonly status: number
+}): NamedRefusal => ({ is: S.is(named.rejection), name: named.rejection.tag, status: named.status })
+
+const ruledOut = (rejection: S.Constraint & { readonly tag: string }): NamedRefusal =>
+  namedRejection({ rejection, status: 409 })
+
+/** Every refusal a route fails with besides `KnowledgeRefused`, the first match deciding its status. */
+const namedRefusals: ReadonlyArray<NamedRefusal> = [
+  { is: StorageUnavailable.is, name: "StorageUnavailable", status: 503 },
+  namedRejection({ rejection: NotPermitted, status: 403 }),
+  namedRejection({ rejection: EvidenceNotFound, status: 404 }),
+  ...A.map(Submit.Command.rejects, ruledOut),
+  ...A.map(Accept.Command.rejects, ruledOut),
+  ...A.map(Reject.Command.rejects, ruledOut),
+  ...A.map(Withdraw.Command.rejects, ruledOut)
+]
+
+const answerOf = (named: NamedRefusal): HttpServerResponse.HttpServerResponse =>
+  HttpServerResponse.jsonUnsafe({ refused: named.name }, { status: named.status })
+
+const refusalResponse = (refusal: Refusal): Effect.Effect<HttpServerResponse.HttpServerResponse> =>
   KnowledgeRefused.is(refusal)
-    ? HttpServerResponse.jsonUnsafe(
-        { refused: refusal._tag, reason: refusal.reason },
-        { status: refusalStatus(refusal.reason) }
+    ? Effect.succeed(
+        HttpServerResponse.jsonUnsafe(
+          { refused: "KnowledgeRefused", reason: refusal.reason },
+          { status: refusalStatus(refusal.reason) }
+        )
       )
-    : HttpServerResponse.jsonUnsafe({ refused: refusal._tag }, { status: statusOf(refusal) })
+    : A.findFirst(namedRefusals, (named) => named.is(refusal)).pipe(
+        O.match({
+          onNone: () =>
+            Effect.die(Invariant.make({ message: "A knowledge route failed with a refusal it does not name" })),
+          onSome: (named) => Effect.succeed(answerOf(named))
+        })
+      )
 
 const unreadableBody = () => KnowledgeRefused.make({ reason: "UnreadableBody" })
 
@@ -358,11 +389,7 @@ export const KnowledgeRoutes = HttpRouter.use(
         Refusal,
         KnowledgeCredentials | KnowledgeCommands | EvidenceReader | ProbeReader | HttpServerRequest.HttpServerRequest
       >
-    ) =>
-      route.pipe(
-        Effect.catch((refusal) => Effect.succeed(refusalResponse(refusal))),
-        Effect.provideContext(context)
-      )
+    ) => route.pipe(Effect.catch(refusalResponse), Effect.provideContext(context))
     yield* router.add(
       "POST",
       knowledgePaths.propose,

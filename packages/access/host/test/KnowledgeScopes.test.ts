@@ -34,6 +34,7 @@ import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import { KnowledgeRefused } from "@inventory/knowledge-contract/Knowledge.rejection"
 import { KnowledgeCredentials } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
+import { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
 import { KnowledgeScope } from "@inventory/knowledge-contract/values/KnowledgeScope.value"
 import { AssertionResponse, PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
@@ -120,9 +121,16 @@ const identifying = (call: { readonly grant: Grant; readonly need: KnowledgeNeed
     )
   )
 
-/** The refusal a call meets, or the tag of the identity it was given when nothing refused it. */
+/** The refusal a call meets, or `Identified` when nothing refused it. */
 const refusalOf = (call: { readonly grant: Grant; readonly need: KnowledgeNeed }) =>
-  identifying(call).pipe(Effect.match({ onFailure: (refusal) => refusal, onSuccess: (identity) => identity._tag }))
+  identifying(call).pipe(Effect.match({ onFailure: (refusal) => refusal, onSuccess: () => "Identified" }))
+
+/** The run an agent caller carries, or none for a person. */
+const runOf = (caller: KnowledgeCaller): O.Option<KnowledgeCaller.Agent["run"]> =>
+  KnowledgeCaller.match(caller, {
+    Person: () => O.none(),
+    Agent: (agent) => O.some(agent.run)
+  })
 
 layer(credentials)("the knowledge scopes of an agent's token", (it) => {
   it.effect(
@@ -131,7 +139,14 @@ layer(credentials)("the knowledge scopes of an agent's token", (it) => {
       const proposer = yield* identifying({ grant: proposeToken, need: "Propose" }).pipe(Effect.orDie)
       expect(proposer.memberId).toBe(dana.id)
       expect(proposer.organizationId).toBe(dana.organizationId)
-      expect(proposer).toMatchObject({ _tag: "Agent", run: { agent: "Claude", maxRole: Role.Enum.editor } })
+      assertSome(
+        O.map(runOf(proposer), (run) => run.agent),
+        "Claude"
+      )
+      assertSome(
+        O.map(runOf(proposer), (run) => run.maxRole),
+        Role.Enum.editor
+      )
       const read = yield* refusalOf({ grant: proposeToken, need: "Read" })
       expect(read).toEqual(scopeMissing)
       const rule = yield* refusalOf({ grant: proposeToken, need: "Rule" })
@@ -143,7 +158,10 @@ layer(credentials)("the knowledge scopes of an agent's token", (it) => {
     "a knowledge:read token reads as a viewer-capped agent and is refused proposals and rulings",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, KnowledgeCredentials> {
       const reader = yield* identifying({ grant: readToken, need: "Read" }).pipe(Effect.orDie)
-      expect(reader).toMatchObject({ _tag: "Agent", run: { maxRole: Role.Enum.viewer } })
+      assertSome(
+        O.map(runOf(reader), (run) => run.maxRole),
+        Role.Enum.viewer
+      )
       const propose = yield* refusalOf({ grant: readToken, need: "Propose" })
       expect(propose).toEqual(scopeMissing)
       const rule = yield* refusalOf({ grant: readToken, need: "Rule" })
