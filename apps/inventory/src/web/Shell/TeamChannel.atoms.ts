@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { perKey } from "@beep/browser/PerKey"
+
 import { actor } from "@inventory/access-web/Session/Session.atoms"
 import { catalogApi } from "@inventory/catalog-web/Catalog.runtime"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
@@ -31,7 +33,7 @@ export const savedChannel = catalogApi.query((api) => api.imports.teamChannel(),
  *
  * @category constructors
  */
-export const channelEditor = Atom.family((key: MemberKey) => {
+export const channelEditorOf = perKey((key: MemberKey) => {
   const draft = Atom.make(O.none<string>())
   const change = catalogApi.write<O.Option<string>>()(
     (api, input) => {

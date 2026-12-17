@@ -9,18 +9,22 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as O from "effect/Option"
 
-import type { DiscordChannelId } from "@inventory/catalog-contract/Import/DiscordChannelId.value"
+import type { DiscordChannelId } from "@inventory/catalog-contract/Import/values/DiscordChannelId.value"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
 
 /**
+ * A Discord channel snowflake
+ *
+ * **Details**
+ *
  * The Discord ID shared with the HTTP contract.
  *
  * @category models
  */
-export { DiscordChannelId } from "@inventory/catalog-contract/Import/DiscordChannelId.value"
+export { DiscordChannelId } from "@inventory/catalog-contract/Import/values/DiscordChannelId.value"
 
 /**
  * The lookup of an organization's Discord destination.
@@ -63,11 +67,11 @@ export const TeamChannelSettingEmpty = Layer.sync(TeamChannelSetting, () => {
  * @category services
  */
 export interface TeamChannelWriterShape {
-  readonly setChannel: (
-    organizationId: OrganizationId,
-    channelId: DiscordChannelId,
-    by: MemberId
-  ) => Effect.Effect<void, StorageUnavailable>
+  readonly setChannel: (choice: {
+    readonly organizationId: OrganizationId
+    readonly channelId: DiscordChannelId
+    readonly setBy: MemberId
+  }) => Effect.Effect<void, StorageUnavailable>
   readonly clearChannel: (organizationId: OrganizationId) => Effect.Effect<void, StorageUnavailable>
 }
 

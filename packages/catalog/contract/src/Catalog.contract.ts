@@ -25,7 +25,6 @@ import { Identity } from "@inventory/kernel/Identity"
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
 import { ConfirmRequest } from "./Import/Decision.payload.ts"
-import { DiscordChannelId } from "./Import/DiscordChannelId.value.ts"
 import { ImportView, OpenImports } from "./Import/Import.read.ts"
 import {
   CommitRejection,
@@ -38,6 +37,7 @@ import {
   UploadRejection
 } from "./Import/Import.rejection.ts"
 import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
+import { DiscordChannelId } from "./Import/values/DiscordChannelId.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
@@ -52,6 +52,10 @@ import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
 import { RowId } from "./values/RowId.id.ts"
 
 /**
+ * The team channel must be a Discord channel ID
+ *
+ * **Details**
+ *
  * The submitted text does not identify a Discord channel.
  *
  * @category errors

@@ -75,7 +75,7 @@ export const TeamChannelWriterD1 = Layer.effect(
       Result: NoRows,
       build: ({ db, request }) => db.delete(teamChannel).where(eq(teamChannel.organizationId, request))
     })
-    const setChannel: TeamChannelWriterShape["setChannel"] = (organizationId, channelId, setBy) =>
+    const setChannel: TeamChannelWriterShape["setChannel"] = ({ organizationId, channelId, setBy }) =>
       DateTime.now.pipe(
         Effect.flatMap((setAt) => run(save(catalogRows.teamChannel.make({ organizationId, channelId, setBy, setAt })))),
         Effect.asVoid,

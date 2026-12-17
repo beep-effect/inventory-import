@@ -4,9 +4,9 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { layer } from "@effect/vitest"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
@@ -28,20 +28,20 @@ layer(TypedApp)("team channel permissions", (it) => {
       const save = (channelId: string) => imports.setTeamChannel({ payload: { channelId } })
       yield* save("123456789012345678").pipe(admin, Effect.orDie)
       const read = yield* imports.teamChannel().pipe(editor, Effect.orDie)
-      expect(read.channelId).toEqual(O.some("123456789012345678"))
+      assertSome(read.channelId, "123456789012345678")
       const refusedSave = yield* save("456").pipe(editor, Effect.flip, Effect.orDie)
-      expect(S.is(Forbidden)(refusedSave)).toBe(true)
+      assertTrue(S.is(Forbidden)(refusedSave))
       const refusedClear = yield* imports.clearTeamChannel().pipe(editor, Effect.flip, Effect.orDie)
-      expect(S.is(Forbidden)(refusedClear)).toBe(true)
+      assertTrue(S.is(Forbidden)(refusedClear))
       for (const value of ["", "#general", "123456789012345678901"]) {
         const failure = yield* save(value).pipe(admin, Effect.flip, Effect.orDie)
-        expect(InvalidTeamChannel.is(failure)).toBe(true)
+        assertTrue(InvalidTeamChannel.is(failure))
       }
       const saved = yield* imports.teamChannel().pipe(admin, Effect.orDie)
-      expect(saved.channelId).toEqual(O.some("123456789012345678"))
+      assertSome(saved.channelId, "123456789012345678")
       yield* imports.clearTeamChannel().pipe(admin, Effect.orDie)
       const cleared = yield* imports.teamChannel().pipe(admin, Effect.orDie)
-      expect(cleared.channelId).toEqual(O.none())
+      assertNone(cleared.channelId)
     })
   )
 })

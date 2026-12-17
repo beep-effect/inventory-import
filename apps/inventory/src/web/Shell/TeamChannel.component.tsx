@@ -5,6 +5,7 @@
  */
 
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import * as Equal from "effect/Equal"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -15,14 +16,17 @@ import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { channelEditor, savedChannel } from "./TeamChannel.atoms.ts"
+import { channelEditorOf, savedChannel } from "./TeamChannel.atoms.ts"
+
+/** The signed-in administrator whose edits the form keeps. */
+type TeamChannelProps = { readonly member: Member }
 
 /**
  * Let the administrator save a pasted ID or stop notices by clearing the saved channel.
  *
  * @category constructors
  */
-export function TeamChannel({ member }: { readonly member: Member }) {
+export function TeamChannel({ member }: TeamChannelProps) {
   const read = useAtomValue(savedChannel)
   const retry = useAtomRefresh(savedChannel)
   if (AsyncResult.isFailure(read)) {
@@ -44,7 +48,13 @@ export function TeamChannel({ member }: { readonly member: Member }) {
 }
 
 /** What the last Save or Clear did: under way, or, once finished and nothing typed since, whether a channel is set. */
-const doneLine = (waiting: boolean, finished: O.Option<boolean>): string | null =>
+const doneLine = ({
+  waiting,
+  finished
+}: {
+  readonly waiting: boolean
+  readonly finished: O.Option<boolean>
+}): string | null =>
   waiting
     ? "Updating team channel…"
     : O.match(finished, {
@@ -55,12 +65,12 @@ const doneLine = (waiting: boolean, finished: O.Option<boolean>): string | null 
 /** Clear, once a channel is saved, then Save, the one filled button, while the typed id differs from the saved one. */
 function ChannelButtons({
   saved,
-  value,
+  shown,
   waiting,
   clear
 }: {
   readonly saved: O.Option<string>
-  readonly value: string
+  readonly shown: O.Option<string>
   readonly waiting: boolean
   readonly clear: () => void
 }) {
@@ -71,18 +81,44 @@ function ChannelButtons({
           Clear
         </Button>
       ) : null}
-      <Button type="submit" size="touch" disabled={waiting || O.contains(saved, value)}>
+      <Button type="submit" size="touch" disabled={waiting || Equal.equals(saved, shown)}>
         Save
       </Button>
     </div>
   )
 }
 
+/** The pasted channel ID, read-only while a Save or Clear is under way. */
+function ChannelInput({
+  value,
+  waiting,
+  edit
+}: {
+  readonly value: string
+  readonly waiting: boolean
+  readonly edit: (typed: O.Option<string>) => void
+}) {
+  return (
+    <Input
+      id="team-channel"
+      className="min-h-11"
+      inputMode="numeric"
+      autoComplete="off"
+      placeholder="Not set"
+      value={value}
+      readOnly={waiting}
+      onChange={(event) => edit(O.some(event.currentTarget.value))}
+      aria-describedby="channel-help"
+    />
+  )
+}
+
 function ChannelForm({ member, saved }: { readonly member: Member; readonly saved: O.Option<string> }) {
-  const editor = channelEditor(Member.key(member))
+  const editor = channelEditorOf(Member.key(member))
   const [draft, edit] = useAtom(editor.draft)
   const [result, submit] = useAtom(editor.change)
-  const value = O.getOrElse(draft, () => O.getOrElse(saved, () => ""))
+  // The field shows the edit under way, else the saved channel.
+  const shown = O.orElse(draft, () => saved)
   const failure = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   const finished =
     AsyncResult.isSuccess(result) && O.isNone(draft) ? O.some(O.isSome(result.value.channelId)) : O.none<boolean>()
@@ -92,26 +128,19 @@ function ChannelForm({ member, saved }: { readonly member: Member; readonly save
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!result.waiting) submit(O.some(value))
+        if (!result.waiting && O.isSome(shown)) submit(shown)
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Team channel</h2>
-        <ChannelButtons saved={saved} value={value} waiting={result.waiting} clear={() => submit(O.none())} />
+        <ChannelButtons saved={saved} shown={shown} waiting={result.waiting} clear={() => submit(O.none())} />
       </div>
       <Field>
         <FieldLabel htmlFor="team-channel">Discord channel ID</FieldLabel>
-        <Input
-          id="team-channel"
-          className="min-h-11"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="Not set"
-          value={value}
-          readOnly={result.waiting}
-          onChange={(event) => edit(O.some(event.currentTarget.value))}
-          aria-describedby="channel-help"
-        />
+        {O.match(shown, {
+          onNone: () => <ChannelInput value="" waiting={result.waiting} edit={edit} />,
+          onSome: (typed) => <ChannelInput value={typed} waiting={result.waiting} edit={edit} />
+        })}
         <p id="channel-help" className="text-sm text-muted-foreground">
           To receive import notices, use “Copy Channel ID” in Discord and paste the number here. The app’s bot must be
           in that server.
@@ -123,7 +152,7 @@ function ChannelForm({ member, saved }: { readonly member: Member; readonly save
         </p>
       ) : null}
       <p role="status" className="text-sm">
-        {doneLine(result.waiting, finished)}
+        {doneLine({ waiting: result.waiting, finished })}
       </p>
     </form>
   )

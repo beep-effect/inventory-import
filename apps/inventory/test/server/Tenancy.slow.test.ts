@@ -117,7 +117,8 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "member",
         "organizationRole",
         "projectionMarker",
-        "team"
+        "team",
+        "teamChannel"
       ])
       for (const table of tenant) {
         const columns = yield* SqlSchema.findAll({

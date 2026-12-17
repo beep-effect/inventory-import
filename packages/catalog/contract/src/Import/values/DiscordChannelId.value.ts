@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { codecStatics } from "@beep/schema/Wire"
 
-import { $I } from "../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A Discord channel snowflake

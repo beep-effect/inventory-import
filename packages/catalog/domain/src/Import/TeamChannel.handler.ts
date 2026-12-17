@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
 import { InvalidTeamChannel, TeamChannelDestination } from "@inventory/catalog-contract/Catalog.contract"
-import { DiscordChannelId } from "@inventory/catalog-contract/Import/DiscordChannelId.value"
+import { DiscordChannelId } from "@inventory/catalog-contract/Import/values/DiscordChannelId.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -48,7 +48,7 @@ export const teamChannelEndpoints = Effect.gen(function* () {
         })
       )
     )
-    yield* writer.setChannel(actor.organizationId, channelId, actor.id)
+    yield* writer.setChannel({ organizationId: actor.organizationId, channelId, setBy: actor.id })
     return TeamChannelDestination.make({ channelId: O.some(channelId) })
   })
   const clearTeamChannel = Effect.fn("imports.clearTeamChannel")(function* (): Effect.fn.Return<

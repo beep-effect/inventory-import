@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 
 import { TeamChannelSetting, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingD1, TeamChannelWriterD1 } from "@inventory/catalog-host/TeamChannelSettingD1"
@@ -28,21 +28,21 @@ layer(settings)("team channel on D1", (it) => {
       const north = OrganizationId.make("org_northline")
       const dana = MemberId.make("mem_dana")
       const unset = yield* read.channelOf(prairie)
-      expect(unset).toEqual(O.none())
-      yield* write.setChannel(prairie, "12345678901234567890", dana)
+      assertNone(unset)
+      yield* write.setChannel({ organizationId: prairie, channelId: "12345678901234567890", setBy: dana })
       const longest = yield* read.channelOf(prairie)
-      expect(longest).toEqual(O.some("12345678901234567890"))
+      assertSome(longest, "12345678901234567890")
       const otherUnset = yield* read.channelOf(north)
-      expect(otherUnset).toEqual(O.none())
-      yield* write.setChannel(north, "345", MemberId.make("mem_elena"))
-      yield* write.setChannel(prairie, "234", dana)
+      assertNone(otherUnset)
+      yield* write.setChannel({ organizationId: north, channelId: "345", setBy: MemberId.make("mem_elena") })
+      yield* write.setChannel({ organizationId: prairie, channelId: "234", setBy: dana })
       const replaced = yield* read.channelOf(prairie)
-      expect(replaced).toEqual(O.some("234"))
+      assertSome(replaced, "234")
       yield* write.clearChannel(prairie)
       const cleared = yield* read.channelOf(prairie)
-      expect(cleared).toEqual(O.none())
+      assertNone(cleared)
       const otherKept = yield* read.channelOf(north)
-      expect(otherKept).toEqual(O.some("345"))
+      assertSome(otherKept, "345")
     })
   )
 })
