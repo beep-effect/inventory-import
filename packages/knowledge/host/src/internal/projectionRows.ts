@@ -17,8 +17,12 @@ import { and, eq, sql } from "drizzle-orm"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import { D1Stage } from "@beep/d1/D1Error"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageStep, StorageUnavailable } from "@inventory/kernel/Storage"
+import { storageUnreachable } from "@inventory/kernel/Storage"
 import type { RowStore } from "@inventory/knowledge-domain/WorkItem/RowStore.port"
 
 import { knowledgeProjectionMarker } from "../KnowledgeProjectionMarker.table.ts"
@@ -53,6 +57,24 @@ export interface ProjectionRows<T> {
 }
 
 /**
+ * A failure of D1 under `step`: its SQL failing is a `StorageUnavailable` during `during`; a statement D1 could not
+ * encode, rows it could not decode, and our own request or rows refused by their Schema die, naming the step.
+ */
+const refused =
+  ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>
+  <A, R>(effect: Effect.Effect<A, D1Error | S.SchemaError, R>): Effect.Effect<A, StorageUnavailable, R> =>
+    Effect.catchTags(effect, {
+      D1Error: (failure) =>
+        D1Stage.match(failure.stage, {
+          Execute: () => storageUnreachable({ during, failure }),
+          Encode: () => Effect.die(Invariant.make({ message: `${step}: ${failure.message}` })),
+          Decode: () => Effect.die(Invariant.make({ message: `${step}: ${failure.message}` }))
+        }),
+      SchemaError: () =>
+        Effect.die(Invariant.make({ message: `${step}: its request or the stored rows failed their own Schema` }))
+    })
+
+/**
  * The rows of `projection` in `knowledgeRow`, each `state` stored through its JSON codec.
  *
  * **When to use**
@@ -68,8 +90,8 @@ export interface ProjectionRows<T> {
  *
  * **Gotchas**
  *
- * A row that does not decode, and a database that cannot be reached, are defects: the port's write and read have no
- * failure of their own, and the event is handed again until the cause is repaired.
+ * A database that cannot be reached is a `StorageUnavailable`, which the projection's batch dies with, so the event
+ * is handed again; a row that does not decode is a defect naming the step.
  *
  * @category constructors
  */
@@ -137,16 +159,18 @@ export const projectionRows = Effect.fnUntraced(function* <T>(source: {
     stream,
     seq,
     update
-  }): Effect.fn.Return<void, D1Error | S.SchemaError> {
-    const found = yield* stored(stream)
+  }): Effect.fn.Return<void, StorageUnavailable> {
+    const found = yield* stored(stream).pipe(refused({ step: "KnowledgeRows.write", during: "Read" }))
     if (O.exists(found, (row) => row.seq >= seq)) return
     const expected = O.map(found, (row) => row.seq)
-    yield* land({ stream, seq, expected, state: update(O.map(found, (row) => row.state)) })
-  }, Effect.orDie)
+    yield* land({ stream, seq, expected, state: update(O.map(found, (row) => row.state)) }).pipe(
+      refused({ step: "KnowledgeRows.write", during: "Write" })
+    )
+  })
 
   const rows: RowStore<T>["rows"] = all(undefined).pipe(
     Effect.map(A.map((row) => row.state)),
-    Effect.orDie,
+    refused({ step: "KnowledgeRows.rows", during: "Read" }),
     Effect.withSpan("KnowledgeRows.rows")
   )
 

@@ -8,11 +8,9 @@
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -26,6 +24,7 @@ import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import type { Drizzle } from "@beep/d1/Drizzle"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import type { ReviewStream } from "@inventory/knowledge-domain/WorkItem/ProposalRows.port"
 import { ProposalRows } from "@inventory/knowledge-domain/WorkItem/ProposalRows.port"
@@ -70,7 +69,7 @@ type OnDatabase = D1 | Drizzle | D1Client.D1Client | SqlClient.SqlClient
 layer(database)("knowledge projection rows on D1", (it) => {
   it.effect(
     "applies a redelivered event once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OnDatabase> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, OnDatabase> {
       const at = { projection: "Redelivered", stream: "WorkItem/org_prairie/goals/forms#7" }
       const { store } = yield* applied(at.projection)
       const deliver = (seq: number) => store.write({ stream: at.stream, seq, update: appliedThen(seq) })
@@ -88,16 +87,16 @@ layer(database)("knowledge projection rows on D1", (it) => {
 
   it.effect(
     "fails the whole batch when its zero-row guard finds the row moved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, OnDatabase> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError | StorageUnavailable, OnDatabase> {
       const at = { projection: "Guarded", stream: "WorkItem/org_prairie/goals/forms#8" }
       const { store, land } = yield* applied(at.projection)
       yield* store.write({ stream: at.stream, seq: 1, update: appliedThen(1) })
       // A write that read the item before its first row landed: its upsert updates no row.
-      const readBefore = yield* land({ ...at, seq: 2, expected: O.none(), state: [2] }).pipe(Effect.exit)
-      assertTrue(Exit.isFailure(readBefore))
+      const readBefore = yield* land({ ...at, seq: 2, expected: O.none(), state: [2] }).pipe(Effect.flip)
+      expect(readBefore._tag).toBe("D1Error")
       // A write that read the row at a number it no longer holds.
-      const readStale = yield* land({ ...at, seq: 2, expected: O.some(0), state: [2] }).pipe(Effect.exit)
-      assertTrue(Exit.isFailure(readStale))
+      const readStale = yield* land({ ...at, seq: 2, expected: O.some(0), state: [2] }).pipe(Effect.flip)
+      expect(readStale._tag).toBe("D1Error")
       const afterRefusals = yield* storedOf(at)
       expect(afterRefusals).toEqual([{ seq: 1, state: "[1]", marks: 1 }])
       // At the number it was read at, the same write lands with its marker.
@@ -105,8 +104,8 @@ layer(database)("knowledge projection rows on D1", (it) => {
       const landed = yield* storedOf(at)
       expect(landed).toEqual([{ seq: 2, state: "[1,2]", marks: 2 }])
       // The same event landed again over its own row fails on its marker's key, and its upsert is undone with it.
-      const twice = yield* land({ ...at, seq: 2, expected: O.some(2), state: [1, 2, 2] }).pipe(Effect.exit)
-      assertTrue(Exit.isFailure(twice))
+      const twice = yield* land({ ...at, seq: 2, expected: O.some(2), state: [1, 2, 2] }).pipe(Effect.flip)
+      expect(twice._tag).toBe("D1Error")
       const afterTwice = yield* storedOf(at)
       expect(afterTwice).toEqual([{ seq: 2, state: "[1,2]", marks: 2 }])
     })
@@ -118,7 +117,7 @@ layer(Layer.merge(VersionRowsD1, ProposalRowsD1).pipe(Layer.provideMerge(databas
   (it) => {
     it.effect(
       "VersionRows and ProposalRows read back the rows they wrote",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, VersionRows | ProposalRows> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, VersionRows | ProposalRows> {
         const versions = yield* VersionRows
         const proposals = yield* ProposalRows
         const stream = "WorkItem/org_prairie/goals/forms#9"

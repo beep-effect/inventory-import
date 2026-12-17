@@ -10,6 +10,8 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
+import { storageInBackground } from "@inventory/kernel/Storage"
+
 import type { RowStore } from "../WorkItem/RowStore.port.ts"
 
 /**
@@ -40,7 +42,8 @@ export const makeRows = <T>(): Effect.Effect<RowStore<T>> =>
   )
 
 /**
- * Write one ordered projection batch using stream sequence numbers for replay safety.
+ * Write one ordered projection batch using stream sequence numbers for replay safety; storage that cannot be reached
+ * dies with its `StorageUnavailable`, so the batch is given again.
  *
  * @category combinators
  */
@@ -54,4 +57,4 @@ export const writeBatch =
       batch,
       (input) => store.write({ stream: input.envelope.stream, seq: input.envelope.seq, update: change(input) }),
       { discard: true, concurrency: 1 }
-    )
+    ).pipe(storageInBackground)
