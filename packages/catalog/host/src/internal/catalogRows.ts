@@ -14,6 +14,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { SourceHash } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 
+import { DiscordChannelId } from "@inventory/catalog-contract/Import/DiscordChannelId.value"
 import { Change, ChangeHow } from "@inventory/catalog-contract/Import/values/Change.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
@@ -584,12 +585,23 @@ class ImportDecisionStorageRow extends S.Opaque<ImportDecisionStorageRow, { read
   }).pipe($I.annotate("ImportDecisionStorageRow", { description: "The complete stored row of importDecision" }))
 ) {}
 
+/** An organization's current Discord destination and the member who chose it. */
+class TeamChannelRecord extends S.Opaque<TeamChannelRecord, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId.annotateKey({ description: "Organization receiving import notices" }),
+    channelId: DiscordChannelId.annotateKey({ description: "Discord channel receiving the notices" }),
+    setBy: MemberId.annotateKey({ description: "Administrator who chose the channel" }),
+    setAt: D1Instant.annotateKey({ description: "When the administrator chose the channel" })
+  }).pipe($I.annotate("TeamChannelRecord", { description: "The stored team channel setting" }))
+) {}
+
 /**
  * Row codecs by stored table name.
  *
  * @category constants
  */
 export const catalogRows = {
+  teamChannel: TeamChannelRecord,
   importUpload: ImportUploadStorageRow,
   importDraft: ImportDraftStorageRow,
   confirmPlan: ConfirmPlanStorageRow,

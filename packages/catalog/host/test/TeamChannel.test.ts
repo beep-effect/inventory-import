@@ -26,6 +26,7 @@ import { TeamChannelSetting, TeamChannelSettingEmpty } from "@inventory/catalog-
 import { TeamChannelFromSettings } from "@inventory/catalog-host/TeamChannel"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const channelId = "123456789012345678"
 const notice: Parameters<TeamChannel["Service"]["post"]>[0] = {
@@ -147,6 +148,25 @@ layer(withSettings({ token: "scripted-token", http: scriptedDiscord, channel: co
         const retry = yield* channel.post(notice)
         expect(first).toEqual({ posted: "Posted" })
         expect(retry).toEqual(first)
+      })
+    )
+  }
+)
+
+const failedLookup = Layer.sync(TeamChannelSetting, () => {
+  const channelOf: TeamChannelSettingShape["channelOf"] = () => Effect.fail(StorageUnavailable.make({ during: "Read" }))
+  return TeamChannelSetting.of({ channelOf })
+})
+
+layer(withSettings({ token: "scripted-token", http: forbiddenHttp, channel: failedLookup }))(
+  "an unavailable channel lookup",
+  (it) => {
+    it.effect(
+      "reports a retryable delivery failure without contacting Discord",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Posting> {
+        const channel = yield* TeamChannel
+        const failure = yield* channel.post(notice).pipe(Effect.flip, Effect.orDie)
+        expect(failure._tag).toBe("TeamChannelUnavailable")
       })
     )
   }
