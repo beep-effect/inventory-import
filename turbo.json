@@ -37,6 +37,14 @@
     ]
   },
   "tasks": {
+    // Two of its tests read the workflows GitHub runs: `test/AddedStorage.test.ts` compares staging's deploy command with
+    // the Durable Object classes the model Worker declares, so a change to the command alone runs it again.
+    "@beep/infra#test": {
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/.github/workflows/**"],
+      "outputs": []
+    },
     // The uncached workspace gate reads every documentation law's findings, which the doc-findings it waits for wrote
     // (their hashes are in its own), and refuses any place: a documentation law has no ledger. Which packages have a
     // model is read from each workspace's package.json and tsconfig.json. Config sync keeps the dependencies in step.

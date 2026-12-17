@@ -144,7 +144,7 @@ Each of the three deploys (a preview, in `.github/workflows/ci.yml`; staging and
 
 On staging the workflow passes `--require-existing-data` when checking the saved dry-run plan. The database and
 model Worker must appear as `noop` or `update`. When the workflow deploys, Alchemy checks both protected resource
-identities again in the plan it computes under the stage's lease. A staging D1 export covers database rows only.
+identities again in the plan it applies. A staging D1 export covers database rows only.
 Moving the models requires a separate verified transfer.
 
 Before cutover, use an existing staging plan fixture. After activation, capture a new plan with all the staging

@@ -186,7 +186,7 @@ fi
 `
 const stagingPlanGuard = `${planGuard} --require-existing-data`
 const deployStaging =
-  "bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker"
+  "bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker --allow-added-storage ModelWorker=Access.Domain"
 
 // The shell guard, word for word as the file has it: a line added to it (a second command after its `esac`, say)
 // fails the step list below, whatever the script still exits with.
