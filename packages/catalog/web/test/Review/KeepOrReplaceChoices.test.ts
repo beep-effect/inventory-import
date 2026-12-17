@@ -35,7 +35,7 @@ const changed = Problem.make({
 })
 
 const buttonsOf = (stored: ReadonlyArray<StoredDifference>): ReadonlyArray<string> => {
-  const { answer } = toRegionProblem(changed, { withoutRivals: false, stored })
+  const { answer } = toRegionProblem(changed, { withoutRivals: false, groups: {}, stored })
   return answer.kind === "Pick" ? A.map(answer.choices, Choice.buttonText) : []
 }
 
