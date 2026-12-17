@@ -111,7 +111,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       const last = yield* Effect.fromOption(A.last(updated))
       const forwarded = yield* EditRecord.FromJson.decodeEffect(last)
       expect(after).not.toContain("private-codex-thread")
-      expect(O.isSome(forwarded.sessionHash)).toBe(true)
+      const codexHash = yield* Effect.fromOption(forwarded.sessionHash)
       expect(forwarded.hookDigest).toEqual(O.none())
       expect(O.flatMap(forwarded.diagnostic, (timing) => timing.first)).toEqual(A.head(first))
 
@@ -179,7 +179,8 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       const attributed = yield* EditRecord.FromJson.decodeEffect(latest)
       expect(attributed.harness).toEqual(O.some("claude-code"))
       expect(attributed.hookRoute).toEqual(O.some("Local"))
-      expect(O.isSome(attributed.sessionHash)).toBe(true)
+      const claudeHash = yield* Effect.fromOption(attributed.sessionHash)
+      expect(claudeHash).not.toBe(codexHash)
     })
   )
 )
