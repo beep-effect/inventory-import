@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:96e03943572fd081588e939dc85d676edd9cb29a92f72dd3fb429d67b79389a7",
+  "review_key": "similar-code:review:v1:1d55cb659954e95a425a6615504cce683aa68694a0813687b9080a6fa51ebfef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeSignInForms creates three schema-backed form controllers, formats rejected fields and dispatches session or second-factor updates through an injected client. makeBetterAuthClient wraps a lazy browser client and maps its endpoint calls into typed Effects. The form layer consumes the driver contract and has separate inputs, outputs and side effects."
+}

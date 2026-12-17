@@ -11,6 +11,11 @@ options:
   - "Keep them in memory"
 recommended: "An address per view"
 answer: "An address per view"
+governs:
+  - packages/access/web/src/SignIn/SignInAddress.data.ts
+  - packages/access/web/src/SignIn/SignInAddress.rules.ts
+  - packages/access/web/src/SignIn/SignInView.atoms.ts
+  - packages/access/web/test/SignIn/SignInAddress.rules.test.ts
 ---
 
 **Decision:** the signed-out views (email code, reset password, verify address, work account, handoff) are held in

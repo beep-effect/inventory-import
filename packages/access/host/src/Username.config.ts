@@ -25,6 +25,7 @@ import { UserId } from "@inventory/kernel/Ids"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { freshAccount, freshAccountChanged } from "./internal/freshAccount.ts"
 
 const failed = () =>
   APIError.from("SERVICE_UNAVAILABLE", {
@@ -43,7 +44,15 @@ const refused = (error: unknown) => {
 }
 
 const usernameLookup =
-  ({ adapter, client }: { readonly adapter: DBAdapter; readonly client: UsernameClient }): DBAdapter["findOne"] =>
+  ({
+    adapter,
+    client,
+    expected
+  }: {
+    readonly adapter: DBAdapter
+    readonly client: UsernameClient
+    readonly expected: O.Option<string>
+  }): DBAdapter["findOne"] =>
   <T>(query: Parameters<DBAdapter["findOne"]>[0]) => {
     const lookup = Effect.fnUntraced(function* (): Effect.fn.Return<T | null, APIError, Scope.Scope> {
       const [condition] = query.where
@@ -54,6 +63,7 @@ const usernameLookup =
       const id = yield* registry
         .UsernameOwner({ username: canonical })
         .pipe(Effect.mapBoth({ onFailure: failed, onSuccess: O.fromNullOr }))
+      if (O.exists(expected, (userId) => !O.contains(id, userId))) return yield* Effect.fail(freshAccountChanged())
       if (O.isNone(id)) return null
       return yield* Effect.tryPromise({
         try: () => adapter.findOne<T>({ ...query, where: [{ field: "id", value: id.value }] }),
@@ -131,8 +141,9 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
           matcher: (ctx) => ctx.path === "/sign-in/username",
           handler: createAuthMiddleware((ctx) => {
             const adapter = ctx.context.adapter
+            const findOne = usernameLookup({ adapter, client, expected: freshAccount(ctx) })
             return Effect.succeed({
-              context: { context: { adapter: { ...adapter, findOne: usernameLookup({ adapter, client }) } } }
+              context: { context: { adapter: { ...adapter, findOne } } }
             }).pipe(hook)
           })
         }

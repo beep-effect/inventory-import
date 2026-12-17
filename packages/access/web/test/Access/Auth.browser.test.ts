@@ -43,6 +43,7 @@ vi.mock("@beep/better-auth/Client", () => {
       requestEmailChange: () => notLoaded,
       changeEmail: () => notLoaded,
       signIn: () => notLoaded,
+      verifySecondFactor: () => notLoaded,
       signUp: () => notLoaded,
       signOut: notLoaded,
       createOrganization: () => notLoaded,

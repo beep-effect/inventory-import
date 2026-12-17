@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8d2060e44adc8ab48272f395ea18fa3abcd0444b32c7997b227a5c4bd54a910",
+  "review_key": "similar-code:review:v1:71a666bc5c601d59c0d02a7dcd13225175642243ba41267fd8357c62c2e6308c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sentenceOfStatus returns an authentication fallback sentence, including an ended session for a 401 outside sign-in and sign-up. unrecognizedRefusal returns a typed code-step problem and treats 401 as SessionEnded only for a change failure. It also recognizes the address-taken sentence. Their outputs and status policies are distinct."
+}

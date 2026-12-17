@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, flow, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -16,8 +17,8 @@ import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import type { BetterAuthRefused, SecondFactorMethod } from "@beep/better-auth/ClientSchema"
+import { Credentials, NewAccount, NewOrganization, SignInOutcome } from "@beep/better-auth/ClientSchema"
 import * as English from "@beep/locale/English"
 import { formIssueFormatterWith } from "@beep/locale/IssueWords"
 import type { WordsShape } from "@beep/locale/Words"
@@ -37,27 +38,30 @@ import type { AuthStep } from "../Access/values/AuthStep.value.ts"
 import { refreshSession } from "../Session/Session.atoms.ts"
 import { $I } from "../internal/identity.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
+import * as SignInState from "./SignIn.state.ts"
+import { signInCard } from "./SignInCard.atoms.ts"
+import { PasswordHint, passwordHintBook, signInBook } from "./SignInWords.catalog.ts"
 
 /**
  * What the name box says when it is empty.
  *
  * @category constants
  */
-export const nameMissing = "Give your name."
+export const nameMissing = signInBook.en.NameMissing
 
 /**
  * What the email box says when it is empty.
  *
  * @category constants
  */
-export const emailMissing = "Give your email."
+export const emailMissing = signInBook.en.EmailMissing
 
 /**
  * What the password box says when it is empty.
  *
  * @category constants
  */
-export const passwordMissing = "Give your password."
+export const passwordMissing = signInBook.en.PasswordMissing
 
 /**
  * The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before.
@@ -78,7 +82,7 @@ export const passwordShort = `Use at least ${shortestPassword} characters.`
  *
  * @category constants
  */
-export const organizationMissing = "Give the organization a name."
+export const organizationMissing = signInBook.en.OrganizationMissing
 
 /**
  * An email box's value as the browser hands it over: newlines taken out, then the spaces at either end (the HTML
@@ -89,20 +93,18 @@ const sanitized = flow(Str.replace(/[\r\n]/g, ""), Str.replace(/^[\t\n\f\r ]+|[\
 /**
  * Preserve the empty and malformed field messages while decoding the normalized account email.
  */
-const BrowserEmail = S.String.check(
-  S.isNonEmpty({ message: emailMissing }).abort(),
-  S.makeFilter((text) => O.isSome(S.decodeOption(Email)(text)), { message: emailRefused })
-).pipe(S.decodeTo(Email))
+const emailPresent = S.isNonEmpty({ message: emailMissing }).abort()
+const emailAllowed = S.makeFilter((text: string) => O.isSome(S.decodeOption(Email)(text)), { message: emailRefused })
+const BrowserEmail = S.String.check(emailPresent, emailAllowed).pipe(S.decodeTo(Email))
 
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
 /** A name of spaces only gets the same sentence as an empty box. */
-const named = (missing: string) =>
+const personNamed = S.isNonEmpty({ message: nameMissing })
+const organizationNamed = S.isNonEmpty({ message: organizationMissing })
+const named = (present: typeof personNamed) =>
   BlankText.pipe(
-    S.decodeTo(
-      S.Trim.check(S.isNonEmpty({ message: missing })),
-      SchemaTransformation.transform({ decode: identity, encode: identity })
-    )
+    S.decodeTo(S.Trim.check(present), SchemaTransformation.transform({ decode: identity, encode: identity }))
   )
 
 /**
@@ -114,7 +116,7 @@ const named = (missing: string) =>
  *
  * @category models
  */
-export const OrganizationNameField = named(organizationMissing).pipe(
+export const OrganizationNameField = named(organizationNamed).pipe(
   $I.annotate("OrganizationNameField", {
     description: "An organization name with surrounding spaces removed and blank names refused."
   }),
@@ -143,14 +145,14 @@ const EmailField = BlankText.pipe(
  *
  * @category constants
  */
-export const identifierMissing = "Give your email or username."
+export const identifierMissing = signInBook.en.IdentifierMissing
 
 /**
  * The prompt for a password sign-in identifier that is neither an email nor a valid username.
  *
  * @category constants
  */
-export const identifierRefused = "Enter an email address or a username of 3–30 letters, digits, periods or underscores."
+export const identifierRefused = signInBook.en.IdentifierRefused
 
 const identifierPresent = S.isNonEmpty().abort()
 const identifierAllowed = S.makeFilter(
@@ -166,17 +168,15 @@ const SignInIdentifier = BlankText.pipe(
   )
 )
 
-const PasswordField = S.RedactedFromValue(BlankText.check(S.isNonEmpty({ message: passwordMissing })))
+const passwordPresent = S.isNonEmpty({ message: passwordMissing })
+const newPasswordPresent = passwordPresent.abort()
+const longEnough = S.isMinLength(shortestPassword, { message: passwordShort })
+const PasswordField = S.RedactedFromValue(BlankText.check(passwordPresent))
 
-const NewPasswordField = S.RedactedFromValue(
-  BlankText.check(
-    S.isNonEmpty({ message: passwordMissing }).abort(),
-    S.isMinLength(shortestPassword, { message: passwordShort })
-  )
-)
+const NewPasswordField = S.RedactedFromValue(BlankText.check(newPasswordPresent, longEnough))
 
 const accountFields = {
-  name: named(nameMissing).pipe(S.annotateKey({ description: "The person's name, as typed" })),
+  name: named(personNamed).pipe(S.annotateKey({ description: "The person's name, as typed" })),
   email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
   password: NewPasswordField.pipe(S.annotateKey({ description: "The new password, as typed" }))
 }
@@ -389,22 +389,47 @@ export declare namespace RefusedBox {
  * A sign-up refusal said on the box its code names, in the app's sentence for that code; one said of the form where too
  * many attempts were made or the code names no box.
  */
-const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused =>
-  O.contains(refused.status, 429)
-    ? refusedOf("SignUp")(refused)
-    : refused.code.pipe(
-        O.flatMap(RefusedBox.decodeUnknownOption),
-        O.match({
-          onNone: () => refusedOf("SignUp")(refused),
-          onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "SignUp" }) })
-        })
-      )
+const signUpRefusedOf =
+  (words: WordsShape) =>
+  (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused =>
+    O.contains(refused.status, 429)
+      ? SignInRefused.make({ reason: authSentence({ refused, step: "SignUp", words }) })
+      : refused.code.pipe(
+          O.flatMap(RefusedBox.decodeUnknownOption),
+          O.match({
+            onNone: () => SignInRefused.make({ reason: authSentence({ refused, step: "SignUp", words }) }),
+            onSome: (field) =>
+              SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "SignUp", words }) })
+          })
+        )
 
 /** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
 const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
   const registry = yield* AtomRegistry.AtomRegistry
   registry.set(refreshSession, undefined)
 })
+
+/**
+ * A correct password for an account with a second factor: the card moves to the step that asks for it.
+ * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
+ */
+const askSecondFactor = Effect.fnUntraced(function* (
+  methods: ReadonlyArray<SecondFactorMethod>
+): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
+  const registry = yield* AtomRegistry.AtomRegistry
+  registry.set(signInCard, SignInState.Message.cases.SecondFactorAsked.make({ methods }))
+})
+
+const fieldLabels = [
+  [identifierPresent, "IdentifierMissing"],
+  [identifierAllowed, "IdentifierRefused"],
+  [emailPresent, "EmailMissing"],
+  [emailAllowed, "EmailRefused"],
+  [personNamed, "NameMissing"],
+  [organizationNamed, "OrganizationMissing"],
+  [passwordPresent, "PasswordMissing"],
+  [newPasswordPresent, "PasswordMissing"]
+] as const
 
 /**
  * The credential forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
@@ -417,14 +442,24 @@ export const makeSignInForms = (options: {
   readonly auth: BetterAuthClient<ChunkNotLoaded>
   readonly words: WordsShape
   readonly signedIn: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
+  readonly secondFactorAsked: (
+    methods: ReadonlyArray<SecondFactorMethod>
+  ) => Effect.Effect<void, never, AtomRegistry.AtomRegistry>
 }) => {
+  const say = options.words.say(signInBook)
   const accessForms = accessFormsWith(
     formIssueFormatterWith({
       words: options.words,
       fieldCheck: ({ filter }) => {
-        if (filter === identifierPresent) return identifierMissing
-        if (filter === identifierAllowed) return identifierRefused
-        return undefined
+        if (filter === longEnough)
+          return options.words.say(PasswordHint.cases.Short.make({ count: shortestPassword }), passwordHintBook)
+        return O.match(
+          A.findFirst(fieldLabels, ([check]) => check === filter),
+          {
+            onSome: ([, label]) => say(label),
+            onNone: () => undefined
+          }
+        )
       }
     })
   )
@@ -436,14 +471,21 @@ export const makeSignInForms = (options: {
       onSome: (email) => options.auth.signIn(Credentials.make({ email, password: fields.password })),
       onNone: () => options.auth.signInUsername({ username: fields.email, password: fields.password })
     })
-    yield* signIn.pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
-    yield* options.signedIn
+    const outcome = yield* signIn.pipe(
+      Effect.catchTag("BetterAuthRefused", (refused) =>
+        Effect.fail(SignInRefused.make({ reason: authSentence({ refused, step: "SignIn", words: options.words }) }))
+      )
+    )
+    yield* SignInOutcome.match(outcome, {
+      SignedIn: () => options.signedIn,
+      SecondFactorAsked: ({ methods }) => options.secondFactorAsked(methods)
+    })
   })
 
   const makeAccount = ({ name, email, password }: Pick<AccountSignUpForm, "name" | "email" | "password">) =>
     options.auth
       .signUp(NewAccount.make({ name, email, password }))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(signUpRefusedOf, Effect.fail)))
+      .pipe(Effect.catchTag("BetterAuthRefused", flow(signUpRefusedOf(options.words), Effect.fail)))
 
   const signUpAccount = (fields: AccountSignUpForm) =>
     makeAccount(fields).pipe(Effect.andThen(options.signedIn), Effect.withSpan("SignIn.signUpAccount"))
@@ -496,11 +538,17 @@ export const makeSignInForms = (options: {
  *
  * @category constants
  */
-export const { signInForm, signUpForm } = makeSignInForms({ words: English.words, auth, signedIn: askWhoIsSignedIn() })
+export const { signInForm, signUpForm } = makeSignInForms({
+  words: English.words,
+  auth,
+  signedIn: askWhoIsSignedIn(),
+  secondFactorAsked: askSecondFactor
+})
 
 /**
  * Build the page’s sign-in forms with the reader’s messages and the active session refresh.
  *
  * @category constructors
  */
-export const signInFormsFor = (words: WordsShape) => makeSignInForms({ words, auth, signedIn: askWhoIsSignedIn() })
+export const signInFormsFor = (words: WordsShape) =>
+  makeSignInForms({ words, auth, signedIn: askWhoIsSignedIn(), secondFactorAsked: askSecondFactor })

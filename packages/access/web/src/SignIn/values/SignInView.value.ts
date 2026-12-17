@@ -14,7 +14,8 @@ import { $I } from "../../internal/identity.ts"
  * **Details**
  *
  * The password form with the other ways under it, or one of the ways reached from it: an email sign-in code, a work
- * account (single sign-on), a password reset, verifying an address, or a handoff code. Only one is open at a time.
+ * account (single sign-on), a password reset, verifying an address, a handoff code, or the second factor a correct
+ * password led to. Only one is open at a time.
  *
  * @category models
  */
@@ -24,7 +25,8 @@ export const SignInView = LiteralKit([
   "WorkAccount",
   "ResetPassword",
   "VerifyAddress",
-  "Handoff"
+  "Handoff",
+  "SecondFactor"
 ]).pipe($I.annotate("SignInView", { description: "Which way of signing in the sign-in page shows" }))
 
 export type SignInView = typeof SignInView.Type
@@ -35,5 +37,12 @@ export declare namespace SignInView {
    *
    * @category models
    */
-  export type Encoded = "Password" | "EmailCode" | "WorkAccount" | "ResetPassword" | "VerifyAddress" | "Handoff"
+  export type Encoded =
+    | "Password"
+    | "EmailCode"
+    | "WorkAccount"
+    | "ResetPassword"
+    | "VerifyAddress"
+    | "Handoff"
+    | "SecondFactor"
 }

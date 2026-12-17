@@ -47,7 +47,14 @@ import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import type { SecondFactorMethod } from "@beep/better-auth/ClientSchema"
+import {
+  BetterAuthRefused,
+  Credentials,
+  NewAccount,
+  NewOrganization,
+  SignInOutcome
+} from "@beep/better-auth/ClientSchema"
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 import * as English from "@beep/locale/English"
 
@@ -107,9 +114,10 @@ vi.mock("@beep/better-auth/Client", () => ({
     preload: Effect.suspend(() => providerPreload()),
     currentUsername: Effect.succeedNone,
     claimUsername: () => Effect.void,
-    signInUsername: () => Effect.void,
+    signInUsername: () => Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
+    verifySecondFactor: () => Effect.void,
     requestCode: () => Effect.void,
-    redeemCode: () => Effect.void,
+    redeemCode: () => Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
     requestVerification: () => Effect.void,
     verifyEmail: () => Effect.void,
     requestPasswordReset: () => Effect.void,
@@ -148,6 +156,20 @@ describe("the forms open from their blanks", () => {
     expect(signUpForm.blank({})).toEqual({ name: "", email: "", password: "", organization: "" })
   })
 })
+
+it.effect(
+  "goes to the second factor, not signed in, when Better Auth asks for one after the password",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const opened = yield* page({
+      signIn: Effect.succeed(SignInOutcome.cases.SecondFactorAsked.make({ methods: ["totp"] }))
+    })
+    yield* opened.forms.signInForm
+      .run(signInTyped({}))
+      .pipe(Effect.provideService(AtomRegistry.AtomRegistry, opened.registry), Effect.orDie)
+    expect(opened.secondFactor).toEqual([["totp"]])
+    expect(opened.signedIn.times).toBe(0)
+  })
+)
 
 it.effect(
   "makes only the account and refreshes identity on an operator-led stage",
@@ -370,7 +392,7 @@ type Asked = typeof Asked.Type
 
 /** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
 interface Answers {
-  readonly signIn: Effect.Effect<void, BetterAuthRefused>
+  readonly signIn: Effect.Effect<SignInOutcome, BetterAuthRefused>
   readonly signUp: Effect.Effect<void, BetterAuthRefused>
   readonly createOrganization: Effect.Effect<void, BetterAuthRefused>
 }
@@ -397,6 +419,7 @@ interface Page extends ReturnType<ReturnType<typeof makeFormApis>> {
   readonly registry: AtomRegistry.AtomRegistry
   readonly asked: ReadonlyArray<Asked>
   readonly signedIn: { readonly times: number }
+  readonly secondFactor: ReadonlyArray<ReadonlyArray<SecondFactorMethod>>
   readonly focused: ReadonlyArray<string>
 }
 
@@ -406,7 +429,7 @@ const page = Effect.fn("SignInTest.page")(function* (
 ): Effect.fn.Return<Page, never, Scope.Scope> {
   const asked: Array<Asked> = []
   const answering: Answers = {
-    signIn: Effect.void,
+    signIn: Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
     signUp: Effect.void,
     createOrganization: Effect.void,
     ...answers
@@ -414,9 +437,10 @@ const page = Effect.fn("SignInTest.page")(function* (
   const auth: BetterAuthClient<never> = {
     currentUsername: Effect.succeedNone,
     claimUsername: () => Effect.void,
-    signInUsername: () => Effect.void,
+    signInUsername: () => Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
+    verifySecondFactor: () => Effect.void,
     requestCode: () => Effect.void,
-    redeemCode: () => Effect.void,
+    redeemCode: () => Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
     requestVerification: () => Effect.void,
     verifyEmail: () => Effect.void,
     requestPasswordReset: () => Effect.void,
@@ -443,12 +467,17 @@ const page = Effect.fn("SignInTest.page")(function* (
     setActiveOrganization: () => Effect.void
   }
   const signedIn = { times: 0 }
+  const secondFactor: Array<ReadonlyArray<SecondFactorMethod>> = []
   const forms = makeSignInForms({
     words: English.words,
     auth,
     signedIn: Effect.sync(() => {
       signedIn.times += 1
-    })
+    }),
+    secondFactorAsked: (methods) =>
+      Effect.sync(() => {
+        secondFactor.push(methods)
+      })
   })
   const registry = yield* makeRegistry()
   const { signIn, signUp } = makeFormApis(forms)(registry)
@@ -476,7 +505,7 @@ const page = Effect.fn("SignInTest.page")(function* (
       (name) => ({ focus: () => focused.push(name) })
     )
   )
-  return { forms, registry, signIn, signUp, asked, signedIn, focused }
+  return { forms, registry, signIn, signUp, asked, signedIn, secondFactor, focused }
 })
 
 /** Presses Sign in on what was typed, and waits for Better Auth's answer. */

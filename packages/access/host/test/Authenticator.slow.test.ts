@@ -179,6 +179,15 @@ it.effect(
     expect(replacement.status).toBe(403)
     const removal = yield* recipient({ path: "/two-factor/disable", body: {} })
     expect(removal.status).toBe(404)
+    const wrongFreshAccount = yield* recipient({
+      path: recovery,
+      body: { code: backup },
+      headers: { "x-inventory-fresh-account": "user_other" }
+    })
+    expect(wrongFreshAccount.status).toBe(409)
+    expect(wrongFreshAccount.headers.getSetCookie()).toEqual([])
+    const refusal = yield* Effect.promise(() => wrongFreshAccount.json())
+    expect(refusal).toMatchObject({ code: "FRESH_ACCOUNT_CHANGED" })
     const recovered = yield* recipient({ path: recovery, body: { code: backup } })
     expect(recovered.status).toBe(200)
     const other = app.browser()
@@ -186,7 +195,11 @@ it.effect(
     yield* other({ path: confirm, body: { email, otp: app.code() } })
     const replay = yield* other({ path: recovery, body: { code: backup } })
     expect(replay.ok).toBe(false)
-    const admitted = yield* other({ path: verify, body: { code } })
+    const admitted = yield* other({
+      path: verify,
+      body: { code },
+      headers: { "x-inventory-fresh-account": "user_ana" }
+    })
     expect(admitted.status).toBe(200)
   })
 )

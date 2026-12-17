@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e174f4e7de38207d95b1facc24a77fca7ba2a61c82f38b06224acb1de34df084",
+  "review_key": "similar-code:review:v1:3e9335d0949f74fb87e5438ac8fb5069ac791e0e2d65c1f827d4942a844da69b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "requireAccount verifies the active browser account ID. remember uses that precondition and posts to the remember endpoint to preserve the old account before a credential proof may clear its active cookie. The write makes remember different from the read-only guard."
+}

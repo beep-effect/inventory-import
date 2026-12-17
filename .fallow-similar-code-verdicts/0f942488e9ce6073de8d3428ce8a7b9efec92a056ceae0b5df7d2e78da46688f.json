@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f942488e9ce6073de8d3428ce8a7b9efec92a056ceae0b5df7d2e78da46688f",
+  "review_key": "similar-code:review:v1:84c7f49db9c19de8c2d1a6e6d356ce8c8874fffe67b5190a08b516cf2fa6d6eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sendFor requests delivery for the selected purpose and skips NewAddress because a previous check already sent its code. checkFor consumes the entered code and any required second field to verify an address, redeem a sign-in or change credentials. Their requests and state-machine transitions are different."
+}

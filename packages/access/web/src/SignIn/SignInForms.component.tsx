@@ -7,6 +7,8 @@
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/sign-in.tsx#L1
+
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -15,21 +17,24 @@ import * as Atom from "effect/reactivity/Atom"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { purchasingAvailable } from "@inventory/client/Purchasing.atoms"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldGroup } from "@inventory/ui/components/field"
 
-import { organizationOnboardingWords, signInViewWords } from "../Access/AuthWords.data.ts"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import { OtherSignInMethods } from "./OtherSignInMethods.component.tsx"
-import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm, signInView } from "./SignIn.atoms.ts"
+import { accountPressed, formPressed, preloadAuth, readerSignInForms } from "./SignIn.atoms.ts"
 import type { signInFormsFor } from "./SignIn.form.ts"
 import { shortestPassword } from "./SignIn.form.ts"
 import { reloadOffered } from "./SignIn.rules.ts"
 import type { SignInProps } from "./SignIn.screen.tsx"
 import { SignInSubmit } from "./SignInSubmit.component.tsx"
+import { shownForm, signInView } from "./SignInView.atoms.ts"
 import { SignInViewPanel } from "./SignInViewPanel.component.tsx"
+import { signInLabels } from "./SignInWords.atoms.ts"
+import { PasswordHint, passwordHintBook } from "./SignInWords.catalog.ts"
 import { TestAccountsCard } from "./TestAccountsCard.component.tsx"
 import { TurnstileChallenge } from "./TurnstileChallenge.component.tsx"
 import { ShownForm } from "./values/ShownForm.value.ts"
@@ -52,11 +57,13 @@ type AccountFieldProps = {
 }
 
 const signInHeading = ({
+  say,
   current,
   view,
   offer,
   canCreateOrganization
 }: {
+  readonly say: Atom.Type<typeof signInLabels>
   readonly current: ShownForm
   readonly view: SignInView
   readonly offer: SignUpOffer
@@ -65,36 +72,29 @@ const signInHeading = ({
   ShownForm.match(current, {
     SignIn: () => ({
       title: SignInView.match(view, {
-        Password: () => "Sign in",
-        EmailCode: () => signInViewWords.EmailCode.title,
-        WorkAccount: () => signInViewWords.WorkAccount.title,
-        ResetPassword: () => signInViewWords.ResetPassword.title,
-        VerifyAddress: () => signInViewWords.VerifyAddress.title,
-        Handoff: () => signInViewWords.Handoff.title
+        Password: () => say("SignIn"),
+        EmailCode: () => say("EmailCodeTitle"),
+        WorkAccount: () => say("WorkAccountTitle"),
+        ResetPassword: () => say("ResetPasswordTitle"),
+        VerifyAddress: () => say("VerifyAddressTitle"),
+        Handoff: () => say("HandoffTitle"),
+        SecondFactor: () => say("SecondFactorTitle")
       }),
       description: SignInView.match(view, {
-        Password: () =>
-          SignUpOffer.matchOrElse(
-            offer,
-            { Closed: () => "Use your email and password. New accounts are added by the person who runs this app." },
-            () => "Use your email and password."
-          ),
-        EmailCode: () => signInViewWords.EmailCode.line,
-        WorkAccount: () => signInViewWords.WorkAccount.line,
-        ResetPassword: () => signInViewWords.ResetPassword.line,
-        VerifyAddress: () => signInViewWords.VerifyAddress.line,
-        Handoff: () => signInViewWords.Handoff.line
+        Password: () => SignUpOffer.matchOrElse(offer, { Closed: () => say("Closed") }, () => say("Credentials")),
+        EmailCode: () => say("EmailCodeLine"),
+        WorkAccount: () => say("WorkAccountLine"),
+        ResetPassword: () => say("ResetPasswordLine"),
+        VerifyAddress: () => say("VerifyAddressLine"),
+        Handoff: () => say("HandoffLine"),
+        SecondFactor: () => say("SecondFactorLine")
       })
     }),
     SignUp: () => ({
-      title: "Create an account",
+      title: say("Create"),
       description: canCreateOrganization
-        ? SignUpOffer.matchOrElse(
-            offer,
-            { Invited: () => "For an email that has been invited. You will be the admin of a new organization." },
-            () => "You will be the admin of a new organization."
-          )
-        : organizationOnboardingWords.waiting
+        ? SignUpOffer.matchOrElse(offer, { Invited: () => say("Invited") }, () => say("Admin"))
+        : say("Waiting")
     })
   })
 
@@ -118,20 +118,21 @@ function SignUpFormFields({
   readonly reloadSignUp: boolean
   readonly switchButton: React.ReactNode
 }) {
+  const say = useAtomValue(signInLabels)
   const { AppForm, FormProblem, SubmitButton } = signUpBoxes.form
   return (
     <AppForm>
       <FieldGroup>
         <AccountField boxes={signUpBoxes} name="name">
-          {(field) => <field.TextField label="Your name" autoComplete="name" required maxLength={100} />}
+          {(field) => <field.TextField label={say("Name")} autoComplete="name" required maxLength={100} />}
         </AccountField>
         <AccountField boxes={signUpBoxes} name="email">
-          {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
+          {(field) => <field.TextField label={say("Email")} type="email" autoComplete="email" required />}
         </AccountField>
         <AccountField boxes={signUpBoxes} name="password">
           {(field) => (
             <field.TextField
-              label="Password"
+              label={say("Password")}
               type="password"
               autoComplete="new-password"
               required
@@ -143,7 +144,7 @@ function SignUpFormFields({
         {signUpBoxes.canCreateOrganization ? (
           <signUpBoxes.form.AppField name="organization">
             {(field) => (
-              <field.TextField label="Organization name" autoComplete="organization" required maxLength={100} />
+              <field.TextField label={say("Organization")} autoComplete="organization" required maxLength={100} />
             )}
           </signUpBoxes.form.AppField>
         ) : null}
@@ -151,7 +152,7 @@ function SignUpFormFields({
         <Field>
           <SignInSubmit reload={reloadSignUp}>
             <SubmitButton waiting={pending} spinner={ownPress}>
-              Create account
+              {say("SubmitCreate")}
             </SubmitButton>
           </SignInSubmit>
           {switchButton}
@@ -174,16 +175,17 @@ function SignInFormFields({
   readonly reloadSignIn: boolean
   readonly switchButton: React.ReactNode
 }) {
+  const say = useAtomValue(signInLabels)
   return (
     <signInBoxes.AppForm>
       <FieldGroup>
         <signInBoxes.AppField name="email">
-          {(field) => <field.TextField label="Email or username" type="text" autoComplete="username" required />}
+          {(field) => <field.TextField label={say("Identifier")} type="text" autoComplete="username" required />}
         </signInBoxes.AppField>
         <signInBoxes.AppField name="password">
           {(field) => (
             <field.TextField
-              label="Password"
+              label={say("Password")}
               type="password"
               autoComplete="current-password"
               required
@@ -191,12 +193,11 @@ function SignInFormFields({
             />
           )}
         </signInBoxes.AppField>
-        <LastLoginHint method="email" />
         <signInBoxes.FormProblem />
         <Field>
           <SignInSubmit reload={reloadSignIn}>
-            <signInBoxes.SubmitButton waiting={pending} spinner={ownPress}>
-              Sign in
+            <signInBoxes.SubmitButton waiting={pending} spinner={ownPress} size="touch">
+              {say("SignIn")} <LastLoginHint method="email" />
             </signInBoxes.SubmitButton>
           </SignInSubmit>
           {switchButton}
@@ -215,27 +216,29 @@ function SwitchFormButton({
   readonly offer: SignUpOffer
   readonly onSwitch: () => void
 }) {
+  const say = useAtomValue(signInLabels)
   // Offered only where an account can be made: closed, the page is sign-in alone.
   if (SignUpOffer.is.Closed(offer)) return null
   return (
     <Button type="button" variant="ghost" onClick={onSwitch}>
       {ShownForm.match(current, {
-        SignIn: () => "Create an account",
-        SignUp: () => "I already have an account"
+        SignIn: () => say("Create"),
+        SignUp: () => say("Already")
       })}
     </Button>
   )
 }
 
 function PurchasingExample() {
+  const say = useAtomValue(signInLabels)
   const available = useAtomValue(purchasingAvailable)
   if (!available) return null
   return (
     <div className="mt-5 flex flex-col items-center gap-1 border-t pt-5 text-center text-sm">
       <Button variant="outline" render={<a href="/purchasing/#lineage/RQ-1042" />}>
-        Try the purchasing example
+        {say("TryPurchasing")}
       </Button>
-      <span className="text-muted-foreground">Fictional records for one hour. No sign-in needed.</span>
+      <span className="text-muted-foreground">{say("PurchasingHint")}</span>
     </div>
   )
 }
@@ -333,15 +336,19 @@ function TestAccountsSection({
   )
 }
 
-const resolvedSignUpPolicy = (features: SignInFormsProps["features"]) => {
+function useSignUpPolicy(features: SignInFormsProps["features"]) {
+  const words = useAtomValue(readerWording)
   const offer = O.match(features, {
     onNone: () => SignUpOffer.Enum.Closed,
     onSome: (loaded) => loaded.signUp
   })
   const pwned = O.exists(features, (loaded) => loaded.pwnedPasswordCheck)
-  const passwordHint = `At least ${shortestPassword} characters.${
-    pwned ? " Checked against passwords from known data breaches; only the start of its hash leaves the app." : ""
-  }`
+  const passwordHint = words.say(
+    pwned
+      ? PasswordHint.cases.Checked.make({ count: shortestPassword })
+      : PasswordHint.cases.Minimum.make({ count: shortestPassword }),
+    passwordHintBook
+  )
   const hasTestAccounts = O.exists(features, (loaded) => O.isSome(loaded.testAccounts))
   const canCreateOrganization = O.exists(features, (loaded) => loaded.canCreateOrganization)
   return { offer, passwordHint, hasTestAccounts, canCreateOrganization }
@@ -531,15 +538,16 @@ function useCredentialForms({
  * @category constructors
  */
 export function SignInForms(props: SignInFormsProps) {
+  const say = useAtomValue(signInLabels)
   const [current, setShown] = useAtom(shownForm)
   const view = useAtomValue(signInView)
   // One other way of signing in is open in place of the password form; sign-up has none.
   const otherWay = ShownForm.is.SignIn(current) && !SignInView.is.Password(view)
   const [pressed, setPressed] = useAtom(accountPressed)
   const preload = useAtomSet(preloadAuth)
-  const { offer, passwordHint, hasTestAccounts, canCreateOrganization } = resolvedSignUpPolicy(props.features)
+  const { offer, passwordHint, hasTestAccounts, canCreateOrganization } = useSignUpPolicy(props.features)
   const forms = useCredentialForms({ current, canCreateOrganization, setShown, pressed, setPressed })
-  const heading = signInHeading({ current, view, offer, canCreateOrganization })
+  const heading = signInHeading({ say, current, view, offer, canCreateOrganization })
   const handlePreload = () => preload()
 
   const content = otherWay ? (
@@ -563,7 +571,7 @@ export function SignInForms(props: SignInFormsProps) {
 
   return (
     <div
-      className={`mx-auto grid w-full gap-6 ${hasTestAccounts ? "max-w-3xl md:grid-cols-2 md:items-start" : "max-w-sm"}`}
+      className={`mx-auto grid w-full gap-6 max-md:[&_a]:min-h-11 [&_button]:whitespace-normal max-md:[&_button]:min-h-11 max-md:[&_input]:min-h-11 ${hasTestAccounts ? "max-w-3xl md:grid-cols-2 md:items-start" : "max-w-sm"}`}
       onPointerEnter={handlePreload}
       onFocus={handlePreload}
     >

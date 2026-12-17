@@ -16,7 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The list is the pinned packages' own (`BASE_ERROR_CODES`, `ORGANIZATION_ERROR_CODES`, `EMAIL_OTP_ERROR_CODES` and
  * Have I Been Pwned's `PASSWORD_COMPROMISED` at 1.7.29). A plugin turned on later adds its codes here, with their
- * English in `authRefusalBook`.
+ * English in `authRefusalBook`. The admin plugin contributes `BANNED_USER`.
  *
  * @category models
  */
@@ -32,6 +32,7 @@ export const AuthRefusalCode = LiteralKit([
   "INVALID_EMAIL",
   "INVALID_EMAIL_OR_PASSWORD",
   "INVALID_USER",
+  "BANNED_USER",
   "SOCIAL_ACCOUNT_ALREADY_LINKED",
   "PROVIDER_NOT_FOUND",
   "INVALID_TOKEN",
@@ -162,6 +163,7 @@ export declare namespace AuthRefusalCode {
     | "INVALID_EMAIL"
     | "INVALID_EMAIL_OR_PASSWORD"
     | "INVALID_USER"
+    | "BANNED_USER"
     | "SOCIAL_ACCOUNT_ALREADY_LINKED"
     | "PROVIDER_NOT_FOUND"
     | "INVALID_TOKEN"
