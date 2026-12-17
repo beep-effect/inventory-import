@@ -20,7 +20,7 @@ in order; the [brief](../../explorations/federated-knowledge/BRIEF.md#appetite) 
 
 | # | Step | Tests | Status |
 | --- | --- | --- | --- |
-| 1 | Prove a passkey assertion over a ruling digest on the PostgreSQL store. A failure stops the goal for a new decision. | 1 | doing |
+| 1 | Prove a passkey assertion over a ruling digest on the PostgreSQL store. A failure stops the goal for a new decision. | 1 | done [history](history/2026-12-17-step-1-passkey-proof.md) |
 | 2 | Check that `toCli`, `toMcp` and any `ExternalSystem` are declared in npm beta.88. | 2 | done [history](history/2026-12-17-step-2-beta-88-blocks.md) |
 | 3 | Make `packages/knowledge/host` and register the fourth model in `apps/model`: concurrent accepts, receipts after 31 days, D1 guards and redelivery. | 3–5 | todo |
 | 4 | Add the `knowledge:propose` and `knowledge:read` scopes and the routes on the site Worker. | 6–7 | todo |
