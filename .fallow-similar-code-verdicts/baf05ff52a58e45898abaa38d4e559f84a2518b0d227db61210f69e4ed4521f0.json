@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:baf05ff52a58e45898abaa38d4e559f84a2518b0d227db61210f69e4ed4521f0",
+  "review_key": "similar-code:review:v1:3651217c47d968af3282de79089d94927f7528e089018de611aafdf336ddf1ed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readSettingsReply unwraps the SDK data property and maps invalid payloads to BetterAuthRefused. The host test readJson consumes a raw Response stream and reports an AuthCallFailed on JSON or schema errors. They decode different envelopes at different boundaries."
+}

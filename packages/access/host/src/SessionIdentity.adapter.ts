@@ -108,6 +108,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
   static readonly layer = (build: {
     readonly production: boolean
     readonly postgresAuth?: boolean
+    readonly trialPluginRoutes?: boolean
     readonly passkey?: boolean
     readonly authenticator?: boolean
     readonly emailCode?: boolean
@@ -129,7 +130,9 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
           authenticator: enabled(build.authenticator),
           emailCode: enabled(build.emailCode),
           demoLinks: enabled(build.demoLinks),
-          sso: enabled(build.sso)
+          sso: enabled(build.sso),
+          linkedAccounts: O.some(build.postgresAuth !== true),
+          connectedApps: O.some(build.postgresAuth !== true || build.trialPluginRoutes === true)
         }
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers

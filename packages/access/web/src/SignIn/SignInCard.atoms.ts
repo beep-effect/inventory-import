@@ -10,7 +10,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { auth } from "../Access/Auth.browser.ts"
-import { refreshSession } from "../Session/Session.atoms.ts"
+import { accountChangeCompleted } from "../Session/Session.atoms.ts"
 import { codeProblemOf } from "./CodeStep.rules.ts"
 import * as SignInState from "./SignIn.state.ts"
 import { signInView } from "./SignInView.atoms.ts"
@@ -35,7 +35,7 @@ export const signInCard: Atom.Writable<SignInState.State, SignInState.Message> =
         ShowSecondFactor: () => ctx.set(signInView, SignInView.Enum.SecondFactor),
         ShowPassword: () => ctx.set(signInView, SignInView.Enum.Password),
         Verify: (verify) => ctx.set(verifySecondFactor, verify),
-        RefreshSession: () => ctx.set(refreshSession, undefined)
+        RefreshSession: () => ctx.set(accountChangeCompleted, undefined)
       })
     }
   }

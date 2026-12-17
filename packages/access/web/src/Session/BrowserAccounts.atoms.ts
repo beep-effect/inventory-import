@@ -4,10 +4,13 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
+import { withFreshAccount } from "@beep/better-auth/Client"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -16,7 +19,8 @@ import { UserId } from "@inventory/kernel/Ids"
 import { $I } from "../internal/identity.ts"
 import { withAccountSelection } from "./AccountSelection.browser.ts"
 import { authAnswer } from "./AuthAnswer.browser.ts"
-import { refreshSession } from "./Session.atoms.ts"
+import { withFreshSignIn } from "./FreshSignIn.atoms.ts"
+import { accountChangeCompleted, refreshSession } from "./Session.atoms.ts"
 
 const load = (input: { readonly path: string; readonly init: RequestInit }) =>
   authAnswer({ path: "/api/auth/browser-accounts/" + input.path, init: input.init })
@@ -66,21 +70,31 @@ const post = (path: string) => (body: string) =>
     Effect.flatMap(BrowserAccountAccepted.decodeUnknownEffect)
   )
 
+const readAccounts = load({ path: "list", init: { method: "GET" } }).pipe(
+  Effect.flatMap(BrowserAccountsAnswer.decodeUnknownEffect)
+)
+
 /**
- * Whether the member is choosing accounts on this browser.
+ * Bind the first request and any fresh retry to the account displayed in Settings.
  *
- * @category constants
+ * @category combinators
  */
-export const browserAccountsOpen = Atom.make(false)
+export const withDisplayedAccount =
+  (email: AccountEmail) =>
+  <A, E, R>(request: Effect.Effect<A, E, R>) =>
+    readAccounts.pipe(
+      Effect.flatMap(({ current, accounts }) =>
+        Effect.fromOption(A.findFirst(accounts, (account) => account.id === current && Eq.equals(account.email, email)))
+      ),
+      Effect.flatMap(({ id }) => request.pipe(withFreshAccount(id), withFreshSignIn))
+    )
 
 /**
  * Accounts that Better Auth recognizes in this browser's signed cookies.
  *
  * @category constants
  */
-export const browserAccounts = Atom.make(
-  load({ path: "list", init: { method: "GET" } }).pipe(Effect.flatMap(BrowserAccountsAnswer.decodeUnknownEffect))
-)
+export const browserAccounts = Atom.make(readAccounts)
 
 /**
  * Keep the active account available when a second account signs in, including sessions created before device switching.
@@ -110,9 +124,8 @@ export const changeBrowserAccount = Atom.fn(
       withAccountSelection,
       Effect.tap(() =>
         Effect.sync(() => {
+          if (input.path === "select") return get.set(accountChangeCompleted, undefined)
           get.refresh(browserAccounts)
-          get.set(refreshSession, undefined)
-          get.set(browserAccountsOpen, false)
         })
       )
     )

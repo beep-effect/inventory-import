@@ -18,7 +18,14 @@ const signUpClosedMessage =
   "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
 
 const person = (email: string) => ({ name: "Ada Park", email, password: "a long enough password" })
-const sessionFeatureKeys = ["testAccounts", "pwnedPasswordCheck", "canCreateOrganization", "signUp"]
+const sessionFeatureKeys = [
+  "testAccounts",
+  "linkedAccounts",
+  "connectedApps",
+  "pwnedPasswordCheck",
+  "canCreateOrganization",
+  "signUp"
+]
 /** The session answer read as written, every key of its features kept. */
 const featuresSent = (response: Parameters<typeof answerAs>[0]) =>
   answerAs(response, S.Struct({ features: S.Record(S.String, S.Unknown) }))

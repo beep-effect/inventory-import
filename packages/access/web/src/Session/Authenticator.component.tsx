@@ -1,207 +1,201 @@
 /**
- * Account settings for authenticator enrollment and the second step of a browser sign-in.
+ * Authenticator enrollment and recovery codes in signed-in settings.
  *
  * @packageDocumentation
  */
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/two-factor/two-factor-settings.tsx
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/two-factor/enable-two-factor-dialog.tsx
+
+import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { readScalarForm } from "@inventory/form/ScalarForm.browser"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { Button } from "@inventory/ui/components/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
-import { Field, FieldLabel } from "@inventory/ui/components/field"
-import { Input } from "@inventory/ui/components/input"
 
 import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
-import { matchAttempt } from "./Attempt.rules.ts"
-import { authenticatorOpen, enrollment } from "./Authenticator.atoms.ts"
+import { AuthenticatorStatusScope, EnrollmentScope } from "./Authenticator.atoms.ts"
+import { AuthenticatorCopy, authenticatorBook } from "./Authenticator.catalog.ts"
+import * as AuthenticatorState from "./Authenticator.state.ts"
+import { AuthenticatorProof } from "./AuthenticatorProof.component.tsx"
+import { AuthenticatorQr } from "./AuthenticatorQr.component.tsx"
+import { RecoveryCodes, RecoveryCodesSheet } from "./RecoveryCodes.component.tsx"
 import { RecoveryHistory } from "./RecoveryHistory.component.tsx"
+import { sessionView } from "./Session.atoms.ts"
 
-const readConfirmation = readScalarForm(
-  S.Struct({
-    confirmation: S.RedactedFromValue(S.String).annotateKey({
-      description: "Secret confirming the selected authenticator action"
-    })
+type AuthenticatorSettingsProps = { readonly features: O.Option<SignInFeatures> }
+type EnrollmentProps = AuthenticatorSettingsProps & {
+  readonly userId: string
+  readonly enabled: boolean
+  readonly hasPassword: boolean
+  readonly email: Redacted.Redacted<string>
+}
+type SettingsStatusProps = AuthenticatorSettingsProps
+
+const copy = AuthenticatorCopy.cases
+const { Message, State } = AuthenticatorState
+const cancelEnrollment = Message.cases.Cancel.make({})
+
+function Enrollment({ features, enabled, hasPassword, email, userId }: EnrollmentProps) {
+  const [state, tell] = useAtom(EnrollmentScope.use())
+  const say = useAtomValue(readerWording).say(authenticatorBook)
+  const cancel = () => tell(cancelEnrollment)
+  const cancelLabel = say(copy.Cancel.make({}))
+  const enrolled = () => (
+    <>
+      <p role="status">{say(copy.Enabled.make({}))}</p>
+      <RecoveryCodes hasPassword={hasPassword} userId={userId} />
+    </>
+  )
+  const scan = ({
+    totpURI,
+    refused,
+    waiting
+  }: {
+    readonly totpURI: Redacted.Redacted<string>
+    readonly refused: boolean
+    readonly waiting: boolean
+  }) => (
+    <>
+      <AuthenticatorQr uri={totpURI} />
+      <AuthenticatorProof
+        waiting={waiting}
+        {...(refused ? { problem: say(copy.TotpRefused.make({})) } : {})}
+        label={say(copy.TotpCode.make({}))}
+        submit={say(waiting ? copy.Saving.make({}) : copy.Activate.make({}))}
+        cancel={cancelLabel}
+        onCancel={cancel}
+        onSubmit={(code) => tell(Message.cases.TotpGiven.make({ code }))}
+      />
+    </>
+  )
+  const step = State.match(state, {
+    Ready: () => {
+      if (enabled) return enrolled()
+      if (!hasPassword && !O.exists(features, ({ emailCode }) => O.contains(emailCode, true)))
+        return <p>{say(copy.EmailUnavailable.make({}))}</p>
+      const start = hasPassword ? Message.cases.ChoosePassword.make({}) : Message.cases.ChooseEmail.make({ email })
+      return (
+        <Button size="touch" onClick={() => tell(start)}>
+          {say(copy.Start.make({}))}
+        </Button>
+      )
+    },
+    Password: ({ refused }) => (
+      <AuthenticatorProof
+        password
+        {...(refused ? { problem: say(copy.PasswordRefused.make({})) } : {})}
+        label={say(copy.Password.make({}))}
+        submit={say(copy.SetUp.make({}))}
+        cancel={cancelLabel}
+        onCancel={cancel}
+        onSubmit={(password) => tell(Message.cases.PasswordGiven.make({ password }))}
+      />
+    ),
+    StartingWithPassword: () => <p role="status">{say(copy.Enabling.make({}))}</p>,
+    Email: ({ email, sent, refused }) => (
+      <>
+        <p>{say(copy.EmailLine.make({}))}</p>
+        <p className="wrap-anywhere">{Redacted.value(email)}</p>
+        {refused ? (
+          <p role="alert" className="text-sm text-destructive">
+            {say(copy.EmailRefused.make({}))}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {sent ? null : (
+            <Button size="touch" variant="outline" onClick={cancel}>
+              {cancelLabel}
+            </Button>
+          )}
+          <Button
+            size="touch"
+            variant={sent ? "outline" : "default"}
+            onClick={() => tell(Message.cases.SendCode.make({}))}
+          >
+            {say(sent ? copy.ResendCode.make({}) : copy.SendCode.make({}))}
+          </Button>
+        </div>
+        {sent ? (
+          <AuthenticatorProof
+            label={say(copy.EmailCode.make({}))}
+            submit={say(copy.SetUp.make({}))}
+            cancel={cancelLabel}
+            onCancel={cancel}
+            onSubmit={(code) => tell(Message.cases.EmailCodeGiven.make({ code }))}
+          />
+        ) : null}
+      </>
+    ),
+    Sending: () => <p role="status">{say(copy.Sending.make({}))}</p>,
+    StartingWithEmail: () => <p role="status">{say(copy.Enabling.make({}))}</p>,
+    Scan: ({ totpURI, refused }) => scan({ totpURI, refused, waiting: false }),
+    Verifying: ({ totpURI }) => scan({ totpURI, refused: false, waiting: true }),
+    Codes: ({ backupCodes }) => (
+      <RecoveryCodesSheet codes={backupCodes} onDone={() => tell(Message.cases.Done.make({}))} />
+    ),
+    Enabled: enrolled
   })
-)
-
-type Enrollment = typeof enrollment
-type Secret = Redacted.Redacted<string>
-type AuthenticatorDialogProps = { readonly features: O.Option<SignInFeatures> }
-type Attempt = { readonly failed: boolean; readonly waiting: boolean }
-
-function ConfirmSecret(props: {
-  readonly label: string
-  readonly button: string
-  readonly password?: boolean
-  readonly waiting: boolean
-  readonly failed: boolean
-  readonly submit: (secret: Secret) => void
-}) {
+  const requiresChallenge =
+    State.guards.Email(state) || State.guards.Sending(state) || State.guards.StartingWithEmail(state)
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const value = readConfirmation(form)
-        if (O.isSome(value)) {
-          form.reset()
-          props.submit(value.value.confirmation)
-        }
-      }}
-    >
-      <Field>
-        <FieldLabel htmlFor="authenticator-confirmation">{props.label}</FieldLabel>
-        <Input
-          id="authenticator-confirmation"
-          name="confirmation"
-          type={props.password === true ? "password" : "text"}
-          autoComplete={props.password === true ? "current-password" : "one-time-code"}
-          required
-        />
-      </Field>
-      {props.failed ? <p role="alert">Inventory could not confirm that entry. Try again.</p> : null}
-      <Button type="submit" disabled={props.waiting}>
-        {props.button}
-      </Button>
-    </form>
+    <>
+      {requiresChallenge ? <TurnstileChallenge features={features} /> : null}
+      {step}
+    </>
   )
 }
 
-function SetupKey({
-  actions,
-  details
-}: {
-  readonly actions: Enrollment
-  readonly details: { readonly totpURI: Secret; readonly backupCodes: ReadonlyArray<Secret> }
-}) {
-  const [result, activate] = useAtom(actions.activate)
-  const setup = (attempt: Attempt) => {
-    const key = new URL(Redacted.value(details.totpURI)).searchParams.get("secret")
-    return (
-      <div className="grid gap-3">
-        <p>Add Inventory as a time-based account in your authenticator app using this setup key.</p>
-        <code className="break-all select-all">{key}</code>
-        <p>Save these ten recovery codes somewhere private. Each can be used once if you lose your authenticator.</p>
-        <ul className="grid grid-cols-2 gap-1 font-mono">
-          {A.map(details.backupCodes, (code) => (
-            <li key={Redacted.value(code)}>{Redacted.value(code)}</li>
-          ))}
-        </ul>
-        <ConfirmSecret
-          label="Code from your authenticator"
-          button="Activate authenticator"
-          failed={attempt.failed}
-          waiting={attempt.waiting}
-          submit={activate}
-        />
-      </div>
-    )
-  }
-  return matchAttempt({
-    result,
-    onAttempt: setup,
-    onSuccess: () => <p role="status">Your authenticator is now enabled.</p>
-  })
-}
-
-function PasswordEnrollment({ actions }: { readonly actions: Enrollment }) {
-  const [result, begin] = useAtom(actions.byPassword)
-  const confirm = (attempt: Attempt) => (
-    <ConfirmSecret
-      label="Current password"
-      button="Set up authenticator"
-      password
-      failed={attempt.failed}
-      waiting={attempt.waiting}
-      submit={begin}
-    />
-  )
-  return matchAttempt({
-    result,
-    onAttempt: confirm,
-    onSuccess: (success) => <SetupKey actions={actions} details={success.value} />
-  })
-}
-
-function EmailEnrollment({
-  actions,
-  email,
-  features
-}: AuthenticatorDialogProps & { readonly actions: Enrollment; readonly email: Secret }) {
-  const [sent, send] = useAtom(actions.send)
-  const [result, begin] = useAtom(actions.byEmail)
-  const request = (attempt: Attempt) => (
-    <div className="grid gap-3">
-      <TurnstileChallenge features={features} />
-      <p>Confirm your identity with a fresh sign-in code sent to {Redacted.value(email)}.</p>
-      <Button variant="outline" disabled={sent.waiting || attempt.waiting} onClick={() => send(email)}>
-        Send a fresh email code
+function SettingsStatus({ features }: SettingsStatusProps) {
+  const status = AuthenticatorStatusScope.use()
+  const result = useAtomValue(status)
+  const retry = useAtomRefresh(status)
+  const pageEmail = useAtomValue(sessionView).email
+  const say = useAtomValue(readerWording).say(authenticatorBook)
+  const loadFailed = () => (
+    <div className="grid justify-items-start gap-2">
+      <p role="alert">{say(copy.LoadFailed.make({}))}</p>
+      <Button size="touch" variant="outline" onClick={retry}>
+        {say(copy.Retry.make({}))}
       </Button>
-      {AsyncResult.isFailure(sent) ? <p role="alert">Inventory could not send the code. Try again.</p> : null}
-      {AsyncResult.isSuccess(sent) ? (
-        <ConfirmSecret
-          label="Email sign-in code"
-          button="Set up authenticator"
-          failed={attempt.failed}
-          waiting={attempt.waiting}
-          submit={(code) => begin({ email, code })}
-        />
-      ) : null}
     </div>
   )
-  return matchAttempt({
-    result,
-    onAttempt: request,
-    onSuccess: (success) => <SetupKey actions={actions} details={success.value} />
-  })
-}
-
-function EnrollmentSettings(props: AuthenticatorDialogProps) {
-  const actions = enrollment
-  const status = useAtomValue(actions.status)
-  return AsyncResult.match(status, {
-    onInitial: () => <p role="status">Loading authenticator settings…</p>,
-    onFailure: () => <p role="alert">Could not load authenticator settings.</p>,
-    onSuccess: (success) => {
-      if (success.value.enabled)
-        return <p>Your authenticator is enabled. If you lose it, sign in with a recovery code.</p>
-      if (success.value.hasPassword) return <PasswordEnrollment actions={actions} />
-      if (!O.exists(props.features, (site) => O.contains(site.emailCode, true)))
-        return <p>Email confirmation is unavailable on this site.</p>
-      return <EmailEnrollment actions={actions} email={success.value.email} features={props.features} />
-    }
+  return AsyncResult.match(result, {
+    onInitial: () => <p role="status">{say(copy.Loading.make({}))}</p>,
+    onFailure: loadFailed,
+    onSuccess: ({ value }) =>
+      O.exists(pageEmail, (email) => Redacted.value(email) === Redacted.value(value.email)) ? (
+        <EnrollmentScope.Provider value={value.userId}>
+          <Enrollment features={features} {...value} />
+        </EnrollmentScope.Provider>
+      ) : (
+        loadFailed()
+      )
   })
 }
 
 /**
- * The current member's authenticator setting.
+ * The current account's authenticator and recovery settings, inline on the Security page.
  *
  * @category constructors
  */
-export function AuthenticatorDialog(props: AuthenticatorDialogProps) {
-  const [open, setOpen] = useAtom(authenticatorOpen)
+export function AuthenticatorSettings({ features }: AuthenticatorSettingsProps) {
+  const say = useAtomValue(readerWording).say(authenticatorBook)
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-h-screen overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Authenticator app</DialogTitle>
-          <DialogDescription>Use your authenticator for a second sign-in step.</DialogDescription>
-        </DialogHeader>
-        {open ? (
-          <>
-            <EnrollmentSettings features={props.features} />
-            <RecoveryHistory />
-          </>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <section className="grid gap-3" aria-labelledby="security-authenticator">
+      <div className="grid gap-1">
+        <h2 id="security-authenticator" className="font-semibold">
+          {say(copy.Title.make({}))}
+        </h2>
+        <p className="text-sm text-muted-foreground">{say(copy.Description.make({}))}</p>
+      </div>
+      <AuthenticatorStatusScope.Provider>
+        <SettingsStatus features={features} />
+      </AuthenticatorStatusScope.Provider>
+      <RecoveryHistory />
+    </section>
   )
 }

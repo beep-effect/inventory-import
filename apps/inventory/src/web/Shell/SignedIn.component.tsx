@@ -17,17 +17,14 @@
 
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
 
-import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
-import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
 import { ContinueAsAccount } from "@inventory/access-web/Session/ContinueAsAccount.component"
 import { refreshSession, session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { sessionEnded, signedOutHere } from "@inventory/access-web/Session/Session.browser"
+import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
@@ -37,11 +34,13 @@ import { memberKey } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { reloadAction } from "@inventory/client/Toast.browser"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { linkTo } from "@inventory/ui/Route.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { AppShell } from "./AppShell.component.tsx"
+import { settingsPages } from "./Pages.data.ts"
 import { developmentSignIn, signOutHere } from "./Shell.atoms.ts"
 import { SignOutConfirmation } from "./SignOutConfirmation.component.tsx"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
@@ -98,28 +97,43 @@ function SignedInFailed({ error, retry }: SignedInFailedProps) {
   )
 }
 
-/** Authenticator settings and operator recovery for a signed-in account with no organization. */
-function NoOrganizationAuthenticator({ features }: { readonly features: O.Option<SignInFeatures> }) {
-  const openAuthenticator = useAtomSet(authenticatorOpen)
-  return (
-    <div className="mx-auto mt-4 flex w-full max-w-sm justify-center">
-      <Button type="button" variant="outline" onClick={() => openAuthenticator(true)}>
-        Authenticator app
-      </Button>
-      <AuthenticatorDialog features={features} />
-    </div>
-  )
-}
-
 /**
  * The page title and content to show after sign-in.
  *
  * @category models
  */
-export type SignedInProps = { readonly title: string; readonly children: React.ReactNode }
+export type SignedInProps = {
+  readonly title: string
+  readonly accountPage?: boolean
+  readonly children: React.ReactNode
+}
+
+function FirstOrganization() {
+  const say = useAtomValue(settingsLabels)
+  const { features } = useAtomValue(sessionView)
+  const refresh = useAtomSet(refreshSession)
+  const leave = useAtomSet(signOutHere)
+  return (
+    <>
+      {O.exists(features, (site) => site.canCreateOrganization) ? (
+        <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
+      ) : (
+        <WaitForOrganization onSignOut={() => leave()} />
+      )}
+      <div className="mt-4 flex justify-center">
+        <a
+          className="inline-flex min-h-11 items-center font-medium underline"
+          {...linkTo(settingsPages[0].path, O.none())}
+        >
+          {say("Settings")}
+        </a>
+      </div>
+    </>
+  )
+}
 
 /**
- * Shows its children only to a signed-in member of an organization. Anyone else gets the sign-in screen, or the
+ * Account pages also admit signed-in people without an organization. Other pages require membership and show the sign-in screen or the
  * screen that creates their first organization. The server enforces the same rule on every request. Once drawn, they
  * stay drawn while the session is asked again, and are drawn anew, with nothing typed or open in them, for another
  * organization the person switches to.
@@ -130,13 +144,11 @@ export function SignedIn(props: SignedInProps) {
   const view = useAtomValue(sessionView)
   const { error, features, probablySignedOut } = view
   const retry = useAtomRefresh(session)
-  const refresh = useAtomSet(refreshSession)
-  const leave = useAtomSet(signOutHere)
   const signingIn = useAtomValue(developmentSignIn)
   const drawnFor = useAtomValue(memberKey)
   const development = developmentState(signingIn)
   // Drawn anew for each member: keyed by the member's key, and by an empty key while the page has none yet.
-  if (SessionView.guards.Ready(view))
+  if (SessionView.guards.Ready(view) || (props.accountPage === true && SessionView.guards.NoOrganization(view)))
     return O.match(drawnFor, {
       onNone: () => (
         <React.Fragment key="">
@@ -172,23 +184,7 @@ export function SignedIn(props: SignedInProps) {
           SignedOut: signInPage,
           // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
           Loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
-          NoOrganization: ({ email }) => (
-            <>
-              {O.exists(features, (site) => site.canCreateOrganization) ? (
-                <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
-              ) : (
-                <WaitForOrganization onSignOut={() => leave()} />
-              )}
-              {O.exists(features, (site) => O.contains(site.authenticator, true))
-                ? O.match(email, {
-                    onNone: () => <NoOrganizationAuthenticator key="" features={features} />,
-                    onSome: (account) => (
-                      <NoOrganizationAuthenticator key={Redacted.value(account)} features={features} />
-                    )
-                  })
-                : null}
-            </>
-          ),
+          NoOrganization: () => <FirstOrganization />,
           Ready: () => <Waiting />
         })
       )}

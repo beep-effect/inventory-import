@@ -10,14 +10,7 @@ import type * as Redacted from "effect/Redacted"
 import * as Atom from "effect/reactivity/Atom"
 
 import { auth } from "../Access/Auth.browser.ts"
-import { actor } from "./Session.atoms.ts"
-
-/**
- * Whether the account's sign-in username setting is open.
- *
- * @category constants
- */
-export const usernameSettingsOpen = Atom.make(false)
+import { sessionView } from "./Session.atoms.ts"
 
 /**
  * The username on the current account, refreshed when the signed-in identity changes.
@@ -25,7 +18,7 @@ export const usernameSettingsOpen = Atom.make(false)
  * @category constants
  */
 export const accountUsername = Atom.make((get) => {
-  get(actor)
+  get(sessionView)
   return auth.currentUsername
 })
 

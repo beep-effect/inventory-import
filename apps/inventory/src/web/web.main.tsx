@@ -19,6 +19,7 @@ import { prefetchChunk } from "@inventory/client/Chunk.browser"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError.runtime"
 
 import { appRuntime } from "@/Runtime/Api.runtime"
+import { redrawOnAccountChange } from "@/Runtime/Inventory.runtime"
 import { failureReporting } from "@/Telemetry/Failures.browser"
 import { startTelemetry } from "@/Telemetry/Telemetry.layer"
 
@@ -54,12 +55,15 @@ const drawPage = (): void =>
     onNone: () => {
       appRuntime.runFork(Effect.logFatal("The page's root element is missing."))
     },
-    onSome: (root) =>
-      ReactDOMClient.createRoot(root).render(
+    onSome: (root) => {
+      const tree = ReactDOMClient.createRoot(root)
+      redrawOnAccountChange({ unmount: () => tree.unmount(), draw: drawPage })
+      tree.render(
         <React.StrictMode>
           <Root />
         </React.StrictMode>
       )
+    }
   })
 
 // `?agent` in the address loads ui-sdk's agent bridge before the page is drawn, since it only hears components made

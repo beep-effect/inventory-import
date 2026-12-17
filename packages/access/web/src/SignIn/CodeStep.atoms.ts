@@ -15,7 +15,7 @@ import { SignInOutcome } from "@beep/better-auth/ClientSchema"
 import { perKey } from "@beep/browser/PerKey"
 
 import { auth } from "../Access/Auth.browser.ts"
-import { refreshSession } from "../Session/Session.atoms.ts"
+import { accountChangeCompleted, refreshSession } from "../Session/Session.atoms.ts"
 import { checkFailureOf, codeProblemOf, retryAfterOf } from "./CodeStep.rules.ts"
 import * as CodeStepState from "./CodeStep.state.ts"
 import * as SignInState from "./SignIn.state.ts"
@@ -55,7 +55,7 @@ const checkFor = ({
         Effect.flatMap((outcome) =>
           Effect.map(AtomRegistry.AtomRegistry, (registry) =>
             SignInOutcome.match(outcome, {
-              SignedIn: () => registry.set(refreshSession, undefined),
+              SignedIn: () => registry.set(accountChangeCompleted, undefined),
               SecondFactorAsked: ({ methods }) => {
                 registry.set(heldOf(CodePurpose.Enum.SignIn), CodeStepState.initial)
                 registry.set(signInCard, SignInState.Message.cases.SecondFactorAsked.make({ methods }))

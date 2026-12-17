@@ -10,30 +10,15 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
-import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide-react"
+import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react"
 
 import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 
-import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { roleWords } from "@inventory/access-web/Access.data"
-import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
-import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
-import { browserAccountsOpen } from "@inventory/access-web/Session/BrowserAccounts.atoms"
-import { BrowserAccountsDialog } from "@inventory/access-web/Session/BrowserAccounts.component"
-import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
-import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
-import { changeEmailOpen } from "@inventory/access-web/Session/ChangeEmail.atoms"
-import { ChangeEmailDialog } from "@inventory/access-web/Session/ChangeEmail.component"
-import { FreshSignInDialog } from "@inventory/access-web/Session/FreshSignIn.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
-import { passkeysOpen } from "@inventory/access-web/Session/Passkey.atoms"
-import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component"
 import { readerLanguage, sessionView, signedInAsked, switching } from "@inventory/access-web/Session/Session.atoms"
-import { usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
-import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
-import { verifyAddressOpen } from "@inventory/access-web/SignIn/VerifyAddress.atoms"
-import { VerifyAddressDialog } from "@inventory/access-web/SignIn/VerifyAddressDialog.component"
+import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
 import { purchasingAvailable } from "@inventory/client/Purchasing.atoms"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import { theme as themeChoice } from "@inventory/ui/Theme.atoms"
@@ -64,8 +49,8 @@ import {
 } from "@inventory/ui/components/sidebar"
 
 import { BrandMark } from "./BrandMark.component.tsx"
-import { purchasingPages } from "./Pages.data.ts"
-import { qualificationView, signInSaid, signOutSaid, switchSaid } from "./Shell.atoms.ts"
+import { purchasingPages, settingsPages } from "./Pages.data.ts"
+import { qualificationView, signOutSaid, switchSaid } from "./Shell.atoms.ts"
 import { languageNames, themes } from "./Shell.data.ts"
 import { addressInAnother, offeredPages } from "./Shell.rules.ts"
 import { AppPath } from "./values/AppPath.value.ts"
@@ -146,6 +131,7 @@ function OrganizationPicker() {
 
 /** Preferences applied from the open account menu. */
 function AccountPreferences() {
+  const say = useAtomValue(settingsLabels)
   const language = useAtomValue(readerLanguage)
   const choose = useAtomSet(chooseLanguage)
   const savingLanguage = useAtomValue(chooseLanguage).waiting
@@ -155,7 +141,7 @@ function AccountPreferences() {
   return (
     <>
       <MenuGroup>
-        <MenuGroupLabel>Theme</MenuGroupLabel>
+        <MenuGroupLabel>{say("Theme")}</MenuGroupLabel>
         <MenuRadioGroup
           value={theme}
           onValueChange={(next) => {
@@ -165,16 +151,16 @@ function AccountPreferences() {
         >
           {A.map(themes, (entry) => (
             // Choosing a theme keeps the menu open, so the person sees the change and can pick again.
-            <MenuRadioItem key={entry.value} value={entry.value} closeOnSelect={false}>
+            <MenuRadioItem className="min-h-11" key={entry.value} value={entry.value} closeOnSelect={false}>
               <entry.icon />
-              {entry.label}
+              {say(entry.value)}
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
       </MenuGroup>
       <MenuSeparator />
       <MenuGroup>
-        <MenuGroupLabel>Language</MenuGroupLabel>
+        <MenuGroupLabel>{say("Language")}</MenuGroupLabel>
         <MenuRadioGroup
           value={language}
           onValueChange={(value) => {
@@ -184,6 +170,7 @@ function AccountPreferences() {
         >
           {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
             <MenuRadioItem
+              className="min-h-11"
               key={tag}
               value={tag}
               lang={tag}
@@ -198,64 +185,6 @@ function AccountPreferences() {
     </>
   )
 }
-
-/** Additional accounts offered only by a development site. */
-function TestAccountChoices({ from }: { readonly from: string }) {
-  const { email, features } = useAtomValue(sessionView)
-  const signInTo = useAtomSet(signInSaid)
-  // The test accounts other than the signed-in one, with the password they share: only while the server offers them.
-  const offered = O.flatMap(features, (known) =>
-    O.flatMap(known.testAccounts, (accounts) => {
-      const others = A.filter(accounts.accounts, (account) => !O.contains(email, account.email))
-      return A.isReadonlyArrayEmpty(others) ? O.none() : O.some({ password: accounts.password, others })
-    })
-  )
-  return O.match(offered, {
-    onNone: () => null,
-    onSome: ({ password, others }) => (
-      <>
-        <MenuSeparator />
-        <MenuGroup>
-          <MenuGroupLabel>Sign in as a test account</MenuGroupLabel>
-          {A.map(others, (account) => (
-            <MenuItem
-              key={Redacted.value(account.email)}
-              onSelect={() => {
-                signInTo({
-                  email: account.email,
-                  password,
-                  name: account.name,
-                  from
-                })
-              }}
-            >
-              <UserRoundIcon />
-              <span className="grid min-w-0 flex-1 leading-tight">
-                <span className="truncate">{account.name}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {A.join(
-                    A.map(
-                      account.memberships,
-                      (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`
-                    ),
-                    "; "
-                  )}
-                </span>
-              </span>
-            </MenuItem>
-          ))}
-        </MenuGroup>
-      </>
-    )
-  })
-}
-
-/** Which of the optional sign-in settings this site offers. */
-const offersOf = (features: O.Option<SignInFeatures>) => ({
-  authenticator: O.exists(features, (site) => O.contains(site.authenticator, true)),
-  passkeys: O.exists(features, (site) => O.contains(site.passkey, true)),
-  emailCode: O.exists(features, (site) => O.contains(site.emailCode, true))
-})
 
 /** The signed-in person's name and address. */
 type UserMenuWhoProps = { readonly name: string; readonly email: O.Option<AccountEmail> }
@@ -279,68 +208,11 @@ function UserMenuWho({ name, email }: UserMenuWhoProps) {
   )
 }
 
-/** Which optional sign-in settings the site offers. */
-type UserMenuSettingsProps = { readonly offers: ReturnType<typeof offersOf> }
-
-/** The menu's sign-in settings, each opening its dialog, the optional ones only where the site offers them. */
-function UserMenuSettings({ offers }: UserMenuSettingsProps) {
-  const openAuthenticator = useAtomSet(authenticatorOpen)
-  const openPasskeys = useAtomSet(passkeysOpen)
-  const openAccounts = useAtomSet(browserAccountsOpen)
-  const openHandoff = useAtomSet(handoffOpen)
-  const openUsername = useAtomSet(usernameSettingsOpen)
-  return (
-    <>
-      {offers.authenticator ? <MenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</MenuItem> : null}
-      {offers.passkeys ? <MenuItem onSelect={() => openPasskeys(true)}>Passkeys</MenuItem> : null}
-      <MenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</MenuItem>
-      <MenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</MenuItem>
-      <MenuItem onSelect={() => openUsername(true)}>Sign-in username</MenuItem>
-      {offers.emailCode ? <UserMenuEmailSettings /> : null}
-    </>
-  )
-}
-
-/** The menu's email settings, offered where the site sends sign-in codes by email: verify it, or change it. */
-function UserMenuEmailSettings() {
-  const openVerify = useAtomSet(verifyAddressOpen)
-  const openChangeEmail = useAtomSet(changeEmailOpen)
-  return (
-    <>
-      <MenuItem onSelect={() => openVerify(true)}>Verify email</MenuItem>
-      <MenuItem onSelect={() => openChangeEmail(true)}>Email address</MenuItem>
-    </>
-  )
-}
-
-/** The member the settings are for, the site's sign-in features and which of them it offers. */
-type UserMenuDialogsProps = {
-  readonly member: string
-  readonly features: O.Option<SignInFeatures>
-  readonly offers: ReturnType<typeof offersOf>
-}
-
-/** The dialogs the menu's settings open, the optional ones only where the site offers them. */
-function UserMenuDialogs({ member, features, offers }: UserMenuDialogsProps) {
-  return (
-    <>
-      <BrowserAccountsDialog />
-      <BrowserHandoffDialog />
-      <UsernameDialog />
-      {offers.emailCode ? <VerifyAddressDialog /> : null}
-      {offers.emailCode ? <ChangeEmailDialog /> : null}
-      <FreshSignInDialog />
-      {offers.passkeys ? <PasskeySettings key={member} member={member} /> : null}
-      {offers.authenticator ? <AuthenticatorDialog key={member} features={features} /> : null}
-    </>
-  )
-}
-
 /** The signed-in person, their language and theme, and the accounts this build offers. */
 function UserMenu() {
-  const { actor: member, email, features } = useAtomValue(sessionView)
+  const { actor: member, email } = useAtomValue(sessionView)
+  const say = useAtomValue(settingsLabels)
   const leave = useAtomSet(signOutSaid)
-  const offers = offersOf(features)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
   const actor = member.value
@@ -350,14 +222,7 @@ function UserMenu() {
       <SidebarMenuItem>
         <Menu>
           <MenuTrigger
-            render={
-              <SidebarMenuButton
-                size="lg"
-                tooltip={actor.name}
-                aria-label={`${actor.name}. Theme and sign out`}
-                aria-description="Choose your language."
-              />
-            }
+            render={<SidebarMenuButton size="lg" tooltip={actor.name} aria-label={`${actor.name}. ${say("Menu")}`} />}
           >
             {who}
             <ChevronsUpDownIcon className="ml-auto" />
@@ -375,12 +240,14 @@ function UserMenu() {
               </MenuGroupLabel>
               <MenuSeparator />
               <AccountPreferences />
-              <TestAccountChoices from={actor.name} />
               <MenuSeparator />
-              <UserMenuSettings offers={offers} />
-              <MenuItem onSelect={() => leave()}>
+              <MenuItem className="min-h-11" onSelect={() => navigate(settingsPages[0].path, { replace: false })}>
+                <SettingsIcon />
+                {say("Settings")}
+              </MenuItem>
+              <MenuItem className="min-h-11" onSelect={() => leave()}>
                 <LogOutIcon />
-                Sign out of all accounts on this browser
+                {say("SignOut")}
               </MenuItem>
             </MenuGroup>
           </MenuContent>
@@ -442,7 +309,7 @@ function SupplierQualification(props: AppSidebarProps) {
  */
 export function AppSidebar(props: AppSidebarProps) {
   const { isMobile, setOpenMobile } = useSidebar()
-  const { actor, features } = useAtomValue(sessionView)
+  const { actor } = useAtomValue(sessionView)
   // Only the pages offered to the member's role: an admin's page is not listed for a viewer or an editor.
   const pages = O.map(actor, (member) => member.role).pipe(offeredPages)
   return (
@@ -489,10 +356,6 @@ export function AppSidebar(props: AppSidebarProps) {
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      {/* The phone drawer can unmount while the person is confirming a sign-in. */}
-      {O.isSome(actor) ? (
-        <UserMenuDialogs member={actor.value.id} features={features} offers={offersOf(features)} />
-      ) : null}
     </>
   )
 }

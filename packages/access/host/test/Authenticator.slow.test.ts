@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -38,7 +39,9 @@ const confirm = "/sign-in/email-otp"
 const enable = "/two-factor/enable"
 const verify = "/two-factor/verify-totp"
 const recovery = "/two-factor/verify-backup-code"
-const enrollment = { "x-inventory-authenticator": "enroll" }
+const rotate = "/two-factor/generate-backup-codes"
+const original = { "x-inventory-fresh-account": "user_ana" }
+const enrollment = { "x-inventory-authenticator": "enroll", ...original }
 
 const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(withJsonText)
 
@@ -46,15 +49,23 @@ const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   let jar = Cookies.empty
   return Effect.fnUntraced(function* (input: {
     readonly path: string
-    readonly body: Record<string, string | boolean>
+    readonly body?: Record<string, string | boolean>
     readonly headers?: R.ReadonlyRecord<string, string>
   }): Effect.fn.Return<Response, S.SchemaError> {
-    const body = yield* AuthenticatorFields.FromJson.encodeEffect(input.body)
-    const request = new Request(origin + "/api/auth" + input.path, {
-      method: "POST",
-      headers: { origin, cookie: Cookies.toCookieHeader(jar), "content-type": "application/json", ...input.headers },
-      body
-    })
+    const headers = { origin, cookie: Cookies.toCookieHeader(jar), ...input.headers }
+    const url = origin + "/api/auth" + input.path
+    const request = P.isUndefined(input.body)
+      ? new Request(url, { headers })
+      : yield* AuthenticatorFields.FromJson.encodeEffect(input.body).pipe(
+          Effect.map(
+            (body) =>
+              new Request(url, {
+                method: "POST",
+                headers: { ...headers, "content-type": "application/json" },
+                body
+              })
+          )
+        )
     const answer = yield* Effect.promise(() => auth.handler(request))
     jar = Cookies.merge(jar, Cookies.fromSetCookie(answer.headers.getSetCookie()))
     return answer
@@ -128,6 +139,7 @@ const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
   {
     readonly code: string
     readonly backup: string
+    readonly member: ReturnType<TestApp["browser"]>
   },
   S.SchemaError
 > {
@@ -136,13 +148,22 @@ const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
   yield* member(request)
   const first = yield* member({ path: confirm, body: { email, otp: app.code() } })
   expect(first.status).toBe(200)
+  const status = yield* member({ path: "/authenticator/settings" })
+  expect(status.status).toBe(200)
+  const settings = yield* Effect.promise(() => status.json())
+  expect(settings).toEqual({ enabled: false, hasPassword: false, userId: "user_ana", email })
+  const otherAccount = { "x-inventory-fresh-account": "user_other" }
+  const wrongSettings = yield* member({ path: "/authenticator/settings", headers: otherAccount })
+  expect(wrongSettings.status).toBe(409)
+  const wrongEnrollment = yield* member({ path: enable, body: {}, headers: otherAccount })
+  expect(wrongEnrollment.status).toBe(409)
   const stale = yield* member({ path: enable, body: {} })
   expect(stale.status).toBe(403)
   const sent = yield* member({ ...request, headers: enrollment })
   expect(sent.status).toBe(200)
   const fresh = yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
   expect(fresh.status).toBe(200)
-  const started = yield* member({ path: enable, body: {} })
+  const started = yield* member({ path: enable, body: {}, headers: original })
   expect(started.status).toBe(200)
   const details = yield* Effect.promise(() => started.text()).pipe(
     Effect.flatMap(TestAuthenticatorMaterial.FromJson.decodeUnknownEffect)
@@ -155,13 +176,13 @@ const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
   assert.isNotNull(key)
   const authenticator = createOTP(base32.decode(key))
   const code = yield* Effect.promise(() => authenticator.totp())
-  const active = yield* member({ path: verify, body: { code } })
+  const active = yield* member({ path: verify, body: { code }, headers: enrollment })
   expect(active.status).toBe(200)
   expect(app.db["account"]).toEqual([])
   expect(app.db["user"]).toEqual([expect.objectContaining({ twoFactorEnabled: true })])
 
   const [backup] = details.backupCodes
-  return { code, backup }
+  return { code, backup, member }
 })
 
 const request = { path: send, body: { email, type: "sign-in" } }
@@ -201,6 +222,65 @@ it.effect(
       headers: { "x-inventory-fresh-account": "user_ana" }
     })
     expect(admitted.status).toBe(200)
+  })
+)
+
+it.effect(
+  "rotates the codes only after fresh sign-in and leaves the authenticator enabled",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const app = fixture()
+    const { code, backup, member } = yield* enroll(app)
+    const storedSessions = app.db["session"]
+    assertDefined(storedSessions)
+    const staleSince = yield* DateTime.now.pipe(
+      Effect.map(DateTime.subtract({ hours: 25 })),
+      Effect.map(DateTime.toDateUtc)
+    )
+    for (const row of storedSessions) row["createdAt"] = staleSince
+
+    const stale = yield* member({ path: rotate, body: {} })
+    expect(stale.status).toBe(403)
+    const staleBody = yield* Effect.promise(() => stale.json())
+    expect(staleBody).toMatchObject({ code: "SESSION_NOT_FRESH" })
+
+    const fresh = app.browser()
+    yield* fresh(request)
+    yield* fresh({ path: confirm, body: { email, otp: app.code() } })
+    const signed = yield* fresh({ path: verify, body: { code }, headers: original })
+    expect(signed.status).toBe(200)
+
+    const wrong = yield* fresh({
+      path: rotate,
+      body: {},
+      headers: { "x-inventory-fresh-account": "user_other" }
+    })
+    expect(wrong.status).toBe(409)
+    expect(wrong.headers.getSetCookie()).toEqual([])
+    const generated = yield* fresh({ path: rotate, body: {}, headers: original })
+    expect(generated.status).toBe(200)
+    expect(generated.headers.get("cache-control")).toContain("no-store")
+    class Rotation extends S.Opaque<Rotation, { readonly brand: unique symbol }>()(
+      S.Struct({ status: S.Boolean, backupCodes: S.NonEmptyArray(S.String) })
+    ) {}
+    const wire = Rotation.pipe(withJsonText)
+    const material = yield* Effect.promise(() => generated.text()).pipe(
+      Effect.flatMap(wire.FromJson.decodeUnknownEffect)
+    )
+    expect(material.status).toBe(true)
+    expect(material.backupCodes).toHaveLength(10)
+    expect(material.backupCodes).not.toContain(backup)
+    const removal = yield* fresh({ path: "/two-factor/disable", body: {} })
+    expect(removal.status).toBe(404)
+    const secretRead = yield* fresh({ path: "/two-factor/get-totp-uri", body: {} })
+    expect(secretRead.status).toBe(404)
+
+    const recipient = app.browser()
+    yield* recipient(request)
+    yield* recipient({ path: confirm, body: { email, otp: app.code() } })
+    const old = yield* recipient({ path: recovery, body: { code: backup } })
+    expect(old.ok).toBe(false)
+    const replacement = yield* recipient({ path: recovery, body: { code: material.backupCodes[0] } })
+    expect(replacement.status).toBe(200)
   })
 )
 

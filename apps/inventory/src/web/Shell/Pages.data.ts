@@ -63,3 +63,15 @@ export const purchasingPages = [
   { hash: "#lineage", label: "Lineage", icon: WorkflowIcon },
   { hash: "#log", label: "Decision log", icon: ScrollTextIcon }
 ] as const
+
+/**
+ * Account settings sit outside the organization's pages. Each section has a stable address.
+ *
+ * @category constants
+ */
+export const settingsPages = [
+  { path: "/settings/profile", label: "Profile" },
+  { path: "/settings/security", label: "Security" },
+  { path: "/settings/sessions", label: "Sessions" },
+  { path: "/settings/apps", label: "Apps" }
+] as const

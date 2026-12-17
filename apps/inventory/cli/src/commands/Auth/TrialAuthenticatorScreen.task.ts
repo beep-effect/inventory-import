@@ -20,18 +20,21 @@ import type { Locator, Page } from "playwright-core"
 
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { closeDialog, openMenuDialog, signInOnScreen, signOutAccountMenu } from "./TrialBrowser.task.ts"
+import { leaveSecurity, openSecurity, signInOnScreen, signOutAccountMenu } from "./TrialBrowser.task.ts"
 import { failed, holds, launchTrialChromium, northlineOnly, operator } from "./TrialSite.task.ts"
 
-const memberMenuButton = /^Northline member\. Theme and sign out$/
+const memberMenuButton = /^Northline member\. Settings, theme and sign out$/
 const resetEntryText = "Trial operator reset the authenticator."
 
 const signOutMemberMenu = (page: Page) => signOutAccountMenu({ page, menuButton: memberMenuButton })
 
 const openMemberAuthenticator = (page: Page) =>
-  openMenuDialog({ page, menuButton: memberMenuButton, item: "Authenticator app", dialog: "Authenticator app" })
+  openSecurity({ page, menuButton: memberMenuButton, item: "Authenticator app" })
 
-const closeAuthenticatorDialog = (dialog: Locator) => closeDialog({ dialog, name: "Authenticator app" })
+const beginEnrollment = (panel: Locator) =>
+  step("Could not start authenticator setup.")(() =>
+    panel.getByRole("button", { name: "Set up authenticator", exact: true }).click()
+  )
 
 const countOperatorResets = Effect.fn("TrialAuthenticatorScreen.countOperatorResets")(function* (
   activityRegion: Locator
@@ -82,37 +85,48 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
       memberPage.getByRole("button", { name: memberMenuButton }).waitFor()
     )
     yield* Console.log(
-      `Screen [sign-in]: typed ${northlineOnly} and password; read "Northline member. Theme and sign out".`
+      `Screen [sign-in]: typed ${northlineOnly} and password; read "Northline member. Settings, theme and sign out".`
     )
 
-    // Stage 2: Open Authenticator app dialog, read recovery codes and setup key, activate via live TOTP.
-    const enrollDialog = yield* openMemberAuthenticator(memberPage)
-    const enrollPassword = enrollDialog.getByLabel("Current password", { exact: true })
+    // Stage 2: Open Authenticator app panel, read recovery codes and setup key, activate via live TOTP.
+    const enrollPanel = yield* openMemberAuthenticator(memberPage)
+    yield* beginEnrollment(enrollPanel)
+    const enrollPassword = enrollPanel.getByLabel("Current password", { exact: true })
     yield* step("Authenticator enrollment did not ask for the current password.")(() => enrollPassword.waitFor())
-    const priorResets = yield* countOperatorResets(enrollDialog.getByRole("region", { name: "Account activity" }))
+    const priorResets = yield* countOperatorResets(enrollPanel.getByRole("region", { name: "Account activity" }))
     yield* step("Could not fill the current password for authenticator enrollment.")(() =>
       enrollPassword.fill(Redacted.value(input.northlinePassword))
     )
-    yield* step("Could not submit Set up authenticator.")(() =>
-      enrollDialog.getByRole("button", { name: "Set up authenticator", exact: true }).click()
+    yield* step("Could not continue to setup.")(() =>
+      enrollPanel.getByRole("button", { name: "Continue to setup", exact: true }).click()
     )
     yield* step("The authenticator setup key instructions did not appear.")(() =>
-      enrollDialog
-        .getByText("Add Inventory as a time-based account in your authenticator app using this setup key.", {
+      enrollPanel
+        .getByText("Scan this QR code with your authenticator app.", {
           exact: true
         })
         .waitFor()
     )
     const rawSetupKey = yield* step("Could not read the authenticator setup key from the screen.")(() =>
-      enrollDialog.locator("code").innerText()
+      enrollPanel.locator("code").innerText()
     )
     const setupKey = Str.trim(rawSetupKey)
     yield* holds({
       ok: Str.isNonEmpty(setupKey),
       message: "The authenticator setup screen rendered an empty setup key."
     })
+    const totpUri = `otpauth://totp/Inventory?secret=${setupKey}`
+    const initialTotp = yield* input.computeTotp(totpUri)
+    const confirmTotp = enrollPanel.getByLabel("Code from your authenticator", { exact: true })
+    yield* step("Could not enter the initial authenticator TOTP code.")(() => confirmTotp.fill(initialTotp))
+    yield* step("Could not click Activate authenticator.")(() =>
+      enrollPanel.getByRole("button", { name: "Activate authenticator", exact: true }).click()
+    )
+    yield* step("Activation did not show recovery codes.")(() =>
+      enrollPanel.getByRole("heading", { name: "Save your recovery codes" }).waitFor()
+    )
     const rawCodes = yield* step("Could not read the recovery codes from the setup screen.")(() =>
-      enrollDialog.locator("ul.font-mono li").allInnerTexts()
+      enrollPanel.locator("ul.font-mono li").allInnerTexts()
     )
     const backupCodes = A.filter(A.map(rawCodes, Str.trim), Str.isNonEmpty)
     yield* holds({
@@ -124,20 +138,16 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
       return yield* failed("The authenticator setup screen rendered no first recovery code.")
     }
     const firstCode = firstCodeOption.value
-    const totpUri = `otpauth://totp/Inventory?secret=${setupKey}`
-    const initialTotp = yield* input.computeTotp(totpUri)
-    const confirmTotp = enrollDialog.getByLabel("Code from your authenticator", { exact: true })
-    yield* step("Could not enter the initial authenticator TOTP code.")(() => confirmTotp.fill(initialTotp))
-    yield* step("Could not click Activate authenticator.")(() =>
-      enrollDialog.getByRole("button", { name: "Activate authenticator", exact: true }).click()
+    yield* step("Could not finish saving the recovery codes.")(() =>
+      enrollPanel.getByRole("button", { name: "Done", exact: true }).click()
     )
-    yield* step("The authenticator dialog did not show the enabled confirmation.")(() =>
-      enrollDialog.getByRole("status").filter({ hasText: "Your authenticator is now enabled." }).waitFor()
+    yield* step("Security did not confirm activation.")(() =>
+      enrollPanel.getByText("Your authenticator is enabled.", { exact: false }).waitFor()
     )
     yield* Console.log(
-      `Screen [authenticator-enroll]: opened "Authenticator app", typed current password, read setup key (${setupKey.length} chars) and ${backupCodes.length} recovery codes, typed 6-digit TOTP, read "Your authenticator is now enabled."`
+      `Screen [authenticator-enroll]: opened "Authenticator app", typed current password, read setup key (${setupKey.length} chars) and ${backupCodes.length} recovery codes, typed 6-digit TOTP, verified activation.`
     )
-    yield* closeAuthenticatorDialog(enrollDialog)
+    yield* leaveSecurity(memberPage)
 
     // Stage 3: Exercise /sign-in/second-factor, single-use recovery code, reuse refusal, and TOTP + Trust this browser.
     yield* signOutMemberMenu(memberPage)
@@ -149,7 +159,9 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     const recoveryField = memberPage.getByLabel("Recovery code", { exact: true })
     yield* step("The Recovery code field did not appear.")(() => recoveryField.waitFor())
     yield* step("Trust this browser stayed visible in recovery code mode.")(() =>
-      memberPage.getByRole("checkbox", { name: "Trust this browser", exact: true }).waitFor({ state: "hidden" })
+      memberPage
+        .getByRole("checkbox", { name: "Trust this browser for 30 days", exact: true })
+        .waitFor({ state: "hidden" })
     )
     yield* step("Could not enter the first recovery code.")(() => recoveryField.fill(firstCode))
     yield* step("Could not submit the recovery code.")(() =>
@@ -171,15 +183,18 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
       memberPage.getByRole("button", { name: "Sign in", exact: true }).click()
     )
     yield* step("Reusing a recovery code did not show the refusal alert on screen.")(() =>
-      memberPage.getByRole("alert").filter({ hasText: "Inventory could not confirm that entry. Try again." }).waitFor()
+      memberPage
+        .getByRole("alert")
+        .filter({ hasText: "That recovery code is wrong or was already used. Each recovery code works once." })
+        .waitFor()
     )
     yield* step("Could not switch back to the authenticator code form.")(() =>
-      memberPage.getByRole("button", { name: "Use authenticator app", exact: true }).click()
+      memberPage.getByRole("button", { name: "Use your authenticator app", exact: true }).click()
     )
     const challengeTotpField = memberPage.getByLabel("Code from your authenticator", { exact: true })
     yield* step("The authenticator code field did not reappear.")(() => challengeTotpField.waitFor())
     yield* step("Could not select Trust this browser.")(() =>
-      memberPage.getByRole("checkbox", { name: "Trust this browser", exact: true }).click()
+      memberPage.getByRole("checkbox", { name: "Trust this browser for 30 days", exact: true }).click()
     )
     yield* step("Trust this browser did not enter checked state.")(() =>
       memberPage.locator('#trust-browser[aria-checked="true"]').waitFor()
@@ -192,15 +207,15 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     yield* step("Signing in with TOTP did not open the signed-in shell.")(() =>
       memberPage.getByRole("button", { name: memberMenuButton }).waitFor()
     )
-    const enabledDialog = yield* openMemberAuthenticator(memberPage)
-    yield* step("The signed-in Authenticator dialog did not show the enabled summary.")(() =>
-      enabledDialog
+    const enabledPanel = yield* openMemberAuthenticator(memberPage)
+    yield* step("The signed-in Authenticator panel did not show the enabled summary.")(() =>
+      enabledPanel
         .getByText("Your authenticator is enabled. If you lose it, sign in with a recovery code.", { exact: true })
         .waitFor()
     )
-    yield* closeAuthenticatorDialog(enabledDialog)
+    yield* leaveSecurity(memberPage)
     yield* Console.log(
-      `Screen [authenticator-challenge]: moved to /sign-in/second-factor ("Confirm your sign-in"), redeemed 1 recovery code, refused reused recovery code ("Inventory could not confirm that entry. Try again."), checked "Trust this browser", signed in with TOTP, and read "Your authenticator is enabled. If you lose it, sign in with a recovery code."`
+      `Screen [authenticator-challenge]: moved to /sign-in/second-factor ("Confirm your sign-in"), redeemed 1 recovery code, refused reused recovery code ("That recovery code is wrong or was already used. Each recovery code works once."), checked "Trust this browser", signed in with TOTP, and read "Your authenticator is enabled. If you lose it, sign in with a recovery code."`
     )
 
     // Stage 4: Sign in as the organization-less named operator, open Authenticator app, review and reset Northline member.
@@ -209,23 +224,17 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     yield* step("The operator account did not open Create your organization.")(() =>
       operatorPage.getByRole("heading", { name: "Create your organization", exact: true }).waitFor()
     )
-    const operatorAuthButton = operatorPage.getByRole("button", { name: "Authenticator app", exact: true })
-    yield* step("The organization-less operator screen did not offer Authenticator app.")(() =>
-      operatorAuthButton.waitFor()
-    )
-    yield* step("Could not click Authenticator app on the operator screen.")(() => operatorAuthButton.click())
-    const opDialog = operatorPage.getByRole("dialog", { name: "Authenticator app" })
-    yield* step("The operator Authenticator app dialog did not open.")(() => opDialog.waitFor())
-    yield* step("The operator dialog did not offer Review another member’s authenticator.")(() =>
-      opDialog.getByRole("heading", { name: "Review another member’s authenticator", exact: true }).waitFor()
+    const opPanel = yield* openSecurity({ page: operatorPage, item: "Authenticator app" })
+    yield* step("The operator panel did not offer Review another member’s authenticator.")(() =>
+      opPanel.getByRole("heading", { name: "Review another member’s authenticator", exact: true }).waitFor()
     )
     yield* step("Could not enter Northline member's address in the review lookup.")(() =>
-      opDialog.getByLabel("Member’s account email", { exact: true }).fill(northlineOnly)
+      opPanel.getByLabel("Member’s account email", { exact: true }).fill(northlineOnly)
     )
     yield* step("Could not submit Review account.")(() =>
-      opDialog.getByRole("button", { name: "Review account", exact: true }).click()
+      opPanel.getByRole("button", { name: "Review account", exact: true }).click()
     )
-    const reviewed = opDialog.getByRole("region", { name: "Reviewed account" })
+    const reviewed = opPanel.getByRole("region", { name: "Reviewed account" })
     yield* step("The Reviewed account section did not open.")(() => reviewed.waitFor())
     yield* Effect.all(
       [
@@ -254,7 +263,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     yield* step("Could not submit Reset authenticator for Northline member.")(() =>
       reviewed.getByRole("button", { name: "Reset authenticator for Northline member", exact: true }).click()
     )
-    yield* step("The operator dialog did not confirm the authenticator reset.")(() =>
+    yield* step("The operator panel did not confirm the authenticator reset.")(() =>
       reviewed.getByRole("status").filter({ hasText: "Northline member’s authenticator was reset." }).waitFor()
     )
     const reviewedActivity = reviewed.getByRole("region", { name: "Account activity" })
@@ -269,7 +278,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
       ok: reviewedCount === priorResets + 1,
       message: `Reviewed member activity showed ${reviewedCount} reset entries instead of ${priorResets + 1}.`
     })
-    yield* closeAuthenticatorDialog(opDialog)
+    yield* leaveSecurity(operatorPage)
     yield* step("Could not sign the operator out cleanly.")(() =>
       operatorPage.getByRole("button", { name: "Sign out", exact: true }).click()
     )
@@ -293,11 +302,12 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
       ok: new URL(memberPage.url()).pathname !== "/sign-in/second-factor",
       message: `Recovered Northline member remained on challenge URL ${memberPage.url()}.`
     })
-    const recoveredDialog = yield* openMemberAuthenticator(memberPage)
-    yield* step("Recovered member dialog did not return to password enrollment.")(() =>
-      recoveredDialog.getByLabel("Current password", { exact: true }).waitFor()
+    const recoveredPanel = yield* openMemberAuthenticator(memberPage)
+    yield* beginEnrollment(recoveredPanel)
+    yield* step("Recovered member panel did not return to password enrollment.")(() =>
+      recoveredPanel.getByLabel("Current password", { exact: true }).waitFor()
     )
-    const recoveredActivity = recoveredDialog.getByRole("region", { name: "Account activity" })
+    const recoveredActivity = recoveredPanel.getByRole("region", { name: "Account activity" })
     const recoveredResetItems = recoveredActivity.getByRole("listitem").filter({ hasText: resetEntryText })
     yield* step("Recovered member Account activity did not display the new reset entry.")(() =>
       recoveredResetItems.nth(priorResets).waitFor()
@@ -319,7 +329,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     if (!P.isString(momentIso) || Str.isEmpty(Str.trim(momentIso)) || Str.isEmpty(Str.trim(momentText))) {
       return yield* failed("The newest Account activity timestamp was empty.")
     }
-    yield* closeAuthenticatorDialog(recoveredDialog)
+    yield* leaveSecurity(memberPage)
     yield* signOutMemberMenu(memberPage)
     yield* Console.log(
       `Screen [member-recovered]: reloading member browser returned to sign-in; signing in again bypassed second factor; opening "Authenticator app" showed "Current password" enrollment form and ${recoveredCount} "${resetEntryText}" entries with timestamp "${Str.trim(momentText)}" (${momentIso}).`

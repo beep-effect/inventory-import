@@ -10,63 +10,65 @@ import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { Button } from "@inventory/ui/components/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { signInLabels } from "../SignIn/SignInWords.atoms.ts"
-import { handoffOpen, readHandoff, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms.ts"
+import { copyHandoff, readHandoff, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms.ts"
+import { settingsBook } from "./Settings.catalog.ts"
 
 /**
- * The account menu's handoff dialog, which clears the displayed code on close.
+ * Issue and copy a single-use code from the Sessions section.
  *
  * @category constructors
  */
-export function BrowserHandoffDialog() {
-  const [open, setOpen] = useAtom(handoffOpen)
+export function BrowserHandoff() {
+  const say = useAtomValue(readerWording).say(settingsBook)
   const [issued, start] = useAtom(startHandoff)
-  const create = (pending: { readonly waiting: boolean }) => (
-    <Button type="button" disabled={pending.waiting} onClick={() => start(undefined)}>
-      Create handoff code
-    </Button>
-  )
+  const [copied, copy] = useAtom(copyHandoff)
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        start(Atom.Reset)
-        setOpen(next)
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Sign in on another browser</DialogTitle>
-          <DialogDescription>
-            Open this Inventory site in your other browser and choose “Use a handoff code”. Anyone with this code can
-            sign in as you until it expires. Signing out here leaves the other browser signed in.
-          </DialogDescription>
-        </DialogHeader>
-        {AsyncResult.match(issued, {
-          onInitial: create,
-          onFailure: create,
-          onSuccess: (success) => (
-            <Field>
-              <FieldLabel htmlFor="issued-handoff">Your handoff code</FieldLabel>
-              <Input
-                id="issued-handoff"
-                readOnly
-                value={Redacted.value(success.value)}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <p className="text-sm text-muted-foreground">Use it once within three minutes.</p>
-            </Field>
-          )
-        })}
-        {AsyncResult.isFailure(issued) ? <p role="alert">Could not create a handoff code. Try again.</p> : null}
-      </DialogContent>
-    </Dialog>
+    <section className="grid gap-3">
+      <h2 className="font-semibold">{say("Handoff")}</h2>
+      <p className="text-sm text-muted-foreground">{say("HandoffHelp")}</p>
+      {AsyncResult.isSuccess(issued) ? (
+        <Field>
+          <FieldLabel htmlFor="issued-handoff">{say("Token")}</FieldLabel>
+          <Input
+            id="issued-handoff"
+            className="h-11"
+            readOnly
+            value={Redacted.value(issued.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <p className="text-sm text-muted-foreground">{say("Once")}</p>
+          <Button
+            type="button"
+            size="touch"
+            variant="outline"
+            disabled={copied.waiting}
+            onClick={() => copy(issued.value)}
+          >
+            {say(AsyncResult.isSuccess(copied) ? "Copied" : "Copy")}
+          </Button>
+          {AsyncResult.isFailure(copied) ? <p role="alert">{say("CopyFailed")}</p> : null}
+        </Field>
+      ) : null}
+      <Button
+        type="button"
+        size="touch"
+        disabled={issued.waiting}
+        onClick={() => {
+          copy(Atom.Reset)
+          start(undefined)
+        }}
+      >
+        {say("Issue")}
+      </Button>
+      {AsyncResult.isFailure(issued) ? <p role="alert">{say("IssueFailed")}</p> : null}
+    </section>
   )
 }
 
@@ -97,6 +99,7 @@ export function BrowserHandoffSignIn() {
         <FieldLabel htmlFor="received-handoff">{say("Receive")}</FieldLabel>
         <Input
           id="received-handoff"
+          className="h-11"
           name="token"
           type="password"
           autoComplete="off"
@@ -108,7 +111,7 @@ export function BrowserHandoffSignIn() {
         />
         <p className="text-sm text-muted-foreground">{say("OwnCode")}</p>
       </Field>
-      <Button type="submit" disabled={result.waiting}>
+      <Button type="submit" size="touch" disabled={result.waiting}>
         {say("SubmitCode")}
       </Button>
       {AsyncResult.isFailure(result) ? <p role="alert">{say("InvalidCode")}</p> : null}

@@ -18,26 +18,33 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import type { Credentials, NewAccount, NewOrganization, SocialProviderName } from "./BetterAuthClient.schema.ts"
+import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
 import {
+  AccountSession,
+  AuthenticatorEnrollment,
+  AuthenticatorStatus,
   BetterAuthClientNotLoaded,
   BetterAuthRefused,
   ChallengeResponse,
   ClientAnswer,
+  ConsentedApp,
   FreshSignInNeeded,
   OutcomeCode,
   PromptCancelled,
   SecondFactorMethod,
   SecondFactorProof,
-  SignInOutcome
+  SignInOutcome,
+  SocialProviderName
 } from "./BetterAuthClient.schema.ts"
 import { $I } from "./internal/identity.ts"
+import * as SettingsReplies from "./internal/settingsReplies.ts"
 
 class CurrentUsernameAnswer extends S.Opaque<CurrentUsernameAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -765,3 +772,186 @@ export const memberPasskeys = makeMemberPasskeys(browserModule.pipe(Effect.map((
 export const betterAuthClient: BetterAuthClient = makeBetterAuthClient(
   browserModule.pipe(Effect.map((module) => module.browserClient))
 )
+
+/**
+ * Native Better Auth requests used by the account settings driver.
+ *
+ * @category models
+ */
+export interface SettingsCalls {
+  readonly currentSession: (options: WithHeaders) => ClientReply
+  readonly listSessions: (options: WithHeaders) => ClientReply
+  readonly revokeSession: (body: { readonly token: string } & WithHeaders) => ClientReply
+  readonly changePassword: (
+    body: {
+      readonly currentPassword: string
+      readonly newPassword: string
+    } & WithHeaders
+  ) => ClientReply
+  readonly listLinkedLogins: (options: WithHeaders) => ClientReply
+  readonly listConsentedApps: (options: WithHeaders) => ClientReply
+  readonly appName: (options: { readonly clientId: string } & WithHeaders) => ClientReply
+  readonly revokeConsent: (body: { readonly id: string } & WithHeaders) => ClientReply
+  readonly authenticatorStatus: (options: WithHeaders) => ClientReply
+  readonly requestEnrollmentCode: (body: { readonly email: string } & WithHeaders) => ClientReply
+  readonly redeemEnrollmentCode: (body: { readonly email: string; readonly otp: string } & WithHeaders) => ClientReply
+  readonly enrollAuthenticator: (body: { readonly password?: string } & WithHeaders) => ClientReply
+  readonly verifyAuthenticator: (body: { readonly code: string } & WithHeaders) => ClientReply
+  readonly regenerateBackupCodes: (body: { readonly password?: string } & WithHeaders) => ClientReply
+}
+
+const readSettingsReply =
+  <A>(schema: S.Decoder<A>) =>
+  (call: ClientCall): Effect.Effect<A, BetterAuthRefused> =>
+    answered(call).pipe(
+      Effect.flatMap((answer) =>
+        P.hasProperty(answer, "data")
+          ? S.decodeUnknownEffect(schema)(answer.data).pipe(Effect.mapError(BetterAuthRefused.unanswered))
+          : Effect.fail(BetterAuthRefused.unanswered())
+      )
+    )
+
+const socialProvider = S.decodeUnknownOption(SocialProviderName)
+
+const authenticatorProofHeaders = (options: WithHeaders): WithHeaders => ({
+  fetchOptions: {
+    headers: { ...options.fetchOptions?.headers, "x-inventory-authenticator": "enroll" }
+  }
+})
+
+/**
+ * Read and update the member's sessions, credentials, authorizations and authenticator. Call with
+ * `withFreshAccount` for the account the page is showing. A fresh-session refusal becomes `FreshSignInNeeded`.
+ *
+ * @category constructors
+ */
+export const makeAccountSettings = <NotLoaded>(load: Effect.Effect<SettingsCalls, NotLoaded>) => {
+  const withHeaders = (headers: typeof freshAccountOptions) =>
+    Effect.fnUntraced(function* <A>(
+      request: (client: SettingsCalls, options: WithHeaders) => Effect.Effect<A, BetterAuthRefused>
+    ): Effect.fn.Return<A, BetterAuthRefused | FreshSignInNeeded | NotLoaded> {
+      const client = yield* load
+      const options = yield* headers
+      return yield* request(client, options).pipe(
+        Effect.catchIf(
+          (refused) => O.contains(refused.code, "SESSION_NOT_FRESH"),
+          () => Effect.fail(FreshSignInNeeded.make({}))
+        )
+      )
+    })
+
+  const run = <A>(request: (client: SettingsCalls, options: WithHeaders) => Effect.Effect<A, BetterAuthRefused>) =>
+    withHeaders(freshAccountOptions)(request)
+
+  return {
+    listSessions: run(
+      Effect.fnUntraced(function* (
+        client: SettingsCalls,
+        options: WithHeaders
+      ): Effect.fn.Return<ReadonlyArray<AccountSession>, BetterAuthRefused> {
+        const current = yield* readSettingsReply(SettingsReplies.CurrentSession)(() => client.currentSession(options))
+        const rows = yield* readSettingsReply(SettingsReplies.listedSessions)(() => client.listSessions(options))
+        return A.map(rows, ({ userAgent, ...row }) =>
+          AccountSession.make({ ...row, device: userAgent, current: row.id === current.session.id })
+        )
+      })
+    ),
+    revokeSession: (token: Redacted.Redacted<string>) =>
+      run((client, options) =>
+        readSettingsReply(SettingsReplies.SessionRevoked)(() =>
+          client.revokeSession({ token: Redacted.value(token), ...options })
+        ).pipe(Effect.asVoid)
+      ),
+    changePassword: ({
+      currentPassword,
+      newPassword
+    }: {
+      readonly currentPassword: Redacted.Redacted<string>
+      readonly newPassword: Redacted.Redacted<string>
+    }) =>
+      run((client, options) =>
+        asked(() =>
+          client.changePassword({
+            currentPassword: Redacted.value(currentPassword),
+            newPassword: Redacted.value(newPassword),
+            ...options
+          })
+        )
+      ),
+    listLinkedLogins: run((client, options) =>
+      readSettingsReply(SettingsReplies.linkedLogins)(() => client.listLinkedLogins(options)).pipe(
+        Effect.map((logins) => A.dedupe(A.getSomes(A.map(logins, ({ providerId }) => socialProvider(providerId)))))
+      )
+    ),
+    listConsentedApps: run((client, options) =>
+      readSettingsReply(SettingsReplies.consents)(() => client.listConsentedApps(options)).pipe(
+        Effect.flatMap((consents) =>
+          Effect.forEach(
+            consents,
+            (consent) =>
+              readSettingsReply(SettingsReplies.OAuthClientName)(() =>
+                client.appName({ clientId: consent.clientId, ...options })
+              ).pipe(
+                Effect.map(({ client_name }) => client_name),
+                Effect.catchIf(
+                  (refused) => O.contains(refused.status, 404),
+                  () => Effect.succeedNone
+                ),
+                Effect.map((name) => ConsentedApp.make({ ...consent, name }))
+              ),
+            { concurrency: 4 }
+          )
+        )
+      )
+    ),
+    revokeConsent: (id: string) => run((client, options) => asked(() => client.revokeConsent({ id, ...options }))),
+    authenticatorStatus: run((client, options) =>
+      readSettingsReply(AuthenticatorStatus)(() => client.authenticatorStatus(options))
+    ),
+    requestAuthenticatorEnrollmentCode: (email: Redacted.Redacted<string>) =>
+      withHeaders(freshPasswordOptions)((client, options) =>
+        asked(() =>
+          client.requestEnrollmentCode({ email: Redacted.value(email), ...authenticatorProofHeaders(options) })
+        )
+      ),
+    redeemAuthenticatorEnrollmentCode: ({
+      email,
+      code
+    }: {
+      readonly email: Redacted.Redacted<string>
+      readonly code: Redacted.Redacted<string>
+    }) =>
+      withHeaders(freshPasswordOptions)((client, options) =>
+        asked(() =>
+          client.redeemEnrollmentCode({
+            email: Redacted.value(email),
+            otp: Redacted.value(code),
+            ...authenticatorProofHeaders(options)
+          })
+        )
+      ),
+    enrollAuthenticator: (password: O.Option<Redacted.Redacted<string>>) =>
+      run((client, options) =>
+        readSettingsReply(AuthenticatorEnrollment)(() =>
+          client.enrollAuthenticator({ ...R.getSomes({ password: O.map(password, Redacted.value) }), ...options })
+        )
+      ),
+    verifyAuthenticator: (code: Redacted.Redacted<string>) =>
+      run((client, options) =>
+        asked(() => client.verifyAuthenticator({ code: Redacted.value(code), ...authenticatorProofHeaders(options) }))
+      ),
+    regenerateBackupCodes: (password: O.Option<Redacted.Redacted<string>>) =>
+      run((client, options) =>
+        readSettingsReply(SettingsReplies.NewBackupCodes)(() =>
+          client.regenerateBackupCodes({ ...R.getSomes({ password: O.map(password, Redacted.value) }), ...options })
+        ).pipe(Effect.map(({ backupCodes }) => backupCodes))
+      )
+  }
+}
+
+/**
+ * The signed-in member's account settings, using Better Auth's lazy browser client.
+ *
+ * @category constants
+ */
+export const accountSettings = makeAccountSettings(browserModule.pipe(Effect.map((module) => module.settingsCalls)))

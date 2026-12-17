@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2cc2d164cde8506b006884990b9800c4ba7f92132be73e98c115b8a2e098870e",
+  "review_key": "similar-code:review:v1:3cdfc7cbc0645697a5d0d0f51ab8d2362dd85e657f6a977ece7d2a99b386108e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AuthenticatorCopy provides the secret to a scoped clipboard atom. CopyButton reads that scope and displays the pending, success or failure status. The consumer needs to be below the provider to use the correct secret."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e9427d44016effec4188dbbc9f8493b47d2def910f849b29c90a24e52ccd24f",
+  "review_key": "similar-code:review:v1:7c58c849947490a3f2f44f8bde614988cb4eb03f367870c934a5bebd56e69c04",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkFor submits a proof and handles the sign-in outcome. afterAccepted skips sign-in and advances the address steps only when the request succeeded. In particular the CurrentAddress request can fail, in which case the next form must remain closed."
+}

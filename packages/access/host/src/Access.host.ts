@@ -38,6 +38,7 @@ export const AccessAdaptersD1 = Layer.mergeAll(
 export const accessServices = (build: {
   readonly production: boolean
   readonly postgresAuth?: boolean
+  readonly trialPluginRoutes?: boolean
   readonly passkey?: boolean
   readonly authenticator?: boolean
   readonly emailCode?: boolean

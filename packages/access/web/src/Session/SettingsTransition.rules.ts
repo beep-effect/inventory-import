@@ -1,0 +1,45 @@
+/**
+ * The result and calling conventions shared by the security forms.
+ *
+ * @packageDocumentation
+ */
+
+import { dual } from "effect/Function"
+
+/**
+ * The next visible form and any requests its atoms must run.
+ *
+ * @category models
+ */
+export interface Transition<State, Intent> {
+  readonly state: State
+  readonly intents: ReadonlyArray<Intent>
+}
+
+/**
+ * Apply a message to a security form.
+ *
+ * @category models
+ */
+export interface SettingsUpdate<State, Message, Intent> {
+  /** Supply the message first in a pipe. */
+  (message: Message): (state: State) => Transition<State, Intent>
+  /** Advance the form from its current state. */
+  (state: State, message: Message): Transition<State, Intent>
+}
+
+/**
+ * Change the visible form without sending a request.
+ *
+ * @category constructors
+ */
+export const next = <State>(state: State): Transition<State, never> => ({ state, intents: [] })
+
+/**
+ * Support both calling forms for a security form's transition rule.
+ *
+ * @category constructors
+ */
+export const settingsUpdate = <State, Message, Intent>(
+  step: (input: { readonly state: State; readonly message: Message }) => Transition<State, Intent>
+): SettingsUpdate<State, Message, Intent> => dual(2, (state: State, message: Message) => step({ state, message }))

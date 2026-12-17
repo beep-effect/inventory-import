@@ -1,16 +1,17 @@
 /**
- * Browser requests for authenticator setup and sign-in. Setup material lives only in the open settings dialog.
+ * Browser requests for account recovery and state scoped to the authenticator settings.
  *
  * @packageDocumentation
  */
 
+import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { perKey } from "@beep/browser/PerKey"
@@ -19,31 +20,9 @@ import { UnknownValue, withJsonText } from "@beep/schema/Wire"
 import { request } from "@inventory/client/Http.browser"
 import { UserId } from "@inventory/kernel/Ids"
 
-import { takeChallenge } from "../SignIn/Turnstile.browser.ts"
 import { $I } from "../internal/identity.ts"
-
-class AuthenticatorSettings extends S.Opaque<AuthenticatorSettings, { readonly brand: unique symbol }>()(
-  S.Struct({
-    enabled: S.Boolean,
-    hasPassword: S.Boolean,
-    email: S.String.pipe(S.RedactedFromValue)
-  }).pipe($I.annotate("AuthenticatorSettings", { description: "The status of the signed-in account’s authenticator" }))
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
-
-class AuthenticatorMaterial extends S.Opaque<AuthenticatorMaterial, { readonly brand: unique symbol }>()(
-  S.Struct({
-    totpURI: S.String.pipe(S.RedactedFromValue),
-    backupCodes: S.NonEmptyArray(S.String.pipe(S.RedactedFromValue))
-  }).pipe(
-    $I.annotate("AuthenticatorMaterial", {
-      description: "The secret and recovery codes issued during authenticator enrollment"
-    })
-  )
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
+import { readAuthenticator, runEnrollment } from "./Authenticator.browser.ts"
+import * as AuthenticatorState from "./Authenticator.state.ts"
 
 const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(withJsonText)
 
@@ -65,33 +44,13 @@ const json = Effect.fnUntraced(function* (input: {
   )
 })
 
-const post = (input: {
-  readonly path: string
-  readonly fields: Record<string, string | boolean>
-  readonly headers?: R.ReadonlyRecord<string, string>
-}) =>
+const post = (input: { readonly path: string; readonly fields: Record<string, string | boolean> }) =>
   AuthenticatorFields.FromJson.encodeEffect(input.fields).pipe(
     Effect.mapError(BetterAuthRefused.unanswered),
     Effect.flatMap((body) =>
       json({
         path: input.path,
-        init: { method: "POST", headers: { "content-type": "application/json", ...input.headers }, body }
-      })
-    )
-  )
-
-const enrollmentCode = (input: { readonly path: string; readonly fields: Record<string, string | boolean> }) =>
-  takeChallenge.pipe(
-    Effect.flatMap((token) =>
-      post({
-        ...input,
-        headers: {
-          "x-inventory-authenticator": "enroll",
-          ...O.match(token, {
-            onNone: () => ({}),
-            onSome: (response) => ({ "x-captcha-response": Redacted.value(response) })
-          })
-        }
+        init: { method: "POST", headers: { "content-type": "application/json" }, body }
       })
     )
   )
@@ -195,45 +154,73 @@ export const reviewedRecoveryOf = perKey((target: UserId) => {
 })
 
 /**
- * Whether the account menu has opened authenticator settings.
+ * The account settings request can be refreshed without restarting an open enrollment.
  *
  * @category constants
  */
-export const authenticatorOpen = Atom.make(false)
+export const AuthenticatorStatusScope = ScopedAtom.make(() => Atom.make(readAuthenticator))
 
 /**
- * The settings and pending requests of this member's dialog. Each opening fetches the settings anew, and closing the
- * dialog lets go of the setup material.
+ * Keep one request alive for the current settings visit. Clear the queued proof as soon as the request reads it.
+ *
+ * @category constructors
+ */
+export const authenticatorFlow = <State, Message, Intent>(flow: {
+  readonly initial: State
+  readonly update: (
+    message: Message
+  ) => (state: State) => { readonly state: State; readonly intents: ReadonlyArray<Intent> }
+  readonly run: (input: {
+    readonly intent: Intent
+    readonly userId: string
+  }) => Effect.Effect<Message, never, AtomRegistry.AtomRegistry>
+}) =>
+  ScopedAtom.make((userId: string) => {
+    const held = Atom.make(flow.initial)
+    const queued = Atom.make<ReadonlyArray<Intent>>([])
+    const request = Atom.fn((_: void, get) =>
+      Effect.suspend(() => {
+        const [intent] = get.registry.get(queued)
+        get.set(queued, [])
+        return P.isUndefined(intent)
+          ? Effect.void
+          : flow.run({ intent, userId }).pipe(
+              Effect.tap((message) =>
+                Effect.sync(() => {
+                  get.set(held, flow.update(message)(get.registry.get(held)).state)
+                })
+              ),
+              Effect.asVoid
+            )
+      })
+    ).pipe(Atom.keepAlive)
+    return Atom.writable(
+      (get) => {
+        get.mount(request)
+        return get(held)
+      },
+      (ctx, message: Message) => {
+        const { state, intents } = flow.update(message)(ctx.get(held))
+        ctx.set(held, state)
+        for (const intent of intents) {
+          ctx.set(queued, [intent])
+          ctx.set(request, undefined)
+        }
+      }
+    )
+  })
+
+/**
+ * An enrollment instance lives only while its account's settings are on screen.
  *
  * @category constants
  */
-export const enrollment = {
-  status: Atom.make(
-    json({ path: "authenticator/settings", init: { method: "GET" } }).pipe(
-      Effect.flatMap(AuthenticatorSettings.decodeUnknownEffect)
-    )
-  ),
-  send: Atom.fn((email: Redacted.Redacted<string>) =>
-    enrollmentCode({
-      path: "email-otp/send-verification-otp",
-      fields: { email: Redacted.value(email), type: "sign-in" }
-    }).pipe(Effect.asVoid)
-  ),
-  byPassword: Atom.fn((password: Redacted.Redacted<string>) =>
-    post({ path: "two-factor/enable", fields: { password: Redacted.value(password) } }).pipe(
-      Effect.flatMap(AuthenticatorMaterial.decodeUnknownEffect)
-    )
-  ),
-  byEmail: Atom.fn((input: { readonly email: Redacted.Redacted<string>; readonly code: Redacted.Redacted<string> }) =>
-    enrollmentCode({
-      path: "sign-in/email-otp",
-      fields: { email: Redacted.value(input.email), otp: Redacted.value(input.code) }
-    }).pipe(
-      Effect.andThen(post({ path: "two-factor/enable", fields: {} })),
-      Effect.flatMap(AuthenticatorMaterial.decodeUnknownEffect)
-    )
-  ),
-  activate: Atom.fn((code: Redacted.Redacted<string>) =>
-    post({ path: "two-factor/verify-totp", fields: { code: Redacted.value(code) } }).pipe(Effect.asVoid)
-  )
-}
+export const EnrollmentScope = authenticatorFlow<
+  AuthenticatorState.State,
+  AuthenticatorState.Message,
+  AuthenticatorState.Intent
+>({
+  initial: AuthenticatorState.initial,
+  update: AuthenticatorState.update,
+  run: runEnrollment
+})

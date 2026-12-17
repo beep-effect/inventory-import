@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -13,15 +13,16 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import type { UserId } from "@inventory/kernel/Ids"
 import { Button } from "@inventory/ui/components/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
 import { SignIn } from "../SignIn/SignIn.screen.tsx"
 import { shownForm } from "../SignIn/SignInView.atoms.ts"
 import { ShownForm } from "../SignIn/values/ShownForm.value.ts"
-import { browserAccounts, browserAccountsOpen, changeBrowserAccount, rememberAccount } from "./BrowserAccounts.atoms.ts"
-import { sessionView, stalePage } from "./Session.atoms.ts"
+import { browserAccounts, changeBrowserAccount, rememberAccount } from "./BrowserAccounts.atoms.ts"
+import { sessionView } from "./Session.atoms.ts"
+import { settingsBook } from "./Settings.catalog.ts"
 
 function AccountAction({
   current,
@@ -34,28 +35,44 @@ function AccountAction({
   readonly name: string
   readonly pending: boolean
 }) {
+  const say = useAtomValue(readerWording).say(settingsBook)
   const change = useAtomSet(changeBrowserAccount)
-  if (id === current) return <span className="text-sm">Current account</span>
+  if (id === current) return <span className="text-sm">{say("Current")}</span>
   return (
-    <div className="flex gap-2">
-      <Button disabled={pending} onClick={() => change({ path: "select", current, account: id })}>
-        Switch to {name}
+    <div className="flex flex-wrap gap-2">
+      <Button
+        size="touch"
+        className="h-auto min-h-11 whitespace-normal"
+        disabled={pending}
+        onClick={() => change({ path: "select", current, account: id })}
+      >
+        {say("Select")} {name}
       </Button>
-      <Button variant="outline" disabled={pending} onClick={() => change({ path: "remove", current, account: id })}>
-        Sign out {name}
+      <Button
+        size="touch"
+        className="h-auto min-h-11 whitespace-normal"
+        variant="outline"
+        disabled={pending}
+        onClick={() => change({ path: "remove", current, account: id })}
+      >
+        {say("Remove")} {name}
       </Button>
     </div>
   )
 }
 
 function AccountChoices() {
+  const say = useAtomValue(readerWording).say(settingsBook)
   const result = useAtomValue(browserAccounts)
   const retry = useAtomRefresh(browserAccounts)
   return AsyncResult.match(result, {
-    onInitial: () => <p role="status">Loading accounts…</p>,
+    onInitial: () => <p role="status">{say("Loading")}</p>,
     onFailure: () => (
       <div role="alert">
-        Could not read these accounts. <Button onClick={retry}>Try again</Button>
+        {say("ReadFailed")}{" "}
+        <Button size="touch" className="h-auto min-h-11 whitespace-normal" onClick={retry}>
+          {say("Retry")}
+        </Button>
       </div>
     ),
     onSuccess: (success) => <AvailableAccounts shown={success.value} />
@@ -63,6 +80,7 @@ function AccountChoices() {
 }
 
 function AvailableAccounts({ shown }: { readonly shown: Atom.Success<typeof browserAccounts> }) {
+  const say = useAtomValue(readerWording).say(settingsBook)
   const { accounts, current } = shown
   const changing = useAtomValue(changeBrowserAccount)
   const remember = useAtomSet(rememberAccount)
@@ -71,11 +89,21 @@ function AvailableAccounts({ shown }: { readonly shown: Atom.Success<typeof brow
   const { features } = useAtomValue(sessionView)
   if (AsyncResult.isSuccess(adding))
     return (
-      <SignIn
-        features={O.map(features, (site) =>
-          SignInFeatures.make(Struct.assign(site, { signUp: SignUpOffer.Enum.Closed, testAccounts: O.none() }))
-        )}
-      />
+      <>
+        <SignIn
+          features={O.map(features, (site) =>
+            SignInFeatures.make(Struct.assign(site, { signUp: SignUpOffer.Enum.Closed, testAccounts: O.none() }))
+          )}
+        />
+        <Button
+          size="touch"
+          className="h-auto min-h-11 whitespace-normal"
+          variant="outline"
+          onClick={() => remember(Atom.Reset)}
+        >
+          {say("Cancel")}
+        </Button>
+      </>
     )
   const pending = adding.waiting || changing.waiting
   return (
@@ -89,49 +117,33 @@ function AvailableAccounts({ shown }: { readonly shown: Atom.Success<typeof brow
           </li>
         ))}
       </ul>
-      {AsyncResult.isFailure(changing) || AsyncResult.isFailure(adding) ? (
-        <p role="alert">The accounts could not be changed. Open the account menu again.</p>
-      ) : null}
+      {AsyncResult.isFailure(changing) || AsyncResult.isFailure(adding) ? <p role="alert">{say("Failed")}</p> : null}
       <Button
+        size="touch"
+        className="h-auto min-h-11 whitespace-normal"
         disabled={pending}
         onClick={() => {
           form(ShownForm.Enum.SignIn)
           remember(current)
         }}
       >
-        Sign in to another account
+        {say("Add")}
       </Button>
     </div>
   )
 }
 
 /**
- * Show the accounts present on this browser without revealing session credentials.
+ * Switch or add an account from the Sessions section.
  *
  * @category constructors
  */
-export function BrowserAccountsDialog() {
-  const [requested, setOpen] = useAtom(browserAccountsOpen)
-  const stale = useAtomValue(stalePage)
-  const open = requested && O.isNone(stale)
-  const reset = useAtomSet(rememberAccount)
-  const resetChange = useAtomSet(changeBrowserAccount)
+export function BrowserAccounts() {
+  const say = useAtomValue(readerWording).say(settingsBook)
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        reset(Atom.Reset)
-        resetChange(Atom.Reset)
-        setOpen(next)
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Accounts on this browser</DialogTitle>
-          <DialogDescription>Switch to an account or sign in to another one.</DialogDescription>
-        </DialogHeader>
-        {open ? <AccountChoices /> : null}
-      </DialogContent>
-    </Dialog>
+    <section className="grid gap-4">
+      <h2 className="font-semibold">{say("Accounts")}</h2>
+      <AccountChoices />
+    </section>
   )
 }

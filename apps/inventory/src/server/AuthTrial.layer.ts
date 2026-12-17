@@ -106,6 +106,7 @@ export const trialSite = ({
     accessServices({
       ...build,
       postgresAuth: true,
+      trialPluginRoutes: Result.isSuccess(switches) && switches.success.pluginRoutes,
       passkey: true,
       authenticator: true,
       emailCode: O.isSome(delivery),

@@ -1,6 +1,6 @@
 /**
  * On the deployed integration stage in headless Chromium with a virtual authenticator (Chrome DevTools' WebAuthn
- * domain): enroll a passkey through the Passkeys dialog, sign in from the sign-in screen using the passkey alone,
+ * domain): enroll a passkey through the Passkeys panel, sign in from the sign-in screen using the passkey alone,
  * refuse preview-origin WebAuthn options/ceremonies/origins, and remove the passkey through the UI.
  *
  * @packageDocumentation
@@ -33,7 +33,7 @@ import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { closeDialog, openMenuDialog, signInOnScreen, signOutAccountMenu } from "./TrialBrowser.task.ts"
+import { leaveSecurity, openSecurity, signInOnScreen, signOutAccountMenu } from "./TrialBrowser.task.ts"
 import {
   decoded,
   failed,
@@ -51,7 +51,7 @@ import {
 const fallbackPreviewHostPrefix = "inventory-website-pr-999"
 const secondaryPreviewHostPrefix = "inventory-website-pr-998"
 const passkeyName = "Integration passkey"
-const reviewerMenuButton = /^Trial reviewer\. Theme and sign out$/
+const reviewerMenuButton = /^Trial reviewer\. Settings, theme and sign out$/
 const JsonRecord = S.Record(S.String, S.Unknown).pipe(
   withJsonText,
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
@@ -245,30 +245,29 @@ const enrollPasskeyOnScreen = Effect.fn("AuthTrialPasskey.enrollPasskeyOnScreen"
   yield* step("Signing in as Trial reviewer did not open the signed-in shell.")(() =>
     input.page.getByRole("button", { name: reviewerMenuButton }).waitFor()
   )
-  const dialog = yield* openMenuDialog({
+  const panel = yield* openSecurity({
     page: input.page,
     menuButton: reviewerMenuButton,
-    item: "Passkeys",
-    dialog: "Passkeys"
+    item: "Passkeys"
   })
-  yield* step("The Passkeys dialog did not show the empty list initially.")(() =>
-    dialog.getByText("No passkeys registered.", { exact: true }).waitFor()
+  yield* step("The Passkeys panel did not show the empty list initially.")(() =>
+    panel.getByText("No passkeys registered.", { exact: true }).waitFor()
   )
-  const nameField = dialog.getByLabel("Passkey name", { exact: true })
+  const nameField = panel.getByLabel("Passkey name", { exact: true })
   yield* step("Could not fill the Passkey name field.")(() => nameField.fill(passkeyName))
   yield* step("Could not submit Add passkey.")(() =>
-    dialog.getByRole("button", { name: "Add passkey", exact: true }).click()
+    panel.getByRole("button", { name: "Add passkey", exact: true }).click()
   )
-  yield* step("The added passkey did not appear in the Passkeys dialog.")(() =>
-    dialog.getByText(passkeyName, { exact: true }).waitFor()
+  yield* step("The added passkey did not appear in the Passkeys panel.")(() =>
+    panel.getByText(passkeyName, { exact: true }).waitFor()
   )
   yield* step("The remove button for the added passkey did not appear.")(() =>
-    dialog.getByRole("button", { name: `Remove ${passkeyName}`, exact: true }).waitFor()
+    panel.getByRole("button", { name: `Remove ${passkeyName}`, exact: true }).waitFor()
   )
   yield* Console.log(
     `Screen [passkey-enroll]: opened "Passkeys", read "No passkeys registered.", typed "${passkeyName}", clicked "Add passkey", and read "${passkeyName}" with "Remove ${passkeyName}".`
   )
-  yield* closeDialog({ dialog, name: "Passkeys" })
+  yield* leaveSecurity(input.page)
 })
 
 const signInPasskeyOnScreen = Effect.fn("AuthTrialPasskey.signInPasskeyOnScreen")(function* (input: {
@@ -463,20 +462,19 @@ const removePasskeyOnScreen = Effect.fn("AuthTrialPasskey.removePasskeyOnScreen"
   readonly page: Page
   readonly apiSession: Cookies.Cookies
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const dialog = yield* openMenuDialog({
+  const panel = yield* openSecurity({
     page: input.page,
     menuButton: reviewerMenuButton,
-    item: "Passkeys",
-    dialog: "Passkeys"
+    item: "Passkeys"
   })
-  yield* step("The Passkeys dialog did not display the enrolled passkey before removal.")(() =>
-    dialog.getByText(passkeyName, { exact: true }).waitFor()
+  yield* step("The Passkeys panel did not display the enrolled passkey before removal.")(() =>
+    panel.getByText(passkeyName, { exact: true }).waitFor()
   )
   yield* step("Could not click Remove Integration passkey.")(() =>
-    dialog.getByRole("button", { name: `Remove ${passkeyName}`, exact: true }).click()
+    panel.getByRole("button", { name: `Remove ${passkeyName}`, exact: true }).click()
   )
-  yield* step("Removing the passkey did not return the dialog to its empty message.")(() =>
-    dialog.getByText("No passkeys registered.", { exact: true }).waitFor()
+  yield* step("Removing the passkey did not return the panel to its empty message.")(() =>
+    panel.getByText("No passkeys registered.", { exact: true }).waitFor()
   )
   const left = yield* send({
     origin: input.origin,
@@ -487,7 +485,7 @@ const removePasskeyOnScreen = Effect.fn("AuthTrialPasskey.removePasskeyOnScreen"
     cookies: input.apiSession
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: Passkeys, what: "The passkeys left" })))
   yield* holds({ ok: A.isReadonlyArrayEmpty(left), message: "The passkey remained registered after screen removal." })
-  yield* closeDialog({ dialog, name: "Passkeys" })
+  yield* leaveSecurity(input.page)
   yield* Console.log(
     `Screen [passkey-remove]: opened "Passkeys", clicked "Remove ${passkeyName}", read "No passkeys registered.", and confirmed 0 passkeys remain via API.`
   )

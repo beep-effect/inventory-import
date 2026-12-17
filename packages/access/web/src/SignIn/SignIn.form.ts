@@ -35,7 +35,7 @@ import { emailRefused } from "../Access/AuthWords.data.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
 import type { AuthStep } from "../Access/values/AuthStep.value.ts"
-import { refreshSession } from "../Session/Session.atoms.ts"
+import { accountChangeCompleted } from "../Session/Session.atoms.ts"
 import { $I } from "../internal/identity.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
 import * as SignInState from "./SignIn.state.ts"
@@ -406,7 +406,7 @@ const signUpRefusedOf =
 /** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
 const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
   const registry = yield* AtomRegistry.AtomRegistry
-  registry.set(refreshSession, undefined)
+  registry.set(accountChangeCompleted, undefined)
 })
 
 /**

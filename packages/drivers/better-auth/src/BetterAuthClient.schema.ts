@@ -574,3 +574,146 @@ export const lastLoginMethodCookie = "inventory.last_login_method"
  */
 export const readLastLoginMethod = (header: string): O.Option<LoginMethod> =>
   O.flatMap(R.get(Cookies.parseHeader(header), lastLoginMethodCookie), LoginMethod.decodeUnknownOption)
+
+/**
+ * An active session on one of the signed-in member's devices
+ *
+ * @see {@link AccountSession.Encoded} for the session identifier, device, timestamps and redacted token
+ * @category models
+ */
+export class AccountSession extends S.Opaque<AccountSession, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.NonEmptyString.annotateKey({ description: "Better Auth's public identifier for this session" }),
+    token: S.RedactedFromValue(S.NonEmptyString).annotateKey({
+      description: "The credential needed to revoke this session"
+    }),
+    device: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The browser's reported user agent, when available" }),
+      S.OptionFromOptionalNullOr
+    ),
+    updatedAt: S.DateTimeUtcFromDate.annotateKey({ description: "When Better Auth last updated this session" }),
+    expiresAt: S.DateTimeUtcFromDate.annotateKey({ description: "When this session expires" }),
+    current: S.Boolean.annotateKey({ description: "Whether this browser is using this session" })
+  }).pipe($I.annotate("AccountSession", { description: "An active session on one of the signed-in member's devices" }))
+) {}
+export declare namespace AccountSession {
+  /**
+   * The session identifier, device, timestamps and redacted token.
+   *
+   * @see {@link AccountSession} for the schema that checks the session identifier, device, timestamps and redacted token
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly token: string
+    readonly device?: string | null | undefined
+    readonly updatedAt: Date
+    readonly expiresAt: Date
+    readonly current: boolean
+  }
+}
+
+/**
+ * A consent the signed-in member can revoke
+ *
+ * @see {@link ConsentedApp.Encoded} for the grant identifier, client details and authorized scopes
+ * @category models
+ */
+export class ConsentedApp extends S.Opaque<ConsentedApp, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.NonEmptyString.annotateKey({ description: "The identifier of this consent" }),
+    clientId: S.NonEmptyString.annotateKey({ description: "The OAuth client's public identifier" }),
+    name: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The app's public display name, when available" }),
+      S.OptionFromOptionalNullOr
+    ),
+    scopes: S.Array(S.NonEmptyString.annotateKey({ description: "One permission granted to the app" })).annotateKey({
+      description: "The permissions the member granted"
+    }),
+    referenceId: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The organization the consent covers, when present" }),
+      S.OptionFromOptionalNullOr
+    )
+  }).pipe($I.annotate("ConsentedApp", { description: "A consent the signed-in member can revoke" }))
+) {}
+export declare namespace ConsentedApp {
+  /**
+   * The grant identifier, client details and authorized scopes.
+   *
+   * @see {@link ConsentedApp} for the schema that checks the grant identifier, client details and authorized scopes
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly clientId: string
+    readonly name?: string | null | undefined
+    readonly scopes: ReadonlyArray<string>
+    readonly referenceId?: string | null | undefined
+  }
+}
+
+/**
+ * The signed-in member's authenticator enrollment status and proof options
+ *
+ * @see {@link AuthenticatorStatus.Encoded} for the account and its available enrollment methods
+ * @category models
+ */
+export class AuthenticatorStatus extends S.Opaque<AuthenticatorStatus, { readonly brand: unique symbol }>()(
+  S.Struct({
+    enabled: S.Boolean.annotateKey({ description: "Whether the member has an active authenticator" }),
+    hasPassword: S.Boolean.annotateKey({ description: "Whether the member proves enrollment with a password" }),
+    email: Email.annotateKey({ description: "The member's address for email proof" }),
+    userId: S.NonEmptyString.annotateKey({ description: "The active Better Auth user ID for account binding" })
+  }).pipe(
+    $I.annotate("AuthenticatorStatus", {
+      description: "The signed-in member's authenticator enrollment status and proof options"
+    })
+  )
+) {}
+export declare namespace AuthenticatorStatus {
+  /**
+   * The account and its available enrollment methods.
+   *
+   * @see {@link AuthenticatorStatus} for the schema that checks the account and its available enrollment methods
+   * @category models
+   */
+  export interface Encoded {
+    readonly enabled: boolean
+    readonly hasPassword: boolean
+    readonly email: string
+    readonly userId: string
+  }
+}
+
+/**
+ * The one-time material shown while setting up an authenticator
+ *
+ * @see {@link AuthenticatorEnrollment.Encoded} for the private setup URI and one-time codes
+ * @category models
+ */
+export class AuthenticatorEnrollment extends S.Opaque<AuthenticatorEnrollment, { readonly brand: unique symbol }>()(
+  S.Struct({
+    totpURI: S.RedactedFromValue(S.NonEmptyString).annotateKey({
+      description: "The provisioning URI, including the authenticator secret"
+    }),
+    backupCodes: S.NonEmptyArray(
+      S.RedactedFromValue(S.NonEmptyString).annotateKey({ description: "One secret recovery code" })
+    ).annotateKey({ description: "The new set of recovery codes" })
+  }).pipe(
+    $I.annotate("AuthenticatorEnrollment", {
+      description: "The one-time material shown while setting up an authenticator"
+    })
+  )
+) {}
+export declare namespace AuthenticatorEnrollment {
+  /**
+   * The private setup uri and one-time codes.
+   *
+   * @see {@link AuthenticatorEnrollment} for the schema that checks the private setup URI and one-time codes
+   * @category models
+   */
+  export interface Encoded {
+    readonly totpURI: string
+    readonly backupCodes: readonly [string, ...ReadonlyArray<string>]
+  }
+}

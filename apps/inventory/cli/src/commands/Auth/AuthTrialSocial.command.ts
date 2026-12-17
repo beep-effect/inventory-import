@@ -56,7 +56,7 @@ import { countUsersOnBranch, verifiedTrialBranch } from "./TrialStageDb.task.ts"
 const gsiClientUrl = "https://accounts.google.com/gsi/client"
 const socialRefusedAlert =
   "That provider did not sign you in. Sign in with your password, or use an account whose address is already verified here."
-const reviewerMenuButton = /^Trial reviewer\. Theme and sign out$/
+const reviewerMenuButton = /^Trial reviewer\. Settings, theme and sign out$/
 const expectedStaticCsp =
   "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 

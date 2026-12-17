@@ -31,6 +31,7 @@ export function ThemeToggle() {
           <Button
             variant="ghost"
             size="icon"
+            className="max-sm:size-11"
             aria-label={`Switch to ${themeWords[next]} theme`}
             onClick={() => setTheme(next)}
           />

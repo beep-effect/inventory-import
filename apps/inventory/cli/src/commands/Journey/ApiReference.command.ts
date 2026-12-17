@@ -72,7 +72,7 @@ const play = Effect.gen(function* () {
   const page = yield* step("Chromium did not open.")(() => browser.newPage({ viewport: { width: 1440, height: 900 } }))
   yield* step("The disposable Inventory site did not open.")(() => page.goto(origin))
   yield* step("The disposable browser did not sign in as Dana.")(() =>
-    page.getByRole("button", { name: "Dana Whitfield. Theme and sign out", exact: true }).waitFor()
+    page.getByRole("button", { name: "Dana Whitfield. Settings, theme and sign out", exact: true }).waitFor()
   )
   yield* step("The development API reference did not open.")(() => page.goto(new URL("/api/v1/docs", origin).href))
   yield* sendRead({

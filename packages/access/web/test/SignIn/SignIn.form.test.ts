@@ -1003,7 +1003,7 @@ it.effect(
     // Each account says where it belongs and as what, one line an organization.
     expect(signUp).toContain(">Admin, Example Works (test)<")
     expect(signUp).toContain(">Viewer, North Line (test)<")
-    const testButtons = A.filter(button.mock.calls, ([props]) => props.variant === "outline" && props.size === "sm")
+    const testButtons = A.filter(button.mock.calls, ([props]) => props.variant === "outline" && props.size === "touch")
     expect(testButtons).toHaveLength(2)
     const second = A.get(testButtons, 1)
     assert(O.isSome(second), "Second account button is present")

@@ -53,8 +53,8 @@ import {
 /** What the pages threw, in the order they threw it. */
 type Problems = MutableRef.MutableRef<ReadonlyArray<string>>
 
-/** The account menu's button, whose name ends with "Theme and sign out". */
-const accountMenu = /Theme and sign out$/
+/** The account menu's button, whose name ends with "Settings, theme and sign out". */
+const accountMenu = /Settings, theme and sign out$/
 
 /** Who the page is signed in as, from the account menu's button. */
 const signedInAs = Effect.fn("journey.twoReviewers.signedInAs")(function* (
@@ -66,7 +66,7 @@ const signedInAs = Effect.fn("journey.twoReviewers.signedInAs")(function* (
   })
   return O.match(O.fromNullOr(label), {
     onNone: () => "",
-    onSome: (text) => Str.replace(/\. Theme and sign out$/, "")(text)
+    onSome: (text) => Str.replace(/\. Settings, theme and sign out$/, "")(text)
   })
 })
 
@@ -150,7 +150,7 @@ const person = Effect.fn("journey.twoReviewers.person")(function* (input: {
 
 /**
  * Two sessions apart: in development a new browser opens as the first test account, Dana; Marcus signs in from his
- * own menu, "Sign in as a test account", as a person would.
+ * own Sessions section, as a person would.
  */
 const signedIn = Effect.fn("journey.twoReviewers.signedIn")(function* (input: {
   readonly dana: Page
@@ -166,12 +166,22 @@ const signedIn = Effect.fn("journey.twoReviewers.signedIn")(function* (input: {
     catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
-    try: () => marcus.getByRole("menuitem", { name: /^Marcus Oyelaran/ }).click(),
+    try: () => marcus.getByRole("menuitem", { name: "Settings", exact: true }).click(),
+    catch: StepThrew.fromCause
+  })
+  yield* Effect.tryPromise({
+    try: () => marcus.getByRole("link", { name: "Sessions", exact: true }).click(),
+    catch: StepThrew.fromCause
+  })
+  yield* Effect.tryPromise({
+    try: () => marcus.getByRole("button", { name: "Sign in as Marcus Oyelaran" }).click(),
     catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({
     try: () =>
-      marcus.getByRole("button", { name: /^Marcus Oyelaran\. Theme and sign out$/ }).waitFor({ timeout: 30_000 }),
+      marcus
+        .getByRole("button", { name: /^Marcus Oyelaran\. Settings, theme and sign out$/ })
+        .waitFor({ timeout: 30_000 }),
     catch: StepThrew.fromCause
   })
   const who = { a: yield* signedInAs(dana), b: yield* signedInAs(marcus) }

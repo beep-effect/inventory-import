@@ -307,6 +307,29 @@ describe("the sign-up offer", () => {
 })
 
 it.effect(
+  "keeps the settings flags optional on the wire and retains explicit stage values",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const codec = new TestSchema.Asserts(SignInFeatures)
+    const stage = SignInFeatures.make(
+      Struct.assign(features, {
+        linkedAccounts: O.some(false),
+        connectedApps: O.some(true)
+      })
+    )
+    const wire = {
+      ...featuresWire,
+      ...selfServiceWire,
+      signUp: "Closed",
+      linkedAccounts: false,
+      connectedApps: true
+    } satisfies SignInFeatures.Encoded
+    yield* codec.decoding().succeedEffect(featuresWire, features)
+    yield* codec.decoding().succeedEffect(wire, stage)
+    yield* codec.encoding().succeedEffect(stage, wire)
+  })
+)
+
+it.effect(
   "defaults old session features to self-service and preserves an explicit closure",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const codec = new TestSchema.Asserts(SignInFeatures)

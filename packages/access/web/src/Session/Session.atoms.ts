@@ -225,6 +225,14 @@ export const actor: Atom.Atom<O.Option<Member>> = Atom.map(session, (result) =>
 )
 
 /**
+ * A successful account choice in this tab ends the previous account's page. The shell starts a clean
+ * registry before showing the new account, so no draft, dialog or response crosses the switch.
+ *
+ * @category constants
+ */
+export const changedAccountHere = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
  * True while who is signed in is not known for certain: asked (again), not read, or the person is switching
  * organization. Nothing is written until it is.
  *
@@ -232,6 +240,7 @@ export const actor: Atom.Atom<O.Option<Member>> = Atom.map(session, (result) =>
  */
 export const signedInAsked: Atom.Atom<boolean> = Atom.readable(
   (get) =>
+    get(changedAccountHere) ||
     askedOfAnswer(get(session)) ||
     // While the organization left ends its work (`ending`), that work is still written as its member.
     O.exists(get(switchingTo), (pending) => !SwitchStep.is.Ending(pending.step))
@@ -248,7 +257,7 @@ const some = <A>(value: A): O.Some<A> => {
 }
 /**
  * The session as the shell reads it. The first time it is asked, and after the sign-in page has signed somebody in, it
- * reads as loading until it answers. Asked again while a member is known, it reads as that member: the workspace stays
+ * reads as loading until it answers. Asked again while signed in, it keeps the account visible even without an organization. Settings stay
  * drawn, with whatever is being typed in it.
  *
  * @category getters
@@ -289,6 +298,18 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
 export const refreshSession = Atom.fnSync((_: void, get) => {
   sayChanged()
   get.refresh(session)
+})
+
+/**
+ * Finish a sign-in, current-session revocation or explicit browser-account selection. A sign-in from a signed-out page can keep
+ * its registry. An existing account's page must release it. Other tabs still get the stale-page check.
+ *
+ * @category programs
+ */
+export const accountChangeCompleted = Atom.fnSync((_: void, get) => {
+  if (O.isNone(get(sessionView).email)) return get.set(refreshSession, undefined)
+  get.set(changedAccountHere, true)
+  sayChanged()
 })
 
 /**
