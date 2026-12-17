@@ -27,9 +27,12 @@ export const DiscordChannelId = S.String.check(S.isPattern(/^[0-9]{1,20}$/)).pip
 /** A Discord channel snowflake */
 export type DiscordChannelId = typeof DiscordChannelId.Type
 
-/** A Discord channel snowflake as it is stored */
 export declare namespace DiscordChannelId {
-  /** The snowflake's digits */
+  /**
+   * The `DiscordChannelId` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
