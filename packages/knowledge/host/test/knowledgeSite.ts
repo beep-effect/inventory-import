@@ -14,7 +14,13 @@ import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServerError from "effect/http/HttpServerError"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -112,10 +118,10 @@ export const recordingCommands = (recorded: {
   })
 
 /**
- * The site's web handler, with `routes` mounted over the recording grant check and model, open for the scope of the
- * test.
+ * The site as an HTTP client: each request the client sends is served in process by `routes`, mounted over the
+ * recording grant check and model, for the scope of the test. A request is never sent over a network.
  */
-export const siteHandler = Effect.fnUntraced(function* (site: {
+export const siteClient = Effect.fnUntraced(function* (site: {
   readonly routes: Layer.Layer<
     never,
     never,
@@ -123,7 +129,7 @@ export const siteHandler = Effect.fnUntraced(function* (site: {
   >
   readonly asked: Ref.Ref<ReadonlyArray<KnowledgeNeed>>
   readonly sent: Ref.Ref<ReadonlyArray<string>>
-}): Effect.fn.Return<(request: Request) => Promise<Response>, never, Scope.Scope> {
+}): Effect.fn.Return<HttpClient.HttpClient, never, Scope.Scope> {
   const excerpts = EvidenceReaderMemory([
     {
       organizationId,
@@ -144,9 +150,26 @@ export const siteHandler = Effect.fnUntraced(function* (site: {
       )
     )
   )
-  const web = yield* Effect.acquireRelease(
-    Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
-    ({ dispose }) => Effect.promise(() => dispose())
+  const app = yield* HttpRouter.toHttpEffect(mounted)
+  return HttpClient.make((request) =>
+    app.pipe(
+      Effect.catchCause((cause) => HttpServerError.causeResponse(cause).pipe(Effect.map(([response]) => response))),
+      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(request)),
+      Effect.scoped,
+      Effect.map((response) => HttpClientResponse.fromWeb(request, HttpServerResponse.toWeb(response)))
+    )
   )
-  return (request: Request) => web.handler(request)
 })
+
+/**
+ * A client with no connection: every request fails before it leaves, as a transport failure.
+ *
+ * @category constants
+ */
+export const offline = HttpClient.make((request) =>
+  Effect.fail(
+    new HttpClientError.HttpClientError({
+      reason: new HttpClientError.TransportError({ request, description: "The machine has no connection" })
+    })
+  )
+)

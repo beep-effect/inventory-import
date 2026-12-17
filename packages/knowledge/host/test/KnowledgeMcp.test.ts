@@ -14,6 +14,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -21,7 +22,7 @@ import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/Knowled
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { KnowledgeMcp, knowledgeMcpPath } from "@inventory/knowledge-host/KnowledgeMcp"
 
-import { grantToken, notKnown, siteHandler } from "./knowledgeSite.ts"
+import { grantToken, notKnown, siteClient } from "./knowledgeSite.ts"
 
 class CallFailed extends S.TaggedError<CallFailed, { readonly brand: unique symbol }>()("CallFailed", {
   step: S.String.annotateKey({ description: "Which step of the call failed." })
@@ -87,23 +88,25 @@ const called = Effect.fnUntraced(function* (call: {
 > {
   const asked = yield* Ref.make<ReadonlyArray<KnowledgeNeed>>([])
   const sent = yield* Ref.make<ReadonlyArray<string>>([])
-  const site = yield* siteHandler({ routes: KnowledgeMcp, asked, sent })
+  const client = yield* siteClient({ routes: KnowledgeMcp, asked, sent })
   const body = yield* UnknownValue.FromJson.encodeEffect({
     jsonrpc: "2.0",
     id: 1,
     method: call.method,
     params: call.params
   }).pipe(Effect.mapError(() => CallFailed.make({ step: "encode" })))
-  const headers = O.match(call.token, {
-    onNone: () => ({ "content-type": "application/json" }),
-    onSome: (token) => ({ "content-type": "application/json", authorization: `Bearer ${token}` })
+  const unsigned = HttpClientRequest.post(`http://site.test${knowledgeMcpPath}`).pipe(
+    HttpClientRequest.bodyText(body, "application/json")
+  )
+  const request = O.match(call.token, {
+    onNone: () => unsigned,
+    onSome: (token) => HttpClientRequest.bearerToken(unsigned, token)
   })
-  const response = yield* Effect.tryPromise({
-    try: () => site(new Request(`http://site.test${knowledgeMcpPath}`, { method: "POST", headers, body })),
-    catch: () => CallFailed.make({ step: "handle" })
-  })
-  const text = yield* Effect.tryPromise({ try: () => response.text(), catch: () => CallFailed.make({ step: "read" }) })
-  return { status: response.status, text, asked: yield* Ref.get(asked), sent: yield* Ref.get(sent) }
+  const response = yield* client.execute(request).pipe(Effect.mapError(() => CallFailed.make({ step: "handle" })))
+  const text = yield* response.text.pipe(Effect.mapError(() => CallFailed.make({ step: "read" })))
+  const askedNeeds = yield* Ref.get(asked)
+  const sentLines = yield* Ref.get(sent)
+  return { status: response.status, text, asked: askedNeeds, sent: sentLines }
 })
 
 it.effect(

@@ -24,12 +24,9 @@ import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import type * as HttpClient from "effect/http/HttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
-
-import { vi } from "vitest"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import { ProposePayload, ProposedSource } from "@inventory/knowledge-contract/Propose.payload"
@@ -43,7 +40,15 @@ import { MyProposalPage } from "@inventory/knowledge-domain/WorkItem/values/MyPr
 import { knowledgeCommand } from "@inventory/knowledge-host/KnowledgeCli"
 import { KnowledgeRoutes } from "@inventory/knowledge-host/KnowledgeRoutes"
 
-import { citedPullRequest, emptyPage, grantToken, notKnown, receiptDigest, siteHandler } from "./knowledgeSite.ts"
+import {
+  citedPullRequest,
+  emptyPage,
+  grantToken,
+  notKnown,
+  offline,
+  receiptDigest,
+  siteClient
+} from "./knowledgeSite.ts"
 
 const step = WorkItemRef.make("goals/knowledge-surfaces#5")
 
@@ -89,7 +94,7 @@ const files = (writes: Ref.Ref<ReadonlyArray<string>>) => {
   })
 }
 
-/** The rest of the machine: paths, no input, a terminal nobody reads and no process, with a fetch client. */
+/** The rest of the machine: paths, no input, a terminal nobody reads and no process. */
 const machine = Layer.mergeAll(
   Path.layer,
   Stdio.layerTest({}),
@@ -107,41 +112,26 @@ const machine = Layer.mergeAll(
   Layer.succeed(
     ChildProcessSpawner.ChildProcessSpawner,
     ChildProcessSpawner.make(() => stopped("started a process"))
-  ),
-  FetchHttpClient.layer
+  )
 )
 
 /** What `machine` gives a run. */
-type Machine =
-  | Path.Path
-  | Stdio.Stdio
-  | Terminal.Terminal
-  | ChildProcessSpawner.ChildProcessSpawner
-  | HttpClient.HttpClient
-
-/** A fetch that hands each request to the site in process. */
-const reaching = (site: (request: Request) => Promise<Response>) =>
-  vi.fn<typeof globalThis.fetch>((input, init) => site(new Request(input, init)))
-
-/** A fetch with no connection: every request fails before it leaves. */
-const offline = vi.fn<typeof globalThis.fetch>(() =>
-  Promise.reject(Invariant.make({ message: "The machine has no connection" }))
-)
+type Machine = Path.Path | Stdio.Stdio | Terminal.Terminal | ChildProcessSpawner.ChildProcessSpawner
 
 /** The environment an agent's shell holds: the site's address and the grant. */
 const granted = { KNOWLEDGE_SITE: "http://site.test", KNOWLEDGE_TOKEN: grantToken }
 
 /**
- * Runs the CLI with `words`, `environment` as its environment: none when it ended well, or the sentence it failed
- * with.
+ * Runs the CLI with `words`, `environment` as its environment and `client` as its connection: none when it ended
+ * well, or the sentence it failed with.
  */
 const ran = Effect.fnUntraced(function* (call: {
   readonly words: ReadonlyArray<string>
-  readonly fetch: typeof globalThis.fetch
+  readonly client: HttpClient.HttpClient
   readonly writes: Ref.Ref<ReadonlyArray<string>>
   readonly environment: Readonly<Record<string, string>>
 }): Effect.fn.Return<O.Option<string>, never, Machine> {
-  const run = Context.make(FetchHttpClient.Fetch, call.fetch).pipe(
+  const run = Context.make(HttpClient.HttpClient, call.client).pipe(
     Context.add(FileSystem.FileSystem, files(call.writes)),
     Context.add(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(call.environment))
   )
@@ -151,8 +141,14 @@ const ran = Effect.fnUntraced(function* (call: {
   )
 })
 
-/** A run against the site with the knowledge routes mounted, and what the site's model was sent. */
-const ranAgainstSite = Effect.fnUntraced(function* (words: ReadonlyArray<string>): Effect.fn.Return<
+/**
+ * A run against the site with the knowledge routes mounted, `environment` as the shell's, and what the site's grant
+ * check and model saw.
+ */
+const ranAgainstSite = Effect.fnUntraced(function* (run: {
+  readonly words: ReadonlyArray<string>
+  readonly environment: Readonly<Record<string, string>>
+}): Effect.fn.Return<
   {
     readonly failed: O.Option<string>
     readonly sent: ReadonlyArray<string>
@@ -165,8 +161,8 @@ const ranAgainstSite = Effect.fnUntraced(function* (words: ReadonlyArray<string>
   const sent = yield* Ref.make<ReadonlyArray<string>>([])
   const asked = yield* Ref.make<ReadonlyArray<KnowledgeNeed>>([])
   const writes = yield* Ref.make<ReadonlyArray<string>>([])
-  const site = yield* siteHandler({ routes: KnowledgeRoutes, asked, sent })
-  const failed = yield* ran({ words, fetch: reaching(site), writes, environment: granted })
+  const client = yield* siteClient({ routes: KnowledgeRoutes, asked, sent })
+  const failed = yield* ran({ words: run.words, client, writes, environment: run.environment })
   const sentLines = yield* Ref.get(sent)
   const askedNeeds = yield* Ref.get(asked)
   const written = yield* Ref.get(writes)
@@ -178,7 +174,7 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
     "propose sends the claim to the Propose route with the propose grant and prints the receipt",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
       const claim = yield* claimJson
-      const run = yield* ranAgainstSite(["propose", "--json", claim])
+      const run = yield* ranAgainstSite({ words: ["propose", "--json", claim], environment: granted })
       assertNone(run.failed)
       expect(run.asked).toEqual(["Propose"])
       expect(run.sent).toEqual(["submit p-cli"])
@@ -191,15 +187,18 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
   it.effect(
     "get-work-item reads the step with the read grant and prints the answer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
-      const run = yield* ranAgainstSite([
-        "get-work-item",
-        "--item",
-        step,
-        "--valid-at",
-        "2026-12-17T00:00:00.000Z",
-        "--known-at",
-        "2026-12-17T00:00:00.000Z"
-      ])
+      const run = yield* ranAgainstSite({
+        words: [
+          "get-work-item",
+          "--item",
+          step,
+          "--valid-at",
+          "2026-12-17T00:00:00.000Z",
+          "--known-at",
+          "2026-12-17T00:00:00.000Z"
+        ],
+        environment: granted
+      })
       assertNone(run.failed)
       expect(run.asked).toEqual(["Read"])
       expect(run.sent).toEqual([`work-item ${step}`])
@@ -213,7 +212,7 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
   it.effect(
     "list-my-proposals reads the caller's own proposals from the cursor given and prints the page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
-      const run = yield* ranAgainstSite(["list-my-proposals", "--after", "cursor-1"])
+      const run = yield* ranAgainstSite({ words: ["list-my-proposals", "--after", "cursor-1"], environment: granted })
       assertNone(run.failed)
       expect(run.asked).toEqual(["Read"])
       expect(run.sent).toEqual(["my-proposals after cursor-1"])
@@ -229,7 +228,7 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Machine> {
       const writes = yield* Ref.make<ReadonlyArray<string>>([])
       const claim = yield* claimJson
-      const failed = yield* ran({ words: ["propose", "--json", claim], fetch: offline, writes, environment: granted })
+      const failed = yield* ran({ words: ["propose", "--json", claim], client: offline, writes, environment: granted })
       assertSome(failed, "Not sent: no connection.")
       const written = yield* Ref.get(writes)
       expect(written).toEqual([])
@@ -238,22 +237,16 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
 
   it.effect(
     "without a grant in the environment, a proposal names the missing setting and sends nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Machine> {
-      const writes = yield* Ref.make<ReadonlyArray<string>>([])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
       const claim = yield* claimJson
-      const unreached = vi.fn<typeof globalThis.fetch>(() =>
-        Promise.reject(Invariant.make({ message: "A call without a grant was sent" }))
-      )
-      const failed = yield* ran({
+      const run = yield* ranAgainstSite({
         words: ["propose", "--json", claim],
-        fetch: unreached,
-        writes,
         environment: { KNOWLEDGE_SITE: "http://site.test" }
       })
-      assertSome(failed, "Not sent: KNOWLEDGE_TOKEN is not set or cannot be read.")
-      expect(unreached).not.toHaveBeenCalled()
-      const written = yield* Ref.get(writes)
-      expect(written).toEqual([])
-    })
+      assertSome(run.failed, "Not sent: KNOWLEDGE_TOKEN is not set or cannot be read.")
+      expect(run.asked).toEqual([])
+      expect(run.sent).toEqual([])
+      expect(run.writes).toEqual([])
+    }, Effect.scoped)
   )
 })
