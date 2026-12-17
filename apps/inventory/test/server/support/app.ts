@@ -80,6 +80,7 @@ import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchSto
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
@@ -360,8 +361,10 @@ const InMemoryStores = Layer.mergeAll(
 const InMemoryStorage = Layer.mergeAll(
   TeamChannelSettingEmpty,
   Layer.sync(TeamChannelWriter, () => {
-    const setChannel = () => Effect.fail(StorageUnavailable.make({ during: "Write" }))
-    const clearChannel = setChannel
+    const setChannel: TeamChannelWriterShape["setChannel"] = () =>
+      Effect.fail(StorageUnavailable.make({ during: "Write" }))
+    const clearChannel: TeamChannelWriterShape["clearChannel"] = () =>
+      Effect.fail(StorageUnavailable.make({ during: "Write" }))
     return TeamChannelWriter.of({ setChannel, clearChannel })
   }),
   InMemoryStores,

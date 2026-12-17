@@ -19,8 +19,7 @@ import { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { TeamChannelUnavailable } from "@inventory/catalog-domain/Import/TeamChannel.external"
-import { TeamChannel } from "@inventory/catalog-domain/Import/TeamChannel.external"
+import { TeamChannel, TeamChannelUnavailable } from "@inventory/catalog-domain/Import/TeamChannel.external"
 import type { TeamChannelSettingShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSetting, TeamChannelSettingEmpty } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelFromSettings } from "@inventory/catalog-host/TeamChannel"
@@ -166,7 +165,7 @@ layer(withSettings({ token: "scripted-token", http: forbiddenHttp, channel: fail
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Posting> {
         const channel = yield* TeamChannel
         const failure = yield* channel.post(notice).pipe(Effect.flip, Effect.orDie)
-        expect(failure._tag).toBe("TeamChannelUnavailable")
+        expect(failure).toBeInstanceOf(TeamChannelUnavailable)
       })
     )
   }

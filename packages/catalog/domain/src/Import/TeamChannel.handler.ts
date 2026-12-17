@@ -8,7 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
-import { InvalidTeamChannel } from "@inventory/catalog-contract/Catalog.contract"
+import { InvalidTeamChannel, TeamChannelDestination } from "@inventory/catalog-contract/Catalog.contract"
 import { DiscordChannelId } from "@inventory/catalog-contract/Import/DiscordChannelId.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
@@ -16,7 +16,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TeamChannelSetting, TeamChannelWriter } from "./TeamChannelSetting.port.ts"
 
-type Destination = { readonly channelId: O.Option<DiscordChannelId> }
+type Destination = TeamChannelDestination
 type Refused = Forbidden | StorageUnavailable
 
 /**
@@ -33,7 +33,7 @@ export const teamChannelEndpoints = Effect.gen(function* () {
     CurrentActor
   > {
     const actor = yield* CurrentActor
-    return { channelId: yield* settings.channelOf(actor.organizationId) }
+    return TeamChannelDestination.make({ channelId: yield* settings.channelOf(actor.organizationId) })
   })
   const setTeamChannel = Effect.fn("imports.setTeamChannel")(function* ({
     payload
@@ -49,7 +49,7 @@ export const teamChannelEndpoints = Effect.gen(function* () {
       )
     )
     yield* writer.setChannel(actor.organizationId, channelId, actor.id)
-    return { channelId: O.some(channelId) }
+    return TeamChannelDestination.make({ channelId: O.some(channelId) })
   })
   const clearTeamChannel = Effect.fn("imports.clearTeamChannel")(function* (): Effect.fn.Return<
     Destination,
@@ -58,7 +58,7 @@ export const teamChannelEndpoints = Effect.gen(function* () {
   > {
     const actor = yield* requireRole("admin")
     yield* writer.clearChannel(actor.organizationId)
-    return { channelId: O.none() }
+    return TeamChannelDestination.make({ channelId: O.none() })
   })
   return { teamChannel, setTeamChannel, clearTeamChannel }
 })

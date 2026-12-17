@@ -80,11 +80,31 @@ export declare namespace InvalidTeamChannel {
   }
 }
 
-const destination = S.Struct({
-  channelId: S.OptionFromNullOr(DiscordChannelId).annotateKey({
-    description: "The organization's Discord channel, if set"
-  })
-}).pipe($I.annotate("TeamChannelDestination", { description: "Where import notices go" }))
+/**
+ * Where import notices go
+ *
+ * @see {@link TeamChannelDestination.Encoded} for what travels.
+ * @category models
+ */
+export class TeamChannelDestination extends S.Opaque<TeamChannelDestination, { readonly brand: unique symbol }>()(
+  S.Struct({
+    channelId: S.OptionFromNullOr(DiscordChannelId).annotateKey({
+      description: "The organization's Discord channel, if set"
+    })
+  }).pipe($I.annotate("TeamChannelDestination", { description: "Where import notices go" }))
+) {}
+
+export declare namespace TeamChannelDestination {
+  /**
+   * The destination on the wire: the channel id, or null when none is set.
+   *
+   * @see {@link TeamChannelDestination} for how the schema reads it.
+   * @category models
+   */
+  export interface Encoded {
+    readonly channelId: string | null
+  }
+}
 
 const importId = {
   id: ImportId.annotateKey({
@@ -103,21 +123,21 @@ const importId = {
 export class ImportsApi extends HttpApiGroup.make("imports")
   .add(
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("teamChannel", "/team-channel", { success: destination }).annotate(
+    HttpApiEndpoint.get("teamChannel", "/team-channel", { success: TeamChannelDestination }).annotate(
       OpenApi.Summary,
       "Read the organization's team channel"
     ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.put("setTeamChannel", "/team-channel", {
       payload: S.Struct({ channelId: S.String.annotateKey({ description: "The text copied from Discord" }) }),
-      success: destination,
+      success: TeamChannelDestination,
       error: [Forbidden, InvalidTeamChannel]
     }).annotate(OpenApi.Summary, "Set the organization's team channel as an admin"),
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.delete("clearTeamChannel", "/team-channel", { success: destination, error: Forbidden }).annotate(
-      OpenApi.Summary,
-      "Clear the organization's team channel as an admin"
-    ),
+    HttpApiEndpoint.delete("clearTeamChannel", "/team-channel", {
+      success: TeamChannelDestination,
+      error: Forbidden
+    }).annotate(OpenApi.Summary, "Clear the organization's team channel as an admin"),
     // Declared before `/:id`, which would read "open" as an id.
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("open", "/open", { success: OpenImports })
