@@ -299,3 +299,15 @@ links in five blocks for held directory changes, two stored handlers and eight
 fixture descriptions. On the two splits the follow-up links the account state
 in the membership row and the four refusals in the add stories. These edits
 still need independent verification.
+
+On [PR #2115](https://github.com/beep-effect/inventory-import/pull/2115),
+all four required checks passed on `8aa86cd540`. The local documentation-link
+law passed all 236 tasks. The reread took 21 minutes 39 seconds and made
+54 calls. Both readers covered the same 777 items in 149 batches. All 17
+previous findings cleared. One new split remained, with no escalation.
+
+One reader found the link to the encoded seed sufficient. The other wanted
+the details to explain where the tables and normalized keys come from.
+The follow-up links the table definitions in `AccessMemoryState` and the
+email key derivation in `SeedAccount`, keeping the encoded link. Both
+symbols were already in scope. This edit still needs independent review.
