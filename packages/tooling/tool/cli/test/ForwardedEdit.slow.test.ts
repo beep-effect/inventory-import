@@ -63,7 +63,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
         (name) => `*** Update File: ${repo.join(other, "packages/x/src", name + ".ts")}`
       )
       const reply = yield* repo.run("bun", [repo.join(repo.root, cli, "src/bin.main.ts"), "hook", "edit"], {
-        stdin: json({ tool_input: { patch: A.join(files, "\n") } }),
+        stdin: json({ conversation_id: "private-cursor-id", tool_input: { patch: A.join(files, "\n") } }),
         env: { BEEP_EDIT_HARNESS: "cursor" }
       })
       expect(reply.code, reply.stderr).toBe(0)
@@ -79,6 +79,11 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
         ["Passed", O.some("cursor"), false],
         ["Refused", O.some("cursor"), false]
       ])
+      expect(text).not.toContain("private-cursor-id")
+      const sessions = A.getSomes(A.map(entries, (entry) => entry.sessionHash))
+      expect(sessions).toHaveLength(3)
+      expect(A.dedupe(sessions)).toHaveLength(1)
+      expect(A.map(entries, (entry) => entry.hookRoute)).toEqual(A.makeBy(3, () => O.some("Relayed")))
       const digests = A.getSomes(A.map(entries, (entry) => entry.hookDigest))
       expect(digests).toHaveLength(3)
       expect(A.dedupe(digests)).toHaveLength(1)
@@ -113,7 +118,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       yield* git(["config", "--local", "beep.editHookRoot", repo.root])
       const editFromBranch = repo.run("bun", [repo.join(other, cli, "src/bin.main.ts"), "hook", "edit"], {
         cwd: other,
-        stdin: json({ tool_input: { file_path: "packages/x/src/first.ts" } }),
+        stdin: json({ sessionId: "private-agent-id", tool_input: { file_path: "packages/x/src/first.ts" } }),
         env: { BEEP_EDIT_HARNESS: "antigravity" }
       })
       const shared = yield* editFromBranch
@@ -134,6 +139,13 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
         { concurrency: 1 }
       )
       expect(A.map(records, (record) => record.harness)).toEqual([O.some("antigravity"), O.some("antigravity")])
+      expect(finalText).not.toContain("private-agent-id")
+      expect(A.map(records, (record) => record.hookRoute)).toEqual([O.some("Shared"), O.some("Local")])
+      const revisions = A.getSomes(A.map(records, (record) => record.hookRevision))
+      expect(A.dedupe(revisions)).toHaveLength(2)
+      const hashes = A.getSomes(A.map(records, (record) => record.sessionHash))
+      expect(hashes).toHaveLength(2)
+      expect(A.dedupe(hashes)).toHaveLength(1)
       const selected = A.getSomes(A.map(records, (record) => record.hookDigest))
       expect(selected).toHaveLength(2)
       expect(A.head(selected)).toEqual(A.head(digests))

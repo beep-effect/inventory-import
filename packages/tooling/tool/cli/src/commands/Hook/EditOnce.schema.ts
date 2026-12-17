@@ -308,7 +308,7 @@ export declare namespace EditTimes {
  * When a call began, how it ended, each law's counts, how long it took, which harness ran it and its peak memory.
  * One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
  * `laws` names only the laws that fixed or refused something. There is no path, no file name, no line and no code:
- * `ending`, the law names and the harness are the only words. A line written before the harness and the peak were
+ * `ending`, the law names, route and harness are the only words. A line written before the harness and the peak were
  * recorded reads them back as none. The optional digest identifies the hook sources shared by both checkouts.
  * `EditRecord.FromJson` is one line as JSON text, as it is appended and read back.
  *
@@ -320,6 +320,21 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the call began" })),
     // literal-case: typed on the command line (`beep hook edit`), so a later hook can share the file
     hook: S.Literal("edit").pipe(S.annotateKey({ description: "The hook that wrote the line" })),
+    sessionHash: Sha256Hex.pipe(
+      S.annotateKey({ description: "Clone and harness scoped hash of the session, absent for unidentified callers" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    hookRevision: S.String.check(S.isPattern(/^[0-9a-f]{40}$/)).pipe(
+      S.annotateKey({ description: "Git HEAD of the checkout supplying the edit program" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    hookRoute: LiteralKit(["Shared", "Local", "Relayed"]).pipe(
+      S.annotateKey({ description: "Where the edit was judged, absent on older records" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     hookDigest: Sha256Hex.pipe(
       S.annotateKey({ description: "Digest of the hook and advice sources, absent for older or mixed calls" }),
       S.OptionFromOptionalKey,
@@ -385,6 +400,9 @@ export declare namespace EditRecord {
     readonly v: 1
     readonly at: string
     readonly hook: "edit"
+    readonly sessionHash?: Sha256Hex.Encoded
+    readonly hookRevision?: string
+    readonly hookRoute?: "Shared" | "Local" | "Relayed"
     readonly hookDigest?: Sha256Hex.Encoded
     readonly ending?: EditEnding.Encoded
     readonly outcome: EditOutcome.Encoded

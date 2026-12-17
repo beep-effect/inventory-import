@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a9613838236703ed58fbcd267983e0aa9a4b0c6afc4aa8de69d2f0b8c7ada248",
+  "review_key": "similar-code:review:v1:979990cd7ac7df9804779be143a945948e3c5766237cadd3c056e627d4a7a8d8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "callerFields already shares the session and timing. recordOf builds law counts and the first useful diagnostic from the local result. relayedRecord preserves the child revision and counts, drops mismatched digests, and uses the higher process peak. Rebuilding a relay from the caller would lose the child's evidence and could attribute its checks to the wrong revision."
+}
