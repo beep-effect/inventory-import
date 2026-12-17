@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 
 import type { CurrentActor } from "../Actor/Actor.context.ts"
@@ -45,7 +46,7 @@ export class OpenEvidence extends Domain.Query(
       sentence: S.String.annotateKey({ description: "Change notice or excerpt." })
     }),
     middleware: [Session],
-    rejects: [NotPermitted, EvidenceNotFound],
+    rejects: [NotPermitted, EvidenceNotFound, StorageUnavailable],
     waitsFor: [ProposalRowsProjection]
   },
   $I.named("OpenEvidence", { description: "Read a cited excerpt and flag a changed digest." })
@@ -62,7 +63,7 @@ export const OpenEvidenceLive = OpenEvidence.toLayer(
     const reader = yield* EvidenceReader
     return Effect.fn("OpenEvidence.read")(function* (input): Effect.fn.Return<
       Domain.Query.ResultOf<typeof OpenEvidence>,
-      NotPermitted | EvidenceNotFound,
+      NotPermitted | EvidenceNotFound | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* reviewer

@@ -31,9 +31,9 @@ const placed = {
  *
  * One case per event `MemberRows` takes. `Founded` writes the organization's row and its first admin's member row;
  * `Joined` a member's row and its "Added a person" line; `RoleChanged` the row's role and its line; `Removed` the
- * row's unlinking and its line. Every case carries its event's place, so a write handed twice is written once, and the
- * commit's time, which the rows and the lines are dated by. It holds ids only: the names a row and a line show are
- * read by the store when it writes.
+ * row's unlinking and its line. The store uses {@link WritePlace} to write each event only once.
+ * The commit time dates both the row and the line. The write carries IDs only. The store reads the names when
+ * it writes.
  *
  * **Example** (A join, read by its case)
  *

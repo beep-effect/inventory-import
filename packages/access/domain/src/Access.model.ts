@@ -54,8 +54,9 @@ import { $I } from "./internal/identity.ts"
  * {@link Founding}, {@link AddingMember}, {@link ChangingRole} and {@link RemovingMember} record events on
  * {@link Organization}, {@link Member} and {@link MemberAccount}. The {@link MemberRows} projection writes the
  * rows that {@link People} and {@link AuditTrail} read. {@link OrganizationRecord} shows whether an organization
- * was founded. The relation is proved. The two invariants are checked only over short sequences. Each
- * `sometimes` rule shows that at least one sequence records that act's event.
+ * was founded. The relation {@link AMemberWhoIsInIsCounted} is proved. The two invariants,
+ * {@link TheCountsAreTheMembers} and {@link TheClaimsAreTheMembers}, are checked only over short sequences.
+ * Each `sometimes` rule shows that at least one sequence records that act's event.
  *
  * @see {@link AccessHandlers} for the projection and query handlers a host must provide
  * @category models
@@ -126,9 +127,10 @@ export type AccessHosted =
  * **Details**
  *
  * Its type is the check: `Access.layer` leaves what its handlers require free, so a handler that yields
- * a service outside `AccessModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not
- * type-check here.
+ * a service outside {@link AccessModelPorts} and the model's own blocks ({@link AccessHosted}) does not
+ * type-check here. That includes a driver, SQL or another context's service.
  *
+ * @see {@link AccessHandled} for the projection and query handlers this layer must provide
  * @see {@link AccessModelPorts} for the stores needed to run the handlers
  * @category layers
  */

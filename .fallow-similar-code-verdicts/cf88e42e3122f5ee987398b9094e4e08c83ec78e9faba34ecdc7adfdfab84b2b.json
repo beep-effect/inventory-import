@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf88e42e3122f5ee987398b9094e4e08c83ec78e9faba34ecdc7adfdfab84b2b",
+  "review_key": "similar-code:review:v1:66c01181535387b19373a07f49a15ab601802ed281ce5c28669d7f2c1fd3a542",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "knowledgeChecks builds the column checks of the knowledge tables from their row schemas; catalogChecks those of the catalog tables from catalogRows. Each is one call of the shared columnChecks and encodedRules over its own context's rows; what repeats is that call, and each context's tables import their own."
+}

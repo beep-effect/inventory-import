@@ -169,7 +169,7 @@ jobs:
       # the pull request that adds it: packages/infra/test/AddedStorage.test.ts fails while the list and the code differ.
       - name: Deploy staging
         if: steps.head.outputs.deploy == 'true'
-        run: bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker --allow-added-storage ModelWorker=Access.Domain
+        run: bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker --allow-added-storage ModelWorker=Access.Domain --allow-added-storage ModelWorker=Knowledge.Domain
 
   release-tag:
     name: Check the release

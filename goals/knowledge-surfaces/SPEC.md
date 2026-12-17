@@ -48,7 +48,7 @@ package.
 
 Each test is seen failing in hosted CI before its behaviour is built, then passes there.
 
-- [ ] Test 1: the passkey plugin verifies an assertion whose challenge is a given ruling digest, on the PostgreSQL
+- [x] Test 1: the passkey plugin verifies an assertion whose challenge is a given ruling digest, on the PostgreSQL
   passkey store.
 - [x] Test 2: each Alchemy block the goal uses (`toCli`, `toMcp`, any `ExternalSystem`) is declared in npm
   `@alchemy.run/domain` 2.0.0-beta.88, recorded in a history note.

@@ -319,6 +319,8 @@
       "packages/knowledge/contract/tsconfig.test.json",
       "packages/knowledge/domain/tsconfig.json",
       "packages/knowledge/domain/tsconfig.test.json",
+      "packages/knowledge/host/tsconfig.json",
+      "packages/knowledge/host/tsconfig.test.json",
       "packages/ontology/tsconfig.json",
       "packages/ontology/tsconfig.test.json",
       "packages/patches/tsconfig.test.json",

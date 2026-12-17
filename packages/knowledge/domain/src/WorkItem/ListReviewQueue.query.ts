@@ -15,6 +15,7 @@ import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Authorship } from "@inventory/knowledge-contract/values/Authorship.value"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { ProbeAnswer } from "@inventory/knowledge-contract/values/ProbeAnswer.value"
@@ -55,7 +56,7 @@ export class ListReviewQueue extends Domain.Query(
       challenged: S.Boolean.annotateKey({ description: "A pending recheck disputes the head." })
     }),
     middleware: [Session],
-    rejects: [NotPermitted],
+    rejects: [NotPermitted, StorageUnavailable],
     paged: true,
     waitsFor: [ProposalRowsProjection]
   },
@@ -80,7 +81,7 @@ export const ListReviewQueueLive = ListReviewQueue.toLayer(
     const store = yield* ProposalRows
     return Effect.fn("ListReviewQueue.read")(function* (_input, page): Effect.fn.Return<
       Domain.Query.ResultOf<typeof ListReviewQueue>,
-      NotPermitted,
+      NotPermitted | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* reviewer

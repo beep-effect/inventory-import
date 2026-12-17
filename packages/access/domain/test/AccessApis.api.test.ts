@@ -1,7 +1,8 @@
 /**
  * The three APIs of {@link Access} serve each command once. {@link AccessMemberApi} lets members read people and
- * the audit trail, change roles and remove members. {@link AccessServerApi} lets the site add people and check
- * whether an organization was founded. Only {@link AccessAdminApi} exposes founding to operators.
+ * the audit trail, change roles and remove members. {@link AccessServerApi} lets the site add people and read
+ * {@link OrganizationRecord} to check whether an organization was founded. Only {@link AccessAdminApi} exposes
+ * founding to operators.
  *
  * @packageDocumentation
  */
@@ -23,7 +24,7 @@ const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArra
     Order.String
   )
 
-/** The names of the model's queries an Api serves, in order. */
+/** The names of the {@link Access} queries an API serves, in order. */
 const queriesOf = (serves: ReadonlyArray<unknown>): ReadonlyArray<string> =>
   A.sort(
     A.map(

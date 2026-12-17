@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f381f2c18c61665e56b99887ee33b0f21827a22ed1aa33acecbf1c6aa4b6d63b",
+  "review_key": "similar-code:review:v1:1c4b2c1b620b8d400249928f1fb21a81986fe79748fe7990676a9d758b78d675",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerFailed turns any failure of a call to the model Worker into StorageUnavailable, passing an existing refusal through and logging the Worker's fault; refused splits a D1Error by its stage into a refusal or an Invariant defect and dies on a SchemaError. Same options shape, different inputs and outcomes."
+}

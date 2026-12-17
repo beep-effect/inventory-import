@@ -53,6 +53,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import { modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 import {
@@ -134,6 +135,7 @@ const hostSeen = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
     sessions: lookupSeeing(seen),
     catalogStores: CatalogTwins,
     accessStores: AccessModelStoresMemory,
+    knowledgeStores: KnowledgeModelStoresMemory,
     receipts: processReceiptKey
   })
 

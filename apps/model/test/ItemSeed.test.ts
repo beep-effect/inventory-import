@@ -22,6 +22,7 @@ import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { ItemBeforeTheModel } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import { seedItemsOnCron } from "../src/ItemSeed.host.ts"
@@ -32,6 +33,7 @@ const Hosted = modelsOn({
   sessions: PeopleStillIn,
   catalogStores: CatalogTwins,
   accessStores: AccessModelStoresMemory,
+  knowledgeStores: KnowledgeModelStoresMemory,
   receipts: processReceiptKey
 })
 

@@ -34,6 +34,7 @@ import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import { CatalogTwins, PeopleStillIn, ana, as, hal } from "./support/binding.ts"
@@ -82,6 +83,7 @@ const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, S
       sessions: PeopleStillIn,
       catalogStores: CatalogTwins,
       accessStores: AccessModelStoresMemory,
+      knowledgeStores: KnowledgeModelStoresMemory,
       receipts: processReceiptKey
     })
   )

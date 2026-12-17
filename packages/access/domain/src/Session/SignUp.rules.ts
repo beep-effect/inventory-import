@@ -79,6 +79,7 @@ export const signUpOfferOf = SignUpRule.offer
 /**
  * What a refused sign-up is told.
  *
+ * @see {@link mayCreateAccount} for the admission check whose refusal this message explains
  * @category constants
  */
 export const signUpClosedMessage =

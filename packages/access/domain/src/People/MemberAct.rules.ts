@@ -1,4 +1,4 @@
-/** Shared wording for Access membership command refusals.
+/** {@link sayMemberActRefusal} translates membership refusals for both People transports.
  *
  * @packageDocumentation
  */
@@ -29,8 +29,8 @@ const MemberActRefusal = S.Union([
 )
 
 /**
- * A sender the record no longer holds as an admin, in the record's words: the role they hold now, or that they are no
- * longer a member. The session said admin, so today's words would name a role they no longer have.
+ * Turns {@link Membership.NotPermitted} into a {@link Forbidden} that names the sender's current role or says
+ * they have left. The session still lists them as an admin.
  *
  * @category programs
  */
@@ -47,7 +47,7 @@ export const notPermittedNow =
       })
     )
 
-/** An operator refused by the model, in today's words for it.
+/** Translates {@link Membership.OperatorNotPermitted} into a {@link Forbidden} naming the organization.
  *
  * @category programs
  */
@@ -59,20 +59,22 @@ export const operatorRefused = (actor: Member): Effect.Effect<never, Forbidden> 
     })
   )
 
-/** Names the missing row in the same words on both People transports.
+/** Uses {@link personNotFoundSentence} for the {@link PersonNotFound} error on both People transports.
  *
  * @category constructors
  */
 export const missingPersonError = () => PersonNotFound.make({ reason: personNotFoundSentence })
 
-/** Names the person and organization when the only admin would leave that role.
+/** Builds a {@link LastAdmin} error with {@link lastAdminSentence} naming the person and organization.
  *
  * @category constructors
  */
 export const lastAdminError = (who: { readonly person: string; readonly organization: string }) =>
   LastAdmin.make({ reason: lastAdminSentence(who) })
 
-/** Translate shared model refusals into the People errors the site and screen already display.
+/** Translates {@link Membership.MembershipRefusal} and {@link Membership.LastAdmin} for the site and screen.
+ * {@link notPermittedNow} and {@link operatorRefused} explain denied access. {@link missingPersonError} and
+ * {@link lastAdminError} explain a missing member or the loss of the last admin.
  *
  * @category programs
  */

@@ -88,6 +88,7 @@
         "@inventory/catalog-web": "workspace:*",
         "@inventory/client": "workspace:*",
         "@inventory/kernel": "workspace:*",
+        "@inventory/knowledge-domain": "workspace:*",
         "@inventory/model-app": "workspace:*",
         "@inventory/review": "workspace:*",
         "@inventory/ui": "workspace:*",
@@ -180,6 +181,8 @@
         "@inventory/catalog-domain": "workspace:*",
         "@inventory/catalog-host": "workspace:*",
         "@inventory/kernel": "workspace:*",
+        "@inventory/knowledge-domain": "workspace:*",
+        "@inventory/knowledge-host": "workspace:*",
         "@inventory/usage-domain": "workspace:*",
         "alchemy": "2.0.0-beta.88-6f7c0aa",
         "better-auth": "catalog:",
@@ -189,6 +192,7 @@
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@inventory/catalog-contract": "workspace:*",
+        "@inventory/knowledge-contract": "workspace:*",
         "@types/node": "catalog:",
         "vitest": "catalog:",
         "wrangler": "catalog:",
@@ -2165,6 +2169,25 @@
         "vitest": "catalog:",
       },
     },
+    "packages/knowledge/host": {
+      "name": "@inventory/knowledge-host",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/d1": "workspace:*",
+        "@beep/identity": "workspace:*",
+        "@effect/sql-d1": "catalog:",
+        "@inventory/kernel": "workspace:*",
+        "@inventory/knowledge-contract": "workspace:*",
+        "@inventory/knowledge-domain": "workspace:*",
+        "drizzle-orm": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/ontology": {
       "name": "@inventory/ontology",
       "version": "0.0.0",
@@ -3696,6 +3719,8 @@
     "@inventory/knowledge-contract": ["@inventory/knowledge-contract@workspace:packages/knowledge/contract"],
 
     "@inventory/knowledge-domain": ["@inventory/knowledge-domain@workspace:packages/knowledge/domain"],
+
+    "@inventory/knowledge-host": ["@inventory/knowledge-host@workspace:packages/knowledge/host"],
 
     "@inventory/model-app": ["@inventory/model-app@workspace:apps/model"],
 

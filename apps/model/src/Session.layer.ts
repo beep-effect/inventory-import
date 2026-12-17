@@ -37,6 +37,8 @@ import { ActingOperator } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import * as KnowledgeActor from "@inventory/knowledge-domain/Actor/Actor.context"
+import * as KnowledgeSessionMiddleware from "@inventory/knowledge-domain/Actor/Session.middleware"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 
@@ -448,6 +450,51 @@ export const AccessSession = Layer.effect(
     const sessions = yield* SessionLookup
     return AccessSessionMiddleware.Session.of((effect, { headers }) =>
       asAccessMember(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
+    )
+  })
+)
+
+/**
+ * The knowledge model's `Session` over `SessionLookup`: each call runs as the member its own headers sign in, judged
+ * by the one lookup as a usage, catalog or access call is, and refused `NotSignedIn` before it runs when no member
+ * does.
+ *
+ * **Gotchas**
+ *
+ * The actor carries no agent run: a session is a person's. An agent's credential and its scopes reach the model
+ * through the site's routes, not through this session.
+ *
+ * @category layers
+ */
+export const KnowledgeSession = Layer.effect(
+  KnowledgeSessionMiddleware.Session,
+  Effect.gen(function* () {
+    const sessions = yield* SessionLookup
+    const asMember = Effect.fn("Knowledge.Session")(function* <A, E, R>(call: {
+      readonly self: Effect.Effect<A, E, R>
+      readonly headers: Headers.Headers
+    }): Effect.fn.Return<
+      A,
+      E | NotSignedIn | StorageUnavailable,
+      SessionLookup | Exclude<R, KnowledgeActor.CurrentActor>
+    > {
+      const verdict = yield* verdictOn(call.headers)
+      const who = SessionVerdict.annotations(verdict)
+      yield* Span.note(who)
+      const actor = KnowledgeActor.Actor.make({
+        organizationId: verdict.member.organizationId,
+        memberId: verdict.member.id,
+        role: verdict.member.role,
+        agent: O.none()
+      })
+      return yield* call.self.pipe(
+        Effect.provideService(KnowledgeActor.CurrentActor, actor),
+        Span.under(who),
+        Span.logAnnotations(who)
+      )
+    })
+    return KnowledgeSessionMiddleware.Session.of((self, { headers }) =>
+      asMember({ self, headers }).pipe(Effect.provideService(SessionLookup, sessions))
     )
   })
 )

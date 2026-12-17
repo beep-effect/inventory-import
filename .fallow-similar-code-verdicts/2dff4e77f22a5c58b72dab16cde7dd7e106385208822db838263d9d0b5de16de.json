@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2dff4e77f22a5c58b72dab16cde7dd7e106385208822db838263d9d0b5de16de",
+  "review_key": "similar-code:review:v1:c08e2d784c331f1b1d9d6f2133e9de1c4bab20b25dc1b907948cfc67400c6aba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refused maps the knowledge row store's D1Error and SchemaError to StorageUnavailable or an Invariant; storageRefused maps the catalog's wider StorageFailure (SqlError, D1Error, SchemaError, NoSuchElementError) with its own messages. Each is internal to its host: a shared one needs a package that knows both D1Stage (@beep/d1) and the kernel's StorageUnavailable, which neither depends on the other for, so each host keeps its own mapping over its own failures."
+}

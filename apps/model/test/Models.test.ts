@@ -2,7 +2,7 @@
  * The model's Worker put together in memory (tests-08): the Layer the Worker exports apart from its platform
  * (`modelsOn`: each model's `layer` with its real handler Layers, each view's `validate`), given `Domain.InMemory` and
  * built, with each served Api yielded once in process, so a model put together wrong dies here, with its reason by
- * name, and not on a page: the usage model, the catalog's and the access model's. And how the Worker hosts the usage
+ * name, and not on a page: the usage model, the catalog's, the access model's and the knowledge model's. And how the Worker hosts the usage
  * model (host-12): it takes over no Durable Object class from before Domain version 0. What it does not hold: the
  * Durable Objects host, a missing workflow engine (the memory host brings its own) and the classes a deploy declares
  * (the harness test's).
@@ -41,6 +41,9 @@ import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
+import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
+import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api"
 import { CatalogHosted } from "@inventory/model-app/CatalogHost"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -83,6 +86,13 @@ const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
             yield* AccessMemberApi.clientInProcess
           }),
           models.access
+        )
+        yield* Effect.provideContext(
+          Effect.gen(function* () {
+            yield* KnowledgeServer.clientInProcess
+            yield* KnowledgeMember.clientInProcess
+          }),
+          models.knowledge
         )
       }, saidPerCall)
     ),
@@ -207,6 +217,7 @@ describe("the model's Worker, put together in memory", () => {
           sessions: PeopleStillIn,
           catalogStores: CatalogTwins,
           accessStores: AccessModelStoresMemory,
+          knowledgeStores: KnowledgeModelStoresMemory,
           receipts: processReceiptKey
         })
       ).pipe(Effect.exit)
