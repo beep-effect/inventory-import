@@ -2,7 +2,7 @@
  * The reference point's workflow (`reference.yml`), read from the file GitHub runs and parsed as YAML: it starts only
  * on CI's completed run on main, its one job moves the point only after a push run of main in this repository that
  * passed (so a failed or cancelled run moves nothing), it alone may write, and its steps are the checkout of main
- * with its whole history (so the command is main's, whatever commit it is given) and the command, in order. What the command does is `Ci.test.ts`'s, run
+ * with its whole history (so the command is main's, whatever commit it is given) and the reference and merge-note commands, in order. What the command does is `Ci.test.ts`'s, run
  * against a real git with a bare origin.
  *
  * @packageDocumentation
@@ -145,6 +145,24 @@ layer(here)("the reference point's workflow", (it) => {
           name: "Move the reference point to the commit CI passed",
           env: R.singleton("CHECKED", "${{ github.event.workflow_run.head_sha }}"),
           run: 'bun run beep ci reference "$CHECKED"'
+        },
+        {
+          name: "Fetch existing merge records if published",
+          run: "git fetch origin 'refs/notes/commit-record*:refs/notes/commit-record*'"
+        },
+        {
+          name: "Record missing merges",
+          env: {
+            GIT_AUTHOR_NAME: "github-actions[bot]",
+            GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com",
+            GIT_COMMITTER_NAME: "github-actions[bot]",
+            GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          },
+          run: "bun run beep commits notes"
+        },
+        {
+          name: "Publish merge records without rewriting prior notes",
+          run: "git push --no-verify origin refs/notes/commit-record:refs/notes/commit-record"
         }
       ])
     })
