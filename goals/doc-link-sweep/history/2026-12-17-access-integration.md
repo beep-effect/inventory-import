@@ -1,3 +1,9 @@
+---
+type: History
+title: Access after integration
+description: Coverage and six review findings after the demo invitation changes merged into the access domain.
+---
+
 # Access after integration
 
 [PR #2115](https://github.com/beep-effect/inventory-import/pull/2115) merged
