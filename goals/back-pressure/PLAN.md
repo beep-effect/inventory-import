@@ -14,7 +14,7 @@ refusals by check, and is what every later step is compared with.
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | doing [the week so far](history/2026-12-14-step-0-week-so-far.md) |
+| 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | done [the before week](history/2026-12-17-step-0-week.md) |
 | 1 | The edit stage in every harness: Codex, Cursor, Junie and Grok run `bun run beep hook edit` after an edit as Claude Code does, each through its own hook or the nearest thing it has | four harnesses no longer wait for CI to hear a law | nothing | doing [Junie waits](history/2026-12-14-step-1-junie.md) |
 | 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | doing [laws at the edit](history/2026-12-17-step-2-laws-at-the-edit.md) |
 | 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | todo |
@@ -24,10 +24,14 @@ refusals by check, and is what every later step is compared with.
 
 ## Blocker
 
-None for step 0. Step 0 reads GitHub and a file and runs no check; its before week ends 2026-12-17. Step 1's last
-proof, one refused Junie edit, waits for Junie's JetBrains cycle, which resets 2026-12-17. Step 2 uses
-[check-selection](../check-selection/PLAN.md)'s step 3 and awaits measurements for one hook version. Step 3 waits for step 0's
-seven-day report ([decision](../../explorations/check-selection/decisions/2026-12-14-back-pressure-step-3-waits-for-step-0-report.md)).
+Step 0 is done. Step 1's last proof, one refused Junie edit, waited for Junie's JetBrains cycle, which reset
+2026-12-17. Step 2 is built on [check-selection](../check-selection/PLAN.md)'s step 3 and awaits its measurement:
+the ceiling of a call is
+[answered](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md),
+and the calls of the one hook version that holds the six laws are read against it. Step 3 waited for step 0's
+seven-day report
+([decision](../../explorations/check-selection/decisions/2026-12-14-back-pressure-step-3-waits-for-step-0-report.md)),
+which is written; its measurement and its server's ceiling are still Benjamin's.
 Per [Benjamin's 2026-12-15 split-tracks ruling](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md),
 steps 0–2 proceed on `2026-12-17` independently of the `~2026-12-22` hosted CI measurement window.
 
@@ -37,9 +41,9 @@ steps 0–2 proceed on `2026-12-17` independently of the `~2026-12-22` hosted CI
   rule against local checks does not allow. The run is asked for by dialog with its expected load, on the machine
   he names.
 - **Step 3's ceiling.** How much memory one server may hold on a machine, asked with the measurement.
-- **The ceiling of a call**, if step 0 shows today's hook already passes 5 seconds or 1 GiB. Step 0's week so far shows peaks over
-  1 GiB; Benjamin decides the ceiling with the full week
-  ([decision](../../explorations/check-selection/decisions/2026-12-14-the-edit-call-ceiling-is-decided-at-the-weeks-end.md)).
+- **The ceiling of a call**, answered 2026-12-17: 5 seconds and 1 GiB, each read at the 95th percentile of one hook
+  version's calls
+  ([decision](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)).
 - **The 90th percentile**, if step 0's counts show it cannot be met under the ceilings
   ([SPEC](SPEC.md), "What ten times requires").
 
@@ -61,4 +65,10 @@ One that turns out to be a product or architecture choice is asked of Benjamin b
 
 ## Before and after
 
-Written by steps 0 and 6.
+**Before, 2026-12-10 to 2026-12-17** ([the week](history/2026-12-17-step-0-week.md)). 2,324 late refusals, all
+read in CI and none with a known write: the late checks have no median and no 90th percentile, so the number is
+unmeasured, neither met nor missed. The four partitions of the root laws hold 38% of them, the two Fallow jobs 21%,
+the documentation laws 7% and the build and test jobs 29%. The edit stage's calls on DankStation: 5,664 ms at the
+95th percentile, 163 of 4,642 recorded peaks at 1 GiB or more, the highest 4.01 GiB.
+
+**After.** Written by step 6.
