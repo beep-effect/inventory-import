@@ -210,3 +210,65 @@ The CLI rejected it, so it contributes no review round. The valid pairs disagree
 on the two membership rejections and the headers of `PeopleList.memory.ts` and
 `PeopleStore.port.ts`. The edits identify the session, the absent and removed states,
 the projection's in-memory store and the service that writes the audit line.
+
+## Review of ccb33e7934
+
+[PR #2077](https://github.com/beep-effect/inventory-import/pull/2077) passed 26 hosted checks
+and merged as `796d008c4c`. It told each reader which IDs to return for split files.
+[PR #2074](https://github.com/beep-effect/inventory-import/pull/2074) incorporated that change,
+passed 29 hosted checks and merged as `4502208453`. The Access domain files matched the
+checked head. Both readers returned all 24 verdicts for the first part of `PeopleStore.port.ts`
+and all three for the second. They disagreed on the link from removal to the last-admin rule.
+
+The first run saved 51 individual readings in 25 minutes 57 seconds before exit 143.
+The two readers agreed after three unresolved rounds that `AddedUnderAnotherId` should
+link to `MemberIdTaken`. The first refusal supplies the ID to retry. The second explains
+why that retry fails if the member was removed. The existing `AlreadyMember` reference
+covers the separate case of a different role. Both readers also asked to link the
+`openAdding` permission check from `AddMember.decide` after three rounds.
+
+One reader also requested inline links to the three refusals in `AddMember.decide`.
+Benjamin chose all three alongside `openAdding`. The links distinguish a role mismatch
+(`AlreadyMember`), an unavailable ID (`MemberIdTaken`) and an account held under another
+ID (`AddedUnderAnotherId`). The two existing references still cover `Decided` and `Refusal`.
+
+The resumed run on `ccb33e7934` took 37 minutes 48 seconds and made 137 reader calls.
+Both readers covered all 765 items in 148 batches across 145 files, with no excluded files.
+Of the 62 open items, only the two AddMember blocks above reached escalation.
+[PR #2079](https://github.com/beep-effect/inventory-import/pull/2079) addresses the 62 items,
+including the test fixtures and proof reports. The result on the earlier revision records
+coverage, not acceptance of these edits. The edited blocks still need both readers.
+
+On `718215ec22`, the readers split after three rounds on `ChangeRole.decide`. One found
+`Decided` sufficient. Benjamin chose inline links to both events. The member records
+`RoleChanged.Event` to set the role. The organization records `RoleChangeCounted.Event`
+to adjust its admin count. The references to `Decided` and `Refusal` remain.
+
+The first pass on `718215ec22` saved 163 readings before exit 143. The resume took
+6 minutes 12 seconds and made five more calls. The report covered 765 distinct items
+in 148 batches across 145 files. Both ballots matched the item IDs in every batch.
+Of 21 open findings, only `ChangeRole.decide` reached three rounds. The last pair
+split on `notProved`. Its new link points to `decisionFailures` because a report can
+have problems even when every individual rule is proved. The edits await rereading.
+
+On `7fa7cd3b4d`, all four required checks passed after a timeout retry. The readers
+saved 56 readings before an incomplete ballot stopped the run and another 68 before
+the restart. The final resume took 8 minutes 27 seconds and made 14 calls. Both
+ballots matched every item ID in all 148 batches covering 765 distinct items.
+Ten findings remained open. None reached three rounds.
+
+Both readers wanted the member state that accepts a role change and the model whose
+queries the API test lists. On the other eight blocks the readers split. The edits
+identify the proved relation and searched invariants, the link state that ends a
+membership, the claim state a release can leave unchanged, the founding check for
+routing writes, the audit and person records, the founding view and the three
+handlers exercised by the model test. These edits still need both readers.
+
+All 28 hosted checks passed on `16d1bb30d4`. The reread took 27 minutes 33 seconds
+and made 82 calls. Both ballots matched the item IDs in all 148 batches covering
+765 distinct items. The previous ten findings cleared. Seven other blocks remained
+open, none at three rounds. Both readers wanted the account link state on `userOf`.
+On the six splits, the edits link the layer's output, the in-memory ports, the
+shared reference and the admins of both test organizations. The membership re-export
+describes the three states directly because re-exporting `MembershipLink` does not
+bind it locally and an import used only in prose failed CI on PR #2064.

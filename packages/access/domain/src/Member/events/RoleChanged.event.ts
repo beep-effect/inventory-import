@@ -39,7 +39,7 @@ export class Event extends Domain.Event(
  *
  * **Details**
  *
- * Only a member who is in takes it.
+ * Only a member in the {@link MemberState.In} state takes the new role. Other states stay unchanged.
  *
  * **Example** (Make an editor an admin)
  *

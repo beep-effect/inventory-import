@@ -15,7 +15,8 @@ import { MemberRowStoreMemory, MemberRowsMemory } from "./People/MemberRowStore.
 import { PeopleListMemory } from "./People/PeopleList.memory.ts"
 
 /**
- * `MemberRowStore`, `PeopleList` and `AuditTrailStore` in memory over one empty `MemberRowsMemory`, which a test reads.
+ * The {@link AccessModelPorts} (`MemberRowStore`, `PeopleList` and `AuditTrailStore`) share one initially empty
+ * `MemberRowsMemory` that a test can read.
  *
  * @see {@link MemberRowsMemory} for the state shared by the projection and both queries
  * @category layers

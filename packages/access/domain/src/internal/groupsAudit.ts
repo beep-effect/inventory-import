@@ -53,7 +53,7 @@ export declare namespace GroupAction {
  *
  * **Details**
  *
- * What the audit line says, and the fact the Activity screen reads.
+ * What the audit line says, and the {@link ActivityFact} the Activity screen reads.
  *
  * @see {@link GroupRecord.Encoded} for the fields persisted for a group audit entry
  * @category models
@@ -142,7 +142,7 @@ export declare namespace GroupChange {
 }
 
 /**
- * The stored action, the English detail, and the fact, in the same words as the Activity catalog.
+ * The {@link GroupRecord} gives the stored action, English detail and fact in the words of the Activity catalog.
  *
  * @see {@link GroupChange} for the team and role changes that produce these records
  * @category formatting

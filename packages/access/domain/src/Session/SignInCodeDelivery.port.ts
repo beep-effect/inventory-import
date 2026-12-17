@@ -1,5 +1,6 @@
 /**
  * {@link SignInCodeDelivery} accepts a {@link SignInCodeMessage} with a redacted address and code.
+ * The same provider accepts an {@link InvitationMessage} for an organization invitation.
  *
  * @packageDocumentation
  */

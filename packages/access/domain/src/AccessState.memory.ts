@@ -86,7 +86,7 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
   /** The fields that make up a memory account. */
   static readonly fields = memoryAccountFields
 
-  /** The account as the people store answers it: who, and their name. */
+  /** The {@link Account} returned by the people store, with the user's ID and name. */
   static readonly toAccount = (account: MemoryAccount): Account =>
     Account.make({ userId: account.userId, name: account.name })
 
@@ -194,11 +194,11 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     joinedAt: S.Option(S.DateTimeUtc)
   }).pipe($I.annotate("MemoryMembership", { description: "A membership row in the access twin" }))
 ) {
-  /** Retains the historical row while ending the account's access. */
+  /** Sets the {@link MembershipLink} to Removed, ending access while keeping the historical row. */
   static readonly retire = (row: MemoryMembership): MemoryMembership =>
     MemoryMembership.make(Struct.assign(row, { link: MembershipLink.cases.Removed.make({}) }))
 
-  /** The account the membership signs in as, if it is linked to one. */
+  /** The sign-in account when the {@link MembershipLink} is Linked, or none when Unlinked or Removed. */
   static readonly userOf = (row: MemoryMembership): O.Option<UserId> =>
     MembershipLink.match(row.link, {
       Linked: ({ userId }) => O.some(userId),
@@ -206,7 +206,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
       Removed: () => O.none()
     })
 
-  /** The person the membership is, with the account's current name where it has one, its own name where not. */
+  /** The {@link Person} uses the account's current name when supplied and the membership's own name otherwise. */
   static readonly toPerson: {
     /**
      * Data-first. Read a membership with the account it resolved.
@@ -441,7 +441,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     (userId: UserId): (row: MemoryMembership) => boolean
   } = dual(2, (row: MemoryMembership, userId: UserId): boolean => O.contains(MemoryMembership.userOf(row), userId))
 
-  /** Whether the membership is current in the given organization. */
+  /** Whether the membership belongs to the given organization and its {@link MembershipLink} is not Removed. */
   static readonly isCurrentIn: {
     /**
      * Data-first. Check a membership against its organization.

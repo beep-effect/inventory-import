@@ -37,6 +37,7 @@ import { $I } from "../../internal/identity.ts"
  * A member already is a member record under the first admin's id, or the first admin's account held by a member of
  * the organization.
  *
+ * @see {@link decide} for the organization, member and account checks that can each prevent founding
  * @category errors
  */
 export class AlreadyFounded extends Domain.Rejection(
@@ -62,6 +63,7 @@ export class AlreadyFounded extends Domain.Rejection(
  * A named operator who is a member is refused every change of people, so an organization whose only admin is the
  * operator could never add, promote or remove anyone.
  *
+ * @see {@link decide} for the identity check that runs before any record is read
  * @category errors
  */
 export class FounderIsTheOperator extends Domain.Rejection(
@@ -84,8 +86,8 @@ export class FounderIsTheOperator extends Domain.Rejection(
  *
  * **Details**
  *
- * Only an operator sends it (`AdminSession`). `memberId` is the first admin's id in the organization and `userId` the
- * account they sign in with, which is never the operator's own.
+ * Only an operator sends it ({@link AdminSession}). `memberId` is the first admin's id in the organization.
+ * `userId` names the account they sign in with, which is never the operator's own.
  *
  * @see {@link decide} for the checks that precede founding an organization
  * @category models
@@ -104,8 +106,8 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
- * What the decision reads for `FoundOrganization`: the organization, its first admin's member record, and the claim of
- * their account in it.
+ * The decision reads the {@link Organization}, the first admin's {@link Member} record and the
+ * {@link MemberAccount} claim for the account named in the {@link Command}.
  */
 type Reads = {
   readonly organization: Domain.Decision.Read<typeof Organization>
@@ -139,10 +141,10 @@ export type Refusal = FounderIsTheOperator | AlreadyFounded
  *
  * **Details**
  *
- * It refuses, in this order: a first admin whose account is the operator's own (`FounderIsTheOperator`); and an
+ * It refuses, in this order: a first admin whose account is the operator's own ({@link FounderIsTheOperator}); and an
  * organization founded already, a first admin who is a member already, or a first admin whose account a member of the
- * organization holds (`AlreadyFounded`). Who asks is judged before the record is read, so a refused operator is told
- * nothing of it. Otherwise the organization records `OrganizationFounded`, by the operator's own account, the first
+ * organization holds ({@link AlreadyFounded}). Who asks is judged before the record is read, so a refused operator
+ * learns nothing about it. The organization then records `OrganizationFounded`, by the operator's own account, the first
  * admin `MemberJoined`, as an admin, and their account's claim `AccountClaimed`.
  *
  * @see {@link Decided} for the events returned after founding an organization

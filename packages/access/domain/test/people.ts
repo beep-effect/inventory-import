@@ -1,9 +1,10 @@
 /**
  * The people of the access model's stories: {@link prairie} and {@link harbor}, their members, the sessions they
- * send from, and the history each story starts with. Prairie has two admins (ana and cy, cy made one after
- * joining), an editor (bo) and a member removed (dee); Harbor has one admin (hal) and an editor (ivy). Each member
+ * send from, and the history each story starts with ({@link prairieHistory} and {@link harborHistory}).
+ * Prairie has two admins (ana and cy, cy made one after joining), an editor (bo) and a member removed
+ * (dee); Harbor has one admin (hal) and an editor (ivy). Each member
  * who is in holds their account's claim, and dee's was released with the removal. Eve has an account and no history
- * in Prairie, there to be added, and una is an admin of an organization no one founded.
+ * in Prairie, there to be added, and una is an admin of {@link unfounded}, an organization no one founded.
  *
  * @packageDocumentation
  */
@@ -43,9 +44,9 @@ import type { Role } from "@inventory/kernel/Role"
  */
 export const accessHandlersInMemory = AccessHandlers.pipe(Layer.provide(AccessModelStoresMemory))
 
-/** The organization with two admins. */
+/** The organization with two admins, {@link ana} and {@link cy}. */
 export const prairie = OrganizationId.make("org-prairie")
-/** The organization with one admin. */
+/** The organization with one admin, {@link hal}. */
 export const harbor = OrganizationId.make("org-harbor")
 /** An organization no founding was recorded for. */
 export const unfounded = OrganizationId.make("org-unfounded")
@@ -159,8 +160,8 @@ export const removalOf = ({ who, by }: { readonly who: Person; readonly by: Pers
   })
 
 /**
- * Prairie's history: founded with ana, bo, cy and dee added by ana, cy made an admin, dee removed; each member's
- * account claimed, and dee's released.
+ * {@link prairie} was founded with {@link ana}, who added {@link bo}, {@link cy} and {@link dee}.
+ * Each member claimed an account. Cy became an admin and Dee's claim was released on removal.
  */
 export const prairieHistory = [
   Story.given(
@@ -187,7 +188,7 @@ export const prairieHistory = [
   Story.given(claimRef(dee), claimed(dee), released(dee))
 ] as const
 
-/** Harbor's history: founded with hal, ivy added by hal; each account claimed. */
+/** {@link harbor} was founded with {@link hal}, who added {@link ivy}. Both accounts were claimed. */
 export const harborHistory = [
   Story.given(
     Organization.ref(harbor),

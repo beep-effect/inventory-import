@@ -61,7 +61,7 @@ const teamAndPerson = Effect.fnUntraced(function* (input: {
   return { team: team.value.name, name: person.value.name }
 })
 
-/** What one activity line says was done. */
+/** What one {@link Activity} line says was done. */
 interface LineRecord {
   readonly action: string
   readonly detail: string

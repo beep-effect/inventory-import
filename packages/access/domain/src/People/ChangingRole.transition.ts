@@ -70,7 +70,7 @@ export const OnlyAMemberWhoIsInIsChanged: Rule = wasInAFoundedOrganization
 export const TheAdminCountMovesOnlyWithTheMembersRole: Rule = theAdminCountFollowsTheMember
 
 /**
- * The member is in with the role the command asks.
+ * The member is in with the role requested by {@link ChangeRole.Command}.
  *
  * @see {@link MemberState.In} for the role held after the change
  * @category properties
