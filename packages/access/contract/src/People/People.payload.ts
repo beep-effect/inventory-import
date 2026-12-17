@@ -88,8 +88,8 @@ export declare namespace ChangeRole {
  *
  * **Details**
  *
- * The response is a {@link Person} for a new member or one who already has that role. Otherwise the form
- * shows an {@link AddPersonProblem} beside the email. Both outcomes use HTTP 200.
+ * The HTTP 200 response is a `Result`. Its success value is the {@link Person} added or already in the organization
+ * with that role. Its failure value is the {@link AddPersonProblem} the form shows beside the email.
  *
  * @see {@link AddPersonOutcome.Encoded} for the two possible response shapes
  * @category models
@@ -110,7 +110,7 @@ export const AddPersonOutcome = S.Result(
 export type AddPersonOutcome = typeof AddPersonOutcome.Type
 export declare namespace AddPersonOutcome {
   /**
-   * The person added or the problem the form should show beside the email.
+   * A `Result` with {@link Person.Encoded} on success or {@link AddPersonProblem.Encoded} on failure.
    *
    * @see {@link AddPersonOutcome} for the schema that distinguishes a person from a form problem
    * @category models
