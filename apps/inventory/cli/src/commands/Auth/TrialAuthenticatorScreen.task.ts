@@ -48,10 +48,10 @@ const expectTwoFactorChallengeUrl = Effect.fn("TrialAuthenticatorScreen.expectTw
   yield* step("Signing in did not open the Confirm your sign-in challenge screen.")(() =>
     page.getByRole("heading", { name: "Confirm your sign-in", exact: true }).waitFor()
   )
-  const verifyParam = new URL(page.url()).searchParams.get("verify")
+  const path = new URL(page.url()).pathname
   yield* holds({
-    ok: verifyParam === "authenticator",
-    message: `Second-factor screen opened at ${page.url()} instead of ?verify=authenticator.`
+    ok: path === "/sign-in/second-factor",
+    message: `Second-factor step opened at ${page.url()} instead of /sign-in/second-factor.`
   })
 })
 
@@ -139,7 +139,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     )
     yield* closeAuthenticatorDialog(enrollDialog)
 
-    // Stage 3: Exercise /?verify=authenticator, single-use recovery code, reuse refusal, and TOTP + Trust this browser.
+    // Stage 3: Exercise /sign-in/second-factor, single-use recovery code, reuse refusal, and TOTP + Trust this browser.
     yield* signOutMemberMenu(memberPage)
     yield* signInOnScreen({ page: memberPage, email: northlineOnly, password: input.northlinePassword })
     yield* expectTwoFactorChallengeUrl(memberPage)
@@ -200,7 +200,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     )
     yield* closeAuthenticatorDialog(enabledDialog)
     yield* Console.log(
-      `Screen [authenticator-challenge]: redirected to /?verify=authenticator ("Confirm your sign-in"), redeemed 1 recovery code, refused reused recovery code ("Inventory could not confirm that entry. Try again."), checked "Trust this browser", signed in with TOTP, and read "Your authenticator is enabled. If you lose it, sign in with a recovery code."`
+      `Screen [authenticator-challenge]: moved to /sign-in/second-factor ("Confirm your sign-in"), redeemed 1 recovery code, refused reused recovery code ("Inventory could not confirm that entry. Try again."), checked "Trust this browser", signed in with TOTP, and read "Your authenticator is enabled. If you lose it, sign in with a recovery code."`
     )
 
     // Stage 4: Sign in as the organization-less named operator, open Authenticator app, review and reset Northline member.
@@ -290,7 +290,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
       memberPage.getByRole("button", { name: memberMenuButton }).waitFor()
     )
     yield* holds({
-      ok: new URL(memberPage.url()).searchParams.get("verify") === null,
+      ok: new URL(memberPage.url()).pathname !== "/sign-in/second-factor",
       message: `Recovered Northline member remained on challenge URL ${memberPage.url()}.`
     })
     const recoveredDialog = yield* openMemberAuthenticator(memberPage)

@@ -15,8 +15,8 @@ import { Separator } from "@inventory/ui/components/separator"
 import { signInViewWords } from "../Access/AuthWords.data.ts"
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
-import { signInView } from "./SignIn.atoms.ts"
 import type { SignInProps } from "./SignIn.screen.tsx"
+import { signInView } from "./SignInView.atoms.ts"
 import { SocialSignIn } from "./SocialSignIn.component.tsx"
 import type { SignInView } from "./values/SignInView.value.ts"
 
@@ -37,7 +37,7 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
     features,
     (site) => O.contains(site.passkey, true) || O.isSome(site.googleClientId) || O.contains(site.microsoft, true) || sso
   )
-  const links: ReadonlyArray<Exclude<SignInView, "Password" | "WorkAccount">> = emailCode
+  const links: ReadonlyArray<Exclude<SignInView, "Password" | "WorkAccount" | "SecondFactor">> = emailCode
     ? ["ResetPassword", "EmailCode", "VerifyAddress", "Handoff"]
     : ["Handoff"]
   return (

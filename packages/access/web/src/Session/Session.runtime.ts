@@ -25,6 +25,7 @@ import { forgetEarly } from "@inventory/client/Early.browser"
 import { request } from "@inventory/client/Http.browser"
 import { navigate } from "@inventory/ui/Route.browser"
 
+import { leavingSignIn } from "../SignIn/SignInAddress.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { rememberSignedIn, takeEnded, wasSignedIn } from "./Session.browser.ts"
 
@@ -212,8 +213,14 @@ export const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.
   if (!SessionState.guards.Ready(answer)) return forgetEarly()
   setup.onSettledMember?.()
+  // Where the session ended, or, from a signed-out view, where the person was going.
   actorOfSession(answer).pipe(
     takeEnded,
+    O.orElse(() =>
+      O.flatMap(O.fromNullishOr(globalThis.location), (here) =>
+        leavingSignIn({ path: here.pathname, params: new URLSearchParams(here.search) })
+      )
+    ),
     O.map((at) => navigate(at, { replace: true }))
   )
   // Signed in: the workspace's code and the first screen's data, if the hint did not start them.

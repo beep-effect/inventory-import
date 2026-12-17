@@ -215,18 +215,20 @@ export function AuthenticatorDialog(props: AuthenticatorDialogProps) {
 }
 
 /**
- * The challenge after the member has completed the first sign-in step.
+ * The second step of a sign-in whose password was right, inside the sign-in card: the authenticator's code, with the
+ * offer to trust this browser, or a recovery code. "Back to sign in" is the card's.
+ *
+ * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
  *
  * @category constructors
  */
-export function AuthenticatorSignIn() {
+export function AuthenticatorSecondFactor() {
   const [recovery, setRecovery] = useAtom(recoveryCodeChosen)
   const [trustBrowser, setTrustBrowser] = useAtom(browserTrusted)
   const result = useAtomValue(secondFactor)
   const verify = useAtomSet(secondFactor)
   return (
-    <main className="mx-auto grid w-full max-w-sm gap-4 p-6">
-      <h1 className="text-xl font-semibold">Confirm your sign-in</h1>
+    <div className="grid gap-4">
       {recovery ? null : (
         <div className="flex items-center gap-2">
           <Checkbox
@@ -247,7 +249,6 @@ export function AuthenticatorSignIn() {
       <Button variant="outline" onClick={() => setRecovery(!recovery)}>
         {recovery ? "Use authenticator app" : "Use a recovery code"}
       </Button>
-      <a href="/">Start sign-in again</a>
-    </main>
+    </div>
   )
 }

@@ -17,7 +17,7 @@ import * as ReactDOMClient from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { browserTrusted, recoveryCodeChosen, secondFactor } from "@inventory/access-web/Session/Authenticator.atoms"
-import { AuthenticatorSignIn } from "@inventory/access-web/Session/Authenticator.component"
+import { AuthenticatorSecondFactor } from "@inventory/access-web/Session/Authenticator.component"
 import { redeemHandoff } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffSignIn } from "@inventory/access-web/Session/BrowserHandoff.component"
 import {
@@ -132,7 +132,7 @@ it("redeems only the first handoff control and clears both controls", () => {
 it("clears the authenticator secret before sending the selected recovery and trust values", () => {
   MutableHashMap.set(values, recoveryCodeChosen, true)
   MutableHashMap.set(values, browserTrusted, false)
-  const root = render(React.createElement(AuthenticatorSignIn))
+  const root = render(React.createElement(AuthenticatorSecondFactor))
   const field = input("confirmation")
   refuseDisabledControl(field)
   field.value = "backup-code"

@@ -37,6 +37,8 @@ import type { AuthStep } from "../Access/values/AuthStep.value.ts"
 import { refreshSession } from "../Session/Session.atoms.ts"
 import { $I } from "../internal/identity.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
+import { signInView } from "./SignInView.atoms.ts"
+import { SignInView } from "./values/SignInView.value.ts"
 
 /**
  * What the name box says when it is empty.
@@ -410,8 +412,12 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
  * A correct password for an account with a second factor: the page goes to the step that asks for it.
  * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
  */
-const askSecondFactor = (_methods: ReadonlyArray<SecondFactorMethod>) =>
-  Effect.sync(() => globalThis.location.assign("/?verify=authenticator"))
+const askSecondFactor = Effect.fnUntraced(function* (
+  _methods: ReadonlyArray<SecondFactorMethod>
+): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
+  const registry = yield* AtomRegistry.AtomRegistry
+  registry.set(signInView, SignInView.Enum.SecondFactor)
+})
 
 /**
  * The credential forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done

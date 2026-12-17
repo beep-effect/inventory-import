@@ -9,10 +9,11 @@ import { useAtomSet } from "@effect/atom-react"
 import { Button } from "@inventory/ui/components/button"
 
 import { signInViewWords } from "../Access/AuthWords.data.ts"
+import { AuthenticatorSecondFactor } from "../Session/Authenticator.component.tsx"
 import { BrowserHandoffSignIn } from "../Session/BrowserHandoff.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { ResetPassword } from "./ResetPassword.screen.tsx"
-import { signInView } from "./SignIn.atoms.ts"
+import { signInView } from "./SignInView.atoms.ts"
 import { VerifyAddress } from "./VerifyAddress.screen.tsx"
 import { WorkAccountSignIn } from "./WorkAccountSignIn.component.tsx"
 import { SignInView } from "./values/SignInView.value.ts"
@@ -35,7 +36,8 @@ export function SignInViewPanel({ view }: SignInViewPanelProps) {
         WorkAccount: () => <WorkAccountSignIn />,
         ResetPassword: () => <ResetPassword />,
         VerifyAddress: () => <VerifyAddress plain primary />,
-        Handoff: () => <BrowserHandoffSignIn />
+        Handoff: () => <BrowserHandoffSignIn />,
+        SecondFactor: () => <AuthenticatorSecondFactor />
       })}
       <Button type="button" variant="ghost" onClick={() => open("Password")}>
         {signInViewWords.back}

@@ -23,12 +23,13 @@ import { Field, FieldGroup } from "@inventory/ui/components/field"
 import { organizationOnboardingWords, signInViewWords } from "../Access/AuthWords.data.ts"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import { OtherSignInMethods } from "./OtherSignInMethods.component.tsx"
-import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm, signInView } from "./SignIn.atoms.ts"
+import { accountPressed, formPressed, preloadAuth, readerSignInForms } from "./SignIn.atoms.ts"
 import type { signInFormsFor } from "./SignIn.form.ts"
 import { shortestPassword } from "./SignIn.form.ts"
 import { reloadOffered } from "./SignIn.rules.ts"
 import type { SignInProps } from "./SignIn.screen.tsx"
 import { SignInSubmit } from "./SignInSubmit.component.tsx"
+import { shownForm, signInView } from "./SignInView.atoms.ts"
 import { SignInViewPanel } from "./SignInViewPanel.component.tsx"
 import { TestAccountsCard } from "./TestAccountsCard.component.tsx"
 import { TurnstileChallenge } from "./TurnstileChallenge.component.tsx"
@@ -70,7 +71,8 @@ const signInHeading = ({
         WorkAccount: () => signInViewWords.WorkAccount.title,
         ResetPassword: () => signInViewWords.ResetPassword.title,
         VerifyAddress: () => signInViewWords.VerifyAddress.title,
-        Handoff: () => signInViewWords.Handoff.title
+        Handoff: () => signInViewWords.Handoff.title,
+        SecondFactor: () => signInViewWords.SecondFactor.title
       }),
       description: SignInView.match(view, {
         Password: () =>
@@ -83,7 +85,8 @@ const signInHeading = ({
         WorkAccount: () => signInViewWords.WorkAccount.line,
         ResetPassword: () => signInViewWords.ResetPassword.line,
         VerifyAddress: () => signInViewWords.VerifyAddress.line,
-        Handoff: () => signInViewWords.Handoff.line
+        Handoff: () => signInViewWords.Handoff.line,
+        SecondFactor: () => signInViewWords.SecondFactor.line
       })
     }),
     SignUp: () => ({

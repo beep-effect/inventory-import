@@ -104,6 +104,10 @@ export const signInViewWords = {
     title: "Verify your address",
     line: "A code goes to the address, to show it is yours."
   },
+  SecondFactor: {
+    title: "Confirm your sign-in",
+    line: "Your password was right. Enter the code from your authenticator app, or one of your recovery codes."
+  },
   Handoff: {
     open: "Use a handoff code",
     title: "Sign in from another browser",
