@@ -22,7 +22,8 @@
     "./EvidenceReaderGitHub": "./src/EvidenceReader.adapter.ts",
     "./PlanStepsGitHub": "./src/PlanSteps.adapter.ts",
     "./ProbeReaderGitHub": "./src/ProbeReader.adapter.ts",
-    "./KnowledgeGitHub": "./src/KnowledgeGitHub.config.ts"
+    "./KnowledgeGitHub": "./src/KnowledgeGitHub.config.ts",
+    "./ProbeRecheck": "./src/ProbeRecheck.cron.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -36,6 +37,7 @@
     "test:slow": "vitest run --project slow"
   },
   "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
