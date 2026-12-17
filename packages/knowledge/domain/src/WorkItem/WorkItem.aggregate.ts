@@ -6,12 +6,21 @@
 
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { $I } from "../internal/identity.ts"
 import { Unpublished, WorkItemState } from "./WorkItem.state.ts"
+import {
+  AWithdrawalIsFinal,
+  AcceptedAtTheReviewedHead,
+  AnAgentsClearedCarriesItsProbe,
+  AnAgentsRefutedCarriesAProbe,
+  EveryRulingIsSigned,
+  OnlyAPersonRules,
+  OnlyAnAdminRules,
+  RecordedTimeNeverGoesBack
+} from "./WorkItem.transition.ts"
 import * as Accept from "./commands/AcceptProposal.command.ts"
 import * as Reject from "./commands/RejectProposal.command.ts"
 import * as Submit from "./commands/SubmitProposal.command.ts"
@@ -38,6 +47,16 @@ export class WorkItem extends Domain.Aggregate(
     state: WorkItemState,
     initial: Unpublished.make({}),
     commands: [Submit.Command, Accept.Command, Reject.Command, Withdraw.Command],
+    transitions: {
+      OnlyAPersonRules,
+      OnlyAnAdminRules,
+      EveryRulingIsSigned,
+      AcceptedAtTheReviewedHead,
+      AWithdrawalIsFinal,
+      RecordedTimeNeverGoesBack,
+      AnAgentsClearedCarriesItsProbe,
+      AnAgentsRefutedCarriesAProbe
+    },
     keyOf: (cmd) => `${cmd.organizationId}/${cmd.item}`,
     decide: {
       SubmitProposal: (state, cmd, ctx) => Submit.decide({ state, cmd, now: ctx.now }),
@@ -59,7 +78,7 @@ export class WorkItem extends Domain.Aggregate(
           A.filter(events, (event) => "proposal" in event),
           0
         )
-        return Struct.pick(submitted.proposal, ["proposalId", "digest"])
+        return { proposalId: submitted.proposal.proposalId, digest: submitted.proposal.digest }
       },
       AcceptProposal: (state) => ({ head: state.head }),
       RejectProposal: (state) => ({ head: state.head }),

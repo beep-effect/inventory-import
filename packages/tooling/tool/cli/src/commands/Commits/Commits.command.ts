@@ -16,7 +16,7 @@ import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { RunnerLive } from "../Ci/Runner.service.ts"
-import { check, prepare, query, record, report } from "./Commits.task.ts"
+import { check, notes, prepare, query, record, report } from "./Commits.task.ts"
 
 /**
  * `commits check <range>`.
@@ -40,7 +40,7 @@ export const commitsCheckCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Check each commit of a range: its type, its scope and its two trailers"),
   Command.withDescription(
-    "Read every commit of `<range>`, merges left out, and check each: its header's type is a conventional one, as commitlint's parser reads it; its scope, read through the alias table, names a workspace, an exploration, `scratch` or `repo`, and a kind of change or a goal's slug is refused with the trailer it belongs in; its `Change-Class` trailer holds the classes its paths give it, `doc-comment` as the author adds it; its `Advances` trailer, when it has one, names a goal and a step that goal's plan numbers. Fails when a commit does, but with `--report`: then it writes what it found to the run's summary and passes, as CI runs it on the commits a pull request adds. Writes nothing else."
+    "Read every commit of `<range>`, merges left out, and check each: its header's type is a conventional one, as commitlint's parser reads it; its scope, read through the alias table, names a workspace, an exploration, `scratch` or `repo`, and a kind of change or a goal's slug is refused with the trailer it belongs in; its `Change-Class` trailer holds the classes its paths give it, `doc-comment` as the author adds it; its `Advances` trailer, when it has one, names a goal and a step that goal's plan numbers. Fails when any commit fails. With `--report` it writes findings to the run's summary and passes. CI uses that option only for pull requests opened before 2026-12-16 22:52:51 UTC. Writes nothing else."
   ),
   examples([
     { words: "origin/main..HEAD", does: "Checks the commits this branch adds to main" },
@@ -150,12 +150,25 @@ export const commitsRecordCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Roll up a merge commit's Change-Class and Advances record from its branch commits"),
   Command.withDescription(
-    "Read the rolled-up `Change-Class` and `Advances` record for `<commit>` (default `HEAD`). For a two-parent merge commit, rolls up every non-merge commit reachable from its second parent excluding its first (`p1..p2`), avoiding double-counting nested merges and falling back to path-derived classes when a commit lacks a trailer. Prints JSON by default, or git trailer lines with `--trailers`."
+    "Read the local `refs/notes/commit-record` note first, reconstructing a missing or unreadable note from history. Read the rolled-up `Change-Class` and `Advances` record for `<commit>` (default `HEAD`). For a two-parent merge commit, rolls up every non-merge commit reachable from its second parent excluding its first (`p1..p2`), avoiding double-counting nested merges and falling back to path-derived classes when a commit lacks a trailer. Prints JSON by default, or git trailer lines with `--trailers`."
   ),
   examples([
     { words: "HEAD", does: "Prints HEAD's rolled-up record as JSON" },
     { words: "--trailers HEAD", does: "Prints HEAD's rolled-up record as Change-Class and Advances trailer lines" }
   ])
+)
+
+/**
+ * Fill the local merge record notes.
+ *
+ * @category programs
+ */
+export const commitsNotesCommand = Command.make("notes", {}, () => Effect.flatMap(notes(), emit<Line>(identity))).pipe(
+  Command.withShortDescription("Write missing first-parent merge records to git notes"),
+  Command.withDescription(
+    "Backfill missing JSON records for first-parent merges through HEAD in local `refs/notes/commit-record`. Requires full history. Existing notes are preserved. Does not push."
+  ),
+  example({ words: "", does: "Records every unnoted merge on the current first-parent history" })
 )
 
 /**
@@ -166,5 +179,7 @@ export const commitsRecordCommand = Command.make(
 export const commitsCommand = Command.make("commits").pipe(
   Command.withDescription("What a commit's message says, checked against what it changed"),
   example({ words: "--help", does: "Lists the commands that read commit messages" }),
-  Command.withSubcommands(A.make(commitsCheckCommand, commitsPrepareCommand, commitsQueryCommand, commitsRecordCommand))
+  Command.withSubcommands(
+    A.make(commitsCheckCommand, commitsPrepareCommand, commitsQueryCommand, commitsRecordCommand, commitsNotesCommand)
+  )
 )

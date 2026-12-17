@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d91466f9f52a229d1090d3c7cbf72290607f57eb1200d91397ba0442a9d7619",
+  "review_key": "similar-code:review:v1:d96c084c98817cd4238ec1f573374ab278b45cb157ad8e0525a5bbb8113ef780",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SHA-1 of a text, hex, for a pwned-password range query, versus SHA-256 of bytes for WebAuthn authenticator data. Different algorithms and outputs."
+}

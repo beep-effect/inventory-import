@@ -48,11 +48,22 @@ swapping two binding names changes that topology. Owned namespaces require an ex
 registry. The upload uses that backend, including legacy KV, when the declaration omits storage. An absent, null or
 conflicting backend blocks the upload. External targets must match their registry identities and keep their binding
 metadata. Their storage backend is outside the retained Worker's upload. A peer Worker in the same apply cannot
-transfer a namespace from a retained source. Use an authorized migration for topology changes, including additions,
+transfer a namespace from a retained source. Use an authorized migration for topology changes, including
 removals, renames, transfers and retirements. The guard also refuses dispatch, preview and staged-rollout Worker updates.
 
+A guarded Worker may gain a class only when `--allow-added-storage ModelWorker=<class>` names it, one flag a class.
+The class must be new to the Worker, hosted by it and stored in SQLite. Every class with a recorded namespace ID
+must still have that ID before and after the upload; the receipt, which carries no IDs, must show the same classes
+and storage. When an upload lands but the deploy stops
+before it is recorded, the next deploy takes the listed class as that upload's. Cloudflare can list a new namespace
+late, so an upload that adds one is checked for up to about 35 seconds. The staging command in
+`.github/workflows/fleet-deploy.yml` holds the reviewed list. `packages/infra/test/AddedStorage.test.ts` fails when
+it and the classes the model Worker declares differ. A class cannot be rolled back: once staging has it, the Worker
+cannot return to a version without it.
+
 Cloudflare's Worker script upload is a name-based upsert without an identity precondition in the pinned API.
-The Alchemy stage lease covers state and concurrent Alchemy applies. Keep out-of-band Worker and namespace edits
+The state store staging uses holds no lock, so nothing in Alchemy stops two applies at once: the workflow's
+`deploy-staging` group keeps its own deploys in turn. Keep workstation deploys and out-of-band Worker and namespace edits
 paused throughout the staging cutover and guarded deployments, including edits through the dashboard, Wrangler
 and direct API calls. The provider checks just before the upsert and issues it once. A concurrent change between
 that check and the request remains possible. After an ambiguous response, inspect the current IDs against the

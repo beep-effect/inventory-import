@@ -7,6 +7,48 @@
       "old": "const receipt = yield* workers.putScript(upload).pipe(Retry.none);",
       "new": "const receipt = yield* workers.putScript(upload);",
       "why": "inherits the deploy retry policy and replays an ambiguous guarded upload"
+    },
+    {
+      "key": "guarded-worker-adds-unlisted-class",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "if (!additions.includes(className)) {",
+      "new": "if (false) {",
+      "why": "adds a class nobody listed to the retained Worker"
+    },
+    {
+      "key": "guarded-worker-skips-kept-ids-on-addition",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "Effect.tap((actual) => assertSameRetainedWorker({ expected, actual, added }))",
+      "new": "Effect.tap((actual) => added.size > 0 ? Effect.void : assertSameRetainedWorker({ expected, actual, added }))",
+      "why": "reports an update that adds a class as done without comparing the Worker with the one it retained"
+    },
+    {
+      "key": "guarded-worker-forgets-saved-namespace",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "if (className && id && useSqlite && !expectedIds.has(className) && additions.includes(className))",
+      "new": "if (className && id && useSqlite && additions.includes(className))",
+      "why": "takes whatever namespace a listed class has now, though staging recorded another for it"
+    },
+    {
+      "key": "guarded-worker-takes-up-legacy-class",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "if (className && id && useSqlite && !",
+      "new": "if (className && id && !",
+      "why": "accepts, on the next deploy, a class refused for its legacy storage"
+    },
+    {
+      "key": "guarded-worker-gives-up-on-late-listing",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "times: added.size > 0 ? 20 : 2,",
+      "new": "times: 2,",
+      "why": "fails after the upload while Cloudflare has yet to list the new namespace"
+    },
+    {
+      "key": "guarded-worker-inspects-without-additions",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "Effect.asVoid(readRetainedWorker(output, additions))",
+      "new": "Effect.asVoid(readRetainedWorker(output, []))",
+      "why": "refuses every deploy after an interrupted upload"
     }
   ]
 }

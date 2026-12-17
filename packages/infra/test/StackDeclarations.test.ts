@@ -24,15 +24,11 @@ import * as Str from "effect/String"
 import * as Terminal from "effect/Terminal"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
-import * as Neon from "@alchemy.run/neon"
-import * as Stripe from "@alchemy.run/stripe"
 import * as Alchemy from "alchemy"
 import { LoggingCli, formatPlanLines } from "alchemy/Cli/LoggingCli"
 import * as Output from "alchemy/Output"
 import * as Plan from "alchemy/Plan"
-import type { ProviderService } from "alchemy/Provider"
 import { Cli } from "alchemy/Report"
 import type { State } from "alchemy/State"
 
@@ -63,46 +59,7 @@ import {
 import { refusalsAsConfig } from "../src/internal/deployment.ts"
 import { StagingIsolationRefused } from "../src/internal/staging.ts"
 import { assertRefusedAsConfig } from "./assertRefused.ts"
-
-const collections = {
-  kind: "ProviderCollection",
-  get: () => undefined,
-  providers: {}
-} satisfies Cloudflare.Providers["Service"]
-
-const randomProvider = Context.Service<Alchemy.Provider<Alchemy.Random>, { readonly Type: string }>()(
-  Alchemy.Random.Type
-)
-
-const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, ProviderService>()(
-  Cloudflare.Worker.Type
-)
-
-const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: R.ReadonlyRecord<string, string> }) =>
-  Layer.mergeAll(
-    Layer.succeed(Alchemy.Stage, stage),
-    Layer.succeed(Alchemy.AlchemyContext, { dev: false, dotAlchemy: ".alchemy", adopt: false }),
-    Layer.effect(
-      Alchemy.Stack,
-      Effect.sync(() => ({
-        name: "offline-inventory",
-        stage,
-        resources: {},
-        bindings: {},
-        actions: {}
-      }))
-    ),
-    Layer.succeed(Cloudflare.Providers, collections),
-    Layer.succeed(Neon.Providers, collections),
-    Layer.succeed(Stripe.Providers, collections),
-    Layer.succeed(GitHub.Providers, collections),
-    Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
-    Layer.mock(workerProvider, {}),
-    TestConsole.layer,
-    Path.layer,
-    ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
-    Alchemy.inMemoryState()
-  )
+import { declarationLayer, workerProvider } from "./declarationLayer.ts"
 
 const githubForStage = github.pipe(InfraStage.provided, refusalsAsConfig)
 const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))

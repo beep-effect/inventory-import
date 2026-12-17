@@ -167,6 +167,6 @@ it.effect(
   "only the signed AlreadyPublished return contributes a second review duration",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const measures = yield* closureStory
-    expect(measures).toMatchObject({ minutesPerRuling: 3, groups: [{ proposed: 3, accepted: 1, rejected: 2 }] })
+    expect(measures).toMatchObject({ minutesPerRuling: 3, groups: [{ proposed: 4, accepted: 1, rejected: 3 }] })
   })
 )

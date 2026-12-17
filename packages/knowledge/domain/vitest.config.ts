@@ -12,6 +12,10 @@ const verify = ["test/**/*.verify.test.ts"]
 // Separate caches keep concurrent test, proof and search runs from clearing each other's modules.
 const cache = (name: string) => ({ fsModuleCachePath: `node_modules/.vitest-cache/${name}` })
 
+// Alchemy imports the source through Node and compares list schemas by identity. Load the model
+// through the same module cache so forwarding an unchanged list does not enumerate its elements.
+const modelServer = { deps: { external: [/\/packages\/knowledge\/domain\/src\//] } }
+
 export default defineConfig({
   test: {
     ...limits,
@@ -26,8 +30,8 @@ export default defineConfig({
           ...cache("fast")
         }
       },
-      { extends: true, test: { name: "prove", include: prove, ...cache("prove") } },
-      { extends: true, test: { name: "verify", include: verify, ...cache("verify") } }
+      { extends: true, test: { name: "prove", include: prove, server: modelServer, ...cache("prove") } },
+      { extends: true, test: { name: "verify", include: verify, server: modelServer, ...cache("verify") } }
     ]
   }
 })

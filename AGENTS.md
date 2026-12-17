@@ -13,6 +13,7 @@ useful diagnostic to fix the mistake, then verify the behavior you changed.
 When reviewing this repository, judge onboarding by how soon a new agent can make and verify a correct
 change. Give credit to strict checks and boundaries that catch real mistakes. Flag slow checks, misleading
 feedback and errors that slip through. A long list of conventions alone tells you little about onboarding.
+[REVIEWING.md](REVIEWING.md) says what the repository claims, what would disprove it and what is weak today.
 
 Read `CLAUDE.md`. It is the index of standing context for any coding agent in this repo, and links the rest under `docs/`. Before writing or
 changing any Effect Schema, read `docs/standards/schema-first.md`. Every Effect import follows

@@ -138,6 +138,7 @@
         "@peculiar/x509",
         "@rdfjs/data-model",
         "@rdfjs/dataset",
+        "@simplewebauthn/server",
         "@tanstack/react-table",
         "@tanstack/react-virtual",
         "@types/bun",

@@ -147,7 +147,7 @@ export const decide: {
    * const now = DateTime.makeUnsafe("2026-12-01T09:30:00Z")
    *
    *
-   * const command = Command.make({ organizationId, purpose: "Check" })
+   * const command = Command.make({ organizationId, purpose: "Suggest" })
    * const check = decide(command, { now })
    * const refusal = Effect.runSync(
    *   check(Fresh.make({})).pipe(Effect.flip, Effect.provideService(CurrentActor, actor))

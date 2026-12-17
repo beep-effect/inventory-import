@@ -2,14 +2,23 @@
 
 [![fallow health](https://raw.githubusercontent.com/beep-effect/inventory-import/badges/health.svg)](https://fallow.tools/docs/analysis/health/)
 
-For an operations admin at a warehouse who is moving off spreadsheets: load inventory items in bulk from a messy
-.csv or .xlsx, see what was fixed for you, settle what is wrong in the app, and know exactly what got in.
+People operate this repository. Agents write its code. I decide what gets built and which rules hold.
+Agents write the changes. Hooks, the type check, the [repository laws](docs/laws.md) and CI refuse a change
+that breaks a rule. I read decisions and evidence. Most patches I never read.
+
+The measure I hold it to is [time to certainty](#time-to-certainty): how long an agent takes to get from
+an edit to evidence that the change is right. If you are about to judge this repository, or send an agent
+to, [REVIEWING.md](REVIEWING.md) says what I claim, what would show I am wrong and what is weak today.
+
+The app is the worked example. It is for an operations admin at a warehouse who is moving off spreadsheets:
+load inventory items in bulk from a messy .csv or .xlsx, see what was fixed for you, settle what is wrong in
+the app, and know exactly what got in.
 
 I built the importer as a one-hour interview take-home. I kept it as a [reference](docs/reference.md) for
 the agents that write code here and in my other projects. The [explorations](explorations/README.md) and
 [goals](goals/README.md) describe where the work is going.
 
-[Time to certainty](#time-to-certainty) · [Run the app](#run-it) · [Verify a change](#verify-a-change)
+[Time to certainty](#time-to-certainty) · [Reviewing](REVIEWING.md) · [Run the app](#run-it) · [Verify a change](#verify-a-change)
 
 ![The review: a proposal with its Why? card](docs/qa/review-why.webp)
 
