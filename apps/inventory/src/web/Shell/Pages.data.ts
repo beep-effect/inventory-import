@@ -65,7 +65,7 @@ export const purchasingPages = [
 ] as const
 
 /**
- * Account settings sit outside the organization's pages. Each section has a stable address.
+ * Organization settings require an administrator. Each section has a stable address.
  *
  * @category constants
  */
@@ -73,5 +73,6 @@ export const settingsPages = [
   { path: "/settings/profile", label: "Profile" },
   { path: "/settings/security", label: "Security" },
   { path: "/settings/sessions", label: "Sessions" },
-  { path: "/settings/apps", label: "Apps" }
+  { path: "/settings/apps", label: "Apps" },
+  { path: "/settings/organization", label: "Organization", role: "admin" }
 ] as const

@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import { Role } from "@inventory/kernel/Role"
 
 import { appPages } from "../../../src/web/Shell/Pages.data.ts"
-import { offeredPages } from "../../../src/web/Shell/Shell.rules.ts"
+import { offeredPages, offeredSettings } from "../../../src/web/Shell/Shell.rules.ts"
 
 const pathsFor = (role: O.Option<Role>) =>
   role.pipe(
@@ -41,5 +41,19 @@ describe("offeredPages", () => {
       A.every(O.some(lower).pipe(pathsFor), (path) => A.contains(O.some(higher).pipe(pathsFor), path))
     )
     expect(nested).toEqual([true, true])
+  })
+})
+
+describe("offeredSettings", () => {
+  const paths = (role: O.Option<Role>, apps: boolean) => A.map(offeredSettings({ role, apps }), (page) => page.path)
+  it("keeps Organization out of links and direct visits until an admin is known", () => {
+    for (const role of [O.none<Role>(), O.some<Role>("viewer"), O.some<Role>("editor")]) {
+      expect(paths(role, true)).not.toContain("/settings/organization")
+    }
+    expect(paths(O.some("admin"), false)).toContain("/settings/organization")
+  })
+  it("keeps Apps independent of the admin role", () => {
+    expect(paths(O.some("admin"), false)).not.toContain("/settings/apps")
+    expect(paths(O.some("viewer"), true)).toContain("/settings/apps")
   })
 })

@@ -1,5 +1,5 @@
 /**
- * The signed-in person's settings, independent of membership in an organization.
+ * Personal settings and the administrator’s organization settings.
  *
  * @packageDocumentation
  */
@@ -20,9 +20,10 @@ import { linkTo } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 
 import { AppShell } from "./AppShell.component.tsx"
-import { settingsPages } from "./Pages.data.ts"
+import type { settingsPages } from "./Pages.data.ts"
 import { SettingsSection } from "./SettingsSection.component.tsx"
 import { signOutSaid } from "./Shell.atoms.ts"
+import { offeredSettings } from "./Shell.rules.ts"
 
 type SettingsProps = { readonly section: (typeof settingsPages)[number]["label"] }
 
@@ -32,10 +33,11 @@ type SettingsProps = { readonly section: (typeof settingsPages)[number]["label"]
  * @category constructors
  */
 export function Settings({ section }: SettingsProps) {
-  const { email, features } = useAtomValue(sessionView)
+  const { actor, email, features } = useAtomValue(sessionView)
   const say = useAtomValue(settingsLabels)
   const leave = useAtomSet(signOutSaid)
   const apps = O.exists(features, (site) => O.contains(site.connectedApps, true))
+  const pages = offeredSettings({ role: O.map(actor, (member) => member.role), apps })
   return (
     <AppShell
       title={say("Settings")}
@@ -54,22 +56,23 @@ export function Settings({ section }: SettingsProps) {
           ) : null}
         </header>
         <nav aria-label={say("Settings")} className="flex flex-wrap gap-1 border-b">
-          {A.map(
-            A.filter(settingsPages, (page) => apps || page.label !== "Apps"),
-            (page) => (
-              <a
-                key={page.path}
-                aria-current={section === page.label ? "page" : undefined}
-                className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
-                {...linkTo(page.path, O.none())}
-              >
-                {say(page.label)}
-              </a>
-            )
-          )}
+          {A.map(pages, (page) => (
+            <a
+              key={page.path}
+              aria-current={section === page.label ? "page" : undefined}
+              className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+              {...linkTo(page.path, O.none())}
+            >
+              {page.label === "Organization" ? page.label : say(page.label)}
+            </a>
+          ))}
         </nav>
         <div key={section} className="grid min-w-0 gap-8">
-          <SettingsSection section={section} />
+          {A.some(pages, (page) => page.label === section) ? (
+            <SettingsSection section={section} />
+          ) : (
+            <p>{say("Unavailable")}</p>
+          )}
         </div>
         <footer className="border-t pt-4">
           <Button variant="outline" size="touch" className="h-auto min-h-11 whitespace-normal" onClick={() => leave()}>
