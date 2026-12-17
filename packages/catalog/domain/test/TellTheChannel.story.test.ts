@@ -52,7 +52,7 @@ const memberRecord = Layer.sync(SessionLookup, () => {
 })
 
 const channelSet = Layer.sync(TeamChannelSetting, () => {
-  const channelOf: TeamChannelSettingShape["channelOf"] = () => Effect.succeed(O.some("123456789012345678"))
+  const channelOf: TeamChannelSettingShape["channelOf"] = () => Effect.succeedSome("123456789012345678")
   return TeamChannelSetting.of({ channelOf })
 })
 
