@@ -56,7 +56,7 @@
     },
     "apps/inventory": {
       "name": "@inventory/app",
-      "version": "0.6.1",
+      "version": "0.9.0",
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
         "@beep/better-auth": "workspace:*",
