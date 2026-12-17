@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { it, layer } from "@effect/vitest"
 import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -24,20 +24,19 @@ import { KnowledgeSourcesFromSettings } from "../src/Knowledge.host.ts"
 const sourcesWith = (settings: Record<string, string>) =>
   KnowledgeSourcesFromSettings.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(settings))))
 
-it.effect(
-  "reads no goal plan when the Worker is given no token",
-  Effect.fnUntraced(
-    function* (): Effect.fn.Return<void, never, PlanSteps> {
+layer(sourcesWith({}))("a Worker given no GitHub token", (it) => {
+  it.effect(
+    "reads no goal plan",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PlanSteps> {
       const steps = yield* PlanSteps
       const exit = yield* Effect.exit(steps.list(OrganizationId.make("org_prairie")))
       assertSuccess(
         Exit.findDefect(exit),
         Invariant.make({ message: "PlanSteps.list: the model Worker reads no goal plan" })
       )
-    },
-    Effect.provide(sourcesWith({}))
+    })
   )
-)
+})
 
 it.effect(
   "fails at start when the Worker is given a token but no organization",
@@ -49,6 +48,6 @@ it.effect(
         KNOWLEDGE_GITHUB_REPO: "inventory-import"
       })
     ).pipe(Effect.exit)
-    assertTrue(Exit.hasDies(exit))
+    assertTrue(exit.pipe(Exit.hasDies))
   })
 )
