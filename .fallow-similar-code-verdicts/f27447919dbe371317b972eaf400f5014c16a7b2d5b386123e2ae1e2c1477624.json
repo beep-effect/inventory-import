@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f27447919dbe371317b972eaf400f5014c16a7b2d5b386123e2ae1e2c1477624",
+  "review_key": "similar-code:review:v1:984b0922ad64124f83267b979b3aa4f32c4365163d4c10a326473a951d2ba645",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "goalFiles cellsOf splits a table row into cells as Decisions.rules.ts cellsOf does. The model Worker's PlanSteps and GoalDone probe read a goal's SPEC and PLAN by the same rules as `bun run beep goals done` (decision 2026-12-17-a-goal-done-probe-holds-when-its-files-say-done), so this mirrors the CLI's reading. packages/knowledge/host runs in the model Worker and may not import @beep/repo-cli, which is repository tooling; one shared implementation would need a new runtime package of Markdown row and frontmatter rules, which is a decision for Benjamin, not this change."
+}
