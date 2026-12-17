@@ -274,17 +274,29 @@ function NoLongerPending() {
   )
 }
 
-/** The read's failure in the person's words, with Try again. */
-function SigningReadFailed(props: { readonly failure: unknown; readonly onRetry: () => void }) {
-  const words = said(props.failure)
-  return (
-    <ReadFailed
-      title={signingWords.readFailed}
-      sentence={words.sentence}
-      reference={words.reference}
-      onRetry={props.onRetry}
-    />
-  )
+/**
+ * What the page shows, from the read and the two rulings: the answer and its pending claim, whether a ruling was
+ * recorded, the read's failure, and whether nothing is left to sign.
+ */
+const signingView = ({
+  read,
+  accepted,
+  returned
+}: {
+  readonly read: AsyncResult.AsyncResult<PendingProposalAnswer, unknown>
+  readonly accepted: AsyncResult.AsyncResult<RulingRecorded, unknown>
+  readonly returned: AsyncResult.AsyncResult<RulingRecorded, unknown>
+}) => {
+  const answer = AsyncResult.value(read)
+  const recorded = AsyncResult.isSuccess(accepted) || AsyncResult.isSuccess(returned)
+  const failed = AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none()
+  return {
+    answer,
+    pending: O.flatMap(answer, O.liftPredicate(PendingProposalAnswer.guards.Pending)),
+    recorded,
+    failed,
+    settled: recorded || O.isSome(failed) || O.exists(answer, PendingProposalAnswer.guards.NotPending)
+  }
 }
 
 /** The proposal as read: loading, failed, no longer waiting, or the claim to sign. */
@@ -294,7 +306,17 @@ function SigningBody(props: {
   readonly pending: O.Option<PendingProposalAnswer.Pending>
   readonly onRetry: () => void
 }) {
-  if (O.isSome(props.failed)) return <SigningReadFailed failure={props.failed.value} onRetry={props.onRetry} />
+  if (O.isSome(props.failed)) {
+    const words = said(props.failed.value)
+    return (
+      <ReadFailed
+        title={signingWords.readFailed}
+        sentence={words.sentence}
+        reference={words.reference}
+        onRetry={props.onRetry}
+      />
+    )
+  }
   if (O.isNone(props.answer)) return <SigningLoading />
   return O.match(props.pending, {
     onNone: () => <NoLongerPending />,
@@ -314,11 +336,7 @@ export function SigningPage() {
   const [accepted, accept] = useAtom(acceptAndSign)
   const [returned, reject] = useAtom(rejectAndSign)
   const chosen = useAtomValue(returnReasonChosen)
-  const answer = AsyncResult.value(read)
-  const pending = O.flatMap(answer, O.liftPredicate(PendingProposalAnswer.guards.Pending))
-  const recorded = AsyncResult.isSuccess(accepted) || AsyncResult.isSuccess(returned)
-  const failed = AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none()
-  const settled = recorded || O.isSome(failed) || O.exists(answer, PendingProposalAnswer.guards.NotPending)
+  const { answer, pending, recorded, failed, settled } = signingView({ read, accepted, returned })
   const acceptNow = () => O.match(pending, { onNone: () => {}, onSome: (one) => accept(one) })
   const rejectAgain = () =>
     O.match(O.all({ one: pending, returnReason: chosen }), {
