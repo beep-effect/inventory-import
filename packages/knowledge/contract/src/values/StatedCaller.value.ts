@@ -50,7 +50,7 @@ export const statedCallerHeader = "x-knowledge-stated-caller"
  * import * as S from "effect/Schema"
  * import { StatedCaller } from "@inventory/knowledge-contract/values/StatedCaller.value"
  *
- * const stated = S.decodeUnknownOption(StatedCaller)(
+ * const stated = S.decodeOption(StatedCaller)(
  *   '{"_tag":"Agent","organizationId":"org_prairie","memberId":"mem_dana","role":"editor","run":{"agent":"Claude","maxRole":"editor"}}'
  * )
  * O.map(stated, (agent) => agent.run.agent) // => O.some("Claude")
