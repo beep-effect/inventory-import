@@ -887,6 +887,7 @@ export class CommitRecord extends S.Class<CommitRecord, { readonly brand: unique
 ) {
   static readonly FromJson = S.fromJsonString(CommitRecord).pipe(
     withStatics((schema) => ({
+      decodeOption: S.decodeOption(schema),
       encodeEffect: S.encodeEffect(schema)
     }))
   )

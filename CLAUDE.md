@@ -53,7 +53,8 @@ that would fail if you got it wrong. Follow the screen checks below for anything
 When reviewing the repository, judge onboarding by how soon a [new agent](goals/reference-grade/history/2026-12-15-inside-trials.md)
 can make and verify a correct change. Credit rules that prevent mistakes or give a precise repair. If a check
 wastes time, misleads the agent or misses a defect, show the example. The number of conventions a person
-would have to memorize is a poor measure of how well agents can work here.
+would have to memorize is a poor measure of how well agents can work here. [REVIEWING.md](REVIEWING.md) says
+what the repository claims, what would disprove it and what is weak today.
 
 ## How we work
 
@@ -78,7 +79,11 @@ would have to memorize is a poor measure of how well agents can work here.
   scope names a place (workspace, exploration, `scratch` or `repo`). The `Change-Class:` trailer lists the classes
   derived from staged paths. Add `doc-comment` for a documentation comment. The hook also fills `Advances: goals/<slug>`
   on a goal branch. Append `#<step>` to name a numbered plan step. Check with `bun run beep commits check origin/main..HEAD`.
-  CI reports these findings during the observation week. Run `bun run check:changed` before every commit and
+  CI enforces this check on every non-merge commit added by a pull request opened from 2026-12-16 22:52:51 UTC
+  onward. Earlier pull requests keep reporting on each push and reopen.
+  Read a landed record with `bun run beep commits record --trailers <merge>`. Fetch the notes first with
+  `git fetch origin refs/notes/commit-record:refs/notes/commit-record` once published. Without a readable note the CLI
+  reconstructs the record from branch history. Run `bun run check:changed` before every commit and
   the [publication checks](docs/publication.md) before publishing. The pre-push hook runs the first stage of CI's plan for the
   prospective merge, the laws the change touches; the heavier checks are CI's. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
   reason in the commit message.

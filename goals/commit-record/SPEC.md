@@ -47,21 +47,21 @@ signed ([decision](../../explorations/change-taxonomy/decisions/2026-12-05-the-c
 
 ## Acceptance
 
-- [ ] `ChangeClass`, the path rules and the alias table are in one module, read by `changes census` and `commits`;
+- [x] `ChangeClass`, the path rules and the alias table are in one module, read by `changes census` and `commits`;
       `bun run beep changes census` prints the same numbers as research 04's "Read through the answers".
-- [ ] `bun run beep commits check origin/main..HEAD` reports each refused message with the rule and the fix, held by
+- [x] `bun run beep commits check origin/main..HEAD` reports each refused message with the rule and the fix, held by
       table tests of a wrong type, a kind-word scope, a goal-slug scope, a missing or wrong `Change-Class`, an added
       `doc-comment`, and an `Advances:` naming a step that does not exist.
 - [ ] A commit made in a fresh worktree has `Change-Class:` pre-filled from its staged paths, and on a branch
       `<goal>/...` an `Advances:` naming that goal.
-- [ ] The check runs on every pull request, report-only, and its week of reports is written in PLAN before it
+- [x] The check runs on every pull request, report-only, and its week of reports is written in PLAN before it
       enforces.
 - [ ] A merged pull request's merge commit carries its range's trailers, read with
       `git log -1 --format='%(trailers)'`; or, if the merge queue drops them, Benjamin's choice of record is a
       decision and that record is read instead.
-- [ ] `bun run beep commits query --class schema --since <date>` lists the matching commits as JSON lines, old and
+- [x] `bun run beep commits query --class schema --since <date>` lists the matching commits as JSON lines, old and
       new.
-- [ ] `docs/commands.md` and the commit rule in `CLAUDE.md` say what a message holds.
+- [x] `docs/commands.md` and the commit rule in `CLAUDE.md` say what a message holds.
 
 ## Decisions
 
