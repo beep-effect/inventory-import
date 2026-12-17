@@ -22,7 +22,6 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
-import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
@@ -67,6 +66,7 @@ import {
 import type { ModelBinding } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import { CatalogTwins, TestFetch, testOrigin } from "./support/app.ts"
+import { answeredBy } from "./support/binding.ts"
 
 const organizationId = OrganizationId.make("org_prairie")
 const item = WorkItemRef.make("goals/knowledge-surfaces#4")
@@ -122,14 +122,6 @@ const hosted = modelsOn({
   knowledgeStores,
   receipts: processReceiptKey
 })
-
-/** A binding whose every request `answer` answers, as a Worker answers its `fetch`. */
-const answeredBy = <E>(
-  answer: Effect.Effect<HttpServerResponse.HttpServerResponse, E, HttpServerRequest.HttpServerRequest | Scope.Scope>
-): ModelBinding => {
-  const handler = HttpEffect.toWebHandler(answer)
-  return { fetch: (input, init) => handler(new Request(input, init)) }
-}
 
 /** The binding answered by the model Worker's own fetch, on `hosted`. */
 const modelWorker = Effect.fnUntraced(function* (): Effect.fn.Return<ModelBinding, never, Scope.Scope> {

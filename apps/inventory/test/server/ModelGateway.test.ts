@@ -28,7 +28,6 @@ import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -70,6 +69,7 @@ import { ModelRoute } from "../../src/server/Model.route.ts"
 import type { ModelBinding } from "../../src/server/Models.service.ts"
 import { ModelAllowanceOverUsage, Models, StageUploadOverCatalog } from "../../src/server/Models.service.ts"
 import { CatalogTwins, TestFetch, testOrigin } from "./support/app.ts"
+import { answeredBy } from "./support/binding.ts"
 import { recordingTracer } from "./support/spans.ts"
 
 const ana = Member.make({
@@ -147,14 +147,6 @@ const bindingTo = Effect.fnUntraced(function* (
   const worker = yield* Effect.provideContext(modelsWorker, hosted)
   return answeredBy(worker.fetch)
 })
-
-/** A binding whose every request `answer` answers, as a Worker answers its `fetch`. */
-const answeredBy = <E>(
-  answer: Effect.Effect<HttpServerResponse.HttpServerResponse, E, HttpServerRequest.HttpServerRequest | Scope.Scope>
-): ModelBinding => {
-  const handler = HttpEffect.toWebHandler(answer)
-  return { fetch: (input, init) => handler(new Request(input, init)) }
-}
 
 /** A binding whose every fetch fails at once, as the platform's does when the Worker it names cannot be reached. */
 const unreachable: ModelBinding = {

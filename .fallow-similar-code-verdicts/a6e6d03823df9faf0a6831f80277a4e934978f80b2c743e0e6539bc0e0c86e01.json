@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6e6d03823df9faf0a6831f80277a4e934978f80b2c743e0e6539bc0e0c86e01",
+  "review_key": "similar-code:review:v1:3f0a3b1bd4685ea5a969c675fad9b89c586c3dfb62b82467259d0cf88f94d84c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeRoutes lists the routes and middleware the Worker serves; inMemoryApp is the test app with no address limit, through inMemoryAppLimited, which serves makeRoutes over in-memory stores. The test app reuses makeRoutes; their shared shape is Layer composition."
+}
