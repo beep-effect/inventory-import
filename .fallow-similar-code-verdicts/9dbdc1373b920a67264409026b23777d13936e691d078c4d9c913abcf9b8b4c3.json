@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9dbdc1373b920a67264409026b23777d13936e691d078c4d9c913abcf9b8b4c3",
+  "review_key": "similar-code:review:v1:072894c4a0ed0af950b7c8029a2545dcd3c9f4e5ddb52e898614986f5f4a43ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nonceOf is production delivery dedup truncated to 12 bytes; digest is a tooling test fixture over the full digest. A test helper and a production nonce."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10616c3ad4cd0f86d361e59c5aa765045f72690bb91198a15536f1253e89fb2b",
+  "review_key": "similar-code:review:v1:c3e057f907c3b613ac705b91434185099df420f6daf2a2ba37a246cd5b28e5bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "digestAt (access host) hashes origin plus a redacted demo ticket in full for a sign-in proof; nonceOf hashes an event key and truncates it for Discord. Different contexts, inputs and outputs."
+}
