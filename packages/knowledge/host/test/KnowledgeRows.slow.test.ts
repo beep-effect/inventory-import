@@ -92,11 +92,15 @@ layer(database)("knowledge projection rows on D1", (it) => {
       const { store, land } = yield* applied(at.projection)
       yield* store.write({ stream: at.stream, seq: 1, update: appliedThen(1) })
       // A write that read the item before its first row landed: its upsert updates no row.
-      const readBefore = yield* land({ ...at, seq: 2, expected: O.none(), state: [2] }).pipe(Effect.flip)
-      expect(readBefore._tag).toBe("D1Error")
+      const readBefore = yield* land({ ...at, seq: 2, expected: O.none(), state: [2] }).pipe(
+        Effect.match({ onFailure: (failure) => failure._tag, onSuccess: () => "Landed" })
+      )
+      expect(readBefore).toBe("D1Error")
       // A write that read the row at a number it no longer holds.
-      const readStale = yield* land({ ...at, seq: 2, expected: O.some(0), state: [2] }).pipe(Effect.flip)
-      expect(readStale._tag).toBe("D1Error")
+      const readStale = yield* land({ ...at, seq: 2, expected: O.some(0), state: [2] }).pipe(
+        Effect.match({ onFailure: (failure) => failure._tag, onSuccess: () => "Landed" })
+      )
+      expect(readStale).toBe("D1Error")
       const afterRefusals = yield* storedOf(at)
       expect(afterRefusals).toEqual([{ seq: 1, state: "[1]", marks: 1 }])
       // At the number it was read at, the same write lands with its marker.
@@ -104,8 +108,10 @@ layer(database)("knowledge projection rows on D1", (it) => {
       const landed = yield* storedOf(at)
       expect(landed).toEqual([{ seq: 2, state: "[1,2]", marks: 2 }])
       // The same event landed again over its own row fails on its marker's key, and its upsert is undone with it.
-      const twice = yield* land({ ...at, seq: 2, expected: O.some(2), state: [1, 2, 2] }).pipe(Effect.flip)
-      expect(twice._tag).toBe("D1Error")
+      const twice = yield* land({ ...at, seq: 2, expected: O.some(2), state: [1, 2, 2] }).pipe(
+        Effect.match({ onFailure: (failure) => failure._tag, onSuccess: () => "Landed" })
+      )
+      expect(twice).toBe("D1Error")
       const afterTwice = yield* storedOf(at)
       expect(afterTwice).toEqual([{ seq: 2, state: "[1,2]", marks: 2 }])
     })

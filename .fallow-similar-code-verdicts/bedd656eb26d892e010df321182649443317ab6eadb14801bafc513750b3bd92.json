@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bedd656eb26d892e010df321182649443317ab6eadb14801bafc513750b3bd92",
+  "review_key": "similar-code:review:v1:74c6248d16b6de3a4a08e0e48e8ca6a9fc3a31e5bf6c80c892750ddb3defded5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "knowledgeChecks builds the column checks of the knowledge tables from their row schemas; activityChecks those of the access host's activity table. Each is one call of the shared columnChecks and encodedRules over its own context's rows; what repeats is that call."
+}
