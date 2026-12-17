@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7cb264084bec98c445396c68c4c392eea8de1f4db609e559f13865569e33c89a",
+  "review_key": "similar-code:review:v1:7a1d18fcc9c2033cb45b282dbf46bf058215223bbcd2313c65578bc2d8f29b55",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "knowledgeChecks builds the column checks of the knowledge tables; activityChecks those of Access's activity table from ActivityStorageRow. Both are one call of the shared columnChecks and encodedRules with their own table names and row schemas, in different contexts."
+}
