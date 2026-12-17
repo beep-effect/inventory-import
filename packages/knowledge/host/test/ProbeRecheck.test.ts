@@ -1,5 +1,5 @@
 /**
- * Test 10: the hourly recheck, on the knowledge model over the memory platform. A step is published Blocked, waiting
+ * The hourly recheck, on the knowledge model over the memory platform. A step is published Blocked, waiting
  * on pull request 704; the pull request merges; one run raises one `Recheck` challenge proposing Cleared with the
  * published version's own support, and the published answer stays as it was. A second run, an hour later, is refused
  * `AlreadyChallenged` and raises nothing.
@@ -105,7 +105,7 @@ const blocked = Submit.Command.make({
   note: O.none()
 })
 
-/** Benjamin's accept of the Blocked claim at head zero, its ruling digest signed for the command id it is sent under. */
+/** The administrator's accept of the Blocked claim at head zero, its ruling digest signed for its command id. */
 const acceptId = "accept-p-blocked"
 const proposalDigest = validatedProposalDigest(blocked)
 const accepted = Accept.Command.make({
@@ -137,7 +137,7 @@ const accepted = Accept.Command.make({
 /** The memory platform, delivering only when drained, on a clock that stands after the merge. */
 const memory = InMemory.make({ manual: true, now: () => DateTime.toEpochMillis(platformNow) })
 
-/** The knowledge model with its stores in memory, the probe reader answering the merge, and the stores kept in view. */
+/** The knowledge model on the memory platform, its stores in view, and the probe reader answering the merge. */
 const RecheckHost = Knowledge.layer(KnowledgeHandlers).pipe(
   Layer.provideMerge(
     Layer.mergeAll(
@@ -157,15 +157,11 @@ const versionsOf = (state: WorkItemState): ReadonlyArray<Version> =>
 
 /** The pending proposals of a step that the recheck raised. */
 const challengesOf = (state: WorkItemState): ReadonlyArray<Proposal> =>
-  A.filter(A.fromIterable(HashMap.values(reviewOf(state).pending)), (proposal) =>
-    Proposer.guards.Recheck(proposal.proposer)
+  reviewOf(state).pending.pipe(
+    HashMap.values,
+    A.fromIterable,
+    A.filter((proposal) => Proposer.guards.Recheck(proposal.proposer))
   )
-
-/** What a send answered, as a person reads it: committed, or the refusal by name. */
-const answered = Result.match({
-  onSuccess: () => "Committed",
-  onFailure: (refusal: { readonly _tag: string }) => refusal._tag
-})
 
 layer(RecheckHost)("the hourly probe recheck", (it) => {
   it.effect(
@@ -183,13 +179,14 @@ layer(RecheckHost)("the hourly probe recheck", (it) => {
       const ruled = yield* steps
         .send(accepted, { commandId: acceptId })
         .pipe(Effect.provideService(CurrentActor, benjamin), Effect.result)
-      expect([answered(submitted), answered(ruled)]).toEqual(["Committed", "Committed"])
+      expect(submitted).toMatchObject({ _tag: "Success" })
+      expect(ruled).toMatchObject({ _tag: "Success" })
       yield* memory.control.drain
       const before = yield* steps.get(ref)
       expect(A.map(versionsOf(before), (version) => version.state)).toEqual(["Blocked"])
 
       const first = yield* recheckProbes(
-        RecheckRun.make({ organizationId, firedAt: DateTime.makeUnsafe("2026-12-03T10:30:00.000Z") })
+        RecheckRun.make({ organizationId, startedAt: DateTime.makeUnsafe("2026-12-03T10:30:00.000Z") })
       ).pipe(Effect.result)
       expect(first).toEqual(Result.succeed(RecheckTotals.make({ raised: 1, alreadyChallenged: 0, refused: 0 })))
       const afterFirst = yield* steps.get(ref)
@@ -207,7 +204,7 @@ layer(RecheckHost)("the hourly probe recheck", (it) => {
       ])
 
       const second = yield* recheckProbes(
-        RecheckRun.make({ organizationId, firedAt: DateTime.makeUnsafe("2026-12-03T11:30:00.000Z") })
+        RecheckRun.make({ organizationId, startedAt: DateTime.makeUnsafe("2026-12-03T11:30:00.000Z") })
       ).pipe(Effect.result)
       expect(second).toEqual(Result.succeed(RecheckTotals.make({ raised: 0, alreadyChallenged: 1, refused: 0 })))
       const afterSecond = yield* steps.get(ref)
