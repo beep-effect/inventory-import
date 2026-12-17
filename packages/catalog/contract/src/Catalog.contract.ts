@@ -58,6 +58,7 @@ import { RowId } from "./values/RowId.id.ts"
  *
  * The submitted text does not identify a Discord channel.
  *
+ * @see {@link InvalidTeamChannel.Encoded} for what the server answers: the tag and the sentence that says how to enter the ID
  * @category errors
  */
 export class InvalidTeamChannel extends S.TaggedError<InvalidTeamChannel, { readonly brand: unique symbol }>(
@@ -76,6 +77,7 @@ export declare namespace InvalidTeamChannel {
   /**
    * The refusal sent to the administrator.
    *
+   * @see {@link InvalidTeamChannel} for how the schema reads this answer
    * @category models
    */
   export interface Encoded {
