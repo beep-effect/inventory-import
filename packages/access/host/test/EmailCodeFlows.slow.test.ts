@@ -294,7 +294,8 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
       expect((yield* call({ path: "/email-otp/request-password-reset", body, cookie })).status).toBe(404)
       expect((yield* call({ path: "/sign-in/email-otp", body, cookie })).status).toBe(404)
       const mailbox = yield* SyntheticMailbox
-      expect(yield* mailbox.received).toHaveLength(0)
+      const beforeVerification = yield* mailbox.received
+      expect(beforeVerification).toHaveLength(0)
       expect((yield* call({ path, body, cookie })).status).toBe(200)
       const expired = yield* newestCode
       expect(
@@ -312,7 +313,8 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
       expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, emailVerified: true })])
       expect((yield* call(verify)).status).toBe(403)
       expect((yield* call({ path, body, cookie })).status).toBe(403)
-      expect(yield* mailbox.received).toHaveLength(2)
+      const afterVerification = yield* mailbox.received
+      expect(afterVerification).toHaveLength(2)
     })
   )
 

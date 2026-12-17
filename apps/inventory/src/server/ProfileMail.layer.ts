@@ -33,7 +33,10 @@ const decode = S.decodeUnknownOption(
  *
  * @category constructors
  */
-export const profileMailbox = (env: Pick<Env, "BETTER_AUTH_URL" | "PROFILE_VERIFICATION_MAIL">) =>
+export const profileMailbox = (env: {
+  readonly BETTER_AUTH_URL?: string
+  readonly PROFILE_VERIFICATION_MAIL?: string
+}) =>
   decode(env.PROFILE_VERIFICATION_MAIL).pipe(
     O.filter(({ origin }) => env.BETTER_AUTH_URL === origin || env.BETTER_AUTH_URL === origin + "/"),
     O.map(({ origin, recipient, from, key }) => ({
