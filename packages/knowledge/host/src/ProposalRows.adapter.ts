@@ -26,25 +26,23 @@ import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.v
 import { projectionRows } from "./internal/projectionRows.ts"
 
 /** A work item's review rows as `knowledgeRow` stores them: the port's `ReviewStream`, as JSON. */
-const ReviewStreamJson: S.Codec<ReviewStream, string> = S.fromJsonString(
-  S.toCodecJson(
-    S.Struct({
-      organizationId: OrganizationId,
-      head: Revision,
-      withdrawnAt: S.Option(S.DateTimeUtc),
-      proposals: S.HashMap(
-        ProposalId,
-        S.Struct({
-          proposal: Proposal,
-          status: ProposalStatus,
-          returnReason: S.Option(ReturnReason),
-          settledAt: S.Option(S.DateTimeUtc),
-          ruling: S.Option(S.Struct({ openedAt: S.DateTimeUtc, at: S.DateTimeUtc }))
-        })
-      )
-    })
-  )
-)
+const ReviewStreamJson: S.Codec<ReviewStream, string> = S.toCodecJson(
+  S.Struct({
+    organizationId: OrganizationId,
+    head: Revision,
+    withdrawnAt: S.Option(S.DateTimeUtc),
+    proposals: S.HashMap(
+      ProposalId,
+      S.Struct({
+        proposal: Proposal,
+        status: ProposalStatus,
+        returnReason: S.Option(ReturnReason),
+        settledAt: S.Option(S.DateTimeUtc),
+        ruling: S.Option(S.Struct({ openedAt: S.DateTimeUtc, at: S.DateTimeUtc }))
+      })
+    )
+  })
+).pipe(S.fromJsonString)
 
 /**
  * `ProposalRows` over the D1 client in context.

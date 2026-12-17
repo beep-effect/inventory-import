@@ -41,10 +41,10 @@ const database = D1Test.layer(
 )
 
 /** A trial projection that keeps, for each stream, the number of every event it applied, in the order applied. */
-const applied = (projection: string) => projectionRows({ projection, state: S.fromJsonString(S.Array(S.Int)) })
+const applied = (projection: string) => projectionRows({ projection, state: S.Int.pipe(S.Array, S.fromJsonString) })
 /** What the trial projection makes of event `seq`: the numbers it applied before, and this one. */
 const appliedThen = (seq: number) => (previous: O.Option<ReadonlyArray<number>>) =>
-  A.append(A.flatten(O.toArray(previous)), seq)
+  previous.pipe(O.toArray, A.flatten, A.append(seq))
 
 /** A trial projection's stored row of one stream, with how many markers it has: none when no row is stored. */
 const storedOf = Effect.fnUntraced(function* (at: {

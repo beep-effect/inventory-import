@@ -137,12 +137,12 @@ export const projectionRows = Effect.fnUntraced(function* <T>(source: {
     stream,
     seq,
     update
-  }): Effect.fn.Return<void> {
-    const found = yield* stored(stream).pipe(Effect.orDie)
+  }): Effect.fn.Return<void, D1Error | S.SchemaError> {
+    const found = yield* stored(stream)
     if (O.exists(found, (row) => row.seq >= seq)) return
     const expected = O.map(found, (row) => row.seq)
-    yield* land({ stream, seq, expected, state: update(O.map(found, (row) => row.state)) }).pipe(Effect.orDie)
-  })
+    yield* land({ stream, seq, expected, state: update(O.map(found, (row) => row.state)) })
+  }, Effect.orDie)
 
   const rows: RowStore<T>["rows"] = all(undefined).pipe(
     Effect.map(A.map((row) => row.state)),

@@ -35,7 +35,7 @@ export const VersionRowsD1: Layer.Layer<VersionRows, never, D1 | D1Client.D1Clie
   Effect.gen(function* () {
     const { store } = yield* projectionRows({
       projection: "VersionRows",
-      state: S.fromJsonString(S.toCodecJson(WorkItemState))
+      state: WorkItemState.pipe(S.toCodecJson, S.fromJsonString)
     })
     const write: VersionRowsShape["write"] = store.write
     const rows: VersionRowsShape["rows"] = store.rows
