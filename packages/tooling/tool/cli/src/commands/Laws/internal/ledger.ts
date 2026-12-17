@@ -1651,6 +1651,12 @@ export type EditLedger = (at: {
   readonly shard: string
 }) => Effect.Effect<Ledger, RepoError, Repo>
 
+// Only an ancestor package can own this file. Include the root ledger even for a new folder.
+const editTreePaths = (folder: string) => {
+  const parents = A.scan(Str.split(folder, "/"), "", (prefix, name) => `${prefix}${name}/`)
+  return A.flatMap(parents, (prefix) => [`${prefix}package.json`, `${prefix}ledgers/`])
+}
+
 interface EditTree {
   readonly commit: string
   readonly files: HashSet.HashSet<string>
@@ -1664,6 +1670,7 @@ interface EditTree {
  * @category constructors
  */
 export const editLedger = (): EditLedger => {
+  let bases = HashMap.empty<string, string>()
   let trees = HashMap.empty<string, EditTree>()
   let parts = HashMap.empty<string, Ledger>()
   return Effect.fn("ledger.editLedger")(function* (
@@ -1671,13 +1678,28 @@ export const editLedger = (): EditLedger => {
   ): Effect.fn.Return<Ledger, RepoError, Repo> {
     const { file, shard } = at
     const repo = yield* Repo
-    const known = HashMap.get(trees, repo.root)
+    const folder = repo.dirname(file)
+    const directory = A.join([repo.root, folder], "\0")
+    const known = HashMap.get(trees, directory)
     const tree = yield* O.match(known, {
       onSome: Effect.succeed,
       onNone: Effect.fnUntraced(function* (): Effect.fn.Return<EditTree, RepoError, Repo> {
-        const base = yield* leftMain()
+        const base = yield* O.match(HashMap.get(bases, repo.root), {
+          onSome: Effect.succeedSome,
+          onNone: leftMain
+        })
         if (O.isNone(base)) return yield* RepoError.make({ path: shard, message: "No merge base with main" })
-        const listed = yield* repo.run("git", ["ls-tree", "-r", "-z", "--name-only", base.value])
+        bases = HashMap.set(bases, repo.root, base.value)
+        const listed = yield* repo.run("git", [
+          "--literal-pathspecs",
+          "ls-tree",
+          "-r",
+          "-z",
+          "--name-only",
+          base.value,
+          "--",
+          ...editTreePaths(folder)
+        ])
         if (listed.code !== 0) return yield* RepoError.make({ path: shard, message: listed.stderr })
         const files = yield* readEntries(listed.stdout)
         const found = {
@@ -1685,7 +1707,7 @@ export const editLedger = (): EditLedger => {
           files: HashSet.fromIterable(A.filter(files, Str.includes("ledgers/"))),
           packages: packageFolders(files)
         }
-        trees = HashMap.set(trees, repo.root, found)
+        trees = HashMap.set(trees, directory, found)
         return found
       })
     })
