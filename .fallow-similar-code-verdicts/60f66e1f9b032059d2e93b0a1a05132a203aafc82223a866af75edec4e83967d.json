@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60f66e1f9b032059d2e93b0a1a05132a203aafc82223a866af75edec4e83967d",
+  "review_key": "similar-code:review:v1:92a63a823f1cacc5ac47e1147abf6fb3ed77f4cb653326d20f6e9949db381d38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A passkey belongs to a user and keeps a credential ID, public key, signature counter and backup flag. A session records token expiry, request metadata and the active organization. Only their common column and account reference builders are shared."
+}

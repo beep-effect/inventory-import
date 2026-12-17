@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c792c1f380f271f6b6f0a7a5902d8dbaa8d0a823e5578df540502e847173b041",
+  "review_key": "similar-code:review:v1:197aa50526f1aa35894bfd083314518179f1f3d16b1d0c0fa2d7b64edbfa5309",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "An OAuth resource defines the audience, allowed scopes and token policy. A passkey is a device credential owned by a user. The shared column constructors already supply the id and timestamp conventions."
+}

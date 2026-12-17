@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:740cd7b3d44c4c872683fcb47ecd16c1bdfb05852caf44a4c75acb1f93fb4ed2",
+  "review_key": "similar-code:review:v1:6241b9fff5a9452c9cd908dc822a9ab326ebe0f43eb55150cf3b27d00ce60706",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "goalFiles linesOf marks each line inside a code fence, as RuleChecks.rules.ts markedLines does, so a fenced example table is not read as the plan. The model Worker's PlanSteps and GoalDone probe read a goal's SPEC and PLAN by the same rules as `bun run beep goals done` (decision 2026-12-17-a-goal-done-probe-holds-when-its-files-say-done), so this mirrors the CLI's reading. packages/knowledge/host runs in the model Worker and may not import @beep/repo-cli, which is repository tooling; one shared implementation would need a new runtime package of Markdown row and frontmatter rules, which is a decision for Benjamin, not this change."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d600e4719c74bbe180d3a51f036736cb9ac53e6da8b8668e0e0a09820b31f934",
+  "review_key": "similar-code:review:v1:d01a8cb07841d3b94ad37a986469ea3848a1bf66b26acd32995c7f3ba0fc2137",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The social fixture installs test Google and Microsoft providers on a memory store. The passkey fixture varies account stores and workspace links to exercise WebAuthn. The shared Better Auth composition is already in composeAuth."
+}

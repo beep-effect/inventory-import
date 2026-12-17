@@ -8,7 +8,7 @@
 
 import { primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { knowledgeChecks } from "./internal/knowledgeChecks.ts"
+import { knowledgeProposalRowChecks } from "./internal/knowledgeChecks.ts"
 
 /**
  * One proposal of one work item and the ruling that settled it, if any, under the organization owning the item.
@@ -30,8 +30,5 @@ export const knowledgeProposalRow = sqliteTable(
     proposalId: text("proposalId").notNull(),
     state: text("state").notNull()
   },
-  (t) => [
-    ...knowledgeChecks({ table: "knowledgeProposalRow", columns: t }),
-    primaryKey({ columns: [t.organizationId, t.stream, t.proposalId] })
-  ]
+  (t) => [...knowledgeProposalRowChecks(t), primaryKey({ columns: [t.organizationId, t.stream, t.proposalId] })]
 )

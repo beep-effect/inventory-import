@@ -29,6 +29,8 @@ import { organizationKeys } from "./OrganizationKeys.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { organizationSso } from "./Sso.config.ts"
 import { memberUsernames } from "./Username.config.ts"
+import type { WorkspaceLinks } from "./WorkspaceLinks.config.ts"
+import { workspaceLinks } from "./WorkspaceLinks.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
 
 /**
@@ -44,6 +46,8 @@ export const authPlugins = (input: {
   readonly agent?: AuthPluginDeclaration
   /** The exact deployment origin for WebAuthn; none when this handler serves no passkeys. */
   readonly passkeySite: O.Option<URL>
+  /** A site with a private review mailbox can offer individual demo workspaces. */
+  readonly demo?: O.Option<WorkspaceLinks>
   /** The browser challenge configured for this website. */
   readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
@@ -71,6 +75,13 @@ export const authPlugins = (input: {
   accountOperators({ operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) }),
   ...O.toArray(O.fromUndefinedOr(input.recovery)),
   ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
+  ...O.fromUndefinedOr(input.demo).pipe(
+    O.flatten,
+    O.map((links) =>
+      workspaceLinks({ links, operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) })
+    ),
+    O.toArray
+  ),
   ...input.usernames.pipe(O.map(memberUsernames), O.toArray),
   browserAccounts,
   browserHandoff,

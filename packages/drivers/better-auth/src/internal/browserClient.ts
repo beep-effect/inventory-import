@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import { oauthProviderClient } from "@better-auth/oauth-provider/client"
 import { passkeyClient } from "@better-auth/passkey/client"
@@ -20,10 +22,11 @@ import {
 
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
-import type { BrowserClient } from "../BetterAuthClient.service.ts"
+import type { BrowserClient, PasskeyCalls } from "../BetterAuthClient.service.ts"
 
 /** What the client is made with: nothing in the browser; a test names an address and a fetch of its own. */
 type ClientOptions = Pick<NonNullable<Parameters<typeof createAuthClient>[0]>, "baseURL" | "fetchOptions">
+type FreshPasskeyHeaders = R.ReadonlyRecord<string, string>
 
 const pageHeaders: NonNullable<ClientOptions["fetchOptions"]> = {
   onRequest: (context) => {
@@ -35,25 +38,55 @@ const pageHeaders: NonNullable<ClientOptions["fetchOptions"]> = {
  *
  * @category constructors
  */
-export const makeBrowserClient = (options: ClientOptions) =>
+export const makeBrowserClient = ({
+  freshPasskeyHeaders,
+  ...options
+}: ClientOptions & { readonly freshPasskeyHeaders?: FreshPasskeyHeaders }) =>
   createAuthClient({
     ...options,
     plugins: [
       oauthProviderClient(),
       passkeyClient(),
+      ...O.fromUndefinedOr(freshPasskeyHeaders).pipe(O.map(freshPasskeyPlugin), O.toArray),
       organizationClient({ teams: { enabled: true }, dynamicAccessControl: { enabled: true } }),
       emailOTPClient(),
       usernameClient(),
-      twoFactorClient({ twoFactorPage: "/?verify=authenticator" })
+      // The second factor is a step of the sign-in card: the page stays, and the driver reads the methods from the answer.
+      // decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
+      twoFactorClient({ onTwoFactorRedirect: () => undefined })
     ]
   })
+
+const freshPasskeyPlugin = (headers: FreshPasskeyHeaders) => ({
+  id: "fresh-passkey-account",
+  fetchPlugins: [
+    {
+      id: "fresh-passkey-account",
+      name: "Fresh passkey account",
+      hooks: {
+        onRequest: ({ url, headers: requestHeaders }: { readonly url: URL | string; readonly headers: Headers }) => {
+          const path = new URL(url).pathname
+          if (
+            Str.endsWith(path, "/passkey/generate-authenticate-options") ||
+            Str.endsWith(path, "/passkey/verify-authentication") ||
+            Str.endsWith(path, "/passkey/generate-register-options") ||
+            Str.endsWith(path, "/passkey/verify-registration")
+          ) {
+            for (const [name, value] of R.toEntries(headers)) requestHeaders.set(name, value)
+          }
+        }
+      }
+    }
+  ]
+})
 
 /**
  * The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret.
  *
  * @category constants
  */
-const native = makeBrowserClient({ fetchOptions: pageHeaders })
+const pageOptions = { fetchOptions: pageHeaders }
+const native = makeBrowserClient(pageOptions)
 
 /**
  * Session, account and organization operations used by the lazy browser driver.
@@ -63,16 +96,38 @@ const native = makeBrowserClient({ fetchOptions: pageHeaders })
 export const browserClient: BrowserClient = native
 
 /**
+ * Passkey operations for a Better Auth browser client. The plugin takes per-call fetch options for verification
+ * only, so a fresh ceremony uses its own client with a hook for both the options and verification requests.
+ *
+ * @category constructors
+ */
+export const makePasskeyCalls = ({
+  client,
+  options
+}: {
+  readonly client: ReturnType<typeof makeBrowserClient>
+  readonly options: ClientOptions
+}): PasskeyCalls => {
+  const ceremonyClient = (headers: FreshPasskeyHeaders | undefined) =>
+    O.match(O.fromUndefinedOr(headers), {
+      onNone: () => client,
+      onSome: (freshPasskeyHeaders) => makeBrowserClient({ ...options, freshPasskeyHeaders })
+    })
+
+  return {
+    add: ({ name, fetchOptions }) => ceremonyClient(fetchOptions?.headers).passkey.addPasskey({ name }),
+    signIn: (options) => ceremonyClient(options?.fetchOptions?.headers).signIn.passkey(),
+    list: (options) => client.passkey.listUserPasskeys(options),
+    remove: client.passkey.deletePasskey
+  }
+}
+
+/**
  * Passkey operations started by the member from this browser.
  *
  * @category constants
  */
-export const passkeys = {
-  add: native.passkey.addPasskey,
-  signIn: native.signIn.passkey,
-  list: native.passkey.listUserPasskeys,
-  remove: native.passkey.deletePasskey
-}
+export const passkeys = makePasskeyCalls({ client: native, options: pageOptions })
 
 /**
  * Start Google or Microsoft sign-in. The server holds the client secret and refuses an address with no verified account.

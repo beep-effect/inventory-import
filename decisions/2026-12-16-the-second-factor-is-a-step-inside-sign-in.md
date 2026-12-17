@@ -11,6 +11,13 @@ options:
   - "Keep the page load"
 recommended: "A step inside sign-in"
 answer: "A step inside sign-in"
+governs:
+  - packages/drivers/better-auth/src/BetterAuthClient.schema.ts#SignInOutcome
+  - packages/drivers/better-auth/src/BetterAuthClient.service.ts
+  - packages/drivers/better-auth/src/internal/browserClient.ts
+  - packages/access/web/src/SignIn/SignIn.form.ts
+  - packages/access/web/src/SignIn/SignIn.state.ts
+  - packages/access/web/src/SignIn/SecondFactorStep.component.tsx
 ---
 
 **Decision:** after a correct password, an account with an authenticator is sent to a new page load

@@ -25,8 +25,6 @@ import type { SignInRefused } from "./SignIn.form.ts"
 import { signInFormsFor } from "./SignIn.form.ts"
 import { OrganizationNameField, organizationMissing, refusedOf } from "./SignIn.form.ts"
 import { OrganizationNameRefused } from "./values/OrganizationNameRefused.value.ts"
-import type { ShownForm } from "./values/ShownForm.value.ts"
-import type { SignInView } from "./values/SignInView.value.ts"
 
 /**
  * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A client
@@ -44,20 +42,6 @@ export const preloadAuth = Atom.fn(() => withPageContext(auth.preload))
 export const previousLogin = Atom.make(() =>
   O.flatMap(O.fromNullishOr(globalThis.document?.cookie), readLastLoginMethod)
 )
-
-/**
- * Which of the page's two forms is shown.
- *
- * @category constants
- */
-export const shownForm = Atom.make<ShownForm>("SignIn")
-
-/**
- * Which way of signing in the sign-in form shows: the password form, or one other way with a way back.
- *
- * @category constants
- */
-export const signInView = Atom.make<SignInView>("Password")
 
 /**
  * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;

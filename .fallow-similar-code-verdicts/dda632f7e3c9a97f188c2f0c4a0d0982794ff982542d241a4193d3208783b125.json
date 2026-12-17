@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dda632f7e3c9a97f188c2f0c4a0d0982794ff982542d241a4193d3208783b125",
+  "review_key": "similar-code:review:v1:3d9adc12991e26c9153856948cc5434210297656d499362d7da8073fc5794687",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The passkey factory returns a request handler using the memory adapter and a passkey relying-party origin. The SSO factory returns an auth instance with a uniqueness-enforcing verification adapter, known-user gating and trusted issuer origins. These fixtures exercise different plugin and persistence contracts through the shared auth composition API."
+}

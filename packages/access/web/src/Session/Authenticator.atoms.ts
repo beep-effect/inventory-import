@@ -237,33 +237,3 @@ export const enrollment = {
     post({ path: "two-factor/verify-totp", fields: { code: Redacted.value(code) } }).pipe(Effect.asVoid)
   )
 }
-
-/**
- * Whether the second sign-in step takes a recovery code instead of the authenticator's code.
- *
- * @category constants
- */
-export const recoveryCodeChosen = Atom.make(false)
-
-/**
- * Whether the member asked this browser to be trusted for later sign-ins.
- *
- * @category constants
- */
-export const browserTrusted = Atom.make(false)
-
-/**
- * Verify the outstanding browser sign-in and reopen the same Inventory site with its session cookie.
- *
- * @category constants
- */
-export const secondFactor = Atom.fn(
-  (input: { readonly recovery: boolean; readonly trustBrowser: boolean; readonly code: Redacted.Redacted<string> }) =>
-    post({
-      path: input.recovery ? "two-factor/verify-backup-code" : "two-factor/verify-totp",
-      fields: { code: Redacted.value(input.code), trustDevice: !input.recovery && input.trustBrowser }
-    }).pipe(
-      Effect.tap(() => Effect.sync(() => window.location.replace("/"))),
-      Effect.asVoid
-    )
-)

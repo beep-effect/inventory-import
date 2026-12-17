@@ -4,39 +4,19 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/reset-password.tsx
 
-import { readScalarForm } from "@inventory/form/ScalarForm.browser"
+import { useAtomValue } from "@effect/atom-react"
+
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { emailCodeWords } from "../Access/AuthWords.data.ts"
-import { codeAlert } from "./EmailCode.rules.ts"
-import { EmailCodeFlow } from "./EmailCodeFlow.component.tsx"
-import { askReset, confirmReset, resetDestination, resetDone } from "./ResetPassword.atoms.ts"
+import { codeStepWaitingOf } from "./CodeStep.atoms.ts"
+import { codeStepBook } from "./CodeStep.catalog.ts"
+import { CodeStep } from "./CodeStep.component.tsx"
 import { shortestPassword } from "./SignIn.form.ts"
-
-const secret = S.RedactedFromValue(S.String)
-const readPasswordReset = readScalarForm(
-  S.Struct({
-    code: secret.annotateKey({ description: "Code authorizing the password reset" }),
-    password: secret.annotateKey({ description: "New password when supplied as text" }).pipe(S.OptionFromOptionalKey)
-  })
-)
-
-const copy = {
-  status: emailCodeWords.resetStatus,
-  emailLabel: emailCodeWords.resetEmail,
-  emailId: "reset-email",
-  codeLabel: emailCodeWords.resetCode,
-  codeId: "reset-code",
-  sendLabel: emailCodeWords.resetSend,
-  submitLabel: emailCodeWords.resetSubmit,
-  againLabel: emailCodeWords.resetAgain,
-  done: emailCodeWords.resetDone
-}
+import { CodePurpose } from "./values/CodePurpose.value.ts"
 
 /**
  * Ask for a reset code, then set a new password with it: the sign-in page's own view, so its button is the filled one.
@@ -44,45 +24,27 @@ const copy = {
  * @category constructors
  */
 export function ResetPassword() {
-  const [destination, setDestination] = useAtom(resetDestination)
-  const done = useAtomValue(resetDone)
-  const send = useAtomSet(askReset)
-  const submit = useAtomSet(confirmReset)
-  const sending = useAtomValue(askReset)
-  const confirming = useAtomValue(confirmReset)
-  const awaitingCode = O.isSome(destination)
-  const result = awaitingCode ? confirming : sending
+  const words = useAtomValue(readerWording)
+  const waiting = useAtomValue(codeStepWaitingOf(CodePurpose.Enum.ResetPassword))
   return (
-    <EmailCodeFlow
-      copy={copy}
-      awaitingCode={awaitingCode}
-      done={done}
-      waiting={result.waiting}
-      plain
+    <CodeStep
+      purpose={CodePurpose.Enum.ResetPassword}
       primary
-      alert={codeAlert("ResetPassword")(result)}
-      secondField={
+      second={
         <Field>
-          <FieldLabel htmlFor="reset-password">{emailCodeWords.resetPassword}</FieldLabel>
+          <FieldLabel htmlFor="reset-password">{words.say("NewPassword", codeStepBook)}</FieldLabel>
           <Input
             id="reset-password"
-            name="password"
+            name="second"
             type="password"
+            className="min-h-11"
             autoComplete="new-password"
             required
+            readOnly={waiting}
             minLength={shortestPassword}
           />
         </Field>
       }
-      onSend={send}
-      onCode={(form) => {
-        const result = readPasswordReset(form)
-        if (O.isNone(result)) return
-        const { code, password } = result.value
-        form.reset()
-        if (O.isSome(password)) submit({ code, password: password.value })
-      }}
-      onAgain={() => setDestination(O.none())}
     />
   )
 }

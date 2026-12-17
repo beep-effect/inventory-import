@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6fe9af575688fdf250fb8ca1c219fee6a468ce4785fe35be1ccb9f5a06f59297",
+  "review_key": "similar-code:review:v1:387095181de726478ab5ef11269dfbe26fd171a6ba8d2b3bb43770e77f70ffe9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The passkey factory returns a request handler and wires a relying-party origin, a selectable store and optional usernames. The social sign-in factory returns an auth instance configured for Google, Microsoft and One Tap on D1. The shared auth composition API already provides their common construction."
+}

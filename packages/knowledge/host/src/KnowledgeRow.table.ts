@@ -9,7 +9,7 @@
 
 import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { knowledgeChecks } from "./internal/knowledgeChecks.ts"
+import { knowledgeRowChecks } from "./internal/knowledgeChecks.ts"
 
 /**
  * One projection's row of one work item, the organization owning the item, and the last event of the item's stream it
@@ -33,8 +33,5 @@ export const knowledgeRow = sqliteTable(
     seq: integer("seq").notNull(),
     state: text("state").notNull()
   },
-  (t) => [
-    ...knowledgeChecks({ table: "knowledgeRow", columns: t }),
-    primaryKey({ columns: [t.organizationId, t.projection, t.stream] })
-  ]
+  (t) => [...knowledgeRowChecks(t), primaryKey({ columns: [t.organizationId, t.projection, t.stream] })]
 )

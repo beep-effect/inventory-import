@@ -14,6 +14,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../internal/identity.ts"
+import { withAccountSelection } from "./AccountSelection.browser.ts"
 import { authAnswer } from "./AuthAnswer.browser.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
@@ -87,7 +88,7 @@ export const browserAccounts = Atom.make(
  * @category constants
  */
 export const rememberAccount = Atom.fn((current: UserId) =>
-  RememberAccount.FromJson.encodeUnknownEffect({ current }).pipe(Effect.flatMap(post("remember")))
+  RememberAccount.FromJson.encodeUnknownEffect({ current }).pipe(Effect.flatMap(post("remember")), withAccountSelection)
 )
 
 /**
@@ -106,6 +107,7 @@ export const changeBrowserAccount = Atom.fn(
   ) =>
     SelectAccount.FromJson.encodeUnknownEffect({ current: input.current, account: input.account }).pipe(
       Effect.flatMap(post(input.path)),
+      withAccountSelection,
       Effect.tap(() =>
         Effect.sync(() => {
           get.refresh(browserAccounts)
@@ -146,6 +148,7 @@ export const remainingAccounts = Atom.make(
 export const continueAsAccount = Atom.fn((account: UserId, get) =>
   ContinueAccount.FromJson.encodeUnknownEffect({ account }).pipe(
     Effect.flatMap(post("continue")),
+    withAccountSelection,
     Effect.tap(() =>
       Effect.sync(() => {
         get.refresh(remainingAccounts)

@@ -1,9 +1,7 @@
 /**
- * Who sends a command only an operator may send, as the access model reads it: the operator's own account, signed in
- * under its own name on the stage's operator list. The middleware that provides it is `AdminSession`
- * (`AdminSession.middleware.ts`). The one thing not to break: it is not the member actor's `operator` mark, which says
- * an operator is acting as a member, so no member command ever reads this context and no operator command reads the
- * member's.
+ * The operator account the access model attributes a founding to. The admin API takes it from `AdminSession`.
+ * The private demo founding operation takes it from the verified claim's issuer. Member commands read the separate
+ * member actor context, which carries the member's role and whether an operator is at the keyboard.
  *
  * @packageDocumentation
  */
@@ -44,7 +42,7 @@ export declare namespace Operator {
 }
 
 /**
- * The operator asking, provided around every operator command by `AdminSession`, and in a story by `Story.provide`.
+ * The operator account responsible for a founding, supplied by the admin API or a verified demo claim.
  *
  * @see {@link Operator} for the identity supplied by the session
  * @category services

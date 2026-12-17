@@ -9,6 +9,8 @@ import type * as R from "effect/Record"
 
 import { sayRequestIssue } from "@inventory/client/SayError.rules"
 
+import type { SignInCopy } from "../SignIn/SignInWords.catalog.ts"
+
 /**
  * Said for a refusal of too many attempts, whatever was asked.
  *
@@ -59,64 +61,6 @@ export const organizationOnboardingWords = {
 export const signInAsRefused = "That account could not be signed in. Try again, or sign out and sign in with its email."
 
 /**
- * Shown when Google or Microsoft does not open an account.
- *
- * @category constants
- */
-export const socialSignInRefused =
-  "That provider did not sign you in. Sign in with your password, or use an account whose address is already verified here."
-
-/**
- * Shown when single sign-on does not start for the work email given.
- *
- * @category constants
- */
-export const ssoSignInRefused =
-  "Work account sign-in did not start for that email. Check the address, or ask your admin whether single sign-on is set up for it."
-
-/**
- * The sign-in page's other ways of signing in: the quiet link or button that opens each, the title and line of its
- * view, and the words of the work account form.
- *
- * @category constants
- */
-export const signInViewWords = {
-  others: "Or",
-  moreWays: "More ways to sign in",
-  back: "Back to sign in",
-  EmailCode: {
-    open: "Email me a sign-in code instead",
-    title: "Sign in with an email code",
-    line: "A six-digit code goes to the address of your account."
-  },
-  WorkAccount: {
-    open: "Sign in with your work account (SSO)",
-    title: "Sign in with your work account",
-    line: "Your organization's own sign-in page opens for your work email."
-  },
-  ResetPassword: {
-    open: "Forgot your password?",
-    title: "Reset your password",
-    line: "A code goes to the address of your account; with it you set a new password."
-  },
-  VerifyAddress: {
-    open: "Verify your address",
-    title: "Verify your address",
-    line: "A code goes to the address, to show it is yours."
-  },
-  Handoff: {
-    open: "Use a handoff code",
-    title: "Sign in from another browser",
-    line: "Use a code from a browser where you are already signed in."
-  },
-  workEmail: "Work email",
-  workSend: "Continue with single sign-on",
-  workOpening: "Opening your organization's sign-in page…"
-}
-
-const alreadyAnAccount = "An account with this email already exists. Sign in instead, or use another email."
-
-/**
  * Said when an address change names an address another account already uses.
  *
  * @category constants
@@ -124,42 +68,43 @@ const alreadyAnAccount = "An account with this email already exists. Sign in ins
 export const addressTaken = "That address is already an account. Choose another address."
 
 /**
- * The sentences on the email-code screens.
+ * The words every emailed-code step shares: the refusal's title, sending again and its count-down, and going back to
+ * the address box.
  *
  * @category constants
  */
 export const emailCodeWords = {
   refusedTitle: "That did not go through",
-  verifyStatus: "If this address can be verified, check its inbox for a six-digit code.",
-  verifyEmail: "Email to verify",
-  verifyCode: "Verification code",
-  verifySend: "Email me a verification code",
-  verifySubmit: "Verify this address",
-  verifyAgain: "Request another code",
-  verifyDone: "This address is verified.",
-  resetStatus: "If this address can reset its password, check its inbox for a six-digit code.",
-  resetEmail: "Email for the account",
-  resetCode: "Reset code",
-  resetPassword: "New password",
-  resetSend: "Email me a reset code",
-  resetSubmit: "Set the new password",
-  resetAgain: "Request another code",
-  resetDone: "The password is updated. Sign in with it.",
+  again: "Send another code",
+  sendIn: "Send another code in ",
+  seconds: " s",
+  otherAddress: "Use another address",
+  waitToSend: "Too many codes were asked for. Send another once the count below ends.",
   changeIntro:
     "A code goes to your current address, then a code to the new one. The address changes when the second code matches.",
-  changeCurrentSend: "Email a code to my current address",
-  changeCurrentStatus: "Check your current inbox for a six-digit code, then enter the new address.",
-  changeCurrentCode: "Code from the current address",
-  changeCurrentSubmit: "Email a code to the new address",
   changeUnavailable: "Sign in again to change the email.",
-  changeStatus: "If this address is free, check its inbox for a six-digit code.",
-  changeEmail: "New email",
-  changeCode: "Code for the new email",
-  changeSend: "Email a code to this address",
-  changeSubmit: "Change the email",
-  changeAgain: "Request another code",
-  changeDone: "The email is updated."
+  newAddress: "New email",
+  resetPassword: "New password"
 } as const
+
+/**
+ * Credential refusals that use the sign-in card's catalogue.
+ *
+ * @category constants
+ */
+export const credentialProblems: R.ReadonlyRecord<string, SignInCopy> = {
+  INVALID_USERNAME_OR_PASSWORD: "WrongUsername",
+  INVALID_EMAIL_OR_PASSWORD: "WrongEmail",
+  MISSING_RESPONSE: "MissingChallenge",
+  VERIFICATION_FAILED: "ChallengeFailed",
+  PASSWORD_COMPROMISED: "Compromised",
+  PASSWORD_TOO_SHORT: "TooShort",
+  PASSWORD_TOO_LONG: "TooLong",
+  USER_ALREADY_EXISTS: "AccountAlreadyExists",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "AccountAlreadyExists",
+  INVALID_EMAIL: "EmailRefused"
+}
+
 const nameTaken = "An organization with this name already exists. Choose another name."
 const reloadToSee = "Reload to see the organizations you belong to."
 
@@ -169,19 +114,15 @@ const reloadToSee = "Reload to see the organizations you belong to."
  * @category constants
  */
 export const byCode: R.ReadonlyRecord<string, string> = {
-  INVALID_USERNAME_OR_PASSWORD: "The username or password is wrong. Check both, then sign in again.",
-  MISSING_RESPONSE: "Complete the verification before submitting the form.",
-  VERIFICATION_FAILED: "Verification expired or was refused. Complete the new challenge and try again.",
-  INVALID_EMAIL_OR_PASSWORD: "The email or password is wrong. Check both, then sign in again.",
-  INVALID_EMAIL: emailRefused,
-  USER_ALREADY_EXISTS: alreadyAnAccount,
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: alreadyAnAccount,
-  PASSWORD_COMPROMISED: "This password has appeared in a data breach. Choose another one.",
   INVALID_OTP: "That code is wrong. Try again, or request another code.",
   OTP_EXPIRED: "That code has expired. Request another code.",
   TOO_MANY_ATTEMPTS: "Too many attempts. Request another code.",
-  PASSWORD_TOO_SHORT: "This password is too short. Choose a longer one.",
-  PASSWORD_TOO_LONG: "This password is too long. Choose a shorter one.",
+  OTP_HAS_EXPIRED: "That code has expired. Request another code.",
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Too many attempts. Request another code.",
+  INVALID_CODE:
+    "That code from your authenticator is wrong. Check the app shows this account, then enter its newest code.",
+  INVALID_BACKUP_CODE: "That recovery code is wrong or was already used. Each recovery code works once.",
+  INVALID_TWO_FACTOR_COOKIE: "This sign-in waited too long. Go back and sign in with your password again.",
   ORGANIZATION_ALREADY_EXISTS: nameTaken,
   ORGANIZATION_SLUG_ALREADY_TAKEN: nameTaken,
   YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:

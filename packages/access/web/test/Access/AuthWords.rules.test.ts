@@ -34,6 +34,11 @@ describe("authSentence", () => {
       said: "The email or password is wrong. Check both, then sign in again."
     },
     {
+      code: "BANNED_USER",
+      step: "SignIn",
+      said: "This account is banned. Contact your administrator for help."
+    },
+    {
       code: "USER_ALREADY_EXISTS",
       step: "SignUp",
       said: "An account with this email already exists. Sign in instead, or use another email."

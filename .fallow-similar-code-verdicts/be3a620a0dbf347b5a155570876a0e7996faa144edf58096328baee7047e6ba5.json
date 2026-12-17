@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be3a620a0dbf347b5a155570876a0e7996faa144edf58096328baee7047e6ba5",
+  "review_key": "similar-code:review:v1:bfd4022dde90ffa56f0e00e2c9fad8014902f7cdaa832e92635709007da9e876",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "goalFiles fieldsOf reads a SPEC's frontmatter fields as Text.schema.ts fieldsOf does. The model Worker's PlanSteps and GoalDone probe read a goal's SPEC and PLAN by the same rules as `bun run beep goals done` (decision 2026-12-17-a-goal-done-probe-holds-when-its-files-say-done), so this mirrors the CLI's reading. packages/knowledge/host runs in the model Worker and may not import @beep/repo-cli, which is repository tooling; one shared implementation would need a new runtime package of Markdown row and frontmatter rules, which is a decision for Benjamin, not this change."
+}

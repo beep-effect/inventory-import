@@ -18,6 +18,7 @@ import { catalogRuntime } from "../Catalog.runtime.ts"
 import { resultOf } from "../Catalog/Drawn.rules.ts"
 import { NewerVersion } from "../Catalog/NewerVersion.component.tsx"
 import { openImports as openImportsRead } from "../Import/Imports.atoms.ts"
+import { DemoSample } from "./DemoSample.component.tsx"
 import { startUpload, uploadProblem } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
 import { UploadBox } from "./UploadBox.component.tsx"
@@ -47,13 +48,16 @@ export function UploadStep(props: UploadStepProps) {
   const state = useAtomValue(uploadState)
   const start = useAtomSet(startUpload)
   const signedIn = useAtomValue(member)
-  const progress = useSavedProgress(
-    O.map(signedIn, (actor) => ({ organizationId: actor.organizationId, memberId: actor.id, screen: "upload" })),
-    catalogRuntime()
-  )
+  const scope = O.map(signedIn, (actor) => ({
+    organizationId: actor.organizationId,
+    memberId: actor.id,
+    screen: "upload"
+  }))
+  const progress = useSavedProgress(scope, catalogRuntime())
   const sayProblem = useAtomSet(uploadProblem)
   // Every file somebody loaded and has not confirmed, each on its own: coming back resumes one or removes it.
-  const openImports = resultOf(useAtomValue(openImportsRead))
+  const imports = useAtomValue(openImportsRead)
+  const openImports = resultOf(imports)
   const views = O.match(openImports.data, { onNone: A.empty, onSome: (data) => data.views })
   const busy = UploadState.isBusy(state)
   const send = (file: File) => sendFile({ progress, start, file })
@@ -82,6 +86,13 @@ export function UploadStep(props: UploadStepProps) {
       data-takes-files={takes ? "" : undefined}
       className="relative h-full overflow-y-auto"
     >
+      <DemoSample
+        canImport={props.canImport}
+        viewOnly={props.viewOnly}
+        scope={scope}
+        progress={progress}
+        start={start}
+      />
       <div className="mx-auto flex w-full max-w-2xl flex-col pb-8">
         <PageHeader>
           <PageHeaderContent>

@@ -17,8 +17,10 @@
 
 # --- Model (AI) ---------------------------------------------------------------------------------------------------
 
-# Secret. An OpenRouter key (https://openrouter.ai/keys): the one model provider, and it reports what a call cost.
+# Secret. An OpenRouter key (https://openrouter.ai/keys) for suggestions and table answers.
 OPENROUTER_API_KEY=
+# Secret. A TypeSafe key for scoring proposed fixes. The model Worker needs this binding to score.
+TYPESAFE_AI_API_KEY=
 # true or false (also yes/no, on/off, 1/0). Default true. false turns AI off even with a key set, to see the non-AI
 # path without removing the key.
 # AI_ENABLED=false

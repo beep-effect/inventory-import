@@ -56,9 +56,9 @@ describe("Better Auth's signed-in browser client", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthRefused> {
       const server = authServer()
       yield* browser(server).client.signUp(dana)
-      const refused = yield* Effect.flip(
-        browser(server).client.signIn(Credentials.make({ email: dana.email, password: Redacted.make("not-the-one") }))
-      )
+      const refused = yield* browser(server)
+        .client.signIn(Credentials.make({ email: dana.email, password: Redacted.make("not-the-one") }))
+        .pipe(Effect.asVoid, Effect.flip)
       assertSome(refused.status, 401)
       assertSome(refused.sentence, "Invalid email or password")
     })

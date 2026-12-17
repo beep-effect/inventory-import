@@ -16,33 +16,28 @@ import * as ReactDOM from "react-dom"
 import * as ReactDOMClient from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { browserTrusted, recoveryCodeChosen, secondFactor } from "@inventory/access-web/Session/Authenticator.atoms"
-import { AuthenticatorSignIn } from "@inventory/access-web/Session/Authenticator.component"
+import * as English from "@beep/locale/English"
+
 import { redeemHandoff } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffSignIn } from "@inventory/access-web/Session/BrowserHandoff.component"
-import {
-  askCurrentCode,
-  askEmailChange,
-  changeEmailDone,
-  changeEmailOpen,
-  currentCodeAsked,
-  nextAddress
-} from "@inventory/access-web/Session/ChangeEmail.atoms"
+import { changeEmailOpen } from "@inventory/access-web/Session/ChangeEmail.atoms"
 import { ChangeEmailDialog } from "@inventory/access-web/Session/ChangeEmail.component"
 import { passkeySettingsOf, passkeysOpen } from "@inventory/access-web/Session/Passkey.atoms"
 import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component"
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { accountUsername, saveUsername, usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
 import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
-import { askReset, confirmReset, resetDestination, resetDone } from "@inventory/access-web/SignIn/ResetPassword.atoms"
+import { codeStepOf, codeStepWaitingOf } from "@inventory/access-web/SignIn/CodeStep.atoms"
+import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
 import { ResetPassword } from "@inventory/access-web/SignIn/ResetPassword.screen"
-import {
-  askVerification,
-  confirmVerification,
-  verifyDestination,
-  verifyDone
-} from "@inventory/access-web/SignIn/VerifyAddress.atoms"
+import { SecondFactorStep } from "@inventory/access-web/SignIn/SecondFactorStep.component"
+import * as SignInState from "@inventory/access-web/SignIn/SignIn.state"
+import { signInCard } from "@inventory/access-web/SignIn/SignInCard.atoms"
+import { signInLabels } from "@inventory/access-web/SignIn/SignInWords.atoms"
 import { VerifyAddress } from "@inventory/access-web/SignIn/VerifyAddress.screen"
+import { readerWording } from "@inventory/client/Reader.atoms"
+
+import { signInBook } from "../../src/SignIn/SignInWords.catalog.ts"
 
 expect.addEqualityTesters([
   (left: unknown, right: unknown) =>
@@ -52,25 +47,13 @@ expect.addEqualityTesters([
 const values = MutableHashMap.empty<unknown, unknown>()
 const submitted = vi.fn()
 beforeEach(() => {
+  MutableHashMap.set(values, readerWording, English.words)
+  MutableHashMap.set(values, signInLabels, English.words.say(signInBook))
+  MutableHashMap.set(values, codeStepWaitingOf("ResetPassword"), false)
   const passkeys = passkeySettingsOf("member")
-  for (const action of [
-    redeemHandoff,
-    secondFactor,
-    saveUsername,
-    askReset,
-    confirmReset,
-    askVerification,
-    confirmVerification,
-    askCurrentCode,
-    askEmailChange,
-    passkeys.list,
-    passkeys.add,
-    passkeys.remove
-  ]) {
+  for (const action of [redeemHandoff, saveUsername, passkeys.list, passkeys.add, passkeys.remove]) {
     MutableHashMap.set(values, action, AsyncResult.initial())
   }
-  MutableHashMap.set(values, resetDone, false)
-  MutableHashMap.set(values, verifyDone, false)
 })
 const valueOf = (atom: unknown) => MutableHashMap.get(values, atom).pipe(O.getOrThrow)
 const setter = (atom: unknown) => (value: unknown) => submitted(atom, value)
@@ -129,19 +112,26 @@ it("redeems only the first handoff control and clears both controls", () => {
   ReactDOM.flushSync(() => root.unmount())
 })
 
-it("clears the authenticator secret before sending the selected recovery and trust values", () => {
-  MutableHashMap.set(values, recoveryCodeChosen, true)
-  MutableHashMap.set(values, browserTrusted, false)
-  const root = render(React.createElement(AuthenticatorSignIn))
-  const field = input("confirmation")
+it("clears a recovery code before sending it to the sign-in card", () => {
+  MutableHashMap.set(
+    values,
+    signInCard,
+    SignInState.State.cases.Proving.make({
+      methods: ["totp"],
+      proof: "RecoveryCode",
+      trust: false,
+      problem: O.none()
+    })
+  )
+  const root = render(React.createElement(SecondFactorStep))
+  const field = input("code")
   refuseDisabledControl(field)
   field.value = "backup-code"
   submit(field)
-  expect(submitted).toHaveBeenCalledWith(secondFactor, {
-    recovery: true,
-    trustBrowser: false,
-    code: Redacted.make("backup-code")
-  })
+  expect(submitted).toHaveBeenCalledWith(
+    signInCard,
+    SignInState.Message.cases.Submit.make({ code: Redacted.make("backup-code") })
+  )
   expect(field.value).toBe("")
   ReactDOM.flushSync(() => root.unmount())
 })
@@ -171,36 +161,54 @@ it("submits the username with the previous value from session state", () => {
   ReactDOM.flushSync(() => root.unmount())
 })
 
-it("reads only the email on the send step, then resets the verification code on confirmation", () => {
-  MutableHashMap.set(values, resetDestination, O.none())
+/** A code step waiting for the code sent to this address. */
+const entering = (address: string) =>
+  CodeStepState.State.cases.Entering.make({
+    address: Redacted.make(address),
+    problem: O.none(),
+    codeWrong: false,
+    wait: 0
+  })
+
+it("reads only the email on the send step, then clears the code on confirmation", () => {
+  MutableHashMap.set(values, codeStepOf("ResetPassword"), CodeStepState.initial)
   const request = render(React.createElement(ResetPassword))
   const email = input("email")
   email.value = "owner@example.com"
   submit(email)
-  expect(submitted).toHaveBeenCalledWith(askReset, Redacted.make(email.value))
+  expect(submitted).toHaveBeenCalledWith(
+    codeStepOf("ResetPassword"),
+    CodeStepState.Message.cases.Send.make({ address: Redacted.make(email.value) })
+  )
   ReactDOM.flushSync(() => request.unmount())
-  MutableHashMap.set(values, verifyDestination, O.some(Redacted.make(email.value)))
-  const confirmation = render(React.createElement(VerifyAddress))
+  MutableHashMap.set(values, codeStepOf("VerifyAddress"), entering(email.value))
+  const confirmation = render(React.createElement(VerifyAddress, { primary: true }))
   const code = input("code")
   code.value = "123456"
   submit(code)
-  expect(submitted).toHaveBeenCalledWith(confirmVerification, Redacted.make("123456"))
+  expect(submitted).toHaveBeenCalledWith(
+    codeStepOf("VerifyAddress"),
+    CodeStepState.Message.cases.Submit.make({ code: Redacted.make("123456"), second: O.none() })
+  )
   expect(code.value).toBe("")
   ReactDOM.flushSync(() => confirmation.unmount())
 })
 
-it("submits code and password together and clears a valid code even when its password is missing or a file", () => {
-  MutableHashMap.set(values, resetDestination, O.some(Redacted.make("owner@example.com")))
+it("submits code and password together and sends no code without its password", () => {
+  MutableHashMap.set(values, codeStepOf("ResetPassword"), entering("owner@example.com"))
   const root = render(React.createElement(ResetPassword))
   const code = input("code")
-  const password = input("password")
+  const password = input("second")
   code.value = "123456"
   password.value = "an-example-password"
   submit(code)
-  expect(submitted).toHaveBeenCalledWith(confirmReset, {
-    code: Redacted.make("123456"),
-    password: Redacted.make("an-example-password")
-  })
+  expect(submitted).toHaveBeenCalledWith(
+    codeStepOf("ResetPassword"),
+    CodeStepState.Message.cases.Submit.make({
+      code: Redacted.make("123456"),
+      second: O.some(Redacted.make("an-example-password"))
+    })
+  )
   expect([code.value, password.value]).toEqual(["", ""])
   code.disabled = true
   password.value = "still-present-password"
@@ -211,13 +219,7 @@ it("submits code and password together and clears a valid code even when its pas
   password.remove()
   code.value = "654321"
   submit(code)
-  expect(code.value).toBe("")
-  code.after(password)
-  password.type = "file"
-  password.required = false
-  code.value = "654321"
-  submit(code)
-  expect(code.value).toBe("")
+  expect(code.value).toBe("654321")
   expect(submitted).toHaveBeenCalledTimes(1)
   ReactDOM.flushSync(() => root.unmount())
 })
@@ -225,12 +227,11 @@ it("submits code and password together and clears a valid code even when its pas
 it("requires both current-address code and new address in the same native submit", () => {
   MutableHashMap.set(values, sessionView, { email: O.some(Redacted.make("previous@example.com")) })
   MutableHashMap.set(values, changeEmailOpen, true)
-  MutableHashMap.set(values, changeEmailDone, false)
-  MutableHashMap.set(values, currentCodeAsked, true)
-  MutableHashMap.set(values, nextAddress, O.none())
+  MutableHashMap.set(values, codeStepOf("NewAddress"), CodeStepState.initial)
+  MutableHashMap.set(values, codeStepOf("CurrentAddress"), entering("previous@example.com"))
   const root = render(React.createElement(ChangeEmailDialog))
-  const code = input("current-code")
-  const email = input("email")
+  const code = input("code")
+  const email = input("second")
   code.value = "123456"
   email.value = "invalid"
   submit(code)
@@ -241,9 +242,13 @@ it("requires both current-address code and new address in the same native submit
   expect(submitted).not.toHaveBeenCalled()
   email.disabled = false
   submit(code)
-  expect(submitted).toHaveBeenCalledWith(askEmailChange, {
-    code: Redacted.make(code.value),
-    email: Redacted.make(email.value)
-  })
+  expect(submitted).toHaveBeenCalledWith(
+    codeStepOf("CurrentAddress"),
+    CodeStepState.Message.cases.Submit.make({
+      code: Redacted.make("123456"),
+      second: O.some(Redacted.make("next@example.com"))
+    })
+  )
+  expect(document.body.textContent).toContain("previous@example.com")
   ReactDOM.flushSync(() => root.unmount())
 })

@@ -76,7 +76,7 @@ export const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(funct
 export const submitAndWaitPost = (input: {
   readonly page: Page
   readonly pathname: string
-  readonly buttonName: string
+  readonly buttonName: string | RegExp
   readonly responseError: string
   readonly clickError: string
 }): Effect.Effect<readonly [Response, void], CommandFailed> =>
@@ -116,7 +116,7 @@ export const signInOnScreen = Effect.fn("TrialBrowser.signInOnScreen")(function*
     const [response] = yield* submitAndWaitPost({
       page: input.page,
       pathname: "/api/auth/sign-in/email",
-      buttonName: "Sign in",
+      buttonName: /^Sign in( Last used)?$/,
       responseError: "The browser sign-in request did not answer.",
       clickError: "Could not submit the browser sign-in form."
     })

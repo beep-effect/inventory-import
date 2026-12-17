@@ -17,7 +17,7 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { Credentials } from "@beep/better-auth/ClientSchema"
+import { Credentials, SignInOutcome } from "@beep/better-auth/ClientSchema"
 import type { BrowserStorage } from "@beep/browser/Storage"
 import { sharedStorage, tabStorage } from "@beep/browser/Storage"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -32,6 +32,7 @@ import { leaveApp } from "@inventory/ui/Route.browser"
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import type { AuthStep } from "../Access/values/AuthStep.value.ts"
+import { signInPaths } from "../SignIn/SignInAddress.data.ts"
 import { $I } from "../internal/identity.ts"
 import { changedKey } from "./Session.data.ts"
 import { SessionRefused } from "./values/SessionRefused.value.ts"
@@ -187,6 +188,14 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   )
 }
 
+const leaveFor = (path: string): void => {
+  forgetReads()
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload()
+  })
+  leaveApp(path)
+}
+
 /**
  * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory, and a
  * browser that brings the page back as it was (its back button) loads it again instead. Outside this file, for
@@ -194,12 +203,13 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
  *
  * @category programs
  */
-export const leavePage = (): void => {
-  forgetReads()
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) window.location.reload()
-  })
-  leaveApp("/")
+export const leavePage = (): void => leaveFor("/")
+
+// A pending challenge is signed out. Do not start another automatic development sign-in on the verifier.
+const leaveForChallenge = () => {
+  rememberSignedIn(false)
+  rememberSignedOut(true)
+  leaveFor(signInPaths.SecondFactor)
 }
 
 /** The page as nobody's: forgotten as signed in, signed out in this tab, said to the other tabs, and left. */
@@ -246,16 +256,18 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
   yield* auth.signIn(Credentials.make({ email: account.email, password: account.password })).pipe(
     Effect.catchTag("BetterAuthRefused", flow(refusedAs("SignInAs"), Effect.fail)),
     Effect.matchEffect({
-      onSuccess: () =>
-        Effect.andThen(
-          account.forgetProgress,
-          Effect.sync(() => {
-            sharedStorage.remove("reader-language")
-            rememberSignedOut(false)
-            sayChanged()
-            leavePage()
-          })
-        ),
+      onSuccess: (outcome) =>
+        SignInOutcome.guards.SecondFactorAsked(outcome)
+          ? Effect.sync(leaveForChallenge)
+          : Effect.andThen(
+              account.forgetProgress,
+              Effect.sync(() => {
+                sharedStorage.remove("reader-language")
+                rememberSignedOut(false)
+                sayChanged()
+                leavePage()
+              })
+            ),
       onFailure: (failure) =>
         signedOut
           ? Effect.logWarning("Signing in as another account was refused after signing out").pipe(
@@ -301,5 +313,6 @@ export const signOut = signOutAfter(Effect.void)
 export const signInWithPassword = Effect.fn("Session.signInWithPassword")(function* (
   account: Pick<Credentials, "email" | "password">
 ): Effect.fn.Return<void, BetterAuthRefused | ChunkNotLoaded> {
-  yield* auth.signIn(Credentials.make(account))
+  const outcome = yield* auth.signIn(Credentials.make(account))
+  if (SignInOutcome.guards.SecondFactorAsked(outcome)) leaveForChallenge()
 })

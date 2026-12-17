@@ -92,6 +92,9 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         "user",
         "session",
         "account",
+        // Passkeys belong to accounts. An invitation predates the workspace it founds.
+        "passkey",
+        "demoInvitation",
         "verification",
         "invitation",
         "rateLimit",

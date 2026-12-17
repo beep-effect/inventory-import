@@ -369,7 +369,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     MemoryMembership.make(Struct.assign(row, { member: Member.make(Struct.assign(row.member, { role })) }))
   )
 
-  /** Whether the membership has a link to this account. */
+  /** Whether the membership's {@link MembershipLink} is Linked to this account. Unlinked and Removed return false. */
   static readonly isLinkedTo: {
     /**
      * Data-first. Check a membership against a particular account.

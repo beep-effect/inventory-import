@@ -70,7 +70,7 @@ const supply = ["org_northline", "Sample Supply Co. (test)"] as const
 
 export const dana = membership("mem_dana", "Dana Whitfield", "admin", works, O.some("usr_dana"))
 export const marcus = membership("mem_marcus", "Marcus Oyelaran", "editor", works, O.some("usr_marcus"))
-/** Priya has no account: a member an import named, who cannot sign in. */
+/** An import named Priya without an account. Her {@link MembershipLink} is Unlinked, so she cannot sign in. */
 export const priya = membership("mem_priya", "Priya Raman", "viewer", works, O.none())
 export const elena = membership("mem_elena", "Elena Sokolova", "admin", supply, O.some("usr_elena"))
 export const danaAtSupply = membership("mem_dana_northline", "Dana Whitfield", "viewer", supply, O.some("usr_dana"))

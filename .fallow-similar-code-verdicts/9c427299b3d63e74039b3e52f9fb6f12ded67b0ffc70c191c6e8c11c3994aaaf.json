@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c427299b3d63e74039b3e52f9fb6f12ded67b0ffc70c191c6e8c11c3994aaaf",
+  "review_key": "similar-code:review:v1:3bedd5a2f845c821332e67a3e1fc7428949b98558ad1994a0204e31a3cb79fd8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "requireAccount verifies the active browser account ID and returns that ID. confirm calls it, then checks the new session address and restores and rechecks the original organization if necessary. An ID match alone cannot establish the post-proof session invariant."
+}

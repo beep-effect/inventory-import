@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b886a95e9e60297324ab5cfdfd2e781c374aa9aaf0d2721cbcebc940a3443cc",
+  "review_key": "similar-code:review:v1:75b1c621cd14735566a3977ac4c620ec881ba8aa8ba9eadb18416ca9f9104e45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Capsules hash the UTF-8 payload as supplied for content verification. A demo link deliberately binds a redacted one-time ticket to its issuing site and a delimiter. Exposing a common string helper would remove the typed origin and proof boundary."
+}

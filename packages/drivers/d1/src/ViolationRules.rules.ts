@@ -101,3 +101,13 @@ export const columnChecks = (predicates: ReadonlyArray<{ readonly name: string; 
       return check(first.name, group.length === 1 ? first.value : allOf(A.map(group, (rule) => rule.value)))
     }
   )
+
+/**
+ * Turn a stored row's encoded rules into a table's column checks. Missing columns stop schema construction.
+ *
+ * @category constructors
+ */
+export const checksForRow =
+  ({ table, row }: { readonly table: string; readonly row: S.Top }) =>
+  (columns: R.ReadonlyRecord<string, AnySQLiteColumn>) =>
+    columnChecks(A.map(encodedRules({ table, columns: R.values(columns), row }), Result.getOrThrow))

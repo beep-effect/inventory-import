@@ -1,0 +1,292 @@
+/**
+ * Demo proofs and their durable grants on the migrated application's D1 binding.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestClock from "effect/testing/TestClock"
+
+import { D1Binding } from "@beep/d1/D1"
+import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInvitations.port"
+import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitations.port"
+import { demoClaims, demoInvitations } from "@inventory/access-host/DemoInvitations.adapter"
+import { RequestId, UserId } from "@inventory/kernel/Ids"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+
+const database = D1Test.layer(
+  D1TestOptions.make({ migrations: new URL("../../../../apps/inventory/migrations/", import.meta.url) })
+)
+const origin = "https://demo.example.test"
+const otherOrigin = "https://other.example.test"
+const issuerId = UserId.make("usr_demo_issuer")
+const nextIssuerId = UserId.make("usr_demo_replacement_issuer")
+const mailbox = (local: string) => Result.getOrThrow(AccountEmail.decodeResult(`${local}@example.test`))
+
+const setup = Effect.gen(function* () {
+  const db = yield* D1Binding
+  const outbox: Array<Parameters<DemoDeliveryShape["deliver"]>[0]> = []
+  const delivery: DemoDeliveryShape = {
+    deliver: (mail) =>
+      Effect.sync(() => {
+        outbox.push(mail)
+      })
+  }
+  const ledger = demoInvitations({ database: db, origin, delivery })
+  const other = demoInvitations({ database: db, origin: otherOrigin, delivery })
+  const latest = Effect.sync(() => A.last(outbox)).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+  const issue = (email: AccountEmail) => ledger.issue({ email, issuerId }).pipe(Effect.andThen(latest))
+  const addOrdinary = (email: AccountEmail) =>
+    Effect.promise(() =>
+      db
+        .prepare(
+          'INSERT INTO user (id, name, email, emailVerified, "createdAt", "updatedAt") VALUES (?, ?, ?, 1, ?, ?)'
+        )
+        .bind(
+          SecureRandom.uuidV4Unsafe(),
+          "Existing account",
+          Redacted.value(email),
+          "2026-01-01T00:00:00.000Z",
+          "2026-01-01T00:00:00.000Z"
+        )
+        .run()
+    )
+  return { db, outbox, latest, ledger, other, issue, addOrdinary }
+})
+
+layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
+  it.effect(
+    "expires a first proof at seven days, with an unclaimed mailbox still replaceable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { issue, ledger } = yield* setup
+      const email = mailbox("expired")
+      const first = yield* issue(email)
+      yield* TestClock.adjust(Duration.days(7))
+      const expired = yield* Effect.flip(ledger.redeem(first.ticket))
+      expect(expired).toEqual(DemoEntryRefused.make({}))
+      const replacement = yield* issue(email)
+      const opened = yield* ledger.redeem(replacement.ticket)
+      expect(opened.firstUse).toBe(true)
+    })
+  )
+
+  it.effect(
+    "replaces a pending proof and records the operator who issued the winning proof",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { issue, latest, ledger } = yield* setup
+      const email = mailbox("replacement")
+      const first = yield* issue(email)
+      yield* ledger.issue({ email, issuerId: nextIssuerId })
+      const replacement = yield* latest
+      const oldLink = yield* Effect.flip(ledger.redeem(first.ticket))
+      expect(oldLink).toEqual(DemoEntryRefused.make({}))
+      const { grant } = yield* ledger.redeem(replacement.ticket)
+      expect(grant.issuerId).toBe(nextIssuerId)
+      const afterClaim = yield* Effect.flip(ledger.revoke(email))
+      expect(afterClaim).toEqual(DemoEntryRefused.make({}))
+      const reissue = yield* Effect.flip(ledger.issue({ email, issuerId }))
+      expect(reissue).toEqual(DemoEntryRefused.make({}))
+    })
+  )
+
+  it.effect(
+    "revokes an unclaimed link without leaving a complete grant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { db, issue, ledger } = yield* setup
+      const email = mailbox("revoked")
+      const { ticket } = yield* issue(email)
+      const id = yield* Effect.promise(() =>
+        db
+          .prepare("SELECT invitationId FROM demoInvitation WHERE origin = ? AND email = ?")
+          .bind(origin, Redacted.value(email))
+          .first<string>("invitationId")
+      ).pipe(
+        Effect.map(O.fromNullOr),
+        Effect.flatMap(Effect.fromOption),
+        Effect.map((value) => RequestId.make(value)),
+        Effect.orDie
+      )
+      const before = yield* demoClaims(db).grant(id)
+      assertNone(before)
+      yield* ledger.revoke(email)
+      const revoked = yield* Effect.flip(ledger.redeem(ticket))
+      expect(revoked).toEqual(DemoEntryRefused.make({}))
+      const after = yield* demoClaims(db).grant(id)
+      assertNone(after)
+    })
+  )
+
+  it.effect(
+    "lets one racing redemption create exactly a verified user and a durable grant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { db, issue, ledger } = yield* setup
+      const email = mailbox("race")
+      const { ticket } = yield* issue(email)
+      const digest = yield* Effect.promise(() =>
+        db
+          .prepare("SELECT digest FROM demoInvitation WHERE origin = ? AND email = ?")
+          .bind(origin, Redacted.value(email))
+          .first<string>("digest")
+      )
+      expect(typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest) && digest !== Redacted.value(ticket)).toBe(
+        true
+      )
+      const results = yield* Effect.all([Effect.result(ledger.redeem(ticket)), Effect.result(ledger.redeem(ticket))], {
+        concurrency: "unbounded"
+      })
+      const accepted = yield* Effect.fromOption(A.head(A.getSuccesses(results))).pipe(Effect.orDie)
+      expect(accepted.firstUse).toBe(true)
+      expect(A.getFailures(results)).toEqual([DemoEntryRefused.make({})])
+      const secondAttempt = yield* Effect.flip(ledger.redeem(ticket))
+      expect(secondAttempt).toEqual(DemoEntryRefused.make({}))
+      const recorded = yield* demoClaims(db).grant(accepted.grant.invitationId)
+      assertSome(recorded, accepted.grant)
+      const rows = yield* Effect.promise(() =>
+        db
+          .prepare(
+            'SELECT name, emailVerified, (SELECT count(*) FROM account WHERE "userId" = user.id) AS accounts, ' +
+              '(SELECT count(*) FROM member WHERE "userId" = user.id) AS memberships, ' +
+              '(SELECT count(*) FROM session WHERE "userId" = user.id) AS sessions FROM user WHERE email = ?'
+          )
+          .bind(Redacted.value(email))
+          .all()
+      )
+      expect(rows.results).toEqual([
+        { name: "Demo reviewer", emailVerified: 1, accounts: 0, memberships: 0, sessions: 0 }
+      ])
+    })
+  )
+
+  it.effect(
+    "rolls the new account back if the batch cannot record the first claim",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { db, issue, ledger } = yield* setup
+      const email = mailbox("rollback")
+      const { ticket } = yield* issue(email)
+      yield* Effect.promise(() =>
+        db
+          .prepare(
+            "CREATE TRIGGER reject_demo_claim BEFORE UPDATE OF userId ON demoInvitation " +
+              "WHEN NEW.email = 'rollback@example.test' BEGIN SELECT RAISE(ABORT, 'fixture'); END"
+          )
+          .run()
+      )
+      const rolledBack = yield* Effect.flip(ledger.redeem(ticket))
+      expect(rolledBack).toBeInstanceOf(StorageUnavailable)
+      const rows = yield* Effect.promise(() =>
+        db.prepare("SELECT id FROM user WHERE email = ?").bind(Redacted.value(email)).all()
+      )
+      expect(rows.results).toEqual([])
+      yield* Effect.promise(() => db.prepare("DROP TRIGGER reject_demo_claim").run())
+      const recovered = yield* ledger.redeem(ticket)
+      expect(recovered.firstUse).toBe(true)
+    })
+  )
+
+  it.effect(
+    "refuses an ordinary account at issue and an account created after issue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { addOrdinary, issue, ledger, outbox } = yield* setup
+      const existing = mailbox("existing")
+      const later = mailbox("registered-later")
+      yield* addOrdinary(existing)
+      const occupied = yield* Effect.flip(ledger.issue({ email: existing, issuerId }))
+      expect(occupied).toEqual(DemoEntryRefused.make({}))
+      const first = yield* issue(later)
+      yield* addOrdinary(later)
+      const lateConflict = yield* Effect.flip(ledger.redeem(first.ticket))
+      expect(lateConflict).toEqual(DemoEntryRefused.make({}))
+      yield* ledger.request(existing)
+      yield* ledger.request(later)
+      yield* ledger.request(mailbox("unknown"))
+      expect(outbox).toHaveLength(1)
+    })
+  )
+
+  it.effect(
+    "isolates proofs and mail requests by origin on a shared database",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { issue, ledger, other, outbox } = yield* setup
+      const email = mailbox("isolated")
+      const { ticket } = yield* issue(email)
+      const wrongOrigin = yield* Effect.flip(other.redeem(ticket))
+      expect(wrongOrigin).toEqual(DemoEntryRefused.make({}))
+      yield* ledger.redeem(ticket)
+      yield* other.request(email)
+      expect(outbox).toHaveLength(1)
+    })
+  )
+
+  it.effect(
+    "recovers the same grant with a fresh proof and throttles concurrent mail requests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { issue, ledger, outbox, latest } = yield* setup
+      const email = mailbox("returning")
+      const first = yield* issue(email)
+      const { grant } = yield* ledger.redeem(first.ticket)
+      yield* Effect.all([ledger.request(email), ledger.request(email)], { concurrency: "unbounded" })
+      expect(outbox).toHaveLength(2)
+      const second = yield* latest
+      expect(second.to).toEqual(email)
+      expect(second.firstUse).toBe(false)
+      const secondOpen = yield* ledger.redeem(second.ticket)
+      expect(secondOpen).toEqual({ grant, firstUse: false })
+      const spent = yield* Effect.flip(ledger.redeem(second.ticket))
+      expect(spent).toEqual(DemoEntryRefused.make({}))
+      yield* ledger.request(email)
+      expect(outbox).toHaveLength(2)
+      yield* TestClock.adjust(Duration.minutes(1))
+      yield* ledger.request(email)
+      const expired = yield* latest
+      yield* TestClock.adjust(Duration.minutes(10))
+      const timedOut = yield* Effect.flip(ledger.redeem(expired.ticket))
+      expect(timedOut).toEqual(DemoEntryRefused.make({}))
+      yield* ledger.request(email)
+      const recovered = yield* latest
+      const recoveredOpen = yield* ledger.redeem(recovered.ticket)
+      expect(recoveredOpen).toEqual({ grant, firstUse: false })
+    })
+  )
+
+  it.effect(
+    "refuses returning links for a blocked user or a mailbox that changed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
+      const { db, issue, ledger, outbox, latest } = yield* setup
+      const email = mailbox("ineligible")
+      const { ticket } = yield* issue(email)
+      const { grant } = yield* ledger.redeem(ticket)
+      yield* ledger.request(email)
+      const blocked = yield* latest
+      yield* Effect.promise(() => db.prepare("UPDATE user SET banned = 1 WHERE id = ?").bind(grant.userId).run())
+      const barred = yield* Effect.flip(ledger.redeem(blocked.ticket))
+      expect(barred).toEqual(DemoEntryRefused.make({}))
+      yield* TestClock.adjust(Duration.minutes(1))
+      yield* ledger.request(email)
+      expect(outbox).toHaveLength(2)
+      yield* Effect.promise(() => db.prepare("UPDATE user SET banned = 0 WHERE id = ?").bind(grant.userId).run())
+      yield* ledger.request(email)
+      const changed = yield* latest
+      const changedEmail = mailbox("changed")
+      yield* Effect.promise(() =>
+        db.prepare("UPDATE user SET email = ? WHERE id = ?").bind(Redacted.value(changedEmail), grant.userId).run()
+      )
+      const changedOwner = yield* Effect.flip(ledger.redeem(changed.ticket))
+      expect(changedOwner).toEqual(DemoEntryRefused.make({}))
+      yield* TestClock.adjust(Duration.minutes(1))
+      yield* ledger.request(email)
+      yield* ledger.request(changedEmail)
+      expect(outbox).toHaveLength(3)
+    })
+  )
+})
