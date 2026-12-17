@@ -2,8 +2,9 @@
  * {@link identityEndpoints}, {@link peopleEndpoints} and {@link activityEndpoints} build the handler objects the app
  * hands to `handlers.handleAll(...)`. The group's Layer is built in the app, against the assembled `Api`: its prefix
  * and its middleware make the group's type the app's own, so a function typed against this package's group does not fit
- * it. Each constructor resolves the ports once, when the group is built; an endpoint then needs only
- * {@link CurrentActor}, which the identity middleware provides per request.
+ * it. Each constructor resolves the ports once when the group is built. The public session handler reads
+ * `HttpServerRequest.HttpServerRequest` for the request headers. Authenticated handlers use {@link CurrentActor}
+ * from the identity middleware. The recent activity handler also uses {@link ReaderLocale} to localize entries.
  *
  * @packageDocumentation
  */

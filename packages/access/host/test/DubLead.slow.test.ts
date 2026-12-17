@@ -1,6 +1,6 @@
 /**
- * An admitted email sign-up uses {@link dubLead} to send a {@link DubLead} containing its click id and the new
- * account's id, and nothing else.
+ * For an admitted email sign-up, {@link dubLead} sends a {@link DubLead} with the click ID in `clickId`,
+ * the new account ID in `customerExternalId` and `"Sign Up"` in `eventName`.
  *
  * @packageDocumentation
  */

@@ -16,8 +16,8 @@ import { PluginStores } from "./AuthComposition.config.ts"
 import { freshAccount, freshAccountChanged } from "./internal/freshAccount.ts"
 
 /**
- * An {@link AuthPluginDeclaration} for the stage's exact HTTPS origin. Only signed-in members may register
- * passkeys. The authenticator must verify its user at registration and sign-in.
+ * An {@link AuthPluginDeclaration} for the stage's exact HTTPS origin. Registering a passkey requires
+ * an active session. The authenticator must verify its user at registration and sign-in.
  *
  * @category constructors
  */
