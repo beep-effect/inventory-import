@@ -164,9 +164,8 @@ it.effect(
     })
     expect(read.sent).toEqual([`work-item ${step}`])
     const answered = yield* ToolAnswer.decodeEffect(read.text)
-    const answers = yield* S.decodeUnknownEffect(S.Array(S.fromJsonString(WorkItemAnswer)))(
-      A.map(answered.result.content, (block) => block.text)
-    )
+    const texts = A.map(answered.result.content, (block) => block.text)
+    const answers = yield* S.decodeEffect(WorkItemAnswer.pipe(S.fromJsonString, S.Array))(texts)
     expect(answers).toEqual([notKnown])
     const mine = yield* called({
       token: O.some(grantToken),

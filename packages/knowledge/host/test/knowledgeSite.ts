@@ -24,7 +24,6 @@ import { KnowledgeRefused } from "@inventory/knowledge-contract/Knowledge.reject
 import type { KnowledgeCredentialsShape } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
 import { KnowledgeCredentials } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
-import { KeyId } from "@inventory/knowledge-contract/values/KeyId.id"
 import { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
@@ -35,6 +34,7 @@ import type { KnowledgeCommandsShape } from "@inventory/knowledge-domain/WorkIte
 import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 import { ProbeReaderMemory } from "@inventory/knowledge-domain/WorkItem/ProbeReader.memory"
 import type { ProbeReader } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
+import type * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 import { MyProposalPage } from "@inventory/knowledge-domain/WorkItem/values/MyProposalPage.value"
 
 /** The one token the grant check accepts. */
@@ -77,25 +77,34 @@ const credentials = (asked: Ref.Ref<ReadonlyArray<KnowledgeNeed>>) =>
     return KnowledgeCredentials.of({ identify, signedBy })
   })
 
-const notInThisTest = () => Effect.die(Invariant.make({ message: "A ruling is never sent in this test" }))
+const notInThisTest = () => Effect.die(Invariant.make({ message: "A ruling is never sent in the knowledge tests" }))
 
-/** The model: each call it is sent is recorded as one line, and answered. */
-const recordingCommands = (sent: Ref.Ref<ReadonlyArray<string>>) =>
+/**
+ * The model the knowledge host tests send to: each call is recorded as one line in `sent`, each submitted command
+ * whole in `submitted`, and answered (a receipt, nothing known, an empty page). A ruling stops the test.
+ */
+export const recordingCommands = (recorded: {
+  readonly sent: Ref.Ref<ReadonlyArray<string>>
+  readonly submitted: Ref.Ref<ReadonlyArray<Submit.Command>>
+}) =>
   Layer.sync(KnowledgeCommands, () => {
-    const record = (line: string) => Ref.update(sent, A.append(line))
+    const record = (line: string) => Ref.update(recorded.sent, A.append(line))
     const submit: KnowledgeCommandsShape["submit"] = (call) =>
-      record(`submit ${call.command.proposalId}`).pipe(
+      Ref.update(recorded.submitted, A.append(call.command)).pipe(
+        Effect.andThen(record(`submit ${call.command.proposalId}`)),
         Effect.as({ proposalId: call.command.proposalId, digest: receiptDigest })
       )
     const workItem: KnowledgeCommandsShape["workItem"] = (read) =>
       record(`work-item ${read.input.item}`).pipe(Effect.as(notKnown))
     const myProposals: KnowledgeCommandsShape["myProposals"] = (read) =>
-      record(
-        O.match(read.input.after, {
+      read.input.after.pipe(
+        O.match({
           onNone: () => "my-proposals",
           onSome: (after) => `my-proposals after ${after}`
-        })
-      ).pipe(Effect.as(emptyPage))
+        }),
+        record,
+        Effect.as(emptyPage)
+      )
     const accept: KnowledgeCommandsShape["accept"] = notInThisTest
     const reject: KnowledgeCommandsShape["reject"] = notInThisTest
     const withdraw: KnowledgeCommandsShape["withdraw"] = notInThisTest
@@ -124,9 +133,15 @@ export const siteHandler = Effect.fnUntraced(function* (site: {
       author: O.none()
     }
   ])
+  const submitted = yield* Ref.make<ReadonlyArray<Submit.Command>>([])
   const mounted = site.routes.pipe(
     Layer.provide(
-      Layer.mergeAll(credentials(site.asked), recordingCommands(site.sent), excerpts, ProbeReaderMemory([]))
+      Layer.mergeAll(
+        credentials(site.asked),
+        recordingCommands({ sent: site.sent, submitted }),
+        excerpts,
+        ProbeReaderMemory([])
+      )
     )
   )
   const web = yield* Effect.acquireRelease(
