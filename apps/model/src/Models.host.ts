@@ -115,6 +115,15 @@ type CatalogHostServices =
   | Context.Service.Identifier<typeof DeciderStatus>
   | ImportListStore
 
+/** What a host gives `modelsOn`: its platform, the session lookup, the catalog's and access's stores and the receipt key. */
+type ModelsHost<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5> = {
+  readonly platform: Layer.Layer<A, E, R>
+  readonly sessions: Layer.Layer<SessionLookup, E2, R2>
+  readonly catalogStores: Layer.Layer<CatalogHostServices, E3, R3>
+  readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
+  readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
+}
+
 /**
  * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded
  * read judged by `sessions`, the one session lookup: the usage model, the catalog's (host-14) and the access model's.
@@ -130,13 +139,9 @@ type CatalogHostServices =
  *
  * @category constructors
  */
-export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
-  readonly platform: Layer.Layer<A, E, R>
-  readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<CatalogHostServices, E3, R3>
-  readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
-  readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
-}) =>
+export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(
+  host: ModelsHost<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>
+) =>
   Layer.effect(
     HostedModels,
     Effect.gen(function* () {
@@ -196,14 +201,9 @@ export const modelsWorker = Effect.gen(function* () {
  * @see {@link modelsOn} for the stores and suggestion systems the host supplies
  * @category programs
  */
-export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(host: {
-  readonly platform: Layer.Layer<A, E, R>
-  readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<CatalogHostServices, E4, R4>
-  readonly accessStores: Layer.Layer<AccessModelPorts, E6, R6>
-  readonly receipts: Layer.Layer<Domain.ReceiptKey, E5, R5>
-  readonly telemetry: Layer.Layer<never, E3, R3>
-}) =>
+export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
+  host: ModelsHost<A, E, R, E2, R2, E4, R4, E5, R5, E6, R6> & { readonly telemetry: Layer.Layer<never, E3, R3> }
+) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
     Effect.flatMap((services) => Effect.provideContext(modelsWorker, services))
