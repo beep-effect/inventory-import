@@ -19,7 +19,7 @@ import { hook } from "@beep/better-auth/Hooks"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
-import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
+import { CodeKind, SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 
 import type { AuthPluginDeclaration } from "../AuthComposition.config.ts"
 import { PluginStores } from "../AuthComposition.config.ts"
@@ -41,8 +41,6 @@ const verify = "/email-otp/verify-email"
 const refused = () => APIError.fromStatus("FORBIDDEN")
 const marker = (ctx: GenericEndpointContext) => ctx.context.createAuthCookie("profile_password", { maxAge: 600 })
 const unmarked = S.is(S.Struct({ impersonatedBy: S.optional(S.Null) }))
-// literal-case: Better Auth names this email OTP purpose on the wire.
-const verificationPurpose = S.is(S.Struct({ type: S.Literal("email-verification") }))
 const requested = S.decodeUnknownOption(S.Struct({ email: S.String, type: S.optional(S.String) }))
 
 const rememberPassword = (recipient: string) =>
@@ -69,7 +67,7 @@ const matchesRequest = ({
   ctx.headers?.get("origin") === origin &&
   O.exists(
     requested(ctx.body),
-    (body) => body.email === recipient && (ctx.path === verify || verificationPurpose(body))
+    (body) => body.email === recipient && (ctx.path === verify || CodeKind.is["email-verification"](body.type))
   )
 
 const currentProof = ({ proof, id, age }: { readonly proof: unknown; readonly id: string; readonly age: number }) =>
@@ -105,8 +103,8 @@ export const profileVerification = (input: ProfileVerification): AuthPluginDecla
     disableSignUp: true,
     sendVerificationOTP: (data) =>
       hook(
-        verificationPurpose(data) && data.email === recipient
-          ? SignInCodeMessage.decodeEffect({ to: data.email, code: data.otp }).pipe(
+        CodeKind.is["email-verification"](data.type) && data.email === recipient
+          ? SignInCodeMessage.decodeUnknownEffect({ to: data.email, code: data.otp, purpose: data.type }).pipe(
               Effect.flatMap(input.deliver),
               Effect.mapError(refused)
             )

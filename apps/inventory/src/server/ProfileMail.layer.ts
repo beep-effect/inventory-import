@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -13,6 +14,8 @@ import { EmailString } from "@beep/schema/Email"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { CodeKind } from "@inventory/access-domain/Session/values/SignInCode.value"
 
 import { restrictedSender } from "./SignInCodeDelivery.layer.ts"
 
@@ -43,15 +46,17 @@ export const profileMailbox = (env: {
       recipient,
       open: (http: HttpClient.HttpClient) => {
         const send = restrictedSender({ http, from, key, allows: (to) => to === Redacted.value(recipient) })
-        const deliver: SignInCodeDeliveryShape["deliver"] = ({ to, code }) =>
-          send({
-            to: Redacted.value(to),
-            subject: "Verify your Inventory email address",
-            text:
-              "Enter " +
-              Redacted.value(code) +
-              " in Inventory under Profile. This code expires in five minutes. If you did not request it, ignore this message."
-          })
+        const deliver: SignInCodeDeliveryShape["deliver"] = ({ to, code, purpose }) =>
+          CodeKind.is["email-verification"](purpose)
+            ? send({
+                to: Redacted.value(to),
+                subject: "Verify your Inventory email address",
+                text:
+                  "Enter " +
+                  Redacted.value(code) +
+                  " in Inventory under Profile. This code expires in five minutes. If you did not request it, ignore this message."
+              })
+            : Effect.fail(SignInCodeUndelivered.make({ provider: "Resend" }))
         return { origin, recipient, deliver }
       }
     }))

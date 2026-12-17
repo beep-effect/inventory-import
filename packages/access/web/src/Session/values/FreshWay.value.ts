@@ -13,12 +13,12 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * Their password, or one of their passkeys. An emailed code joins them once codes are sent on every stage.
+ * A password, a registered passkey or an emailed code where the site offers it.
  *
- * @see {@link FreshWay.Encoded} for the password and passkey choices for confirming an account
+ * @see {@link FreshWay.Encoded} for the available choices for confirming an account
  * @category models
  */
-export const FreshWay = LiteralKit(["Password", "Passkey"]).pipe(
+export const FreshWay = LiteralKit(["Password", "Passkey", "EmailCode"]).pipe(
   $I.annotate("FreshWay", { description: "How a signed-in person proves it is still them" })
 )
 
@@ -28,8 +28,8 @@ export declare namespace FreshWay {
   /**
    * The way, as written.
    *
-   * @see {@link FreshWay} for the schema that checks the password and passkey choices for confirming an account
+   * @see {@link FreshWay} for the schema that checks the available choices for confirming an account
    * @category models
    */
-  export type Encoded = "Password" | "Passkey"
+  export type Encoded = "Password" | "Passkey" | "EmailCode"
 }

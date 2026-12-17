@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42d69c32aaa49406ce81b4dbb7179df9874deaf2e62fd16d7cb24994e005bba2",
+  "review_key": "similar-code:review:v1:d85651578ecd5fdf025fa45444c49ab88f6edef08319fc4ef80480aaa124a8dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeBetterAuthClient loads the SDK and translates transport replies to sign-in outcomes. makeSignInForms validates user inputs and routes those outcomes to presentation callbacks. The form depends on the driver and cannot serve as its implementation."
+}

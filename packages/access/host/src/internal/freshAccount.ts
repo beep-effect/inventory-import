@@ -138,6 +138,14 @@ const verifiesPendingSignIn = (ctx: GenericEndpointContext) => {
   return HashSet.has(pendingAccountRoutes, ctx.path)
 }
 
+const checksEmailOwner = (ctx: GenericEndpointContext) => {
+  const emailCode = ctx.path === "/sign-in/email-otp" || ctx.path === "/email-otp/send-verification-otp"
+  // The trial enrollment hook checks the verified address and browser together and owns its 403 refusal.
+  if (emailCode && ctx.headers?.get("x-inventory-authenticator") === "enroll" && ctx.context.hasPlugin("two-factor"))
+    return false
+  return ctx.path === "/sign-in/email" || emailCode
+}
+
 const requireOriginalAccount = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
 ): Effect.fn.Return<void, APIError> {
@@ -152,7 +160,7 @@ const requireOriginalAccount = Effect.fnUntraced(function* (
     return
   }
   if (!O.contains(current, expected.value)) return yield* Effect.fail(freshAccountChanged())
-  if (ctx.path === "/sign-in/email") yield* requireEmailOwner({ ctx, account: expected.value })
+  if (checksEmailOwner(ctx)) yield* requireEmailOwner({ ctx, account: expected.value })
 })
 
 /**

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c11bbdd209791b1ee5decff998c82dece28f9ab5cd4b1ead1c5de51db5a138c",
+  "review_key": "similar-code:review:v1:758b5c667666200941d9ac40d325c7f6cd352c6d4e1aab76302c8e75a4e4db72",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeBetterAuthClient translates sign-in and challenge responses into credential outcomes. makeAccountSettings scopes account reads and writes to the displayed user and decodes settings replies. Their callers require different freshness and error contracts."
+}

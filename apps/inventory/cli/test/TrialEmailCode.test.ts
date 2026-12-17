@@ -118,14 +118,14 @@ const createStageTwin = (options?: {
     })
   }
 
-  const issueCode = (input: { readonly key: string; readonly to: string }): void => {
+  const issueCode = (input: { readonly key: string; readonly to: string; readonly subject: string }): void => {
     otpCounter += 1
     const code = String(otpCounter)
     otps[input.key] = { code }
     emitMail({
       to: input.to,
-      subject: "Your Inventory sign-in code",
-      text: `Your Inventory sign-in code is ${code}. It expires in five minutes.`
+      subject: input.subject,
+      text: `${input.subject} is ${code}. It expires in five minutes.`
     })
   }
 
@@ -153,7 +153,11 @@ const createStageTwin = (options?: {
       "email-verification": true
     }
     if (known && allowed[type] === true) {
-      issueCode({ key: `${type}:${email}`, to: email })
+      issueCode({
+        subject: type === "sign-in" ? "Your Inventory sign-in code" : "Your Inventory address verification code",
+        key: `${type}:${email}`,
+        to: email
+      })
     }
     return Response.json({ success: true })
   }
@@ -202,7 +206,7 @@ const createStageTwin = (options?: {
     delete otps[`email-verification:${verifyUserEmail}`]
     const newEmail = fieldText({ record: ctx.body, key: "newEmail", lower: true })
     if (knownUsers[newEmail] !== true) {
-      issueCode({ key: `change-email:${newEmail}`, to: newEmail })
+      issueCode({ subject: "Your Inventory email change code", key: `change-email:${newEmail}`, to: newEmail })
     }
     return Response.json({ success: true })
   }
@@ -234,7 +238,7 @@ const createStageTwin = (options?: {
   const handleRequestPasswordReset = (ctx: RouteContext): Response => {
     const email = fieldText({ record: ctx.body, key: "email", lower: true })
     if (verifiedUsers[email] === true || options?.sendUnverifiedResetCode === true) {
-      issueCode({ key: `forget-password:${email}`, to: email })
+      issueCode({ subject: "Your Inventory password reset code", key: `forget-password:${email}`, to: email })
     }
     return Response.json({ success: true })
   }

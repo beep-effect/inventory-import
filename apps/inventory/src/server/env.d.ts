@@ -30,6 +30,12 @@ interface Env {
   readonly AUTH_RESEND_KEY?: string
   /** The only address the trial site may send to through Resend. */
   readonly AUTH_RESEND_TO?: string
+  /** Sending-only Resend credential on an Access-protected D1 preview. */
+  readonly AUTH_PREVIEW_RESEND_KEY?: string
+  /** Approved sender for preview codes. */
+  readonly AUTH_PREVIEW_FROM?: string
+  /** Exact addresses allowed through the preview's Access policy, separated by commas. */
+  readonly AUTH_PREVIEW_RECIPIENTS?: string
   /** Optional server-only sender, key, issuing origin and exact recipients for individual demo workspaces. */
   readonly DEMO_MAIL?: string
   /** Single-account mailbox for signed-in Profile verification only. */

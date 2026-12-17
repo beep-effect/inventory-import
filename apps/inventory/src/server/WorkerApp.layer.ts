@@ -33,6 +33,7 @@ import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { profileMailbox } from "./ProfileMail.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
+import { previewMail } from "./SignInCodeDelivery.layer.ts"
 import { collector } from "./Telemetry.layer.ts"
 import { turnstileFrame } from "./TurnstileFrame.rules.ts"
 import { UsernameDirectoryMemory, usernameDirectoryOver } from "./UsernameDirectory.layer.ts"
@@ -101,6 +102,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     onSuccess: ({ testKeys, pluginRoutes }) => !testKeys && !pluginRoutes
   })
   const profile = profileMailbox(env)
+  const codes = previewMail(env)
   const mailbox = demoMailbox(env)
   const demoEnabled = O.isSome(mailbox)
   const regularAuth = HttpClient.HttpClient.pipe(
@@ -110,7 +112,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
         production: import.meta.env.PROD,
         backgroundTasks: O.some(waitUntil),
         rateLimit: true,
-        signInCodes: O.none(),
+        signInCodes: O.map(codes, (open) => open(http)),
         profile: O.map(profile, (mail) => mail.open(http)),
         demo: O.map(mailbox, (open) => open(http)),
         // Better Auth's OpenAPI document is available only beside the development reference page.
@@ -141,6 +143,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
         onNone: () =>
           AccessLive({
             ...build,
+            emailCode: O.isSome(codes),
             profile: O.map(profile, (mail) => mail.recipient),
             demoLinks: demoEnabled,
             passkey: demoEnabled

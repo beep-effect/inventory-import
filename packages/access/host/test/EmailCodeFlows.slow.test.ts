@@ -525,6 +525,9 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
       const { store, call, cookie, current } = yield* changeSession()
       yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh, otp: current }, cookie })
       const code = yield* newestCode
+      const mailbox = yield* SyntheticMailbox
+      const received = yield* mailbox.received
+      expect(A.map(received, (message) => message.purpose)).toEqual(["email-verification", "change-email"])
       const changed = yield* call({ path: "/email-otp/change-email", body: { newEmail: fresh, otp: code }, cookie })
       expect(changed.status).toBe(200)
       expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, email: fresh, emailVerified: true })])

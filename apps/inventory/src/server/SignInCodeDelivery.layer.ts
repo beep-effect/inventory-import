@@ -9,6 +9,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -18,17 +19,31 @@ import * as HttpClient from "effect/http/HttpClient"
 import type { SendEmail } from "@cloudflare/workers-types/experimental"
 import * as Resend from "@distilled.cloud/resend"
 
+import { EmailString } from "@beep/schema/Email"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import type { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
+import type { CodeKind, SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 
-const signInSubject = "Your Inventory sign-in code"
+const codeMail = {
+  "sign-in": "Your Inventory sign-in code",
+  "forget-password": "Your Inventory password reset code",
+  "email-verification": "Your Inventory address verification code",
+  "change-email": "Your Inventory email change code"
+} satisfies R.ReadonlyRecord<CodeKind, string>
 const invitationSubject = "Invitation to an Inventory organization"
 
-const signInText = (code: Redacted.Redacted<string>) =>
-  A.join(["Your Inventory sign-in code is ", Redacted.value(code), ". It expires in five minutes."], "")
+const mailFor = (message: SignInCodeMessage): OutboundMail => {
+  const subject = codeMail[message.purpose]
+  return {
+    to: Redacted.value(message.to),
+    subject,
+    text: A.join([subject, " is ", Redacted.value(message.code), ". It expires in five minutes."], "")
+  }
+}
 
 const invitationText = (message: InvitationMessage) =>
   A.join(
@@ -76,7 +91,7 @@ const mailDelivery = ({
   readonly send: (mail: OutboundMail) => Effect.Effect<void, SignInCodeUndelivered>
 }): SignInCodeDeliveryShape => {
   const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn(`${prefix}.deliver`)((message) =>
-    send({ to: Redacted.value(message.to), subject: signInSubject, text: signInText(message.code) })
+    send(mailFor(message))
   )
   const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = Effect.fn(`${prefix}.deliverInvitation`)(
     (message) => send({ to: Redacted.value(message.to), subject: invitationSubject, text: invitationText(message) })
@@ -114,6 +129,50 @@ export const restrictedSender = ({
     )
   }
 }
+
+const previewOrigin = /^https:\/\/inventory-website-pr-[1-9][0-9]{0,8}(?:-[a-z0-9]+)?\.[a-z0-9-]+\.workers\.dev\/?$/
+const readPreview = S.decodeUnknownOption(
+  S.Struct({
+    BETTER_AUTH_URL: S.String.check(S.isPattern(previewOrigin)),
+    AUTH_PREVIEW_FROM: EmailString,
+    AUTH_PREVIEW_RESEND_KEY: S.RedactedFromValue(S.NonEmptyString.check(S.isTrimmed())),
+    AUTH_PREVIEW_RECIPIENTS: S.String.pipe(
+      S.decodeTo(
+        S.NonEmptyArray(AccountEmail),
+        SchemaTransformation.transform<A.NonEmptyReadonlyArray<string>, string>({
+          decode: Str.split(","),
+          encode: A.join(",")
+        })
+      )
+    )
+  })
+)
+
+/**
+ * Only a pull request's Worker with complete mail bindings can send codes. A copied key cannot enable production.
+ * The same recipient list that protects the preview also limits its outbound mail.
+ *
+ * @category constructors
+ */
+export const previewMail = (bindings: {
+  readonly BETTER_AUTH_URL?: string
+  readonly AUTH_PREVIEW_FROM?: string
+  readonly AUTH_PREVIEW_RESEND_KEY?: string
+  readonly AUTH_PREVIEW_RECIPIENTS?: string
+}) =>
+  O.map(
+    readPreview(bindings),
+    (settings) => (http: HttpClient.HttpClient) =>
+      mailDelivery({
+        prefix: "PreviewResend",
+        send: restrictedSender({
+          http,
+          from: settings.AUTH_PREVIEW_FROM,
+          key: settings.AUTH_PREVIEW_RESEND_KEY,
+          allows: (to) => A.some(settings.AUTH_PREVIEW_RECIPIENTS, (address) => Redacted.value(address) === to)
+        })
+      })
+  )
 
 /**
  * The access-only trial requires both mail bindings to be absent. The inbox trial given a Resend key or recipient, can send a code through Resend only when the binding is absent and it has a nonempty sender address, recipient and key and an HTTP client; otherwise it can send a code only

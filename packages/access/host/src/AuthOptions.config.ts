@@ -49,7 +49,6 @@ import type { Translated } from "@beep/locale/LocaleTag"
 import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.catalog"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
@@ -59,7 +58,7 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
-import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
+import { CodeKind, SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
@@ -828,10 +827,6 @@ const verifiedAccount = ({
  * uses. Without a request to look the account up in, nothing is sent. A message that does not decode, or a provider
  * that refuses it, is logged naming neither the address nor the code.
  */
-/** The kinds of code Better Auth's email OTP plugin makes, as it names them. */
-// literal-case: Better Auth's email OTP types, which it sends and reads as written
-const CodeKind = LiteralKit(["sign-in", "email-verification", "forget-password", "change-email"])
-
 const dieUndelivered = <A, E, R>(effect: Effect.Effect<A, E | SignInCodeUndelivered, R>) =>
   effect.pipe(
     Effect.catchTag("SignInCodeUndelivered", (refused) =>
@@ -844,15 +839,11 @@ const undecoded = (call: string) =>
     Effect.andThen(Effect.die(AuthCallRejected.make({ call })))
   )
 
-const handedCode = ({
-  delivery,
-  data
-}: {
-  readonly delivery: SignInCodeDeliveryShape
-  readonly data: { readonly email: string; readonly otp: string }
-}) =>
+type CodeRequest = { readonly email: string; readonly otp: string; readonly type: string }
+
+const handedCode = ({ delivery, data }: { readonly delivery: SignInCodeDeliveryShape; readonly data: CodeRequest }) =>
   dieUndelivered(
-    S.decodeEffect(SignInCodeMessage)({ to: data.email, code: data.otp }).pipe(
+    SignInCodeMessage.decodeUnknownEffect({ to: data.email, code: data.otp, purpose: data.type }).pipe(
       Effect.catchTag("SchemaError", () => undecoded("SignInCode.decode")),
       Effect.flatMap(delivery.deliver)
     )
@@ -901,7 +892,7 @@ const whenVerified = ({
   withheld
 }: {
   readonly delivery: SignInCodeDeliveryShape
-  readonly data: { readonly email: string; readonly otp: string }
+  readonly data: CodeRequest
   readonly accounts: O.Option<AccountLookup>
   readonly withheld: Effect.Effect<void>
 }) =>
@@ -926,7 +917,7 @@ const signInCodeSent = ({
   accounts
 }: {
   readonly delivery: SignInCodeDeliveryShape
-  readonly data: { readonly email: string; readonly otp: string; readonly type: string }
+  readonly data: CodeRequest
   readonly accounts: O.Option<AccountLookup>
 }): Effect.Effect<void> => {
   if (CodeKind.is["sign-in"](data.type)) return whenVerified({ delivery, data, accounts, withheld: signInWithheld })

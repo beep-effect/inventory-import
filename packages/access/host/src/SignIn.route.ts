@@ -59,8 +59,7 @@ export const signIn = (options: {
   /** Off only in tests that sign in many times from one address. */
   readonly rateLimit: boolean
   /**
-   * Where sign-in codes go, or none to offer no sign-in by code. The deployed Worker passes none until the
-   * integration stage's provider is approved; tests and a local run pass the synthetic mailbox.
+   * A configured delivery enables emailed codes and invitations. With none, the code routes stay closed.
    */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** Enable verification for a single signed-in account without enabling other email flows. */
