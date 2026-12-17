@@ -7,7 +7,7 @@
 import * as Identity from "@beep/identity/Identity"
 
 /**
- * Identity composer for `@inventory/access-contract`.
+ * The {@link Identity.Composer} that {@link Identity.make} creates for `@inventory/access-contract`.
  *
  * @category constants
  */

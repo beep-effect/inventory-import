@@ -14,8 +14,9 @@ import { TestAccount } from "./TestAccount.value.ts"
  *
  * **Details**
  *
- * The test accounts a local copy offers, and the one password they share.
+ * The local sign-in page offers one choice per {@link TestAccount}. All choices share a password.
  *
+ * @see {@link TestAccountsOffer.Encoded} for the local sign-in choices and shared password
  * @category models
  */
 export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace TestAccountsOffer {
   /**
    * The test sign-in choices and the shared password for those accounts.
    *
+   * @see {@link TestAccountsOffer} for the schema that reads the local test accounts offer
    * @category models
    */
   export interface Encoded {

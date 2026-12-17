@@ -17,8 +17,9 @@ import { Membership } from "./Membership.value.ts"
  *
  * **Details**
  *
- * A seeded test account the sign-in page offers in one click: who it is, and where it belongs as what.
+ * The sign-in page offers this account in one click. Each {@link Membership} gives its organization and role.
  *
+ * @see {@link TestAccount.Encoded} for the account details offered by the local sign-in page
  * @category models
  */
 export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace TestAccount {
   /**
    * The label, email and memberships of one test account shown in the sign-in chooser.
    *
+   * @see {@link TestAccount} for the schema that reads a seeded account and its memberships
    * @category models
    */
   export interface Encoded {

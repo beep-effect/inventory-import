@@ -1,7 +1,7 @@
 /**
- * The access contract's schemas generate only values they accept (schema-first rule SF-7), and the three shapes the
- * wire changed for keep the bytes the brief promises: a signed-out session has no null keys, a person's absent email
- * is null on the wire and none in code, and the email an admin types is the lookup key.
+ * The access schemas generate only values they accept (schema-first rule SF-7). Three tests also check the wire
+ * format. {@link SignedOut} omits null keys, an absent email on {@link Person} is null on the wire and none in
+ * code, and {@link EmailToFind} normalizes the address an admin types into the lookup key.
  *
  * @packageDocumentation
  */

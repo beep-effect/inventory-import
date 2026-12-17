@@ -1,6 +1,7 @@
 /**
- * The three groups of the API that say who may do what: who the caller is, the people of their organization, and
- * the audit trail. The app adds them to its `Api`; the handlers are built by `@inventory/access-host`.
+ * The app adds three groups to its `Api`. {@link IdentityApi} identifies the caller, {@link PeopleApi} manages
+ * the people in their organization, and {@link ActivityApi} exposes its audit trail.
+ * The handlers live in `@inventory/access-host`.
  *
  * @packageDocumentation
  */
@@ -34,26 +35,27 @@ import { Team, TeamId } from "./People/values/Team.value.ts"
 import { SessionState } from "./Session/SessionState.read.ts"
 
 /**
- * The request header the test identity reads. The Worker ignores it: the session cookie alone names the actor.
+ * The test implementation of {@link Identity} reads this header. The Worker ignores it and identifies the actor
+ * from the session cookie alone.
  *
  * @category constants
  */
 export const actingAsHeader = "x-acting-as"
 
 /**
- * The request header a page of the app sends with every request of its API client: the member the page is for, as
- * "memberId/organizationId". One browser has one session cookie for all its tabs, so somebody signing in, signing out
- * or switching organization in another tab changes who every tab's requests act as. When the session's member is not
- * the one named here, the request is refused with `NotSignedIn` before anything is read or written: nothing a page
- * pressed is done as somebody else, and no page is answered with somebody else's data. A request without it is served
- * as the session's member, as before.
+ * The page sends its member as `memberId/organizationId` with each API request. All tabs share one session
+ * cookie, so signing in, signing out or switching organizations in another tab can change the active member.
+ * If the header and session disagree, {@link Identity} returns `NotSignedIn` before any read or write.
+ * This keeps a stale page from acting as another member or receiving their data. Requests without the header
+ * use the session's member.
  *
  * @category constants
  */
 export const pageMemberHeader = "x-page-member"
 
 /**
- * Who the caller is, and the people in their organization.
+ * The session endpoint returns {@link SessionState} even when nobody is signed in. Routes protected by
+ * {@link Identity} expose the caller's {@link Member} record and the people in their organization.
  *
  * @category models
  */
@@ -113,8 +115,9 @@ const teamId = {
 }
 
 /**
- * Who is in the organization. Every member can read the list; adding a person, changing a role and removing a
- * member need the admin role. A person is added by the email they signed up with: no email is sent.
+ * Every member can read the list of {@link Person} records. Only admins can submit {@link AddPerson} or
+ * {@link ChangeRole} or remove a member. Other members receive {@link Forbidden} for these writes.
+ * Adding someone looks up the email they signed up with and sends no email.
  *
  * @category models
  */
@@ -266,7 +269,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
   ) {}
 
 /**
- * The audit trail of the current member's organization: who did what, newest first. It is written only by the
+ * The organization's {@link AuditTrail} shows who did what, newest first. It is written only by the
  * things it records (an upload, an import, a take-back, a change of role), never by a request of its own: most in
  * the write they record, and an import's confirm by the catalog's record of it once its items are written.
  *

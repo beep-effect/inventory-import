@@ -26,6 +26,7 @@ import { SignInFeatures } from "./values/SignInFeatures.value.ts"
  *
  * The three states a session can be in, as the browser sees it.
  *
+ * @see {@link SessionStatus.Encoded} for the three status strings the browser receives
  * @category models
  */
 export const SessionStatus = LiteralKit(["SignedOut", "NoOrganization", "Ready"]).pipe(
@@ -39,6 +40,7 @@ export declare namespace SessionStatus {
   /**
    * The status tag distinguishing signed-out, unselected-organization and ready sessions.
    *
+   * @see {@link SessionStatus} for the schema that recognizes the session tags
    * @category models
    */
   export type Encoded = "SignedOut" | "NoOrganization" | "Ready"
@@ -65,8 +67,9 @@ const features = S.suspend(() => SignInFeatures).annotateKey({
  *
  * **Details**
  *
- * Nobody is signed in: all the page needs is what the sign-in page offers.
+ * The page reads {@link SignInFeatures} to decide which sign-in options to offer.
  *
+ * @see {@link SignedOut.Encoded} for the status and sign-in features returned to a visitor
  * @category models
  */
 export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symbol }>()(
@@ -84,6 +87,7 @@ export declare namespace SignedOut {
   /**
    * The signed-out status plus the features available on the sign-in screen.
    *
+   * @see {@link SignedOut} for the schema for a session without an account
    * @category models
    */
   export interface Encoded {
@@ -99,6 +103,7 @@ export declare namespace SignedOut {
  *
  * Someone is signed in and acts as nobody: in no organization yet, or no longer in the one they chose.
  *
+ * @see {@link NoOrganization.Encoded} for the account and available organizations before selection
  * @category models
  */
 export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: unique symbol }>()(
@@ -120,6 +125,7 @@ export declare namespace NoOrganization {
   /**
    * The signed-in account and organization choices before a member is selected.
    *
+   * @see {@link NoOrganization} for the schema for an account without an active membership
    * @category models
    */
   export interface Encoded {
@@ -135,8 +141,9 @@ export declare namespace NoOrganization {
  *
  * **Details**
  *
- * A member is ready to act.
+ * The actor is the {@link Member} whose organization and role apply to this session.
  *
+ * @see {@link Ready.Encoded} for the active member and organization choices on the wire
  * @category models
  */
 export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
@@ -157,8 +164,9 @@ export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
 ) {}
 export declare namespace Ready {
   /**
-   * The active session, with the actor encoded as the kernel's Member and the available organization choices.
+   * The active session, with the actor encoded as a {@link Member} and the available organization choices.
    *
+   * @see {@link Ready} for the schema for a session that can act as a member
    * @category models
    */
   export interface Encoded {
@@ -181,11 +189,12 @@ const sessionCases = {
  *
  * **Details**
  *
- * Everything the browser needs to know about who is signed in, in one answer: nobody, someone in no organization yet,
- * or a member with the organizations they can switch between, and the sign-in features this copy has on. Always a
- * 200, so a signed-out visit logs no failed request. Each state carries only what it has: nobody signed in has no
- * email, and only a ready session has an actor. Branch with `SessionState.match`.
+ * The browser receives {@link SignedOut} without an email, {@link NoOrganization} for an account without
+ * an active organization, or {@link Ready} with a member and organization choices. Each response includes
+ * the sign-in features and uses HTTP 200, so a signed-out visit logs no failed request.
+ * Branch with `SessionState.match` or use {@link actorOfSession} to read just the acting member.
  *
+ * @see {@link SessionState.Encoded} for the three possible session responses
  * @category models
  */
 export const SessionState = SessionStatus.mapMembers(
@@ -221,13 +230,14 @@ export declare namespace SessionState {
   /**
    * The response describing one of the three session states.
    *
+   * @see {@link SessionState} for the schema that distinguishes the three session states
    * @category models
    */
   export type Encoded = SignedOut.Encoded | NoOrganization.Encoded | Ready.Encoded
 }
 
 /**
- * The member a session acts as: only a ready session has one.
+ * Returns the member a {@link SessionState} acts as. Only {@link Ready} has one.
  *
  * **Example** (Nobody is signed in)
  *

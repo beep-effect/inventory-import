@@ -30,6 +30,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The spelling of a named time zone. Some Intl implementations accept numeric offsets too.
  *
+ * @see {@link ZoneName.Encoded} for the time-zone spelling before resolution
  * @category models
  */
 export const ZoneName = S.String.check(S.isMaxLength(64))
@@ -54,6 +55,7 @@ export declare namespace ZoneName {
   /**
    * The time-zone name written as text.
    *
+   * @see {@link ZoneName} for the schema that checks a named time zone
    * @category models
    */
   export type Encoded = string
@@ -95,6 +97,7 @@ type ReaderRequestSettings = {
  *
  * The preferences as stored. A null column leaves its choice to the next source.
  *
+ * @see {@link ReaderSettings.Encoded} for the nullable language and time-zone fields
  * @category models
  */
 export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: unique symbol }>()(
@@ -107,7 +110,7 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
     timeZone: ZoneName.pipe(S.annotateKey({ description: "The person's saved time zone" }), S.OptionFromNullOr)
   }).pipe($I.annotate("ReaderSettings", { description: "The stored settings used to resolve a reader" }))
 ) {
-  /** The reader with the request's resolved settings. */
+  /** Builds a reader from the settings resolved by {@link ReaderSettings.preferences}. */
   static resolve(input: ReaderRequestSettings): Reader {
     return Reader.make(ReaderSettings.preferences(input))
   }
@@ -128,6 +131,7 @@ export declare namespace ReaderSettings {
   /**
    * The selected language, default language and time zone. An unset setting is null.
    *
+   * @see {@link ReaderSettings} for the schema that reads the stored preferences
    * @category models
    */
   export interface Encoded {

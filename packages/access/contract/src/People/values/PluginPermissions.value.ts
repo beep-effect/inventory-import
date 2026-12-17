@@ -1,6 +1,6 @@
 /**
- * The organization plugin's permissions a defined role may keep. Each list is a subset of the member's base role:
- * admin starts from the plugin's owner permissions, and editor and viewer start from the member permissions.
+ * Each list of permissions a defined role keeps must fit its base role. Admins start with the plugin owner's
+ * {@link adminPluginPermissions}. Editors and viewers start with {@link memberPluginPermissions}.
  *
  * @packageDocumentation
  */
@@ -30,6 +30,7 @@ const InvitationAction = LiteralKit(["create", "cancel"]).pipe(
 /**
  * A team action the plugin can allow
  *
+ * @see {@link TeamActionName.Encoded} for the action names stored by the plugin
  * @category models
  */
 export const TeamActionName =
@@ -43,6 +44,7 @@ export declare namespace TeamActionName {
   /**
    * The team action as Better Auth stores it.
    *
+   * @see {@link TeamActionName} for the schema that recognizes team actions
    * @category models
    */
   export type Encoded = "create" | "update" | "delete"
@@ -61,6 +63,7 @@ const AccessAction = LiteralKit(["create", "read", "update", "delete"]).pipe(
  *
  * One list for each resource.
  *
+ * @see {@link PluginPermissions.Encoded} for the action lists for each resource
  * @category models
  */
 export class PluginPermissions extends S.Opaque<PluginPermissions, { readonly brand: unique symbol }>()(
@@ -98,6 +101,7 @@ export declare namespace PluginPermissions {
   /**
    * The permission lists as the API carries them.
    *
+   * @see {@link PluginPermissions} for the schema that reads the permissions a role keeps
    * @category models
    */
   export interface Encoded {
@@ -136,7 +140,8 @@ export const memberPluginPermissions = PluginPermissions.make({
 })
 
 /**
- * The plugin permissions of one of the three roles.
+ * Maps a stored {@link Role} to {@link adminPluginPermissions} for admins or {@link memberPluginPermissions}
+ * for editors and viewers.
  *
  * @category getters
  */
@@ -148,8 +153,9 @@ export const pluginPermissionsOf = (role: Role): PluginPermissions =>
  *
  * **Details**
  *
- * The name is other than the three stored roles and the plugin's own owner and member names.
+ * The name cannot match a stored {@link Role} or the plugin's reserved names `owner` and `member`.
  *
+ * @see {@link DefinedRoleName.Encoded} for the name as submitted by an admin
  * @category models
  */
 export const DefinedRoleName = S.String.check(
@@ -176,6 +182,7 @@ export declare namespace DefinedRoleName {
   /**
    * The role name as text.
    *
+   * @see {@link DefinedRoleName} for the schema that excludes reserved role names
    * @category models
    */
   export type Encoded = string

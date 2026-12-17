@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The same shape as the other stored ids.
  *
+ * @see {@link TeamId.Encoded} for the identifier before branding
  * @category models
  */
 export const TeamId = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
@@ -31,6 +32,7 @@ export declare namespace TeamId {
   /**
    * The team id as text.
    *
+   * @see {@link TeamId} for the schema that checks a team identifier's length and characters
    * @category models
    */
   export type Encoded = string
@@ -41,8 +43,9 @@ export declare namespace TeamId {
  *
  * **Details**
  *
- * One team and the members in it.
+ * The {@link TeamId} identifies the team independently of its name and member list.
  *
+ * @see {@link Team.Encoded} for the team and member identifiers returned to the People page
  * @category models
  */
 export class Team extends S.Opaque<Team, { readonly brand: unique symbol }>()(
@@ -63,6 +66,7 @@ export declare namespace Team {
   /**
    * A team as the People page reads it.
    *
+   * @see {@link Team} for the schema that reads a team and its membership
    * @category models
    */
   export interface Encoded {

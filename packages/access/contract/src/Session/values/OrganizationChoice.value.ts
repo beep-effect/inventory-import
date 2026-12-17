@@ -23,6 +23,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * It points at `inv:Tenant` (report 18 section 7): `id` is the subject's id and `name` the tenant's `name`.
  *
+ * @see {@link OrganizationChoice.Encoded} for the organization as the account menu receives it
  * @category models
  */
 export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly brand: unique symbol }>()(
@@ -52,6 +53,7 @@ export declare namespace OrganizationChoice {
   /**
    * An organization the signed-in account can switch to.
    *
+   * @see {@link OrganizationChoice} for the schema for an organization the account can switch to
    * @category models
    */
   export interface Encoded {

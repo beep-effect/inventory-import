@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  * Have I Been Pwned's `PASSWORD_COMPROMISED` at 1.7.29). A plugin turned on later adds its codes here, with their
  * English in `authRefusalBook`. The admin plugin contributes `BANNED_USER`.
  *
+ * @see {@link AuthRefusalCode.Encoded} for the code sent in a refusal response
  * @category models
  */
 // literal-case: Better Auth's error codes
@@ -150,6 +151,7 @@ export declare namespace AuthRefusalCode {
   /**
    * The code in a Better Auth refusal response.
    *
+   * @see {@link AuthRefusalCode} for the schema that recognizes Better Auth refusal codes
    * @category models
    */
   export type Encoded =
