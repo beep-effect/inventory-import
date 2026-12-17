@@ -84,6 +84,7 @@ ledger rises once for a new rule").
 | `cause-string:check` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format (`docs/standards/errors.md`) |
 | `ceilings:check` | The stage C ceilings of the packages with screens add up to at most the cap |
 | `ci-partitions:check` | Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists |
+| `clients:check` | Each outside client has a caller and a test that import its package |
 | `clones:check` | fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc |
 | `collections:check` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set, as a value or as a type, in any code file |
 | `comment-paths:check` | No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}` (`docs/laws.md`) |
@@ -441,6 +442,7 @@ The repository's rules over its own source
 | `bun run beep laws boundaries` | Every workspace imports only what it declares and what its family and layer allow |
 | `bun run beep laws cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format (`docs/standards/errors.md`) |
 | `bun run beep laws ci-partitions` | Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists |
+| `bun run beep laws clients` | Each outside client has a caller and a test that import its package |
 | `bun run beep laws clones` | fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc |
 | `bun run beep laws collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set, as a value or as a type, in any code file |
 | `bun run beep laws comment-paths` | No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}` (`docs/laws.md`) |

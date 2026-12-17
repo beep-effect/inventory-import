@@ -191,6 +191,25 @@
       ],
       "outputs": []
     },
+    "clients:check": {
+      "inputs": [
+        "$TURBO_ROOT$/apps/inventory/cli/src/commands/Auth/AuthTrialEmailCode.command.ts",
+        "$TURBO_ROOT$/apps/inventory/cli/src/commands/Auth/AuthTrialInbox.command.ts",
+        "$TURBO_ROOT$/apps/inventory/cli/src/commands/Telemetry/Telemetry.command.ts",
+        "$TURBO_ROOT$/apps/inventory/cli/test/Telemetry.test.ts",
+        "$TURBO_ROOT$/apps/inventory/src/server/SignInCodeDelivery.layer.ts",
+        "$TURBO_ROOT$/apps/inventory/test/server/TrialMail.test.ts",
+        "$TURBO_ROOT$/packages/catalog/host/src/TeamChannel.adapter.ts",
+        "$TURBO_ROOT$/packages/catalog/host/test/TeamChannel.test.ts",
+        "$TURBO_ROOT$/packages/infra/src/AuthTrialWorkflow.stack.ts",
+        "$TURBO_ROOT$/packages/infra/src/GitHub.stack.ts",
+        "$TURBO_ROOT$/packages/infra/src/OpReferences.stack.ts",
+        "$TURBO_ROOT$/packages/infra/test/OpReferences.test.ts",
+        "$TURBO_ROOT$/packages/infra/test/StackDeclarations.test.ts",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // fallow dupes finds no clone group (`beep laws clones`): it reads every source file fallow does, under the
     // folders and ignore lists of .fallowrc.jsonc, with the fallow the lockfile pins.
     "clones:check": {
