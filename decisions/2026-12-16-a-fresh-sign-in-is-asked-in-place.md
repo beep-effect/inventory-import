@@ -12,6 +12,9 @@ options:
   - "Never ask"
 recommended: "Prompt in place"
 answer: "Prompt in place"
+governs:
+  - packages/access/web/src/Session/FreshSignIn.state.ts
+  - packages/access/web/src/Session/FreshSignIn.component.tsx
 ---
 
 **Decision:** Better Auth asks for a sign-in less than a day old before it lists sessions or adds a passkey, and a

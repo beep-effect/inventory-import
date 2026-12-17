@@ -28,6 +28,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitations.port"
 import { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
+import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -43,35 +44,33 @@ import { ClientDataJson, makeSoftPasskey, rulingChallenge } from "./support/soft
 const origin = new URL("https://inventory-trial.example.test")
 const previewOrigin = "https://inventory-website-pr-999.example.test"
 const optionsPath = "/api/auth/passkey/generate-authenticate-options"
+const registerPath = "/api/auth/passkey/generate-register-options"
 const at = (millis: number) => DateTime.makeUnsafe(millis).pipe(DateTime.toDateUtc)
 const reviewer = { id: "user_reviewer", email: "reviewer@example.test", password: "reviewer-long-password" }
+const colleague = { id: "user_colleague", email: "colleague@example.test", password: reviewer.password }
 
 type Store = Parameters<typeof memoryAdapter>[0]
 
 const makeStore = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCallFailed> {
   const hash = yield* Effect.tryPromise({ try: () => hashPassword(reviewer.password), catch: rejectedAuthCall })
   return {
-    user: [
-      {
-        id: reviewer.id,
-        name: "Reviewer",
-        email: reviewer.email,
-        emailVerified: true,
-        createdAt: at(0),
-        updatedAt: at(0)
-      }
-    ],
-    account: [
-      {
-        id: "acct_reviewer",
-        userId: reviewer.id,
-        accountId: reviewer.id,
-        providerId: "credential",
-        password: hash,
-        createdAt: at(0),
-        updatedAt: at(0)
-      }
-    ],
+    user: A.map([reviewer, colleague], (person) => ({
+      id: person.id,
+      name: person.email,
+      email: person.email,
+      emailVerified: true,
+      createdAt: at(0),
+      updatedAt: at(0)
+    })),
+    account: A.map([reviewer, colleague], (person) => ({
+      id: "acct_" + person.id,
+      userId: person.id,
+      accountId: person.id,
+      providerId: "credential",
+      password: hash,
+      createdAt: at(0),
+      updatedAt: at(0)
+    })),
     session: [],
     verification: [],
     passkey: [],
@@ -87,11 +86,13 @@ const makeStore = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCa
 const makeHandler = ({
   store,
   authStore,
-  demo
+  demo,
+  usernames
 }: {
   readonly store: Store
   readonly authStore: AuthStore
   readonly demo: O.Option<WorkspaceLinks>
+  readonly usernames?: UsernameClient
 }) =>
   betterAuth(
     composeAuth({
@@ -108,7 +109,7 @@ const makeHandler = ({
         demo,
         operators: [reviewer.email],
         challenge: O.none(),
-        usernames: O.none(),
+        usernames: O.fromUndefinedOr(usernames),
         signInCodes: O.none(),
         directory: O.none()
       })
@@ -143,12 +144,17 @@ const callAuth = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly originHeader: string
   readonly cookie?: string
+  readonly freshFor?: string
   readonly body: Record<string, unknown>
 }): Effect.fn.Return<
   { readonly status: number; readonly text: string; readonly cookieHeader: string },
   AuthCallFailed
 > {
   const headers = new Headers({ "content-type": "application/json", origin: input.originHeader })
+  O.fromUndefinedOr(input.freshFor).pipe(
+    O.toArray,
+    A.forEach((account) => headers.set("x-inventory-fresh-account", account))
+  )
   O.fromNullishOr(input.cookie).pipe(
     O.filter(Str.isNonEmpty),
     O.toArray,
@@ -520,5 +526,161 @@ it.effect(
     expect(signedRuling).toBe(true)
     expect(otherRuling).toBe(false)
     expect(otherKey).toBe(false)
+  })
+)
+
+it.effect(
+  "fresh proof, organization restoration and retries must keep the original account",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | S.SchemaError> {
+    const store = yield* makeStore()
+    const organizationId = "org_inventory"
+    store["organization"] = [{ id: organizationId, name: "Inventory", slug: "inventory", createdAt: at(0) }]
+    store["member"] = A.map([reviewer, colleague], (person) => ({
+      id: "member_" + person.id,
+      userId: person.id,
+      organizationId,
+      role: "viewer",
+      createdAt: at(0)
+    }))
+    const usernames: UsernameClient = Effect.succeed({
+      UsernameOwner: ({ username }) =>
+        Effect.succeed(UserId.make(username === "reviewer" ? reviewer.id : colleague.id)),
+      CurrentUsername: () => Effect.succeed(null),
+      ClaimUsername: () => Effect.never,
+      ReplaceUsername: () => Effect.never
+    })
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres, demo: O.none(), usernames })
+    const post = (input: Omit<Parameters<typeof callAuth>[0], "app" | "originHeader">) =>
+      callAuth({ app, originHeader: origin.origin, ...input })
+    const passwordPath = "/api/auth/sign-in/email"
+    const signedIn = yield* post({ path: passwordPath, body: reviewer })
+    const other = yield* post({ path: passwordPath, body: colleague })
+    expect(signedIn.status).toBe(200)
+    expect(other.status).toBe(200)
+
+    const get = (input: { readonly path: string; readonly cookie: string; readonly freshFor: string }) =>
+      Effect.promise(() =>
+        app(
+          new Request(new URL(input.path, origin), {
+            headers: { origin: origin.origin, cookie: input.cookie, "x-inventory-fresh-account": input.freshFor }
+          })
+        )
+      )
+
+    for (const path of [optionsPath, registerPath, "/api/auth/passkey/list-user-passkeys", "/api/auth/list-sessions"]) {
+      const refused = yield* get({ path, cookie: other.cookieHeader, freshFor: reviewer.id })
+      expect(refused.status).toBe(409)
+      expect(refused.headers.getSetCookie()).toEqual([])
+      const error = yield* Effect.promise(() => refused.json())
+      expect(error).toMatchObject({ code: "FRESH_ACCOUNT_CHANGED" })
+    }
+    const wrongPasswordOwner = yield* post({
+      path: passwordPath,
+      cookie: signedIn.cookieHeader,
+      freshFor: reviewer.id,
+      body: colleague
+    })
+    expect(wrongPasswordOwner).toMatchObject({ status: 409, cookieHeader: "" })
+    const wrongPasswordSession = yield* post({
+      path: passwordPath,
+      cookie: other.cookieHeader,
+      freshFor: reviewer.id,
+      body: reviewer
+    })
+    expect(wrongPasswordSession).toMatchObject({ status: 409, cookieHeader: "" })
+    const wrongUsernameOwner = yield* post({
+      path: "/api/auth/sign-in/username",
+      cookie: signedIn.cookieHeader,
+      freshFor: reviewer.id,
+      body: { username: "colleague", password: colleague.password }
+    })
+    expect(wrongUsernameOwner).toMatchObject({ status: 409, cookieHeader: "" })
+    expect(store["session"]).toHaveLength(2)
+
+    const wrongOrganizationOwner = yield* post({
+      path: "/api/auth/organization/set-active",
+      cookie: other.cookieHeader,
+      freshFor: reviewer.id,
+      body: { organizationId: null }
+    })
+    expect(wrongOrganizationOwner).toMatchObject({ status: 409, cookieHeader: "" })
+    expect(store["session"]).toContainEqual(
+      expect.objectContaining({ userId: colleague.id, activeOrganizationId: organizationId })
+    )
+    const restore = yield* post({
+      path: "/api/auth/organization/set-active",
+      cookie: signedIn.cookieHeader,
+      freshFor: reviewer.id,
+      body: { organizationId: null }
+    })
+    expect(restore.status).toBe(200)
+    expect(store["session"]).toContainEqual(
+      expect.objectContaining({ userId: reviewer.id, activeOrganizationId: null })
+    )
+
+    const key = yield* makeSoftPasskey({ site: origin, credential: Uint8Array.from(A.makeBy(16, () => 3)) })
+    const registration = yield* get({ path: registerPath, cookie: other.cookieHeader, freshFor: colleague.id })
+    expect(registration.status).toBe(200)
+    const { challenge: registerChallenge } = yield* readJson(ChallengeReply)(registration)
+    const attestation = yield* key.register(registerChallenge)
+    const registrationCookie = other.cookieHeader + "; " + cookieHeaderOf(registration.headers.getSetCookie())
+    const registrationRequest = {
+      path: "/api/auth/passkey/verify-registration",
+      cookie: registrationCookie,
+      body: { response: attestation }
+    }
+    const wrongRegistrationOwner = yield* post({ ...registrationRequest, freshFor: reviewer.id })
+    expect(wrongRegistrationOwner).toMatchObject({ status: 409, cookieHeader: "" })
+    expect(store["passkey"]).toEqual([])
+    const registered = yield* post({ ...registrationRequest, freshFor: colleague.id })
+    expect(registered.status).toBe(200)
+
+    const authenticate = Effect.fnUntraced(function* (input: {
+      readonly cookie: string
+      readonly freshFor: string
+    }): Effect.fn.Return<Parameters<typeof post>[0], AuthCallFailed> {
+      const options = yield* get({ path: optionsPath, ...input })
+      expect(options.status).toBe(200)
+      const { challenge } = yield* readJson(ChallengeReply)(options)
+      const answer = yield* key.assert(challenge)
+      return {
+        path: "/api/auth/passkey/verify-authentication",
+        cookie: input.cookie + "; " + cookieHeaderOf(options.headers.getSetCookie()),
+        freshFor: input.freshFor,
+        body: { response: answer }
+      }
+    })
+
+    const wrongProof = yield* authenticate({ cookie: signedIn.cookieHeader, freshFor: reviewer.id })
+    const wrongProofOwner = yield* post(wrongProof)
+    expect(wrongProofOwner).toMatchObject({ status: 409, cookieHeader: "" })
+    expect(wrongProofOwner.text).toContain("FRESH_ACCOUNT_CHANGED")
+    expect(store["passkey"]).toEqual([expect.objectContaining({ userId: colleague.id, counter: 0 })])
+    expect(store["session"]).toHaveLength(2)
+
+    const rightProof = yield* authenticate({ cookie: other.cookieHeader, freshFor: colleague.id })
+    const accepted = yield* post(rightProof)
+    expect(accepted.status).toBe(200)
+    expect(accepted.cookieHeader).toContain("session_token=")
+    const sessions = yield* get({
+      path: "/api/auth/list-sessions",
+      cookie: accepted.cookieHeader,
+      freshFor: colleague.id
+    })
+    expect(sessions.status).toBe(200)
+    const fresh = yield* post({
+      path: passwordPath,
+      cookie: signedIn.cookieHeader,
+      freshFor: reviewer.id,
+      body: { email: reviewer.email, password: reviewer.password }
+    })
+    expect(fresh.status).toBe(200)
+    const username = yield* post({
+      path: "/api/auth/sign-in/username",
+      cookie: fresh.cookieHeader,
+      freshFor: reviewer.id,
+      body: { username: "reviewer", password: reviewer.password }
+    })
+    expect(username.status).toBe(200)
   })
 )

@@ -70,6 +70,7 @@ import { definedRoleLimits } from "./DefinedRole.config.ts"
 import type { SocialProviders } from "./SocialSignIn.config.ts"
 import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
+import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
@@ -559,7 +560,8 @@ export const authRules = (input: AuthRulesInput) => {
       log: (level) => hookSync(Effect.logWithLevel(authLevels[level])("Better Auth reported a diagnostic"))
     },
     // Let our driver handle unexpected failures. Better Call otherwise prints the entire error.
-    onAPIError: { throw: true },
+    // OAuth state may already be gone, along with its per-attempt error URL.
+    onAPIError: { throw: true, errorURL: "/sign-in" },
     user: {
       additionalFields: {
         language: {
@@ -683,11 +685,17 @@ export const authRules = (input: AuthRulesInput) => {
         create: {
           // An SSO callback opens the provider's organization. Every other new session opens in the earliest
           // organisation. They switch with the plugin's `set-active`, which checks membership on the server.
-          before: (session, context) => hook(openingSession({ session, context }))
+          before: (session, context) =>
+            hook(
+              boundSessionCreation({ context, userId: session.userId }).pipe(
+                Effect.andThen(() => openingSession({ session, context }))
+              )
+            )
         }
       }
     },
     plugins: [
+      freshAccountGuard,
       // Have I Been Pwned: only the first five characters of the password's SHA-1 hash leave the Worker. It fails
       // closed: when the service cannot be reached, sign-up and a password change are refused (README, "Signing in").
       haveIBeenPwned({

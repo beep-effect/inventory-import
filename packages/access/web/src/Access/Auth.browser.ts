@@ -52,6 +52,7 @@ export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
   signIn: flow(betterAuthClient.signIn, protectedRequest),
   signInUsername: flow(betterAuthClient.signInUsername, protectedRequest),
+  verifySecondFactor: flow(betterAuthClient.verifySecondFactor, asChunk),
   currentUsername: asChunk(betterAuthClient.currentUsername),
   claimUsername: flow(betterAuthClient.claimUsername, asChunk),
   requestCode: flow(betterAuthClient.requestCode, protectedRequest),

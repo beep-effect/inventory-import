@@ -27,7 +27,7 @@ A summary is the first sentence of the module's leading documentation comment in
 | crypto | [crypto.md](crypto.md) | 25 |
 | observability | [observability.md](observability.md) | 26 |
 | CLI | [cli.md](cli.md) | 16 |
-| AI | [ai.md](ai.md) | 32 |
+| AI | [ai.md](ai.md) | 33 |
 | distributed (cluster, workflow, workers) | [distributed.md](distributed.md) | 58 |
 | modeling (Schema, Brand, Match, Option, Result) | [modeling.md](modeling.md) | 39 |
 | wiring & runtime (Layer, Context, Scope) | [wiring.md](wiring.md) | 16 |

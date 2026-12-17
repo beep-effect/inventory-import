@@ -34,6 +34,7 @@ export const authRefusalBook = {
     INVALID_EMAIL: "Invalid email",
     INVALID_EMAIL_OR_PASSWORD: "Invalid email or password",
     INVALID_USER: "Invalid user",
+    BANNED_USER: "You have been banned from this application",
     SOCIAL_ACCOUNT_ALREADY_LINKED: "Social account already linked",
     PROVIDER_NOT_FOUND: "Provider not found",
     INVALID_TOKEN: "Invalid token",
@@ -954,6 +955,13 @@ export const authRefusalBook = {
       sourceHash: "dea95a2a9ca102ad40722f6ba20b59847cf6a9f572b5b90218e6324865c0ed58",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-05",
+      reviewed: false
+    }),
+    BANNED_USER: modelEntry({
+      text: "Se le ha prohibido el acceso a esta aplicación.",
+      sourceHash: "620bd50e8be4cc181fe35a72db450bde68e1fb806e4818463763dcdf3f8868ea",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
       reviewed: false
     })
   },

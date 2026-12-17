@@ -234,7 +234,7 @@ const gated = Effect.fn("journey.gated")(function* (input: {
   const headers = accessHeaders(input.gate)
   yield* accessRoute({ pages: input.pages, origin: input.origin, headers })
   yield* step(() => page.goto(input.origin))
-  const signIn = page.getByRole("button", { name: "Sign in", exact: true })
+  const signIn = page.getByRole("button", { name: /^Sign in( Last used)?$/ })
   yield* step(() => signIn.waitFor({ timeout: stepLimit }))
   yield* step(() => page.getByLabel("Email or username", { exact: true }).fill(previewAccount))
   const password = page.getByLabel("Password", { exact: true })

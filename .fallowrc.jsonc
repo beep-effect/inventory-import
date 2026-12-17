@@ -418,7 +418,12 @@
       "dup:42db39ba:2",
       // AuthRefusalCode: the schema's literals and its Encoded companion, which `laws schema-types` requires written
       // out (never `typeof X.Encoded`), held together by the generated encoded test.
-      "dup:69802d86:2",
+      "dup:aa42bf3b:2",
+      // SignInCopy has the same schema and explicit Encoded pairing. The generated test checks all the message keys.
+      "dup:b7b4d3c1:2",
+      // FreshSignIn and CodeStep share only the required dual update signatures and documentation shape.
+      // Their State, Message and Intent types and example transitions belong to separate machines.
+      "dup:dac4ad71:2",
       // The action notices' cases: ActionNotice.Encoded in catalog-domain, which stores them, and the same cases in
       // review's message catalog, which says them. Neither package depends on the other, and each Encoded companion
       // is checked by its own generated encoded test.

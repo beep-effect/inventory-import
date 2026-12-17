@@ -12,18 +12,30 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { Credentials, NewAccount, NewOrganization, SocialProviderName } from "./BetterAuthClient.schema.ts"
 import {
   BetterAuthClientNotLoaded,
   BetterAuthRefused,
   ChallengeResponse,
-  ClientAnswer
+  ClientAnswer,
+  FreshSignInNeeded,
+  OutcomeCode,
+  PromptCancelled,
+  SecondFactorMethod,
+  SecondFactorProof,
+  SignInOutcome
 } from "./BetterAuthClient.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -35,13 +47,83 @@ class CurrentUsernameAnswer extends S.Opaque<CurrentUsernameAnswer, { readonly b
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
+class SecondFactorAnswer extends S.Opaque<SecondFactorAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    data: S.Struct({ twoFactorRedirect: S.Literal(true), twoFactorMethods: S.Array(S.Unknown) })
+  }).pipe(
+    $I.annotate("SecondFactorAnswer", {
+      description: "Better Auth's answer to a correct password when the account has a second factor"
+    })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
+
+/** Better Auth's X-Retry-After: whole seconds until it takes the request again. */
+const RetrySeconds = S.FiniteFromString.check(S.isInt()).pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
 
 /** What one call of the client gives back: its answer is decoded here (`ClientAnswer`), so none is typed. */
 type ClientReply = ReturnType<ClientCall>
 
-type WithChallenge = { readonly fetchOptions?: { readonly headers: R.ReadonlyRecord<string, string> } }
+/** What a refused answer hands the hook: the response, whose headers carry Better Auth's X-Retry-After. */
+type RefusedContext = { readonly response: Response }
+
+const FreshAccount = Context.Reference<O.Option<string>>($I.id("FreshAccount"), { defaultValue: O.none })
+
+/**
+ * Bind fresh sign-in and its follow-up requests to the original Better Auth user ID for this Effect.
+ *
+ * @category combinators
+ */
+export const withFreshAccount: {
+  /**
+   * Data-last: supply the account in a pipe.
+   *
+   * **Example** (Restoring the original organization)
+   *
+   * ```ts
+   * import { betterAuthClient, withFreshAccount } from "@beep/better-auth/Client"
+   *
+   * const restore = betterAuthClient.setActiveOrganization("original-org").pipe(withFreshAccount("original-user"))
+   * typeof restore.pipe // => "function"
+   * ```
+   */
+  (
+    originalUserId: string
+  ): <A, E, Requirements>(self: Effect.Effect<A, E, Requirements>) => Effect.Effect<A, E, Requirements>
+  /**
+   * Data-first: supply the request and its account together.
+   *
+   * **Example** (Binding a request to the original account)
+   *
+   * ```ts
+   * import { betterAuthClient, withFreshAccount } from "@beep/better-auth/Client"
+   *
+   * const restore = withFreshAccount(betterAuthClient.setActiveOrganization("original-org"), "original-user")
+   * typeof restore.pipe // => "function"
+   * ```
+   */
+  <A, E, Requirements>(
+    self: Effect.Effect<A, E, Requirements>,
+    originalUserId: string
+  ): Effect.Effect<A, E, Requirements>
+} = dual(2, <A, E, Requirements>(self: Effect.Effect<A, E, Requirements>, originalUserId: string) =>
+  Effect.provideService(self, FreshAccount, O.some(originalUserId))
+)
+
+type WithHeaders = { readonly fetchOptions?: { readonly headers?: R.ReadonlyRecord<string, string> } }
+
+type WithChallenge = {
+  readonly fetchOptions?: {
+    readonly headers?: R.ReadonlyRecord<string, string>
+    readonly onError?: (context: RefusedContext) => void
+  }
+}
 
 const challengeOptions = ChallengeResponse.pipe(
   Effect.map(
@@ -53,6 +135,26 @@ const challengeOptions = ChallengeResponse.pipe(
     })
   )
 )
+
+const freshAccountHeader = "x-inventory-fresh-account"
+
+const freshAccountOptions = FreshAccount.pipe(
+  Effect.map(
+    O.match({
+      onNone: (): WithHeaders => ({}),
+      onSome: (account): WithHeaders => ({ fetchOptions: { headers: R.singleton(freshAccountHeader, account) } })
+    })
+  )
+)
+
+const freshPasswordOptions = Effect.gen(function* () {
+  const challenge = yield* challengeOptions
+  const fresh = yield* freshAccountOptions
+  return O.match(O.fromUndefinedOr(fresh.fetchOptions), {
+    onNone: () => challenge,
+    onSome: ({ headers }) => ({ fetchOptions: { headers: { ...challenge.fetchOptions?.headers, ...headers } } })
+  })
+})
 
 /**
  * The part of Better Auth's browser client (with its organization plugin) this driver calls: Better Auth's own
@@ -90,6 +192,12 @@ export interface BrowserClient {
     readonly emailOtp: (body: { readonly email: string; readonly otp: string } & WithChallenge) => ClientReply
     readonly email: (body: { readonly email: string; readonly password: string } & WithChallenge) => ClientReply
   }
+  readonly twoFactor: {
+    readonly verifyTotp: (body: { readonly code: string; readonly trustDevice: boolean } & WithHeaders) => ClientReply
+    readonly verifyBackupCode: (
+      body: { readonly code: string; readonly trustDevice: boolean } & WithHeaders
+    ) => ClientReply
+  }
   readonly signUp: {
     readonly email: (
       body: { readonly name: string; readonly email: string; readonly password: string } & WithChallenge
@@ -100,17 +208,97 @@ export interface BrowserClient {
     readonly create: (body: { readonly name: string; readonly slug: string }) => ClientReply
     readonly setActive: (body: {
       readonly organizationId: string
-      readonly fetchOptions: { readonly signal: AbortSignal }
+      readonly fetchOptions: { readonly signal: AbortSignal; readonly headers?: R.ReadonlyRecord<string, string> }
     }) => ClientReply
   }
 }
 
-/** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
-const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
+/**
+ * One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. What
+ * Better Auth answered is handed on for the steps that read more than whether it did what was asked.
+ */
+const answered = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<unknown, BetterAuthRefused> {
   const answer = yield* Effect.tryPromise({ try: call, catch: BetterAuthRefused.unanswered })
   const { error } = yield* ClientAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
   if (O.isSome(error)) return yield* error.value
+  return answer
 })
+
+/** One call of the client whose answer says only whether Better Auth did what was asked. */
+const asked = (call: ClientCall): Effect.Effect<void, BetterAuthRefused> => Effect.asVoid(answered(call))
+
+/**
+ * A call that may be refused for too many attempts: the refusal carries Better Auth's X-Retry-After, read from the
+ * refused response by the hook the call is handed, so a screen counts down to the next try.
+ */
+const timed = (
+  call: (onError: (context: RefusedContext) => void) => ClientReply
+): Effect.Effect<void, BetterAuthRefused> =>
+  Effect.suspend(() => {
+    const seen = MutableRef.make(O.none<number>())
+    const onError = (context: RefusedContext) =>
+      seen.pipe(
+        MutableRef.set(
+          O.flatMap(O.fromNullishOr(context.response.headers.get("X-Retry-After")), RetrySeconds.decodeUnknownOption)
+        )
+      )
+    return asked(() => call(onError)).pipe(
+      Effect.mapError((refused) =>
+        BetterAuthRefused.make({
+          status: refused.status,
+          code: refused.code,
+          sentence: refused.sentence,
+          retryAfter: seen.pipe(
+            MutableRef.get,
+            O.orElse(() => refused.retryAfter)
+          )
+        })
+      )
+    )
+  })
+
+/** The challenge's headers, with the hook that reads a refused response's X-Retry-After. */
+const timedOptions = ({
+  options,
+  onError
+}: {
+  readonly options: WithChallenge
+  readonly onError: (context: RefusedContext) => void
+}): WithChallenge => ({
+  fetchOptions: { ...options.fetchOptions, onError }
+})
+
+/**
+ * A refusal whose code is no refusal, said as the case it is: a fresh sign-in needed, or a prompt the person closed.
+ * Every other refusal is handed on as it came.
+ */
+const outcomeOf = (
+  refused: BetterAuthRefused
+): Effect.Effect<never, BetterAuthRefused | FreshSignInNeeded | PromptCancelled> =>
+  refused.code.pipe(
+    O.flatMap(OutcomeCode.decodeUnknownOption),
+    O.match({
+      onNone: () => Effect.fail(refused),
+      onSome: (code) =>
+        OutcomeCode.match(code, {
+          SESSION_NOT_FRESH: () => Effect.fail(FreshSignInNeeded.make({})),
+          AUTH_CANCELLED: () => Effect.fail(PromptCancelled.make({}))
+        })
+    })
+  )
+
+/**
+ * A correct password's answer: a second factor asked, with the methods the page can show, or signed in.
+ * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
+ */
+const signInOutcomeOf = (answer: unknown): SignInOutcome =>
+  O.match(SecondFactorAnswer.decodeUnknownOption(answer), {
+    onNone: () => SignInOutcome.cases.SignedIn.make({}),
+    onSome: ({ data }) =>
+      SignInOutcome.cases.SecondFactorAsked.make({
+        methods: A.getSomes(A.map(data.twoFactorMethods, (method) => SecondFactorMethod.decodeUnknownOption(method)))
+      })
+  })
 
 /** A one-time code sent to an address, to sign in with or to verify the address, through the client `load` fetches. */
 const sentCode = <NotLoaded>(input: {
@@ -120,8 +308,12 @@ const sentCode = <NotLoaded>(input: {
 }): Effect.Effect<void, BetterAuthRefused | NotLoaded> =>
   Effect.all([input.load, challengeOptions], { concurrency: 1 }).pipe(
     Effect.flatMap(([client, options]) =>
-      asked(() =>
-        client.emailOtp.sendVerificationOtp({ email: Redacted.value(input.email), type: input.type, ...options })
+      timed((onError) =>
+        client.emailOtp.sendVerificationOtp({
+          email: Redacted.value(input.email),
+          type: input.type,
+          ...timedOptions({ options, onError })
+        })
       )
     )
   )
@@ -139,12 +331,24 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
    * load is logged at Debug, and the press that needs it says so.
    */
   readonly preload: Effect.Effect<void>
-  /** Signs in with an email and a password: Better Auth sets the session cookie. */
-  readonly signIn: (credentials: Credentials) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
-  /** Signs in with a member's claimed username and existing password. */
+  /**
+   * Signs in with an email and a password: Better Auth sets the session cookie, or, for an account with a second
+   * factor, answers which methods it asks for before it does.
+   */
+  readonly signIn: (credentials: Credentials) => Effect.Effect<SignInOutcome, BetterAuthRefused | NotLoaded>
+  /** Signs in with a member's claimed username and existing password, as `signIn` does. */
   readonly signInUsername: (credentials: {
     readonly username: Redacted.Redacted<string>
     readonly password: Redacted.Redacted<string>
+  }) => Effect.Effect<SignInOutcome, BetterAuthRefused | NotLoaded>
+  /**
+   * Finishes a sign-in whose password was right with the second factor: the authenticator's code or a recovery code.
+   * `trustBrowser` asks Better Auth not to ask this browser again for thirty days; a recovery code never asks it.
+   */
+  readonly verifySecondFactor: (input: {
+    readonly proof: SecondFactorProof
+    readonly code: Redacted.Redacted<string>
+    readonly trustBrowser: boolean
   }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Reads the username on the current authenticated account. */
   readonly currentUsername: Effect.Effect<O.Option<Redacted.Redacted<string>>, BetterAuthRefused | NotLoaded>
@@ -155,11 +359,11 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Asks for a sign-in code at the verified address. */
   readonly requestCode: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
-  /** Exchanges the code for a browser session. */
+  /** Exchanges the code for a session or a pending second factor. */
   readonly redeemCode: (input: {
     readonly email: Redacted.Redacted<string>
     readonly code: Redacted.Redacted<string>
-  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  }) => Effect.Effect<SignInOutcome, BetterAuthRefused | NotLoaded>
   /** Asks for a code that marks the address verified. */
   readonly requestVerification: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Marks the address verified when the code matches. */
@@ -227,25 +431,42 @@ export const makeBetterAuthClient = <NotLoaded>(
   signIn: Effect.fn("BetterAuthClient.signIn")(function* ({
     email,
     password
-  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+  }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const options = yield* challengeOptions
-    return yield* asked(() =>
+    const options = yield* freshPasswordOptions
+    const answer = yield* answered(() =>
       client.signIn.email({
         email: Redacted.value(email),
         password: Redacted.value(password),
         ...options
       })
     )
+    return signInOutcomeOf(answer)
   }),
   signInUsername: Effect.fn("BetterAuthClient.signInUsername")(function* ({
     username,
     password
+  }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* freshPasswordOptions
+    const answer = yield* answered(() =>
+      client.signIn.username({ username: Redacted.value(username), password: Redacted.value(password), ...options })
+    )
+    return signInOutcomeOf(answer)
+  }),
+  verifySecondFactor: Effect.fn("BetterAuthClient.verifySecondFactor")(function* ({
+    proof,
+    code,
+    trustBrowser
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    const options = yield* challengeOptions
-    yield* asked(() =>
-      client.signIn.username({ username: Redacted.value(username), password: Redacted.value(password), ...options })
+    const options = yield* freshAccountOptions
+    const body = { code: Redacted.value(code), trustDevice: trustBrowser, ...options }
+    return yield* asked(() =>
+      SecondFactorProof.match(proof, {
+        Authenticator: () => client.twoFactor.verifyTotp(body),
+        RecoveryCode: () => client.twoFactor.verifyBackupCode({ ...body, trustDevice: false })
+      })
     )
   }),
   currentUsername: Effect.gen(function* () {
@@ -278,12 +499,13 @@ export const makeBetterAuthClient = <NotLoaded>(
   redeemCode: Effect.fn("BetterAuthClient.redeemCode")(function* ({
     email,
     code
-  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+  }): Effect.fn.Return<SignInOutcome, BetterAuthRefused | NotLoaded> {
     const client = yield* load
     const options = yield* challengeOptions
-    return yield* asked(() =>
+    const answer = yield* answered(() =>
       client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
     )
+    return signInOutcomeOf(answer)
   }),
   requestVerification: Effect.fn("BetterAuthClient.requestVerification")((email) =>
     sentCode({ load, email, type: "email-verification" })
@@ -304,7 +526,9 @@ export const makeBetterAuthClient = <NotLoaded>(
   > {
     const client = yield* load
     const options = yield* challengeOptions
-    return yield* asked(() => client.emailOtp.requestPasswordReset({ email: Redacted.value(email), ...options }))
+    return yield* timed((onError) =>
+      client.emailOtp.requestPasswordReset({ email: Redacted.value(email), ...timedOptions({ options, onError }) })
+    )
   }),
   resetPassword: Effect.fn("BetterAuthClient.resetPassword")(function* ({
     email,
@@ -375,7 +599,10 @@ export const makeBetterAuthClient = <NotLoaded>(
   setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
     function* (organizationId): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
       const client = yield* load
-      return yield* asked((signal) => client.organization.setActive({ organizationId, fetchOptions: { signal } }))
+      const options = yield* freshAccountOptions
+      return yield* asked((signal) =>
+        client.organization.setActive({ organizationId, fetchOptions: { ...options.fetchOptions, signal } })
+      )
     }
   )
 })
@@ -403,7 +630,7 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
 export const signInSocial = (provider: SocialProviderName) =>
   browserModule.pipe(
     Effect.flatMap(({ socialSignIn }) =>
-      asked(() => socialSignIn.start({ provider, callbackURL: "/", errorCallbackURL: "/" })).pipe(
+      asked(() => socialSignIn.start({ provider, callbackURL: "/", errorCallbackURL: "/sign-in" })).pipe(
         Effect.withSpan("BetterAuthClient.signInSocial")
       )
     )
@@ -449,24 +676,84 @@ export const promptOneTap = (clientId: string) =>
   )
 
 /**
- * Add, list and remove the current member's passkeys, or initiate a WebAuthn sign-in on this origin.
+ * The part of Better Auth's passkey client this driver calls: Better Auth's own fits it. Only a type, so this module
+ * never loads the client.
  *
- * @category programs
+ * @category models
  */
-export const memberPasskeys = {
-  add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add({ name })))),
-  signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.signIn()))),
-  remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove({ id })))),
-  list: browserModule.pipe(
-    Effect.flatMap(({ passkeys }) =>
-      Effect.tryPromise({ try: () => passkeys.list(), catch: BetterAuthRefused.unanswered })
-    ),
-    Effect.flatMap((answer) =>
-      PasskeyListAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
-    ),
-    Effect.map(({ data }) => data)
-  )
+export interface PasskeyCalls {
+  readonly add: (body: { readonly name: string } & WithHeaders) => ClientReply
+  readonly signIn: (options?: WithHeaders) => ClientReply
+  readonly remove: (body: { readonly id: string }) => ClientReply
+  readonly list: (options?: WithHeaders) => ClientReply
 }
+
+/**
+ * Add, list and remove the current member's passkeys, or sign in with one, on the passkey client `load` fetches. Adding
+ * one may ask for a fresh sign-in (`FreshSignInNeeded`), and a prompt the person closes is `PromptCancelled`, not a
+ * refusal.
+ *
+ * **Example** (Saying a closed passkey prompt as no refusal)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { makeMemberPasskeys } from "@beep/better-auth/Client"
+ * import { PromptCancelled } from "@beep/better-auth/ClientSchema"
+ *
+ * const closed = Promise.resolve({ data: null, error: { status: 400, code: "AUTH_CANCELLED" } })
+ * const passkeys = makeMemberPasskeys(
+ *   Effect.succeed({
+ *     add: () => closed,
+ *     signIn: () => closed,
+ *     remove: () => closed,
+ *     list: () => Promise.resolve({ data: [] })
+ *   })
+ * )
+ * const failure = await Effect.runPromise(passkeys.signIn.pipe(Effect.flip))
+ * PromptCancelled.is(failure) // => true
+ * ```
+ *
+ * @category constructors
+ */
+export const makeMemberPasskeys = <NotLoaded>(load: Effect.Effect<PasskeyCalls, NotLoaded>) => {
+  /** A passkey step with its outcomes said as their cases. */
+  const withOutcomes = <A>(step: Effect.Effect<A, BetterAuthRefused | NotLoaded>) =>
+    Effect.catchIf(step, BetterAuthRefused.is, outcomeOf)
+  const withFreshOptions = Effect.gen(function* () {
+    const passkeys = yield* load
+    const options = yield* freshAccountOptions
+    return { passkeys, options }
+  })
+  return {
+    add: (name: string) =>
+      withFreshOptions.pipe(
+        Effect.flatMap(({ passkeys, options }) => asked(() => passkeys.add({ name, ...options }))),
+        withOutcomes
+      ),
+    signIn: withFreshOptions.pipe(
+      Effect.flatMap(({ passkeys, options }) => answered(() => passkeys.signIn(options))),
+      Effect.map(signInOutcomeOf),
+      withOutcomes
+    ),
+    remove: (id: string) => load.pipe(Effect.flatMap((passkeys) => asked(() => passkeys.remove({ id })))),
+    list: withFreshOptions.pipe(
+      Effect.flatMap(({ passkeys, options }) =>
+        Effect.tryPromise({ try: () => passkeys.list(options), catch: BetterAuthRefused.unanswered })
+      ),
+      Effect.flatMap((answer) =>
+        PasskeyListAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
+      ),
+      Effect.map(({ data }) => data)
+    )
+  }
+}
+
+/**
+ * The current member's passkeys on this origin, on Better Auth's passkey client fetched when first needed.
+ *
+ * @category constants
+ */
+export const memberPasskeys = makeMemberPasskeys(browserModule.pipe(Effect.map((module) => module.passkeys)))
 
 /**
  * Better Auth for the page: at /api/auth on its own origin, its client fetched the first time it is needed. The

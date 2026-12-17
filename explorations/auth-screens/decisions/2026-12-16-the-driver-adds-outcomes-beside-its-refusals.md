@@ -11,6 +11,10 @@ options:
   - "Leave the driver"
 recommended: "Add cases beside refusals"
 answer: "Add cases beside refusals"
+governs:
+  - packages/drivers/better-auth/src/BetterAuthClient.schema.ts#FreshSignInNeeded
+  - packages/drivers/better-auth/src/BetterAuthClient.schema.ts#PromptCancelled
+  - packages/drivers/better-auth/test/BetterAuthClient.outcomes.test.ts
 ---
 
 ## Question

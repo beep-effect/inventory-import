@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
+import { signInLabels } from "../SignIn/SignInWords.atoms.ts"
 import { passkeySettingsOf, passkeysOpen, signInWithPasskey } from "./Passkey.atoms.ts"
 
 const readPasskey = readScalarForm(
@@ -33,16 +34,24 @@ type PasskeySignInProps = { readonly features: O.Option<SignInFeatures> }
  * @category constructors
  */
 export function PasskeySignIn({ features }: PasskeySignInProps) {
+  const say = useAtomValue(signInLabels)
   const [result, signIn] = useAtom(signInWithPasskey)
   if (!O.exists(features, (site) => O.contains(site.passkey, true))) return null
   return (
     <div>
-      <Button type="button" variant="outline" className="w-full" disabled={result.waiting} onClick={() => signIn()}>
-        Sign in with a passkey
+      <Button
+        type="button"
+        variant="outline"
+        size="touch"
+        className="w-full"
+        disabled={result.waiting}
+        onClick={() => signIn()}
+      >
+        {say("Passkey")}
       </Button>
       {AsyncResult.isFailure(result) ? (
         <p role="alert" className="mt-2 text-sm">
-          Passkey sign-in did not finish. Try again or use another sign-in method.
+          {say("PasskeyFailed")}
         </p>
       ) : null}
     </div>
@@ -129,7 +138,7 @@ export function PasskeySettings({ member }: PasskeySettingsProps) {
   const settings = passkeySettingsOf(member)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
+      <DialogContent className="max-md:[&_[data-slot=dialog-close]]:min-w-11 max-md:[&_button]:min-h-11 max-md:[&_input]:min-h-11">
         <DialogHeader>
           <DialogTitle>Passkeys</DialogTitle>
           <DialogDescription>Use your device or security key to sign in to this Inventory site.</DialogDescription>

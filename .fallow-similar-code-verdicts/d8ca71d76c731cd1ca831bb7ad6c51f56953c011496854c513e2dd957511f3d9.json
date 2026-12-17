@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8ca71d76c731cd1ca831bb7ad6c51f56953c011496854c513e2dd957511f3d9",
+  "review_key": "similar-code:review:v1:503c786147f2935977ba63558db2f7c1ee16c07ea0e44e1d6d95b9fe54953643",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SignUpFormFields captures a name, email and new password and can require an organization. SignInFormFields accepts an email or username and a current password and shows a last-login hint. Each uses its own typed form and submit contract, with common field and submit primitives."
+}

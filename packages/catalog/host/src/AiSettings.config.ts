@@ -27,8 +27,8 @@ const NonBlankKey = S.String.check(S.isPattern(/\S/)).pipe(
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 
-/** The model key: one that is set but blank (`OPENROUTER_API_KEY=" "`) is the same as no key; a key is kept exactly. */
-const OpenRouterKey = S.String.pipe(
+/** A model key kept exactly when present and treated as absent when blank */
+const ModelKey = S.String.pipe(
   S.decodeTo(
     S.String.pipe(S.Redacted, S.Option),
     SchemaTransformation.transform({
@@ -38,8 +38,11 @@ const OpenRouterKey = S.String.pipe(
       encode: (key: O.Option<Redacted.Redacted<string>>): string =>
         key.pipe(O.toArray, A.map(Redacted.value), A.join(""))
     })
-  )
-).annotate({ description: "The OpenRouter key, none when it is unset or blank." })
+  ),
+  $I.annotate("ModelKey", { description: "A model key kept exactly when present and treated as absent when blank" })
+)
+
+const aiEnabled = Config.Boolean("AI_ENABLED").pipe(Config.withDefault(true))
 
 /** The fallback models: comma-separated ids, each trimmed, a blank entry left out. */
 const FallbackModels = S.String.pipe(
@@ -62,12 +65,23 @@ const FallbackModels = S.String.pipe(
  * @category constants
  */
 export const aiSettings = Config.all({
-  enabled: Config.Boolean("AI_ENABLED").pipe(Config.withDefault(true)),
+  enabled: aiEnabled,
   model: Config.schema(S.Trim.check(S.isNonEmpty()).pipe(S.decodeTo(ModelId)), "AI_MODEL"),
   fallbackModels: Config.schema(FallbackModels, "AI_FALLBACK_MODELS").pipe(
     Config.withDefault<ReadonlyArray<ModelId>>([])
   ),
-  openRouterKey: Config.schema(OpenRouterKey, "OPENROUTER_API_KEY").pipe(
+  openRouterKey: Config.schema(ModelKey, "OPENROUTER_API_KEY").pipe(
     Config.withDefault(O.none<Redacted.Redacted<string>>())
   )
+})
+
+/**
+ * The scoring model's key and the Worker's shared AI switch.
+ *
+ * @see {@link aiSettings} for the switch shared with OpenRouter
+ * @category constants
+ */
+export const deciderSettings = Config.all({
+  enabled: aiEnabled,
+  apiKey: Config.schema(ModelKey, "TYPESAFE_AI_API_KEY").pipe(Config.withDefault(O.none<Redacted.Redacted<string>>()))
 })

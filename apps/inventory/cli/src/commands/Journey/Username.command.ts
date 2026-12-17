@@ -95,7 +95,7 @@ const signIn = Effect.fnUntraced(function* (input: {
     page.getByLabel("Password", { exact: true }).fill(testAccountPassword)
   )
   yield* step("Password sign-in could not be submitted.")(() =>
-    page.getByRole("button", { name: "Sign in", exact: true }).click()
+    page.getByRole("button", { name: /^Sign in( Last used)?$/ }).click()
   )
 })
 
@@ -126,7 +126,7 @@ const play = Effect.gen(function* () {
   yield* step("Could not start the journey without a remembered sign-in method.")(() =>
     page.context().clearCookies({ name: lastLoginMethodCookie })
   )
-  const passwordHint = page.getByText("You last signed in with a password on this browser.", { exact: true })
+  const passwordHint = page.getByRole("button", { name: "Sign in Last used", exact: true })
   yield* signOut({ page, member: dana })
   yield* step("The signed-out form unexpectedly showed a previous password sign-in.")(() =>
     passwordHint.waitFor({ state: "hidden" })

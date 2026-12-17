@@ -70,7 +70,7 @@ Notes for the builder.
   ([docs/standards/building-screens.md:10](../../../docs/standards/building-screens.md)).
 - **One filled primary button per surface**, last in the top-right action group
   ([docs/ui.md:39](../../../docs/ui.md)). `EmailCodeFlow` already takes a `primary` flag for this
-  ([EmailCodeFlow.component.tsx:44](../../../packages/access/web/src/SignIn/EmailCodeFlow.component.tsx)).
+  ([EmailCodeFlow.component.tsx:44](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeFlow.component.tsx)).
 - **Imports.** Each Effect module whole from its own path under its one name; `bun run beep laws imports --write`
   repairs ([docs/standards/effect-imports.md](../../../docs/standards/effect-imports.md),
   [docs/standards/imports.md](../../../docs/standards/imports.md)).
@@ -121,8 +121,8 @@ None of them is a state file. This is the largest gap between the code and the g
 
 | Flow | How it is held today | Where |
 | --- | --- | --- |
-| Email-code sign-in (ask, then redeem) | `destination = Atom.make(O.none<Redacted<string>>())`; two `Atom.fn` writes, `ask` and `redeem`. The screen branches on `O.isSome(to)`. | [EmailCodeSignIn.atoms.ts:20](../../../packages/access/web/src/SignIn/EmailCodeSignIn.atoms.ts), [EmailCodeSignIn.screen.tsx:27](../../../packages/access/web/src/SignIn/EmailCodeSignIn.screen.tsx) |
-| The shared two-step code form (verify address, reset password, change address) | Props `awaitingCode: boolean` and `done: boolean`. | [EmailCodeFlow.component.tsx:37](../../../packages/access/web/src/SignIn/EmailCodeFlow.component.tsx), [EmailCodeFlow.rules.ts:43](../../../packages/access/web/src/SignIn/EmailCodeFlow.rules.ts) |
+| Email-code sign-in (ask, then redeem) | `destination = Atom.make(O.none<Redacted<string>>())`; two `Atom.fn` writes, `ask` and `redeem`. The screen branches on `O.isSome(to)`. | [EmailCodeSignIn.atoms.ts:20](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeSignIn.atoms.ts), [EmailCodeSignIn.screen.tsx:27](../../../packages/access/web/src/SignIn/EmailCodeSignIn.screen.tsx) |
+| The shared two-step code form (verify address, reset password, change address) | Props `awaitingCode: boolean` and `done: boolean`. | [EmailCodeFlow.component.tsx:37](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeFlow.component.tsx), [EmailCodeFlow.rules.ts:43](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeFlow.rules.ts) |
 | Authenticator enrol, challenge and recover | A bag of atoms (`enrollment.status`, `send`, `byPassword`, `byEmail`, `activate`) and three boolean atoms: `authenticatorOpen`, `recoveryCodeChosen`, `browserTrusted`. The second-factor write ends with `window.location.replace("/")`. | [Authenticator.atoms.ts:202](../../../packages/access/web/src/Session/Authenticator.atoms.ts), lines 246, 253, 266 |
 | Which sign-in view shows | A `LiteralKit`: `Password`, `EmailCode`, `WorkAccount`, `ResetPassword`, `VerifyAddress`, `Handoff`. | [SignInView.value.ts:21](../../../packages/access/web/src/SignIn/values/SignInView.value.ts) |
 | Passkeys | `passkeysOpen = Atom.make(false)` and a `perKey` kit of `list`, `add`, `remove`. | [Passkey.atoms.ts:20](../../../packages/access/web/src/Session/Passkey.atoms.ts) |
@@ -167,7 +167,7 @@ export const update = dual(2, (state, message) => Message.match(message, { ... }
   ([Authenticator.atoms.ts:92](../../../packages/access/web/src/Session/Authenticator.atoms.ts), line 150).
 - A native form is read through `readScalarForm(Fields)` from `@inventory/form/ScalarForm.browser`, which decodes
   the submitted form into the schema; a component never reads `event.target.value` into a string
-  ([EmailCodeFlow.rules.ts:16](../../../packages/access/web/src/SignIn/EmailCodeFlow.rules.ts); trait
+  ([EmailCodeFlow.rules.ts:16](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeFlow.rules.ts); trait
   [decode-the-active-form-submission](../../../.agents/traits/decode-the-active-form-submission.md)).
 - Nothing redacted is logged (law `logging-privacy`, [docs/map.md:89](../../../docs/map.md)). A state that holds
   recovery codes must not be kept by saved progress; sign-out erases what the browser kept
@@ -183,9 +183,9 @@ State is atoms. Atoms are built only in `.atoms.ts` and `.runtime.ts` files
 
 | Need | Use | Exemplar |
 | --- | --- | --- |
-| A value the screen holds | `Atom.make(initial)` | [EmailCodeSignIn.atoms.ts:20](../../../packages/access/web/src/SignIn/EmailCodeSignIn.atoms.ts) |
+| A value the screen holds | `Atom.make(initial)` | [EmailCodeSignIn.atoms.ts:20](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeSignIn.atoms.ts) |
 | A derived value | `Atom.readable`, `Atom.map` | `peopleRows` in [People.atoms.ts](../../../packages/access/web/src/People/People.atoms.ts); `actor` in [Session.atoms.ts:219](../../../packages/access/web/src/Session/Session.atoms.ts) |
-| An action (a mutation) | `Atom.fn((input, get) => Effect)`. Its value is the `AsyncResult` of the last press. | [EmailCodeSignIn.atoms.ts:26](../../../packages/access/web/src/SignIn/EmailCodeSignIn.atoms.ts), [Passkey.atoms.ts:45](../../../packages/access/web/src/Session/Passkey.atoms.ts) |
+| An action (a mutation) | `Atom.fn((input, get) => Effect)`. Its value is the `AsyncResult` of the last press. | [EmailCodeSignIn.atoms.ts:26](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeSignIn.atoms.ts), [Passkey.atoms.ts:45](../../../packages/access/web/src/Session/Passkey.atoms.ts) |
 | A call to our API | `makeApiAtoms(tag)` gives `query`, `write`, `send`, `ask`. The slice's root runtime exports `<Context>Client` and `<context>Api`. | [Api.runtime.ts:711](../../../packages/client/src/Api.runtime.ts); [Access.runtime.ts:59](../../../packages/access/web/src/Access.runtime.ts) |
 | A list that stays fresh | `accessApi.query(..., { keep: "Unwatched", reactivityKeys: O.some(accessKeys.people) })` wrapped in `shown(...)`. Keys live in the slice's `.data.ts`. | [People.atoms.ts:41](../../../packages/access/web/src/People/People.atoms.ts); `invalidate(keys)` at [Api.runtime.ts:92](../../../packages/client/src/Api.runtime.ts) |
 | A write the person sees at once | `optimisticWrite({ send, changes: [optimisticChange(...)], failed, settled, onAnswer })` | [People.atoms.ts:84](../../../packages/access/web/src/People/People.atoms.ts) |
@@ -246,7 +246,7 @@ missing chunk to its own failure.
 | Saying it | `const say = useAtomValue(readerWording).say(book)`, then `say(Title.make({}))` | [SignOutDialog.component.tsx:40](../../../packages/access/web/src/Session/SignOutDialog.component.tsx), line 64 |
 | A table of fixed labels | A value named `...Words` in a `.data.ts` | [docs/ui.md:53](../../../docs/ui.md); law `words`, [docs/laws.md:978](../../../docs/laws.md) |
 | A function that builds a sentence | Named `...Sentence`, in a `.rules.ts` | same |
-| A failure | `sayError` (or `sayCause`, `toastCause`) from `@inventory/client/SayError.rules`, with a `refusal:` that maps a `BetterAuthRefused` to `authSentence({ refused, step })` | [EmailCode.rules.ts:20](../../../packages/access/web/src/SignIn/EmailCode.rules.ts); [AuthWords.rules.ts:21](../../../packages/access/web/src/Access/AuthWords.rules.ts); [docs/standards/errors.md:10](../../../docs/standards/errors.md) |
+| A failure | `sayError` (or `sayCause`, `toastCause`) from `@inventory/client/SayError.rules`, with a `refusal:` that maps a `BetterAuthRefused` to `authSentence({ refused, step })` | [EmailCode.rules.ts:20](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCode.rules.ts); [AuthWords.rules.ts:21](../../../packages/access/web/src/Access/AuthWords.rules.ts); [docs/standards/errors.md:10](../../../docs/standards/errors.md) |
 | Better Auth's own codes | A contract catalog that a screen never shows. | [AuthRefusal.catalog.ts](../../../packages/access/contract/src/Session/AuthRefusal.catalog.ts) |
 | A status | Words plus colour through `StatusPill`. | [docs/ui.md:48](../../../docs/ui.md) |
 | A number, a date, a list | The reader's `Formatters`; no `toLocaleString`, no hand plural helper, no message inside a schema. | laws `locale-format`, `plural-helpers`, `schema-messages` ([docs/laws.md:919](../../../docs/laws.md), 945, 970) |
@@ -281,7 +281,7 @@ The reader's language is the person's setting, then the organization's default, 
   `emailCodeWords` and more in
   [AuthWords.data.ts:17](../../../packages/access/web/src/Access/AuthWords.data.ts) (line 131), and labels passed
   as an `EmailCodeCopy` of plain strings
-  ([EmailCodeFlow.component.tsx:23](../../../packages/access/web/src/SignIn/EmailCodeFlow.component.tsx)). A
+  ([EmailCodeFlow.component.tsx:23](https://github.com/beep-effect/inventory-import/blob/42adec8bc8286d01da0018d8aa8b7c080837e31d/packages/access/web/src/SignIn/EmailCodeFlow.component.tsx)). A
   Spanish reader sees these in English. Whether the locale laws hold a ledger entry for this package was not
   checked.
 - Many sentences are fixed by decision (section 6). Moving one into a catalog must keep its English word for

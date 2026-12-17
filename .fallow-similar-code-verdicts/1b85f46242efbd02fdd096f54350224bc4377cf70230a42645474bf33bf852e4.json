@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b85f46242efbd02fdd096f54350224bc4377cf70230a42645474bf33bf852e4",
+  "review_key": "similar-code:review:v1:480336ef0140a6f54daf969fd22857c63a5877365541efa002266b42d3c60a55",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeBetterAuthClient loads the SDK, applies request options and translates its replies into typed outcomes. makeSignInForms consumes that client, chooses email or username from form input, translates refusals and routes the outcome to UI callbacks. Sharing these factories would couple the transport to form validation and presentation."
+}

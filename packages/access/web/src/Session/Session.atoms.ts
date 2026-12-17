@@ -131,6 +131,9 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
     language = O.some(resolved)
   }).pipe(
     Effect.flatMap((answer) => {
+      // A read started before proof may see the temporary absence of a session cookie.
+      // Resume refreshes the session once the challenge or restoration has settled.
+      if (get.registry.get(confirmingAccount) && O.isSome(before)) return Effect.succeed(before.value)
       const leave = () => {
         if (SessionState.guards.SignedOut(answer)) rememberEnded(had)
         leavePage()
@@ -171,6 +174,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
     }),
     Effect.tap((answer) =>
       Effect.sync(() => {
+        if (get.registry.get(confirmingAccount)) return
         // Ends the switch only once Better Auth has answered it: a read from before then is not its answer.
         get.set(
           switchingTo,
@@ -252,7 +256,7 @@ const some = <A>(value: A): O.Some<A> => {
 export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): SessionView => {
   const shown = result.pipe(
     AsyncResult.value,
-    O.filter((answer) => !result.waiting || SessionState.guards.Ready(answer))
+    O.filter((answer) => !result.waiting || !SessionState.guards.SignedOut(answer))
   )
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   if (O.isNone(shown)) {
@@ -288,6 +292,14 @@ export const refreshSession = Atom.fnSync((_: void, get) => {
 })
 
 /**
+ * A fresh proof can temporarily clear the session cookie while the person opens an authenticator app.
+ * The prompt checks the resulting identity before releasing the page.
+ *
+ * @category constants
+ */
+export const confirmingAccount = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
  * Asks who is signed in again whenever another tab of this browser says it may have changed, and when this tab is
  * shown, or gains focus, after it was hidden: the cookie is the browser's, not the tab's, and whoever pressed and read
  * here may not be who it names now. Until the answer comes nothing is written (`signedInAsked`), and the server refuses
@@ -297,7 +309,9 @@ export const refreshSession = Atom.fnSync((_: void, get) => {
  */
 export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) => {
   if (P.isUndefined(globalThis.window) || P.isUndefined(globalThis.document)) return
-  const ask = () => get.registry.refresh(session)
+  const ask = () => {
+    if (!get.registry.get(confirmingAccount)) get.registry.refresh(session)
+  }
   const away = { hidden: document.visibilityState === "hidden" }
   const back = () => {
     if (!away.hidden) return

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
+import { signInLabels } from "../SignIn/SignInWords.atoms.ts"
 import { handoffOpen, readHandoff, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms.ts"
 
 /**
@@ -76,6 +77,7 @@ export function BrowserHandoffDialog() {
  * @category constructors
  */
 export function BrowserHandoffSignIn() {
+  const say = useAtomValue(signInLabels)
   const submit = useAtomSet(redeemHandoff)
   const result = useAtomValue(redeemHandoff)
   return (
@@ -92,7 +94,7 @@ export function BrowserHandoffSignIn() {
       }}
     >
       <Field>
-        <FieldLabel htmlFor="received-handoff">Code from your signed-in browser</FieldLabel>
+        <FieldLabel htmlFor="received-handoff">{say("Receive")}</FieldLabel>
         <Input
           id="received-handoff"
           name="token"
@@ -104,14 +106,12 @@ export function BrowserHandoffSignIn() {
           maxLength={32}
           required
         />
-        <p className="text-sm text-muted-foreground">Use a code you created yourself on this Inventory site.</p>
+        <p className="text-sm text-muted-foreground">{say("OwnCode")}</p>
       </Field>
       <Button type="submit" disabled={result.waiting}>
-        Sign in with handoff code
+        {say("SubmitCode")}
       </Button>
-      {AsyncResult.isFailure(result) ? (
-        <p role="alert">Could not sign in with that code. Create a new one in your signed-in browser.</p>
-      ) : null}
+      {AsyncResult.isFailure(result) ? <p role="alert">{say("InvalidCode")}</p> : null}
     </form>
   )
 }
