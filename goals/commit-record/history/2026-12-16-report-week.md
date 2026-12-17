@@ -56,7 +56,6 @@ None of the 497 merge messages had a parsed Change-Class trailer. Benjamin chose
 [Git notes with reconstruction](../../../explorations/change-taxonomy/decisions/2026-12-16-merge-queue-record-lives-in-git-notes.md).
 The serialized reference job on successful main pushes fills missing first-parent records, including merges
 skipped by earlier runs. It publishes only the dedicated notes ref in the new steps. The job has no PR trigger
-and adds no local pre-push task. Fetch the ref with
-`git fetch origin refs/notes/commit-record:refs/notes/commit-record` and compare
-`git notes --ref=commit-record show af9d0ca` with `bun run beep commits record af9d0ca`.
-A disposable merge produced one note on the first pass and zero on the second. Verify the hosted ref after merge.
+and adds no local pre-push task.
+A disposable merge produced one note on the first pass and zero on the second. For an independent comparison,
+save the reconstructed record before fetching the published notes. See the [closing evidence](2026-12-17-close.md).
