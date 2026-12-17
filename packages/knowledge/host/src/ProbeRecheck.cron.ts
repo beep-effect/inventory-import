@@ -174,7 +174,7 @@ const sendChallenge = Effect.fn("ProbeRecheck.send")(function* (
     Effect.catchTag("AlreadyChallenged", () => Effect.succeed(RecheckOutcome.Enum.AlreadyChallenged)),
     Effect.catch((refusal) =>
       Effect.logWarning("The probe recheck's challenge was refused; the next run asks again").pipe(
-        Effect.annotateLogs({ "error.type": Span.errorType(refusal), "app.knowledge.item": challenge.item }),
+        Effect.annotateLogs({ "error.type": Span.errorType(refusal), "app.step": challenge.item }),
         Effect.as(RecheckOutcome.Enum.Refused)
       )
     )
