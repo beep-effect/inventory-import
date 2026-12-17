@@ -491,6 +491,12 @@ export const inventory = Effect.gen(function* () {
     onNone: () => ({}),
     onSome: ({ id, secret }) => ({ MICROSOFT_CLIENT_ID: id, MICROSOFT_CLIENT_SECRET: secret })
   })
+  // The read-only token the model Worker reads the repository's evidence, probes and plans with, and the organization
+  // whose knowledge the repository holds. Both or neither: with neither the knowledge model reads nothing.
+  // decision: 2026-12-17-the-model-worker-reads-github-for-evidence-and-plans
+  const knowledgeToken = yield* secretOf("KNOWLEDGE_GITHUB_TOKEN")
+  const knowledgeOrganization = yield* textOf("KNOWLEDGE_GITHUB_ORGANIZATION")
+  const knowledge = O.all({ token: knowledgeToken, organization: knowledgeOrganization })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(keepsStorage),
@@ -514,7 +520,8 @@ export const inventory = Effect.gen(function* () {
             O.orElse(() => O.map(standing.bound, ({ connection }) => connection))
           ),
           localTelemetry: localCollector,
-          operators
+          operators,
+          knowledge
         })
       })
     ),
@@ -641,7 +648,7 @@ export const inventory = Effect.gen(function* () {
   yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
   const assets = {
     notFoundHandling: "single-page-application" as const,
-    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*"]
+    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*", "/knowledge/*"]
   }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {

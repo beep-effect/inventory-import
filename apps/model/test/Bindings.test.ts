@@ -1,11 +1,14 @@
 import { expect, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { boundDatabase } from "../src/Bindings.rules.ts"
+import { boundDatabase, modelWorkerEnv } from "../src/Bindings.rules.ts"
 
 it.effect.each([
   {},
@@ -27,4 +30,16 @@ it.effect.each([
 it.effect("returns the supplied binding with callable operations", () => {
   const DB = { prepare: () => null, batch: () => [] }
   return boundDatabase({ DB }).pipe(Effect.map((binding) => expect(binding).toBe(DB)))
+})
+
+it("binds the knowledge model's GitHub settings only when the stack gives them", () => {
+  const bound = { database: "inventory", secret: "example", receiptKey: "example", secureCookies: true }
+  const given = modelWorkerEnv({ ...bound, knowledge: { token: "example", organization: "org_prairie" } })
+  expect(R.filter(given, (_, key) => Str.startsWith("KNOWLEDGE_")(key))).toEqual({
+    KNOWLEDGE_GITHUB_TOKEN: "example",
+    KNOWLEDGE_GITHUB_ORGANIZATION: "org_prairie",
+    KNOWLEDGE_GITHUB_OWNER: "beep-effect",
+    KNOWLEDGE_GITHUB_REPO: "inventory-import"
+  })
+  expect(A.filter(R.keys(modelWorkerEnv(bound)), Str.startsWith("KNOWLEDGE_"))).toEqual([])
 })
