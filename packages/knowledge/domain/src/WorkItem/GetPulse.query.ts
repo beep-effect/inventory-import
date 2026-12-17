@@ -64,7 +64,7 @@ export const GetPulseLive = GetPulse.toLayer(
       CurrentActor
     > {
       const actor = yield* reviewer
-      const histories = yield* versions.rows
+      const histories = yield* versions.rows(actor.organizationId)
       const rows = historiesOf(actor.organizationId)(histories)
       const steps = yield* plans.list(actor.organizationId)
       const words = A.map(A.dedupe(steps), (item) => {

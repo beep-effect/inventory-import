@@ -16,6 +16,7 @@
     "./VersionRowsD1": "./src/VersionRows.adapter.ts",
     "./ProposalRowsD1": "./src/ProposalRows.adapter.ts",
     "./KnowledgeRow.table": "./src/KnowledgeRow.table.ts",
+    "./KnowledgeProposalRow.table": "./src/KnowledgeProposalRow.table.ts",
     "./KnowledgeProjectionMarker.table": "./src/KnowledgeProjectionMarker.table.ts"
   },
   "scripts": {

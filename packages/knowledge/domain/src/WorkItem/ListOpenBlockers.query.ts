@@ -67,8 +67,8 @@ export const ListOpenBlockersLive = ListOpenBlockers.toLayer(
       CurrentActor
     > {
       const actor = yield* reviewer
-      const streams = yield* store.rows
-      const histories = yield* versions.rows
+      const streams = yield* store.rows(actor.organizationId)
+      const histories = yield* versions.rows(actor.organizationId)
       const open = pendingOf(actor.organizationId)(streams)
       const rows = A.flatMap(historiesOf(actor.organizationId)(histories), (state) => {
         const answer = answerAt(state, input.validAt, input.knownAt)

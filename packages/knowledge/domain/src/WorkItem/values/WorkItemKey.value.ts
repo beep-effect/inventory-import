@@ -1,0 +1,56 @@
+/**
+ * A work item's key read into its organization and its step: the key `WorkItem` gives each instance, and so each event
+ * stream, is `<organization>/<step>`. The organization's id holds no `/`, so a step with a `/` in it still reads whole.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
+
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * A work item's key read into the organization that owns it and its numbered step.
+ *
+ * **When to use**
+ *
+ * Where a projection's input names its work item only by key and a row must say its organization: the rows
+ * `ProposalRows` and `VersionRows` keep are each one organization's.
+ *
+ * **Details**
+ *
+ * `WorkItem` keys an instance `${organizationId}/${item}`, so the organization is the text before the first `/`.
+ *
+ * **Example** (Reading a work item's organization)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { WorkItemKey } from "@inventory/knowledge-domain/WorkItem/values/WorkItemKey.value"
+ *
+ * const [organizationId, , item] = S.decodeSync(WorkItemKey)("org_prairie/goals/forms#7")
+ * organizationId // => "org_prairie"
+ * item // => "goals/forms#7"
+ * ```
+ *
+ * @see {@link WorkItemKey.Encoded} for the key as the aggregate writes it.
+ * @category models
+ */
+export const WorkItemKey = S.TemplateLiteralParser([OrganizationId, "/", WorkItemRef]).pipe(
+  $I.annotate("WorkItemKey", { description: "A work item's key read into its organization and its step." }),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
+export type WorkItemKey = typeof WorkItemKey.Type
+export declare namespace WorkItemKey {
+  /**
+   * A work item's key as the aggregate writes it.
+   *
+   * @see {@link WorkItemKey} for reading its organization and step.
+   * @category models
+   */
+  export type Encoded = `${string}/${string}`
+}

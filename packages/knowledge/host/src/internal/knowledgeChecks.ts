@@ -19,11 +19,22 @@ import { $I } from "./identity.ts"
 /** A row of `knowledgeRow` under its stored names. */
 class KnowledgeRowRow extends S.Opaque<KnowledgeRowRow, { readonly brand: unique symbol }>()(
   S.Struct({
+    organizationId: S.String.pipe(S.annotateKey({ description: "Organization owning the work item" })),
     projection: S.String.pipe(S.annotateKey({ description: "Projection whose row this is" })),
     stream: S.String.pipe(S.annotateKey({ description: "The work item's event stream" })),
     seq: S.Int.pipe(S.annotateKey({ description: "Number of the last event of the stream applied to the row" })),
     state: S.String.pipe(S.annotateKey({ description: "The projection's row, encoded as JSON" }))
   }).pipe($I.annotate("KnowledgeRowRow", { description: "The stored row of knowledgeRow" }))
+) {}
+
+/** A row of `knowledgeProposalRow` under its stored names. */
+class KnowledgeProposalRowRow extends S.Opaque<KnowledgeProposalRowRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.String.pipe(S.annotateKey({ description: "Organization owning the work item" })),
+    stream: S.String.pipe(S.annotateKey({ description: "The work item's event stream" })),
+    proposalId: S.String.pipe(S.annotateKey({ description: "The proposal this row holds" })),
+    state: S.String.pipe(S.annotateKey({ description: "The proposal's review row, encoded as JSON" }))
+  }).pipe($I.annotate("KnowledgeProposalRowRow", { description: "The stored row of knowledgeProposalRow" }))
 ) {}
 
 /** A row of `knowledgeProjectionMarker` under its stored names. */
@@ -37,6 +48,7 @@ class KnowledgeProjectionMarkerRow extends S.Opaque<KnowledgeProjectionMarkerRow
 
 const knowledgeRows = {
   knowledgeRow: KnowledgeRowRow,
+  knowledgeProposalRow: KnowledgeProposalRowRow,
   knowledgeProjectionMarker: KnowledgeProjectionMarkerRow
 }
 

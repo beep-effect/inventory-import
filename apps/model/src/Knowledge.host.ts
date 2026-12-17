@@ -84,8 +84,8 @@ export const KnowledgeSourcesUnread: Layer.Layer<EvidenceReader | PlanSteps> = L
 
 /**
  * The knowledge model's stores on D1: where `VersionRows` and `ProposalRows` write and their queries read
- * (`VersionRowsD1`, `ProposalRowsD1`, both in `knowledgeRow`), with `KnowledgeSourcesUnread` for the sources, on
- * whatever D1 client the context holds.
+ * (`VersionRowsD1` in `knowledgeRow`, `ProposalRowsD1` in `knowledgeRow` and `knowledgeProposalRow`, each row under its
+ * organization), with `KnowledgeSourcesUnread` for the sources, on whatever D1 client the context holds.
  *
  * @category layers
  */
