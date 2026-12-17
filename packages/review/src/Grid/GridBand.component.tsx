@@ -347,26 +347,18 @@ export function GridBandGroup(props: GridBandGroupProps) {
           </Badge>
         </span>
         <span className="flex min-w-0 items-start gap-2 text-sm">
-          {O.isNone(group.why.scoreLabel) ? (
-            <Badge variant="outline" className="mt-0.5 flex-none">
-              {O.match(group.by, {
-                onNone: () => say(RegionControl.cases.Suggested.make({})),
-                onSome: FixSource.match({
-                  Rule: () => say(RegionControl.cases.FixedRule.make({})),
-                  Model: () => say(RegionControl.cases.LanguageModel.make({}))
-                })
-              })}
-            </Badge>
-          ) : null}
+          <Badge variant="outline" className="mt-0.5 flex-none">
+            {O.match(group.by, {
+              onNone: () => say(RegionControl.cases.Suggested.make({})),
+              onSome: FixSource.match({
+                Rule: () => say(RegionControl.cases.FixedRule.make({})),
+                Model: () => say(RegionControl.cases.LanguageModel.make({}))
+              })
+            })}
+          </Badge>
           <span className="min-w-0 text-muted-foreground">
-            {O.isSome(group.why.scoreLabel) ? (
-              <Reason fix={group} />
-            ) : (
-              <>
-                {whyShown(group.why).basis}
-                {O.match(whyShown(group.why).detail, { onNone: () => null, onSome: (detail) => ` ${detail}` })}
-              </>
-            )}
+            {whyShown(group.why).basis}
+            {O.match(whyShown(group.why).detail, { onNone: () => null, onSome: (detail) => ` ${detail}` })}
             {
               <>
                 {" "}

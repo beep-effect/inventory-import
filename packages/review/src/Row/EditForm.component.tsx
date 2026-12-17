@@ -22,7 +22,6 @@ import type { CellEditor } from "../Region/ReviewRegion.rules.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 import { EditScope } from "./EditForm.atoms.ts"
 import { Overlay } from "./Overlay.component.tsx"
-import { Reason } from "./Reason.component.tsx"
 import { EditText } from "./values/EditText.value.ts"
 
 /**
@@ -150,7 +149,7 @@ export function EditFormPanel(props: EditFormPanelProps) {
                 onSome: (present) => (
                   <span className="flex flex-col gap-1.5">
                     <span className={desk ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>
-                      {O.isSome(present.why.scoreLabel) ? <Reason fix={present} brief /> : whyShown(present.why).basis}
+                      {whyShown(present.why).basis}
                     </span>
                     <Button
                       variant="outline"

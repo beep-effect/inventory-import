@@ -190,7 +190,6 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
         <ItemTitle>
           <GroupChange group={group} display={column?.display} />
         </ItemTitle>
-        {O.isSome(group.why.scoreLabel) ? <Reason fix={group} brief /> : null}
         <WhySheet title={say(c.WhyChange.make({}))} about={say(c.ProposalBasis.make({}))}>
           <p>
             <Reason fix={group} />
@@ -540,17 +539,14 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         {O.match(fix, {
           onNone: () => null,
           onSome: (present) => (
-            <>
-              {O.isSome(present.why.scoreLabel) ? <Reason fix={present} brief /> : null}
-              <WhySheet
-                title={say(c.WhyValue.make({ value: valueText(present, present.to) }))}
-                about={say(c.WhyProposedFor.make({ name }))}
-              >
-                <p>
-                  <Reason fix={present} />
-                </p>
-              </WhySheet>
-            </>
+            <WhySheet
+              title={say(c.WhyValue.make({ value: valueText(present, present.to) }))}
+              about={say(c.WhyProposedFor.make({ name }))}
+            >
+              <p>
+                <Reason fix={present} />
+              </p>
+            </WhySheet>
           )
         })}
       </ItemContent>
