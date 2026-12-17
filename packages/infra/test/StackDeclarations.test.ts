@@ -65,6 +65,10 @@ const githubForStage = github.pipe(InfraStage.provided, refusalsAsConfig)
 const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 
 const previewEmailList = "  Ben@Example.test, qa@example.test "
+const reviewMail =
+  '{"origin":"https://inventory.beep-effect.com","from":"review@example.test","key":"synthetic","recipients":["reader@example.test"]}'
+const reviewPair = { AUTH_OPERATOR_EMAILS: "reviewer@example.test", DEMO_MAIL: reviewMail }
+
 const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
 const scoreKeyValue = "synthetic-score-key"
@@ -1048,7 +1052,8 @@ for (const branch of ["fix/purchasing-guest-choice", "feat/qualification-sidebar
       env: {
         PREVIEW_ACCESS: previewEmailList,
         PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
-        GITHUB_HEAD_REF: branch
+        GITHUB_HEAD_REF: branch,
+        ...reviewPair
       }
     })
   )(`${branch} with no operator list`, (it) => {
@@ -1061,6 +1066,7 @@ for (const branch of ["fix/purchasing-guest-choice", "feat/qualification-sidebar
       > {
         yield* inventoryForStage
         const stack = yield* Alchemy.Stack
+        expect(websiteEnv(stack)).not.toHaveProperty("DEMO_MAIL")
         expect(websiteEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
         expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
         expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
@@ -1120,6 +1126,7 @@ layer(
       DISCORD_BOT_TOKEN: channelTokenValue,
       SIGN_UP: signUpList,
       SEED_OPERATOR_EMAIL: "operator@example.test",
+      ...reviewPair,
       PROFILE_VERIFICATION_MAIL: "synthetic"
     }
   })
@@ -1147,6 +1154,7 @@ layer(
       const env = websiteEnv(stack)
       expect(env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
       expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      expect(env).not.toHaveProperty("DEMO_MAIL")
       const profileMail = yield* readSecret(env.PROFILE_VERIFICATION_MAIL)
       expect(profileMail).toBe("synthetic")
       expect(modelEnv(stack)).not.toHaveProperty("PROFILE_VERIFICATION_MAIL")
@@ -1187,6 +1195,53 @@ layer(
     })
   )
 })
+
+for (const [scenario, settings, active] of [
+  ["complete", reviewPair, true],
+  ["missing mailbox", { AUTH_OPERATOR_EMAILS: reviewPair.AUTH_OPERATOR_EMAILS }, false],
+  ["missing operator", { DEMO_MAIL: reviewMail }, false],
+  ["two operators", { ...reviewPair, AUTH_OPERATOR_EMAILS: "a@example.test,b@example.test" }, false],
+  [
+    "wrong origin",
+    { ...reviewPair, DEMO_MAIL: Str.replace(reviewMail, "inventory.beep-effect.com", "other.example.test") },
+    false
+  ],
+  ["malformed mailbox", { ...reviewPair, DEMO_MAIL: "{}" }, false]
+] as const) {
+  layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue, ...settings } }))(
+    `production review settings: ${scenario}`,
+    (it) => {
+      it.effect(
+        "keeps the mailbox on the website and binds one operator to both Workers only with a valid pair",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          RenderError,
+          Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+        > {
+          yield* inventoryForStage
+          const stack = yield* Alchemy.Stack
+          const site = websiteEnv(stack)
+          const model = modelEnv(stack)
+          expect(model).not.toHaveProperty("DEMO_MAIL")
+          if (!active) {
+            expect(site).not.toHaveProperty("DEMO_MAIL")
+            expect(site).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+            expect(model).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+            return
+          }
+          const mail = yield* readSecret(site.DEMO_MAIL)
+          const websiteOperator = yield* readSecret(site.AUTH_OPERATOR_EMAILS)
+          const modelOperator = yield* readSecret(model.AUTH_OPERATOR_EMAILS)
+          expect(mail).toBe(reviewMail)
+          expect([websiteOperator, modelOperator]).toEqual([
+            reviewPair.AUTH_OPERATOR_EMAILS,
+            reviewPair.AUTH_OPERATOR_EMAILS
+          ])
+        })
+      )
+    }
+  )
+}
 
 layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
   "production inventory without a model key, on purpose",

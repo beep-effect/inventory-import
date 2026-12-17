@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { Email } from "@beep/schema/Email"
+
 import { SignUpSettingText } from "../Stage.schema.ts"
 import { $I } from "./identity.ts"
 import { NonBlankSecret } from "./secret.ts"
@@ -49,6 +51,32 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
     Config.option,
     Config.map(O.filter((value) => value.pipe(Redacted.value, NonBlankSecret.is)))
   )
+
+// Do not grant operator access for an incomplete mailbox or a list of operators.
+const reviewRecipients = S.decodeUnknownOption(
+  S.fromJsonString(
+    S.Struct({
+      origin: S.Literal("https://inventory.beep-effect.com"),
+      from: Email,
+      key: S.RedactedFromValue(NonBlankSecret),
+      recipients: S.NonEmptyArray(Email)
+    })
+  )
+)
+
+/**
+ * One production operator and a site-only sender. Preserve the original redacted mailbox in the binding.
+ *
+ * @category constants
+ */
+export const reviewSettings = Config.all({
+  operator: secretOf("AUTH_OPERATOR_EMAILS").pipe(
+    Config.map(O.flatMap((value) => value.pipe(Redacted.value, S.decodeOption(Email))))
+  ),
+  mail: secretOf("DEMO_MAIL").pipe(
+    Config.map(O.filter((value) => value.pipe(Redacted.value, reviewRecipients, O.isSome)))
+  )
+}).pipe(Config.map((settings) => O.all(settings)))
 
 /** The preview sender is optional. Publish both secrets together or leave mail off.
  * @category constants
