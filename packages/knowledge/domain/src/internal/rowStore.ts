@@ -49,7 +49,7 @@ export const makeRows = <T>(): Effect.Effect<RowStore<T>> =>
 
 /** The organization owning a work item's stream, read from its key; a key `WorkItem` did not make is a defect. */
 const organizationOf = (key: string): Effect.Effect<OrganizationId> =>
-  WorkItemKey.decodeEffect(key).pipe(
+  WorkItemKey.decodeUnknownEffect(key).pipe(
     Effect.map(([organizationId]) => organizationId),
     Effect.catchTag("SchemaError", () =>
       Effect.die(Invariant.make({ message: "A work item's key does not name its organization" }))

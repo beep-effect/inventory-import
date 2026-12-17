@@ -158,10 +158,13 @@ export const ProposalRowsD1: Layer.Layer<ProposalRows, never, D1 | D1Client.D1Cl
     }): ReadonlyArray<Beside> => {
       const { place, previous, next } = change
       const written = A.filter(
-        HashMap.toEntries(next),
-        ([proposalId, row]) => !O.exists(HashMap.get(previous, proposalId), (read) => read === row)
+        next.pipe(HashMap.toEntries),
+        ([proposalId, row]) => !O.exists(previous.pipe(HashMap.get(proposalId)), (read) => read === row)
       )
-      const removed = A.filter(A.fromIterable(HashMap.keys(previous)), (proposalId) => !HashMap.has(next, proposalId))
+      const removed = A.filter(
+        previous.pipe(HashMap.keys, A.fromIterable),
+        (proposalId) => !next.pipe(HashMap.has(proposalId))
+      )
       return [
         ...A.map(written, ([proposalId, state]) => put({ ...place, proposalId, state })),
         ...A.map(removed, (proposalId) => drop({ ...place, proposalId }))
@@ -227,7 +230,7 @@ export const ProposalRowsD1: Layer.Layer<ProposalRows, never, D1 | D1Client.D1Cl
           proposals: HashMap.set(review.proposals, proposalId, state)
         }))
       )
-      return A.fromIterable(HashMap.values(whole))
+      return whole.pipe(HashMap.values, A.fromIterable)
     })
 
     return ProposalRows.of({ write, rows })

@@ -14,6 +14,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -280,11 +281,7 @@ layer(Layer.merge(VersionRowsD1, ProposalRowsD1).pipe(Layer.provideMerge(databas
       > {
         const proposals = yield* ProposalRows
         const stream = "WorkItem/org_prairie/goals/forms#11"
-        const rows = yield* Effect.forEach(
-          A.makeBy(300, (n) => n + 1),
-          pendingProposal,
-          { concurrency: 1 }
-        )
+        const rows = yield* Effect.forEach(A.makeBy(300, Num.increment), pendingProposal, { concurrency: 1 })
         const review: ReviewStream = {
           ...reviewOf(prairie),
           proposals: HashMap.fromIterable(
@@ -307,8 +304,8 @@ layer(Layer.merge(VersionRowsD1, ProposalRowsD1).pipe(Layer.provideMerge(databas
         yield* proposals.write({ organizationId: prairie, stream, seq: 2, update: accept })
         yield* proposals.write({ organizationId: prairie, stream, seq: 2, update: () => reviewOf(prairie) })
         const read = yield* proposals.rows(prairie)
-        const ofItem = A.filter(read, (stored) => HashMap.has(stored.proposals, ProposalId.make("p300")))
-        const kept = A.flatMap(ofItem, (stored) => A.fromIterable(HashMap.values(stored.proposals)))
+        const ofItem = A.filter(read, (stored) => stored.proposals.pipe(HashMap.has(ProposalId.make("p300"))))
+        const kept = A.flatMap(ofItem, (stored) => stored.proposals.pipe(HashMap.values, A.fromIterable))
         expect(kept.length).toBe(300)
         expect(A.filter(kept, (row) => O.contains(row.proposal.note, longNote)).length).toBe(300)
         expect(A.filter(kept, (row) => ProposalStatus.is.Accepted(row.status)).length).toBe(1)

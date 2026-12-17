@@ -29,12 +29,12 @@ import { $I } from "../../internal/identity.ts"
  * **Example** (Reading a work item's organization)
  *
  * ```ts
- * import * as S from "effect/Schema"
+ * import * as Effect from "effect/Effect"
  * import { WorkItemKey } from "@inventory/knowledge-domain/WorkItem/values/WorkItemKey.value"
  *
- * const [organizationId, , item] = S.decodeSync(WorkItemKey)("org_prairie/goals/forms#7")
- * organizationId // => "org_prairie"
- * item // => "goals/forms#7"
+ * const organizationOf = WorkItemKey.decodeEffect("org_prairie/goals/forms#7").pipe(
+ *   Effect.map(([organizationId]) => organizationId)
+ * )
  * ```
  *
  * @see {@link WorkItemKey.Encoded} for the key as the aggregate writes it.
@@ -42,7 +42,10 @@ import { $I } from "../../internal/identity.ts"
  */
 export const WorkItemKey = S.TemplateLiteralParser([OrganizationId, "/", WorkItemRef]).pipe(
   $I.annotate("WorkItemKey", { description: "A work item's key read into its organization and its step." }),
-  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
 )
 export type WorkItemKey = typeof WorkItemKey.Type
 export declare namespace WorkItemKey {

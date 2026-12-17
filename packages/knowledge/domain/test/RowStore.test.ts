@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { WorkItemKey } from "@inventory/knowledge-domain/WorkItem/values/WorkItemKey.value"
 
 import { makeRows, writeBatch } from "../src/internal/rowStore.ts"
@@ -30,17 +31,18 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const [organizationId, , item] = yield* WorkItemKey.decodeEffect("org_prairie/goals/forms#7")
     expect([organizationId, item]).toEqual(["org_prairie", "goals/forms#7"])
-    yield* Effect.flip(WorkItemKey.decodeEffect("goals/forms#7"))
+    const refused = yield* Effect.isFailure(WorkItemKey.decodeUnknownEffect("goals/forms#7"))
+    expect(refused).toBe(true)
   })
 )
 
 it.effect(
   "keeps each stream under its key's organization and reads one organization's rows only",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable> {
     const store = yield* makeRows<ReadonlyArray<number>>()
     const write = writeBatch(store)(
       (input: ReturnType<typeof inputOf>) => (previous: O.Option<ReadonlyArray<number>>) =>
-        A.append(A.flatten(O.toArray(previous)), input.envelope.seq)
+        previous.pipe(O.toArray, A.flatten, A.append(input.envelope.seq))
     )
     yield* write([
       inputOf({ key: "org_prairie/goals/forms#7", seq: 1 }),
