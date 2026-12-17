@@ -71,7 +71,8 @@ const reviewRecipients = S.decodeUnknownOption(
  * @category constants
  */
 export const reviewSettings = Config.all({
-  operator: secretOf("AUTH_OPERATOR_EMAILS").pipe(
+  // Keep the deploy input distinct so Alchemy cannot pack the runtime AUTH_OPERATOR_EMAILS setting twice.
+  operator: secretOf("REVIEW_OPERATOR_EMAIL").pipe(
     Config.map(O.flatMap((value) => value.pipe(Redacted.value, S.decodeOption(Email))))
   ),
   mail: secretOf("DEMO_MAIL").pipe(

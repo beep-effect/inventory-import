@@ -67,7 +67,7 @@ const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 const previewEmailList = "  Ben@Example.test, qa@example.test "
 const reviewMail =
   '{"origin":"https://inventory.beep-effect.com","from":"review@example.test","key":"synthetic","recipients":["reader@example.test"]}'
-const reviewPair = { AUTH_OPERATOR_EMAILS: "reviewer@example.test", DEMO_MAIL: reviewMail }
+const reviewPair = { REVIEW_OPERATOR_EMAIL: "reviewer@example.test", DEMO_MAIL: reviewMail }
 
 const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
@@ -1198,9 +1198,9 @@ layer(
 
 for (const [scenario, settings, active] of [
   ["complete", reviewPair, true],
-  ["missing mailbox", { AUTH_OPERATOR_EMAILS: reviewPair.AUTH_OPERATOR_EMAILS }, false],
+  ["missing mailbox", { REVIEW_OPERATOR_EMAIL: reviewPair.REVIEW_OPERATOR_EMAIL }, false],
   ["missing operator", { DEMO_MAIL: reviewMail }, false],
-  ["two operators", { ...reviewPair, AUTH_OPERATOR_EMAILS: "a@example.test,b@example.test" }, false],
+  ["two operators", { ...reviewPair, REVIEW_OPERATOR_EMAIL: "a@example.test,b@example.test" }, false],
   [
     "wrong origin",
     { ...reviewPair, DEMO_MAIL: Str.replace(reviewMail, "inventory.beep-effect.com", "other.example.test") },
@@ -1234,8 +1234,8 @@ for (const [scenario, settings, active] of [
           const modelOperator = yield* readSecret(model.AUTH_OPERATOR_EMAILS)
           expect(mail).toBe(reviewMail)
           expect([websiteOperator, modelOperator]).toEqual([
-            reviewPair.AUTH_OPERATOR_EMAILS,
-            reviewPair.AUTH_OPERATOR_EMAILS
+            reviewPair.REVIEW_OPERATOR_EMAIL,
+            reviewPair.REVIEW_OPERATOR_EMAIL
           ])
         })
       )

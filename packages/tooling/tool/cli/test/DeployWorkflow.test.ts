@@ -707,7 +707,7 @@ layer(here)("the deploy workflow", (it) => {
           TYPESAFE_AI_API_KEY: "${{ secrets.TYPESAFE_AI_API_KEY }}",
           DISCORD_BOT_TOKEN: "${{ secrets.DISCORD_BOT_TOKEN }}",
           DEPLOY_WITHOUT_MODEL_KEY: "${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}",
-          AUTH_OPERATOR_EMAILS: "${{ secrets.AUTH_OPERATOR_EMAILS }}",
+          REVIEW_OPERATOR_EMAIL: "${{ secrets.AUTH_OPERATOR_EMAILS }}",
           DEMO_MAIL: "${{ secrets.DEMO_MAIL }}",
           PROFILE_VERIFICATION_MAIL: "${{ secrets.PROFILE_VERIFICATION_MAIL }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
