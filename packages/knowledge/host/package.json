@@ -15,6 +15,7 @@
     "./package.json": "./package.json",
     "./VersionRowsD1": "./src/VersionRows.adapter.ts",
     "./ProposalRowsD1": "./src/ProposalRows.adapter.ts",
+    "./KnowledgeRoutes": "./src/Knowledge.http.ts",
     "./KnowledgeRow.table": "./src/KnowledgeRow.table.ts",
     "./KnowledgeProjectionMarker.table": "./src/KnowledgeProjectionMarker.table.ts"
   },
