@@ -68,6 +68,24 @@ export const observe = Effect.fnUntraced(function* (
   let held = false
   let paused = false
   let injected = false
+  const reserveFault = (first: boolean, name: string) => {
+    const fail = first && !injected && name === s.fault
+    if (fail) injected = true
+    return fail
+  }
+  const pause = Effect.fnUntraced(function* (first: boolean, name: string): Effect.fn.Return<void> {
+    if (!first || paused || name !== s.hold) return
+    paused = true
+    held = true
+    yield* Deferred.succeed(entered, undefined)
+    yield* Deferred.await(release)
+  })
+  const deliver = (run: string, event: string) => {
+    const message = `${run}:${event}:${event === "approve" && s.provisional ? "provisional" : "final"}`
+    messages.push(message)
+    trace.push(`deliver:${message}`)
+  }
+  const isFirstEvent = (run: string, event: string) => run === "one" && event === decision(A.headNonEmpty(s.calls))
   const catalog = WorkflowCatalog.layerMemory({
     guards: [],
     events: A.map(events, (name) => ({ name, decode: (payload) => Effect.succeed(payload === "one" ? "one" : "two") })),
@@ -79,25 +97,15 @@ export const observe = Effect.fnUntraced(function* (
         actions.push(action)
         trace.push(`enter:${action}`)
         if (held && run === "one") trace.push("overlap")
-        const first = run === "one" && event.name === decision(A.headNonEmpty(s.calls))
+        const first = isFirstEvent(run, event.name)
         // Reserve the fault before waiting so a duplicate cannot steal it.
-        const fail = first && !injected && name === s.fault
-        if (fail) injected = true
-        if (first && !paused && name === s.hold) {
-          paused = true
-          held = true
-          yield* Deferred.succeed(entered, undefined)
-          yield* Deferred.await(release)
-        }
+        const fail = reserveFault(first, name)
+        yield* pause(first, name)
         if (fail) {
           trace.push(`fault:${action}`)
           return yield* Effect.die("injected")
         }
-        if (name === publish) {
-          const message = `${run}:${event.name}:${event.name === "approve" && s.provisional ? "provisional" : "final"}`
-          messages.push(message)
-          trace.push(`deliver:${message}`)
-        }
+        if (name === publish) deliver(run, event.name)
         trace.push(`leave:${action}`)
       })
     }))

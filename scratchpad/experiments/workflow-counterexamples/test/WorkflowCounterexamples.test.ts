@@ -49,6 +49,30 @@ interface Hit {
   count: number
 }
 
+const tally = Effect.fnUntraced(function* (
+  hits: Array<Hit>,
+  start: number,
+  s: Schedule,
+  o: Observation
+): Effect.fn.Return<void> {
+  for (const rule of findings({ s, o })) {
+    const hit = A.findFirst(hits, (h) => h.rule === rule)
+    if (O.isSome(hit)) hit.value.count++
+    else {
+      const now = yield* Clock.currentTimeMillis
+      hits.push({ rule, seed: s, firstMs: now - start, count: 1 })
+    }
+  }
+})
+
+const checksProgress = (s: Schedule) => s.hold !== "none" && A.some(s.calls, (c) => target(c) === "two")
+
+const runnerVerdict = (hits: ReadonlyArray<Hit>) => {
+  if (A.some(hits, (h) => ["two-winners", "no-serial-order", "concurrent-admission"].includes(h.rule)))
+    return "violation"
+  return A.some(hits, (h) => h.rule === "progress-inconclusive") ? "inconclusive" : "consistent"
+}
+
 const search = Effect.fnUntraced(function* (engine: boolean): Effect.fn.Return<void, ObservationError> {
   const hits: Array<Hit> = []
   const start = yield* Clock.currentTimeMillis
@@ -60,24 +84,15 @@ const search = Effect.fnUntraced(function* (engine: boolean): Effect.fn.Return<v
     for (const [i, s] of batch.entries()) {
       const o = A.getUnsafe(observations, i)
       total++
-      if (s.hold !== "none" && A.some(s.calls, (c) => target(c) === "two")) {
+      if (checksProgress(s)) {
         independent++
-        if (o.progress) progressed++
+        progressed += Number(o.progress)
       }
-      for (const rule of findings({ s, o })) {
-        const hit = A.findFirst(hits, (h) => h.rule === rule)
-        if (O.isSome(hit)) hit.value.count++
-        else {
-          const now = yield* Clock.currentTimeMillis
-          hits.push({ rule, seed: s, firstMs: now - start, count: 1 })
-        }
-      }
+      yield* tally(hits, start, s, o)
     }
   }
   const end = yield* Clock.currentTimeMillis
-  const violation = A.some(hits, (h) => ["two-winners", "no-serial-order", "concurrent-admission"].includes(h.rule))
-  const inconclusive = A.some(hits, (h) => h.rule === "progress-inconclusive")
-  const verdict = violation ? "violation" : inconclusive ? "inconclusive" : "consistent"
+  const verdict = runnerVerdict(hits)
   yield* report(
     `${engine ? "engine" : "memory"} runner=${verdict} cases=${total} searchMs=${end - start} progress=${progressed}/${independent}`
   )
@@ -100,30 +115,33 @@ const examples = [
   "AD-none-notify-provisional"
 ]
 
+const checkExample = (s: Schedule, o: Observation) => {
+  const conflict = s.fault === "notify" && !s.provisional
+  expect(
+    A.filter(findings({ s, o }), (rule) => rule !== "read-during-action" && rule !== "read-after-release")
+  ).toEqual(conflict ? ["conflicting-finals"] : [])
+  if (s.fault === "notify") {
+    expect(o.messages).toEqual([s.provisional ? "one:approve:provisional" : "one:approve:final", "one:deny:final"])
+    expect(o.stored).toEqual(["one:Denied/Draft>deny>Denied"])
+  }
+}
+
+const selectedExamples = (mode: string) => (mode === "test" || mode === "report" ? examples : [mode])
+
 for (const engine of [false, true]) {
   it.live(
     `${engine ? "engine" : "memory"} checks callers, history and recipient`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ObservationError | Config.ConfigError> {
       const mode = yield* Config.String("WORKFLOW_TRIAL").pipe(Config.withDefault("test"))
       if (mode === "search") return yield* search(engine)
-      for (const id of mode === "test" || mode === "report" ? examples : [mode]) {
+      for (const id of selectedExamples(mode)) {
         const s = byKey(id)
         const [elapsed, o] = yield* Effect.timed(observe(engine, s))
         if (mode !== "test") {
           yield* report(`${engine ? "engine" : "memory"} replayMs=${Duration.toMillis(elapsed)} ${evidence(s, o)}`)
           continue
         }
-        const conflict = s.fault === "notify" && !s.provisional
-        expect(
-          A.filter(findings({ s, o }), (rule) => rule !== "read-during-action" && rule !== "read-after-release")
-        ).toEqual(conflict ? ["conflicting-finals"] : [])
-        if (s.fault === "notify") {
-          expect(o.messages).toEqual([
-            s.provisional ? "one:approve:provisional" : "one:approve:final",
-            "one:deny:final"
-          ])
-          expect(o.stored).toEqual(["one:Denied/Draft>deny>Denied"])
-        }
+        checkExample(s, o)
       }
     }),
     120000

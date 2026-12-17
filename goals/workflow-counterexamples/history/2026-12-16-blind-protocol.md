@@ -81,7 +81,14 @@ with `AA-none-notify-final`. No blind result has informed those choices.
 
 ## Restoring the exact search files
 
-After scoring, the commit hook split type imports onto separate lines. The committed
+Start with the [trial commit](https://github.com/beep-effect/inventory-import/tree/b694a9fddf1ab903ee9998b18ebdcc390d77d484/scratchpad/experiments/workflow-counterexamples/test) before the complexity refactor.
+Export its files with the command below in a checkout containing that commit.
+
+```sh
+git archive b694a9fddf1ab903ee9998b18ebdcc390d77d484:scratchpad/experiments/workflow-counterexamples/test > /tmp/workflow-test.tar
+```
+
+Extract the archive into an empty directory. The commit hook split type imports onto separate lines. That
 test directory has tree ID `29d7c3c53b54896aeb0ca07c289c39a2a70c370c`. The only
 differences are the imports below. For byte-for-byte replay, save this block as
 `/tmp/frozen-imports.patch` and run `git apply --no-index --unidiff-zero /tmp/frozen-imports.patch`
