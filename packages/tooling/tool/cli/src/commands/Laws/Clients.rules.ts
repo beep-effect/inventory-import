@@ -43,7 +43,9 @@ export const clientFindings = (sources: R.ReadonlyRecord<string, string>): Reado
         A.some(
           readWrittenImports({ file, source }),
           ({ specifier }) =>
-            Str.startsWith(".")(specifier) && A.contains(client.importedBy, resolvedFrom({ from: file, specifier }))
+            Str.startsWith(".")(specifier) &&
+            A.contains(client.importedBy, resolvedFrom({ from: file, specifier })) &&
+            importsClient(resolvedFrom({ from: file, specifier }))
         )
       )
     const refusal = (reason: string) => err(`clients:check FAIL  ${client.name}: ${reason}`)

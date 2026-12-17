@@ -39,6 +39,20 @@ describe("laws clients", () => {
     ])
   })
 
+  it("refuses a test that imports a listed caller which does not import the client", () => {
+    const source = 'import { telemetryCommand } from "../src/commands/Telemetry/Telemetry.command.ts"'
+    expect(
+      clientFindings({
+        ...complete,
+        [testFile]: source,
+        [caller]: 'import * as Effect from "effect/Effect"'
+      })
+    ).toEqual([
+      err(`clients:check FAIL  Docker: no importer of @alchemy.run/docker in ${caller}`),
+      err(`clients:check FAIL  Docker: ${testFile} imports neither @alchemy.run/docker nor a file that does`)
+    ])
+  })
+
   it("ignores a comment and a different package sharing the prefix", () => {
     const source = '// import "@alchemy.run/docker"\nimport "@alchemy.run/docker-extra"'
     expect(clientFindings({ ...complete, [testFile]: source })).toEqual([
