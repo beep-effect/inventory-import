@@ -81,6 +81,7 @@ import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import {
+  regionRivalGroups,
   toRegionDecisions,
   toRegionProblem,
   toRegionRows,
@@ -1912,10 +1913,13 @@ const messy = (table: StagedTable) => {
   const input = { ...noHistory, table, choices: [], storedItems: [] }
   const check = recheckRow({ ...input, formatters: englishReviewFormatters })
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
-    const problem = check({ id: asked.row.id, values: asked.cells })
+    const checked = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
-    if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
-    return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
+    if (O.exists(checked, ({ problem }) => problem.kind === "Changed") && answered)
+      return ReviewRow.problemOf(asked.row)
+    return O.map(checked, ({ problem, rivalGroups }) =>
+      toRegionProblem(problem, { withoutRivals: false, groups: regionRivalGroups(rivalGroups), stored: [] })
+    )
   }
   const rows = (decisions: R.ReadonlyRecord<string, ReviewDecision>) => {
     const server = toServerDecisions(decisions)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e5b3884f38866df716dba1729dd6143769d39efe6a4f987308d8114165a5cb5",
+  "review_key": "similar-code:review:v1:a1f9431d19085257ad5dc896cd6b56c9e6352f24262430b16f2d1492066a1c3a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GridRow usePrimaryAnswer picks the grid row's primary answer; ReviewQueue RowCard draws a whole row card in the queue layout."
+}

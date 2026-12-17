@@ -12,6 +12,7 @@ import { dual, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
@@ -38,7 +39,7 @@ import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { compared, readCount, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
-import type { Proposal, Review, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Proposal, Review, RivalGroups, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
 import { Problem } from "@inventory/catalog-domain/Review/Review.rules"
 import { ReviewedRow, problemKinds, rowPlace, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -56,6 +57,7 @@ import type { ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswe
 import { ProblemKind, ProblemTone } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 
 import { dimensionsCellText, tagsCellText, vendorsCellText } from "../Items/ItemText.rules.ts"
@@ -264,12 +266,28 @@ const choicesFor: {
   }))
 })
 
+// The review's rows that share a SKU as the region holds them: each group made once, under the key a problem's
+// `rivals` names, and handed to every row of the group.
+type RegionRivalGroups = R.ReadonlyRecord<string, RivalGroup>
+
+/**
+ * The review's rows that share a SKU as the region holds them, each group made once for all its rows.
+ *
+ * @category converting
+ */
+export const regionRivalGroups = (groups: RivalGroups): RegionRivalGroups =>
+  R.filterMap(groups, (ids) =>
+    A.isReadonlyArrayNonEmpty(ids) ? Result.succeed(RivalGroup.make({ ids })) : Result.failVoid
+  )
+
 /**
  * A domain problem as the region shows it. Its proposal rides along as the fix; a value with no proposal that has to
- * be one of a short list is a pick between equal buttons (`choices`) instead of a box to type in.
+ * be one of a short list is a pick between equal buttons (`choices`) instead of a box to type in. The rows it names as
+ * its rivals are the group its `rivals` key names in `groups`.
  */
 interface ProblemDisplay {
   readonly withoutRivals: boolean
+  readonly groups: RegionRivalGroups
   readonly stored: ReadonlyArray<StoredDifference>
 }
 
@@ -312,7 +330,7 @@ export const readerRegionProblem = (options: ReaderProblemDisplay): RegionProble
         return words.say(c.DifferentValues.make({ count: problem.reason.differences.length }), reviewScreen)
       return words.say(problem.reason, rowReasons)
     }),
-    rivals: A.isReadonlyArrayEmpty(problem.rivals) || options.withoutRivals ? O.none() : O.some(problem.rivals)
+    rivals: options.withoutRivals ? O.none() : O.flatMap(problem.rivals, (key) => R.get(options.groups, key))
   })
 }
 
@@ -335,7 +353,7 @@ export const toRegionProblem: {
    *
    * const problem = Problem.make({ tone: "Blocker", kind: "Sku", field: O.some("sku"), reason: RowReason.cases.InvalidSku.make({ cell: "?" }), ask: O.none() })
    *
-   * toRegionProblem({ withoutRivals: true, stored: [] })(problem).kind // => "Sku"
+   * toRegionProblem({ withoutRivals: true, groups: {}, stored: [] })(problem).kind // => "Sku"
    * ```
    */
   (options: ProblemDisplay): (problem: Problem) => RegionProblem
@@ -352,7 +370,7 @@ export const toRegionProblem: {
    *
    * const problem = Problem.make({ tone: "Blocker", kind: "Sku", field: O.some("sku"), reason: RowReason.cases.InvalidSku.make({ cell: "?" }), ask: O.none() })
    *
-   * toRegionProblem(problem, { withoutRivals: false, stored: [] }).answer.kind // => "Type"
+   * toRegionProblem(problem, { withoutRivals: false, groups: {}, stored: [] }).answer.kind // => "Type"
    * ```
    */
   (problem: Problem, options: ProblemDisplay): RegionProblem
@@ -415,7 +433,7 @@ export const reasonShown: {
  * import * as O from "effect/Option"
  * import { leftOutOffer } from "@inventory/catalog-web/Review/ImportReview.rules"
  *
- * leftOutOffer("row-4").rivals // => O.some(["row-4"])
+ * O.map(leftOutOffer("row-4").rivals, (group) => group.ids) // => O.some(["row-4"])
  * ```
  */
 const leftOutOfferFor =
@@ -425,7 +443,7 @@ const leftOutOfferFor =
       kind: ProblemKindId.Enum.Clash,
       answer: { kind: "Type", column: "sku" },
       ask: O.some(words.say(c.TypeAnotherSku.make({}), reviewScreen)),
-      rivals: O.some([kept])
+      rivals: O.some(RivalGroup.make({ ids: [kept] }))
     })
 
 /**
@@ -435,11 +453,20 @@ const leftOutOfferFor =
  */
 export const leftOutOffer = leftOutOfferFor(englishWords)
 
+/** What every row of one review is read with: the decisions, the reader's words and the groups of shared SKUs. */
+interface RowContext {
+  readonly decisions: SavedDecisions
+  readonly words: WordsShape
+  readonly groups: RegionRivalGroups
+  /** Under each group's key, its first two rows whose SKU the person typed: a row's rival typed one if either is not it. */
+  readonly typedSku: R.ReadonlyRecord<string, ReadonlyArray<string>>
+}
+
 const toRegionRow: {
-  (decisions: SavedDecisions, words: WordsShape): (row: ReviewedRow) => ReviewRow
-  (row: ReviewedRow, decisions: SavedDecisions, words: WordsShape): ReviewRow
-} = dual(3, (row: ReviewedRow, decisions: SavedDecisions, words: WordsShape): ReviewRow => {
-  // One of several items on its line is named with the file's word for it ("8 · Feb") in the region's sentences.
+  (context: RowContext): (row: ReviewedRow) => ReviewRow
+  (row: ReviewedRow, context: RowContext): ReviewRow
+} = dual(2, (row: ReviewedRow, context: RowContext): ReviewRow => {
+  const { decisions, words } = context
   const where = {
     id: row.id,
     line: row.rowNumber,
@@ -477,7 +504,12 @@ const toRegionRow: {
   // the domain says it is settled.
   const stricter = O.exists(
     open,
-    (open) => hasKeep(decided) || A.some(open.rivals, (id) => R.has(decisionOfRow(decisions, id).edits, "sku"))
+    (open) =>
+      hasKeep(decided) ||
+      open.rivals.pipe(
+        O.flatMap((key) => R.get(context.typedSku, key)),
+        O.exists((typed) => A.some(typed, (id) => id !== row.id))
+      )
   )
   const problem = open.pipe(
     O.map((open) =>
@@ -487,6 +519,7 @@ const toRegionRow: {
             problem: open,
             words,
             withoutRivals: stricter,
+            groups: context.groups,
             stored: shownDifferences(row.stored, row.values.uom)
           }),
           {
@@ -543,7 +576,22 @@ export const readerRegionRows = ({
   readonly current: Review
   readonly decisions: SavedDecisions
   readonly words: WordsShape
-}): ReadonlyArray<ReviewRow> => A.map(current.rows, (row) => toRegionRow(row, decisions, words))
+}): ReadonlyArray<ReviewRow> => {
+  // Each group of rows sharing a SKU is worked out once here, never once per row: a SKU on thousands of rows would
+  // otherwise cost the square of them.
+  const context: RowContext = {
+    decisions,
+    words,
+    groups: regionRivalGroups(current.rivalGroups),
+    typedSku: R.map(current.rivalGroups, (ids) =>
+      A.take(
+        A.filter(ids, (id) => R.has(decisionOfRow(decisions, id).edits, "sku")),
+        2
+      )
+    )
+  }
+  return A.map(current.rows, (row) => toRegionRow(row, context))
+}
 
 /**
  * Project the import and its saved decisions into English review rows.

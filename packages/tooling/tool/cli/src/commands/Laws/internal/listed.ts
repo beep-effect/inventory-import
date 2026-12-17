@@ -8,7 +8,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -749,27 +751,43 @@ export const readListed: {
   (
     input: { readonly file: string; readonly source: string },
     offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
-  ) => {
-    const lineAt = linesOf(input.source)
-    const unreadAt = (stopped: Stopped): ListedRead =>
-      LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-    // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-    const refused = O.fromUndefinedOr(unreadable(input.source))
-    if (O.isSome(refused)) return unreadAt(refused.value)
-    const whole = parsedAs(input)
-    if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-    return O.match(whole.program, {
-      onNone: () => unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }),
-      onSome: (program): ListedRead =>
-        LawRead.Read({
-          found: A.sort(
-            A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
-            Order.Number
-          )
-        })
-    })
-  }
+  ) => listedReader(input)(offsets)
 )
+
+/**
+ * Parse one revision once. Each law still interprets the same source, comments and parse failure independently.
+ *
+ * **Example** (Locating two findings in one parse)
+ *
+ * ```ts
+ * import { foundIn } from "./budget.ts"
+ * import { listedReader } from "./listed.ts"
+ *
+ * const read = listedReader({ file: "a.ts", source: "let a = 1\nlet b = 2" })
+ * foundIn(read(() => [0])) // => [1]
+ * foundIn(read(() => [10])) // => [2]
+ * ```
+ *
+ * @category getters
+ */
+export const listedReader = (input: {
+  readonly file: string
+  readonly source: string
+}): ((offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>) => ListedRead) => {
+  const lineAt = linesOf(input.source)
+  const unreadAt = (stopped: Stopped) => (): ListedRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
+  const refused = O.fromUndefinedOr(unreadable(input.source))
+  if (O.isSome(refused)) return unreadAt(refused.value)
+  const whole = parsedAs(input)
+  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
+  const { program, comments } = whole
+  if (O.isNone(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
+  return (offsets) =>
+    LawRead.Read({
+      found: A.sort(A.map(offsets(program.value, { ...input, comments }), lineAt), Order.Number)
+    })
+}
 
 /**
  * The line of a law that could not ask git for its files, with what git said.
@@ -961,9 +979,19 @@ export const committedFiles = (
 export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (options: {
   readonly keep: (file: string) => boolean
   readonly concurrency: number
+  readonly literalFile?: string
 }): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const repo = yield* Repo
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  const paths = options.literalFile === undefined ? [] : ["--", `:(literal)${options.literalFile}`]
+  const git = yield* repo.run("git", [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--deduplicate",
+    ...paths
+  ])
   if (git.code !== 0) {
     const said = yield* readLine(git.stderr)
     return Result.fail(said)
@@ -1238,17 +1266,87 @@ const scopeOf = (run: {
     })
   })
 
+/**
+ * Run one law on the file captured for this edit, retaining its own scope, ledger and exceptions.
+ *
+ * @category models
+ */
+export type ListedEdit = (spec: ListedSpec) => Effect.Effect<ReadonlyArray<ListedFinding>, RepoError, Repo>
+
+/**
+ * Share the Git membership check, kit manifests and parsed source only within one edit. Git still decides
+ * whether an untracked file is ignored. Literal matching keeps brackets and other path syntax in file names.
+ *
+ * **Details**
+ *
+ * A failed read leaves the next law free to try again. The remaining laws share the first successful read.
+ *
+ * **Example** (Checking the same edit for two different mistakes)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as Effect from "effect/Effect"
+ * import { inTree, onMain } from "../../../../test/support/tree.ts"
+ * import { emptyChecksSpec, moduleHeadersSpec } from "../IdiomRules.check.ts"
+ * import { ListedFinding, listedEdit } from "./listed.ts"
+ *
+ * const file = "packages/x/src/a.ts"
+ * const task = Effect.gen(function* () {
+ *   yield* onMain()
+ *   const check = yield* listedEdit(file)
+ *   const empty = yield* check(emptyChecksSpec)
+ *   const header = yield* check(moduleHeadersSpec)
+ *   return [A.some(empty, ListedFinding.guards.At), A.some(header, ListedFinding.guards.At)]
+ * })
+ * const found = await Effect.runPromise(inTree({ [file]: "export const x = 1" }, task))
+ * found // => [false, true]
+ * ```
+ *
+ * @category programs
+ */
+export const listedEdit = Effect.fn("listed.listedEdit")(function* (
+  path: string
+): Effect.fn.Return<ListedEdit, never, Repo> {
+  const repo = yield* Repo
+  const file = repo.relative(repo.resolve(repo.cwd, path), repo.root)
+  const present = yield* listPresentFiles({ literalFile: file, keep: (entry) => entry === file, concurrency: 1 }).pipe(
+    Effect.cachedWithTTL((exit) =>
+      Exit.isSuccess(exit) && Result.isSuccess(exit.value) ? Duration.infinity : Duration.zero
+    )
+  )
+  const kit = yield* hashedKitFiles().pipe(
+    Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero))
+  )
+  const reader = yield* repo.text(repo.join(repo.root, file)).pipe(
+    Effect.map((source) => listedReader({ file, source })),
+    Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero))
+  )
+  const files = Effect.fnUntraced(function* (
+    spec: ListedSpec
+  ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+    const hashedKit = spec.leavesHashedKit ? yield* kit : []
+    if (!readsFileOf(spec, { file, hashedKit })) return Result.succeed(A.empty<string>())
+    return yield* present
+  })
+  return (spec: ListedSpec) =>
+    listedRun({ spec, only: [path], changed: O.none(), edit: { files: files(spec), reader } })
+})
+
 /** A listed law over the whole tree, the files named on the command line, or the files changed since main. */
 const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
   readonly only: ReadonlyArray<string>
   readonly changed: O.Option<ReadonlyArray<string>>
+  readonly edit?: {
+    readonly files: ReturnType<typeof listedFiles>
+    readonly reader: Effect.Effect<ReturnType<typeof listedReader>, RepoError>
+  }
 }): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
   const { spec, only, changed } = law
   const repo = yield* Repo
   const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
   if (Result.isFailure(ledger)) return refusedWith([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
-  const listed = yield* listedFiles(spec)
+  const listed = yield* law.edit === undefined ? listedFiles(spec) : law.edit.files
   if (Result.isFailure(listed)) return refusedWith([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
   const { named, files, held } = scopeOf({
     changed,
@@ -1258,44 +1356,49 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   const found = yield* Effect.forEach(
     files,
     (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<ListedFinding> => {
-        const read = readListed({ file, source }, spec.offsets)
-        return LawRead.$match(read, {
-          Stopped: ({ line, unread }) =>
-            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
-          Read: ({ found }) => {
-            const excepted = exceptedIn(spec)(file)
-            if (A.length(found) < excepted) {
-              return A.of(
-                ListedFinding.cases.Ledger.make({
-                  said: `${file}  holds ${A.length(found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
-                })
-              )
-            }
-            const locations = () =>
-              A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` }))
-            return O.match(standingOf(ledger.success, { file, now: A.length(found) - excepted }), {
-              onNone: () => (A.length(found) === excepted ? [] : locations()),
-              onSome: (standing) =>
-                named && !Standing.guards.Grew(standing)
-                  ? []
-                  : O.match(
-                      standingWords(
-                        standing,
-                        O.getOrElse(spec.ledger, () => spec.check)
-                      ),
-                      {
-                        onNone: () => [],
-                        onSome: (words) => {
-                          const count = ListedFinding.cases.Standing.make({ file, words, standing })
-                          return Standing.guards.Grew(standing) ? A.prepend(locations(), count) : A.of(count)
+      Effect.map(
+        law.edit === undefined
+          ? Effect.map(repo.text(repo.join(repo.root, file)), (source) => listedReader({ file, source }))
+          : law.edit.reader,
+        (reader): ReadonlyArray<ListedFinding> => {
+          const read = reader(spec.offsets)
+          return LawRead.$match(read, {
+            Stopped: ({ line, unread }) =>
+              A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
+            Read: ({ found }) => {
+              const excepted = exceptedIn(spec)(file)
+              if (A.length(found) < excepted) {
+                return A.of(
+                  ListedFinding.cases.Ledger.make({
+                    said: `${file}  holds ${A.length(found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
+                  })
+                )
+              }
+              const locations = () =>
+                A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` }))
+              return O.match(standingOf(ledger.success, { file, now: A.length(found) - excepted }), {
+                onNone: () => (A.length(found) === excepted ? [] : locations()),
+                onSome: (standing) =>
+                  named && !Standing.guards.Grew(standing)
+                    ? []
+                    : O.match(
+                        standingWords(
+                          standing,
+                          O.getOrElse(spec.ledger, () => spec.check)
+                        ),
+                        {
+                          onNone: () => [],
+                          onSome: (words) => {
+                            const count = ListedFinding.cases.Standing.make({ file, words, standing })
+                            return Standing.guards.Grew(standing) ? A.prepend(locations(), count) : A.of(count)
+                          }
                         }
-                      }
-                    )
-            })
-          }
-        })
-      }),
+                      )
+              })
+            }
+          })
+        }
+      ),
     { concurrency: 1 }
   )
   // By file, the ledger's lines for the named files are compared with main's, against every file the law reads.

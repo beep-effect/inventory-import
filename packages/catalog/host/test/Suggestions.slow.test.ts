@@ -13,6 +13,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { SuggestionScore } from "@inventory/catalog-contract/Suggestion/values/SuggestionScore.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -25,6 +26,32 @@ import { editor, stores } from "./support/database.ts"
 import { audit, confirm, startDraft } from "./support/imports.ts"
 
 layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it) => {
+  it.effect(
+    "reads back the score stored with a model suggestion",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom
+    > {
+      const store = yield* SuggestionStore
+      const draft = yield* startDraft
+      const suggestion = Suggestion.cases.Column.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000014"),
+        field: "sku",
+        column: 0,
+        heading: "Part code",
+        by: suggestedByModel("test/model"),
+        confidence: "Low",
+        score: SuggestionScore.makeOption(0.75),
+        basis: ProposalEvidence.cases.Legacy.make({ text: "The heading identifies the item." })
+      })
+      const line = yield* audit("Asked for suggestions")
+      yield* store.store(StoreSuggestions.make({ draft, suggestions: [suggestion], audit: line }))
+      const stored = yield* store.list(draft, editor.organizationId)
+      expect(stored).toEqual([suggestion])
+    })
+  )
+
   it.effect(
     "returns only the new suggestion when another entry in the batch conflicts",
     Effect.fnUntraced(function* (): Effect.fn.Return<

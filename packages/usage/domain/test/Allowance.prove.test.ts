@@ -22,10 +22,10 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 
 /**
- * How many paths the prover follows through `TakeCall`; it was 34 before the first call of a later day closed one, and
- * 56 while a call could be sent for the key check.
+ * How many paths the prover follows through `TakeCall`: one more purpose a call is sent with adds paths. It was 34
+ * before the first call of a later day closed one, and 43 with two purposes.
  */
-const TAKE_CALL_PATHS = 43
+const TAKE_CALL_PATHS = 56
 
 /** How many paths the prover follows through `CloseDay`. */
 const CLOSE_DAY_PATHS = 5

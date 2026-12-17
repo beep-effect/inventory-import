@@ -60,7 +60,7 @@ export declare namespace AllowanceEvent {
         readonly organizationId: OrganizationId.Encoded
         readonly day: UtcDay.Encoded
         readonly by: MemberId.Encoded
-        readonly purpose: "View" | "Check" | "Suggest" | "view" | "check" | "suggest"
+        readonly purpose: "View" | "Check" | "Suggest" | "Score" | "view" | "check" | "suggest"
       }
     | {
         readonly _tag: "DayClosed"

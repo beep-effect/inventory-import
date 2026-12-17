@@ -876,8 +876,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   const offered = props.readOnly ? O.none() : RowView.rivalOf(view)
   const rival = problem.pipe(
     O.orElse(() => offered),
-    O.flatMap((problem) => problem.rivals),
-    O.flatMap(A.head),
+    O.flatMap(Problem.firstRivalOf(view.row.id)),
     O.flatMap(actions.peek)
   )
   const why = useProposalExplanation({ props, name, fix })

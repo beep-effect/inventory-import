@@ -1,5 +1,5 @@
 {
-  "base": "21b0e21f00540b15cf83370217563295646486d4",
+  "base": "e5add90ad22c847ce10a0dc86be8eea3a980b68a",
   "exports": {
     "NamespaceDeclaration:Type:@inventory/usage-domain/Actor/Actor.context.Actor.Encoded": "f3de9ac3ac34fa59775c0500aaa2269ac3a01cf6ccc5f414eb1b8c5729a2c6c7:89bafc8d552603bbbd26df08d2877ee9f4b9894275ee6699f785e3e586c5e219",
     "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/Allowance.state.Closed.Encoded": "904076045446ca68f434077c8d5a5fa6b3a85e87ba19fdc20f71a8d7c87d8ca4:d330a28b6c5aa57ad817025b2646db3d1eb716764e01a1fc15f246f4692fa319",
@@ -14,7 +14,7 @@
     "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/AllowanceDays.view.OpenDay.Encoded": "15279c337746a6015c2d9847b8b94f9b61864ff18f13ac33c880ded94c208746:36e71cab3bf7132f2f0a99c4eb0b0e961ca4d8dfcd0bbfb4cb00fd2b78113ec0",
     "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/AllowanceToday.view.AllowanceTodayState.Encoded": "21636767bf8e617c61e71462ee8d8fc734c4d5147af439db18264e56000a12e3:426efc0e7910a2c06c1d5b304082dc8bc3b4d036a07549b5015d9ee789922b39",
     "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/commands/AllowanceCommand.union.AllowanceCommand.Encoded": "612d9f8f064d7d723f03b5b5db6975dce6c2138d0c116761d9ac638c3a3566e7:d1d76449ba656afbab2dbc907c03860d0ca62585242933673d3bd8a6dbb9d646",
-    "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/events/AllowanceEvent.union.AllowanceEvent.Encoded": "4833b2cc07c4617101e9990ffa706fc97838ac69d7a99d7d39eae322b252a2ff:950d784af393b21b619add20908117f1c5bc277815f24123d15a10c59aef7963",
+    "NamespaceDeclaration:Type:@inventory/usage-domain/Allowance/events/AllowanceEvent.union.AllowanceEvent.Encoded": "8b16ece14ffb5c488d001f93d173b74c3e5caafb3cb60b8ea2ca8676a50e00f0:950d784af393b21b619add20908117f1c5bc277815f24123d15a10c59aef7963",
     "RootDeclaration:Value:@inventory/usage-domain/Actor/Actor.context.Actor": "723032e69fb632bc77eafa819123b52670006437fa402be22f835e2fb9ae0747:8e7f22e6eb93f7104289fa757bfcd0c2a88dcdd5c57dce5d8b12b5e40777f13d",
     "RootDeclaration:Value:@inventory/usage-domain/Actor/Actor.context.CurrentActor": "2f77c4141c83881735199d4001da7c8ce65ad7dcbc2e0aafcd0f75488d0038f9:8f58a938c548ea805b2a951e9eaa1497ea81ac759fcb99b7fe111bd3944bfb18",
     "RootDeclaration:Value:@inventory/usage-domain/Actor/Session.middleware.Session": "6bd095455978049d26d30d95c186f0dc5fa9c67e3809064b8852c471dcaf2cbb:e82ac45b76db2ce749007d8b44f2ede9afc7438e13791b07c1765a0a8db98b9d",
