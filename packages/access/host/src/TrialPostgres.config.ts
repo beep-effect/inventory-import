@@ -26,6 +26,7 @@ import { hook } from "@beep/better-auth/Hooks"
 
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { directoryLink } from "./DirectoryHandoff.adapter.ts"
+import { heldDirectoryChange } from "./HeldDirectoryChanges.adapter.ts"
 import * as schema from "./TrialSchema.config.ts"
 
 /**
@@ -56,7 +57,7 @@ export const trialAdapterOptions = {
   provider: "pg",
   transaction: true,
   camelCase: true,
-  schema: { ...schema, directoryLink }
+  schema: { ...schema, directoryLink, heldDirectoryChange }
 } as const
 
 /**
@@ -79,6 +80,29 @@ export const directorySessionView = `CREATE OR REPLACE VIEW "directorySession" A
   WHERE EXISTS (SELECT 1 FROM "directoryLink" d WHERE d."userId"=s."userId"
     AND d."organizationId"=s."activeOrganizationId" AND NOT d.active)
   WITH LOCAL CHECK OPTION`
+
+/**
+ * The SCIM adapter can reconcile directory resources. Session removal belongs to the membership decision.
+ *
+ * @category constructors
+ */
+export const trialDirectoryDatabase =
+  (pool: Pool): DBAdapterInstance =>
+  (options) => {
+    const primary = drizzleAdapter(trialDatabase(pool), directoryAdapterOptions)(options)
+    const held = (driver: DBTransactionAdapter): DBTransactionAdapter => ({
+      ...driver,
+      // Better Auth awaits each method, so a session it may not remove answers at once, as having removed none.
+      delete: (query) => (query.model === "session" ? Effect.runPromise(Effect.void) : driver.delete(query)),
+      deleteMany: (query) =>
+        query.model === "session" ? Effect.runPromise(Effect.succeed(0)) : driver.deleteMany(query)
+    })
+    return {
+      ...primary,
+      ...held(primary),
+      transaction: (run) => primary.transaction((transaction) => run(held(transaction)))
+    }
+  }
 
 const joinEntry = (input: {
   readonly join: JoinOption | undefined

@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 
 import { expectTypeOf } from "vitest"
 
+import { Repo } from "../src/Repo.service.ts"
 import { err, out } from "../src/Report.schema.ts"
 import {
   advancesOfBranch,
@@ -52,6 +53,8 @@ import {
   RecordedCommit,
   RecordedCommits
 } from "../src/commands/Commits/Commits.schema.ts"
+import { notes, prepare, record } from "../src/commands/Commits/Commits.task.ts"
+import { committed, inGitTree } from "./support/tree.ts"
 
 describe("the encoded sides", () => {
   it("writes out what ChangeClass and PathClass encode as", () => {
@@ -496,4 +499,58 @@ describe("rollupOf, mergeParentRange and withRolledUpTrailers", () => {
     const already = "## Summary\n\nChange-Class: tooling, doc-comment\nAdvances: goals/commit-record#5\n"
     expect(withRolledUpTrailers({ body: already, record })).toBe(already)
   })
+})
+
+describe("first-parent merge notes", () => {
+  it.effect("fills a missing record once, prefers an existing note and falls back on malformed JSON", () =>
+    inGitTree(
+      { "docs/ui.md": "start" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const git = (...args: Array<string>) => repo.run("git", args)
+        yield* git("config", "user.name", "Test")
+        yield* git("config", "user.email", "test@example.test")
+        yield* git("config", "commit.gpgsign", "false")
+        yield* repo.write(repo.join(repo.root, "docs/ui.md"), "change")
+        yield* committed("docs(repo): change\n\nAdvances: goals/commit-record#7")
+        yield* git("checkout", "main")
+        yield* git("merge", "--no-ff", "-m", "merge", "work")
+        const read = record({ commit: O.none(), trailers: true })
+        const reconstructed = [out("Change-Class: docs"), out("Advances: goals/commit-record#7")]
+        const before = yield* read
+        expect(before).toEqual(reconstructed)
+        const firstPass = yield* notes()
+        expect(firstPass).toEqual([out("Recorded 1 merges in refs/notes/commit-record")])
+        const replace = (value: string) => git("notes", "--ref=commit-record", "add", "-f", "-m", value, "HEAD")
+        yield* replace('{"classes":["test"],"advances":[]}')
+        const secondPass = yield* notes()
+        expect(secondPass).toEqual([out("Recorded 0 merges in refs/notes/commit-record")])
+        const stored = yield* read
+        expect(stored).toEqual([out("Change-Class: test")])
+        yield* replace("broken")
+        const fallback = yield* read
+        expect(fallback).toEqual(reconstructed)
+      })
+    )
+  )
+})
+
+describe("commit message preparation in a fresh repository", () => {
+  it.effect("reads the staged paths and goal branch when Git supplies a message", () =>
+    inGitTree(
+      { "goals/commit-record/PLAN.md": "plan", "docs/ui.md": "start" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["checkout", "-qb", "commit-record/example"])
+        yield* repo.write(repo.join(repo.root, "docs/ui.md"), "change")
+        yield* repo.run("git", ["add", "docs/ui.md"])
+        const file = repo.join(repo.root, ".git", "COMMIT_EDITMSG")
+        yield* repo.write(file, "docs(repo): update the guide\n")
+        yield* prepare({ file, source: O.some("message") })
+        const message = yield* repo.text(file)
+        expect(message).toContain("Change-Class: docs")
+        expect(message).toContain("Advances: goals/commit-record")
+      })
+    )
+  )
 })
