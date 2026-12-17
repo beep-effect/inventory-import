@@ -674,5 +674,14 @@ After [#1982](https://github.com/beep-effect/inventory-import/pull/1982),
 [#1989](https://github.com/beep-effect/inventory-import/pull/1989) merged to `main` (verified by dispatched
 [run 49800847287](https://github.com/beep-effect/inventory-import/actions/runs/49800847287), 11/11 jobs passed), the
 [scheduled run of 2026-12-16 19:01 UTC](https://github.com/beep-effect/inventory-import/actions/runs/49879050390)
-(started 2026-12-16 19:01:13 UTC on `7d08604c7590a51ca31b9c9746f9fe59a878f610`) passed all eleven jobs: **one
-consecutive night of seven**.
+(started 2026-12-16 19:01:13 UTC on `7d08604c7590a51ca31b9c9746f9fe59a878f610`) passed all eleven jobs: one
+consecutive night of seven.
+
+## December 17 nightly proof failure
+
+The [scheduled run of 2026-12-17](https://github.com/beep-effect/inventory-import/actions/runs/50085746296) (started
+2026-12-17 15:14:47 UTC on `65aae81d05806e165c4126c548cb4aa6152e7109`) failed one of eleven jobs. All ten proof and
+mutant jobs passed; [More walks over the whole model, a new seed each night](https://github.com/beep-effect/inventory-import/actions/runs/50085746296/job/154418194299)
+failed `test/Catalog.explore.test.ts:88` (`AssertionError: seed 20804`) because `Catalog.explore.test.ts`'s `SKIPPED`
+list did not include `TellTheChannel` (already allowed in `Catalog.verify.test.ts`). This ends the one-night scheduled
+proof streak and resets the count to **zero of seven**.
