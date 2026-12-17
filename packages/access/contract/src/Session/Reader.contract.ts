@@ -1,5 +1,5 @@
 /**
- * The reader supplied to each HttpApi handler.
+ * {@link ReaderMiddleware} supplies each HttpApi handler with the request's {@link ReaderLocale}.
  *
  * @packageDocumentation
  */

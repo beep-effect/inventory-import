@@ -101,7 +101,8 @@ export declare namespace SignedOut {
  *
  * **Details**
  *
- * Someone is signed in and acts as nobody: in no organization yet, or no longer in the one they chose.
+ * The signed-in account has no active member because it has no organization yet or left the selected one.
+ * Each {@link OrganizationChoice} lists an organization the account can switch to.
  *
  * @see {@link NoOrganization.Encoded} for the account and available organizations before selection
  * @category models
@@ -164,7 +165,7 @@ export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
 ) {}
 export declare namespace Ready {
   /**
-   * The active session, with the actor encoded as a {@link Member} and the available organization choices.
+   * The active session carries the actor as {@link Member.Encoded} alongside the available organization choices.
    *
    * @see {@link Ready} for the schema for a session that can act as a member
    * @category models

@@ -115,7 +115,7 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
     return Reader.make(ReaderSettings.preferences(input))
   }
 
-  /** The shipped language and time zone before creating the reader. */
+  /** Selects the {@link Shipped} language and time zone that {@link ReaderSettings.resolve} uses to build a reader. */
   static preferences(input: ReaderRequestSettings): ResolvedDefaults {
     const language = O.flatMap(input.stored, (settings) => O.orElse(settings.language, () => settings.defaultLanguage))
     const zone = O.flatMap(input.stored, (settings) => settings.timeZone).pipe(

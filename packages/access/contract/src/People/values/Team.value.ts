@@ -16,7 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The same shape as the other stored ids.
+ * Like {@link MemberId}, a team id contains 1 to 64 ASCII letters, digits, underscores or hyphens.
  *
  * @see {@link TeamId.Encoded} for the identifier before branding
  * @category models

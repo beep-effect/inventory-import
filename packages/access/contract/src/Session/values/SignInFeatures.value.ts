@@ -48,8 +48,8 @@ const selfServiceCreation = Effect.succeed(true)
  *
  * **Details**
  *
- * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
- * test accounts' one password is in the README, and they exist only in a local database.
+ * The page reads these settings before sign-in. Everything here is public. The accounts in {@link TestAccountsOffer}
+ * exist only in a local database and share the password published in the README.
  *
  * @see {@link SignInFeatures.Encoded} for the session wire shape.
  * @category models
