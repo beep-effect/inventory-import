@@ -187,7 +187,7 @@ const propose = Effect.fn("Knowledge.propose")(function* (): Effect.fn.Return<
     payload.support,
     Effect.fn("Knowledge.cited")(function* (
       source: Pick<ProposedSource, "pointer">
-    ): Effect.fn.Return<EvidenceRef, EvidenceNotFound> {
+    ): Effect.fn.Return<EvidenceRef, EvidenceNotFound | StorageUnavailable> {
       const read = yield* evidence.open({ organizationId: caller.organizationId, pointer: source.pointer })
       if (O.isNone(read)) return yield* EvidenceNotFound.make({})
       return EvidenceRef.make({
