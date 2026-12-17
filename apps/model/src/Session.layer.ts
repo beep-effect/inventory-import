@@ -5,7 +5,9 @@
  *
  * **Gotchas**
  *
- * No caller header supplies a member identity or names an agent acting for one. Traces and logs carry IDs and role without names or email addresses.
+ * No caller header supplies a member identity, save one: the agent the site's Worker states to the knowledge model's
+ * server Api (`statedCallerHeader`), which no page reaches, and which is never read on a member Api's call. Traces and
+ * logs carry IDs and role without names or email addresses.
  *
  * decision: 2026-11-26-shared-session-lookup
  *
@@ -18,6 +20,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
@@ -35,8 +38,11 @@ import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Sessi
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActingOperator } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import type { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
+import { StatedCaller, statedCallerHeader } from "@inventory/knowledge-contract/values/StatedCaller.value"
 import * as KnowledgeActor from "@inventory/knowledge-domain/Actor/Actor.context"
 import * as KnowledgeSessionMiddleware from "@inventory/knowledge-domain/Actor/Session.middleware"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
@@ -48,6 +54,12 @@ import { $I } from "./internal/identity.ts"
 const AddressedMember = Context.Reference<
   O.Option<{ readonly id: string; readonly reportingRequest: HttpServerRequest.HttpServerRequest }>
 >($I.id("AddressedMember"), { defaultValue: O.none })
+
+/**
+ * Whether the call came through a member Api's address, which a page reaches: a call's own message headers can say
+ * anything there, so nothing on it is read as a stated caller.
+ */
+const ServedToMembers = Context.Reference<boolean>($I.id("ServedToMembers"), { defaultValue: () => false })
 
 /**
  * Run a member API request with the model gateway's assertion from the WebSocket upgrade.
@@ -84,10 +96,12 @@ export const serveMemberRequestAt = Effect.fnUntraced(function* <A, E, R>({
     request.method === "GET" && O.exists(Headers.get(request.headers, "upgrade"), (value) => /^websocket$/i.test(value))
       ? Headers.get(request.headers, addressedMemberHeader)
       : O.none()
-  return yield* Effect.provideService(
-    fetch,
-    AddressedMember,
-    O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: path }) }))
+  return yield* fetch.pipe(
+    Effect.provideService(
+      AddressedMember,
+      O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: path }) }))
+    ),
+    Effect.provideService(ServedToMembers, true)
   )
 })
 
@@ -455,14 +469,60 @@ export const AccessSession = Layer.effect(
 )
 
 /**
- * The knowledge model's `Session` over `SessionLookup`: each call runs as the member its own headers sign in, judged
- * by the one lookup as a usage, catalog or access call is, and refused `NotSignedIn` before it runs when no member
- * does.
+ * The agent the site's Worker stated on a call to the knowledge model's server Api, or none: a member Api's call is
+ * never read for one, and a header the model cannot read is a defect of the site, not a caller.
+ */
+const statedAgent = Effect.fn("Knowledge.statedAgent")(function* (
+  headers: Headers.Headers
+): Effect.fn.Return<O.Option<KnowledgeCaller.Agent>> {
+  const toMembers = yield* ServedToMembers
+  const stated = toMembers ? O.none() : Headers.get(headers, statedCallerHeader)
+  if (O.isNone(stated)) return O.none()
+  const agent = S.decodeOption(StatedCaller)(stated.value)
+  if (O.isNone(agent))
+    return yield* Effect.die(Invariant.make({ message: "The site stated a knowledge caller the model cannot read" }))
+  return agent
+})
+
+/** The knowledge actor a stated agent acts as: the member its token names, capped by its run. */
+const statedActor = (agent: KnowledgeCaller.Agent): KnowledgeActor.Actor =>
+  KnowledgeActor.Actor.make({
+    organizationId: agent.organizationId,
+    memberId: agent.memberId,
+    role: agent.role,
+    agent: O.some(agent.run)
+  })
+
+/** The knowledge actor the session on a call's headers signs in: a person, with no agent run. */
+const sessionActor = Effect.fn("Knowledge.sessionActor")(function* (
+  headers: Headers.Headers
+): Effect.fn.Return<KnowledgeActor.Actor, NotSignedIn | StorageUnavailable, SessionLookup> {
+  const verdict = yield* verdictOn(headers)
+  return KnowledgeActor.Actor.make({
+    organizationId: verdict.member.organizationId,
+    memberId: verdict.member.id,
+    role: verdict.member.role,
+    agent: O.none()
+  })
+})
+
+/**
+ * The knowledge model's `Session` over `SessionLookup`: each call runs as the agent the site's Worker stated on the
+ * server Api, or else as the member its own headers sign in, judged by the one lookup as a usage, catalog or access
+ * call is, and refused `NotSignedIn` before it runs when no member does.
+ *
+ * **Details**
+ *
+ * The site checks an agent's token and its scopes itself, then states the agent in `statedCallerHeader` on its own
+ * call over the binding, and removes that header from every request it forwards. The model reads it only on a call
+ * that did not come through a member Api's address.
+ *
+ * decision: 2026-12-17-the-site-states-an-agent-caller-to-the-model-worker
  *
  * **Gotchas**
  *
- * The actor carries no agent run: a session is a person's. An agent's credential and its scopes reach the model
- * through the site's routes, not through this session.
+ * A person's actor carries no agent run: a session is a person's. A stated agent's actor carries the run its token's
+ * scope caps, so the model judges both the member's role and the cap.
  *
  * @category layers
  */
@@ -470,7 +530,7 @@ export const KnowledgeSession = Layer.effect(
   KnowledgeSessionMiddleware.Session,
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
-    const asMember = Effect.fn("Knowledge.Session")(function* <A, E, R>(call: {
+    const asCaller = Effect.fn("Knowledge.Session")(function* <A, E, R>(call: {
       readonly self: Effect.Effect<A, E, R>
       readonly headers: Headers.Headers
     }): Effect.fn.Return<
@@ -478,15 +538,17 @@ export const KnowledgeSession = Layer.effect(
       E | NotSignedIn | StorageUnavailable,
       SessionLookup | Exclude<R, KnowledgeActor.CurrentActor>
     > {
-      const verdict = yield* verdictOn(call.headers)
-      const who = SessionVerdict.annotations(verdict)
-      yield* Span.note(who)
-      const actor = KnowledgeActor.Actor.make({
-        organizationId: verdict.member.organizationId,
-        memberId: verdict.member.id,
-        role: verdict.member.role,
-        agent: O.none()
+      const stated = yield* statedAgent(call.headers)
+      const actor = yield* O.match(stated, {
+        onNone: () => sessionActor(call.headers),
+        onSome: (agent) => Effect.succeed(statedActor(agent))
       })
+      const who = {
+        "actor.id": actor.memberId,
+        "actor.role": actor.role,
+        "organization.id": actor.organizationId
+      }
+      yield* Span.note(who)
       return yield* call.self.pipe(
         Effect.provideService(KnowledgeActor.CurrentActor, actor),
         Span.under(who),
@@ -494,7 +556,7 @@ export const KnowledgeSession = Layer.effect(
       )
     })
     return KnowledgeSessionMiddleware.Session.of((self, { headers }) =>
-      asMember({ self, headers }).pipe(Effect.provideService(SessionLookup, sessions))
+      asCaller({ self, headers }).pipe(Effect.provideService(SessionLookup, sessions))
     )
   })
 )

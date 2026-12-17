@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d53ef7c9366f6d36ca4860f3d139e8f5f0fe17a359cc94ee7c4b5800b82fee95",
+  "review_key": "similar-code:review:v1:164aa82aff3e3b04e847775d55fb23b581edba68f16614e4d9e9a0d4dc1ee932",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "agentFor (access test fixture) builds the access model's Actor for a scripted admin with a fixed AgentRun and an operator; statedActor builds the knowledge model's Actor from the agent the site stated, with its own role and run. Two models' actor types, a fixture and a session."
+}

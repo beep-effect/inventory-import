@@ -106,6 +106,8 @@ const FailingModels = Layer.effect(
     const member: ModelsShape["member"] = real.member
     const accessServer: ModelsShape["accessServer"] = real.accessServer
     const accessMember: ModelsShape["accessMember"] = real.accessMember
+    const knowledgeServer: ModelsShape["knowledgeServer"] = real.knowledgeServer
+    const knowledgeMember: ModelsShape["knowledgeMember"] = real.knowledgeMember
     const found: ModelsShape["found"] = real.found
     return Models.of({
       usageServer,
@@ -114,6 +116,8 @@ const FailingModels = Layer.effect(
       member,
       accessServer,
       accessMember,
+      knowledgeServer,
+      knowledgeMember,
       found
     })
   })
