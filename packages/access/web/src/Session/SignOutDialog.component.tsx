@@ -59,9 +59,16 @@ export function SignOutDialog({ files, decisions, onConfirm }: SignOutDialogProp
           <AlertDialogTitle>{say(Title.make({}))}</AlertDialogTitle>
           <AlertDialogDescription>{counts}.</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogClose value="cancel">{say(Stay.make({}))}</AlertDialogClose>
-          <AlertDialogClose value="confirm" data-agent-confirm={say(Title.make({}))}>
+        <AlertDialogFooter className="sm:flex-wrap">
+          <AlertDialogClose size="touch" className="h-auto min-h-11 whitespace-normal" value="cancel">
+            {say(Stay.make({}))}
+          </AlertDialogClose>
+          <AlertDialogClose
+            size="touch"
+            className="h-auto min-h-11 whitespace-normal"
+            value="confirm"
+            data-agent-confirm={say(Title.make({}))}
+          >
             {say(Leave.make({}))}
           </AlertDialogClose>
         </AlertDialogFooter>
