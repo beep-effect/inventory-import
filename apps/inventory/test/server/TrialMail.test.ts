@@ -16,12 +16,25 @@ import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCo
 import { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 
+import { profileMailbox } from "../../src/server/ProfileMail.layer.ts"
 import { trialMail } from "../../src/server/SignInCodeDelivery.layer.ts"
 
 const mail = {
   send: () => throwInTest(new Error("Reading the trial bindings must not send a message."))
 }
 const sender = "noreply@example.test"
+
+describe("the Profile verification mailbox", () => {
+  it("requires the exact production origin and a single recipient", () => {
+    const site = "https://inventory.beep-effect.com"
+    const setting =
+      '{"origin":"https://inventory.beep-effect.com","recipient":"ana@example.test","from":"noreply@example.test","key":"synthetic"}'
+    assertNone(profileMailbox({ BETTER_AUTH_URL: site }))
+    assertNone(profileMailbox({ BETTER_AUTH_URL: "https://preview.example.test", PROFILE_VERIFICATION_MAIL: setting }))
+    assertNone(profileMailbox({ BETTER_AUTH_URL: site, PROFILE_VERIFICATION_MAIL: "{}" }))
+    expect(O.toArray(profileMailbox({ BETTER_AUTH_URL: site, PROFILE_VERIFICATION_MAIL: setting }))).toHaveLength(1)
+  })
+})
 
 describe("the trial's mail bindings", () => {
   it("enables Resend only for one complete, exclusive inbox configuration", () => {

@@ -7,7 +7,10 @@
  */
 
 import * as Layer from "effect/Layer"
+import type * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 
 import { AuditTrailStoreD1 } from "./AuditTrailStore.adapter.ts"
 import { GroupStoreD1 } from "./GroupStore.adapter.ts"
@@ -42,6 +45,7 @@ export const accessServices = (build: {
   readonly passkey?: boolean
   readonly authenticator?: boolean
   readonly emailCode?: boolean
+  readonly profile?: O.Option<AccountEmail>
   readonly demoLinks?: boolean
   readonly sso?: boolean
   readonly widgetSiteKey?: string | undefined
