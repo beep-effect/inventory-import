@@ -15,8 +15,7 @@ import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.va
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A work item's key read into its organization and its step. The organization is the one that owns the item,
- * and the step is numbered.
+ * A work item's key read into its organization and its step.
  *
  * **When to use**
  *
