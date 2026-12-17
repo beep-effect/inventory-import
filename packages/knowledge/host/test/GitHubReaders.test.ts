@@ -111,28 +111,64 @@ const pullRequest42 = `{"number":42,"title":"Add the readers","body":"Reads GitH
 const bodyText = (body: HttpBody.HttpBody): string =>
   body instanceof HttpBody.Uint8Array ? new TextDecoder().decode(body.body) : ""
 
+const graphQlUrl = "https://api.github.com/graphql"
+
+/** One answer of the double: the request it matches, and GitHub's status and body for it. */
+interface Route {
+  readonly matches: (request: { readonly url: string; readonly body: string }) => boolean
+  readonly status: number
+  readonly text: string
+}
+
+/** A REST path of the repository answered whole. */
+const restAt = ({
+  path,
+  status,
+  text
+}: {
+  readonly path: string
+  readonly status: number
+  readonly text: string
+}): Route => ({
+  matches: ({ url }) => url === `${repository}${path}`,
+  status,
+  text
+})
+
+/** A GraphQL query naming `marker` in its body. */
+const graphQlNaming = ({ marker, text }: { readonly marker: string; readonly text: string }): Route => ({
+  matches: ({ url, body }) => url === graphQlUrl && Str.includes(marker)(body),
+  status: 200,
+  text
+})
+
+/** What the double answers, in order; anything else is GitHub's 404. */
+const routes: ReadonlyArray<Route> = [
+  restAt({ path: "/contents/docs/notes.md", status: 200, text: "line one\nline two\nline three\n" }),
+  restAt({ path: "/pulls/42", status: 200, text: pullRequest42 }),
+  restAt({ path: "/pulls/500", status: 502, text: '{"message":"Server Error"}' }),
+  graphQlNaming({
+    marker: "$goals",
+    text: graphQl(
+      `"head":{"oid":"${head}"},"goals":{"entries":[{"name":"alpha","type":"tree"},{"name":"beta","type":"tree"},{"name":"README.md","type":"blob"}]}`
+    )
+  }),
+  graphQlNaming({
+    marker: "SPEC.md",
+    text: graphQl(`"f0":{"text":${quoted(specActive)}},"f1":{"text":${quoted(specDone)}}`)
+  }),
+  graphQlNaming({ marker: "PLAN.md", text: graphQl(`"f0":{"text":${quoted(planAlpha)}}`) })
+]
+
 /** What the double answers for a request: GitHub's status and body. */
 const answer = (request: HttpClientRequest.HttpClientRequest): Response => {
-  const url = request.url
-  const body = bodyText(request.body)
-  if (url === `${repository}/contents/docs/notes.md`)
-    return new Response("line one\nline two\nline three\n", { status: 200 })
-  if (url === `${repository}/pulls/42`) return new Response(pullRequest42, { status: 200 })
-  if (url === `${repository}/pulls/500`) return new Response('{"message":"Server Error"}', { status: 502 })
-  if (url === "https://api.github.com/graphql" && Str.includes("$goals")(body))
-    return new Response(
-      graphQl(
-        `"head":{"oid":"${head}"},"goals":{"entries":[{"name":"alpha","type":"tree"},{"name":"beta","type":"tree"},{"name":"README.md","type":"blob"}]}`
-      ),
-      { status: 200 }
-    )
-  if (url === "https://api.github.com/graphql" && Str.includes("SPEC.md")(body))
-    return new Response(graphQl(`"f0":{"text":${quoted(specActive)}},"f1":{"text":${quoted(specDone)}}`), {
-      status: 200
+  const sent = { url: request.url, body: bodyText(request.body) }
+  return A.findFirst(routes, (route) => route.matches(sent)).pipe(
+    O.match({
+      onNone: () => new Response('{"message":"Not Found"}', { status: 404 }),
+      onSome: (route) => new Response(route.text, { status: route.status })
     })
-  if (url === "https://api.github.com/graphql" && Str.includes("PLAN.md")(body))
-    return new Response(graphQl(`"f0":{"text":${quoted(planAlpha)}}`), { status: 200 })
-  return new Response('{"message":"Not Found"}', { status: 404 })
+  )
 }
 
 /** One request the double answered. */
