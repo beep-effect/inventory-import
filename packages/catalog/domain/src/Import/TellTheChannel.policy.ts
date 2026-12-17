@@ -13,6 +13,7 @@ import type { TriggerOf } from "@alchemy.run/domain/Policy"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
@@ -85,7 +86,13 @@ export const TellTheChannelLive = TellTheChannel.toLayer(
           })
       yield* channel
         .post({ organizationId: organizationId.value, text, key: `${envelope.stream}/${envelope.seq}` })
-        .pipe(Effect.orDie)
+        .pipe(
+          // The policy has no failure channel: a notice the channel refused is retried on the schedule below, then
+          // redelivered by the platform.
+          Effect.catchTag("TeamChannelUnavailable", () =>
+            Effect.die(Invariant.make({ message: "the team channel did not take the notice" }))
+          )
+        )
     })
   }),
   { retry: Schedule.max([Schedule.exponential("200 millis"), Schedule.recurs(3)]) }

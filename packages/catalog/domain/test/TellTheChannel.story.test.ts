@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 import type { StoryFailure } from "@alchemy.run/domain/Story"
-import * as Story from "@alchemy.run/domain/Story"
+import { Story } from "@alchemy.run/domain/Story"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
