@@ -2169,7 +2169,13 @@
       "name": "@inventory/knowledge-host",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@effect/sql-d1": "catalog:",
+        "@inventory/kernel": "workspace:*",
+        "@inventory/knowledge-contract": "workspace:*",
+        "@inventory/knowledge-domain": "workspace:*",
+        "drizzle-orm": "catalog:",
         "effect": "catalog:",
       },
       "devDependencies": {
