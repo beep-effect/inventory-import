@@ -59,9 +59,10 @@ cannot be met under the ceilings, the line is put to Benjamin with the numbers b
 
 ## Constraints
 
-- **A ceiling on every call.** A call of the edit stage stays under 5 seconds on the clock and 1 GiB of memory at
-  its peak. Both are the agent's proposal: step 0 measures today's hook against them, and a ceiling the
-  measurements cannot hold is Benjamin's to change.
+- **A ceiling on the edit stage's calls.** The calls of one hook version stay under 5 seconds on the clock and
+  1 GiB of memory at the peak, each read at the 95th percentile
+  ([Benjamin, 2026-12-17](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)).
+  A law added to the edit stage keeps that percentile under both.
 - **One type-check server a machine**, with a memory ceiling of its own that Benjamin sets from step 3's
   measurement. A server over its ceiling stops, and the edit stage then says nothing about types.
 - **Silence on failure.** A call that passes its deadline, cannot read its payload or fails in itself says nothing
@@ -90,8 +91,8 @@ cannot be met under the ceilings, the line is put to Benjamin with the numbers b
       say at the edit or the commit under the ceiling, or with the reason it stays in CI.
 - [ ] On one pull request, the session that owns it reads the failed step's refusal within a minute of the job
       ending, and the run of that session shows no call to GitHub in that minute.
-- [ ] Over the "after" week the record shows the edit stage's calls under 5 seconds at the 95th percentile and
-      under 1 GiB at the peak, and the type-check server under its ceiling.
+- [ ] Over the "after" week the record shows the edit stage's calls of one hook version under 5 seconds and under
+      1 GiB at the peak, both at the 95th percentile, and the type-check server under its ceiling.
 - [ ] The "after" week meets the number of the objective, written in PLAN beside the "before" week.
 - [ ] The jobs and tasks `ci.yml` ran in the "before" week all still run: read from `bun run beep ci plan` on a
       change that reaches everything.
