@@ -37,6 +37,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * An MCP call was refused after the token was read
  *
+ * @see {@link McpRefused.Encoded} for the form it is read from.
  * @category errors
  */
 export class McpRefused extends S.TaggedError<McpRefused, { readonly brand: unique symbol }>($I.id("McpRefused"))(
@@ -55,6 +56,7 @@ export declare namespace McpRefused {
   /**
    * The refusal on the wire.
    *
+   * @see {@link McpRefused} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
@@ -105,6 +107,7 @@ export declare namespace GrantClaims {
   /**
    * The claims as the token carries them.
    *
+   * @see {@link GrantClaims} for how the schema reads it.
    * @category models
    */
   export interface Encoded {

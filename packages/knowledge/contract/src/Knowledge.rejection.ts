@@ -97,6 +97,7 @@ export const refusalStatus = (reason: KnowledgeRefusalReason): number =>
 /**
  * A knowledge route refused its caller before the model was asked.
  *
+ * @see {@link KnowledgeRefused.Encoded} for the form it is read from.
  * @category errors
  */
 export class KnowledgeRefused extends S.TaggedError<KnowledgeRefused, { readonly brand: unique symbol }>(
@@ -117,6 +118,7 @@ export declare namespace KnowledgeRefused {
   /**
    * `KnowledgeRefused` on the wire.
    *
+   * @see {@link KnowledgeRefused} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
