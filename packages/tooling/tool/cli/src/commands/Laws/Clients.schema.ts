@@ -20,7 +20,7 @@ const ClientName = LiteralKit(["Resend", "Discord", "GitHub", "Docker", "OnePass
 type ClientName = typeof ClientName.Type
 
 /**
- * An outside client and the evidence for its use.
+ * An outside client and the evidence for its use
  *
  * @see {@link OutsideClient.Encoded} for the fields of one entry.
  * @category models
