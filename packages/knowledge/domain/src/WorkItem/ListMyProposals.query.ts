@@ -65,7 +65,7 @@ export const ListMyProposalsLive = ListMyProposals.toLayer(
       CurrentActor
     > {
       const actor = yield* CurrentActor
-      const streams = yield* store.rows
+      const streams = yield* store.rows(actor.organizationId)
       const mine = A.filter(proposalsOf(actor.organizationId)(streams), ({ proposal }) => {
         const who = proposal.proposer
         if (Proposer.guards.Recheck(who) || who.memberId !== actor.memberId) return false
