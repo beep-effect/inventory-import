@@ -119,31 +119,20 @@ const tools = [
   }
 ]
 
-/** A JSON-RPC answer with its result. */
-const answered = (reply: {
+/**
+ * A JSON-RPC reply, answered with `status`: its `result`, or its `error` with a code and a message.
+ */
+const replied = (reply: {
   readonly id: RpcCall["id"]
-  readonly result: unknown
-}): HttpServerResponse.HttpServerResponse =>
-  HttpServerResponse.jsonUnsafe({ jsonrpc: "2.0", id: reply.id, result: reply.result })
-
-/** A JSON-RPC error, answered with `status`. */
-const failed = (reply: {
-  readonly id: RpcCall["id"]
-  readonly code: number
-  readonly message: string
+  readonly outcome:
+    | { readonly result: unknown }
+    | { readonly error: { readonly code: number; readonly message: string } }
   readonly status: number
 }): HttpServerResponse.HttpServerResponse =>
-  HttpServerResponse.jsonUnsafe(
-    { jsonrpc: "2.0", id: reply.id, error: { code: reply.code, message: reply.message } },
-    { status: reply.status }
-  )
+  HttpServerResponse.jsonUnsafe({ jsonrpc: "2.0", id: reply.id, ...reply.outcome }, { status: reply.status })
 
-/** A tool's answer: its result as one block of JSON text. */
-const toolText = (reply: {
-  readonly id: RpcCall["id"]
-  readonly text: string
-}): HttpServerResponse.HttpServerResponse =>
-  answered({ id: reply.id, result: { content: [{ type: "text", text: reply.text }] } })
+/** A tool's result: its answer as one block of JSON text. */
+const toolResult = (text: string) => ({ result: { content: [{ type: "text", text }] } })
 
 /** What a read the model refused answers. */
 const unread = (reply: {
@@ -151,11 +140,19 @@ const unread = (reply: {
   readonly failure: NotPermitted | StorageUnavailable
 }): HttpServerResponse.HttpServerResponse =>
   NotPermitted.is(reply.failure)
-    ? failed({ id: reply.id, code: -32001, message: "This grant may not read that.", status: 200 })
-    : failed({ id: reply.id, code: -32603, message: "The knowledge model could not be reached.", status: 200 })
+    ? replied({
+        id: reply.id,
+        outcome: { error: { code: -32001, message: "This grant may not read that." } },
+        status: 200
+      })
+    : replied({
+        id: reply.id,
+        outcome: { error: { code: -32603, message: "The knowledge model could not be reached." } },
+        status: 200
+      })
 
 const unreadableArguments = (id: RpcCall["id"]): HttpServerResponse.HttpServerResponse =>
-  failed({ id, code: -32602, message: "The tool's arguments could not be read.", status: 200 })
+  replied({ id, outcome: { error: { code: -32602, message: "The tool's arguments could not be read." } }, status: 200 })
 
 const workItem = Effect.fn("KnowledgeMcp.workItem")(function* (call: {
   readonly id: RpcCall["id"]
@@ -168,7 +165,7 @@ const workItem = Effect.fn("KnowledgeMcp.workItem")(function* (call: {
   const answer = yield* commands.workItem({ caller: call.caller, input: input.value }).pipe(Effect.result)
   if (Result.isFailure(answer)) return unread({ id: call.id, failure: answer.failure })
   const text = yield* S.encodeEffect(S.fromJsonString(WorkItemAnswer))(answer.success).pipe(Effect.orDie)
-  return toolText({ id: call.id, text })
+  return replied({ id: call.id, outcome: toolResult(text), status: 200 })
 })
 
 const myProposals = Effect.fn("KnowledgeMcp.myProposals")(function* (call: {
@@ -182,7 +179,7 @@ const myProposals = Effect.fn("KnowledgeMcp.myProposals")(function* (call: {
   const page = yield* commands.myProposals({ caller: call.caller, input: input.value }).pipe(Effect.result)
   if (Result.isFailure(page)) return unread({ id: call.id, failure: page.failure })
   const text = yield* S.encodeEffect(S.fromJsonString(MyProposalPage))(page.success).pipe(Effect.orDie)
-  return toolText({ id: call.id, text })
+  return replied({ id: call.id, outcome: toolResult(text), status: 200 })
 })
 
 const toolCall = Effect.fn("KnowledgeMcp.toolCall")(function* (call: {
@@ -196,7 +193,8 @@ const toolCall = Effect.fn("KnowledgeMcp.toolCall")(function* (call: {
       arguments: params.arguments
     }))
   )
-  if (O.isNone(asked)) return failed({ id, code: -32601, message: "That tool is not available.", status: 200 })
+  if (O.isNone(asked))
+    return replied({ id, outcome: { error: { code: -32601, message: "That tool is not available." } }, status: 200 })
   const read = { id, caller: call.caller, arguments: asked.value.arguments }
   return yield* KnowledgeTool.match(asked.value.tool, {
     GetWorkItem: () => workItem(read),
@@ -210,16 +208,24 @@ const dispatch = Effect.fn("KnowledgeMcp.dispatch")(function* (call: {
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
   const id = call.rpc.id
   const method = S.decodeUnknownOption(McpMethod)(call.rpc.method)
-  if (O.isNone(method)) return failed({ id, code: -32601, message: "That method is not available.", status: 200 })
+  if (O.isNone(method))
+    return replied({ id, outcome: { error: { code: -32601, message: "That method is not available." } }, status: 200 })
   return yield* McpMethod.match(method.value, {
     initialize: () =>
       Effect.succeed(
-        answered({
+        replied({
           id,
-          result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "knowledge", version: "0.0.0" } }
+          outcome: {
+            result: {
+              protocolVersion,
+              capabilities: { tools: {} },
+              serverInfo: { name: "knowledge", version: "0.0.0" }
+            }
+          },
+          status: 200
         })
       ),
-    "tools/list": () => Effect.succeed(answered({ id, result: { tools } })),
+    "tools/list": () => Effect.succeed(replied({ id, outcome: { result: { tools } }, status: 200 })),
     "tools/call": () => toolCall(call)
   })
 })
@@ -227,13 +233,16 @@ const dispatch = Effect.fn("KnowledgeMcp.dispatch")(function* (call: {
 /** What a grant the check refused answers: the refusal's own status, or 503 when the check could not run. */
 const refusedGrant = (failure: KnowledgeRefused | StorageUnavailable): HttpServerResponse.HttpServerResponse =>
   KnowledgeRefused.is(failure)
-    ? failed({
+    ? replied({
         id: null,
-        code: -32001,
-        message: `This call was refused: ${failure.reason}.`,
+        outcome: { error: { code: -32001, message: `This call was refused: ${failure.reason}.` } },
         status: refusalStatus(failure.reason)
       })
-    : failed({ id: null, code: -32603, message: "The grant could not be checked.", status: 503 })
+    : replied({
+        id: null,
+        outcome: { error: { code: -32603, message: "The grant could not be checked." } },
+        status: 503
+      })
 
 const noGrant = HttpServerResponse.jsonUnsafe(
   { jsonrpc: "2.0", id: null, error: { code: -32001, message: "This call needs a grant." } },
@@ -251,7 +260,12 @@ const answerMcp = Effect.fn("KnowledgeMcp.call")(function* (): Effect.fn.Return<
   const caller = yield* credentials.identify({ headers: request.headers, need: "Read" }).pipe(Effect.result)
   if (Result.isFailure(caller)) return refusedGrant(caller.failure)
   const rpc = yield* HttpServerRequest.schemaBodyJson(RpcCall).pipe(Effect.option)
-  if (O.isNone(rpc)) return failed({ id: null, code: -32600, message: "The call could not be read.", status: 400 })
+  if (O.isNone(rpc))
+    return replied({
+      id: null,
+      outcome: { error: { code: -32600, message: "The call could not be read." } },
+      status: 400
+    })
   return yield* dispatch({ rpc: rpc.value, caller: caller.value })
 })
 
