@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: graduated
 stage: graduated
-next: "Benjamin confirmed the twelve choices on 2026-12-15. Implementation of goals/knowledge-domain waits for an active goal slot."
+next: "goals/knowledge-domain is being built; goals/knowledge-surfaces was seeded on 2026-12-17 and starts with its passkey proof."
 ---
 
 # Federated knowledge
@@ -136,3 +136,7 @@ who rules in code, passkey storage in goal 2, and two passkeys from the start) a
 - On 2026-12-15 Benjamin [confirmed all twelve choices and approved graduation](decisions/2026-12-15-benjamin-confirms-the-twelve-choices-and-the-packet-graduates.md).
   The [first goal](../../goals/knowledge-domain/SPEC.md) has a [plan](../../goals/knowledge-domain/PLAN.md).
   Implementation waits for an active goal slot under the [brief](BRIEF.md#no-gos).
+- On 2026-12-17 Benjamin [seeded the second goal](decisions/2026-12-17-knowledge-surfaces-is-seeded-now.md),
+  [`knowledge-surfaces`](../../goals/knowledge-surfaces/SPEC.md), and settled its two open questions: the
+  [routes mount on the site Worker](decisions/2026-12-17-knowledge-routes-mount-on-the-site-worker.md) and the
+  [recheck runs hourly](decisions/2026-12-17-the-probe-recheck-runs-hourly.md).
