@@ -20,15 +20,10 @@ describe("a suggestion before it is stored", () => {
     "reads each kind with no id, and refuses a kind it does not know",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(NewSuggestion).decoding()
-      yield* decoding.succeedEffect({
-        kind: "Name",
-        rowId: "row-7",
-        rowNumber: 7,
-        from: "",
-        to: "Nylon Coil",
-        ...said
-      })
-      yield* decoding.succeedEffect({ kind: "Column", field: "sku", column: 0, heading: "Part code", ...said })
+      const name = { kind: "Name", rowId: "row-7", rowNumber: 7, from: "", to: "Nylon Coil", ...said } as const
+      const column = { kind: "Column", field: "sku", column: 0, heading: "Part code", ...said } as const
+      yield* decoding.succeedEffect(name, { ...name, score: O.none() })
+      yield* decoding.succeedEffect(column, { ...column, score: O.none() })
       yield* decoding.failEffect({ kind: "price", ...said }, `Expected ${$I.id("NewSuggestion")}`)
     })
   )
