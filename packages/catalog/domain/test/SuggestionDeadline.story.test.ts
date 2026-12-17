@@ -25,7 +25,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
-import type { Step } from "@alchemy.run/domain/Story"
+import type { Step, StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
@@ -45,6 +45,7 @@ import { CallAllowance } from "@inventory/catalog-domain/Answer/CallAllowance.ex
 import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftRowsState, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -345,10 +346,14 @@ const scoringStory = Effect.fnUntraced(function* ({
 }: {
   readonly scores: ReadonlyArray<O.Option<number>>
   readonly scoring: ReadonlyArray<Step>
-}) {
-  const ref = yield* Ref.make(draftWithFile)
+}): Effect.fn.Return<void, StoryFailure> {
+  const held = yield* Ref.make(draftWithFile)
+  const drafts = Layer.sync(DraftRowsMemory, () => {
+    const ref: DraftRowsMemoryShape["ref"] = held
+    return DraftRowsMemory.of({ ref })
+  })
   const scored = Story.make(Catalog, {
-    layer: handlersWithFile(Layer.sync(DraftRowsMemory, () => DraftRowsMemory.of({ ref }))),
+    layer: handlersWithFile(drafts),
     stub: [Suggester, SuggesterStatus, CallAllowance, Decider, DeciderStatus]
   })
   yield* scored(
@@ -357,10 +362,10 @@ const scoringStory = Effect.fnUntraced(function* ({
     ...scoring,
     Story.then(life, ended({ pass: 1, outcome: columnsStored }))
   )
-  const { compared } = yield* Ref.get(ref)
-  const held = compared.pipe(HashMap.get(importId), O.getOrThrow)
+  const { compared } = yield* Ref.get(held)
+  const stored = compared.pipe(HashMap.get(importId), O.getOrThrow)
   expect(
-    A.map(held.suggestions, (suggestion) => [
+    A.map(stored.suggestions, (suggestion) => [
       suggestionField(suggestion),
       suggestion.by.kind,
       suggestion.confidence,
