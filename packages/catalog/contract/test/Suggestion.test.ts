@@ -24,7 +24,7 @@ describe("a suggestion before it is stored", () => {
       const name = { kind: "Name", rowId: "row-7", rowNumber: 7, from: "", to: "Nylon Coil", ...said } as const
       const column = { kind: "Column", field: "sku", column: 0, heading: "Part code", ...said } as const
       for (const made of [name, column]) {
-        assertNone((yield* S.decodeUnknownEffect(NewSuggestion)(made)).score)
+        assertNone((yield* S.decodeEffect(NewSuggestion)(made)).score)
       }
       yield* decoding.failEffect({ kind: "price", ...said }, `Expected ${$I.id("NewSuggestion")}`)
     })
