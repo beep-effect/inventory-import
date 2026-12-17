@@ -148,38 +148,40 @@ export const signOutAccountMenu = Effect.fn("TrialBrowser.signOutAccountMenu")(f
 })
 
 /**
- * Open a settings dialog from the sidebar account menu and wait until it is visible.
+ * Open Security from the account menu or from the organization setup page.
  *
  * @category programs
  */
-export const openMenuDialog = Effect.fn("TrialBrowser.openMenuDialog")(function* (input: {
+export const openSecurity = Effect.fn("TrialBrowser.openSecurity")(function* (input: {
   readonly page: Page
-  readonly menuButton: RegExp
+  readonly menuButton?: RegExp
   readonly item: string
-  readonly dialog: string
 }): Effect.fn.Return<Locator, CommandFailed> {
-  yield* step("Could not open the account menu.")(() =>
-    input.page.getByRole("button", { name: input.menuButton }).click()
+  const { page, menuButton, item } = input
+  if (menuButton !== undefined) {
+    yield* step("Could not open the account menu.")(() => page.getByRole("button", { name: menuButton }).click())
+  }
+  yield* step("Could not open Settings.")(() =>
+    page.getByRole(menuButton === undefined ? "link" : "menuitem", { name: "Settings", exact: true }).click()
   )
-  yield* step(`The account menu did not offer ${input.item}.`)(() =>
-    input.page.getByRole("menuitem", { name: input.item, exact: true }).click()
-  )
-  const dialog = input.page.getByRole("dialog", { name: input.dialog })
-  yield* step(`The ${input.dialog} dialog did not open.`)(() => dialog.waitFor())
-  return dialog
+  yield* step("Could not open Security.")(() => page.getByRole("link", { name: "Security", exact: true }).click())
+  const panel = page.getByRole("region", { name: item, exact: true })
+  yield* step(`Security did not show ${item}.`)(() => panel.waitFor())
+  return panel
 })
 
 /**
- * Dismiss an open settings dialog with Escape and wait until it is hidden.
+ * Return to the signed-in home page after checking Security.
  *
  * @category programs
  */
-export const closeDialog = Effect.fn("TrialBrowser.closeDialog")(function* (input: {
-  readonly dialog: Locator
-  readonly name: string
-}): Effect.fn.Return<void, CommandFailed> {
-  yield* step(`Could not dismiss the ${input.name} dialog.`)(() => input.dialog.press("Escape"))
-  yield* step(`The ${input.name} dialog stayed open after Escape.`)(() => input.dialog.waitFor({ state: "hidden" }))
+export const leaveSecurity = Effect.fn("TrialBrowser.leaveSecurity")(function* (
+  page: Page
+): Effect.fn.Return<void, CommandFailed> {
+  yield* step("Could not leave Settings.")(() => page.getByRole("link", { name: "Back to Inventory" }).click())
+  yield* step("Security stayed open.")(() =>
+    page.getByRole("link", { name: "Security", exact: true }).waitFor({ state: "hidden" })
+  )
 })
 
 /**

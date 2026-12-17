@@ -13,11 +13,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
+import * as HttpRouter from "effect/http/HttpRouter"
 
 import type { Auth, BetterAuthOptions } from "better-auth"
 import { betterAuth } from "better-auth"
@@ -26,12 +28,14 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
 import {
+  BetterAuth,
   McpBearerVerdict,
   loopbackIssuer,
   oauthConsentStands,
   verifyMcpAccessToken
 } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import {
@@ -46,7 +50,7 @@ import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
-import { McpItemSource, McpRefused } from "@inventory/access-host/McpItems"
+import { McpItemSource, McpRefused, McpRoute, listItemsTool } from "@inventory/access-host/McpItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -70,6 +74,7 @@ interface Browser {
 interface Posted {
   readonly path: string
   readonly body: unknown
+  readonly freshFor?: string
 }
 
 const issuer = loopbackIssuer
@@ -185,14 +190,9 @@ const post: {
   2,
   Effect.fnUntraced(function* (self: Browser, posted: Posted): Effect.fn.Return<Response, AuthCallFailed> {
     const body = yield* UnknownValue.FromJson.encodeEffect(posted.body).pipe(Effect.mapError(rejectedAuthCall))
-    return yield* send(
-      self,
-      new Request(`${issuer}/api/auth${posted.path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: issuer },
-        body
-      })
-    )
+    const headers = new Headers({ "content-type": "application/json", origin: issuer })
+    if (P.isNotUndefined(posted.freshFor)) headers.set("x-inventory-fresh-account", posted.freshFor)
+    return yield* send(self, new Request(`${issuer}/api/auth${posted.path}`, { method: "POST", headers, body }))
   })
 )
 
@@ -313,6 +313,53 @@ const ports = Layer.mergeAll(
   Layer.succeed(McpItemSource, McpItemSource.of({ list }))
 )
 
+const askMcp = Effect.fnUntraced(function* (input: {
+  readonly auth: OpenedAuth
+  readonly token: string
+}): Effect.fn.Return<Response, AuthCallFailed> {
+  const auth = Layer.effect(
+    BetterAuth,
+    BetterAuth.pipe(
+      Effect.map((sessions) =>
+        BetterAuth.of({
+          ...sessions,
+          mcpBearer: {
+            issuer,
+            verify: dual(
+              2,
+              (
+                request: Request,
+                options: { readonly issuer: string; readonly audience: string; readonly scope: string }
+              ) => {
+                expect(request.headers.get("authorization")).toBe(`Bearer ${input.token}`)
+                return verifyMcpAccessToken(input.auth, { ...options, token: input.token })
+              }
+            ),
+            consentStands: (query) => oauthConsentStands(input.auth, query)
+          }
+        })
+      )
+    )
+  ).pipe(Layer.provide(BetterAuthTest.signedOut))
+  const mounted = McpRoute.pipe(Layer.provide(auth), Layer.provide(ports))
+  const body = yield* UnknownValue.FromJson.encodeEffect({
+    jsonrpc: "2.0",
+    id: 17,
+    method: "tools/call",
+    params: { name: listItemsTool }
+  }).pipe(Effect.mapError(rejectedAuthCall))
+  return yield* Effect.acquireUseRelease(
+    Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
+    ({ handler }) =>
+      Effect.tryPromise({
+        try: () =>
+          handler(new Request(resource, { method: "POST", headers: { authorization: `Bearer ${input.token}` }, body })),
+        catch: rejectedAuthCall
+      }),
+    ({ dispose }) => Effect.promise(() => dispose())
+  )
+})
+
 const retire = Effect.fn("retire")(function* (organizationId: string): Effect.fn.Return<void, never, AccessMemoryRef> {
   const ref = yield* AccessMemoryRef
   const state = yield* Ref.get(ref)
@@ -331,6 +378,87 @@ const registrationAttempt = Effect.fn("registrationAttempt")(function* (attempt:
   const response = yield* registerOverHttp(browser)
   const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
   return { status: response.status, text }
+})
+
+class ListedSession extends S.Opaque<ListedSession, { readonly brand: unique symbol }>()(
+  S.Struct({ token: S.String, userId: S.String })
+) {}
+const get = (browser: Browser) => (path: string) => (freshFor: string) =>
+  send(
+    browser,
+    new Request(`${issuer}/api/auth${path}`, {
+      headers: { origin: issuer, "x-inventory-fresh-account": freshFor }
+    })
+  )
+
+layer(ports)("account settings", (it) => {
+  it.effect(
+    "retries with only the original account, revokes one session, and changes only that account's password",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const auth = yield* openAuth()
+      const browser = yield* openBrowser(auth)
+      const separate = yield* openBrowser(auth)
+      const other = yield* openBrowser(auth)
+      const signed = yield* signIn({ browser, email: ana.email })
+      const { token } = yield* readJson(S.Struct({ token: S.String }))(signed)
+      const second = yield* signIn({ browser: separate, email: ana.email })
+      const { token: target } = yield* readJson(S.Struct({ token: S.String }))(second)
+      expect((yield* signIn({ browser: other, email: ed.email })).status).toBe(200)
+
+      const internal = (yield* Effect.promise(() => auth.$context)).internalAdapter
+      const staleSince = yield* DateTime.now.pipe(
+        Effect.map(DateTime.subtract({ hours: 25 })),
+        Effect.map(DateTime.toDateUtc)
+      )
+      yield* Effect.promise(() => internal.updateSession(token, { createdAt: staleSince }))
+      const stale = yield* get(browser)("/list-sessions")(ana.id)
+      expect(stale.status).toBe(403)
+      const staleBody = yield* Effect.promise(() => stale.json())
+      expect(staleBody).toMatchObject({ code: "SESSION_NOT_FRESH" })
+
+      const changed = yield* post(browser, {
+        path: "/sign-in/email",
+        body: { email: ana.email, password: ana.password },
+        freshFor: ana.id
+      })
+      expect(changed.status).toBe(200)
+      for (const path of ["/list-sessions", "/get-session", "/list-accounts"]) {
+        const crossed = yield* get(other)(path)(ana.id)
+        expect(crossed.status).toBe(409)
+        expect(crossed.headers.getSetCookie()).toEqual([])
+      }
+      const freshList = yield* get(browser)("/list-sessions")(ana.id)
+      const current = yield* readJson(S.Array(ListedSession))(freshList)
+      expect(current).toContainEqual({ token: target, userId: ana.id })
+      expect(A.every(current, ({ userId }) => userId === ana.id)).toBe(true)
+
+      const revoke = { path: "/revoke-session", body: { token: target }, freshFor: ana.id }
+      const newPassword = "a-new-password-for-ana"
+      const change = {
+        path: "/change-password",
+        body: { currentPassword: ana.password, newPassword },
+        freshFor: ana.id
+      }
+      expect((yield* post(other, revoke)).status).toBe(409)
+      expect((yield* post(other, change)).status).toBe(409)
+      expect((yield* post(browser, revoke)).status).toBe(200)
+      const updatedList = yield* get(browser)("/list-sessions")(ana.id)
+      const after = yield* readJson(S.Array(ListedSession))(updatedList)
+      expect(after).toEqual(A.filter(current, (row) => row.token !== target))
+      expect((yield* get(separate)("/list-sessions")(ana.id)).status).toBe(409)
+      expect((yield* post(browser, change)).status).toBe(200)
+      const passwordCheck = yield* openBrowser(auth)
+      expect((yield* signIn({ browser: passwordCheck, email: ana.email })).status).toBe(401)
+      expect(
+        (yield* post(passwordCheck, {
+          path: "/sign-in/email",
+          body: { email: ana.email, password: newPassword }
+        })).status
+      ).toBe(200)
+      expect((yield* get(other)("/list-sessions")(ed.id)).status).toBe(200)
+      expect((yield* signIn({ browser: passwordCheck, email: ed.email })).status).toBe(200)
+    })
+  )
 })
 
 layer(ports)("OAuth and MCP", (it) => {
@@ -413,17 +541,42 @@ layer(ports)("OAuth and MCP", (it) => {
       expect(stands).toBe(true)
       const listed = yield* ask({ organizationId: "org_a", consent: true })
       expect(listed).toEqual(["org_a"])
+      const requestApp = { auth, token: token.access_token }
+      expect((yield* askMcp(requestApp)).status).toBe(200)
       const given = yield* send(
         browser,
-        new Request(`${issuer}/api/auth/oauth2/get-consents`, { headers: R.singleton("origin", issuer) })
+        new Request(`${issuer}/api/auth/oauth2/get-consents`, {
+          headers: { origin: issuer, "x-inventory-fresh-account": ana.id }
+        })
       )
       const consents = yield* readJson(S.NonEmptyArray(StoredConsent))(given)
-      const removed = yield* post(browser, { path: "/oauth2/delete-consent", body: { id: consents[0].id } })
+      const other = yield* openBrowser(auth)
+      expect((yield* signIn({ browser: other, email: ed.email })).status).toBe(200)
+      for (const path of ["/oauth2/get-consents", `/oauth2/public-client?client_id=${clientId}`]) {
+        const crossed = yield* send(
+          other,
+          new Request(`${issuer}/api/auth${path}`, {
+            headers: { origin: issuer, "x-inventory-fresh-account": ana.id }
+          })
+        )
+        expect(crossed.status).toBe(409)
+        expect(crossed.headers.getSetCookie()).toEqual([])
+      }
+      const deletion = { path: "/oauth2/delete-consent", body: { id: consents[0].id }, freshFor: ana.id }
+      const crossed = yield* post(other, deletion)
+      expect(crossed.status).toBe(409)
+      const retained = yield* oauthConsentStands(auth, query)
+      expect(retained).toBe(true)
+      const removed = yield* post(browser, deletion)
       expect(removed.status).toBe(200)
-      const after = yield* oauthConsentStands(auth, query)
-      expect(after).toBe(false)
-      const refused = yield* refusal({ organizationId: "org_a", consent: after })
-      expect(refused).toBe("ConsentRevoked")
+      const remaining = yield* oauthConsentStands(auth, query)
+      expect(remaining).toBe(false)
+      const refused = yield* askMcp(requestApp)
+      expect(refused.status).toBe(403)
+      const error = yield* Effect.promise(() => refused.json())
+      expect(error).toMatchObject({
+        error: { message: "This client's access was revoked." }
+      })
     })
   )
 })

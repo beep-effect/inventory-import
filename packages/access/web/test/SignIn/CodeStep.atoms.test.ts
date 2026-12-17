@@ -23,6 +23,7 @@ import { makeRegistry } from "../Fixtures.ts"
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock("../../src/Session/Session.atoms.ts", () => ({
+  accountChangeCompleted: Atom.fnSync((_: void) => refresh()),
   refreshSession: Atom.fnSync((_: void) => refresh())
 }))
 vi.mock("../../src/SignIn/SignInView.atoms.ts", () => ({ signInView: Atom.make("Password") }))

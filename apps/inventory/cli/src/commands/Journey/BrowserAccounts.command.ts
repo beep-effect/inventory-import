@@ -16,8 +16,7 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { servedInChromium, step } from "./Journey.service.ts"
 
-const dana = /^Dana Whitfield\. Theme and sign out$/
-const elena = /^Elena Sokolova\. Theme and sign out$/
+const dana = /^Dana Whitfield\. Settings, theme and sign out$/
 
 const accounts = Effect.fnUntraced(function* (input: {
   readonly page: Page
@@ -27,29 +26,31 @@ const accounts = Effect.fnUntraced(function* (input: {
     input.page.getByRole("button", { name: input.member }).click()
   )
   yield* step("Could not open Accounts on this browser.")(() =>
-    input.page.getByRole("menuitem", { name: "Accounts on this browser", exact: true }).click()
+    input.page.getByRole("menuitem", { name: "Settings", exact: true }).click()
+  )
+  yield* step("Could not reach Sessions from Settings.")(() =>
+    input.page.getByRole("link", { name: "Sessions", exact: true }).click()
   )
 })
 
 const addElena = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, CommandFailed> {
   yield* accounts({ page, member: dana })
-  const dialog = page.getByRole("dialog", { name: "Accounts on this browser" })
+  const sessions = page.getByRole("main")
   yield* step("The browser did not offer sign-in to a second account.")(() =>
-    dialog.getByRole("button", { name: "Sign in to another account" }).click()
+    sessions.getByRole("button", { name: "Sign in to another account" }).click()
   )
   yield* step("The second account email could not be entered.")(() =>
-    dialog.getByLabel(/^Email/).fill("elena@sample-supply.test")
+    sessions.getByLabel(/^Email/).fill("elena@sample-supply.test")
   )
   yield* step("The second account password could not be entered.")(() =>
-    dialog.getByLabel("Password", { exact: true }).fill(testAccountPassword)
+    sessions.getByLabel("Password", { exact: true }).fill(testAccountPassword)
   )
   yield* step("The second account sign-in could not be submitted.")(() =>
-    dialog.getByRole("button", { name: /^Sign in( Last used)?$/ }).click()
+    sessions.getByRole("button", { name: /^Sign in( Last used)?$/ }).click()
   )
-  yield* step("The previous account page did not offer Reload after the sign-in.")(() =>
-    page.getByRole("button", { name: "Reload", exact: true }).click()
+  yield* step("Elena's account did not open.")(() =>
+    page.locator("main header").getByText("elena@sample-supply.test", { exact: true }).waitFor()
   )
-  yield* step("Elena's account did not open.")(() => page.getByRole("button", { name: elena }).waitFor())
 })
 
 const play = Effect.gen(function* () {
@@ -66,16 +67,17 @@ const play = Effect.gen(function* () {
   yield* step("Dana's other open tab did not ask to reload.")(() =>
     stale.getByRole("button", { name: "Reload", exact: true }).waitFor()
   )
-  yield* accounts({ page: first, member: elena })
+  yield* step("The account addition did not stay on Sessions.")(() =>
+    first.locator('a[href="/settings/sessions"][aria-current="page"]').waitFor()
+  )
   yield* step("The browser did not offer Dana's existing session.")(() =>
     first.getByRole("button", { name: "Switch to Dana Whitfield" }).click()
   )
-  yield* step("The account switch did not offer to reload the prior member's page.")(() =>
-    first.getByRole("button", { name: "Reload", exact: true }).click()
+  yield* step("The account switch did not restore Dana on the page.")(() =>
+    first.locator("main header").getByText("dana@example-works.test", { exact: true }).waitFor()
   )
-  yield* step("The account switch did not open Dana's menu.")(() => first.getByRole("button", { name: dana }).click())
   yield* step("The shared browser could not sign all its accounts out.")(() =>
-    first.getByRole("menuitem", { name: "Sign out of all accounts on this browser", exact: true }).click()
+    first.getByRole("button", { name: "Sign out of all accounts on this browser", exact: true }).click()
   )
   yield* step("The shared browser did not return to sign-in.")(() =>
     first.getByRole("heading", { name: "Sign in", exact: true }).waitFor()

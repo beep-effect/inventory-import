@@ -91,6 +91,14 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    linkedAccounts: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "This site lists the sign-in providers linked to the account." })
+    ),
+    connectedApps: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "This site lists and revokes application consents." })
+    ),
     pwnedPasswordCheck: S.Boolean.pipe(
       S.annotateKey({ description: "PWNED_PASSWORD_CHECK: a new password is checked against known data breaches." })
     ),
@@ -130,6 +138,8 @@ export declare namespace SignInFeatures {
     readonly googleClientId?: string
     readonly microsoft?: boolean
     readonly sso?: boolean
+    readonly linkedAccounts?: boolean
+    readonly connectedApps?: boolean
     readonly pwnedPasswordCheck: boolean
     readonly canCreateOrganization?: boolean
     readonly signUp?: SignUpOffer.Encoded

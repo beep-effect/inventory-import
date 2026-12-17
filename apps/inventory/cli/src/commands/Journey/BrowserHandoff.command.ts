@@ -15,8 +15,8 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { Journey, step } from "./Journey.service.ts"
 
-const accountMenu = /\. Theme and sign out$/
-const marcus = /^Marcus Oyelaran\. Theme and sign out$/
+const accountMenu = /\. Settings, theme and sign out$/
+const marcus = /^Marcus Oyelaran\. Settings, theme and sign out$/
 
 const signOut = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, CommandFailed> {
   yield* step("Could not open the receiving browser's account menu.")(() =>
@@ -30,17 +30,25 @@ const signOut = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void,
   )
 })
 
+const sessions = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, CommandFailed> {
+  yield* step("The sender could not open Settings.")(() =>
+    page.getByRole("menuitem", { name: "Settings", exact: true }).click()
+  )
+  yield* step("The sender could not open Sessions.")(() =>
+    page.getByRole("link", { name: "Sessions", exact: true }).click()
+  )
+})
+
 const issue = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed> {
   yield* step("Could not open the sending browser's account menu.")(() =>
     page.getByRole("button", { name: accountMenu }).click()
   )
+  yield* sessions(page)
   yield* step("Could not select the separate sender account.")(() =>
-    page.getByRole("menuitem", { name: /^Marcus Oyelaran/ }).click()
+    page.getByRole("button", { name: "Sign in as Marcus Oyelaran" }).click()
   )
   yield* step("The sender did not become Marcus.")(() => page.getByRole("button", { name: marcus }).click())
-  yield* step("The sender's menu did not offer a handoff.")(() =>
-    page.getByRole("menuitem", { name: "Sign in on another browser" }).click()
-  )
+  yield* sessions(page)
   yield* step("The sender could not create a code.")(() =>
     page.getByRole("button", { name: "Create handoff code" }).click()
   )
@@ -83,7 +91,9 @@ const play = Effect.gen(function* () {
   yield* step("The redeemed code did not open Marcus's account.")(() =>
     receiver.getByRole("button", { name: marcus }).waitFor()
   )
-  yield* step("Could not leave the sender's handoff dialog.")(() => sender.getByRole("dialog").press("Escape"))
+  yield* step("Could not leave the sender's settings.")(() =>
+    sender.getByRole("link", { name: "Back to Inventory" }).click()
+  )
   yield* signOut(sender)
   yield* step("Could not reload the receiving browser after the sender signed out.")(() => receiver.reload())
   yield* step("The sender's sign-out ended the receiving browser's session.")(() =>
@@ -94,7 +104,7 @@ const play = Effect.gen(function* () {
     other.getByRole("alert").filter({ hasText: "Could not sign in with that code" }).waitFor()
   )
   yield* Console.log(
-    "The account menu issued a code. The second browser opened Marcus’s account. The third browser showed the refusal on reuse."
+    "The Sessions section issued a code. The second browser opened Marcus’s account. The third browser showed the refusal on reuse."
   )
 })
 

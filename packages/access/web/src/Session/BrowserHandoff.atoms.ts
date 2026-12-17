@@ -15,7 +15,7 @@ import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 
 import { $I } from "../internal/identity.ts"
 import { authAnswer } from "./AuthAnswer.browser.ts"
-import { refreshSession } from "./Session.atoms.ts"
+import { accountChangeCompleted } from "./Session.atoms.ts"
 
 class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -48,14 +48,19 @@ const post = ({ path, body }: { readonly path: string; readonly body: string }) 
   authAnswer({ path, init: { method: "POST", body, headers: { "content-type": "application/json" } } })
 
 /**
- * Whether the signed-in browser is showing the handoff dialog.
+ * Copy only a code the person explicitly asked to share.
  *
- * @category constants
+ * @category programs
  */
-export const handoffOpen = Atom.make(false)
+export const copyHandoff = Atom.fn((code: Redacted.Redacted<string>) =>
+  Effect.tryPromise({
+    try: () => navigator.clipboard.writeText(Redacted.value(code)),
+    catch: () => "ClipboardUnavailable"
+  })
+).pipe(Atom.setIdleTTL(0))
 
 /**
- * Issue a code only after the member presses the button in the dialog.
+ * Issue a code only after the member presses the button in Settings.
  *
  * @category constants
  */
@@ -64,7 +69,7 @@ export const startHandoff = Atom.fn(() =>
     Effect.flatMap(HandoffCode.decodeUnknownEffect),
     Effect.map(({ token }) => token)
   )
-)
+).pipe(Atom.setIdleTTL(0))
 
 /**
  * Redeem the code submitted by the receiving browser and refresh its Inventory identity.
@@ -75,7 +80,7 @@ export const redeemHandoff = Atom.fn((token: Redacted.Redacted<string>, get) =>
   HandoffCode.FromJson.encodeUnknownEffect({ token }).pipe(
     Effect.flatMap((body) => post({ path: "/api/auth/browser-handoff/redeem", body })),
     Effect.flatMap(HandoffAccepted.decodeUnknownEffect),
-    Effect.tap(() => Effect.sync(() => get.set(refreshSession, undefined))),
+    Effect.tap(() => Effect.sync(() => get.set(accountChangeCompleted, undefined))),
     Effect.asVoid
   )
 )

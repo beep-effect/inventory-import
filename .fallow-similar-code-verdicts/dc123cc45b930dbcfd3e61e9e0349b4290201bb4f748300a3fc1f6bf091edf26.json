@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc123cc45b930dbcfd3e61e9e0349b4290201bb4f748300a3fc1f6bf091edf26",
+  "review_key": "similar-code:review:v1:7ed8a56ac6eabb397408302e260d3da8990d9bf345618975e351d836c141cf4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both panels already delegate list rendering, confirmation and retry to AccountSessionsList. AccountSessions formats the current device and session timestamps. ConnectedApps describes a consent by client name, organization and granted scopes. The row types and revoke targets differ."
+}

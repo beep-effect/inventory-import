@@ -46,7 +46,9 @@ import { SignInFeatures } from "@inventory/access-contract/Session/values/SignIn
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import {
   SwitchRefused,
+  accountChangeCompleted,
   askedWhenChangedElsewhere,
+  changedAccountHere,
   confirmingAccount,
   refreshSession,
   reloadStalePage,
@@ -318,6 +320,21 @@ describe("a session found ended, kept under session-ended in the tab's own stora
   )
 
   it.live(
+    "keeps settings mounted while refreshing an account without an organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      openPage({ shared: {}, tab: {} })
+      const registry = yield* askedOnce({ answer: inNoOrganization, heard: false })
+      registry.set(refreshSession, undefined)
+      expect(registry.get(session).waiting).toBe(true)
+      const current = registry.get(sessionView)
+      expect(current.status).toBe("NoOrganization")
+      assertSome(current.email, email)
+      const refreshed = yield* settled(registry)
+      expect(refreshed).toEqual(inNoOrganization)
+    })
+  )
+
+  it.live(
     "keeps an empty member line when the account had no organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
       const tab: Record<string, string> = R.empty<string, string>()
@@ -480,6 +497,19 @@ describe("a browser that refuses every write to its storage", () => {
       expect(route.exits).toEqual(["/"])
       expect(shared).toEqual({})
       expect(tab).toEqual({ "signed-out-here": "yes" })
+    })
+  )
+
+  it.live(
+    "a deliberate account change locks the previous member without a stale-page notice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      openPage({ shared: {}, tab: {} })
+      const registry = yield* askedOnce({ answer: dana, heard: false })
+      registry.set(accountChangeCompleted, undefined)
+      expect(registry.get(changedAccountHere)).toBe(true)
+      expect(registry.get(signedInAsked)).toBe(true)
+      assertNone(registry.get(stalePage))
+      expect(route.exits).toEqual([])
     })
   )
 

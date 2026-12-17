@@ -18,9 +18,9 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { servedInChromium, step } from "./Journey.service.ts"
 
-const dana = /^Dana Whitfield\. Theme and sign out$/
+const dana = /^Dana Whitfield\. Settings, theme and sign out$/
 
-const marcus = /^Marcus Oyelaran\. Theme and sign out$/
+const marcus = /^Marcus Oyelaran\. Settings, theme and sign out$/
 
 const saved = "Username saved."
 const unavailable = "That username is unavailable. Choose another."
@@ -35,7 +35,7 @@ const changeUsername = Effect.fnUntraced(function* (input: {
   yield* step("The signed-in member's account menu did not open.")(() =>
     page.getByRole("button", { name: member }).click()
   )
-  const dialog = page.getByRole("dialog", { name: "Sign-in username" })
+  const profile = page.getByRole("main")
   let status = "no response"
   const observed = (response: Response) => {
     if (new URL(response.url()).pathname === "/api/auth/username/current") status = String(response.status())
@@ -44,11 +44,13 @@ const changeUsername = Effect.fnUntraced(function* (input: {
     Effect.sync(() => page.on("response", observed)),
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
       yield* step("The account menu did not open the username setting.")(() =>
-        page.getByRole("menuitem", { name: "Sign-in username" }).click()
+        page.getByRole("menuitem", { name: "Settings", exact: true }).click()
       )
-      yield* step("The username settings dialog did not open.")(() => dialog.waitFor())
-      const field = dialog.getByRole("textbox", { name: "Username", exact: true })
-      const error = dialog.getByRole("alert")
+      yield* step("The Profile section did not open.")(() =>
+        profile.getByRole("heading", { name: "Sign-in username" }).waitFor()
+      )
+      const field = profile.getByRole("textbox", { name: "Username", exact: true })
+      const error = profile.getByRole("alert")
       yield* step("The settings read did not settle.")(() => field.or(error).waitFor())
       if (yield* step("Could not read the username settings state.")(() => error.isVisible()))
         return yield* CommandFailed.make({
@@ -59,12 +61,14 @@ const changeUsername = Effect.fnUntraced(function* (input: {
     () => Effect.sync(() => page.off("response", observed))
   )
   yield* step("The username could not be submitted.")(() =>
-    dialog.getByRole("button", { name: "Save username" }).click()
+    profile.getByRole("button", { name: "Save username" }).click()
   )
   yield* step("The setting did not show the expected result for the username.")(() =>
-    dialog.getByText(result, { exact: true }).waitFor()
+    profile.getByText(result, { exact: true }).waitFor()
   )
-  yield* step("Could not leave the username setting.")(() => dialog.press("Escape"))
+  yield* step("Could not leave the username setting.")(() =>
+    page.getByRole("link", { name: "Back to Inventory" }).click()
+  )
 })
 
 const signOut = Effect.fnUntraced(function* (input: {

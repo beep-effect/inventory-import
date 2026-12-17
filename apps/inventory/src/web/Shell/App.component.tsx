@@ -6,6 +6,7 @@
  */
 
 import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -23,6 +24,7 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { ready } from "@/Runtime/Api.runtime"
 
 import { AppShell } from "./AppShell.component.tsx"
+import { settingsPages } from "./Pages.data.ts"
 import { workspace } from "./Preload.browser.ts"
 import { SignedIn } from "./SignedIn.component.tsx"
 import { StalePage } from "./StalePage.component.tsx"
@@ -35,6 +37,8 @@ import { StalePage } from "./StalePage.component.tsx"
 const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency: "unbounded" }).pipe(
   Effect.map(([module]) => module.default)
 )
+
+const settingsScreen = loadChunk(() => import("./Settings.screen.tsx")).pipe(Effect.map((module) => module.Settings))
 
 const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
   if (consent) return "Allow access"
@@ -58,6 +62,24 @@ const gridGallery = import.meta.env.DEV
     )
   : O.none()
 
+const developmentGallery = (path: string) => {
+  if (O.isSome(reviewGallery) && Str.startsWith("/gallery/review")(path)) {
+    return O.some(
+      <React.Suspense fallback={null}>
+        <LazyScreen key="/gallery/review" screen={reviewGallery.value} props={{}} />
+      </React.Suspense>
+    )
+  }
+  if (O.isSome(gridGallery) && Str.startsWith("/gallery/grid")(path)) {
+    return O.some(
+      <React.Suspense fallback={null}>
+        <LazyScreen key="/gallery/grid" screen={gridGallery.value} props={{}} />
+      </React.Suspense>
+    )
+  }
+  return O.none()
+}
+
 /**
  * The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization.
  *
@@ -65,20 +87,20 @@ const gridGallery = import.meta.env.DEV
  */
 export default function App() {
   const { path } = useAtomValue(location)
-  if (O.isSome(reviewGallery) && Str.startsWith("/gallery/review")(path)) {
+  const gallery = developmentGallery(path)
+  if (O.isSome(gallery)) return gallery.value
+  const settings = A.findFirst(settingsPages, (entry) => entry.path === path)
+  if (O.isSome(settings))
     return (
-      <React.Suspense fallback={null}>
-        <LazyScreen key="/gallery/review" screen={reviewGallery.value} props={{}} />
-      </React.Suspense>
+      <>
+        <StalePage />
+        <SignedIn title="Inventory" accountPage>
+          <React.Suspense fallback={<Skeleton className="mx-auto mt-8 h-64 max-w-xl" />}>
+            <LazyScreen screen={settingsScreen} props={{ section: settings.value.label }} />
+          </React.Suspense>
+        </SignedIn>
+      </>
     )
-  }
-  if (O.isSome(gridGallery) && Str.startsWith("/gallery/grid")(path)) {
-    return (
-      <React.Suspense fallback={null}>
-        <LazyScreen key="/gallery/grid" screen={gridGallery.value} props={{}} />
-      </React.Suspense>
-    )
-  }
   const consent = path === "/consent"
   const device = path === "/device"
   const title = pageTitle({ consent, device })

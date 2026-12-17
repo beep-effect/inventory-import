@@ -22,18 +22,20 @@ import { accessServices } from "@inventory/access-host/Host"
 import { Sessions } from "@inventory/access-host/SessionIdentity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+type Build = Parameters<typeof accessServices>[0]
+
 const app: {
   (
     settings: Record<string, string>
-  ): (build: { readonly production: boolean }) => Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError>
+  ): (build: Build) => Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError>
   (
-    build: { readonly production: boolean },
+    build: Build,
     settings: Record<string, string>
   ): Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError>
 } = dual(
   2,
   (
-    build: { readonly production: boolean },
+    build: Build,
     settings: Record<string, string>
   ): Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError> =>
     accessServices(build).pipe(
@@ -83,3 +85,30 @@ layer(app({ production: true }, { TEST_ACCOUNTS: "true", PWNED_PASSWORD_CHECK: "
     })
   )
 })
+
+for (const stage of [
+  { label: "D1", build: { production: false }, linkedAccounts: true, connectedApps: true },
+  {
+    label: "PostgreSQL staging",
+    build: { production: true, postgresAuth: true },
+    linkedAccounts: false,
+    connectedApps: false
+  },
+  {
+    label: "PostgreSQL integration",
+    build: { production: true, postgresAuth: true, trialPluginRoutes: true },
+    linkedAccounts: false,
+    connectedApps: true
+  }
+]) {
+  layer(app(stage.build, {}))(stage.label, (it) => {
+    it.effect(
+      "publishes whether the site serves linked sign-ins and connected apps",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Sessions> {
+        const state = yield* answer
+        assertSome(state.features.linkedAccounts, stage.linkedAccounts)
+        assertSome(state.features.connectedApps, stage.connectedApps)
+      })
+    )
+  })
+}

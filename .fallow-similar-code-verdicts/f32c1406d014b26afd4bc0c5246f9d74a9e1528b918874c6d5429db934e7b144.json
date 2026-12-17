@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f32c1406d014b26afd4bc0c5246f9d74a9e1528b918874c6d5429db934e7b144",
+  "review_key": "similar-code:review:v1:c0405df45222ae3968ad289a68990d0cab272174c3506709b8faa084841e6858",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BrowserAccounts provides the section and heading and renders AccountChoices once. The child subscribes to the account list and owns its loading, failure, retry and account actions. There is only one implementation of the choices."
+}

@@ -22,7 +22,7 @@ import {
 
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
-import type { BrowserClient, PasskeyCalls } from "../BetterAuthClient.service.ts"
+import type { BrowserClient, PasskeyCalls, SettingsCalls } from "../BetterAuthClient.service.ts"
 
 /** What the client is made with: nothing in the browser; a test names an address and a fetch of its own. */
 type ClientOptions = Pick<NonNullable<Parameters<typeof createAuthClient>[0]>, "baseURL" | "fetchOptions">
@@ -160,3 +160,34 @@ export const googleOneTapClient = (clientId: string) =>
     fetchOptions: pageHeaders,
     plugins: [oneTapClient({ clientId, promptOptions: { maxAttempts: 0 } })]
   })
+
+/**
+ * The client's native account operations with the installed plugins and the host's authenticator status read.
+ *
+ * @category constructors
+ */
+export const makeSettingsCalls = (client: ReturnType<typeof makeBrowserClient>): SettingsCalls => ({
+  currentSession: (options) =>
+    client.getSession({ query: { disableCookieCache: true, disableRefresh: true }, ...options }),
+  listSessions: (options) => client.listSessions(options),
+  revokeSession: client.revokeSession,
+  changePassword: client.changePassword,
+  listLinkedLogins: (options) => client.listAccounts(options),
+  listConsentedApps: (options) => client.oauth2.getConsents(options),
+  appName: ({ clientId, ...options }) => client.oauth2.publicClient({ query: { client_id: clientId }, ...options }),
+  revokeConsent: client.oauth2.deleteConsent,
+  authenticatorStatus: ({ fetchOptions }) =>
+    client.$fetch("/authenticator/settings", { ...fetchOptions, method: "GET" }),
+  requestEnrollmentCode: (body) => client.emailOtp.sendVerificationOtp({ ...body, type: "sign-in" }),
+  redeemEnrollmentCode: client.signIn.emailOtp,
+  enrollAuthenticator: client.twoFactor.enable,
+  verifyAuthenticator: client.twoFactor.verifyTotp,
+  regenerateBackupCodes: client.twoFactor.generateBackupCodes
+})
+
+/**
+ * Account settings requests in the browser.
+ *
+ * @category constants
+ */
+export const settingsCalls = makeSettingsCalls(native)

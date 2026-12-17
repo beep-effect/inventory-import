@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSome } from "@effect/vitest/utils"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -35,6 +35,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "../../src/SignIn/SignIn.form.ts"
+import { present } from "../support/sessionView.ts"
 
 // The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps
 // the identity it had, so a log line, a JSON Schema document or a provided service reads the same after the move.
@@ -179,11 +180,6 @@ const actor = Member.make({
   organizationId: OrganizationId.make("org_prairie"),
   organizationName: DisplayName.make("Prairie")
 })
-const present = <A>(value: A): O.Some<A> => {
-  const option = O.some(value)
-  assertSome(option, value)
-  return option
-}
 const common = { features: present(features), error: O.none() } as const
 const memberDetails = { ...common, email: present(email), organizations: [] } as const
 const answered = [

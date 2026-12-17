@@ -18,15 +18,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import * as English from "@beep/locale/English"
 
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { redeemHandoff } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffSignIn } from "@inventory/access-web/Session/BrowserHandoff.component"
-import { changeEmailOpen } from "@inventory/access-web/Session/ChangeEmail.atoms"
-import { ChangeEmailDialog } from "@inventory/access-web/Session/ChangeEmail.component"
-import { passkeySettingsOf, passkeysOpen } from "@inventory/access-web/Session/Passkey.atoms"
+import { passkeySettingsOf } from "@inventory/access-web/Session/Passkey.atoms"
 import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component"
+import { ProfileSettings } from "@inventory/access-web/Session/ProfileSettings.component"
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
-import { accountUsername, saveUsername, usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
-import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
+import { accountUsername, saveUsername } from "@inventory/access-web/Session/Username.atoms"
+import { UsernameSettings } from "@inventory/access-web/Session/Username.component"
 import { codeStepOf, codeStepWaitingOf } from "@inventory/access-web/SignIn/CodeStep.atoms"
 import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
 import { ResetPassword } from "@inventory/access-web/SignIn/ResetPassword.screen"
@@ -38,6 +38,7 @@ import { VerifyAddress } from "@inventory/access-web/SignIn/VerifyAddress.screen
 import { readerWording } from "@inventory/client/Reader.atoms"
 
 import { signInBook } from "../../src/SignIn/SignInWords.catalog.ts"
+import { input } from "../support/input.ts"
 
 expect.addEqualityTesters([
   (left: unknown, right: unknown) =>
@@ -77,12 +78,6 @@ afterEach(() => {
   MutableHashMap.clear(values)
   submitted.mockClear()
 })
-
-const input = (name: string) => {
-  const field = document.querySelector(`input[name="${name}"]`)
-  expect.assert(field instanceof HTMLInputElement)
-  return field
-}
 
 const submit = (field: HTMLInputElement) => {
   const form = field.form
@@ -137,7 +132,6 @@ it("clears a recovery code before sending it to the sign-in card", () => {
 })
 
 it("adds a plain passkey display name and preserves the input", () => {
-  MutableHashMap.set(values, passkeysOpen, true)
   const root = render(React.createElement(PasskeySettings, { member: "member" }))
   const field = input("name")
   refuseDisabledControl(field)
@@ -150,9 +144,8 @@ it("adds a plain passkey display name and preserves the input", () => {
 
 it("submits the username with the previous value from session state", () => {
   const previous = O.some(Redacted.make("oldname"))
-  MutableHashMap.set(values, usernameSettingsOpen, true)
   MutableHashMap.set(values, accountUsername, AsyncResult.success(previous))
-  const root = render(React.createElement(UsernameDialog))
+  const root = render(React.createElement(UsernameSettings))
   const field = input("username")
   refuseDisabledControl(field)
   field.value = "newname"
@@ -226,10 +219,11 @@ it("submits code and password together and sends no code without its password", 
 
 it("requires both current-address code and new address in the same native submit", () => {
   MutableHashMap.set(values, sessionView, { email: O.some(Redacted.make("previous@example.com")) })
-  MutableHashMap.set(values, changeEmailOpen, true)
+  MutableHashMap.set(values, accountUsername, AsyncResult.success(O.none()))
+  MutableHashMap.set(values, codeStepOf("VerifyAddress"), CodeStepState.initial)
   MutableHashMap.set(values, codeStepOf("NewAddress"), CodeStepState.initial)
   MutableHashMap.set(values, codeStepOf("CurrentAddress"), entering("previous@example.com"))
-  const root = render(React.createElement(ChangeEmailDialog))
+  const root = render(React.createElement(ProfileSettings, { features: emailCodes }))
   const code = input("code")
   const email = input("second")
   code.value = "123456"
@@ -250,5 +244,82 @@ it("requires both current-address code and new address in the same native submit
     })
   )
   expect(document.body.textContent).toContain("previous@example.com")
+  ReactDOM.flushSync(() => root.unmount())
+})
+
+const emailCodes = O.some(
+  SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, emailCode: O.some(true) })
+)
+
+it("shows the current email on stages without email codes", () => {
+  MutableHashMap.set(values, sessionView, { email: O.some(Redacted.make("owner@example.com")) })
+  MutableHashMap.set(values, accountUsername, AsyncResult.success(O.none()))
+  const root = render(React.createElement(ProfileSettings, { features: O.none() }))
+  expect(document.body.textContent).toContain("owner@example.com")
+  expect(document.body.textContent).not.toContain("Verify email")
+  expect(document.body.textContent).not.toContain("Change email")
+  ReactDOM.flushSync(() => root.unmount())
+})
+
+it("sends verification to the current email without an editable address", () => {
+  MutableHashMap.set(values, sessionView, { email: O.some(Redacted.make("owner@example.com")) })
+  MutableHashMap.set(values, accountUsername, AsyncResult.success(O.none()))
+  MutableHashMap.set(values, codeStepOf("VerifyAddress"), CodeStepState.initial)
+  MutableHashMap.set(values, codeStepOf("CurrentAddress"), CodeStepState.initial)
+  MutableHashMap.set(values, codeStepOf("NewAddress"), CodeStepState.initial)
+  const root = render(React.createElement(ProfileSettings, { features: emailCodes }))
+  const verify = document.querySelector('[aria-labelledby="profile-verify-email"]')
+  expect(verify?.querySelector("input")).toBeNull()
+  const send = verify?.querySelector('button[type="submit"]')
+  expect.assert(send instanceof HTMLButtonElement)
+  send.click()
+  expect(submitted).toHaveBeenCalledWith(
+    codeStepOf("VerifyAddress"),
+    CodeStepState.Message.cases.Send.make({ address: Redacted.make("owner@example.com") })
+  )
+  ReactDOM.flushSync(() => root.unmount())
+})
+
+it("shows completion after the session reports its new address and allows another change", () => {
+  MutableHashMap.set(values, sessionView, { email: O.some(Redacted.make("next@example.com")) })
+  MutableHashMap.set(values, accountUsername, AsyncResult.success(O.none()))
+  MutableHashMap.set(values, codeStepOf("VerifyAddress"), CodeStepState.initial)
+  MutableHashMap.set(
+    values,
+    codeStepOf("CurrentAddress"),
+    CodeStepState.State.cases.Done.make({ address: Redacted.make("previous@example.com") })
+  )
+  MutableHashMap.set(
+    values,
+    codeStepOf("NewAddress"),
+    CodeStepState.State.cases.Done.make({ address: Redacted.make("next@example.com") })
+  )
+  const root = render(React.createElement(ProfileSettings, { features: emailCodes }))
+  expect(document.body.textContent).toContain("The email is updated.")
+  expect(document.body.textContent).toContain("next@example.com")
+  const changeAgain = document.querySelector('[aria-labelledby="profile-change-email"] button')
+  expect.assert(changeAgain instanceof HTMLButtonElement)
+  expect(changeAgain.textContent).toBe("Change email again")
+  changeAgain.click()
+  expect(submitted).toHaveBeenCalledWith(codeStepOf("CurrentAddress"), CodeStepState.Message.cases.Back.make({}))
+  expect(submitted).toHaveBeenCalledWith(codeStepOf("NewAddress"), CodeStepState.Message.cases.Back.make({}))
+  ReactDOM.flushSync(() => root.unmount())
+})
+
+it("asks the person to restart verification if the code was sent to a different address", () => {
+  MutableHashMap.set(values, sessionView, { email: O.some(Redacted.make("next@example.com")) })
+  MutableHashMap.set(values, accountUsername, AsyncResult.success(O.none()))
+  MutableHashMap.set(values, codeStepOf("VerifyAddress"), entering("previous@example.com"))
+  MutableHashMap.set(values, codeStepOf("CurrentAddress"), CodeStepState.initial)
+  MutableHashMap.set(values, codeStepOf("NewAddress"), CodeStepState.initial)
+  const root = render(React.createElement(ProfileSettings, { features: emailCodes }))
+  const verify = document.querySelector('[aria-labelledby="profile-verify-email"]')
+  expect(verify?.querySelector("input")).toBeNull()
+  expect(verify?.textContent).not.toContain("previous@example.com")
+  const startOver = verify?.querySelector("button")
+  expect.assert(startOver instanceof HTMLButtonElement)
+  expect(startOver.textContent).toBe("Start over")
+  startOver.click()
+  expect(submitted).toHaveBeenCalledWith(codeStepOf("VerifyAddress"), CodeStepState.Message.cases.Back.make({}))
   ReactDOM.flushSync(() => root.unmount())
 })

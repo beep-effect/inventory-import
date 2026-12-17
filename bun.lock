@@ -319,6 +319,7 @@
         "@inventory/kernel": "workspace:*",
         "@inventory/ui": "workspace:*",
         "effect": "catalog:",
+        "uqr": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
@@ -2560,6 +2561,7 @@
     "typescript": "~7.0.2",
     "universal-github-app-jwt": "^2.2.2",
     "unpdf": "^3.0.0",
+    "uqr": "0.1.3",
     "vitest": "^5.1.2",
     "wink-eng-lite-web-model": "1.8.1",
     "wink-nlp": "2.4.0",
@@ -5457,6 +5459,8 @@
     "universal-user-agent": ["universal-user-agent@7.0.3", "", {}, "sha512-TmnEAEAsBJVZM/AADELsK76llnwcf9vMKuPz8JflO1frO8Lchitr0fNaN9d+Ap0BjKtqWqd/J17qeDnXh8CL2A=="],
 
     "unpdf": ["unpdf@3.1.0", "", { "peerDependencies": { "@napi-rs/canvas": "^0.1.69 || ^1.0.0", "pdfjs-dist": "*" }, "optionalPeers": ["@napi-rs/canvas", "pdfjs-dist"] }, "sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg=="],
+
+    "uqr": ["uqr@0.1.3", "", {}, "sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA=="],
 
     "urijs": ["urijs@1.19.11", "", {}, "sha512-HXgFDgDommxn5/bIv0cnQZsPhHDA90NPHD6+c/v21U5+Sx5hoP8+dP9IZXBU1gIfvdRfhG8cel9QNPeionfcCQ=="],
 

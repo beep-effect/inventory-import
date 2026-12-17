@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c683f0a6acc77feaeaf0a24e3ebce1512d3e69ff629a2ec84abd300c57956f71",
+  "review_key": "similar-code:review:v1:116c0fc21c42ae8d8b46419e3f36ced76b5de3c27dd7c6983c396b05d920ce51",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The authenticator browser carries cookies across requests and chooses GET or POST from the presence of a body. EmailCodeFlows.post takes an explicit optional cookie and returns the text, status and every Set-Cookie header for assertions on one POST."
+}

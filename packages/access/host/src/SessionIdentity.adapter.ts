@@ -108,6 +108,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
   static readonly layer = (build: {
     readonly production: boolean
     readonly postgresAuth?: boolean
+    readonly trialPluginRoutes?: boolean
     readonly passkey?: boolean
     readonly authenticator?: boolean
     readonly emailCode?: boolean
@@ -122,6 +123,17 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
         const settings = yield* authSettings(build)
         const providers = configuredProviders(settings)
         const userIds = A.map(decodedSeededAccounts, (account) => account.userId)
+        const stageFeatures = {
+          widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
+          passkey: build.passkey === true ? O.map(settings.publicUrl, (site) => site.protocol === "https:") : O.none(),
+          authenticator: build.authenticator === true ? O.some(true) : O.none(),
+          emailCode: build.emailCode === true ? O.some(true) : O.none(),
+          googleClientId: O.map(providers.google, ({ clientId }) => clientId),
+          microsoft: O.map(providers.microsoft, () => true),
+          sso: build.sso === true ? O.some(true) : O.none(),
+          linkedAccounts: O.some(build.postgresAuth !== true),
+          connectedApps: O.some(build.postgresAuth !== true || build.trialPluginRoutes === true)
+        }
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
         ): Effect.fn.Return<SessionState, StorageUnavailable> {
@@ -131,14 +143,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             ? directory.testAccounts(userIds).pipe(Effect.asSome)
             : Effect.succeedNone
           const features = SignInFeatures.make({
-            widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
-            passkey:
-              build.passkey === true ? O.map(settings.publicUrl, (site) => site.protocol === "https:") : O.none(),
-            authenticator: build.authenticator === true ? O.some(true) : O.none(),
-            emailCode: build.emailCode === true ? O.some(true) : O.none(),
-            googleClientId: O.map(providers.google, ({ clientId }) => clientId),
-            microsoft: O.map(providers.microsoft, () => true),
-            sso: build.sso === true ? O.some(true) : O.none(),
+            ...stageFeatures,
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
             ),

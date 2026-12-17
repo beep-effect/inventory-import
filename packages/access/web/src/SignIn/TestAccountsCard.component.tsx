@@ -58,7 +58,7 @@ export function TestAccountsCard({ offer, pending, busy, submit }: TestAccountsC
                   ))}
                 </ItemContent>
                 <ItemActions>
-                  <Button variant="outline" size="sm" disabled={pending} onClick={() => submit(account)}>
+                  <Button variant="outline" size="touch" disabled={pending} onClick={() => submit(account)}>
                     {busy(account) ? <Spinner /> : null}
                     {say("SignIn")}
                     <span className="sr-only">

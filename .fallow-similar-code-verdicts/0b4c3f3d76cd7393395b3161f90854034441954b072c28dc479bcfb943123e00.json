@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b4c3f3d76cd7393395b3161f90854034441954b072c28dc479bcfb943123e00",
+  "review_key": "similar-code:review:v1:0c2605a31532cd84d1b776c58ffec2f19097c19a94ad4a82a565d69c8da36a45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AuthenticatorProof reads one password or six-digit proof and passes it to the enrollment or recovery callback. ProofForm drives the fresh sign-in machine, including passkey choice, Turnstile, cancellation and recovery-code switching. They share the kit fields and have different submission contracts."
+}

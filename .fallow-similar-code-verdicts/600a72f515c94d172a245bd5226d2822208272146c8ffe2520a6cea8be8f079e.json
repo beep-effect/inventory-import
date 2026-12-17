@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:600a72f515c94d172a245bd5226d2822208272146c8ffe2520a6cea8be8f079e",
+  "review_key": "similar-code:review:v1:76decc4e19b9de10033ddb6be373040e6866619f4ac138595080838422d8c25e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeBetterAuthClient adapts the sign-in SDK and returns outcomes including pending second factors. makeAccountSettings accepts the settings transport, scopes its headers and translates SESSION_NOT_FRESH into a retry request. The settings methods operate on an existing account and have distinct reply schemas."
+}

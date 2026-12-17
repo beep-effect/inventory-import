@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -19,6 +20,7 @@ import {
   APIError,
   createAuthEndpoint,
   createAuthMiddleware,
+  freshSessionMiddleware,
   getAuthoritativeSessionFromCtx,
   sensitiveSessionMiddleware
 } from "better-auth/api"
@@ -183,13 +185,7 @@ const native = twoFactor({
 export const authenticator: AuthPluginDeclaration = {
   id: native.id,
   stores: PluginStores.Enum.Postgres,
-  disabledPaths: [
-    "/two-factor/get-totp-uri",
-    "/two-factor/send-otp",
-    "/two-factor/verify-otp",
-    "/two-factor/disable",
-    "/two-factor/generate-backup-codes"
-  ],
+  disabledPaths: ["/two-factor/get-totp-uri", "/two-factor/send-otp", "/two-factor/verify-otp", "/two-factor/disable"],
   plugins: [
     {
       ...native,
@@ -208,7 +204,8 @@ export const authenticator: AuthPluginDeclaration = {
               Effect.map((account) => ({
                 enabled: member.twoFactorEnabled === true,
                 hasPassword: Boolean(account?.password),
-                email: member.email
+                email: member.email,
+                userId: member.id
               })),
               hook
             )
@@ -222,7 +219,20 @@ export const authenticator: AuthPluginDeclaration = {
             matcher: (ctx) => (ctx.path === sendCode || ctx.path === signInWithCode) && enrollmentRequested(ctx),
             handler: requireMember
           },
-          { matcher: (ctx) => ctx.path === "/two-factor/enable", handler: confirmEnrollment }
+          { matcher: (ctx) => ctx.path === "/two-factor/enable", handler: confirmEnrollment },
+          {
+            matcher: (ctx) => ctx.path === "/two-factor/generate-backup-codes",
+            handler: createAuthMiddleware((ctx) =>
+              Effect.tryPromise({
+                try: () => freshSessionMiddleware(ctx),
+                catch: (error) => (error instanceof APIError ? error : new Cause.UnknownError(error))
+              }).pipe(
+                Effect.catchTag("UnknownError", (error) => Effect.die(error.cause)),
+                Effect.andThen(Effect.sync(() => ctx.setHeader("cache-control", "no-store"))),
+                hook
+              )
+            )
+          }
         ],
         after: [
           ...A.map(native.hooks.after, (challenge) => ({

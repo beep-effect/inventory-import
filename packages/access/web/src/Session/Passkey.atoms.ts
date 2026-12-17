@@ -14,17 +14,10 @@ import { perKey } from "@beep/browser/PerKey"
 import * as SignInState from "../SignIn/SignIn.state.ts"
 import { signInCard } from "../SignIn/SignInCard.atoms.ts"
 import { withFreshSignIn } from "./FreshSignIn.atoms.ts"
-import { refreshSession } from "./Session.atoms.ts"
+import { accountChangeCompleted } from "./Session.atoms.ts"
 
 /**
- * Whether the member opened passkey settings.
- *
- * @category constants
- */
-export const passkeysOpen = Atom.make(false)
-
-/**
- * The current session's passkeys. Each opening fetches the list for the member who opened the dialog.
+ * The passkey list and actions for the member whose Security settings are open.
  *
  * @category constants
  */
@@ -53,7 +46,7 @@ export const signInWithPasskey = Atom.fn((_: void, get) =>
   memberPasskeys.signIn.pipe(
     Effect.map(
       SignInOutcome.match({
-        SignedIn: () => get.set(refreshSession, undefined),
+        SignedIn: () => get.set(accountChangeCompleted, undefined),
         SecondFactorAsked: ({ methods }) =>
           get.set(signInCard, SignInState.Message.cases.SecondFactorAsked.make({ methods }))
       })

@@ -88,7 +88,26 @@ const activeAccountRoutes = HashSet.fromIterable<string>([
   "/passkey/generate-register-options",
   "/passkey/verify-registration",
   "/passkey/list-user-passkeys",
-  "/list-sessions"
+  "/passkey/delete-passkey",
+  "/get-session",
+  "/change-password",
+  "/list-sessions",
+  "/revoke-session",
+  "/list-accounts",
+  "/oauth2/get-consents",
+  "/oauth2/public-client",
+  "/oauth2/delete-consent",
+  "/authenticator/settings",
+  "/two-factor/enable",
+  "/two-factor/generate-backup-codes",
+  "/account-recovery/activity",
+  "/email-otp/send-verification-otp",
+  "/sign-in/email-otp",
+  "/email-otp/request-email-change",
+  "/email-otp/change-email",
+  "/username/current",
+  "/username/claim",
+  "/browser-handoff/start"
 ])
 
 const pendingAccountRoutes = HashSet.fromIterable<string>([
@@ -113,13 +132,19 @@ const requireEmailOwner = Effect.fnUntraced(function* ({
   if (found?.user.id !== account) return yield* Effect.fail(freshAccountChanged())
 })
 
+// Enrollment verifies a code in the signed-in session. Second-factor sign-in verifies the pending challenge.
+const verifiesPendingSignIn = (ctx: GenericEndpointContext) => {
+  if (ctx.path === "/two-factor/verify-totp" && ctx.headers?.get("x-inventory-authenticator") === "enroll") return false
+  return HashSet.has(pendingAccountRoutes, ctx.path)
+}
+
 const requireOriginalAccount = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
 ): Effect.fn.Return<void, APIError> {
   const expected = freshAccount(ctx)
   if (O.isNone(expected)) return
   const current = yield* activeAccount(ctx)
-  if (HashSet.has(pendingAccountRoutes, ctx.path)) {
+  if (verifiesPendingSignIn(ctx)) {
     // With an active session, the native verifier uses that session instead of completing the pending sign-in.
     if (O.isSome(current)) return yield* Effect.fail(freshAccountChanged())
     const pending = yield* pendingAccount(ctx)

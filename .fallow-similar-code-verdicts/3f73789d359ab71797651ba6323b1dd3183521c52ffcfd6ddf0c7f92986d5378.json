@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f73789d359ab71797651ba6323b1dd3183521c52ffcfd6ddf0c7f92986d5378",
+  "review_key": "similar-code:review:v1:45568af75e374166d54c7a2ff59cb181f33c7571a85d3d5e701acca9f4e31b58",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The sign-in code helper sends one stateless JSON POST and reads an optional Set-Cookie header into an Answer. The authenticator browser persists a cookie jar across GET and POST, accepts enrollment headers and returns the Response to each caller."
+}

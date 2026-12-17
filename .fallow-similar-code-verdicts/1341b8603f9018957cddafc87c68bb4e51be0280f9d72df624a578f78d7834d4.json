@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1341b8603f9018957cddafc87c68bb4e51be0280f9d72df624a578f78d7834d4",
+  "review_key": "similar-code:review:v1:581cc9264445673af8d3ac2ad1d5e3504f6f46751a22d77386646c0ba209c064",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ChangeEmailSettings coordinates both address atoms, detects stale account data and resets the flow. Its child AddressProof renders the appropriate CodeStep and supplies the new-address input only when proving the original address. The child never resets either atom."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92ab41c09ff697f3ae7d349d8a97e1c29839f5011e3562b13beaf7a452139857",
+  "review_key": "similar-code:review:v1:f0219263cb6b01d7d80f09cc3ee0a24e74bffa2afda5a3ab9a1ab11b0a4cf0b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "proofProblem handles cancellation, rate limits, challenge and second-factor errors during reauthentication. problemOf handles a password change, including FreshSignInNeeded after cancellation and password-specific refusals. Each returns cases from its own catalogue."
+}

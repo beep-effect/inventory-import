@@ -1093,15 +1093,15 @@ describe("the screen that creates a first organization", () => {
   })
 
   it.effect(
-    "offers authenticator settings beside organization creation when the site enables authenticators",
+    "links to account settings before organization creation on both kinds of stage",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const withoutAuthenticator = yield* drawNoOrganization(inNoOrganization)
       expect(withoutAuthenticator).toContain("Create your organization")
-      expect(withoutAuthenticator).not.toContain("Authenticator app")
+      expect(withoutAuthenticator).toContain('href="/settings/profile">Settings</a>')
 
       const withAuthenticator = yield* drawNoOrganization(inNoOrganizationWithAuthenticator("operator@example.com"))
       expect(withAuthenticator).toContain("Create your organization")
-      expect(withAuthenticator).toContain("Authenticator app")
+      expect(withAuthenticator).toContain('href="/settings/profile">Settings</a>')
     })
   )
 })
