@@ -5,7 +5,7 @@
  */
 
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -81,7 +81,7 @@ function ChannelButtons({
           Clear
         </Button>
       ) : null}
-      <Button type="submit" size="touch" disabled={waiting || Equal.equals(saved, shown)}>
+      <Button type="submit" size="touch" disabled={waiting || Eq.equals(saved, shown)}>
         Save
       </Button>
     </div>

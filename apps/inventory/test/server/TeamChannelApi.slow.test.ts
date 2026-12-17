@@ -7,7 +7,6 @@
 import { layer } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { InvalidTeamChannel } from "@inventory/catalog-contract/Catalog.contract"
@@ -30,9 +29,9 @@ layer(TypedApp)("team channel permissions", (it) => {
       const read = yield* imports.teamChannel().pipe(editor, Effect.orDie)
       assertSome(read.channelId, "123456789012345678")
       const refusedSave = yield* save("456").pipe(editor, Effect.flip, Effect.orDie)
-      assertTrue(S.is(Forbidden)(refusedSave))
+      assertTrue(Forbidden.is(refusedSave))
       const refusedClear = yield* imports.clearTeamChannel().pipe(editor, Effect.flip, Effect.orDie)
-      assertTrue(S.is(Forbidden)(refusedClear))
+      assertTrue(Forbidden.is(refusedClear))
       for (const value of ["", "#general", "123456789012345678901"]) {
         const failure = yield* save(value).pipe(admin, Effect.flip, Effect.orDie)
         assertTrue(InvalidTeamChannel.is(failure))
