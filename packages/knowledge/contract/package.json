@@ -16,6 +16,9 @@
     "./*.catalog": "./src/*.catalog.ts",
     "./*.id": "./src/*.id.ts",
     "./*.value": "./src/*.value.ts",
+    "./*.payload": "./src/*.payload.ts",
+    "./*.port": "./src/*.port.ts",
+    "./*.rejection": "./src/*.rejection.ts",
     "./internal/*": null
   },
   "scripts": {
@@ -34,6 +37,7 @@
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@inventory/kernel": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
