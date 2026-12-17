@@ -23,6 +23,7 @@ import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/Im
 import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
+import { DeciderOff } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
@@ -90,7 +91,7 @@ export const CatalogSuggester = SuggesterFromSettings.pipe(Layer.provide(FetchHt
  * the rows `ItemRowStoreD1` writes through `ItemPagesD1`, and the lists of confirmed imports and of the values imports
  * wrote through `ImportListStoreD1` (today's `importDraft`, `importBatch`, `item` and `importChange`), on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
- * the rows the import store writes.
+ * the rows the import store writes. This layer also supplies the suggester and a scorer with no key.
  *
  * @category layers
  */
@@ -104,7 +105,8 @@ export const CatalogStoresD1 = Layer.mergeAll(
   SuggestionStoreD1,
   ImportListStoreD1,
   ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1)),
-  CatalogSuggester
+  CatalogSuggester,
+  DeciderOff
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**

@@ -135,6 +135,7 @@ import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
@@ -346,6 +347,7 @@ type MemoryHost<A, E, R, E2, R2> = {
     | SuggestionStore
     | Context.Service.Identifier<typeof Suggester>
     | Context.Service.Identifier<typeof SuggesterStatus>
+    | Context.Service.Identifier<typeof Decider>
     | ImportListStore,
     E2,
     R2
@@ -355,7 +357,12 @@ type MemoryHost<A, E, R, E2, R2> = {
 /**
  * The app's models as the site's Worker reaches them: the server Api's client, built for one call (in a Worker, a
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
- * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemoryHost`'s.
+ * the only one a page reaches.
+ *
+ * **Details**
+ *
+ * `overBinding` reaches the model Worker. The in-memory host supplies the catalog's stores and model adapters,
+ * including the scorer used by a suggestion pass.
  *
  * @category services
  */

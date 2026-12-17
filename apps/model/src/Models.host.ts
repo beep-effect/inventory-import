@@ -32,6 +32,7 @@ import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/Take
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
@@ -101,7 +102,8 @@ export class HostedModels extends Context.Service<HostedModels, HostedModelsShap
  * read judged by `sessions`, the one session lookup: the usage model, the catalog's (host-14) and the access model's.
  * The platform, the lookup and the stores are built once and each model is built over them, so they share one
  * platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write and
- * read `catalogStores`: the Worker's D1 stores (`CatalogStoresD1`), on a test database or their twins in a test. The
+ * read `catalogStores`. The layer also supplies the suggester and scorer. The Worker uses `CatalogStoresD1`.
+ * a test can supply the layer over its own database or use memory twins. The
  * access model's projection and queries write and read `accessStores` the same way (`AccessStoresD1`, or
  * `AccessModelStoresMemory` in a test). Every model's Apis sign their receipts with the one key `receipts` builds, so
  * a member's read waits for a write the server's Api took (`Domain.ReceiptKey`): without it, a read sent with the receipt of a write it may not yet
@@ -125,6 +127,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
     | SuggestionStore
     | Context.Service.Identifier<typeof Suggester>
     | Context.Service.Identifier<typeof SuggesterStatus>
+    | Context.Service.Identifier<typeof Decider>
     | ImportListStore,
     E3,
     R3
@@ -188,6 +191,7 @@ export const modelsWorker = Effect.gen(function* () {
  * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.layer.ts`), or none in a test, which records
  * its spans with a tracer of its own.
  *
+ * @see {@link modelsOn} for the stores and suggestion systems the host supplies
  * @category programs
  */
 export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(host: {
@@ -205,6 +209,7 @@ export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(host: 
     | SuggestionStore
     | Context.Service.Identifier<typeof Suggester>
     | Context.Service.Identifier<typeof SuggesterStatus>
+    | Context.Service.Identifier<typeof Decider>
     | ImportListStore,
     E4,
     R4

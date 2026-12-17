@@ -21,7 +21,13 @@ import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
-import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import {
+  Suggestion,
+  storedSuggestion,
+  suggestionField
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { SuggestionBy } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { SuggestionScore } from "@inventory/catalog-contract/Suggestion/values/SuggestionScore.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -32,6 +38,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { Actor, actingAs } from "../Actor/Actor.context.ts"
 import { CallAllowance } from "../Answer/CallAllowance.external.ts"
+import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { reviewDraft } from "../Draft/DraftReview.rules.ts"
 import { DraftStore } from "../Draft/DraftStore.port.ts"
 import { Import } from "../Import/Import.aggregate.ts"
@@ -40,6 +47,8 @@ import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { NotReady } from "../internal/stepRetry.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
+import { ModelAvailability } from "../values/ModelAvailability.value.ts"
+import { Decider } from "./Decider.external.ts"
 import { Suggester } from "./Suggester.external.ts"
 import { SuggesterStatus } from "./SuggesterStatus.external.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
@@ -116,18 +125,19 @@ type Ran = S.Struct.Type<typeof result>
 type Steps = WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
 
 /**
- * Take one call when a model will be asked, ask it, pass every answer through the guard, store what passes with one
- * audit line, and end the pass on the import with what happened.
+ * Work out suggestions, score guarded model fixes when calls are available, store the suggestions with one audit
+ * line, and end the pass on the import.
  *
  * **Details**
  *
- * Three steps, each recorded once: what was worked out (the model's answer is never asked for twice by a replay),
- * the write, and the import's `EndSuggestionPass`. The call is taken under the run's key, so a step tried again takes
- * no second call. With nothing open in the file, no model, a day that is used up or a model that fails, the rules
- * answer and the lines say why. A store that is not reached after the step's tries ends the pass as `Failed`, with
- * nothing made, so the person can ask again. A model proposes and never writes: nothing but suggestions and their
- * line is stored.
+ * The work, scoring availability, each scoring take and answer, the write and the end on the import are recorded
+ * activities. Scoring uses the suggestion IDs from the work activity, so a replay reads the same recorded results.
+ * Each take also has a stable receipt key. A refused or failed score leaves the guarded suggestion intact, and a
+ * used-up day leaves the remaining fixes unscored. With no suggestion model, no questions, a used-up suggestion
+ * allowance or a failed suggestion answer, the rules answer and the lines say why. If the store cannot be reached
+ * after retries, the pass ends as `Failed` so the person can ask again.
  *
+ * @see {@link Decider} for the scorer's question and availability
  * @category layers
  */
 export const SuggestionPassLive = SuggestionPass.toLayer(
@@ -137,6 +147,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
     const store = yield* SuggestionStore
     const model = yield* Suggester
     const modelStatus = yield* SuggesterStatus
+    const decider = yield* Decider
     const allowance = yield* CallAllowance
     const random = yield* SecureRandom.SecureRandom
     return Effect.fn("SuggestionPass.run")(function* ({
@@ -196,6 +207,56 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         )
         return Worked.make({ fileName, suggestions, answeredBy: proposed.answeredBy, lines: proposed.lines, audit, at })
       })
+      const scoreSuggestions = Effect.fnUntraced(function* (
+        found: Worked
+      ): Effect.fn.Return<Worked, never, RuntimeContext | Steps> {
+        if (!A.some(found.suggestions, (suggestion) => SuggestionBy.guards.Model(suggestion.by))) return found
+        const availability = yield* Activity.make({
+          name: "SuggestionPass.scoreStatus",
+          success: ModelAvailability,
+          execute: Effect.map(decider.status(), (status) => status.availability)
+        })
+        if (!ModelAvailability.is.On(availability)) return found
+
+        let usedUp = false
+        const suggestions = yield* Effect.forEach(
+          found.suggestions,
+          Effect.fnUntraced(function* (
+            suggestion: Suggestion
+          ): Effect.fn.Return<Suggestion, never, RuntimeContext | Steps> {
+            if (usedUp || !SuggestionBy.guards.Model(suggestion.by)) return suggestion
+            const taken = yield* Activity.make({
+              name: `SuggestionPass.scoreTake/${suggestion.id}`,
+              success: AllowanceAnswer,
+              execute: allowance.take({
+                organizationId,
+                memberId: by,
+                role,
+                purpose: "Score",
+                key: `score/${key}/${suggestion.id}`
+              })
+            })
+            usedUp = AllowanceAnswer.guards.UsedUp(taken)
+            if (!AllowanceAnswer.guards.Taken(taken)) return suggestion
+
+            const field = suggestionField(suggestion)
+            const change = Suggestion.guards.Column(suggestion)
+              ? { from: "", to: field, heading: O.some(suggestion.heading) }
+              : { from: suggestion.from, to: suggestion.to, heading: O.none<string>() }
+            const score = yield* Activity.make({
+              name: `SuggestionPass.score/${suggestion.id}`,
+              success: S.OptionFromNullOr(SuggestionScore),
+              execute: decider.score({ field, ...change, basis: suggestion.basis }).pipe(
+                Effect.map((answer) => answer.probability),
+                Effect.option
+              )
+            })
+            return Suggestion.make({ ...suggestion, score })
+          }),
+          { concurrency: 1 }
+        )
+        return Worked.make({ ...found, suggestions })
+      })
       // The write, and how many of this pass's suggestions are stored after it: counted from what is stored, so a
       // write tried again after it landed still says what the pass made.
       const keep = Effect.fn("SuggestionPass.keep")(function* (
@@ -239,6 +300,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
           Effect.map((made) => PassOutcome.cases.Done.make({ made, answeredBy: found.answeredBy, lines: found.lines }))
         )
       const outcome = yield* worked.pipe(
+        Effect.flatMap(scoreSuggestions),
         Effect.flatMap(kept),
         Effect.orElseSucceed(() => PassOutcome.cases.Failed.make({}))
       )
