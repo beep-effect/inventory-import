@@ -1249,27 +1249,29 @@ const againstMain = (run: {
   })
 
 /**
- * What a run reads. Named on the command line (`named`): what an edit is answered with at once. By file (`changed`):
- * as the whole run holds each file, and a change that names no file the law reads reads none; `held` is then the
- * ledger's lines for the changed files, and otherwise the whole ledger.
+ * What a run reads. Named on the command line: what an edit is answered with at once. By file (`changed`): as the
+ * whole run holds each file, and a change that names no file the law reads reads none; `held` is then the ledger's
+ * lines for the changed files, and otherwise the whole ledger. A run is `quiet` when it answers an edit, by name or
+ * against main's ledger (`main`): it says only what the edit added.
  */
 const scopeOf = (run: {
   readonly changed: O.Option<ReadonlyArray<string>>
+  readonly main: EditLedger | undefined
   readonly only: ReadonlyArray<string>
   readonly listed: ReadonlyArray<string>
 }): {
-  readonly named: boolean
+  readonly quiet: boolean
   readonly files: ReadonlyArray<string>
   readonly held: (ledger: Ledger) => Ledger
 } =>
   O.match(run.changed, {
     onNone: () => ({
-      named: A.isReadonlyArrayNonEmpty(run.only),
+      quiet: A.isReadonlyArrayNonEmpty(run.only),
       files: namedIn({ asked: run.only, listed: run.listed }),
       held: (ledger: Ledger) => ledger
     }),
     onSome: (changed) => ({
-      named: false,
+      quiet: run.main !== undefined,
       files: A.filter(run.listed, (file) => A.contains(changed, file)),
       held: (ledger: Ledger) => R.filter(ledger, (_, file: string) => A.contains(changed, file))
     })
@@ -1358,10 +1360,10 @@ const ledgerOf = Effect.fnUntraced(function* (run: {
   readonly first: O.Option<string>
 }): Effect.fn.Return<Result.Result<Ledger, string>, RepoError, Repo> {
   if (O.isNone(run.spec.ledger)) return Result.succeed<Ledger>({})
-  if (run.main !== undefined && O.isSome(run.first)) {
-    return Result.succeed(yield* run.main({ file: run.first.value, shard: run.spec.ledger.value }))
-  }
-  return yield* readLedger(run.spec.ledger.value)
+  if (run.main === undefined) return yield* readLedger(run.spec.ledger.value)
+  // An edit of a file the law does not read holds nothing, and reads no ledger.
+  if (O.isNone(run.first)) return Result.succeed<Ledger>({})
+  return Result.succeed(yield* run.main({ file: run.first.value, shard: run.spec.ledger.value }))
 })
 
 /**
@@ -1438,18 +1440,15 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
   const repo = yield* Repo
   const listed = yield* law.edit === undefined ? listedFiles(spec) : law.edit.files
   if (Result.isFailure(listed)) return refusedWith([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
-  const { named, files, held } = scopeOf({
+  const main = law.edit?.main
+  const { quiet, files, held } = scopeOf({
     changed,
+    main,
     listed: listed.success,
     only: A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
   })
-  const main = law.edit?.main
-  const first = A.head(files)
-  if (main !== undefined && O.isNone(first)) return []
-  const ledger = yield* ledgerOf({ spec, main, first })
+  const ledger = yield* ledgerOf({ spec, main, first: A.head(files) })
   if (Result.isFailure(ledger)) return refusedWith([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
-  // An edit is answered at once, by name or against main's ledger: only what the edit added is said.
-  const quiet = named || main !== undefined
   const found = yield* Effect.forEach(
     files,
     (file) => saidOf({ spec, file, edit: law.edit, ledger: ledger.success, quiet }),
