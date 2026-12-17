@@ -528,7 +528,8 @@ export const removeStoredPerson = Effect.fnUntraced(function* (
  * Removes a member from the organization. Refused with {@link LastAdmin} when it would leave no admin. In an organization
  * the access model holds, the handler sends {@link RemoveMember.Command} and waits up to ten seconds for the member
  * to disappear from the list. If the list still lags, {@link ListBehind} returns the previous member record
- * and explains the delay.
+ * and explains the delay. Use {@link removeStoredPerson} to confirm a held removal before founding without
+ * sending a command to the model.
  *
  * @category programs
  */

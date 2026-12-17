@@ -272,3 +272,17 @@ On the six splits, the edits link the layer's output, the in-memory ports, the
 shared reference and the admins of both test organizations. The membership re-export
 describes the three states directly because re-exporting `MembershipLink` does not
 bind it locally and an import used only in prose failed CI on PR #2064.
+
+[PR #2079](https://github.com/beep-effect/inventory-import/pull/2079) merged
+as `489eef26e1` after the required checks passed on `34cd3a714b`. The subsequent
+[preview cleanup](https://github.com/beep-effect/inventory-import/actions/runs/49977782327/job/154051324043)
+failed. The full reread took 26 minutes 49 seconds and made 68 calls. Both
+ballots covered the same 765 distinct items in 148 batches. The previous
+seven findings cleared. Eight other blocks remained open, none escalated.
+
+Both readers wanted the account link state on `isLinkedTo`. The seven splits
+concerned stored removal before founding, proved rule kinds, the list after
+an add, the three tagged write outcomes, the people named in the story
+header, the unfounded organization and Priya's missing account. The follow-up
+links these on top of `c46ee6a8fd`, which also changed the removal handler
+and added a port. The next full inventory must include those changes.

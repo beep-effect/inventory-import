@@ -1,5 +1,6 @@
 /**
- * Generate access values from production schemas, including {@link AccessSeedInput} and every tagged write outcome.
+ * Generate access values from production schemas, including {@link AccessSeedInput} and the tagged outcomes
+ * of adding a person ({@link AddWrite}), changing a role ({@link RoleWrite}) and removing a person ({@link RemoveWrite}).
  *
  * @packageDocumentation
  */

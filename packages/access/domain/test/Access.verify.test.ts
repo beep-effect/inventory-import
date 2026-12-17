@@ -43,7 +43,7 @@ const ProvedKind = LiteralKit(["invariant", "transition", "relation"]).annotate(
   description: "A kind of rule a proof covers: an aggregate's invariant or transition, a decision's rule, a relation"
 })
 
-/** The lock's rules of a kind a proof covers, by the names the report gives them. */
+/** Report names for the rules in the lock whose kinds pass {@link ProvedKind}. */
 const mustStayProved = A.map(
   A.filter(R.toEntries(lock.rules.Access), ([, rule]) => ProvedKind.is(rule.kind)),
   ([name]) => name

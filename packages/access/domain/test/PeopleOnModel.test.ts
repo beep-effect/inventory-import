@@ -81,7 +81,7 @@ const model = (answers: Partial<MemberCommandsShape>) => MemberCommands.of({ ...
 /** The commit position that {@link MemberCommandsShape.people} must wait for after an act. */
 const committed: Query.AtLeastInput = [{ stream: "Member/mem_marcus", version: 3 }]
 
-/** The person an add made, as the model's list shows them. */
+/** The person {@link MemberCommandsShape.people} should list after an add. */
 const listed = (command: AddMember.Command): Person =>
   Person.make({
     memberId: command.memberId,
