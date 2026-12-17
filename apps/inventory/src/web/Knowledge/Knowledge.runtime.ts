@@ -116,13 +116,16 @@ const refusalOf = (response: HttpClientResponse.HttpClientResponse) =>
   )
 
 /** Posts `body` to `path` and reads the answer as `answer`, or the refusal it names. */
-const posted = <A, B>(call: {
+const posted = <
+  Sent extends S.Constraint & { readonly EncodingServices: never },
+  Answer extends S.Constraint & { readonly DecodingServices: never }
+>(call: {
   readonly http: HttpClient.HttpClient
   readonly path: string
-  readonly sent: S.Codec<A, unknown>
-  readonly body: A
-  readonly answer: S.Codec<B, unknown>
-}): Effect.Effect<B, KnowledgeCallFailure> =>
+  readonly sent: Sent
+  readonly body: Sent["Type"]
+  readonly answer: Answer
+}): Effect.Effect<Answer["Type"], KnowledgeCallFailure> =>
   HttpClientRequest.post(call.path).pipe(
     HttpClientRequest.schemaBodyJson(call.sent)(call.body),
     Effect.flatMap((request) => call.http.execute(request)),
@@ -153,7 +156,7 @@ export const KnowledgeClientLive = Layer.effect(
         answer: PendingProposalAnswer
       })
     const accept: KnowledgeClientShape["accept"] = (payload) =>
-      posted<AcceptPayload, RulingRecorded>({
+      posted({
         http,
         path: routes.accept,
         sent: AcceptPayload,
@@ -161,7 +164,7 @@ export const KnowledgeClientLive = Layer.effect(
         answer: RulingRecorded
       })
     const reject: KnowledgeClientShape["reject"] = (payload) =>
-      posted<RejectPayload, RulingRecorded>({
+      posted({
         http,
         path: routes.reject,
         sent: RejectPayload,
