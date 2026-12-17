@@ -93,6 +93,22 @@ whose dependencies are installed (`bun install`); in one without them it fails b
 
 No harness can undo an edit from this hook: each hears the refusal after the file is written.
 
+### Check which edit hook a session used
+
+Run `bun run beep hook sessions` in the clone. Each row shows the last observed file check,
+its outcome, the route, the source checkout's HEAD, the edit code digest and the last time a
+file passed. Compare HEAD with the printed local `origin/main`. The command does not fetch.
+A local checkout can have uncommitted changes, so also compare the digest. A missing digest
+means the version could not be established. A refusal shows the hook caught a problem.
+
+`Shared` means the selected shared program ran. `Local` includes intentional local calls and
+fallbacks. `Relayed` means another checkout answered. Its revision can be unknown with older
+hooks. Session hashes use the clone's common Git directory, harness and the first nonblank
+`session_id`, `sessionId` or `conversation_id` in the original payload. Only the hash goes
+into the existing local edit log. The report abbreviates hashes and counts unidentified records
+separately. It covers the current log and its previous rotation. A quiet session can remain
+listed after it exits, and a session with no recorded edits cannot appear.
+
 ### Share hook programs across worktrees
 
 `bun install` sets up shared hooks automatically. Its prepare step runs

@@ -30,6 +30,7 @@ import {
 } from "../src/commands/Check/Pressure.task.ts"
 import { CensusSpan, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { EditRecord, EditTimes, LawCount } from "../src/commands/Hook/EditOnce.schema.ts"
+import { sessionReport } from "../src/commands/Hook/HookSessions.task.ts"
 import { LateChecksFinding, lateCheckFindings } from "../src/commands/Laws/LateChecks.check.ts"
 import { ToldEntry } from "../src/commands/Orchestrator/Tell.schema.ts"
 
@@ -59,9 +60,33 @@ describe("a window's refusals", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const line = yield* EditRecord.FromJson.decodeEffect(oldLine)
       expect(line.hookDigest).toEqual(O.none())
+      expect(line.sessionHash).toEqual(O.none())
+      expect(line.hookRevision).toEqual(O.none())
+      expect(line.hookRoute).toEqual(O.none())
       expect(line.harness).toEqual(O.none())
       expect(line.peak).toEqual(O.none())
       expect(line.ms.total).toBe(10)
+    })
+  )
+
+  it.effect(
+    "reports the latest route and the last pass by time without assigning old lines to a session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const old = yield* EditRecord.FromJson.decodeEffect(oldLine)
+      const sessionHash = O.some(Str.repeat(64)("a"))
+      const passed = EditRecord.make(Struct.assign(old, { sessionHash }))
+      const refused = EditRecord.make(
+        Struct.assign(passed, {
+          at: DateTime.makeUnsafe("2026-12-05T11:00:00.000Z"),
+          outcome: "Refused" as const,
+          hookRoute: O.some("Local" as const)
+        })
+      )
+      const report = sessionReport([refused, old, passed])
+      expect(report).toContain("Unattributed file records: 1")
+      expect(report).toContain(
+        "aaaaaaaaaaaa  2026-12-05T11:00:00.000Z  Refused  Local  unknown  unknown  2026-12-05T10:00:00.000Z"
+      )
     })
   )
 

@@ -246,6 +246,17 @@ export const hookRedactCommand = Command.make("redact", {}, () => redactHook()).
   })
 )
 
+const sessionsCommand = Command.make("sessions", {}, () =>
+  Effect.promise(() => import("./HookSessions.task.ts")).pipe(
+    Effect.flatMap(({ hookSessions }) => hookSessions),
+    within(hereRepo),
+    Effect.flatMap(Console.log)
+  )
+).pipe(
+  Command.withDescription("Show the last edit hook revision, route and successful check for each observed session"),
+  example({ words: "", does: "Shows retained session hashes and counts unattributed edits separately" })
+)
+
 /** Refresh merged programs on demand, independently of dependency installation. */
 const shareCommand = Command.make(
   "share",
@@ -286,6 +297,7 @@ export const hookCommand = Command.make("hook").pipe(
       hookIdiomsCommand,
       hookSchemaIdiomCommand,
       hookRedactCommand,
+      sessionsCommand,
       shareCommand
     )
   )
