@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { EvidenceReader } from "./WorkItem/EvidenceReader.port.ts"
 import { GetPulse, GetPulseLive } from "./WorkItem/GetPulse.query.ts"
 import { GetReviewMeasures, GetReviewMeasuresLive } from "./WorkItem/GetReviewMeasures.query.ts"
 import { GetWorkItem, GetWorkItemLive } from "./WorkItem/GetWorkItem.query.ts"
@@ -16,7 +17,10 @@ import { ListMyProposals, ListMyProposalsLive } from "./WorkItem/ListMyProposals
 import { ListOpenBlockers, ListOpenBlockersLive } from "./WorkItem/ListOpenBlockers.query.ts"
 import { ListReviewQueue, ListReviewQueueLive } from "./WorkItem/ListReviewQueue.query.ts"
 import { OpenEvidence, OpenEvidenceLive } from "./WorkItem/OpenEvidence.query.ts"
+import type { PlanSteps } from "./WorkItem/PlanSteps.port.ts"
+import type { ProposalRows } from "./WorkItem/ProposalRows.port.ts"
 import { ProposalRowsLive, ProposalRowsProjection } from "./WorkItem/ProposalRows.projection.ts"
+import type { VersionRows } from "./WorkItem/VersionRows.port.ts"
 import { VersionRowsLive, VersionRowsProjection } from "./WorkItem/VersionRows.projection.ts"
 import { WorkItem } from "./WorkItem/WorkItem.aggregate.ts"
 import { $I } from "./internal/identity.ts"
@@ -44,6 +48,20 @@ export class Knowledge extends Domain.Model(
   },
   $I.named("Knowledge", { description: "Publication histories for numbered goal steps." })
 ) {}
+
+/**
+ * The ports a host gives the knowledge model's handlers: the rows its two projections keep, and the sources its reads
+ * open.
+ *
+ * **Details**
+ *
+ * `ProposalRows` and `VersionRows` are the projections' rows; `EvidenceReader` opens a cited pointer for
+ * `OpenEvidence`, and `PlanSteps` lists the plan steps `GetPulse` counts.
+ *
+ * @see {@link KnowledgeHandlers} for the handlers that ask for them
+ * @category services
+ */
+export type KnowledgeModelPorts = ProposalRows | VersionRows | EvidenceReader | PlanSteps
 
 /**
  * Serve the queries and maintain both projections on the host's ports.

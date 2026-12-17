@@ -44,6 +44,7 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { processReceiptKey, workerOn } from "@inventory/model-app/Models"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 
@@ -169,6 +170,7 @@ export const signedInWorker = Effect.fnUntraced(function* ({
     }),
     catalogStores: CatalogTwins,
     accessStores: AccessModelStoresMemory,
+    knowledgeStores: KnowledgeModelStoresMemory,
     receipts: processReceiptKey,
     telemetry: Layer.empty
   })

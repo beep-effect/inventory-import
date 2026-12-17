@@ -11,6 +11,8 @@ options:
   - "Inside apps/knowledge"
 recommended: "Fourth model in apps/model"
 answer: "Fourth model in apps/model"
+governs:
+  - apps/model/src/Knowledge.host.ts
 ---
 
 # The knowledge model is a fourth model in apps/model

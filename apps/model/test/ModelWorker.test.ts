@@ -63,6 +63,9 @@ import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImp
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
+import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
+import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
@@ -213,7 +216,8 @@ type Serving = { readonly commands: ReadonlyArray<{ readonly tag: string }> }
 const declared: R.ReadonlyRecord<HostedModel, R.ReadonlyRecord<ApiSegment, Serving>> = {
   usage: { member: UsageMemberApi, server: UsageServerApi },
   catalog: { member: CatalogMemberApi, server: CatalogServerApi },
-  access: { member: AccessMemberApi, server: AccessServerApi }
+  access: { member: AccessMemberApi, server: AccessServerApi },
+  knowledge: { member: KnowledgeMember, server: KnowledgeServer }
 }
 
 describe("the Apis at each hosted model's two addresses", () => {
@@ -260,6 +264,7 @@ describe("the model's Worker", () => {
         sessions: PeopleStillIn,
         catalogStores: CatalogTwins,
         accessStores: AccessModelStoresMemory,
+        knowledgeStores: KnowledgeModelStoresMemory,
         receipts: processReceiptKey
       })
     )
@@ -576,6 +581,7 @@ describe("the model's Worker at the access model's admin address", () => {
       sessions: OperatorNamed,
       catalogStores: CatalogTwins,
       accessStores: AccessModelStoresMemory,
+      knowledgeStores: KnowledgeModelStoresMemory,
       receipts: processReceiptKey
     })
   )("behind its own operator check", (it) => {

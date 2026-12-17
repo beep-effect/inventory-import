@@ -86,6 +86,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import { saidPerCall } from "@inventory/model-app/TestBinding"
@@ -641,6 +642,7 @@ test(
           Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         ),
         accessStores: AccessModelStoresMemory,
+        knowledgeStores: KnowledgeModelStoresMemory,
         receipts: processReceiptKey
       })
     )

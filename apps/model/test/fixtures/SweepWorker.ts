@@ -22,6 +22,7 @@ import type { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/valu
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import { makeConfirmPlanSweep } from "../../src/ConfirmPlanSweep.host.ts"
@@ -33,6 +34,7 @@ const Hosted = modelsOn({
   sessions: PeopleStillIn,
   catalogStores: CatalogTwins,
   accessStores: AccessModelStoresMemory,
+  knowledgeStores: KnowledgeModelStoresMemory,
   receipts: processReceiptKey
 })
 

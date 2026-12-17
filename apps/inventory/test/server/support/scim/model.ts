@@ -10,6 +10,7 @@ import type { D1 } from "@beep/d1/D1"
 
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import type { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { processReceiptKey, workerOn } from "@inventory/model-app/Models"
 import { sessionsOver } from "@inventory/model-app/SignIn"
@@ -29,6 +30,7 @@ export const modelTransport = Effect.fn("test.modelTransport")(function* (stores
     platform: InMemoryPlatform.make().layer,
     catalogStores: CatalogStoresD1,
     accessStores: AccessModelStoresMemory,
+    knowledgeStores: KnowledgeModelStoresMemory,
     receipts: processReceiptKey,
     telemetry: Layer.empty,
     sessions: sessionsOver({ auth: stores.auth, directory: stores.directory, secureCookies: false })
