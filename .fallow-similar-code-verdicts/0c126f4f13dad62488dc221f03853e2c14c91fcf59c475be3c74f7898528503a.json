@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c126f4f13dad62488dc221f03853e2c14c91fcf59c475be3c74f7898528503a",
+  "review_key": "similar-code:review:v1:4ceb8e8b361b122c41a45fc7e8a0d715aae136a85da3731ab2ba487cb85074e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialSignIn obtains a PostgreSQL pool and trial plugin configuration. signIn binds the D1 database and optional demo workspace to the common auth composition. Sharing the stage-specific construction would mix distinct adapter and plugin prerequisites."
+}

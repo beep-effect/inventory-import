@@ -103,6 +103,13 @@ describe("fresh account binding", () => {
         yield* client.signOut
       }).pipe(withFreshAccount("original"))
       yield* client.setActiveOrganization("another-org")
+      yield* Effect.gen(function* () {
+        yield* client.requestCode(credentials.email)
+        yield* client.redeemCode({ email: credentials.email, code: Redacted.make("123456") })
+      }).pipe(
+        Effect.provideService(ChallengeResponse, O.some(Redacted.make("email-proof"))),
+        withFreshAccount("original")
+      )
 
       expect(callsOf(requestFetch)).toStrictEqual([
         { path: "/api/auth/sign-in/email", account: "original", challenge: "turnstile-proof" },
@@ -112,7 +119,9 @@ describe("fresh account binding", () => {
         { path: "/api/auth/two-factor/verify-backup-code", account: "original", challenge: null },
         { path: "/api/auth/organization/set-active", account: "original", challenge: null },
         { path: "/api/auth/sign-out", account: null, challenge: null },
-        { path: "/api/auth/organization/set-active", account: null, challenge: null }
+        { path: "/api/auth/organization/set-active", account: null, challenge: null },
+        { path: "/api/auth/email-otp/send-verification-otp", account: "original", challenge: "email-proof" },
+        { path: "/api/auth/sign-in/email-otp", account: "original", challenge: "email-proof" }
       ])
     })
   )

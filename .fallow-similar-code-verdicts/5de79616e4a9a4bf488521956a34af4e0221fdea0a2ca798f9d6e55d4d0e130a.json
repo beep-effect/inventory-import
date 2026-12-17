@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5de79616e4a9a4bf488521956a34af4e0221fdea0a2ca798f9d6e55d4d0e130a",
+  "review_key": "similar-code:review:v1:df15322a3447fc66f56f3f8b924e46a15a9f73dd5c2eb4dc553e9afa294b3c79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ProofChoices routes first credentials to CredentialChoices and switches between authenticator and recovery proof for an existing challenge. CredentialChoices offers password, passkey and email according to stage flags. The challenge must never send a new first credential."
+}
