@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
- * One JSON-RPC call to an MCP route.
+ * One JSON-RPC call to an MCP route
  *
  * **Details**
  *
