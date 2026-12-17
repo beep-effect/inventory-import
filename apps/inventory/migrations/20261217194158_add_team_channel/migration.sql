@@ -1,5 +1,5 @@
 CREATE TABLE `teamChannel` (
-	`organizationId` text PRIMARY KEY,
+	`organizationId` text PRIMARY KEY NOT NULL,
 	`channelId` text NOT NULL,
 	`setBy` text NOT NULL,
 	`setAt` text NOT NULL,
