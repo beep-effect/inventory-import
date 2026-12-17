@@ -29,6 +29,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * `otherThan` walks the whole group. Code that needs every row's rivals works a group out once instead.
  *
+ * @see {@link RivalGroup.Encoded} for the ids a caller supplies, in the group's order.
  * @category models
  */
 export class RivalGroup extends S.Class<RivalGroup, { readonly brand: unique symbol }>($I.id("RivalGroup"))(
@@ -59,6 +60,7 @@ export declare namespace RivalGroup {
   /**
    * `RivalGroup` as it is encoded.
    *
+   * @see {@link RivalGroup} for the schema that reads this input.
    * @category models
    */
   export interface Encoded {

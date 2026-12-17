@@ -648,6 +648,7 @@ export declare namespace UnitTotal {
  * The list is held once per group, not once per row: a SKU on thousands of rows costs one list of thousands. Code that
  * needs every row's rivals indexes the groups once instead of calling `rivalsNamed` for each row.
  *
+ * @see {@link RivalGroups.Encoded} for the lists of row ids a caller supplies under each group's key.
  * @category models
  */
 export const RivalGroups = S.Record(S.String, S.Array(S.String)).pipe(
@@ -660,6 +661,7 @@ export declare namespace RivalGroups {
   /**
    * The `RivalGroups` shape as it is encoded.
    *
+   * @see {@link RivalGroups} for the schema that reads this input.
    * @category models
    */
   export type Encoded = { readonly [key: string]: ReadonlyArray<string> }
