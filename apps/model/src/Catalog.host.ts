@@ -23,7 +23,6 @@ import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/Im
 import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
-import { TeamChannelSettingEmpty } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { DeciderFromSettings } from "@inventory/catalog-host/Decider"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
@@ -38,6 +37,7 @@ import { SuggesterFromSettings } from "@inventory/catalog-host/Suggester"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import { TeamChannelFromSettings } from "@inventory/catalog-host/TeamChannel"
+import { TeamChannelSettingD1 } from "@inventory/catalog-host/TeamChannelSettingD1"
 
 /**
  * How the Worker hosts the catalog's model, apart from its handlers.
@@ -92,18 +92,18 @@ export const CatalogSuggester = SuggesterFromSettings.pipe(Layer.provide(FetchHt
 export const CatalogDecider = DeciderFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie)
 
 /**
- * The team channel from the Worker's bot-token setting, with no channels configured yet.
+ * The team channel from the Worker's bot-token setting, with each organization’s destination on D1.
  *
  * **Details**
  *
- * The host uses fetch for Discord delivery. The organization lookup answers none until channel settings are stored.
+ * The host uses fetch for Discord delivery.
  *
  * @see {@link TeamChannelFromSettings} for how delivery is enabled
  * @category layers
  */
 export const CatalogTeamChannel = TeamChannelFromSettings.pipe(
   Layer.provide(FetchHttpClient.layer),
-  Layer.provideMerge(TeamChannelSettingEmpty),
+  Layer.provideMerge(TeamChannelSettingD1),
   Layer.orDie
 )
 

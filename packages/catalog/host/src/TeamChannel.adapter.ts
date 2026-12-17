@@ -46,6 +46,7 @@ export const TeamChannelViaDiscord = TeamChannel.toLayer(
     const discord = yield* Effect.context<Credentials.Credentials | HttpClient.HttpClient>()
     const post: TeamChannel["Service"]["post"] = ({ organizationId, text, key }) =>
       settings.channelOf(organizationId).pipe(
+        Effect.mapError(() => TeamChannelUnavailable.make({})),
         Effect.flatMap((channel): ReturnType<TeamChannel["Service"]["post"]> => {
           if (O.isNone(channel)) return Effect.succeed({ posted: "NoChannel" } as const)
           return nonceOf(key).pipe(

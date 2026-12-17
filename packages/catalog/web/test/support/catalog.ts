@@ -127,6 +127,9 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
   return unsafeAssert<CatalogApiClient>(
     {
       imports: {
+        teamChannel: unused,
+        setTeamChannel: unused,
+        clearTeamChannel: unused,
         open: unused,
         confirmed: unused,
         beginUpload: unused,

@@ -69,7 +69,7 @@ export const TellTheChannelLive = TellTheChannel.toLayer(
 
       const organizationId = OrganizationId.decodeOption(state.organizationId)
       if (O.isNone(organizationId)) return
-      const destination = yield* settings.channelOf(organizationId.value)
+      const destination = yield* settings.channelOf(organizationId.value).pipe(storageInBackground)
       if (O.isNone(destination)) return
       const member = yield* memberNow(sessions, { id: event.by, organizationId: organizationId.value }).pipe(
         storageInBackground

@@ -8,35 +8,23 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as O from "effect/Option"
-import * as S from "effect/Schema"
 
-import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { DiscordChannelId } from "@inventory/catalog-contract/Import/values/DiscordChannelId.value"
+import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
 
 /**
  * A Discord channel snowflake
  *
- * @see {@link TeamChannelSetting} for the organization's configured destination
- * @see {@link DiscordChannelId.Encoded} for what a caller supplies: the snowflake's digits as a string
+ * **Details**
+ *
+ * The Discord ID shared with the HTTP contract.
+ *
  * @category models
  */
-export const DiscordChannelId = S.String.check(S.isPattern(/^[0-9]{1,20}$/)).pipe(
-  $I.annotate("DiscordChannelId", { description: "A Discord channel snowflake" })
-)
-
-/** A Discord channel snowflake */
-export type DiscordChannelId = typeof DiscordChannelId.Type
-
-export declare namespace DiscordChannelId {
-  /**
-   * The `DiscordChannelId` shape as it is encoded.
-   *
-   * @see {@link DiscordChannelId} for the check the schema reads these digits through
-   * @category models
-   */
-  export type Encoded = string
-}
+export { DiscordChannelId } from "@inventory/catalog-contract/Import/values/DiscordChannelId.value"
 
 /**
  * The lookup of an organization's Discord destination.
@@ -45,7 +33,7 @@ export declare namespace DiscordChannelId {
  * @category services
  */
 export interface TeamChannelSettingShape {
-  readonly channelOf: (organizationId: OrganizationId) => Effect.Effect<O.Option<DiscordChannelId>>
+  readonly channelOf: (organizationId: OrganizationId) => Effect.Effect<O.Option<DiscordChannelId>, StorageUnavailable>
 }
 
 /**
@@ -63,7 +51,7 @@ export class TeamChannelSetting extends Context.Service<TeamChannelSetting, Team
  *
  * **Details**
  *
- * This layer is used until the organization setting is stored.
+ * Memory hosts use this layer to leave delivery off.
  *
  * @see {@link TeamChannelSetting} for the lookup it supplies
  * @category layers
@@ -72,3 +60,27 @@ export const TeamChannelSettingEmpty = Layer.sync(TeamChannelSetting, () => {
   const channelOf: TeamChannelSettingShape["channelOf"] = () => Effect.succeedNone
   return TeamChannelSetting.of({ channelOf })
 })
+
+/**
+ * Changes to the destination made by the organization's administrators.
+ *
+ * @category services
+ */
+export interface TeamChannelWriterShape {
+  readonly setChannel: (choice: {
+    readonly organizationId: OrganizationId
+    readonly channelId: DiscordChannelId
+    readonly setBy: MemberId
+  }) => Effect.Effect<void, StorageUnavailable>
+  readonly clearChannel: (organizationId: OrganizationId) => Effect.Effect<void, StorageUnavailable>
+}
+
+/**
+ * The write side of the team channel setting.
+ *
+ * @see {@link TeamChannelSetting} for the lookup used by notices
+ * @category services
+ */
+export class TeamChannelWriter extends Context.Service<TeamChannelWriter, TeamChannelWriterShape>()(
+  $I.id("TeamChannelWriter")
+) {}
