@@ -25,6 +25,7 @@ import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as Stdio from "effect/Stdio"
 import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -245,6 +246,28 @@ export const hookRedactCommand = Command.make("redact", {}, () => redactHook()).
   })
 )
 
+/** Select merged programs only on an explicit request from the clone's owner. */
+const shareCommand = Command.make(
+  "share",
+  {
+    once: Flag.Boolean("once").pipe(
+      Flag.withDescription("Fetch and select merged hooks once, leaving timers unchanged"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ once }) =>
+    Effect.promise(() => import("./ShareHooks.task.ts")).pipe(
+      Effect.flatMap(({ shareHooks }) => shareHooks({ once })),
+      within(hereRepo),
+      Effect.flatMap(Console.log)
+    )
+).pipe(
+  Command.withDescription(
+    "Share merged hooks across this clone's worktrees and refresh them every five minutes with a systemd user timer. Use --once for a single refresh without systemd"
+  ),
+  example({ words: "--once", does: "Refreshes the detached hook checkout without installing a timer" })
+)
+
 /**
  * The `hook` group.
  *
@@ -262,7 +285,8 @@ export const hookCommand = Command.make("hook").pipe(
       hookShapesCommand,
       hookIdiomsCommand,
       hookSchemaIdiomCommand,
-      hookRedactCommand
+      hookRedactCommand,
+      shareCommand
     )
   )
 )
