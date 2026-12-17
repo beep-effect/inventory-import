@@ -30,12 +30,27 @@ import { CallAllowance } from "../Answer/CallAllowance.external.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
+import { Decider } from "./Decider.external.ts"
+import { DeciderStatus } from "./DeciderStatus.external.ts"
 import { Suggester } from "./Suggester.external.ts"
 import { SuggesterStatus } from "./SuggesterStatus.external.ts"
 import type { SuggestionStoreShape } from "./SuggestionStore.port.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
+
+/**
+ * `Decider` and `DeciderStatus` with no key set: the scorer cannot be asked, so a pass takes no scoring call.
+ *
+ * @see {@link Decider} for the scoring contract
+ * @category layers
+ */
+export const DeciderOff: Layer.Layer<
+  Context.Service.Identifier<typeof Decider> | Context.Service.Identifier<typeof DeciderStatus>
+> = Layer.merge(
+  Decider.toLayer(Effect.succeed({ score: () => Effect.fail(aiUnavailable({ kind: "NoKey", retryable: false })) })),
+  DeciderStatus.toLayer(Effect.succeed({ status: () => Effect.succeed({ availability: "NoKey" as const }) }))
+)
 
 /**
  * `Suggester` and `SuggesterStatus` with no key set: no model can be asked, so the rules answer and no call is taken.
@@ -149,8 +164,11 @@ export const SuggestionStoreOnDrafts: Layer.Layer<SuggestionStore, never, DraftR
 )
 
 /**
- * Everything a pass calls beyond the draft's twin, for a model run in memory: no model, a call always left, and the
- * suggestions kept with the draft.
+ * The suggestion pass dependencies for a model run in memory.
+ *
+ * **Details**
+ *
+ * The suggester and scorer have no key, a call is always available, and suggestions are kept with the draft.
  *
  * @category layers
  */
@@ -158,13 +176,17 @@ export const suggestionPassMemory: Layer.Layer<
   | SuggestionStore
   | Context.Service.Identifier<typeof Suggester>
   | Context.Service.Identifier<typeof SuggesterStatus>
+  | Context.Service.Identifier<typeof Decider>
+  | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>,
   never,
   DraftRowsMemory
-> = Layer.mergeAll(SuggesterOff, CallAllowanceTaken, SuggestionStoreOnDrafts)
+> = Layer.mergeAll(SuggesterOff, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts)
 
 /**
- * `suggestionPassMemory` over the draft twin's own state, for a model run in memory that is given no draft of its own.
+ * A suggestion pass over its own draft state in memory.
+ *
+ * @see {@link suggestionPassMemory} for the suggestion and scoring dependencies
  *
  * @category layers
  */
@@ -172,5 +194,7 @@ export const suggestionPassTwins: Layer.Layer<
   | SuggestionStore
   | Context.Service.Identifier<typeof Suggester>
   | Context.Service.Identifier<typeof SuggesterStatus>
+  | Context.Service.Identifier<typeof Decider>
+  | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
 > = suggestionPassMemory.pipe(Layer.provide(DraftRowsMemory.layer))

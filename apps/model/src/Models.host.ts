@@ -32,6 +32,8 @@ import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/Take
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
+import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/DeciderStatus.external"
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
@@ -105,44 +107,55 @@ export interface HostedModelsShape {
  */
 export class HostedModels extends Context.Service<HostedModels, HostedModelsShape>()($I.id("HostedModels")) {}
 
+/** What a host's `catalogStores` gives the catalog's model: its stores, the suggester and the scorer. */
+type CatalogHostServices =
+  | DraftStore
+  | ItemRowStore
+  | ConfirmPlanStore
+  | HeldItems
+  | ItemPages
+  | ImportBatchStore
+  | ImportResultStore
+  | TakeBackPreviewStore
+  | SuggestionStore
+  | Context.Service.Identifier<typeof Suggester>
+  | Context.Service.Identifier<typeof SuggesterStatus>
+  | Context.Service.Identifier<typeof Decider>
+  | Context.Service.Identifier<typeof DeciderStatus>
+  | ImportListStore
+
+/**
+ * What a host gives `modelsOn`: its platform, the session lookup, the catalog's, access's and knowledge's stores and
+ * the receipt key.
+ */
+type ModelsHost<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6> = {
+  readonly platform: Layer.Layer<A, E, R>
+  readonly sessions: Layer.Layer<SessionLookup, E2, R2>
+  readonly catalogStores: Layer.Layer<CatalogHostServices, E3, R3>
+  readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
+  readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
+  readonly knowledgeStores: Layer.Layer<KnowledgeModelPorts, E6, R6>
+}
+
 /**
  * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded
  * read judged by `sessions`, the one session lookup: the usage model, the catalog's (host-14), the access model's and
  * the knowledge model's. The platform, the lookup and the stores are built once and each model is built over them, so
  * they share one platform and one workflow engine, and each keeps its own context. The catalog's projections and
- * queries write and read `catalogStores`: the Worker's D1 stores (`CatalogStoresD1`), on a test database or their twins
- * in a test. The access model's projection and queries write and read `accessStores` the same way (`AccessStoresD1`, or
- * `AccessModelStoresMemory` in a test), and the knowledge model's `knowledgeStores` (`KnowledgeStoresD1`, or
- * `KnowledgeModelStoresMemory` in a test). Every model's Apis sign their receipts with the one key `receipts` builds, so
+ * queries write and read `catalogStores`, which also supplies the suggester and the scorer: the Worker's D1 stores
+ * (`CatalogStoresD1`), on a test database or their twins in a test. The access model's projection and queries write
+ * and read `accessStores` the same way (`AccessStoresD1`, or `AccessModelStoresMemory` in a test), and the knowledge
+ * model's `knowledgeStores` (`KnowledgeStoresD1`, or `KnowledgeModelStoresMemory` in a test). Every model's Apis sign
+ * their receipts with the one key `receipts` builds, so
  * a member's read waits for a write the server's Api took (`Domain.ReceiptKey`): without it, a read sent with the receipt of a write it may not yet
  * see is refused at once. This is what the Worker exports apart from its platform, so a test builds it whole on the
  * memory host.
  *
  * @category constructors
  */
-export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(host: {
-  readonly platform: Layer.Layer<A, E, R>
-  readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<
-    | DraftStore
-    | ItemRowStore
-    | ConfirmPlanStore
-    | HeldItems
-    | ItemPages
-    | ImportBatchStore
-    | ImportResultStore
-    | TakeBackPreviewStore
-    | SuggestionStore
-    | Context.Service.Identifier<typeof Suggester>
-    | Context.Service.Identifier<typeof SuggesterStatus>
-    | ImportListStore,
-    E3,
-    R3
-  >
-  readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
-  readonly knowledgeStores: Layer.Layer<KnowledgeModelPorts, E6, R6>
-  readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
-}) =>
+export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
+  host: ModelsHost<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>
+) =>
   Layer.effect(
     HostedModels,
     Effect.gen(function* () {
@@ -205,32 +218,12 @@ export const modelsWorker = Effect.gen(function* () {
  * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.layer.ts`), or none in a test, which records
  * its spans with a tracer of its own.
  *
+ * @see {@link modelsOn} for the stores and suggestion systems the host supplies
  * @category programs
  */
-export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6, E7, R7>(host: {
-  readonly platform: Layer.Layer<A, E, R>
-  readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<
-    | DraftStore
-    | ItemRowStore
-    | ConfirmPlanStore
-    | HeldItems
-    | ItemPages
-    | ImportBatchStore
-    | ImportResultStore
-    | TakeBackPreviewStore
-    | SuggestionStore
-    | Context.Service.Identifier<typeof Suggester>
-    | Context.Service.Identifier<typeof SuggesterStatus>
-    | ImportListStore,
-    E4,
-    R4
-  >
-  readonly accessStores: Layer.Layer<AccessModelPorts, E6, R6>
-  readonly knowledgeStores: Layer.Layer<KnowledgeModelPorts, E7, R7>
-  readonly receipts: Layer.Layer<Domain.ReceiptKey, E5, R5>
-  readonly telemetry: Layer.Layer<never, E3, R3>
-}) =>
+export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6, E7, R7>(
+  host: ModelsHost<A, E, R, E2, R2, E4, R4, E5, R5, E6, R6, E7, R7> & { readonly telemetry: Layer.Layer<never, E3, R3> }
+) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
     Effect.flatMap((services) => Effect.provideContext(modelsWorker, services))
