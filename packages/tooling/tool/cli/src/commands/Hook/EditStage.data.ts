@@ -27,5 +27,11 @@ export const editStageLaws = [
   "swallow",
   "reporting",
   "die",
-  "runs"
+  "runs",
+  "literal-aliases",
+  "option-identity",
+  "readonly",
+  "test-asserts",
+  "test-bodies",
+  "unrun-examples"
 ] as const

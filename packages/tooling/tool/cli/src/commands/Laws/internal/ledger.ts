@@ -34,6 +34,8 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -1638,6 +1640,68 @@ const leftMain = Effect.fn("ledger.leftMain")(function* (): Effect.fn.Return<O.O
   if (merged.code !== 0) return O.none<string>()
   return yield* Effect.asSome(readLine(merged.stdout))
 })
+
+/**
+ * The allowance for one edited file, read from the package that owned it on main.
+ *
+ * @category models
+ */
+export type EditLedger = (at: {
+  readonly file: string
+  readonly shard: string
+}) => Effect.Effect<Ledger, RepoError, Repo>
+
+interface EditTree {
+  readonly commit: string
+  readonly files: HashSet.HashSet<string>
+  readonly packages: ReadonlyArray<string>
+}
+
+/**
+ * Share main's tree and each requested ledger part across a sequential batch of edits. A batch can span
+ * linked checkouts with different merge bases. Only the paths in the tree and the requested parts are read.
+ *
+ * @category constructors
+ */
+export const editLedger = (): EditLedger => {
+  let trees = HashMap.empty<string, EditTree>()
+  let parts = HashMap.empty<string, Ledger>()
+  return Effect.fn("ledger.editLedger")(function* (
+    at: Parameters<EditLedger>[0]
+  ): Effect.fn.Return<Ledger, RepoError, Repo> {
+    const { file, shard } = at
+    const repo = yield* Repo
+    const known = HashMap.get(trees, repo.root)
+    const tree = yield* O.match(known, {
+      onSome: Effect.succeed,
+      onNone: Effect.fnUntraced(function* (): Effect.fn.Return<EditTree, RepoError, Repo> {
+        const base = yield* leftMain()
+        if (O.isNone(base)) return yield* RepoError.make({ path: shard, message: "No merge base with main" })
+        const listed = yield* repo.run("git", ["ls-tree", "-r", "-z", "--name-only", base.value])
+        if (listed.code !== 0) return yield* RepoError.make({ path: shard, message: listed.stderr })
+        const files = yield* readEntries(listed.stdout)
+        const found = {
+          commit: base.value,
+          files: HashSet.fromIterable(A.filter(files, Str.includes("ledgers/"))),
+          packages: packageFolders(files)
+        }
+        trees = HashMap.set(trees, repo.root, found)
+        return found
+      })
+    })
+    const path = shardFor({ shard, packages: tree.packages })(file)
+    if (!HashSet.has(tree.files, path)) return R.empty()
+    const key = `${tree.commit}:${path}`
+    const held = HashMap.get(parts, key)
+    if (O.isSome(held)) return held.value
+    const shown = yield* repo.run("git", ["show", key])
+    if (shown.code !== 0) return yield* RepoError.make({ path, message: shown.stderr })
+    const decoded = decodeLedger(shown.stdout)
+    if (O.isNone(decoded)) return yield* RepoError.make({ path, message: "Unreadable ledger on main" })
+    parts = HashMap.set(parts, key, decoded.value)
+    return decoded.value
+  })
+}
 
 /**
  * How the ledger `path` stands against the rules its law hands (`readsAgainst`): its marker in the tree, against the

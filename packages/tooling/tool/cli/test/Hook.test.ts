@@ -27,12 +27,19 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { lawHookSays, schemaIdiomHookSays, schemaIdiomState } from "../src/commands/Hook/EditHook.task.ts"
+import { ByFileLaw } from "../src/commands/Check/LawsByFile.schema.ts"
+import { specsOf } from "../src/commands/Check/LawsByFile.task.ts"
+import {
+  lawHooksAnswerOn,
+  lawHookSays,
+  schemaIdiomHookSays,
+  schemaIdiomState
+} from "../src/commands/Hook/EditHook.task.ts"
 import { bashMayRefuse, posixCksum } from "../src/commands/Hook/Hook.rules.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
 import { hookEnvironment } from "../src/internal/hookCalls.ts"
 import { claudeSettingsSource } from "./support/rootSources.ts"
-import { json } from "./support/tree.ts"
+import { json, onMain } from "./support/tree.ts"
 
 const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
 
@@ -87,6 +94,76 @@ const fromRoot =
 const otherProgram = 'console.error("said by its own checkout")\nprocess.exit(2)\n'
 
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks after an edit", (it) => {
+  it.effect(
+    "reports each by-file law and its remedy on the written file, then accepts the repairs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError.PlatformError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
+    > {
+      const file = "packages/tooling/x/test/a.test.ts"
+      const held = "packages/tooling/x/src/held.ts"
+      const shard = "packages/tooling/x/ledgers/literal-aliases.json"
+      const alias = 'type Choice = "One" | "Two"'
+      const root = yield* checkout({
+        "packages/tooling/x/package.json": json({ name: "x" }),
+        [shard]: json({ [held]: 1 }),
+        [held]: header + alias,
+        [file]: header
+      })
+      yield* onMain().pipe(fromRoot(root))
+      const fs = yield* FileSystem.FileSystem
+      // The working ledger drops the old allowance and tries to grant the new one.
+      yield* fs.writeFileString(`${root}/${shard}`, json({ [file]: 1 }))
+      const answer = (relative: string) => {
+        const target = `${root}/${relative}`
+        return lawHooksAnswerOn({
+          edited: { root, file: target },
+          payload: edit(target),
+          here: root,
+          relay: false
+        }).pipe(fromRoot(root))
+      }
+      const broken = [
+        alias,
+        "O.match(x, { onNone: () => 0, onSome: identity })",
+        "interface Row { value: number }",
+        "assertTrue(Result.isSuccess(x))",
+        'it.effect("a", () => Effect.gen(function* () {}))',
+        "/**",
+        " * Adds one.",
+        " *",
+        " * **Example** (Add one)",
+        " *",
+        " * ```ts check",
+        " * addOne(1) // => 2",
+        " * ```",
+        " */",
+        "export const addOne = (n: number): number => n + 1"
+      ]
+      yield* fs.writeFileString(`${root}/${file}`, header + A.join(broken, "\n"))
+      const refused = yield* answer(file)
+      const names = O.match(refused, {
+        onNone: () => A.empty<string>(),
+        onSome: (reply) => A.map(reply.refused, (entry) => entry.law)
+      })
+      const words = O.getOrElse(O.flatMap(refused, (reply) => reply.refusal), () => "")
+      for (const law of ByFileLaw.literals) {
+        const [spec] = yield* specsOf[law]
+        expect(names).toContain(law)
+        expect(words).toContain(`${spec.check} FAIL`)
+        expect(words).toContain(spec.instead)
+      }
+      yield* fs.writeFileString(`${root}/${file}`, header + "export const one = 1\n")
+      const passed = yield* answer(file)
+      assertNone(O.flatMap(passed, (reply) => reply.refusal))
+      const allowed = yield* answer(held)
+      const message = O.getOrElse(O.flatMap(allowed, (reply) => reply.refusal), () => "")
+      expect(message).not.toContain("literal-aliases:check")
+    }, Effect.scoped),
+    60_000
+  )
+
   it.effect(
     "run the laws of this checkout on the file, and say the words of each law that refuses",
     Effect.fnUntraced(function* (): Effect.fn.Return<
