@@ -2420,6 +2420,7 @@
     "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-6f7c0aa.tgz",
     "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-6f7c0aa.tgz",
     "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz",
+    "@alchemy.run/drizzle": "file:vendor/alchemy/alchemy.run-drizzle-6f7c0aa.tgz",
     "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-6f7c0aa.tgz",
     "@alchemy.run/neon": "file:vendor/alchemy/alchemy.run-neon-6f7c0aa.tgz",
     "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-6f7c0aa.tgz",

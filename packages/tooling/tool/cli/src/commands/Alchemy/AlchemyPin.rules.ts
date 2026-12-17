@@ -63,6 +63,7 @@ export const library = "https://github.com/alchemy-run/alchemy"
 export const roots: ReadonlyArray<string> = [
   "alchemy",
   "@alchemy.run/domain",
+  "@alchemy.run/drizzle",
   "@alchemy.run/cloudflare",
   "@alchemy.run/github",
   "@alchemy.run/1password",

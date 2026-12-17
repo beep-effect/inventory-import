@@ -1,6 +1,6 @@
 {
   "commit": "6f7c0aa",
-  "pinnedOn": "2026-12-15",
+  "pinnedOn": "2026-12-16",
   "packages": [
     {
       "package": "@alchemy.run/1password",
@@ -78,6 +78,17 @@
       "registryAddress": "https://pkg.alchemy.run/@alchemy.run/domain/-/56f8d7cf6eb4ce4a63cd9ea743bcc40539a88efd1cd9afdbc30a3dd35c4bff8a.tgz",
       "registryBytes": 2208276,
       "addressesRewritten": 8
+    },
+    {
+      "package": "@alchemy.run/drizzle",
+      "version": "2.0.0-beta.88",
+      "license": "Apache-2.0",
+      "file": "alchemy.run-drizzle-6f7c0aa.tgz",
+      "bytes": 41376,
+      "sha256": "58b274fb4bdf25bc06308804a9b0624c192a747f4df6b29f898b77db796fc6ec",
+      "registryAddress": "https://pkg.alchemy.run/@alchemy.run/drizzle/-/5fed026fdd4f0f145d3d377dd8ba1a507c9ff14ce104ae1e9508b3049aae9874.tgz",
+      "registryBytes": 41343,
+      "addressesRewritten": 3
     },
     {
       "package": "@alchemy.run/github",

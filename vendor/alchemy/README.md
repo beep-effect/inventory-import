@@ -15,7 +15,7 @@ All of them come from the same commit because one `node_modules` holds one `alch
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `6f7c0aa` of the library's `main`, pinned on 2026-12-15: 25 packages, 45.8 MB as files.
+The commit is `6f7c0aa` of the library's `main`, pinned on 2026-12-16: 26 packages, 45.9 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -26,6 +26,7 @@ The commit is `6f7c0aa` of the library's `main`, pinned on 2026-12-15: 25 packag
 | `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
 | `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 340.4 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 8 |
+| `@alchemy.run/drizzle` | 2.0.0-beta.88 | Apache-2.0 | 41.4 kB | 3 |
 | `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 285.1 kB | 3 |
 | `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 344.0 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
