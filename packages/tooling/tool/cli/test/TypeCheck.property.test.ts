@@ -6,11 +6,13 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { FileDiagnostic, TypeCheckAnswer, TypeCheckQuestion } from "../src/commands/Check/TypeCheck.schema.ts"
+import { TypeCheck } from "../src/commands/Check/TypeCheck.service.ts"
 
 const question = {
   root: "/work/one",
@@ -80,6 +82,37 @@ describe("TypeCheckAnswer", () => {
       yield* roundTrip(TypeCheckAnswer.cases.Unanswered.make({ reason: "Busy" }))
       yield* roundTrip(TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" }))
       yield* roundTrip(TypeCheckAnswer.cases.Unanswered.make({ reason: "TimedOut" }))
+    })
+  )
+})
+
+describe("TypeCheck", () => {
+  const known = TypeCheckQuestion.make(question)
+  // A stand-in that knows one version of one file: the contract a server answers to, with no checker behind it.
+  const oneFile = Layer.succeed(
+    TypeCheck,
+    TypeCheck.of({
+      ask: (asked) =>
+        Effect.succeed(
+          asked.root !== known.root || asked.file !== known.file
+            ? TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
+            : asked.sha256 === known.sha256
+              ? TypeCheckAnswer.cases.Clean.make({})
+              : TypeCheckAnswer.cases.ContentChanged.make({})
+        )
+    })
+  )
+  const ask = (asked: TypeCheckQuestion) => TypeCheck.use((checker) => checker.ask(asked)).pipe(Effect.provide(oneFile))
+
+  it.effect(
+    "answers the version asked about and no other",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const clean = yield* ask(known)
+      const stale = yield* ask(TypeCheckQuestion.make({ ...question, sha256: "f".repeat(64) }))
+      const elsewhere = yield* ask(TypeCheckQuestion.make({ ...question, root: "/work/two" }))
+      expect(clean).toEqual(TypeCheckAnswer.cases.Clean.make({}))
+      expect(stale).toEqual(TypeCheckAnswer.cases.ContentChanged.make({}))
+      expect(elsewhere).toEqual(TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" }))
     })
   )
 })
