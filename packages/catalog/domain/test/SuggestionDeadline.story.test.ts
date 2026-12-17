@@ -339,10 +339,13 @@ const columnsStored = outcomeText(
   })
 )
 
-const scoringStory = Effect.fnUntraced(function* (
-  scores: ReadonlyArray<number | null>,
-  ...scoring: ReadonlyArray<Step>
-) {
+const scoringStory = Effect.fnUntraced(function* ({
+  scores,
+  scoring
+}: {
+  readonly scores: ReadonlyArray<O.Option<number>>
+  readonly scoring: ReadonlyArray<Step>
+}) {
   const ref = yield* Ref.make(draftWithFile)
   const scored = Story.make(Catalog, {
     layer: handlersWithFile(Layer.succeed(DraftRowsMemory, DraftRowsMemory.of({ ref }))),
@@ -361,7 +364,7 @@ const scoringStory = Effect.fnUntraced(function* (
       suggestionField(suggestion),
       suggestion.by.kind,
       suggestion.confidence,
-      O.getOrNull(suggestion.score)
+      suggestion.score
     ])
   ).toEqual(A.map(columnFixes, ({ field }, index) => [field, "Model", "Medium", scores[index]]))
 })
@@ -387,45 +390,54 @@ const scoreQuestion = ({
 ]
 
 it.effect("stores a distinct probability for each model fix and keeps the guard's confidence", () =>
-  scoringStory(
-    [0.1, 0.8, 0.4],
-    scoreOn,
-    ...scoreQuestion(columnFixes[0]),
-    Story.succeed(Decider.score, { probability: 0.1 }),
-    ...scoreQuestion(columnFixes[1]),
-    Story.succeed(Decider.score, { probability: 0.8 }),
-    ...scoreQuestion(columnFixes[2]),
-    Story.succeed(Decider.score, { probability: 0.4 })
-  )
+  scoringStory({
+    scores: [O.some(0.1), O.some(0.8), O.some(0.4)],
+    scoring: [
+      scoreOn,
+      ...scoreQuestion(columnFixes[0]),
+      Story.succeed(Decider.score, { probability: 0.1 }),
+      ...scoreQuestion(columnFixes[1]),
+      Story.succeed(Decider.score, { probability: 0.8 }),
+      ...scoreQuestion(columnFixes[2]),
+      Story.succeed(Decider.score, { probability: 0.4 })
+    ]
+  })
 )
 
 it.effect("takes no scoring calls and keeps every model fix when the scorer has no key", () =>
-  scoringStory([null, null, null], Story.succeed(DeciderStatus.status, { availability: "NoKey" }))
+  scoringStory({
+    scores: [O.none(), O.none(), O.none()],
+    scoring: [Story.succeed(DeciderStatus.status, { availability: "NoKey" })]
+  })
 )
 
 it.effect("keeps the fix with no score when scoring fails and still scores later fixes", () =>
-  scoringStory(
-    [null, 0.8, 0.4],
-    scoreOn,
-    ...scoreQuestion(columnFixes[0]),
-    Story.fail(Decider.score, aiUnavailable({ kind: "Down", retryable: true })),
-    ...scoreQuestion(columnFixes[1]),
-    Story.succeed(Decider.score, { probability: 0.8 }),
-    ...scoreQuestion(columnFixes[2]),
-    Story.succeed(Decider.score, { probability: 0.4 })
-  )
+  scoringStory({
+    scores: [O.none(), O.some(0.8), O.some(0.4)],
+    scoring: [
+      scoreOn,
+      ...scoreQuestion(columnFixes[0]),
+      Story.fail(Decider.score, aiUnavailable({ kind: "Down", retryable: true })),
+      ...scoreQuestion(columnFixes[1]),
+      Story.succeed(Decider.score, { probability: 0.8 }),
+      ...scoreQuestion(columnFixes[2]),
+      Story.succeed(Decider.score, { probability: 0.4 })
+    ]
+  })
 )
 
 it.effect("stops taking calls once the day is used up and keeps the remaining fixes", () =>
-  scoringStory(
-    [0.1, null, null],
-    scoreOn,
-    ...scoreQuestion(columnFixes[0]),
-    Story.succeed(Decider.score, { probability: 0.1 }),
-    scoreTake,
-    Story.succeed(
-      CallAllowance.take,
-      AllowanceAnswer.cases.UsedUp.make({ dailyCalls: O.some(40), reason: "Today's calls are used up." })
-    )
-  )
+  scoringStory({
+    scores: [O.some(0.1), O.none(), O.none()],
+    scoring: [
+      scoreOn,
+      ...scoreQuestion(columnFixes[0]),
+      Story.succeed(Decider.score, { probability: 0.1 }),
+      scoreTake,
+      Story.succeed(
+        CallAllowance.take,
+        AllowanceAnswer.cases.UsedUp.make({ dailyCalls: O.some(40), reason: "Today's calls are used up." })
+      )
+    ]
+  })
 )
