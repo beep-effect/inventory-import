@@ -311,6 +311,7 @@ layer(here)("the deploy workflow", (it) => {
         "release-tag": [],
         production: [
           "secrets.CLOUDFLARE_API_TOKEN",
+          "secrets.DISCORD_BOT_TOKEN",
           "secrets.KNOWLEDGE_GITHUB_TOKEN",
           "secrets.OPENROUTER_API_KEY",
           "secrets.PROFILE_VERIFICATION_MAIL",
@@ -702,6 +703,7 @@ layer(here)("the deploy workflow", (it) => {
           ...account,
           OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}",
           TYPESAFE_AI_API_KEY: "${{ secrets.TYPESAFE_AI_API_KEY }}",
+          DISCORD_BOT_TOKEN: "${{ secrets.DISCORD_BOT_TOKEN }}",
           DEPLOY_WITHOUT_MODEL_KEY: "${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}",
           PROFILE_VERIFICATION_MAIL: "${{ secrets.PROFILE_VERIFICATION_MAIL }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",

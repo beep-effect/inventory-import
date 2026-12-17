@@ -68,6 +68,7 @@ const previewEmailList = "  Ben@Example.test, qa@example.test "
 const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
 const scoreKeyValue = "synthetic-score-key"
+const channelTokenValue = "synthetic-channel-token"
 
 const senderSettings = {
   AUTH_PREVIEW_RESEND_KEY: "synthetic-preview-key",
@@ -1116,6 +1117,7 @@ layer(
     env: {
       OPENROUTER_API_KEY: modelKeyValue,
       TYPESAFE_AI_API_KEY: scoreKeyValue,
+      DISCORD_BOT_TOKEN: channelTokenValue,
       SIGN_UP: signUpList,
       SEED_OPERATOR_EMAIL: "operator@example.test",
       PROFILE_VERIFICATION_MAIL: "synthetic"
@@ -1154,6 +1156,10 @@ layer(
       const scoreKey = yield* readSecret(modelEnv(stack).TYPESAFE_AI_API_KEY)
       expect(scoreKey).toBe(scoreKeyValue)
       expect(env).not.toHaveProperty("TYPESAFE_AI_API_KEY")
+      // The model Worker tells the team channel; the website never holds the bot's token.
+      const channelToken = yield* readSecret(modelEnv(stack).DISCORD_BOT_TOKEN)
+      expect(channelToken).toBe(channelTokenValue)
+      expect(env).not.toHaveProperty("DISCORD_BOT_TOKEN")
       const signUp = yield* readSecret(env.SIGN_UP)
       expect(signUp).toBe(signUpList)
       expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
@@ -1197,6 +1203,7 @@ layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_K
         expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
         // No scoring key in the environment: no model fix is scored, and the deploy goes on.
         expect(modelEnv(stack)).not.toHaveProperty("TYPESAFE_AI_API_KEY")
+        expect(modelEnv(stack)).not.toHaveProperty("DISCORD_BOT_TOKEN")
         const bindings = A.flatten(R.values(stack.bindings))
         expect(bindings).toContainEqual({
           sid: "purchasing-production",
@@ -1259,6 +1266,7 @@ layer(
       GITHUB_HEAD_REF: "feat/purchasing-demo",
       OPENROUTER_API_KEY: modelKeyValue,
       TYPESAFE_AI_API_KEY: scoreKeyValue,
+      DISCORD_BOT_TOKEN: channelTokenValue,
       SIGN_UP: signUpList
     }
   })
@@ -1330,6 +1338,7 @@ layer(
       // A preview's plan names no key and no sign-up list: what the environment holds never reaches it.
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
       expect(modelEnv(stack)).not.toHaveProperty("TYPESAFE_AI_API_KEY")
+      expect(modelEnv(stack)).not.toHaveProperty("DISCORD_BOT_TOKEN")
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(result).toMatchObject({
         model: "the rules answer",
