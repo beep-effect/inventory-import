@@ -22,7 +22,7 @@ import { $I } from "../internal/identity.ts"
  * @see {@link TeamChannel} for the operation that can fail
  * @category errors
  */
-export class TeamChannelUnavailable extends S.TaggedError<TeamChannelUnavailable, { readonly brand: unique symbol }>()(
+export class TeamChannelUnavailable extends S.TaggedError<TeamChannelUnavailable, { readonly brand: unique symbol }>(
   $I.id("TeamChannelUnavailable")
 )("TeamChannelUnavailable", {}, { description: "The team channel could not be reached" }) {}
 
