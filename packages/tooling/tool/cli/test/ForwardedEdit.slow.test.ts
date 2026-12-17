@@ -63,7 +63,12 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
         (name) => `*** Update File: ${repo.join(other, "packages/x/src", name + ".ts")}`
       )
       const reply = yield* repo.run("bun", [repo.join(repo.root, cli, "src/bin.main.ts"), "hook", "edit"], {
-        stdin: json({ conversation_id: "private-cursor-id", tool_input: { patch: A.join(files, "\n") } }),
+        stdin: json({
+          session_id: null,
+          sessionId: 42,
+          conversation_id: "private-cursor-id",
+          tool_input: { patch: A.join(files, "\n") }
+        }),
         env: { BEEP_EDIT_HARNESS: "cursor" }
       })
       expect(reply.code, reply.stderr).toBe(0)
@@ -96,7 +101,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       yield* repo.write(stage, before + "\n// A different checkout revision.\n")
       const mixed = yield* repo.run("bun", [repo.join(repo.root, cli, "src/bin.main.ts"), "hook", "edit"], {
         stdin: json({ tool_input: { file_path: repo.join(other, "packages/x/src/first.ts") } }),
-        env: { BEEP_EDIT_HARNESS: "codex" }
+        env: { BEEP_EDIT_HARNESS: "codex", CODEX_THREAD_ID: "private-codex-thread" }
       })
       expect(mixed.code).toBe(2)
       expect(mixed.stderr).toContain("dual:check")
@@ -105,6 +110,8 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       expect(updated).toHaveLength(4)
       const last = yield* Effect.fromOption(A.last(updated))
       const forwarded = yield* EditRecord.FromJson.decodeEffect(last)
+      expect(after).not.toContain("private-codex-thread")
+      expect(O.isSome(forwarded.sessionHash)).toBe(true)
       expect(forwarded.hookDigest).toEqual(O.none())
       expect(O.flatMap(forwarded.diagnostic, (timing) => timing.first)).toEqual(A.head(first))
 
