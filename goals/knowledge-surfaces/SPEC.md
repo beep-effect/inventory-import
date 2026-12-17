@@ -50,7 +50,7 @@ Each test is seen failing in hosted CI before its behaviour is built, then passe
 
 - [ ] Test 1: the passkey plugin verifies an assertion whose challenge is a given ruling digest, on the PostgreSQL
   passkey store.
-- [ ] Test 2: each Alchemy block the goal uses (`toCli`, `toMcp`, any `ExternalSystem`) is declared in npm
+- [x] Test 2: each Alchemy block the goal uses (`toCli`, `toMcp`, any `ExternalSystem`) is declared in npm
   `@alchemy.run/domain` 2.0.0-beta.88, recorded in a history note.
 - [ ] Tests 3–5: two concurrent accepts on one step leave one winner and one `HeadMoved`; a resend after a crash,
   and one 31 days later on the test clock, return the first receipt; a zero-row D1 guard fails the batch and a
