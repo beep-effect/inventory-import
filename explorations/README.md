@@ -40,6 +40,8 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
+- [Finding behavioral counterexamples](behavioral-counterexamples/README.md) graduated on 2026-12-16. Its [workflow trial](../goals/workflow-counterexamples/SPEC.md) will test whether an agent can find a hidden mistake and identify a missing rule. Launch is on hold.
+
 - [Package manifests](package-manifests/README.md) (graduated) covers [public module creation](../goals/package-manifests/SPEC.md), [metadata enforcement](../goals/manifest-enforcement/SPEC.md) and [agent lookup](../goals/package-lookup/SPEC.md).
 
 Each packet keeps its research and decisions. Graduated packets also record decisions their goals ask for.
