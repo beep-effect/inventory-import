@@ -79,10 +79,10 @@ export const lateNamesOf = (input: {
  *
  * @category getters
  */
-export const nearestRank = (input: {
-  readonly sorted: ReadonlyArray<number>
+export const nearestRank = <Value>(input: {
+  readonly sorted: ReadonlyArray<Value>
   readonly percentile: number
-}): O.Option<number> => {
+}): O.Option<Value> => {
   if (A.isReadonlyArrayEmpty(input.sorted)) return O.none()
   const index = Math.ceil((input.percentile / 100) * input.sorted.length) - 1
   return A.get(input.sorted, index)
@@ -249,6 +249,42 @@ const editCost = (records: ReadonlyArray<EditRecord>) => ({
   editPeak: highest(A.getSomes(A.map(records, (record) => record.peak)))
 })
 
+/** Keep older lines separate from files whose measured size was zero. */
+const fileBand = (record: EditRecord): string => {
+  if (O.isNone(record.fileBytes)) return "unknown"
+  const smaller = Order.isLessThan(ByteSize.Order)
+  if (smaller(record.fileBytes.value, ByteSize.kibibytes(16))) return "<16 KiB"
+  if (smaller(record.fileBytes.value, ByteSize.kibibytes(128))) return "16 to <128 KiB"
+  return ">=128 KiB"
+}
+
+/** Nearest rank over measured process sizes only. */
+const memoryRank = (sizes: ReadonlyArray<ByteSize.ByteSize>, percentile: number) =>
+  nearestRank({ sorted: A.sort(sizes, ByteSize.Order), percentile })
+
+/** Pool harnesses for the version ceiling and split measured peaks by original file size. */
+const costsByDigest = (records: ReadonlyArray<EditRecord>): PressureReport["byDigest"] =>
+  R.collect(
+    A.groupBy(records, (record) => labelOf(record.hookDigest)),
+    (_, calls) => {
+      const { editCalls, editP95 } = editCost(calls)
+      const peaks = A.getSomes(A.map(calls, (call) => call.peak))
+      const starts = A.getSomes(A.map(calls, (call) => call.startRss))
+      const bySize = R.collect(A.groupBy(calls, fileBand), (band, files) => {
+        const measured = A.getSomes(A.map(files, (file) => file.peak))
+        return { band, samples: measured.length, peakP95: memoryRank(measured, 95) }
+      })
+      return {
+        hookDigest: A.headNonEmpty(calls).hookDigest,
+        editCalls,
+        editP95,
+        peakP95: memoryRank(peaks, 95),
+        startMedian: memoryRank(starts, 50),
+        bySize
+      }
+    }
+  )
+
 const costsByHook = (records: ReadonlyArray<EditRecord>) => {
   const groups = A.groupBy(records, (record) => `${labelOf(record.hookDigest)} ${labelOf(record.harness)}`)
   return R.collect(groups, (_, calls) => {
@@ -292,6 +328,7 @@ export const reportOf = (input: {
     lateMedian: ranked({ durations: complete, percentile: 50 }),
     lateP90: ranked({ durations: complete, percentile: 90 }),
     shares: sharesOf(late),
+    byDigest: costsByDigest(input.records),
     byHook: costsByHook(input.records),
     ...editCost(input.records)
   })
@@ -370,6 +407,10 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
   const shareLines = A.map(report.shares, (share) => `share  ${share.check}  ${share.count} of ${share.of}`)
   const peak = (value: PressureReport["editPeak"]) =>
     O.match(value, { onNone: () => "not measured", onSome: ByteSize.format })
+  const versions = A.flatMap(report.byDigest, (row) => [
+    `version ${labelOf(row.hookDigest)}  calls ${row.editCalls}  p95 ${shown(row.editP95)}  peak p95 ${peak(row.peakP95)}  start RSS median ${peak(row.startMedian)}`,
+    ...A.map(row.bySize, (size) => `  file ${size.band}  samples ${size.samples}  peak p95 ${peak(size.peakP95)}`)
+  ])
   const costs = A.map(
     report.byHook,
     (row) =>
@@ -383,6 +424,7 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
     refusalLines,
     medianLines,
     shareLines,
+    versions,
     costs,
     [
       `edit calls: ${report.editCalls}`,

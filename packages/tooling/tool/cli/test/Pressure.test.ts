@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -65,6 +66,8 @@ describe("a window's refusals", () => {
       expect(line.hookRoute).toEqual(O.none())
       expect(line.harness).toEqual(O.none())
       expect(line.peak).toEqual(O.none())
+      expect(line.fileBytes).toEqual(O.none())
+      expect(line.startRss).toEqual(O.none())
       expect(line.ms.total).toBe(10)
     })
   )
@@ -130,6 +133,49 @@ describe("a window's refusals", () => {
       expect(rows).toContainEqual([O.some(digest), O.some("codex"), 2, O.some(50), O.none()])
       expect(rows).toContainEqual([O.some(digest), O.some("cursor"), 1, O.some(70), O.none()])
       expect(rows).toContainEqual([O.some(other), O.some("codex"), 1, O.some(200), O.none()])
+    })
+  )
+
+  it.effect(
+    "pools harnesses by digest and separates file sizes without counting missing measurements as zero",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const old = yield* EditRecord.FromJson.decodeEffect(oldLine)
+      const digest = Str.repeat(64)("a")
+      const records = A.map(A.range(1, 20), (n) =>
+        EditRecord.make(
+          Struct.assign(old, {
+            hookDigest: O.some(digest),
+            harness: O.some<PressureHarness>(n === 20 ? "cursor" : "codex"),
+            fileBytes: O.some(ByteSize.kibibytes(n === 20 ? 128 : 0)),
+            startRss: O.some(ByteSize.bytes(n)),
+            peak: O.some(ByteSize.bytes(100 + n)),
+            ms: EditTimes.make({ fix: 0, total: n })
+          })
+        )
+      )
+      const report = reportOf({ records: [old, ...records], jobs: [], told: [], late: () => false })
+      const take = pressureTakeOf({ ...week, report })
+      const encoded = yield* PressureTake.FromJson.encodeEffect(take)
+      const decoded = yield* UnknownValue.FromJson.decodeEffect(encoded)
+      expect(decoded).toMatchObject({
+        report: {
+          byDigest: expect.arrayContaining([
+            {
+              hookDigest: digest,
+              editCalls: 20,
+              editP95: 19,
+              peakP95: 119,
+              startMedian: 10,
+              bySize: expect.arrayContaining([
+                { band: "<16 KiB", samples: 19, peakP95: 119 },
+                { band: ">=128 KiB", samples: 1, peakP95: 120 }
+              ])
+            },
+            { editCalls: 1, editP95: 10, bySize: [{ band: "unknown", samples: 0 }] }
+          ])
+        }
+      })
+      expect(A.join(pressureLines(take), "\n")).toContain("file >=128 KiB  samples 1  peak p95")
     })
   )
 

@@ -270,6 +270,34 @@ export class PressureReport extends S.Opaque<PressureReport, { readonly brand: u
     shares: S.Array(PressureShare).pipe(
       S.annotateKey({ description: "Each late check's count of the window's late refusals, the largest first" })
     ),
+    byDigest: S.Array(
+      S.Struct({
+        hookDigest: Sha256Hex.pipe(
+          S.annotateKey({ description: "Hook version across all harnesses, absent if unconfirmed" }),
+          S.OptionFromOptionalKey
+        ),
+        editCalls: Count0.pipe(S.annotateKey({ description: "File records for this version" })),
+        editP95: duration("Nearest-rank 95th percentile of call times"),
+        peakP95: PeakBytes.pipe(
+          S.annotateKey({ description: "Nearest-rank 95th percentile of measured peaks" }),
+          S.OptionFromOptionalKey
+        ),
+        startMedian: PeakBytes.pipe(
+          S.annotateKey({ description: "Median measured resident size at hook entry" }),
+          S.OptionFromOptionalKey
+        ),
+        bySize: S.Array(
+          S.Struct({
+            band: S.NonEmptyString.pipe(S.annotateKey({ description: "Range of original file sizes" })),
+            samples: Count0.pipe(S.annotateKey({ description: "Measured peaks in this range" })),
+            peakP95: PeakBytes.pipe(
+              S.annotateKey({ description: "95th percentile of peaks in this range" }),
+              S.OptionFromOptionalKey
+            )
+          }).pipe(S.annotateKey({ description: "Peak cost for one file size range" }))
+        ).pipe(S.annotateKey({ description: "Peak costs grouped by file size, including unknown sizes" }))
+      }).pipe(S.annotateKey({ description: "One hook version across harnesses" }))
+    ).pipe(S.annotateKey({ description: "The edit ceiling and memory readings by hook version" })),
     byHook: S.Array(
       S.Struct({
         hookDigest: Sha256Hex.pipe(
@@ -322,6 +350,14 @@ export declare namespace PressureReport {
     readonly lateMedian?: number
     readonly lateP90?: number
     readonly shares: ReadonlyArray<PressureShare.Encoded>
+    readonly byDigest: ReadonlyArray<{
+      readonly hookDigest?: Sha256Hex.Encoded
+      readonly editCalls: number
+      readonly editP95?: number
+      readonly peakP95?: number
+      readonly startMedian?: number
+      readonly bySize: ReadonlyArray<{ readonly band: string; readonly samples: number; readonly peakP95?: number }>
+    }>
     readonly byHook: ReadonlyArray<{
       readonly hookDigest?: Sha256Hex.Encoded
       readonly harness?: PressureHarness.Encoded
