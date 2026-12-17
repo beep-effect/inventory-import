@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -85,14 +86,15 @@ const credentials = Layer.sync(KnowledgeCredentials, () => {
 const recordingCommands = (sent: Ref.Ref<ReadonlyArray<Submit.Command>>) =>
   commandsCalling({
     only: "Propose",
-    members: {
-      submit: Effect.fn("RecordingCommands.submit")(function* (
-        call: Sent<Submit.Command>
-      ): Effect.fn.Return<Submitted> {
-        yield* Ref.update(sent, A.append(call.command))
-        return { proposalId: call.command.proposalId, digest: craftedDigest }
+    members: (unused) =>
+      Struct.assign(unused, {
+        submit: Effect.fn("RecordingCommands.submit")(function* (
+          call: Sent<Submit.Command>
+        ): Effect.fn.Return<Submitted> {
+          yield* Ref.update(sent, A.append(call.command))
+          return { proposalId: call.command.proposalId, digest: craftedDigest }
+        })
       })
-    }
   })
 
 /** A cited source as a crafted body sends it: with an authorship label and a digest the route must ignore. */

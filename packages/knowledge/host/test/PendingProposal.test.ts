@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
@@ -99,14 +100,15 @@ const readingCommands = (call: {
 }) =>
   commandsCalling({
     only: "the pending-proposal read",
-    members: {
-      pendingProposal: Effect.fn("ReadingCommands.pendingProposal")(function* (
-        read: Asked
-      ): Effect.fn.Return<PendingProposalAnswer, NotPermitted | StorageUnavailable> {
-        yield* Ref.update(call.asked, A.append(read))
-        return yield* call.answer
+    members: (unused) =>
+      Struct.assign(unused, {
+        pendingProposal: Effect.fn("ReadingCommands.pendingProposal")(function* (
+          read: Asked
+        ): Effect.fn.Return<PendingProposalAnswer, NotPermitted | StorageUnavailable> {
+          yield* Ref.update(call.asked, A.append(read))
+          return yield* call.answer
+        })
       })
-    }
   })
 
 /** What a refused read answers: the refusal's name and, for a credential's refusal, which check refused it. */

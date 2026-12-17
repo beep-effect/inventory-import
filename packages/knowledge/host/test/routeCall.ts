@@ -9,7 +9,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 import * as HttpRouter from "effect/http/HttpRouter"
 
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -19,6 +18,7 @@ import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/Knowledg
 /**
  * A step of the call that the platform refused: handing the request over, or reading the answer.
  *
+ * @see {@link RouteCallFailed.Encoded} for the form it is encoded as.
  * @category errors
  */
 export class RouteCallFailed extends S.TaggedError<RouteCallFailed, { readonly brand: unique symbol }>()(
@@ -31,6 +31,7 @@ export declare namespace RouteCallFailed {
   /**
    * `RouteCallFailed` as it is encoded.
    *
+   * @see {@link RouteCallFailed} for the error it encodes.
    * @category models
    */
   export interface Encoded {
@@ -85,14 +86,14 @@ export const routeCalled = Effect.fn("KnowledgeRouteTest.called")(function* (cal
 })
 
 /**
- * The model's commands a route test gives the routes: the members it names in `members`, and for every other one a
- * defect that says only `only` is called.
+ * The model's commands a route test gives the routes: `members` replaces the commands the test calls in a set whose
+ * every command is a defect that says only `only` is called.
  *
  * @category layers
  */
-export const commandsCalling = <K extends keyof KnowledgeCommandsShape>(called: {
+export const commandsCalling = (called: {
   readonly only: string
-  readonly members: Pick<KnowledgeCommandsShape, K>
+  readonly members: (unused: KnowledgeCommandsShape) => KnowledgeCommandsShape
 }): Layer.Layer<KnowledgeCommands> =>
   Layer.sync(KnowledgeCommands, () => {
     const notCalled = () => Effect.die(Invariant.make({ message: `Only ${called.only} is called in this test` }))
@@ -104,7 +105,7 @@ export const commandsCalling = <K extends keyof KnowledgeCommandsShape>(called: 
       workItem: notCalled,
       pendingProposal: notCalled
     }
-    const given: KnowledgeCommandsShape = Struct.assign(unused, called.members)
+    const given = called.members(unused)
     const submit: KnowledgeCommandsShape["submit"] = given.submit
     const accept: KnowledgeCommandsShape["accept"] = given.accept
     const reject: KnowledgeCommandsShape["reject"] = given.reject
