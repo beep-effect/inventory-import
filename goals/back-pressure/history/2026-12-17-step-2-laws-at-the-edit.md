@@ -15,6 +15,13 @@ The hook fixture puts all six mistakes in a tooling test, checks the refusal nam
 a passing edit. A package ledger on main allows an existing alias. The working copy tries to move its allowance
 to the new alias. The drift fixture drops a law from both edit lists and expects the missing entry in the refusal.
 
+## What an edit is not told
+
+An edit judged against main's ledger says a new place and a number that grew. It stays quiet when the edit removes
+a place main allows: lowering the number, or taking the line off, is asked by the run over the whole tree. Main's
+ledger cannot be changed from the edit, so that refusal would have no repair there. The hook fixture removes the
+allowed alias and expects no word from `literal-aliases`.
+
 ## Evidence still needed
 
 The December 10–17 baseline in [the before week](https://github.com/beep-effect/inventory-import/pull/2114)

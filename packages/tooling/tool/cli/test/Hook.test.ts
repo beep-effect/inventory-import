@@ -30,8 +30,8 @@ import { Repo } from "../src/Repo.service.ts"
 import { ByFileLaw } from "../src/commands/Check/LawsByFile.schema.ts"
 import { specsOf } from "../src/commands/Check/LawsByFile.task.ts"
 import {
-  lawHooksAnswerOn,
   lawHookSays,
+  lawHooksAnswerOn,
   schemaIdiomHookSays,
   schemaIdiomState
 } from "../src/commands/Hook/EditHook.task.ts"
@@ -147,7 +147,10 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks afte
         onNone: () => A.empty<string>(),
         onSome: (reply) => A.map(reply.refused, (entry) => entry.law)
       })
-      const words = O.getOrElse(O.flatMap(refused, (reply) => reply.refusal), () => "")
+      const words = refused.pipe(
+        O.flatMap((reply) => reply.refusal),
+        O.getOrElse(() => "")
+      )
       for (const law of ByFileLaw.literals) {
         const [spec] = yield* specsOf[law]
         expect(names).toContain(law)
@@ -156,10 +159,24 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks afte
       }
       yield* fs.writeFileString(`${root}/${file}`, header + "export const one = 1\n")
       const passed = yield* answer(file)
-      assertNone(O.flatMap(passed, (reply) => reply.refusal))
+      passed.pipe(
+        O.flatMap((reply) => reply.refusal),
+        assertNone
+      )
       const allowed = yield* answer(held)
-      const message = O.getOrElse(O.flatMap(allowed, (reply) => reply.refusal), () => "")
+      const message = allowed.pipe(
+        O.flatMap((reply) => reply.refusal),
+        O.getOrElse(() => "")
+      )
       expect(message).not.toContain("literal-aliases:check")
+      // Main holds the file to one place and the edit removes it: lowering the number is the whole run's to ask.
+      yield* fs.writeFileString(`${root}/${held}`, header + "export const two = 2\n")
+      const repaired = yield* answer(held)
+      const after = repaired.pipe(
+        O.flatMap((reply) => reply.refusal),
+        O.getOrElse(() => "")
+      )
+      expect(after).not.toContain("literal-aliases:check")
     }, Effect.scoped),
     60_000
   )
