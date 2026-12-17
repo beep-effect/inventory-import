@@ -52,6 +52,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { HookRefused, RepoError, Unencodable } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import { isolatedGit } from "../../internal/isolatedGit.ts"
 import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
 import { procMemoryOf } from "../Check/ProcessTable.schema.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
@@ -526,6 +527,8 @@ const peakOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PeakByt
 
 /** The record line of one call: its counts, its ending, its times, its harness and its peak, and no path, name or code. */
 interface Measurement {
+  readonly source: HookSource
+  readonly shared: boolean
   readonly written: DateTime.Utc
   readonly delivered: O.Option<DateTime.Utc>
   readonly began: DateTime.Utc
@@ -546,6 +549,8 @@ const relayedRecord =
     EditRecord.make(
       Struct.assign(child, {
         at: at.began,
+        sessionHash: at.source.sessionHash,
+        hookRoute: O.some("Relayed" as const),
         harness: at.harness,
         hookDigest: O.filter(child.hookDigest, (digest) => O.contains(at.hookDigest, digest)),
         peak: higherPeak(child.peak, at.peak),
@@ -567,6 +572,9 @@ const recordOf = (at: Measurement): EditRecord => {
     v: 1,
     at: at.began,
     hook: "edit",
+    sessionHash: at.source.sessionHash,
+    hookRevision: at.source.hookRevision,
+    hookRoute: at.shared ? O.some("Shared" as const) : O.some("Local" as const),
     hookDigest: O.isSome(at.call.done) ? at.hookDigest : O.none(),
     ending: at.call.ending,
     outcome: at.call.outcome,
@@ -609,6 +617,55 @@ const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.File
   )
 )
 
+interface HookSource {
+  readonly hookRevision: O.Option<string>
+  readonly sessionHash: O.Option<string>
+}
+
+const unknownSource: HookSource = { hookRevision: O.none(), sessionHash: O.none() }
+
+const sessionPayload = S.decodeOption(
+  S.fromJsonString(
+    S.Struct({
+      session_id: S.String.pipe(S.OptionFromOptionalKey),
+      sessionId: S.String.pipe(S.OptionFromOptionalKey),
+      conversation_id: S.String.pipe(S.OptionFromOptionalKey)
+    })
+  )
+)
+
+const sessionOf = (payload: string) =>
+  sessionPayload(payload).pipe(
+    O.flatMap((fields) =>
+      A.getSomes([fields.session_id, fields.sessionId, fields.conversation_id]).pipe(
+        A.map(Str.trim),
+        A.findFirst(Str.isNonEmpty)
+      )
+    )
+  )
+
+// Resolve the source once per batch. The common directory scopes the digest across linked worktrees.
+const sourceOf = Effect.fn("EditOnce.sourceOf")(function* (input: {
+  readonly payload: string
+  readonly harness: O.Option<PressureHarness>
+}): Effect.fn.Return<HookSource, RepoError, Repo> {
+  const repo = yield* Repo
+  const result = yield* isolatedGit(repo).run(
+    "git",
+    ["rev-parse", "HEAD", "--path-format=absolute", "--git-common-dir"],
+    { cwd: repo.cwd }
+  )
+  if (result.code !== 0) return unknownSource
+  const [head, common] = Str.split(result.stdout, "\n")
+  const hookRevision = O.fromNullishOr(head).pipe(O.filter((value) => /^[0-9a-f]{40}$/.test(value)))
+  const session = sessionOf(input.payload)
+  if (common === undefined || O.isNone(session) || O.isNone(input.harness))
+    return { hookRevision, sessionHash: O.none() }
+  const key = A.join(["edit-session-v1", common, input.harness.value, session.value], "\0")
+  const hash = yield* repo.sha256(new TextEncoder().encode(key))
+  return { hookRevision, sessionHash: O.some(hash) }
+})
+
 interface TimedCall {
   readonly answer: O.Option<LawHookAnswer>
   readonly record: (delivered: O.Option<DateTime.Utc>) => Effect.Effect<void, never, Stdio.Stdio>
@@ -634,6 +691,7 @@ const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.
 /** Time one file separately, then record delivery only once the whole reply has been emitted. */
 const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   readonly recipient: Recipient
+  readonly source: Effect.Effect<HookSource, never, Repo>
   readonly digest: Effect.Effect<O.Option<string>, never, Repo>
   readonly written: DateTime.Utc
   readonly payload: string
@@ -642,6 +700,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
 }): Effect.fn.Return<O.Option<TimedCall>, never, Repo | Platform> {
   const began = yield* DateTime.now
   const started = yield* Clock.currentTimeMillis
+  const source = yield* input.source
   const hookDigest = yield* input.digest
   const call = yield* editHookCall({ ...input, started }).pipe(
     Effect.catchCause((cause) =>
@@ -658,7 +717,19 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
     delivered: O.Option<DateTime.Utc>
   ): Effect.fn.Return<void, never, Stdio.Stdio> {
     const line = yield* Effect.try({
-      try: () => recordOf({ began, call, hookDigest, total, harness, peak, written: input.written, delivered }),
+      try: () =>
+        recordOf({
+          began,
+          call,
+          source,
+          shared: input.recipient.shared,
+          hookDigest,
+          total,
+          harness,
+          peak,
+          written: input.written,
+          delivered
+        }),
       catch: () => Unencodable.make({ message: "The edit hook's record line" })
     }).pipe(Effect.option)
     if (O.isNone(line)) return
@@ -719,6 +790,11 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
 }): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
   const written = yield* DateTime.now
   const recipient = yield* recipientOf(input.shared)
+  const source = yield* Effect.cached(
+    sourceOf({ payload: input.payload, harness: recipient.harness }).pipe(
+      Effect.catchCause(() => Effect.succeed(unknownSource))
+    )
+  )
   const digest = yield* Effect.cached(
     hookDigestOf().pipe(
       Effect.asSome,
@@ -727,7 +803,8 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
   )
   const measured = yield* Effect.forEach(
     payloadsOf(input.payload),
-    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written, recipient, digest })),
+    (one) =>
+      fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written, recipient, source, digest })),
     { concurrency: 1 }
   )
   const calls = A.getSomes(measured)
