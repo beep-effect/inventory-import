@@ -182,7 +182,7 @@ export declare namespace MembershipLink {
  *
  * **Details**
  *
- * A membership row, including its account link and joining time when known.
+ * A membership row, including its {@link MembershipLink} to a sign-in account and joining time when known.
  *
  * @see {@link MemoryMembership.Encoded} for the member, account link and joining time in a seed row
  * @category models
