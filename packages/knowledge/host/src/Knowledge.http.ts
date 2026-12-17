@@ -26,7 +26,7 @@ import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.va
 import { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
 import { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
-import type { PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
+import { PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
 import type { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import type { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
@@ -57,11 +57,12 @@ import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value
  * `propose` sends a claim, `accept`, `reject` and `withdraw` rule on one, and `workItem` reads what is published
  * about one step.
  *
- * @example Path of the Propose route
+ * **Example** (Path of the Propose route)
+ *
  * ```ts
  * import { knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
  *
- * console.log(knowledgePaths.propose) // "/knowledge/propose"
+ * knowledgePaths.propose // => "/knowledge/propose"
  * ```
  *
  * @category constants
@@ -127,7 +128,7 @@ const proposerOf = (call: { readonly caller: KnowledgeCaller; readonly payload: 
 const sessionOf = (proposer: Proposer): O.Option<SessionLabel> =>
   Proposer.match(proposer, {
     Person: () => O.none(),
-    Agent: (agent) => agent.session,
+    Agent: (agent) => O.map(agent.session, (label) => SessionLabel.make(label)),
     Recheck: () => O.none()
   })
 
@@ -142,7 +143,7 @@ const observed = Effect.fn("Knowledge.observed")(function* (
 ): Effect.fn.Return<ProbeResult, KnowledgeRefused, ProbeReader> {
   const reader = yield* ProbeReader
   const result = yield* reader.observe(probe)
-  if (O.isNone(result)) return yield* Effect.fail(KnowledgeRefused.make({ reason: "ProbeUnread" }))
+  if (O.isNone(result)) return yield* KnowledgeRefused.make({ reason: "ProbeUnread" })
   return result.value
 })
 
@@ -159,9 +160,11 @@ const propose = Effect.fn("Knowledge.propose")(function* (): Effect.fn.Return<
   const session = sessionOf(proposer)
   const support = yield* Effect.forEach(
     payload.support,
-    Effect.fn("Knowledge.cited")(function* (source: ProposedSource): Effect.fn.Return<EvidenceRef, EvidenceNotFound> {
+    Effect.fn("Knowledge.cited")(function* (
+      source: Pick<ProposedSource, "pointer">
+    ): Effect.fn.Return<EvidenceRef, EvidenceNotFound> {
       const read = yield* evidence.open({ organizationId: caller.organizationId, pointer: source.pointer })
-      if (O.isNone(read)) return yield* Effect.fail(EvidenceNotFound.make({}))
+      if (O.isNone(read)) return yield* EvidenceNotFound.make({})
       return EvidenceRef.make({
         pointer: source.pointer,
         digest: O.some(read.value.digest),
@@ -232,7 +235,7 @@ const accept = Effect.fn("Knowledge.accept")(function* (): Effect.fn.Return<
     proposalId: payload.proposalId,
     proposalDigest: payload.digest
   })
-  const ruler = yield* rulerFor({ caller, assertion: payload.assertion, digest })
+  const ruler = yield* rulerFor({ caller, assertion: PasskeyAssertion.make(payload.assertion), digest })
   const probes = yield* Effect.forEach(payload.probes, observed, { concurrency: 1 })
   const command = Accept.Command.make({
     organizationId: caller.organizationId,
@@ -264,7 +267,7 @@ const reject = Effect.fn("Knowledge.reject")(function* (): Effect.fn.Return<
     proposalId: payload.proposalId,
     proposalDigest: payload.digest
   })
-  const ruler = yield* rulerFor({ caller, assertion: payload.assertion, digest })
+  const ruler = yield* rulerFor({ caller, assertion: PasskeyAssertion.make(payload.assertion), digest })
   const command = Reject.Command.make({
     organizationId: caller.organizationId,
     item: payload.item,
@@ -294,7 +297,7 @@ const withdraw = Effect.fn("Knowledge.withdraw")(function* (): Effect.fn.Return<
     ruling: "Withdraw",
     item: payload.item
   })
-  const ruler = yield* rulerFor({ caller, assertion: payload.assertion, digest })
+  const ruler = yield* rulerFor({ caller, assertion: PasskeyAssertion.make(payload.assertion), digest })
   const command = Withdraw.Command.make({
     organizationId: caller.organizationId,
     item: payload.item,

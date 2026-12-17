@@ -53,7 +53,7 @@ export declare namespace KnowledgeNeed {
  * import { scopeFor } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
  *
  * O.isNone(scopeFor("Rule")) // => true
- * scopeFor("Propose") // => Option.some("knowledge:propose")
+ * scopeFor("Propose") // => O.some("knowledge:propose")
  * ```
  *
  * @category getters

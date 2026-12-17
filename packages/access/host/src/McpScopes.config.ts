@@ -55,7 +55,7 @@ export declare namespace McpScope {
 export const ScopeText = S.String.pipe(
   S.decodeTo(
     S.NonEmptyArray(S.String),
-    SchemaTransformation.transform({
+    SchemaTransformation.transform<A.NonEmptyReadonlyArray<string>, string>({
       decode: Str.split(" "),
       encode: A.join(" ")
     })

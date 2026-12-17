@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpRouter from "effect/http/HttpRouter"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
@@ -45,24 +46,24 @@ import type * as Submit from "@inventory/knowledge-domain/WorkItem/commands/Subm
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { KnowledgeRoutes, knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
 
-class RouteCallFailed extends S.TaggedError<RouteCallFailed>()("RouteCallFailed", {
+class RouteCallFailed extends S.TaggedError<RouteCallFailed, { readonly brand: unique symbol }>()("RouteCallFailed", {
   step: S.String.annotateKey({ description: "Which step of the call failed." })
 }) {}
 
 const organizationId = OrganizationId.make("org-propose")
 const memberId = MemberId.make("member-propose")
 const agentSession = "session-propose"
-const headCommit = "a".repeat(40)
+const headCommit = Str.repeat("a", 40)
 
 const unknownAuthor = Pointer.cases.PullRequest.make({ number: 1, head: headCommit })
 const sameSession = Pointer.cases.PullRequest.make({ number: 2, head: headCommit })
 const otherAuthor = Pointer.cases.PullRequest.make({ number: 3, head: headCommit })
 const unreadable = Pointer.cases.PullRequest.make({ number: 9, head: headCommit })
 
-const unknownDigest = Digest.make("1".repeat(64))
-const sameDigest = Digest.make("2".repeat(64))
-const otherDigest = Digest.make("3".repeat(64))
-const craftedDigest = Digest.make("f".repeat(64))
+const unknownDigest = Digest.make(Str.repeat("1", 64))
+const sameDigest = Digest.make(Str.repeat("2", 64))
+const otherDigest = Digest.make(Str.repeat("3", 64))
+const craftedDigest = Digest.make(Str.repeat("f", 64))
 
 const excerpts = EvidenceReaderMemory([
   { organizationId, pointer: unknownAuthor, excerpt: "no author", digest: unknownDigest, author: O.none() },
