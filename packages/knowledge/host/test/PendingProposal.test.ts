@@ -17,7 +17,6 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { KnowledgeCredentialsShape } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
@@ -38,14 +37,12 @@ import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { RulingToSign } from "@inventory/knowledge-contract/values/RulingToSign.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { EvidenceReaderMemory } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.memory"
-import type { KnowledgeCommandsShape } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
-import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 import { ProbeReaderMemory } from "@inventory/knowledge-domain/WorkItem/ProbeReader.memory"
 import { NotPermitted } from "@inventory/knowledge-domain/WorkItem/WorkItem.rejection"
 import { KnowledgeRoutes, knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
 
 import type { RouteCallFailed } from "./routeCall.ts"
-import { routeCalled } from "./routeCall.ts"
+import { commandsCalling, routeCalled } from "./routeCall.ts"
 
 const organizationId = OrganizationId.make("org-sign")
 const person = KnowledgeCaller.cases.Person.make({
@@ -90,8 +87,6 @@ const pending = PendingProposalAnswer.cases.Pending.make({
   reject: RulingToSign.make({ commandId: "reject:p-sign@0", digest: Digest.make(Str.repeat("7", 64)) })
 })
 
-const notInThisTest = () => Effect.die(Invariant.make({ message: "Only the pending-proposal read is called here" }))
-
 /** One read the routes sent the model: who asked and for what. */
 interface Asked {
   readonly caller: KnowledgeCaller
@@ -102,19 +97,16 @@ const readingCommands = (call: {
   readonly asked: Ref.Ref<ReadonlyArray<Asked>>
   readonly answer: Effect.Effect<PendingProposalAnswer, NotPermitted | StorageUnavailable>
 }) =>
-  Layer.sync(KnowledgeCommands, () => {
-    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = Effect.fn("ReadingCommands.pendingProposal")(
-      function* (read: Asked): Effect.fn.Return<PendingProposalAnswer, NotPermitted | StorageUnavailable> {
+  commandsCalling({
+    only: "the pending-proposal read",
+    members: {
+      pendingProposal: Effect.fn("ReadingCommands.pendingProposal")(function* (
+        read: Asked
+      ): Effect.fn.Return<PendingProposalAnswer, NotPermitted | StorageUnavailable> {
         yield* Ref.update(call.asked, A.append(read))
         return yield* call.answer
-      }
-    )
-    const submit: KnowledgeCommandsShape["submit"] = notInThisTest
-    const accept: KnowledgeCommandsShape["accept"] = notInThisTest
-    const reject: KnowledgeCommandsShape["reject"] = notInThisTest
-    const withdraw: KnowledgeCommandsShape["withdraw"] = notInThisTest
-    const workItem: KnowledgeCommandsShape["workItem"] = notInThisTest
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
+      })
+    }
   })
 
 /** What a refused read answers: the refusal's name and, for a credential's refusal, which check refused it. */

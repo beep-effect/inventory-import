@@ -19,7 +19,6 @@ import * as Str from "effect/String"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
 import type { KnowledgeCredentialsShape } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
 import { KnowledgeCredentials } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
@@ -34,19 +33,14 @@ import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { EvidenceReaderMemory } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.memory"
-import type {
-  KnowledgeCommandsShape,
-  Sent,
-  Submitted
-} from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
-import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
+import type { Sent, Submitted } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 import { ProbeReaderMemory } from "@inventory/knowledge-domain/WorkItem/ProbeReader.memory"
 import type * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { KnowledgeRoutes, knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
 
 import type { RouteCallFailed } from "./routeCall.ts"
-import { routeCalled } from "./routeCall.ts"
+import { commandsCalling, routeCalled } from "./routeCall.ts"
 
 const organizationId = OrganizationId.make("org-propose")
 const memberId = MemberId.make("member-propose")
@@ -88,22 +82,17 @@ const credentials = Layer.sync(KnowledgeCredentials, () => {
   return KnowledgeCredentials.of({ identify, signedBy })
 })
 
-const notInThisTest = () => Effect.die(Invariant.make({ message: "Only Propose is called in this test" }))
-
 const recordingCommands = (sent: Ref.Ref<ReadonlyArray<Submit.Command>>) =>
-  Layer.sync(KnowledgeCommands, () => {
-    const submit: KnowledgeCommandsShape["submit"] = Effect.fn("RecordingCommands.submit")(function* (
-      call: Sent<Submit.Command>
-    ): Effect.fn.Return<Submitted> {
-      yield* Ref.update(sent, A.append(call.command))
-      return { proposalId: call.command.proposalId, digest: craftedDigest }
-    })
-    const accept: KnowledgeCommandsShape["accept"] = notInThisTest
-    const reject: KnowledgeCommandsShape["reject"] = notInThisTest
-    const withdraw: KnowledgeCommandsShape["withdraw"] = notInThisTest
-    const workItem: KnowledgeCommandsShape["workItem"] = notInThisTest
-    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = notInThisTest
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
+  commandsCalling({
+    only: "Propose",
+    members: {
+      submit: Effect.fn("RecordingCommands.submit")(function* (
+        call: Sent<Submit.Command>
+      ): Effect.fn.Return<Submitted> {
+        yield* Ref.update(sent, A.append(call.command))
+        return { proposalId: call.command.proposalId, digest: craftedDigest }
+      })
+    }
   })
 
 /** A cited source as a crafted body sends it: with an authorship label and a digest the route must ignore. */

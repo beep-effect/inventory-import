@@ -15,7 +15,6 @@ import type * as Scope from "effect/Scope"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { PendingProposalAnswer } from "@inventory/knowledge-contract/values/PendingProposalAnswer.value"
-import type { RulingToSign } from "@inventory/knowledge-contract/values/RulingToSign.value"
 import { expectedRulingDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
 
 import { evidence, item, organizationId } from "./commandStory.ts"
@@ -187,7 +186,7 @@ const signable = (read: PendingProposalAnswer | string): O.Option<PendingProposa
 const recomputed =
   (ruling: {
     readonly name: "Accept" | "Reject"
-    readonly signed: (answer: PendingProposalAnswer.Pending) => RulingToSign
+    readonly signed: (answer: PendingProposalAnswer.Pending) => PendingProposalAnswer.Pending["accept"]
   }) =>
   (answer: PendingProposalAnswer.Pending) =>
     expectedRulingDigest({

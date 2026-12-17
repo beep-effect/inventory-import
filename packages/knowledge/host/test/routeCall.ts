@@ -1,14 +1,20 @@
 /**
  * Posts one JSON body to a knowledge route mounted on a web handler of its own, as a browser or an agent posts to the
- * site, and reads back the status and the text it answered.
+ * site, and reads back the status and the text it answered; and the model's commands such a test gives the routes, each
+ * one it does not call a defect.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
-import type * as Layer from "effect/Layer"
+import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as HttpRouter from "effect/http/HttpRouter"
+
+import { Invariant } from "@inventory/kernel/Invariant"
+import type { KnowledgeCommandsShape } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
+import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
 
 /**
  * A step of the call that the platform refused: handing the request over, or reading the answer.
@@ -77,3 +83,33 @@ export const routeCalled = Effect.fn("KnowledgeRouteTest.called")(function* (cal
     ({ dispose }) => Effect.promise(() => dispose())
   )
 })
+
+/**
+ * The model's commands a route test gives the routes: the members it names in `members`, and for every other one a
+ * defect that says only `only` is called.
+ *
+ * @category layers
+ */
+export const commandsCalling = <K extends keyof KnowledgeCommandsShape>(called: {
+  readonly only: string
+  readonly members: Pick<KnowledgeCommandsShape, K>
+}): Layer.Layer<KnowledgeCommands> =>
+  Layer.sync(KnowledgeCommands, () => {
+    const notCalled = () => Effect.die(Invariant.make({ message: `Only ${called.only} is called in this test` }))
+    const unused: KnowledgeCommandsShape = {
+      submit: notCalled,
+      accept: notCalled,
+      reject: notCalled,
+      withdraw: notCalled,
+      workItem: notCalled,
+      pendingProposal: notCalled
+    }
+    const given: KnowledgeCommandsShape = Struct.assign(unused, called.members)
+    const submit: KnowledgeCommandsShape["submit"] = given.submit
+    const accept: KnowledgeCommandsShape["accept"] = given.accept
+    const reject: KnowledgeCommandsShape["reject"] = given.reject
+    const withdraw: KnowledgeCommandsShape["withdraw"] = given.withdraw
+    const workItem: KnowledgeCommandsShape["workItem"] = given.workItem
+    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = given.pendingProposal
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, pendingProposal })
+  })
