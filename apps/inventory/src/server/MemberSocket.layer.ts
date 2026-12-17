@@ -32,7 +32,19 @@ export const liveReadsOn = (ends: () => SocketEnds) =>
           : Effect.flatMap(served({ call, member: models.member, ends }), ({ answer }) => answer)
       const accessServer: ModelsShape["accessServer"] = models.accessServer
       const accessMember: ModelsShape["accessMember"] = models.accessMember
+      const knowledgeServer: ModelsShape["knowledgeServer"] = models.knowledgeServer
+      const knowledgeMember: ModelsShape["knowledgeMember"] = models.knowledgeMember
       const found: ModelsShape["found"] = models.found
-      return Models.of({ usageServer, catalogServer, catalogMember, member, accessServer, accessMember, found })
+      return Models.of({
+        usageServer,
+        catalogServer,
+        catalogMember,
+        member,
+        accessServer,
+        accessMember,
+        knowledgeServer,
+        knowledgeMember,
+        found
+      })
     })
   )

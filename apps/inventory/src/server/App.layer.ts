@@ -43,6 +43,7 @@ import type { Identity } from "@inventory/kernel/Identity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { KnowledgeRoutes } from "@inventory/knowledge-host/KnowledgeRoutes"
 import { CatalogStoresD1, ImportLinesFromCatalogD1 } from "@inventory/model-app/CatalogHost"
 
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
@@ -52,6 +53,7 @@ import { LimitedByAddress } from "./AddressLimit.service.ts"
 import { unanswered, unsecuredAnswer } from "./ApiResponse.rules.ts"
 import { Handlers } from "./App.handlers.ts"
 import { FoundingAccounts } from "./FoundingAccounts.service.ts"
+import { KnowledgeOverModel } from "./Knowledge.layer.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
@@ -136,7 +138,8 @@ export const DocsRoute = import.meta.env.DEV
 
 /**
  * The HttpApi with its OpenAPI document, Better Auth's routes at /api/auth/* beside it (@inventory/access-host/SignIn),
- * the route a page reaches the models by (/api/model/*, Model.route.ts), and the middleware every request passes
+ * the route a page reaches the models by (/api/model/*, Model.route.ts), the knowledge routes beside the MCP route
+ * (/knowledge/*, `KnowledgeRoutes`), and the middleware every request passes
  * through, needing the services and `BetterAuth`. `identity` is the `Identity` middleware's
  * implementation: the caller chooses it (worker.main.ts passes `SessionIdentityLive`, which reads the session; the tests
  * pass the header identity, `IdentityLive`), so this file never pulls one into a build.
@@ -154,6 +157,7 @@ export const makeRoutes = <E, R>(options: {
     HttpApiBuilder.layer(Api, { openapiPath: openApiPath }),
     SignInRoute,
     McpRoute,
+    KnowledgeRoutes,
     AgentConfigurationRoute,
     KeyItemsRoute,
     options.docs ? DocsRoute : Layer.empty,
@@ -229,6 +233,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   // An item's edit is the catalog's model's, on the version its rows hold; D1's item row follows it.
   const itemCommands = ItemCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, CatalogStoresD1)))
   const memberCommands = MemberCommandsOverAccess.pipe(Layer.provide(reach))
+  // The knowledge routes: who calls, from the request's own credential, and the knowledge model reached as that caller.
+  const knowledge = KnowledgeOverModel.pipe(Layer.provide(Layer.merge(base, reach)))
   const peopleFounding = PeopleFoundingLive.pipe(Layer.provide(Layer.merge(base, memberCommands)))
   return Layer.mergeAll(
     base,
@@ -241,6 +247,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     peopleFounding,
     catalog,
     mcpItems,
+    knowledge,
     commands,
     itemCommands
   )

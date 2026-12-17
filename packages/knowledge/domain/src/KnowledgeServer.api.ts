@@ -1,5 +1,5 @@
 /**
- * Commands the server sends after checking the request.
+ * Commands the server sends after checking the request, and the reads it makes for the caller it checked.
  *
  * @packageDocumentation
  */
@@ -10,7 +10,7 @@ import { Knowledge } from "./Knowledge.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Commands the server sends after checking the request.
+ * Commands the server sends after checking the request, and the reads it makes for the caller it checked.
  *
  * @category models
  */
@@ -21,7 +21,10 @@ export class KnowledgeServer extends Domain.Api(
     commands: ["SubmitProposal", "AcceptProposal", "RejectProposal", "WithdrawPublication"],
     streams: [],
     views: [],
-    queries: []
+    queries: ["GetWorkItem", "ReadEvidence", "ObserveProbe"]
   },
-  $I.named("KnowledgeServer", { description: "Commands the server sends after checking the request." })
+  $I.named("KnowledgeServer", {
+    description:
+      "Commands the server sends after checking the request, and the reads it makes for the caller it checked."
+  })
 ) {}

@@ -23,6 +23,8 @@ import type { EvidenceReaderShape } from "@inventory/knowledge-domain/WorkItem/E
 import { EvidenceReader } from "@inventory/knowledge-domain/WorkItem/EvidenceReader.port"
 import type { PlanStepsShape } from "@inventory/knowledge-domain/WorkItem/PlanSteps.port"
 import { PlanSteps } from "@inventory/knowledge-domain/WorkItem/PlanSteps.port"
+import type { ProbeReaderShape } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
+import { ProbeReader } from "@inventory/knowledge-domain/WorkItem/ProbeReader.port"
 import { ProposalRowsD1 } from "@inventory/knowledge-host/ProposalRowsD1"
 import { VersionRowsD1 } from "@inventory/knowledge-host/VersionRowsD1"
 
@@ -44,7 +46,7 @@ export const knowledgeLayerOptions = {
 
 /**
  * The knowledge model hosted, on the platform provided to it, with its handlers on the ports a host gives
- * (`KnowledgeModelPorts`: `ProposalRows`, `VersionRows`, `EvidenceReader` and `PlanSteps`).
+ * (`KnowledgeModelPorts`: `ProposalRows`, `VersionRows`, `EvidenceReader`, `PlanSteps` and `ProbeReader`).
  *
  * **Details**
  *
@@ -57,17 +59,18 @@ export const knowledgeLayerOptions = {
 export const KnowledgeHosted = Knowledge.layer(KnowledgeHandlers, knowledgeLayerOptions)
 
 /**
- * The sources the knowledge model's reads open, on a Worker that reads none yet: `OpenEvidence` and `GetPulse` die
- * with the reason, and the rest of the model answers.
+ * The sources the knowledge model's reads open, on a Worker that reads none yet: `OpenEvidence`, `ReadEvidence` and
+ * `GetPulse` die with the reason, `ObserveProbe` observes nothing, and the rest of the model answers.
  *
  * **Details**
  *
  * Opening a cited pointer reads git, GitHub and the agent record, and listing plan steps reads the goals' plans. The
- * Worker has no reader of either, so each says so as a defect rather than answer that nothing was found.
+ * Worker has no reader of either, so each says so as a defect rather than answer that nothing was found. A probe it
+ * cannot observe is answered with no observation, which the routes refuse as unread: that is the truth, not a guess.
  *
  * @category layers
  */
-export const KnowledgeSourcesUnread: Layer.Layer<EvidenceReader | PlanSteps> = Layer.merge(
+export const KnowledgeSourcesUnread: Layer.Layer<EvidenceReader | PlanSteps | ProbeReader> = Layer.mergeAll(
   Layer.sync(EvidenceReader, () => {
     const open: EvidenceReaderShape["open"] = Effect.fn("EvidenceReader.open")(() =>
       Effect.die(Invariant.make({ message: "EvidenceReader.open: the model Worker reads no cited source" }))
@@ -79,6 +82,10 @@ export const KnowledgeSourcesUnread: Layer.Layer<EvidenceReader | PlanSteps> = L
       Effect.die(Invariant.make({ message: "PlanSteps.list: the model Worker reads no goal plan" }))
     )
     return PlanSteps.of({ list })
+  }),
+  Layer.sync(ProbeReader, () => {
+    const observe: ProbeReaderShape["observe"] = Effect.fn("ProbeReader.observe")(() => Effect.succeedNone)
+    return ProbeReader.of({ observe })
   })
 )
 

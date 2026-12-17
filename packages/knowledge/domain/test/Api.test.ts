@@ -32,7 +32,10 @@ it("52. only the server sends commands and neither API exposes import or rewrite
   type Member = Context.Service.Shape<typeof KnowledgeMember.Client>
   expectTypeOf<Extract<keyof Server | keyof Member, "import" | "Rewrite">>().toBeNever()
   const commands = ["AcceptProposal", "RejectProposal", "SubmitProposal", "WithdrawPublication"]
-  expect(names(KnowledgeServer)).toEqual(commands)
+  // The server also reads for the caller it checked: an agent's work-item read, and the pointers and probes a route
+  // opens before it sends a command.
+  const serverReads = ["GetWorkItem", "ObserveProbe", "ReadEvidence"]
+  expect(names(KnowledgeServer)).toEqual(A.sort([...commands, ...serverReads], Order.String))
   expect(KnowledgeServer.commands).toHaveLength(4)
   expect(KnowledgeMember.commands).toHaveLength(0)
   expect(names(KnowledgeMember)).toEqual([

@@ -16,10 +16,13 @@ import { GetWorkItemVersions, GetWorkItemVersionsLive } from "./WorkItem/GetWork
 import { ListMyProposals, ListMyProposalsLive } from "./WorkItem/ListMyProposals.query.ts"
 import { ListOpenBlockers, ListOpenBlockersLive } from "./WorkItem/ListOpenBlockers.query.ts"
 import { ListReviewQueue, ListReviewQueueLive } from "./WorkItem/ListReviewQueue.query.ts"
+import { ObserveProbe, ObserveProbeLive } from "./WorkItem/ObserveProbe.query.ts"
 import { OpenEvidence, OpenEvidenceLive } from "./WorkItem/OpenEvidence.query.ts"
 import type { PlanSteps } from "./WorkItem/PlanSteps.port.ts"
+import type { ProbeReader } from "./WorkItem/ProbeReader.port.ts"
 import type { ProposalRows } from "./WorkItem/ProposalRows.port.ts"
 import { ProposalRowsLive, ProposalRowsProjection } from "./WorkItem/ProposalRows.projection.ts"
+import { ReadEvidence, ReadEvidenceLive } from "./WorkItem/ReadEvidence.query.ts"
 import type { VersionRows } from "./WorkItem/VersionRows.port.ts"
 import { VersionRowsLive, VersionRowsProjection } from "./WorkItem/VersionRows.projection.ts"
 import { WorkItem } from "./WorkItem/WorkItem.aggregate.ts"
@@ -43,7 +46,9 @@ export class Knowledge extends Domain.Model(
       OpenEvidence,
       ListOpenBlockers,
       GetPulse,
-      GetReviewMeasures
+      GetReviewMeasures,
+      ReadEvidence,
+      ObserveProbe
     ]
   },
   $I.named("Knowledge", { description: "Publication histories for numbered goal steps." })
@@ -56,12 +61,13 @@ export class Knowledge extends Domain.Model(
  * **Details**
  *
  * `ProposalRows` and `VersionRows` are the projections' rows; `EvidenceReader` opens a cited pointer for
- * `OpenEvidence`, and `PlanSteps` lists the plan steps `GetPulse` counts.
+ * `OpenEvidence` and `ReadEvidence`, `PlanSteps` lists the plan steps `GetPulse` counts, and `ProbeReader` observes
+ * a probe for `ObserveProbe`.
  *
  * @see {@link KnowledgeHandlers} for the handlers that ask for them
  * @category services
  */
-export type KnowledgeModelPorts = ProposalRows | VersionRows | EvidenceReader | PlanSteps
+export type KnowledgeModelPorts = ProposalRows | VersionRows | EvidenceReader | PlanSteps | ProbeReader
 
 /**
  * Serve the queries and maintain both projections on the host's ports.
@@ -76,6 +82,8 @@ export const KnowledgeHandlers = Layer.mergeAll(
   ListOpenBlockersLive,
   GetPulseLive,
   GetReviewMeasuresLive,
+  ReadEvidenceLive,
+  ObserveProbeLive,
   GetWorkItemVersionsLive,
   ProposalRowsLive,
   VersionRowsLive

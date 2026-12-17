@@ -107,6 +107,7 @@ import { Handlers } from "../../../src/server/App.handlers.ts"
 import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 import type { FoundingAccountsShape } from "../../../src/server/FoundingAccounts.service.ts"
 import { FoundingAccounts } from "../../../src/server/FoundingAccounts.service.ts"
+import { KnowledgeOverModel } from "../../../src/server/Knowledge.layer.ts"
 import {
   ImportCommandsOverCatalog,
   MemberCommandsOverAccess,
@@ -353,11 +354,13 @@ const InMemoryStores = Layer.mergeAll(
  * model and the allowance are the real adapters, on the test's model service and the in-memory models. Confirm, Take
  * back and Remove send their commands to the in-memory models as the Worker's do, over the same twins of the model's
  * rows; an upload here is not recorded in the model, so each uses the fallback write when the model has no record.
+ * The knowledge routes reach the in-memory knowledge model as the Worker's do.
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
   PeopleFoundingLive.pipe(Layer.provide(MemberCommandsOverAccess)),
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
+  KnowledgeOverModel,
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
   AnswererOpenRouter,
   ViewReaderOpenRouter,

@@ -37,7 +37,7 @@ export const knowledgeMemory = (fixtures: {
   )
 
 /**
- * The knowledge model's ports in memory, with no evidence to open and no plan steps: what a host gives the model's
+ * The knowledge model's ports in memory, with no evidence to open, no plan steps and no probe to observe: what a host gives the model's
  * handlers where nothing reads a source.
  *
  * **When to use**
@@ -47,7 +47,8 @@ export const knowledgeMemory = (fixtures: {
  *
  * **Gotchas**
  *
- * Each build starts with no rows. `OpenEvidence` finds no pointer, and `GetPulse` counts no plan step.
+ * Each build starts with no rows. `OpenEvidence` and `ReadEvidence` find no pointer, `GetPulse` counts no plan step,
+ * and `ObserveProbe` observes nothing.
  *
  * @see {@link knowledgeMemory} for the handlers over twins with fixtures
  * @category layers
@@ -55,6 +56,7 @@ export const knowledgeMemory = (fixtures: {
 export const KnowledgeModelStoresMemory: Layer.Layer<KnowledgeModelPorts> = Layer.mergeAll(
   EvidenceReaderMemory([]),
   PlanStepsMemory([]),
+  ProbeReaderMemory([]),
   ProposalRowsMemory,
   VersionRowsMemory
 )

@@ -153,8 +153,10 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageStep } from "@inventory/kernel/Storage"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { statedCallerHeader } from "@inventory/knowledge-contract/values/StatedCaller.value"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
+import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import {
@@ -295,6 +297,13 @@ export interface ModelsShape {
   /** The access model's member Api (the change of a role, the removal, the people), scoped to a request. */
   readonly accessMember: Effect.Effect<ClientOf<typeof AccessMemberApi>, never, Scope.Scope>
   /**
+   * The knowledge model's server Api (its four commands, and the reads the site makes for a caller it checked: a
+   * work item, a pointer about to be cited, a probe), scoped to a request.
+   */
+  readonly knowledgeServer: Effect.Effect<ClientOf<typeof KnowledgeServer>, never, Scope.Scope>
+  /** The knowledge model's member Api (a member's reads of the knowledge model), scoped to a request. */
+  readonly knowledgeMember: Effect.Effect<ClientOf<typeof KnowledgeMember>, never, Scope.Scope>
+  /**
    * A named operator's founding of a new organization, sent to the access model's admin Api as the operator's own
    * session (the headers a model call carries), which the Api judges again (`AdminSession`). The route supplies
    * the idempotent command id. A refusal the command declares comes back typed;
@@ -403,6 +412,12 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const accessMember: ModelsShape["accessMember"] = AccessMemberApi.clientHttp(
           `${bound}${accessMemberPath}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const knowledgeServer: ModelsShape["knowledgeServer"] = KnowledgeServer.clientHttp(
+          `${bound}${HostedModel.serverPath("knowledge")}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const knowledgeMember: ModelsShape["knowledgeMember"] = KnowledgeMember.clientHttp(
+          `${bound}${HostedModel.memberPath("knowledge")}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http))
         const answered = answeredOver(binding)
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
@@ -412,8 +427,10 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           const source = yield* webRequestOf(request)
           const path = memberForwardPath({ model, request })
           const forwarded = new Request(`${bound}${path}`, source)
-          // Only the site's route may assert the member in an upgrade's address.
+          // Only the site's route may assert the member in an upgrade's address, and only the site's own call states
+          // a knowledge caller.
           forwarded.headers.delete(addressedMemberHeader)
+          forwarded.headers.delete(statedCallerHeader)
           if (O.isSome(addressedMember)) forwarded.headers.set(addressedMemberHeader, addressedMember.value)
           return yield* answered(forwarded)
         })
@@ -429,6 +446,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           member,
           accessServer,
           accessMember,
+          knowledgeServer,
+          knowledgeMember,
           found
         })
       })
@@ -503,14 +522,22 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const accessMember: ModelsShape["accessMember"] = AccessMemberApi.clientInProcess.pipe(
           Effect.provideContext(hosted.access)
         )
+        const knowledgeServer: ModelsShape["knowledgeServer"] = KnowledgeServer.clientInProcess.pipe(
+          Effect.provideContext(hosted.knowledge)
+        )
+        const knowledgeMember: ModelsShape["knowledgeMember"] = KnowledgeMember.clientInProcess.pipe(
+          Effect.provideContext(hosted.knowledge)
+        )
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
           addressedMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
+          // Only the site's own call states a knowledge caller: a page's never reaches the model with one.
+          const own = Headers.remove(request.headers, statedCallerHeader)
           const headers = O.match(addressedMember, {
-            onNone: () => Headers.remove(request.headers, addressedMemberHeader),
-            onSome: (id) => Headers.set(request.headers, addressedMemberHeader, id)
+            onNone: () => Headers.remove(own, addressedMemberHeader),
+            onSome: (id) => Headers.set(own, addressedMemberHeader, id)
           })
           return yield* answeredInMemory({
             serve: serveMemberRequest({ model, fetch: members[model].fetch }),
@@ -528,6 +555,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           member,
           accessServer,
           accessMember,
+          knowledgeServer,
+          knowledgeMember,
           found
         })
       })
@@ -559,8 +588,17 @@ const answeredInMemory = Effect.fnUntraced(function* <E extends { readonly reaso
   )
 })
 
-/** The carried headers of the request being answered, or none outside a request; read again at each yield. */
-const carriedNow: Effect.Effect<Headers.Headers> = HttpServerRequest.HttpServerRequest.pipe(
+/**
+ * The carried headers of the request being answered, or none outside a request; read again at each yield.
+ *
+ * **When to use**
+ *
+ * Where a layer over the models sends a call as the person making the request: the model judges the session cookie
+ * and the page's member header these carry itself.
+ *
+ * @category programs
+ */
+export const carriedNow: Effect.Effect<Headers.Headers> = HttpServerRequest.HttpServerRequest.pipe(
   Effect.serviceOption,
   Effect.map(O.match({ onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) }))
 )
@@ -698,11 +736,17 @@ const StagingRefused = S.Union([ImportNotFound, NotPermitted, NotUploading]).pip
  * Maps an unreachable catalog Worker or a failed model operation to `StorageUnavailable`, preserving the
  * distinction between a read and a write. An existing storage refusal passes through unchanged.
  *
+ * **When to use**
+ *
+ * As the last handler of a call to a model, after the refusals the call declares are let through typed.
+ *
  * **Details**
  *
  * decision: 2026-12-01-the-model-workers-faults-are-the-records-not-reached
+ *
+ * @category combinators
  */
-const workerFailed =
+export const workerFailed =
   ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>
   (failure: unknown): Effect.Effect<never, StorageUnavailable> =>
     StorageUnavailable.is(failure)
