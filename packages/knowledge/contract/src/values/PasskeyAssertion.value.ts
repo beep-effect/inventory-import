@@ -57,6 +57,7 @@ export class PasskeyAssertion extends S.Opaque<PasskeyAssertion, { readonly bran
   S.Struct({
     id: S.NonEmptyString.annotateKey({ description: "The credential ID, base64url." }),
     rawId: S.NonEmptyString.annotateKey({ description: "The credential ID's bytes, base64url." }),
+    // literal-case: WebAuthn names the credential type "public-key".
     type: LiteralKit(["public-key"]).annotateKey({ description: "The WebAuthn credential type." }),
     response: AssertionResponse.annotateKey({ description: "The signed parts." })
   }).pipe($I.annotate("PasskeyAssertion", { description: "A passkey assertion whose challenge is a ruling digest." }))

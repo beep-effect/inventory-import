@@ -27,6 +27,7 @@ import { $I } from "./internal/identity.ts"
  * @see {@link McpScope.Encoded} for the three scope words.
  * @category models
  */
+// literal-case: OAuth scope words, spelled as an access token and its clients carry them.
 export const McpScope = LiteralKit(["items:read", "knowledge:propose", "knowledge:read"]).pipe(
   $I.annotate("McpScope", { description: "A scope this site grants an access token." })
 )

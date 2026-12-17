@@ -20,6 +20,7 @@ import { $I } from "../internal/identity.ts"
  * @see {@link KnowledgeScope.Encoded} for the two scope words.
  * @category models
  */
+// literal-case: OAuth scope words, spelled as an access token and its clients carry them.
 export const KnowledgeScope = LiteralKit(["knowledge:propose", "knowledge:read"]).pipe(
   $I.annotate("KnowledgeScope", { description: "A scope an agent's token carries for the knowledge routes." })
 )
