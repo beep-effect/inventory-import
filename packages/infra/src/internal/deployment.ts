@@ -56,6 +56,7 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
 const reviewRecipients = S.decodeUnknownOption(
   S.fromJsonString(
     S.Struct({
+      // literal-case: the browser sends this exact production origin in the Origin header.
       origin: S.Literal("https://inventory.beep-effect.com"),
       from: Email,
       key: S.RedactedFromValue(NonBlankSecret),
