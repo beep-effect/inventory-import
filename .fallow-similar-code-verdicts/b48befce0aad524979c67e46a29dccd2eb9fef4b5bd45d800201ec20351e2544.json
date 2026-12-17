@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:b48befce0aad524979c67e46a29dccd2eb9fef4b5bd45d800201ec20351e2544",
-  "review_key": "similar-code:review:v1:08384580624403c8bf967601c278784efee972b20be9ea49bf2652f5ada18ee6",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "rememberPassword runs after password sign-in and writes a signed marker for a newly created session. It skips other accounts. guard runs before sending or consuming a code and must reject missing proof, a mismatched origin or recipient, impersonation and expired sessions. The hooks share marker construction but require different session sources and failure behavior."
-}
