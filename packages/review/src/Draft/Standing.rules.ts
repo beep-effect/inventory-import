@@ -116,6 +116,13 @@ const Standing = LiteralKit(["Gone", "Kept", "Decided", "Undecided"]).pipe(
 )
 type Standing = typeof Standing.Type
 
+/** Some rows of a group, as a group of their own: how many, the group (none when there are none) and their ids. */
+type Narrowed = {
+  readonly count: number
+  readonly group: O.Option<RivalGroup>
+  readonly members: MutableHashSet.MutableHashSet<string>
+}
+
 /**
  * Where the rows of one group stand, worked out once for every row that names the group: so a key on thousands of
  * rows costs thousands of steps, not their square.
@@ -125,25 +132,29 @@ type GroupStanding = {
   readonly members: MutableHashSet.MutableHashSet<string>
   /** The first two kept rows, in the group's order: a row's kept rival is the first that is not itself. */
   readonly kept: ReadonlyArray<string>
-  /** How many rows of the group are not gone, and those rows as a group of their own (none when there are none). */
-  readonly open: { readonly count: number; readonly group: O.Option<RivalGroup> }
-  /** How many rows of the group were kept or decided on purpose, and those rows as a group of their own. */
-  readonly firm: { readonly count: number; readonly group: O.Option<RivalGroup> }
+  /** The rows of the group that are not gone. */
+  readonly open: Narrowed
+  /** The rows of the group kept or decided on purpose. */
+  readonly firm: Narrowed
 }
 
 /** The rows of a group whose standing passes, as a group of their own: the group itself when every row does. */
-const narrowedTo = (
-  group: RivalGroup,
-  ids: ReadonlyArray<string>
-): { readonly count: number; readonly group: O.Option<RivalGroup> } => ({
+const narrowedTo: {
+  (ids: ReadonlyArray<string>): (group: RivalGroup) => Narrowed
+  (group: RivalGroup, ids: ReadonlyArray<string>): Narrowed
+} = dual(2, (group: RivalGroup, ids: ReadonlyArray<string>): Narrowed => ({
   count: ids.length,
   group: A.isReadonlyArrayEmpty(ids)
     ? O.none()
-    : O.some(ids.length === group.ids.length ? group : RivalGroup.make({ ids }))
-})
+    : O.some(ids.length === group.ids.length ? group : RivalGroup.make({ ids })),
+  members: MutableHashSet.fromIterable(ids)
+}))
 
 /** One group's standing, in one pass over it. */
-const groupStanding = (group: RivalGroup, standingOf: (rowId: string) => Standing): GroupStanding => {
+const groupStanding: {
+  (standingOf: (rowId: string) => Standing): (group: RivalGroup) => GroupStanding
+  (group: RivalGroup, standingOf: (rowId: string) => Standing): GroupStanding
+} = dual(2, (group: RivalGroup, standingOf: (rowId: string) => Standing): GroupStanding => {
   const standings = A.map(group.ids, (id) => [id, standingOf(id)] as const)
   const open = A.filter(standings, ([, standing]) => !Standing.is.Gone(standing))
   const firm = A.filter(open, ([, standing]) => !Standing.is.Undecided(standing))
@@ -159,7 +170,22 @@ const groupStanding = (group: RivalGroup, standingOf: (rowId: string) => Standin
     open: narrowedTo(group, idsOf(open)),
     firm: narrowedTo(group, idsOf(firm))
   }
-}
+})
+
+/** The rows still contending with a row, without the row itself, and those rows as a group. */
+type Contenders = { readonly count: number; readonly group: O.Option<RivalGroup> }
+
+/**
+ * Who still contends with a row of a group: once a rival is kept, only the rows kept or decided on purpose; until
+ * then every row that is not gone.
+ */
+const contendersOf: {
+  (of: { readonly rowId: string; readonly kept: boolean }): (side: GroupStanding) => Contenders
+  (side: GroupStanding, of: { readonly rowId: string; readonly kept: boolean }): Contenders
+} = dual(2, (side: GroupStanding, of: { readonly rowId: string; readonly kept: boolean }): Contenders => {
+  const narrowed = of.kept ? side.firm : side.open
+  return { count: narrowed.count - (MutableHashSet.has(narrowed.members, of.rowId) ? 1 : 0), group: narrowed.group }
+})
 
 /** The rivals of a row as `build` reads them: where each stands, and how a sentence names it. */
 type Rivals = {
@@ -168,7 +194,10 @@ type Rivals = {
     (rowId: string, column: O.Option<string>): Standing
   }
   /** Where the rows of a group stand, read with the column its problem is in: worked out once per group. */
-  readonly group: (group: RivalGroup, column: O.Option<string>) => GroupStanding
+  readonly group: {
+    (column: O.Option<string>): (group: RivalGroup) => GroupStanding
+    (group: RivalGroup, column: O.Option<string>): GroupStanding
+  }
   readonly name: (rowId: string) => string
   /**
    * The kept row that names this row among its rivals, for a row whose own displayed problem names no rival (it
@@ -183,13 +212,16 @@ type Rivals = {
 }
 
 /** What a memo holds under a key, worked out and held the first time the key is asked for. */
-const remembered = <K extends object, V>(memo: WeakMap<K, V>, key: K, make: () => V): V => {
+const remembered: {
+  <K extends object, V>(key: K, make: () => V): (memo: WeakMap<K, V>) => V
+  <K extends object, V>(memo: WeakMap<K, V>, key: K, make: () => V): V
+} = dual(3, <K extends object, V>(memo: WeakMap<K, V>, key: K, make: () => V): V => {
   const known = O.fromUndefinedOr(memo.get(key))
   if (O.isSome(known)) return known.value
   const made = make()
   memo.set(key, made)
   return made
-}
+})
 
 // Each group as it stands while nobody has decided on any row: the same whatever the column, so worked out once.
 const untouchedGroups = new WeakMap<RivalGroup, GroupStanding>()
@@ -197,7 +229,9 @@ const untouchedGroups = new WeakMap<RivalGroup, GroupStanding>()
 /** No rival has a decision: every one is undecided, and none is ever named. */
 const undecidedRivals: Rivals = {
   standing: dual(2, (_rowId: string, _column: O.Option<string>): Standing => Standing.Enum.Undecided),
-  group: (group) => remembered(untouchedGroups, group, () => groupStanding(group, () => Standing.Enum.Undecided)),
+  group: dual(2, (group: RivalGroup, _column: O.Option<string>): GroupStanding =>
+    remembered(untouchedGroups, group, () => groupStanding(group, () => Standing.Enum.Undecided))
+  ),
   name: identity,
   keeperOf: () => O.none(),
   keeps: () => false
@@ -292,25 +326,20 @@ const resolveRivals = (
   }
 ) => {
   const { candidate, group, rivals, row, decision } = input
-  const column = Problem.columnOf(candidate)
-  // The row's rivals are its group without itself: the group is read once for all its rows, and this row is left out
-  // of each count by its own standing.
-  const side = rivals.group(group, column)
+  // The row's rivals are its group without itself: the group is read once for all its rows.
+  const side = rivals.group(group, Problem.columnOf(candidate))
   const keptRival = A.findFirst(side.kept, (id) => id !== row.id)
   const keeper = keptRival.pipe(O.orElse(() => O.flatMap(ReviewRow.leftOutOf(row), () => group.firstOtherThan(row.id))))
   if (!ReviewDecision.protectsRival(decision) && O.isSome(keeper)) return { keeper, problem: O.none<Problem>() }
 
   const kept = O.isSome(keptRival) || O.exists(decision, (choice) => remembersKeep(choice.place))
-  const member = MutableHashSet.has(side.members, row.id)
-  const own = rivals.standing(row.id, column)
-  const named = group.ids.length - (member ? 1 : 0)
-  const narrowed = kept ? side.firm : side.open
-  const counted = member && !(Standing.is.Gone(own) || (kept && Standing.is.Undecided(own)))
-  const contending = narrowed.count - (counted ? 1 : 0)
-  const problem =
-    contending > 0
-      ? O.map(narrowed.group, (others) => (contending === named ? candidate : Problem.withRivals(candidate, others)))
-      : O.none<Problem>()
+  const contenders = contendersOf(side, { rowId: row.id, kept })
+  // While every other row of the group contends, the problem names the group as it came.
+  const named = group.ids.length - (MutableHashSet.has(side.members, row.id) ? 1 : 0)
+  const problem = contenders.group.pipe(
+    O.filter(() => contenders.count > 0),
+    O.map((others) => (contenders.count === named ? candidate : Problem.withRivals(candidate, others)))
+  )
   return { keeper: O.none<string>(), problem }
 }
 
@@ -444,6 +473,51 @@ const build: {
   }
 )
 
+/** A kept row whose own problem names a group, with that problem's column and its place in the walk of decisions. */
+type Keep = {
+  readonly rowId: string
+  readonly at: number
+  readonly group: RivalGroup
+  readonly column: O.Option<string>
+}
+
+/**
+ * Each row a keep leaves out, with the row kept over it: read from the kept rows' own problems, so a rival whose
+ * displayed problem names nobody is still found. A group is walked once, by its first kept row, however many of its
+ * rows are kept; a row's keeper is the first of the group's first two kept rows that is not itself, and a row in two
+ * groups is kept over by the keep met first in the walk. Empty while nothing is kept.
+ */
+const keptOver = (keeps: ReadonlyArray<Keep>): MutableHashMap.MutableHashMap<string, Keep> => {
+  const firstTwo = A.reduce(keeps, new WeakMap<RivalGroup, ReadonlyArray<Keep>>(), (byGroup, keep) =>
+    byGroup.set(
+      keep.group,
+      O.fromUndefinedOr(byGroup.get(keep.group)).pipe(A.fromOption, A.flatten, A.append(keep), A.take(2))
+    )
+  )
+  const twoOf = (keep: Keep): ReadonlyArray<Keep> =>
+    O.fromUndefinedOr(firstTwo.get(keep.group)).pipe(A.fromOption, A.flatten)
+  const over = MutableHashMap.empty<string, Keep>()
+  for (const keep of A.filter(keeps, (keep) => O.exists(A.head(twoOf(keep)), (first) => first === keep))) {
+    const two = twoOf(keep)
+    for (const id of keep.group.ids) {
+      const keeper = A.findFirst(two, (other) => other.rowId !== id)
+      if (O.isNone(keeper)) continue
+      if (
+        !over.pipe(
+          MutableHashMap.get(id),
+          O.exists((known) => known.at <= keeper.value.at)
+        )
+      )
+        MutableHashMap.set(over, id, keeper.value)
+    }
+  }
+  return over
+}
+
+/** The kept row a caller's reason names first, for a row the caller left out. */
+const callerKeeper = (row: ReviewRow): O.Option<string> =>
+  RowStanding.guards.LeftOut(row.standing) ? O.flatMap(row.standing.problem, Problem.firstRivalOf(row.id)) : O.none()
+
 /**
  * Every row as it stands now, in file order. Rows without a decision reuse one cached answer.
  *
@@ -502,7 +576,7 @@ export function viewRows(input: {
   })
   // Each group as it stands now, read with one column: worked out the first time a row names it, then shared.
   const groups = new WeakMap<RivalGroup, MutableHashMap.MutableHashMap<string, GroupStanding>>()
-  const group: Rivals["group"] = (named, column) => {
+  const group: Rivals["group"] = dual(2, (named: RivalGroup, column: O.Option<string>): GroupStanding => {
     const byColumn = remembered(groups, named, () => MutableHashMap.empty<string, GroupStanding>())
     const at = O.match(column, { onNone: () => "none", onSome: (column) => `column:${column}` })
     const known = MutableHashMap.get(byColumn, at)
@@ -510,68 +584,44 @@ export function viewRows(input: {
     const made = groupStanding(named, (rowId) => standing(rowId, column))
     MutableHashMap.set(byColumn, at, made)
     return made
-  }
+  })
   const anyKept = Iterable.some(decisions, ([, decision]) => isKept(decision.place))
   // Each kept row whose own problem names a group, in the order the decisions are walked, with its place in that walk.
   // A kept row that typed a value into the cell its group shares keeps nobody out.
-  const keeps = A.fromIterable(
-    Iterable.filterMap(decisions, ([rowId, decision], at) => {
+  const keeps = decisions.pipe(
+    Iterable.filterMap(([rowId, decision], at): Result.Result<Keep, void> => {
       if (!isKept(decision.place)) return Result.failVoid
       const problem = indexed().pipe(MutableHashMap.get(rowId), O.flatMap(ReviewRow.problemOf))
       if (O.isNone(problem) || O.isNone(problem.value.rivals)) return Result.failVoid
       const column = Problem.columnOf(problem.value)
       if (O.exists(column, (column) => R.has(decision.edits, column))) return Result.failVoid
       return Result.succeed({ rowId, at, group: problem.value.rivals.value, column })
-    })
+    }),
+    A.fromIterable
   )
-  type Keep = (typeof keeps)[number]
-  // The first two kept rows of each group, in the order of the walk: a row's keeper is the first that is not itself.
-  const keepsOf = new WeakMap<RivalGroup, ReadonlyArray<Keep>>()
-  for (const keep of keeps) {
-    const before = O.fromUndefinedOr(keepsOf.get(keep.group))
-    if (O.isNone(before)) keepsOf.set(keep.group, [keep])
-    else if (before.value.length < 2) keepsOf.set(keep.group, A.append(before.value, keep))
-  }
-  // Each rival a kept row names, with the row kept over it: read from the kept rows' own problems, so a rival whose
-  // displayed problem names nobody is still found. Each group is walked once, however many of its rows are kept; a
-  // row in two groups is kept over by the one met first in the walk. Empty, and no row indexed, while nothing is kept.
-  const over = MutableHashMap.empty<string, Keep>()
-  for (const keep of keeps) {
-    const two = O.fromUndefinedOr(keepsOf.get(keep.group))
-    // Only the first kept row of a group walks it.
-    if (!O.exists(two, (two) => O.exists(A.head(two), (first) => first === keep))) continue
-    for (const id of keep.group.ids) {
-      const keeper = O.flatMap(
-        two,
-        A.findFirst((first) => first.rowId !== id)
-      )
-      if (O.isNone(keeper)) continue
-      const known = MutableHashMap.get(over, id)
-      if (O.isNone(known) || keeper.value.at < known.value.at) MutableHashMap.set(over, id, keeper.value)
-    }
-  }
-  // A kept row reads "Kept" while a rival it names is still undecided, which its keep leaves out.
+  const over = keptOver(keeps)
+  // A kept row reads "Kept" while a rival it names is still undecided, which its keep leaves out. The caller's reason
+  // names the kept row first, even when the row's own displayed problem names nobody.
   const keeping = MutableHashSet.fromIterable(
-    A.map(
-      A.filter(keeps, (keep) => {
-        const side = group(keep.group, keep.column)
-        const own =
-          MutableHashSet.has(side.members, keep.rowId) && Standing.is.Undecided(standing(keep.rowId, keep.column))
-        return side.open.count - side.firm.count - (own ? 1 : 0) > 0
-      }),
-      (keep) => keep.rowId
+    A.appendAll(
+      A.map(
+        A.filter(keeps, (keep) => {
+          const side = group(keep.group, keep.column)
+          const own =
+            MutableHashSet.has(side.members, keep.rowId) && Standing.is.Undecided(standing(keep.rowId, keep.column))
+          return side.open.count - side.firm.count - (own ? 1 : 0) > 0
+        }),
+        (keep) => keep.rowId
+      ),
+      anyKept ? A.getSomes(A.map(input.rows, callerKeeper)) : A.empty<string>()
     )
   )
-  // The caller's reason names the kept row first, even when the row's own displayed problem names nobody.
-  if (anyKept) {
-    for (const row of input.rows) {
-      if (!RowStanding.guards.LeftOut(row.standing)) continue
-      const keeper = O.flatMap(row.standing.problem, Problem.firstRivalOf(row.id))
-      if (O.isSome(keeper)) MutableHashSet.add(keeping, keeper.value)
-    }
-  }
   const rivals: Rivals = {
-    keeperOf: (rowId) => O.map(MutableHashMap.get(over, rowId), (keep) => keep.rowId),
+    keeperOf: (rowId) =>
+      over.pipe(
+        MutableHashMap.get(rowId),
+        O.map((keep) => keep.rowId)
+      ),
     standing,
     group,
     keeps: (rowId) => MutableHashSet.has(keeping, rowId),

@@ -506,9 +506,9 @@ const toRegionRow: {
     open,
     (open) =>
       hasKeep(decided) ||
-      O.exists(
-        O.flatMap(open.rivals, (key) => R.get(context.typedSku, key)),
-        (typed) => A.some(typed, (id) => id !== row.id)
+      open.rivals.pipe(
+        O.flatMap((key) => R.get(context.typedSku, key)),
+        O.exists((typed) => A.some(typed, (id) => id !== row.id))
       )
   )
   const problem = open.pipe(

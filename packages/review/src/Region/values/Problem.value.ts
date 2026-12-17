@@ -195,7 +195,11 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
      */
     (problem: Problem, rowId: string): ReadonlyArray<RowKey>
   } = dual(2, (problem: Problem, rowId: string): ReadonlyArray<RowKey> =>
-    A.flatten(A.fromOption(O.map(problem.rivals, (group) => group.otherThan(rowId))))
+    problem.rivals.pipe(
+      O.map((group) => group.otherThan(rowId)),
+      A.fromOption,
+      A.flatten
+    )
   )
 
   /** The first row a problem names as a rival of this row, without walking its group. */

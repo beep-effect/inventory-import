@@ -14,7 +14,7 @@ import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The rows that share one key, held once and named by every problem of the group
+ * The rows that cannot all be imported because they share one key
  *
  * **When to use**
  *
@@ -22,8 +22,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A class, so a problem that names a group is checked by what the group is and not by walking its ids: a key on
- * thousands of rows costs one list of thousands, made once.
+ * The group is held once and named by every problem of the group. A class, so a problem that names a group is checked
+ * by what the group is and not by walking its ids: a key on thousands of rows costs one list of thousands, made once.
  *
  * **Gotchas**
  *

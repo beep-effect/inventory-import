@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd313553a985e2f5c8ca4366fa955714b33010169788758a88361120e64b518d",
+  "review_key": "similar-code:review:v1:9ae27c3853c6daa41c0bca3f4f4a1b7ab215c8a40f47b26b6fec68746af7478e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reviewModelFold messy is the test oracle's wiring of the messy sample (rows, recheck, first decisions) over the real review; Review firstDecisions computes held-back lossless fixes. The oracle calls firstDecisions rather than copying it."
+}

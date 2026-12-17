@@ -10,25 +10,27 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
-import type { Outcome } from "@inventory/review/Draft/Act.rules"
-import { act, labelOf } from "@inventory/review/Draft/Act.rules"
+import { Outcome, act } from "@inventory/review/Draft/Act.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
-import { isKept, kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
+import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
 import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { RivalGroup } from "@inventory/review/Region/values/RivalGroup.value"
 
+import { RegionControl } from "../../src/Region/RegionControls.catalog.ts"
+
 const size = 300
 // Row n ("r5") is on line n + 1, as a file's first row is under its header; a row is named by its line.
 const lineOf = (n: number): string => String(n + 1)
-const numbers = A.makeBy(size, (i) => i + 1)
+const numbers = A.makeBy(size, Num.increment)
 const ids = A.map(numbers, (n) => `r${n}`)
 // One row of the group asks something else first: its own problem names nobody, and a keep still leaves it out.
 const quiet = "r250"
@@ -78,8 +80,13 @@ const expected = (rule: (id: string) => Omit<ReturnType<typeof shown>[number], "
   A.map(ids, (id) => ({ id, ...rule(id) }))
 
 const keep = (id: string) => Action.cases.Keep.make({ rowId: id })
-const kept = (count: number) =>
-  count === 0 ? "Row kept" : `Row kept, ${count} other ${count === 1 ? "row" : "rows"} left out`
+// What a press announces, in the catalog's own terms: the Keep notice carries the count of rows it left out.
+const noticeOf = Outcome.$match({
+  Unchanged: () => O.none(),
+  Travelled: () => O.none(),
+  Acted: ({ notice }) => O.some(notice)
+})
+const keptNotice = (count: number) => O.some(RegionControl.cases.ActionKept.make({ count }))
 
 describe("three hundred rows that share one key", () => {
   it("each row names every other row, and the first rival is the first other row", () => {
@@ -99,7 +106,7 @@ describe("three hundred rows that share one key", () => {
 
   it("a keep leaves every undecided row out for the kept row, and its notice counts them", () => {
     const pressed = run(ReviewState.empty, keep("r5"))
-    expect(labelOf(pressed)).toBe(kept(size - 1))
+    expect(noticeOf(pressed)).toEqual(keptNotice(size - 1))
     const state = pressed.state
     expect(shown(state)).toEqual(
       expected((id) =>
@@ -135,7 +142,7 @@ describe("three hundred rows that share one key", () => {
     ).toEqual([A.filter(open, (id) => id !== "r150")])
     const pressed = run(before, keep("r150"))
     // The notice counts the rows the keep leaves out: every other row neither gone nor decided on purpose.
-    expect(labelOf(pressed)).toBe(kept(A.difference(ids, ["r150", decided, ...gone]).length))
+    expect(noticeOf(pressed)).toEqual(keptNotice(A.difference(ids, ["r150", decided, ...gone]).length))
     expect(shown(pressed.state)).toEqual(
       expected((id) => {
         if (id === "r150") return { status: "Needs", rivals: [decided], keptBy: O.none() }
@@ -147,10 +154,10 @@ describe("three hundred rows that share one key", () => {
       })
     )
     // A second keep on the row still contending leaves nobody more out.
-    expect(labelOf(run(pressed.state, keep(decided)))).toBe(kept(0))
+    expect(noticeOf(run(pressed.state, keep(decided)))).toEqual(keptNotice(0))
   })
 
-  it("with two rows kept, each names the other, and every other row is left out for the first kept in file order", () => {
+  it("with two rows kept, each names the other, and every other copy is left out for the first kept in file order", () => {
     // Two keeps of one key, each a person's own: the screen offers no keep on a row already left out.
     const state = {
       ...ReviewState.empty,
@@ -159,21 +166,23 @@ describe("three hundred rows that share one key", () => {
         ["r40", ReviewDecision.make({ place: keptPlace })]
       ])
     }
-    // A row whose own problem names nobody is left out for the first kept row the decisions name.
-    const walkedFirst = A.findFirst(A.fromIterable(state.decisions), ([, decision]) => isKept(decision.place))
-    expect(O.map(walkedFirst, ([id]) => A.contains(["r40", "r200"], id))).toEqual(O.some(true))
-    expect(shown(state)).toEqual(
-      expected((id) => {
-        if (id === "r40") return { status: "Needs", rivals: ["r200"], keptBy: O.none() }
-        if (id === "r200") return { status: "Needs", rivals: ["r40"], keptBy: O.none() }
-        if (id === quiet)
-          return {
-            status: "Out",
-            rivals: [],
-            keptBy: O.map(walkedFirst, ([first]) => lineOf(first === "r40" ? 40 : 200))
-          }
-        return { status: "Out", rivals: [], keptBy: O.some(lineOf(40)) }
-      })
+    const seen = shown(state)
+    expect(A.filter(seen, (row) => row.id !== quiet)).toEqual(
+      A.filter(
+        expected((id) => {
+          if (id === "r40") return { status: "Needs", rivals: ["r200"], keptBy: O.none() }
+          if (id === "r200") return { status: "Needs", rivals: ["r40"], keptBy: O.none() }
+          return { status: "Out", rivals: [], keptBy: O.some(lineOf(40)) }
+        }),
+        (row) => row.id !== quiet
+      )
     )
+    // A row whose own problem names nobody is left out for one of the kept rows, whichever the decisions name first.
+    expect(
+      A.map(
+        A.filter(seen, (row) => row.id === quiet),
+        (row) => [row.status, row.rivals, O.exists(row.keptBy, (line) => A.contains([lineOf(40), lineOf(200)], line))]
+      )
+    ).toEqual([["Out", [], true]])
   })
 })

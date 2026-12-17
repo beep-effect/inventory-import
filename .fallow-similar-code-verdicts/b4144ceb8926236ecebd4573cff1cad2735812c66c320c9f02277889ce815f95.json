@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4144ceb8926236ecebd4573cff1cad2735812c66c320c9f02277889ce815f95",
+  "review_key": "similar-code:review:v1:d7777a83cae3c79c1b445c70a4dcacb9f6a51ce758c913dc017842f0f782ff74",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "GridWidths actionsFit measures the grid's actions column from the widest row's answer words; ReviewQueue RowCard draws one row's card in the queue. They share only reading a row's open problem and rival."
+}
