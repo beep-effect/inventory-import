@@ -189,7 +189,13 @@ const timed = (
   })
 
 /** The challenge's headers, with the hook that reads a refused response's X-Retry-After. */
-const timedOptions = (options: WithChallenge, onError: (context: RefusedContext) => void): WithChallenge => ({
+const timedOptions = ({
+  options,
+  onError
+}: {
+  readonly options: WithChallenge
+  readonly onError: (context: RefusedContext) => void
+}): WithChallenge => ({
   fetchOptions: { ...options.fetchOptions, onError }
 })
 
@@ -237,7 +243,7 @@ const sentCode = <NotLoaded>(input: {
         client.emailOtp.sendVerificationOtp({
           email: Redacted.value(input.email),
           type: input.type,
-          ...timedOptions(options, onError)
+          ...timedOptions({ options, onError })
         })
       )
     )
@@ -450,7 +456,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     const client = yield* load
     const options = yield* challengeOptions
     return yield* timed((onError) =>
-      client.emailOtp.requestPasswordReset({ email: Redacted.value(email), ...timedOptions(options, onError) })
+      client.emailOtp.requestPasswordReset({ email: Redacted.value(email), ...timedOptions({ options, onError }) })
     )
   }),
   resetPassword: Effect.fn("BetterAuthClient.resetPassword")(function* ({

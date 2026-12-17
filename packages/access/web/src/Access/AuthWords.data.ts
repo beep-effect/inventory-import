@@ -128,42 +128,79 @@ const alreadyAnAccount = "An account with this email already exists. Sign in ins
 export const addressTaken = "That address is already an account. Choose another address."
 
 /**
- * The sentences on the email-code screens.
+ * The words every emailed-code step shares: the refusal's title, sending again and its count-down, and going back to
+ * the address box.
  *
  * @category constants
  */
 export const emailCodeWords = {
   refusedTitle: "That did not go through",
-  verifyStatus: "If this address can be verified, check its inbox for a six-digit code.",
-  verifyEmail: "Email to verify",
-  verifyCode: "Verification code",
-  verifySend: "Email me a verification code",
-  verifySubmit: "Verify this address",
-  verifyAgain: "Request another code",
-  verifyDone: "This address is verified.",
-  resetStatus: "If this address can reset its password, check its inbox for a six-digit code.",
-  resetEmail: "Email for the account",
-  resetCode: "Reset code",
-  resetPassword: "New password",
-  resetSend: "Email me a reset code",
-  resetSubmit: "Set the new password",
-  resetAgain: "Request another code",
-  resetDone: "The password is updated. Sign in with it.",
+  again: "Send another code",
+  sendIn: "Send another code in ",
+  seconds: " s",
+  otherAddress: "Use another address",
+  waitToSend: "Too many codes were asked for. Send another once the count below ends.",
   changeIntro:
     "A code goes to your current address, then a code to the new one. The address changes when the second code matches.",
-  changeCurrentSend: "Email a code to my current address",
-  changeCurrentStatus: "Check your current inbox for a six-digit code, then enter the new address.",
-  changeCurrentCode: "Code from the current address",
-  changeCurrentSubmit: "Email a code to the new address",
   changeUnavailable: "Sign in again to change the email.",
-  changeStatus: "If this address is free, check its inbox for a six-digit code.",
-  changeEmail: "New email",
-  changeCode: "Code for the new email",
-  changeSend: "Email a code to this address",
-  changeSubmit: "Change the email",
-  changeAgain: "Request another code",
-  changeDone: "The email is updated."
+  newAddress: "New email",
+  resetPassword: "New password"
 } as const
+
+/**
+ * The words of each emailed-code step, by what the code is for. The sentence after sending says the address back
+ * between `sentBefore` and `sentAfter`.
+ *
+ * @category constants
+ */
+export const codeStepWords = {
+  SignIn: {
+    addressLabel: "Email for a sign-in code",
+    send: "Email me a sign-in code",
+    sentBefore: "If ",
+    sentAfter: " can sign in, a six-digit code is on its way to it.",
+    codeLabel: "Sign-in code",
+    submit: "Sign in with code",
+    done: "Signed in."
+  },
+  ResetPassword: {
+    addressLabel: "Email for the account",
+    send: "Email me a reset code",
+    sentBefore: "If ",
+    sentAfter: " has an account, a six-digit code is on its way to it.",
+    codeLabel: "Reset code",
+    submit: "Set the new password",
+    done: "The password is updated. Sign in with it."
+  },
+  VerifyAddress: {
+    addressLabel: "Email to verify",
+    send: "Email me a verification code",
+    sentBefore: "If ",
+    sentAfter: " can be verified, a six-digit code is on its way to it.",
+    codeLabel: "Verification code",
+    submit: "Verify this address",
+    done: "This address is verified."
+  },
+  CurrentAddress: {
+    addressLabel: "Current email",
+    send: "Email a code to my current address",
+    sentBefore: "A six-digit code is on its way to ",
+    sentAfter: ". Enter it with the new address.",
+    codeLabel: "Code from the current address",
+    submit: "Email a code to the new address",
+    done: "The current address is confirmed."
+  },
+  NewAddress: {
+    addressLabel: "New email",
+    send: "Email a code to this address",
+    sentBefore: "If ",
+    sentAfter: " is free, a six-digit code is on its way to it.",
+    codeLabel: "Code for the new email",
+    submit: "Change the email",
+    done: "The email is updated."
+  }
+} as const
+
 const nameTaken = "An organization with this name already exists. Choose another name."
 const reloadToSee = "Reload to see the organizations you belong to."
 

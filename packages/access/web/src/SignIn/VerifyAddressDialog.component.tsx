@@ -25,7 +25,7 @@ export function VerifyAddressDialog() {
           <DialogTitle>Verify email</DialogTitle>
           <DialogDescription>A code goes to the address. It is verified when that code matches.</DialogDescription>
         </DialogHeader>
-        {open ? <VerifyAddress plain /> : null}
+        {open ? <VerifyAddress primary={false} /> : null}
       </DialogContent>
     </Dialog>
   )

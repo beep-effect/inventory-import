@@ -4,41 +4,14 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as O from "effect/Option"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-
-import { confirmCode } from "./EmailCodeFlow.rules.ts"
-import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
-import { EmailCodeSignInStepsAsk, EmailCodeSignInStepsRedeem } from "./EmailCodeSignInSteps.component.tsx"
+import { CodeStep } from "./CodeStep.component.tsx"
+import { CodePurpose } from "./values/CodePurpose.value.ts"
 
 /**
- * The sign-in page's email-code view, where it is the only action, so its button is the filled one. The browser
- * discards the entered code on submission.
+ * The sign-in page's email-code view, where it is the only action, so its button is the filled one.
  *
  * @category constructors
  */
 export function EmailCodeSignIn() {
-  const [to, setTo] = useAtom(destination)
-  const send = useAtomSet(ask)
-  const submit = useAtomSet(redeem)
-  const sending = useAtomValue(ask)
-  const signingIn = useAtomValue(redeem)
-  if (O.isSome(to)) {
-    return (
-      <EmailCodeSignInStepsRedeem
-        waiting={signingIn.waiting}
-        failed={AsyncResult.isFailure(signingIn) && !signingIn.waiting}
-        onCode={confirmCode(submit)}
-        onAgain={() => setTo(O.none())}
-      />
-    )
-  }
-  return (
-    <EmailCodeSignInStepsAsk
-      waiting={sending.waiting}
-      failed={AsyncResult.isFailure(sending) && !sending.waiting}
-      onSend={send}
-    />
-  )
+  return <CodeStep purpose={CodePurpose.Enum.SignIn} primary />
 }

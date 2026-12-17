@@ -1,0 +1,172 @@
+/**
+ * Runs each emailed-code step's machine: one held state per purpose, its sends and checks through the driver, and its
+ * count-down to the next send.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import type * as Redacted from "effect/Redacted"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { perKey } from "@beep/browser/PerKey"
+
+import { auth } from "../Access/Auth.browser.ts"
+import { refreshSession } from "../Session/Session.atoms.ts"
+import { problemOf, retryAfterOf, stepOfPurpose } from "./CodeStep.rules.ts"
+import * as CodeStepState from "./CodeStep.state.ts"
+import { CodePurpose } from "./values/CodePurpose.value.ts"
+
+/** The state of each purpose's step, kept for the page's life so a view left and opened again is where it was. */
+const heldOf = perKey((_purpose: CodePurpose) => Atom.make(CodeStepState.initial).pipe(Atom.keepAlive))
+
+/** Send the code for a purpose. A new address's code was sent by the current address's check, so it sends nothing. */
+const sendFor = ({
+  purpose,
+  address
+}: {
+  readonly purpose: CodePurpose
+  readonly address: Redacted.Redacted<string>
+}) =>
+  CodePurpose.match(purpose, {
+    SignIn: () => auth.requestCode(address),
+    ResetPassword: () => auth.requestPasswordReset(address),
+    VerifyAddress: () => auth.requestVerification(address),
+    CurrentAddress: () => auth.requestVerification(address),
+    NewAddress: () => Effect.void
+  })
+
+/** Check the code for a purpose: sign in, set the password, verify the address, or move to the new address. */
+const checkFor = ({
+  purpose,
+  intent
+}: {
+  readonly purpose: CodePurpose
+  readonly intent: CodeStepState.Intent.CheckCode
+}) =>
+  CodePurpose.match(purpose, {
+    SignIn: () => auth.redeemCode({ email: intent.address, code: intent.code }),
+    ResetPassword: () =>
+      O.match(intent.second, {
+        onNone: () => Effect.void,
+        onSome: (password) => auth.resetPassword({ email: intent.address, code: intent.code, password })
+      }),
+    VerifyAddress: () => auth.verifyEmail({ email: intent.address, code: intent.code }),
+    CurrentAddress: () =>
+      O.match(intent.second, {
+        onNone: () => Effect.void,
+        onSome: (email) => auth.requestEmailChange({ email, code: intent.code })
+      }),
+    NewAddress: () => auth.changeEmail({ email: intent.address, code: intent.code })
+  })
+
+/**
+ * One purpose's code step: read its state, write a message to it. Writing publishes the next state, then starts the
+ * work it asks for.
+ *
+ * @category constructors
+ */
+export const codeStepOf = perKey((purpose: CodePurpose): Atom.Writable<CodeStepState.State, CodeStepState.Message> =>
+  Atom.writable(
+    (get) => get(heldOf(purpose)),
+    (ctx, message) => {
+      const { state, intents } = CodeStepState.update(ctx.get(heldOf(purpose)), message)
+      ctx.set(heldOf(purpose), state)
+      for (const intent of intents) {
+        CodeStepState.Intent.match(intent, {
+          SendCode: ({ address }) => ctx.set(sendCodeOf(purpose), address),
+          CheckCode: (check) => ctx.set(checkCodeOf(purpose), check),
+          CountDown: () => ctx.set(countDownOf(purpose), undefined)
+        })
+      }
+    }
+  )
+)
+
+/** Tell the step how the server answered: the message for success, or the refusal said in the step's words. */
+const answer = ({
+  purpose,
+  done,
+  refused
+}: {
+  readonly purpose: CodePurpose
+  readonly done: CodeStepState.Message
+  readonly refused: "SendRefused" | "Refused"
+}) =>
+  Effect.matchEffect({
+    onSuccess: () => Effect.map(AtomRegistry.AtomRegistry, (registry) => registry.set(codeStepOf(purpose), done)),
+    onFailure: (error: unknown) =>
+      Effect.map(AtomRegistry.AtomRegistry, (registry) =>
+        registry.set(
+          codeStepOf(purpose),
+          CodeStepState.Message.cases[refused].make({
+            problem: problemOf(stepOfPurpose(purpose))(error),
+            wait: retryAfterOf(error)
+          })
+        )
+      )
+  })
+
+/** Sends the code; the step hears Sent or SendRefused. */
+const sendCodeOf = perKey((purpose: CodePurpose) =>
+  Atom.fn((address: Redacted.Redacted<string>) =>
+    sendFor({ purpose, address }).pipe(
+      answer({ purpose, done: CodeStepState.Message.cases.Sent.make({}), refused: "SendRefused" })
+    )
+  ).pipe(Atom.keepAlive)
+)
+
+/** After a code is right: sign-in and a new address read the session again; the current address opens the new one's step. */
+const afterAccepted = ({
+  purpose,
+  check
+}: {
+  readonly purpose: CodePurpose
+  readonly check: CodeStepState.Intent.CheckCode
+}) =>
+  Effect.map(AtomRegistry.AtomRegistry, (registry) =>
+    CodePurpose.match(purpose, {
+      SignIn: () => registry.set(refreshSession, undefined),
+      ResetPassword: () => undefined,
+      VerifyAddress: () => undefined,
+      CurrentAddress: () =>
+        O.map(check.second, (address) =>
+          registry.set(codeStepOf("NewAddress"), CodeStepState.Message.cases.Send.make({ address }))
+        ),
+      NewAddress: () => registry.set(refreshSession, undefined)
+    })
+  )
+
+/** Checks the code; the step hears Accepted or Refused. */
+const checkCodeOf = perKey((purpose: CodePurpose) =>
+  Atom.fn((check: CodeStepState.Intent.CheckCode) =>
+    checkFor({ purpose, intent: check }).pipe(
+      Effect.tap(() => afterAccepted({ purpose, check })),
+      answer({ purpose, done: CodeStepState.Message.cases.Accepted.make({}), refused: "Refused" })
+    )
+  ).pipe(Atom.keepAlive)
+)
+
+/** Counts the wait down a second at a time, while there is one. */
+const countDownOf = perKey((purpose: CodePurpose) =>
+  Atom.fn(
+    Effect.fnUntraced(function* (_: void): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
+      const registry = yield* AtomRegistry.AtomRegistry
+      while (CodeStepState.waitOf(registry.get(codeStepOf(purpose))) > 0) {
+        yield* Effect.sleep("1 second")
+        registry.set(codeStepOf(purpose), CodeStepState.Message.cases.Tick.make({}))
+      }
+    })
+  ).pipe(Atom.keepAlive)
+)
+
+/**
+ * True while the step's send or check is on its way.
+ *
+ * @category constructors
+ */
+export const codeStepWaitingOf = perKey((purpose: CodePurpose) =>
+  Atom.map(codeStepOf(purpose), CodeStepState.State.isAnyOf(["Sending", "Checking"]))
+)

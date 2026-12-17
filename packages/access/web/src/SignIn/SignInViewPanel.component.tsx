@@ -35,7 +35,7 @@ export function SignInViewPanel({ view }: SignInViewPanelProps) {
         EmailCode: () => <EmailCodeSignIn />,
         WorkAccount: () => <WorkAccountSignIn />,
         ResetPassword: () => <ResetPassword />,
-        VerifyAddress: () => <VerifyAddress plain primary />,
+        VerifyAddress: () => <VerifyAddress primary />,
         Handoff: () => <BrowserHandoffSignIn />,
         SecondFactor: () => <AuthenticatorSecondFactor />
       })}
