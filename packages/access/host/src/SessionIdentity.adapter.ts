@@ -14,6 +14,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import type * as Types from "effect/Types"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -24,6 +25,7 @@ import * as Span from "@beep/observability/Span"
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -112,6 +114,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
     readonly passkey?: boolean
     readonly authenticator?: boolean
     readonly emailCode?: boolean
+    readonly profile?: O.Option<AccountEmail>
     readonly demoLinks?: boolean
     readonly sso?: boolean
     readonly widgetSiteKey?: string | undefined
@@ -142,7 +145,19 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
           const accounts = yield* settings.testAccounts && O.isNone(settings.testAccountPassword)
             ? directory.testAccounts(userIds).pipe(Effect.asSome)
             : Effect.succeedNone
+          const session = yield* requestSession({ auth, headers }).pipe(sessionRefused)
+          const profileVerification = O.fromUndefinedOr(build.profile).pipe(
+            O.flatten,
+            O.filter((recipient) =>
+              O.exists(
+                session,
+                (found) => O.isNone(found.impersonatorName) && Redacted.value(found.email) === Redacted.value(recipient)
+              )
+            ),
+            O.as(true)
+          )
           const features = SignInFeatures.make({
+            profileVerification,
             widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
             passkey:
               build.passkey === true ? O.map(settings.publicUrl, (site) => site.protocol === "https:") : O.none(),
@@ -156,7 +171,6 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             canCreateOrganization: settings.organizationCreation.canCreateOrganization,
             signUp: signUpOfferOf(settings.signUp)
           })
-          const session = yield* requestSession({ auth, headers }).pipe(sessionRefused)
           const user = yield* signedIn(session)
           return yield* accessHandlers
             .sessionState({ user, features })

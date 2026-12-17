@@ -1117,7 +1117,8 @@ layer(
       OPENROUTER_API_KEY: modelKeyValue,
       TYPESAFE_AI_API_KEY: scoreKeyValue,
       SIGN_UP: signUpList,
-      SEED_OPERATOR_EMAIL: "operator@example.test"
+      SEED_OPERATOR_EMAIL: "operator@example.test",
+      PROFILE_VERIFICATION_MAIL: "synthetic"
     }
   })
 )("production inventory", (it) => {
@@ -1144,6 +1145,9 @@ layer(
       const env = websiteEnv(stack)
       expect(env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
       expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      const profileMail = yield* readSecret(env.PROFILE_VERIFICATION_MAIL)
+      expect(profileMail).toBe("synthetic")
+      expect(modelEnv(stack)).not.toHaveProperty("PROFILE_VERIFICATION_MAIL")
       const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
       expect(modelKey).toBe(modelKeyValue)
       // The model Worker scores a model fix; the website never holds the scoring key.

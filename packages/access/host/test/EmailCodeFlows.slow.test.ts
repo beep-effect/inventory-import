@@ -26,10 +26,13 @@ import { hashPassword } from "better-auth/crypto"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeDelivery, SyntheticMailbox } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { withDeclared } from "@inventory/access-host/AuthComposition"
 import { authOptions, withSignInCodes } from "@inventory/access-host/AuthOptions"
 
+import { profileVerification } from "../src/internal/profileVerification.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
@@ -263,6 +266,58 @@ const changeSession = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", (it) => {
+  it.effect(
+    "requires the named account's fresh password session and only exposes verification",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
+      const store = yield* makeStore()
+      markUnverified(store)
+      const { deliver } = yield* SignInCodeDelivery
+      const recipient = yield* AccountEmail.decodeEffect(approved.email).pipe(Effect.mapError(rejectedAuthCall))
+      const rules = authOptions({ ...choices, database: memoryAdapter(store), secret, rateLimit: false })
+      const call = post(
+        betterAuth(withDeclared({ rules, declared: [profileVerification({ origin, recipient, deliver })] }))
+      )
+      const path = "/email-otp/send-verification-otp"
+      const body = { email: approved.email, type: "email-verification" }
+      expect((yield* call({ path, body })).status).toBe(403)
+      const login = yield* call({
+        path: "/sign-in/email",
+        body: { email: approved.email, password: approved.password }
+      })
+      expect(login.status).toBe(200)
+      const cookie = A.join(A.map(login.cookies, cookiePair), "; ")
+      const session = yield* Effect.fromOption(sessionFrom(login.cookies)).pipe(Effect.mapError(rejectedAuthCall))
+      expect((yield* call({ path, body, cookie: session })).status).toBe(403)
+      expect((yield* later(call({ path, body, cookie }), Duration.minutes(11))).status).toBe(403)
+      expect((yield* call({ path, body: { ...body, email: fresh }, cookie })).status).toBe(403)
+      expect((yield* call({ path, body: { ...body, type: "sign-in" }, cookie })).status).toBe(403)
+      expect((yield* call({ path: "/email-otp/request-password-reset", body, cookie })).status).toBe(404)
+      expect((yield* call({ path: "/sign-in/email-otp", body, cookie })).status).toBe(404)
+      const mailbox = yield* SyntheticMailbox
+      const beforeVerification = yield* mailbox.received
+      expect(beforeVerification).toHaveLength(0)
+      expect((yield* call({ path, body, cookie })).status).toBe(200)
+      const expired = yield* newestCode
+      expect(
+        (yield* later(
+          call({ path: "/email-otp/verify-email", body: { email: approved.email, otp: expired }, cookie }),
+          fiveMinutes
+        )).status
+      ).toBe(400)
+      expect((yield* call({ path, body, cookie })).status).toBe(200)
+      const otp = yield* newestCode
+      const verify = { path: "/email-otp/verify-email", body: { email: approved.email, otp }, cookie }
+      expect((yield* call({ ...verify, cookie: session })).status).toBe(403)
+      expect((yield* call({ ...verify, body: { email: approved.email, otp: "invalid" } })).status).toBe(400)
+      expect((yield* call(verify)).status).toBe(200)
+      expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, emailVerified: true })])
+      expect((yield* call(verify)).status).toBe(403)
+      expect((yield* call({ path, body, cookie })).status).toBe(403)
+      const afterVerification = yield* mailbox.received
+      expect(afterVerification).toHaveLength(2)
+    })
+  )
+
   it.effect(
     "refuses a wrong verification code and leaves the address unverified",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {

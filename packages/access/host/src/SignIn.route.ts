@@ -35,11 +35,13 @@ import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authDatabaseOver } from "./AuthDatabase.config.ts"
+import type { ProfileVerification } from "./AuthOptions.config.ts"
 import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import type { WorkspaceLinks } from "./WorkspaceLinks.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
+import { profileVerification } from "./internal/profileVerification.ts"
 
 /**
  * Better Auth for this Worker, on the D1 binding, from the sign-in settings. In production a missing or short
@@ -60,6 +62,8 @@ export const signIn = (options: {
    * A configured delivery enables emailed codes and invitations. With none, the code routes stay closed.
    */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
+  /** Enable verification for a single signed-in account without enabling other email flows. */
+  readonly profile?: O.Option<ProfileVerification>
   /** Only the configured review site supplies a delivery boundary and a founding authority. */
   readonly demo?: O.Option<WorkspaceLinks>
   /**
@@ -78,6 +82,14 @@ export const signIn = (options: {
         O.filter(({ site }) =>
           O.exists(settings.publicUrl, (url) => url.protocol === "https:" && url.origin === site.origin)
         )
+      )
+      const profile = O.fromUndefinedOr(options.profile).pipe(
+        O.flatten,
+        O.filter(
+          ({ origin }) => O.isNone(options.signInCodes) && O.exists(settings.publicUrl, (url) => url.origin === origin)
+        ),
+        O.map(profileVerification),
+        O.toArray
       )
       return BetterAuth.layer(keys, (resolved) => {
         const built = authRules({
@@ -105,19 +117,22 @@ export const signIn = (options: {
         const composed = composeAuth({
           rules: built,
           store: AuthStore.Enum.D1,
-          declared: authPlugins({
-            passkeySite: O.map(demo, ({ site }) => site),
-            demo,
-            challenge: O.none(),
-            usernames,
-            signInCodes: options.signInCodes,
-            directory: O.none(),
-            issuer: resolved.issuer,
-            operators,
-            oneTap,
-            billing,
-            dub
-          })
+          declared: [
+            ...profile,
+            ...authPlugins({
+              passkeySite: O.map(demo, ({ site }) => site),
+              demo,
+              challenge: O.none(),
+              usernames,
+              signInCodes: options.signInCodes,
+              directory: O.none(),
+              issuer: resolved.issuer,
+              operators,
+              oneTap,
+              billing,
+              dub
+            })
+          ]
         })
         return options.configureReference(composed)
       }).pipe(Layer.provide(authDatabaseOver(Effect.succeed(options.database))))
