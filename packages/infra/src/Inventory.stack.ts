@@ -88,6 +88,7 @@ import {
   previewMailNames,
   previewMailOf,
   refusalsAsConfig,
+  reviewSettings,
   secretOf,
   signUpListOf,
   textOf
@@ -391,6 +392,14 @@ const seedOutputs = (input: {
     ? { seedSiteWorker: input.siteWorker, seedRosterId: input.rosterId, seedAuthStore: input.authStore }
     : {}
 
+const reviewFor = ({
+  plan,
+  profileMail
+}: {
+  readonly plan: StagePlan
+  readonly profileMail: O.Option<Redacted.Redacted<string>>
+}) => (StagePlan.guards.Production(plan) && O.isNone(profileMail) ? reviewSettings : Effect.succeedNone)
+
 const profileMailFor = (plan: StagePlan) =>
   StagePlan.guards.Production(plan) ? secretOf("PROFILE_VERIFICATION_MAIL") : Effect.succeedNone
 
@@ -410,7 +419,7 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const { resend, switches, email, accessOnly, trial, stripe, operators } = yield* trialResources
+  const { resend, switches, email, accessOnly, trial, stripe, operators: stageList } = yield* trialResources
   const integration = integrationSite(switches)
   const standing = yield* standingAuthStore
 
@@ -438,6 +447,8 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
   const signUp = yield* signUpFrom(plan.signUp)
   const profileMail = yield* profileMailFor(plan)
+  const review = yield* reviewFor({ plan, profileMail })
+  const operators = O.orElse(stageList, () => O.map(review, (settings) => settings.operator))
   // decision: 2026-11-26-preview-access-names-individual-emails
   const namedToOpen = yield* secretFrom(plan.access)
   const mayOpen = yield* Effect.fromResult(
@@ -685,6 +696,7 @@ export const inventory = Effect.gen(function* () {
         OPENROUTER_API_KEY: modelKey,
         TEST_ACCOUNT_PASSWORD: testPassword.secret,
         PROFILE_VERIFICATION_MAIL: profileMail,
+        DEMO_MAIL: O.map(review, (settings) => settings.mail),
         SIGN_UP: signUp
       }),
       ...localSettings
