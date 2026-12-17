@@ -290,7 +290,7 @@ it.effect(
       reason: RowReason.cases.Missing.make({ field: "name" }),
       ask: O.none()
     } as const
-    const options = { choices: [], note: O.none(), proposal: O.none(), rivals: [] }
+    const options = { choices: [], note: O.none(), proposal: O.none(), rivals: O.none() }
     const arrays = { alternatives: [], labels: [], targets: [] }
     expect(Proposal.make(proposal)).toEqual(proposal)
     expect(Problem.make(problem)).toEqual({ ...problem, ...options })

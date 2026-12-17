@@ -9,11 +9,19 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
-import { ReviewedRow, maxRowsNamed, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import {
+  ReviewedRow,
+  maxRowsNamed,
+  noHistory,
+  review,
+  rivalsNamed
+} from "@inventory/catalog-domain/Review/Review.rules"
 
 import { tableOf } from "./support.ts"
 
@@ -38,9 +46,14 @@ const sharing = (size: number): Review =>
     storedItems: []
   })
 
-// Every rival id the review hands out, over all its rows and their problems.
+// Every rival id the review holds: each group's ids once, and one key on each problem that names a group. Before the
+// groups were held once, each problem carried every other row's id here, the square of the group's size.
 const rivalIds = (current: Review): number =>
-  Num.sumAll(A.flatMap(current.rows, (row) => A.map(row.problems, (problem) => problem.rivals.length)))
+  Num.sumAll(A.map(R.values(current.rivalGroups), (ids) => ids.length)) +
+  A.countBy(
+    A.flatMap(current.rows, (row) => row.problems),
+    (problem) => O.isSome(problem.rivals)
+  )
 
 describe("rows that share one SKU", () => {
   it("hand out rival ids in proportion to the rows, not to their pairs", () => {
@@ -58,6 +71,16 @@ describe("rows that share one SKU", () => {
     expect(A.map(clashes, (reason) => [reason.rivals.places.length, reason.rivals.remaining])).toEqual(
       A.makeBy(300, () => [maxRowsNamed, 300 - 1 - maxRowsNamed])
     )
+    // A row's rivals are still every other row, in file order, as a keep of the first or the last row reads them.
+    const ids = A.map(large.rows, (row) => row.id)
+    const named = (index: number): ReadonlyArray<ReadonlyArray<string>> =>
+      A.flatMap(A.fromOption(A.get(large.rows, index)), (row) =>
+        A.map(row.problems, (problem) =>
+          rivalsNamed({ rivals: problem.rivals, groups: large.rivalGroups, rowId: row.id })
+        )
+      )
+    expect(named(0)).toEqual([A.drop(ids, 1)])
+    expect(named(299)).toEqual([A.dropRight(ids, 1)])
     // The output stays linear: at most the named places and one more per row, and doubling the rows at most doubles
     // the ids. Each row naming every other row gives 300 × 299 ids here.
     expect(rivalIds(large)).toBeLessThanOrEqual(large.rows.length * (maxRowsNamed + 1))
