@@ -37,23 +37,11 @@
       "kind": "Check",
       "file": "src/Allowance/values/ModelCallPurpose.value.ts",
       "anchors": ["const purposeLiterals = "],
-      "old": "[\"View\", \"Check\", \"Suggest\"] as const",
-      "new": "[\"Check\", \"Suggest\"] as const",
+      "old": "[\"View\", \"Suggest\"] as const",
+      "new": "[\"Suggest\"] as const",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ModelCall: is the three purposes, and nothing else"]
-    },
-    {
-      "key": "purpose-check",
-      "target": "ModelCallPurpose",
-      "kind": "Check",
-      "file": "src/Allowance/values/ModelCallPurpose.value.ts",
-      "anchors": ["const purposeLiterals = "],
-      "old": "[\"View\", \"Check\", \"Suggest\"] as const",
-      "new": "[\"View\", \"Suggest\"] as const",
-      "expect": "Story",
-      "trialRules": [],
-      "trialStories": ["ModelCall: is the three purposes, and nothing else"]
+      "trialStories": ["ModelCall: is the two purposes a call is sent with, and nothing else"]
     },
     {
       "key": "purpose-suggest",
@@ -61,11 +49,11 @@
       "kind": "Check",
       "file": "src/Allowance/values/ModelCallPurpose.value.ts",
       "anchors": ["const purposeLiterals = "],
-      "old": "[\"View\", \"Check\", \"Suggest\"] as const",
-      "new": "[\"View\", \"Check\"] as const",
+      "old": "[\"View\", \"Suggest\"] as const",
+      "new": "[\"View\"] as const",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ModelCall: is the three purposes, and nothing else"]
+      "trialStories": ["ModelCall: is the two purposes a call is sent with, and nothing else"]
     },
     {
       "key": "usedup-sentence",

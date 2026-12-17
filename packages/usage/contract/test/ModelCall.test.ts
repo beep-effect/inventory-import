@@ -18,11 +18,11 @@ describe("ModelCallPurpose", () => {
     new TestSchema.Asserts(ModelCallPurpose).arbitrary().verifyGeneration({ runs: 50 })
   })
 
-  it("is the three purposes, and nothing else", () => {
-    expect(A.sort(ModelCallPurpose.literals, Order.String)).toEqual(["Check", "Suggest", "View"])
+  it("is the two purposes a call is sent with, and nothing else", () => {
+    expect(A.sort(ModelCallPurpose.literals, Order.String)).toEqual(["Suggest", "View"])
     expect(A.map(["View", "Check", "Suggest", "other", ""], ModelCallPurpose.is)).toEqual([
       true,
-      true,
+      false,
       true,
       false,
       false

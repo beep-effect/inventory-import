@@ -16,7 +16,7 @@ import { aboutScheme } from "@inventory/kernel/TermsPointer"
 import { $I } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in ModelCall.payload.ts: the annotation reads "Allowance/ModelCall".
-const purposeLiterals = ["View", "Check", "Suggest"] as const
+const purposeLiterals = ["View", "Suggest"] as const
 
 /**
  * Each app purpose's stable concept notation in the inventory vocabulary.
@@ -25,25 +25,23 @@ const purposeLiterals = ["View", "Check", "Suggest"] as const
  */
 export const modelCallPurposeNotation = {
   View: "view",
-  Check: "check",
   Suggest: "suggest"
 } satisfies Record<(typeof purposeLiterals)[number], string>
 
 /**
- * What a model call is for: the table assistant reading a request, the check that the key works, or suggestions for an import
+ * What a model call is for: the table assistant reading a request, or suggestions for an import
  *
  * **Details**
  *
- * What a model call is for: the table assistant reading a request (`view`), the check that the key works (`check`),
- * or suggestions for an import's rows the rules cannot fix (`suggest`). Each maps to a concept in
- * `inv:ModelCallPurposeScheme` (report 18 section 5).
+ * What a model call is for: the table assistant reading a request (`view`), or suggestions for an import's rows the
+ * rules cannot fix (`suggest`). Each maps to a concept in `inv:ModelCallPurposeScheme` (report 18 section 5). The
+ * scheme's `check` is no purpose a call is sent with: only a stored `CallTaken` names it.
  *
  * @category models
  */
 export const ModelCallPurpose = LiteralKit(purposeLiterals).pipe(
   $I.annotate("ModelCallPurpose", {
-    description:
-      "What a model call is for: the table assistant reading a request, the check that the key works, or suggestions for an import",
+    description: "What a model call is for: the table assistant reading a request, or suggestions for an import",
     ...aboutScheme("inv:ModelCallPurposeScheme"),
     conceptNotations: modelCallPurposeNotation
   })
@@ -56,5 +54,5 @@ export declare namespace ModelCallPurpose {
    *
    * @category models
    */
-  export type Encoded = "View" | "Check" | "Suggest"
+  export type Encoded = "View" | "Suggest"
 }
