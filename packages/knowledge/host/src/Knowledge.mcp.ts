@@ -1,22 +1,290 @@
 /**
- * The read-only knowledge MCP route on the site Worker. Not built yet: it mounts nothing.
+ * The read-only knowledge MCP route on the site Worker, beside the items one: an agent with a `knowledge:read` grant
+ * asks over JSON-RPC for one step's published answer (`GetWorkItem`) or a page of its own proposals
+ * (`ListMyProposals`). The one thing not to break: it offers no write tool, and a call with no grant is refused before
+ * anything is read.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-17-knowledge-routes-mount-on-the-site-worker
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Headers from "effect/http/Headers"
 import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeRefused, refusalStatus } from "@inventory/knowledge-contract/Knowledge.rejection"
+import { KnowledgeCredentials } from "@inventory/knowledge-contract/KnowledgeCredentials.port"
+import { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
+import type { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
+import { ListMyProposalsInput } from "@inventory/knowledge-contract/values/ListMyProposalsInput.value"
+import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
+import { KnowledgeCommands } from "@inventory/knowledge-domain/WorkItem/KnowledgeCommands.port"
+import { NotPermitted } from "@inventory/knowledge-domain/WorkItem/WorkItem.rejection"
+import { MyProposalPage } from "@inventory/knowledge-domain/WorkItem/values/MyProposalPage.value"
+
+import { $I } from "./internal/identity.ts"
 
 /**
- * Where the knowledge MCP route answers.
+ * Where the knowledge MCP route answers: `POST /knowledge/mcp`.
  *
  * @category constants
  */
 export const knowledgeMcpPath = "/knowledge/mcp"
 
 /**
- * The knowledge MCP route, mounting nothing yet.
+ * The tools the knowledge MCP route offers: the two reads, and no write
+ *
+ * **Details**
+ *
+ * A proposal is sent through the CLI's `propose`, never through MCP.
+ *
+ * @category models
+ */
+export const KnowledgeTool = LiteralKit(["GetWorkItem", "ListMyProposals"]).pipe(
+  $I.annotate("KnowledgeTool", { description: "The tools the knowledge MCP route offers: the two reads, and no write" })
+)
+export type KnowledgeTool = typeof KnowledgeTool.Type
+export declare namespace KnowledgeTool {
+  /**
+   * `KnowledgeTool` encodes as `"GetWorkItem"` or `"ListMyProposals"`.
+   *
+   * @category models
+   */
+  export type Encoded = "GetWorkItem" | "ListMyProposals"
+}
+
+// literal-case: MCP's own method names, as a client sends them
+const McpMethod = LiteralKit(["initialize", "tools/list", "tools/call"]).pipe(
+  $I.annotate("KnowledgeMcpMethod", { description: "An MCP method the knowledge route answers" })
+)
+
+class RpcCall extends S.Opaque<RpcCall, { readonly brand: unique symbol }>()(
+  S.Struct({
+    jsonrpc:
+      // literal-case: JSON-RPC writes the version as 2.0
+      S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
+    id: S.Union([S.String, S.Finite, S.Null]).pipe(S.annotateKey({ description: "The caller's request id" })),
+    method: S.String.pipe(S.annotateKey({ description: "The MCP method" })),
+    params: S.OptionFromOptionalKey(
+      S.Struct({
+        name: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The tool's name" })),
+        arguments: S.Unknown.pipe(
+          S.withDecodingDefaultKey(Effect.succeed({})),
+          S.annotateKey({ description: "The tool's arguments, an empty object when none are sent" })
+        )
+      })
+    ).pipe(S.annotateKey({ description: "The method's arguments, when the call has any" }))
+  }).pipe($I.annotate("KnowledgeRpcCall", { description: "One JSON-RPC call to the knowledge MCP route" }))
+) {}
+
+const protocolVersion = "2025-06-18"
+
+const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+
+const tools = [
+  {
+    name: KnowledgeTool.Enum.GetWorkItem,
+    description:
+      "What is published about one goal step, as known at one time: Blocked or Cleared with its reason, or that nothing is known.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        item: { type: "string", description: "The step, as goals/<slug>#<step>" },
+        validAt: { type: "string", format: "date-time", description: "The time the question concerns" },
+        knownAt: { type: "string", format: "date-time", description: "The latest recording time to admit" }
+      },
+      required: ["item", "validAt", "knownAt"]
+    },
+    annotations: readOnly
+  },
+  {
+    name: KnowledgeTool.Enum.ListMyProposals,
+    description: "A page of the claims this agent proposed, each with its review outcome, and the next page's cursor.",
+    inputSchema: {
+      type: "object",
+      properties: { after: { type: "string", description: "The cursor a previous page answered" } }
+    },
+    annotations: readOnly
+  }
+]
+
+/** A JSON-RPC answer with its result. */
+const answered = (reply: {
+  readonly id: RpcCall["id"]
+  readonly result: unknown
+}): HttpServerResponse.HttpServerResponse =>
+  HttpServerResponse.jsonUnsafe({ jsonrpc: "2.0", id: reply.id, result: reply.result })
+
+/** A JSON-RPC error, answered with `status`. */
+const failed = (reply: {
+  readonly id: RpcCall["id"]
+  readonly code: number
+  readonly message: string
+  readonly status: number
+}): HttpServerResponse.HttpServerResponse =>
+  HttpServerResponse.jsonUnsafe(
+    { jsonrpc: "2.0", id: reply.id, error: { code: reply.code, message: reply.message } },
+    { status: reply.status }
+  )
+
+/** A tool's answer: its result as one block of JSON text. */
+const toolText = (reply: {
+  readonly id: RpcCall["id"]
+  readonly text: string
+}): HttpServerResponse.HttpServerResponse =>
+  answered({ id: reply.id, result: { content: [{ type: "text", text: reply.text }] } })
+
+/** What a read the model refused answers. */
+const unread = (reply: {
+  readonly id: RpcCall["id"]
+  readonly failure: NotPermitted | StorageUnavailable
+}): HttpServerResponse.HttpServerResponse =>
+  NotPermitted.is(reply.failure)
+    ? failed({ id: reply.id, code: -32001, message: "This grant may not read that.", status: 200 })
+    : failed({ id: reply.id, code: -32603, message: "The knowledge model could not be reached.", status: 200 })
+
+const unreadableArguments = (id: RpcCall["id"]): HttpServerResponse.HttpServerResponse =>
+  failed({ id, code: -32602, message: "The tool's arguments could not be read.", status: 200 })
+
+const workItem = Effect.fn("KnowledgeMcp.workItem")(function* (call: {
+  readonly id: RpcCall["id"]
+  readonly caller: KnowledgeCaller
+  readonly arguments: unknown
+}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
+  const input = yield* S.decodeUnknownEffect(GetWorkItemInput)(call.arguments).pipe(Effect.option)
+  if (O.isNone(input)) return unreadableArguments(call.id)
+  const commands = yield* KnowledgeCommands
+  const answer = yield* commands.workItem({ caller: call.caller, input: input.value }).pipe(Effect.result)
+  if (Result.isFailure(answer)) return unread({ id: call.id, failure: answer.failure })
+  const text = yield* S.encodeEffect(S.fromJsonString(WorkItemAnswer))(answer.success).pipe(Effect.orDie)
+  return toolText({ id: call.id, text })
+})
+
+const myProposals = Effect.fn("KnowledgeMcp.myProposals")(function* (call: {
+  readonly id: RpcCall["id"]
+  readonly caller: KnowledgeCaller
+  readonly arguments: unknown
+}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
+  const input = yield* S.decodeUnknownEffect(ListMyProposalsInput)(call.arguments).pipe(Effect.option)
+  if (O.isNone(input)) return unreadableArguments(call.id)
+  const commands = yield* KnowledgeCommands
+  const page = yield* commands.myProposals({ caller: call.caller, input: input.value }).pipe(Effect.result)
+  if (Result.isFailure(page)) return unread({ id: call.id, failure: page.failure })
+  const text = yield* S.encodeEffect(S.fromJsonString(MyProposalPage))(page.success).pipe(Effect.orDie)
+  return toolText({ id: call.id, text })
+})
+
+const toolCall = Effect.fn("KnowledgeMcp.toolCall")(function* (call: {
+  readonly rpc: RpcCall
+  readonly caller: KnowledgeCaller
+}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
+  const id = call.rpc.id
+  const asked = O.flatMap(call.rpc.params, (params) =>
+    O.map(O.flatMap(params.name, S.decodeUnknownOption(KnowledgeTool)), (tool) => ({
+      tool,
+      arguments: params.arguments
+    }))
+  )
+  if (O.isNone(asked)) return failed({ id, code: -32601, message: "That tool is not available.", status: 200 })
+  const read = { id, caller: call.caller, arguments: asked.value.arguments }
+  return yield* KnowledgeTool.match(asked.value.tool, {
+    GetWorkItem: () => workItem(read),
+    ListMyProposals: () => myProposals(read)
+  })
+})
+
+const dispatch = Effect.fn("KnowledgeMcp.dispatch")(function* (call: {
+  readonly rpc: RpcCall
+  readonly caller: KnowledgeCaller
+}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, KnowledgeCommands> {
+  const id = call.rpc.id
+  const method = S.decodeUnknownOption(McpMethod)(call.rpc.method)
+  if (O.isNone(method)) return failed({ id, code: -32601, message: "That method is not available.", status: 200 })
+  return yield* McpMethod.match(method.value, {
+    initialize: () =>
+      Effect.succeed(
+        answered({
+          id,
+          result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "knowledge", version: "0.0.0" } }
+        })
+      ),
+    "tools/list": () => Effect.succeed(answered({ id, result: { tools } })),
+    "tools/call": () => toolCall(call)
+  })
+})
+
+/** What a grant the check refused answers: the refusal's own status, or 503 when the check could not run. */
+const refusedGrant = (failure: KnowledgeRefused | StorageUnavailable): HttpServerResponse.HttpServerResponse =>
+  KnowledgeRefused.is(failure)
+    ? failed({
+        id: null,
+        code: -32001,
+        message: `This call was refused: ${failure.reason}.`,
+        status: refusalStatus(failure.reason)
+      })
+    : failed({ id: null, code: -32603, message: "The grant could not be checked.", status: 503 })
+
+const noGrant = HttpServerResponse.jsonUnsafe(
+  { jsonrpc: "2.0", id: null, error: { code: -32001, message: "This call needs a grant." } },
+  { status: 401, headers: { "www-authenticate": "Bearer" } }
+)
+
+const answerMcp = Effect.fn("KnowledgeMcp.call")(function* (): Effect.fn.Return<
+  HttpServerResponse.HttpServerResponse,
+  never,
+  KnowledgeCredentials | KnowledgeCommands | HttpServerRequest.HttpServerRequest
+> {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  if (O.isNone(Headers.get(request.headers, "authorization"))) return noGrant
+  const credentials = yield* KnowledgeCredentials
+  const caller = yield* credentials.identify({ headers: request.headers, need: "Read" }).pipe(Effect.result)
+  if (Result.isFailure(caller)) return refusedGrant(caller.failure)
+  const rpc = yield* HttpServerRequest.schemaBodyJson(RpcCall).pipe(Effect.option)
+  if (O.isNone(rpc)) return failed({ id: null, code: -32600, message: "The call could not be read.", status: 400 })
+  return yield* dispatch({ rpc: rpc.value, caller: caller.value })
+})
+
+/**
+ * The knowledge MCP route, mounted on a router: `POST` on {@link knowledgeMcpPath}.
+ *
+ * **When to use**
+ *
+ * Where the site Worker serves the knowledge routes, beside the items MCP route, with a `KnowledgeCredentials` and a
+ * `KnowledgeCommands` in the layer.
+ *
+ * **Details**
+ *
+ * Every call needs a bearer grant with the `knowledge:read` scope: one with no `Authorization` header is answered 401
+ * before anything is read, and one the grant check refuses is answered with the refusal's status. A granted agent is
+ * offered `GetWorkItem` and `ListMyProposals`, each marked read-only, and each answers as that agent; any other tool
+ * name is answered "That tool is not available." and nothing is sent.
+ *
+ * **Gotchas**
+ *
+ * A person's session is not a grant here: the route reads only the `Authorization` header.
  *
  * @category layers
  */
-export const KnowledgeMcp = HttpRouter.use(() => Effect.void)
+export const KnowledgeMcp = HttpRouter.use(
+  Effect.fn("KnowledgeMcp.mount")(function* (
+    router: HttpRouter.HttpRouter
+  ): Effect.fn.Return<void, never, KnowledgeCredentials | KnowledgeCommands> {
+    const context = yield* Effect.context<KnowledgeCredentials | KnowledgeCommands>()
+    yield* router.add(
+      "POST",
+      knowledgeMcpPath,
+      Effect.suspend(() => answerMcp().pipe(Effect.provideContext(context)))
+    )
+  })
+)

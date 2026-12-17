@@ -2180,10 +2180,15 @@
     "packages/knowledge/host": {
       "name": "@inventory/knowledge-host",
       "version": "0.0.0",
+      "bin": {
+        "knowledge": "./src/bin.main.ts",
+      },
       "dependencies": {
+        "@beep/cli-help": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@effect/platform-bun": "catalog:",
         "@effect/sql-d1": "catalog:",
         "@inventory/kernel": "workspace:*",
         "@inventory/knowledge-contract": "workspace:*",

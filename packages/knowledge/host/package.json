@@ -9,6 +9,9 @@
     "url": "https://github.com/beep-effect/inventory-import.git",
     "directory": "packages/knowledge/host"
   },
+  "bin": {
+    "knowledge": "./src/bin.main.ts"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
@@ -38,9 +41,11 @@
     "test:slow": "vitest run --project slow"
   },
   "dependencies": {
+    "@beep/cli-help": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@effect/platform-bun": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@inventory/kernel": "workspace:*",
     "@inventory/knowledge-contract": "workspace:*",

@@ -27,6 +27,7 @@ import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.va
 import { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
 import { KnowledgeCaller, agentRunOf } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
+import { ListMyProposalsInput } from "@inventory/knowledge-contract/values/ListMyProposalsInput.value"
 import { PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
 import type { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import type { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
@@ -41,6 +42,7 @@ import * as Accept from "@inventory/knowledge-domain/WorkItem/commands/AcceptPro
 import * as Reject from "@inventory/knowledge-domain/WorkItem/commands/RejectProposal.command"
 import * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 import * as Withdraw from "@inventory/knowledge-domain/WorkItem/commands/WithdrawPublication.command"
+import { MyProposalPage } from "@inventory/knowledge-domain/WorkItem/values/MyProposalPage.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
 import { SessionLabel } from "@inventory/knowledge-domain/WorkItem/values/SessionLabel.value"
@@ -55,8 +57,8 @@ import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value
  *
  * **Details**
  *
- * `propose` sends a claim, `accept`, `reject` and `withdraw` rule on one, and `workItem` reads what is published
- * about one step.
+ * `propose` sends a claim, `accept`, `reject` and `withdraw` rule on one, `workItem` reads what is published
+ * about one step, and `myProposals` reads a page of the caller's own claims with their outcomes.
  *
  * **Example** (Path of the Propose route)
  *
@@ -73,7 +75,8 @@ export const knowledgePaths = {
   accept: "/knowledge/accept",
   reject: "/knowledge/reject",
   withdraw: "/knowledge/withdraw",
-  workItem: "/knowledge/work-item"
+  workItem: "/knowledge/work-item",
+  myProposals: "/knowledge/my-proposals"
 } as const
 
 interface Refusal {
@@ -349,6 +352,21 @@ const workItem = Effect.fn("Knowledge.workItem")(function* (): Effect.fn.Return<
   return HttpServerResponse.jsonUnsafe(encoded)
 })
 
+const myProposals = Effect.fn("Knowledge.myProposals")(function* (): Effect.fn.Return<
+  HttpServerResponse.HttpServerResponse,
+  Refusal,
+  KnowledgeCredentials | KnowledgeCommands | HttpServerRequest.HttpServerRequest
+> {
+  const caller = yield* identified("Read")
+  const input = yield* bodyOf(ListMyProposalsInput)
+  const commands = yield* KnowledgeCommands
+  const page = yield* commands.myProposals({ caller, input })
+  const encoded = yield* S.encodeEffect(MyProposalPage)(page).pipe(
+    Effect.catch(() => Effect.die(Invariant.make({ message: "A page of the caller's proposals could not be encoded" })))
+  )
+  return HttpServerResponse.jsonUnsafe(encoded)
+})
+
 /**
  * The knowledge routes, mounted on a router: `POST` on each of `knowledgePaths`.
  *
@@ -360,7 +378,7 @@ const workItem = Effect.fn("Knowledge.workItem")(function* (): Effect.fn.Return<
  * **Details**
  *
  * Every route names its caller before it reads the body: Propose needs the `knowledge:propose` scope or a session,
- * the work-item read `knowledge:read` or a session, and a ruling a session with no agent and a passkey assertion
+ * the work-item read and the caller's own proposals `knowledge:read` or a session, and a ruling a session with no agent and a passkey assertion
  * over the ruling digest. A refusal is answered with its status and a JSON body naming it, for example
  * `{ "refused": "KnowledgeRefused", "reason": "ScopeMissing" }` with 403, or `{ "refused": "EvidenceNotFound" }`
  * with 404 when a cited pointer could not be read.
@@ -408,6 +426,11 @@ export const KnowledgeRoutes = HttpRouter.use(
       "POST",
       knowledgePaths.workItem,
       Effect.suspend(() => answered(workItem()))
+    )
+    yield* router.add(
+      "POST",
+      knowledgePaths.myProposals,
+      Effect.suspend(() => answered(myProposals()))
     )
   })
 )
