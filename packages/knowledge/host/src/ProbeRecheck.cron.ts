@@ -52,6 +52,7 @@ import { $I } from "./internal/identity.ts"
  * The start names the run: each challenge it raises is sent under an id made from it, so a second run raises under
  * new ids and the model, not the id, refuses a repeat.
  *
+ * @see {@link RecheckRun.Encoded} for the organization id and start time the cron supplies.
  * @category models
  */
 export class RecheckRun extends S.Opaque<RecheckRun, { readonly brand: unique symbol }>()(
@@ -69,6 +70,7 @@ export declare namespace RecheckRun {
   /**
    * The run as it is written.
    *
+   * @see {@link RecheckRun} for the schema that reads the organization and the start time.
    * @category models
    */
   export interface Encoded {
@@ -80,6 +82,7 @@ export declare namespace RecheckRun {
 /**
  * What one run did: the challenges it raised, those the model refused as raised before, and those refused otherwise
  *
+ * @see {@link RecheckTotals.Encoded} for the three counts a run's summary carries.
  * @category models
  */
 export class RecheckTotals extends S.Opaque<RecheckTotals, { readonly brand: unique symbol }>()(
@@ -99,6 +102,7 @@ export declare namespace RecheckTotals {
   /**
    * The totals as they are written.
    *
+   * @see {@link RecheckTotals} for the schema that reads these counts back.
    * @category models
    */
   export interface Encoded {
