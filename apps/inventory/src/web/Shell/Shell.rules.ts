@@ -86,7 +86,7 @@ export const addressInAnother = (at: { readonly pathname: string; readonly searc
  * const pages = offeredPages(viewer)
  *
  * A.map(pages, (page) => page.path)
- * // => ["/", "/items", "/activity", "/people"]
+ * // => ["/", "/items", "/activity", "/people", "/organization"]
  * ```
  *
  * @category getters

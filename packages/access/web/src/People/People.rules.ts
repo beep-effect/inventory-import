@@ -12,15 +12,17 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { failureOf } from "@inventory/client/SayError.rules"
 import { Role } from "@inventory/kernel/Role"
-import type { DisplayName, Sentence } from "@inventory/kernel/Text"
 
-import { roleCapabilityWords, roleWords } from "../Access.data.ts"
-
-/** A role as the role boxes offer it: "Viewer: can look".
+/** The catalogue key for a role and the permissions shown beside it.
  *
  * @category formatting
  */
-export const roleChoice = (role: Role): string => `${roleWords[role]}: ${roleCapabilityWords[role]}`
+export const roleChoice = (role: Role) =>
+  Role.match(role, {
+    admin: () => "AdminChoice" as const,
+    editor: () => "EditorChoice" as const,
+    viewer: () => "ViewerChoice" as const
+  })
 
 /** The failure of a read that is not being asked again: what the page says instead of the list.
  *
@@ -42,12 +44,3 @@ export const readFailure = <A, E>(read: AsyncResult.AsyncResult<A, E>): O.Option
 export const isOnlyAdmin = (asked: { readonly people: ReadonlyArray<Person>; readonly person: Person }): boolean =>
   Role.is.admin(asked.person.role) &&
   !A.some(asked.people, (other) => other.memberId !== asked.person.memberId && Role.is.admin(other.role))
-
-/**
- * Why an only admin's Remove is held, in the sense of the server's refusal: "Dana Whitfield is the only admin. Make
- * someone else an admin first."
- *
- * @category formatting
- */
-export const onlyAdminSentence = (name: DisplayName): Sentence =>
-  `${name} is the only admin. Make someone else an admin first.`

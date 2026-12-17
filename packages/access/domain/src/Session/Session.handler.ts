@@ -48,6 +48,7 @@ export const actorOf = Effect.fnUntraced(function* (
  */
 export const sessionState = Effect.fnUntraced(function* (asked: {
   readonly user: O.Option<SignedInUser>
+  readonly impersonatorName: O.Option<string>
   readonly features: SignInFeatures
 }): Effect.fn.Return<SessionState, StorageUnavailable, MemberDirectory> {
   if (O.isNone(asked.user)) {
@@ -56,7 +57,12 @@ export const sessionState = Effect.fnUntraced(function* (asked: {
   const directory = yield* MemberDirectory
   const organizations = yield* directory.organizationsOf(asked.user.value.userId)
   const actor = yield* directory.actorFor(asked.user.value)
-  const signedIn = { email: asked.user.value.email, organizations, features: asked.features }
+  const signedIn = {
+    email: asked.user.value.email,
+    impersonatorName: asked.impersonatorName,
+    organizations,
+    features: asked.features
+  }
   return O.isSome(actor) ? Ready.make({ ...signedIn, actor: actor.value }) : NoOrganization.make(signedIn)
 })
 

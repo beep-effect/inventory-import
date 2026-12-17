@@ -111,12 +111,15 @@ vi.mock("@inventory/access-web/Session/Session.atoms", () => ({
 vi.mock("../../src/Session/Session.runtime.ts", () => ({
   askSession: () => Effect.suspend(() => Effect.succeed(firstSession))
 }))
-vi.mock("../../src/Session/AuthAnswer.browser.ts", () => ({
-  authAnswer: () =>
-    Effect.sync(() => ({
+vi.mock("../../src/Session/SessionBrowser.browser.ts", () => ({
+  sessionBrowser: {
+    current: Effect.succeed("original"),
+    remember: () => Effect.void,
+    list: Effect.sync(() => ({
       current: "original",
-      accounts: [{ id: "original", name: "Member", email: fixture.activeEmail }]
+      accounts: [{ id: "original", name: "Member", email: address(fixture.activeEmail) }]
     }))
+  }
 }))
 vi.mock("../../src/Access/Auth.browser.ts", () => ({
   auth: {

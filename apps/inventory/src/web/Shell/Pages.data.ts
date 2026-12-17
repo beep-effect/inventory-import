@@ -8,6 +8,7 @@
 
 import type { LucideIcon } from "lucide-react"
 import {
+  Building2Icon,
   GaugeIcon,
   HistoryIcon,
   NetworkIcon,
@@ -47,6 +48,7 @@ export const appPages: ReadonlyArray<AppPage> = [
   { path: "/items", label: "Items", icon: TableIcon, role: "viewer" },
   { path: "/activity", label: "Activity", icon: HistoryIcon, role: "viewer" },
   { path: "/people", label: "People", icon: UsersIcon, role: "viewer" },
+  { path: "/organization", label: "Organization", icon: Building2Icon, role: "viewer" },
   { path: "/model-calls", label: "Model calls", icon: GaugeIcon, role: "admin" }
 ]
 

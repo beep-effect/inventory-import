@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d3b88fb684b9ecde25d4a90729215731c6f933ff74a074c28aa37ed8afc935bd",
+  "review_key": "similar-code:review:v1:d9efb75409623208a6ccbed83d5c65ef00323fc37c41309d06180132ec618327",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both fixtures use makeBrowserClient with a test fetch. Account settings needs the native settings methods from makeSettingsCalls, while organization registration and DNS proof exercise the generic $fetch transport. The fixtures expose different APIs and share the underlying client constructor already."
+}

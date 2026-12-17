@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import type * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
 
@@ -38,13 +39,15 @@ import { Button } from "@inventory/ui/components/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-import { removeWords, roleWords } from "../Access.data.ts"
-import { onlyAdminSentence, roleChoice } from "./People.rules.ts"
+import { roleWords } from "../Access.data.ts"
+import type { peopleDetails } from "./Groups.atoms.ts"
+import { peopleLabels } from "./Groups.atoms.ts"
+import { peopleDetailBook } from "./People.catalog.ts"
+import { roleChoice } from "./People.rules.ts"
 import { removeCellOf, roleCellOf, youOf } from "./PeopleCells.atoms.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
-// The choices as the select's `items`, so its trigger says the chosen role before the list has ever opened.
-const roles = A.map(Role.literals, (value) => ({ value, label: roleChoice(value) }))
+const detailCase = peopleDetailBook.cases.cases
 
 /**
  * What the name cell takes: the name, and whether they are the one signed in.
@@ -58,9 +61,10 @@ export type PeopleTableNameCellProps = { readonly name: string; readonly you: bo
  * @category constructors
  */
 export function PeopleTableNameCell({ name, you }: PeopleTableNameCellProps) {
+  const say = useAtomValue(peopleLabels)
   return you ? (
     <>
-      {name} <span className="font-normal text-muted-foreground">(you)</span>
+      {name} <span className="font-normal text-muted-foreground">{say("You")}</span>
     </>
   ) : (
     name
@@ -126,6 +130,8 @@ export function PeopleTableJoined({ value, formatters }: PeopleTableJoinedProps)
  * @category models
  */
 export type PeopleTableRoleCellProps = {
+  readonly say: Atom.Type<typeof peopleLabels>
+  readonly detail: Atom.Type<typeof peopleDetails>
   readonly person: Person
   readonly saving: boolean
   readonly admin: boolean
@@ -136,7 +142,8 @@ export type PeopleTableRoleCellProps = {
  *
  * @category constructors
  */
-export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTableRoleCellProps) {
+export function PeopleTableRoleCell({ say, detail, person, saving, admin, onRole }: PeopleTableRoleCellProps) {
+  const roles = A.map(Role.literals, (value) => ({ value, label: say(roleChoice(value)) }))
   return admin && O.isSome(person.email) ? (
     <Select
       items={roles}
@@ -147,19 +154,23 @@ export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTab
         if (Role.is(role)) onRole(role)
       }}
     >
-      <SelectTrigger size="sm" aria-label={`Role of ${person.name}`}>
+      <SelectTrigger
+        size="sm"
+        className="max-md:min-h-11"
+        aria-label={detail(detailCase.RoleOf.make({ name: person.name }))}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {A.map(roles, (entry) => (
-          <SelectItem key={entry.value} value={entry.value}>
+          <SelectItem className="max-md:min-h-11" key={entry.value} value={entry.value}>
             {entry.label}
           </SelectItem>
         ))}
       </SelectContent>
     </Select>
   ) : (
-    roleWords[person.role]
+    say(roleWords[person.role])
   )
 }
 
@@ -175,8 +186,9 @@ export type PeopleTableRoleProps = CellReadingProps<Role, { readonly memberId: M
  * @category constructors
  */
 export function PeopleTableRole({ value, fields }: PeopleTableRoleProps) {
+  const say = useAtomValue(peopleLabels)
   return O.match(useAtomValue(roleCellOf(fields.memberId)), {
-    onNone: (): React.ReactNode => roleWords[value],
+    onNone: (): React.ReactNode => say(roleWords[value]),
     onSome: (props) => <PeopleTableRoleCell {...props} />
   })
 }
@@ -188,6 +200,8 @@ export function PeopleTableRole({ value, fields }: PeopleTableRoleProps) {
  * @category models
  */
 export type PeopleTableRemoveCellProps = {
+  readonly say: Atom.Type<typeof peopleLabels>
+  readonly detail: Atom.Type<typeof peopleDetails>
   readonly person: Person
   readonly actor: O.Option<Member>
   readonly onlyAdmin: boolean
@@ -200,38 +214,47 @@ export type PeopleTableRemoveCellProps = {
  *
  * @category constructors
  */
-export function PeopleTableRemoveCell({ person, actor, onlyAdmin, onRemove }: PeopleTableRemoveCellProps) {
+export function PeopleTableRemoveCell({ say, detail, person, actor, onlyAdmin, onRemove }: PeopleTableRemoveCellProps) {
   return onlyAdmin ? (
     <span className="flex items-center gap-2">
       <Tooltip type="description">
-        <TooltipTrigger render={<Button variant="ghost" size="xs" disabled focusableWhenDisabled />}>
-          Remove<span className="sr-only"> {person.name}</span>
+        <TooltipTrigger
+          render={<Button variant="ghost" size="xs" className="max-md:min-h-11" disabled focusableWhenDisabled />}
+        >
+          {say("Remove")}
+          <span className="sr-only"> {person.name}</span>
         </TooltipTrigger>
-        <TooltipContent>{onlyAdminSentence(person.name)}</TooltipContent>
+        <TooltipContent>{detail(detailCase.OnlyAdminHelp.make({ name: person.name }))}</TooltipContent>
       </Tooltip>
-      <span className="text-xs text-muted-foreground">{removeWords.onlyAdmin}</span>
+      <span className="text-xs text-muted-foreground">{say("OnlyAdmin")}</span>
     </span>
   ) : (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button variant="ghost" size="xs" />}>
-        Remove<span className="sr-only"> {person.name}</span>
+      <AlertDialogTrigger render={<Button variant="ghost" size="xs" className="max-md:min-h-11" />}>
+        {say("Remove")}
+        <span className="sr-only"> {person.name}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove {person.name}?</AlertDialogTitle>
+          <AlertDialogTitle>{detail(detailCase.RemovePerson.make({ name: person.name }))}</AlertDialogTitle>
           <AlertDialogDescription>
-            They lose access to {O.match(actor, { onNone: () => null, onSome: (member) => member.organizationName })} at
-            once. Their account and what they imported stay.
+            {O.match(actor, {
+              onNone: () => null,
+              onSome: (member) => detail(detailCase.LoseAccess.make({ name: member.organizationName }))
+            })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogClose value="cancel">Keep</AlertDialogClose>
+          <AlertDialogClose size="touch" value="cancel">
+            {say("KeepPerson")}
+          </AlertDialogClose>
           <AlertDialogClose
+            size="touch"
             value="confirm"
-            data-agent-confirm={`Removes ${person.name} from the organization`}
+            data-agent-confirm={detail(detailCase.RemoveAction.make({ name: person.name }))}
             action={() => onRemove(person)}
           >
-            Remove
+            {say("Remove")}
           </AlertDialogClose>
         </AlertDialogFooter>
       </AlertDialogContent>

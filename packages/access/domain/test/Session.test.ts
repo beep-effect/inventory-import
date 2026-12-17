@@ -74,7 +74,7 @@ layer(accessMemory(seed))("the session", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Member | StorageUnavailable, MemberDirectory> {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-      const state = yield* sessionState({ user: O.none(), features: withOffer })
+      const state = yield* sessionState({ impersonatorName: O.none(), user: O.none(), features: withOffer })
       expect(state).toEqual({ status: "SignedOut", features: withOffer })
     })
   )
@@ -85,9 +85,15 @@ layer(accessMemory(seed))("the session", (it) => {
       const sam = O.some(signedIn(samAccount))
       const refused = yield* sam.pipe(actorOf, Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.NoOrganization.make({}) }))
-      const state = yield* sessionState({ user: sam, features })
+      const state = yield* sessionState({ impersonatorName: O.none(), user: sam, features })
       expect(state.status === "NoOrganization" && Eq.equals(state.email, samAccount.email)).toBe(true)
-      expect(state).toEqual({ status: "NoOrganization", email: samAccount.email, organizations: [], features })
+      expect(state).toEqual({
+        status: "NoOrganization",
+        email: samAccount.email,
+        impersonatorName: O.none(),
+        organizations: [],
+        features
+      })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
       const elsewhere = yield* O.some(signedIn({ ...marcusAccount, active: elena.member.organizationId })).pipe(
         actorOf,
@@ -132,14 +138,14 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
       expect(defaultActor).toEqual(firstMembership.member)
       expect(selectedActor).toEqual(dana.member)
 
-      const first = yield* sessionState({ user: defaultUser, features: withOffer })
+      const first = yield* sessionState({ impersonatorName: O.none(), user: defaultUser, features: withOffer })
       assertTrue(SessionState.guards.Ready(first))
       expect(first.actor).toEqual(firstMembership.member)
       expect(Eq.equals(first.email, danaAccount.email)).toBe(true)
       expect(first.organizations).toEqual(choices)
       expect(first.features).toEqual(withOffer)
 
-      const chosen = yield* sessionState({ user: selectedUser, features })
+      const chosen = yield* sessionState({ impersonatorName: O.none(), user: selectedUser, features })
       assertTrue(SessionState.guards.Ready(chosen))
       expect(chosen.actor).toEqual(dana.member)
       expect(Eq.equals(chosen.email, danaAccount.email)).toBe(true)

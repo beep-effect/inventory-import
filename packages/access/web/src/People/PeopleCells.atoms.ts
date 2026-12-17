@@ -20,6 +20,7 @@ import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
+import { peopleDetails, peopleLabels } from "./Groups.atoms.ts"
 import { changeRole, peopleRows, peopleWritePath, remove } from "./People.atoms.ts"
 import { isOnlyAdmin } from "./People.rules.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
@@ -55,6 +56,8 @@ export const roleCellOf = perKey((memberId: string) =>
     (
       get
     ): O.Option<{
+      readonly say: Atom.Type<typeof peopleLabels>
+      readonly detail: Atom.Type<typeof peopleDetails>
       readonly person: Person
       readonly saving: boolean
       readonly admin: boolean
@@ -64,6 +67,8 @@ export const roleCellOf = perKey((memberId: string) =>
       const registry = get.registry
       const pressedAs = get(memberKey)
       return O.map(get(personRowOf(memberId)), ({ person, saving }) => ({
+        say: get(peopleLabels),
+        detail: get(peopleDetails),
         person,
         saving,
         admin,
@@ -86,6 +91,8 @@ export const removeCellOf = perKey((memberId: string) =>
     (
       get
     ): O.Option<{
+      readonly say: Atom.Type<typeof peopleLabels>
+      readonly detail: Atom.Type<typeof peopleDetails>
       readonly person: Person
       readonly actor: O.Option<Member>
       readonly onlyAdmin: boolean
@@ -101,6 +108,8 @@ export const removeCellOf = perKey((memberId: string) =>
           O.exists(path, (path) => PeopleWritePath.guards.Stored(path) || O.isSome(person.userId))
         ),
         O.map(({ person }) => ({
+          say: get(peopleLabels),
+          detail: get(peopleDetails),
           person,
           actor,
           onlyAdmin: isOnlyAdmin({ people: shown, person }),

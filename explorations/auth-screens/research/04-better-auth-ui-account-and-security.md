@@ -71,7 +71,7 @@ Every file below is ours. "Reached from" is how a person gets there today.
 | [ChangeEmail.atoms.ts](https://github.com/beep-effect/inventory-import/blob/3a732f3c417933153fbfa8bea461c8c0539a08fa/packages/access/web/src/Session/ChangeEmail.atoms.ts) | 97 | The step atoms and calls. | |
 | [SignOutDialog.component.tsx](../../../packages/access/web/src/Session/SignOutDialog.component.tsx) | 71 | Asks whether to discard unsaved work before signing out. | Menu item "Sign out of all accounts on this browser" |
 | [Device.screen.tsx](../../../packages/access/web/src/Device/Device.screen.tsx) | 93 | Approve or deny a device code. | `/device` |
-| [DeviceActions.component.tsx](../../../packages/access/web/src/Device/DeviceActions.component.tsx) | 46 | Continue, Deny, Approve. | |
+| DeviceActions.component.tsx | 46 | Continue, Deny, Approve. | |
 | [Consent.screen.tsx](../../../packages/access/web/src/Consent/Consent.screen.tsx) | 81 | Grant or refuse an OAuth client. | `/consent` |
 | [AuditEvents.component.tsx](../../../packages/access/web/src/AuditEvents/AuditEvents.component.tsx) | 40 | The organization's activity table. | Activity page |
 
