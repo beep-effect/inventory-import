@@ -25,7 +25,7 @@ import { AcceptPayload, RejectPayload, WithdrawPayload } from "@inventory/knowle
 import type { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
 import { GetWorkItemInput } from "@inventory/knowledge-contract/values/GetWorkItemInput.value"
-import { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
+import { KnowledgeCaller, agentRunOf } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
 import { PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
 import type { Probe } from "@inventory/knowledge-contract/values/Probe.value"
@@ -161,12 +161,6 @@ const sessionOf = (proposer: Proposer): O.Option<SessionLabel> =>
     Person: () => O.none(),
     Agent: (agent) => O.map(agent.session, (label) => SessionLabel.make(label)),
     Recheck: () => O.none()
-  })
-
-const agentRunOf = (caller: KnowledgeCaller) =>
-  KnowledgeCaller.match(caller, {
-    Person: () => O.none(),
-    Agent: (agent) => O.some(agent.run)
   })
 
 const observed = Effect.fn("Knowledge.observed")(function* (

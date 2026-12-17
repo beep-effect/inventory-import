@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
@@ -97,3 +98,33 @@ export declare namespace KnowledgeCaller {
    */
   export type Encoded = Person.Encoded | Agent.Encoded
 }
+
+/**
+ * The run an agent caller carries, or none for a person.
+ *
+ * **When to use**
+ *
+ * Where a ruling or a proposal records the agent that acted: a person's call has no run.
+ *
+ * **Example** (A person carries no run)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { KnowledgeCaller, agentRunOf } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
+ * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+ *
+ * const person = KnowledgeCaller.cases.Person.make({
+ *   organizationId: OrganizationId.make("org_prairie"),
+ *   memberId: MemberId.make("mem_dana"),
+ *   role: "editor"
+ * })
+ * O.isNone(agentRunOf(person)) // => true
+ * ```
+ *
+ * @category getters
+ */
+export const agentRunOf = (caller: KnowledgeCaller): O.Option<KnowledgeCaller.Agent["run"]> =>
+  KnowledgeCaller.match(caller, {
+    Person: () => O.none(),
+    Agent: (agent) => O.some(agent.run)
+  })
