@@ -63,6 +63,7 @@ export const testAssertsSpec: ListedSpec = {
   ledger: O.some(ledgerShard("test-asserts")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
+  readsEdit: isTest,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     isTest(read.file) ? handNarrowings(program) : A.empty()
   ),
@@ -85,6 +86,7 @@ export const optionIdentitySpec: ListedSpec = {
   ledger: O.some(ledgerShard("option-identity")),
   leftOut: [...shapesLeftOut, ...vendoredFolders],
   leavesHashedKit: true,
+  readsEdit: (file) => !defaultsReads(file),
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     defaultsReads(read.file) ? [] : identityMatches(program)
   ),
@@ -124,6 +126,7 @@ export const testBodiesSpec: ListedSpec = {
   ledger: O.some(ledgerShard("test-bodies")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
+  readsEdit: isTest,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     isTest(read.file) ? thunkedGenerators(program) : A.empty()
   ),

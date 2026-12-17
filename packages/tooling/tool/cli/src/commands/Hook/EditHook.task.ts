@@ -38,6 +38,8 @@ import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line, Report } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
+import type { ByFileLaw } from "../Check/LawsByFile.schema.ts"
+import { specsOf } from "../Check/LawsByFile.task.ts"
 import { IdiomHookOutput } from "../IdiomHook/IdiomHook.schema.ts"
 import { collectionsSpec } from "../Laws/Collections.check.ts"
 import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts"
@@ -50,6 +52,8 @@ import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
 import { UnionsFinding, unionsFiles } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
+import type { EditLedger } from "../Laws/internal/ledger.ts"
+import { editLedger } from "../Laws/internal/ledger.ts"
 import type { ListedEdit, ListedSpec } from "../Laws/internal/listed.ts"
 import { ListedFinding, listedEdit, listedSentence } from "../Laws/internal/listed.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
@@ -83,6 +87,7 @@ const judgment =
 interface EditInput {
   readonly file: string
   readonly listed: ListedEdit
+  readonly main: EditLedger
 }
 
 const listedReport = (spec: ListedSpec) => {
@@ -96,6 +101,22 @@ interface EditLaw {
   readonly report: (input: EditInput) => Effect.Effect<Judgment, RepoError | S.SchemaError, Repo>
 }
 
+/** Use the comparison's specs, including both fence marks, with the shared reader for this edit. */
+const byFile = ({ law }: { readonly law: ByFileLaw }): EditLaw => ({
+  law,
+  report: Effect.fnUntraced(function* ({ listed, main }: EditInput): Effect.fn.Return<Judgment, RepoError, Repo> {
+    const specs = yield* specsOf[law]
+    const reports = yield* Effect.forEach(
+      specs,
+      (spec) =>
+        Effect.map(listed({ ...spec, main }), judgment<ListedFinding>(ListedFinding.guards.At)(listedSentence(spec))),
+      { concurrency: 1 }
+    )
+    const lines = A.flatMap(reports, ({ report }) => (report.failed ? report.lines : []))
+    return { report: render((line: Line) => line)(lines), useful: A.some(reports, (one) => one.useful) }
+  })
+})
+
 /** What an edit hook reads, and its laws in the order their words are said. */
 interface LawHookSpec {
   readonly endings: RegExp
@@ -104,7 +125,7 @@ interface LawHookSpec {
 
 /**
  * The laws of each hook that refuses, as the shell hooks ran them: `laws defaults <file>`, `laws shapes <file>` and
- * then `unions:check` on the file for newly introduced violations, and for `idioms` the ten idiom
+ * then `unions:check` on the file for newly introduced violations, and for `idioms` the idiom
  * and failure laws in the order the shell hook looped over them, now in one process.
  */
 const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
@@ -151,7 +172,13 @@ const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
       { law: "swallow", report: listedReport(swallowSpec) },
       { law: "reporting", report: listedReport(reportingSpec) },
       { law: "die", report: listedReport(dieSpec) },
-      { law: "runs", report: listedReport(runsSpec) }
+      { law: "runs", report: listedReport(runsSpec) },
+      byFile({ law: "literal-aliases" }),
+      byFile({ law: "option-identity" }),
+      byFile({ law: "readonly" }),
+      byFile({ law: "test-asserts" }),
+      byFile({ law: "test-bodies" }),
+      byFile({ law: "unrun-examples" })
     ]
   }
 }
@@ -232,6 +259,7 @@ interface LawSaid {
 
 /** Each law and its words on the file, run in the file's checkout; a law that does not refuse, or fails, says none. */
 const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
+  readonly main: EditLedger
   readonly spec: LawHookSpec
   readonly edited: Edited
 }): Effect.fn.Return<ReadonlyArray<LawSaid>, RepoError | PlatformError.BadArgument, Platform> {
@@ -241,7 +269,7 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
       Effect.forEach(
         input.spec.laws,
         ({ law, report }) =>
-          report({ file, listed }).pipe(
+          report({ file, listed, main: input.main }).pipe(
             Effect.map(({ report: found, useful }): LawSaid => ({
               law,
               useful,
@@ -333,13 +361,15 @@ interface Refusal {
 
 /** A law hook's refusal on a file, from the file's own checkout: this process, or that checkout's program. */
 const refusalOn = Effect.fn("EditHook.refusalOn")(function* (input: {
+  readonly main?: EditLedger
   readonly hook: LawHook
   readonly edited: Edited
   readonly payload: string
   readonly here: string
 }): Effect.fn.Return<Refusal, RepoError | PlatformError.BadArgument, Repo | Platform> {
   if (input.edited.root === input.here) {
-    const said = yield* lawWords({ spec: lawHooks[input.hook], edited: input.edited })
+    const main = O.getOrElse(O.fromUndefinedOr(input.main), editLedger)
+    const said = yield* lawWords({ spec: lawHooks[input.hook], edited: input.edited, main })
     const lines = A.flatMap(said, ({ lines }) => lines)
     return {
       refusal: A.match(lines, { onEmpty: O.none, onNonEmpty: (words) => O.some(A.join(words, "\n")) }),
@@ -360,6 +390,7 @@ const refusalOn = Effect.fn("EditHook.refusalOn")(function* (input: {
  */
 const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
   function* (input: {
+    readonly main?: EditLedger
     readonly hook: LawHook
     readonly deferHints: boolean
     readonly edited: Edited
@@ -405,6 +436,7 @@ const saidAsOne = (answers: ReadonlyArray<LawHookAnswer>): O.Option<LawHookAnswe
  * @category programs
  */
 export const lawHooksAnswerOn = Effect.fn("EditHook.lawHooksAnswerOn")(function* (input: {
+  readonly main?: EditLedger
   readonly edited: Edited
   readonly payload: string
   readonly here: string

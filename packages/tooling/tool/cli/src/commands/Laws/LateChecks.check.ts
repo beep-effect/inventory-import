@@ -29,6 +29,7 @@ import { Repo as RepoService } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { lateCheckNames } from "../Check/LateChecks.data.ts"
+import { ByFileLaw } from "../Check/LawsByFile.schema.ts"
 import { editStageLaws } from "../Hook/EditStage.data.ts"
 
 /** A step's command refuses. `similar-code` also matches `similar-code-scan`. */
@@ -213,6 +214,7 @@ export const LateChecksFinding = S.TaggedUnion({
   Unlisted: { check: checkName },
   Unknown: { check: checkName },
   HookOnly: { law: checkName },
+  MissingByFile: { law: checkName },
   ListOnly: { law: checkName }
 }).pipe(
   $I.annotate("LateChecksFinding", {
@@ -240,6 +242,8 @@ export const LateChecksFinding = S.TaggedUnion({
       Unknown: ({ check }) =>
         err(`  ${check} is on the late list and is not a refusing step of ci.yml. Take it off, or name the step`),
       HookOnly: ({ law }) => err(`  ${law} is a law hook edit runs and is not in EditStage.data.ts. Add it there`),
+      MissingByFile: ({ law }) =>
+        err(`  ByFileLaw includes ${law}. Add "${law}", to editStageLaws in EditStage.data.ts and run it in hook edit`),
       ListOnly: ({ law }) =>
         err(`  ${law} is in EditStage.data.ts and hook edit does not run it. Run it, or take it off the list`)
     })
@@ -260,6 +264,7 @@ export declare namespace LateChecksFinding {
     | Unlisted.Encoded
     | Unknown.Encoded
     | HookOnly.Encoded
+    | MissingByFile.Encoded
     | ListOnly.Encoded
   /**
    * The `Held` case.
@@ -372,6 +377,28 @@ export declare namespace LateChecksFinding {
     }
   }
   /**
+   * The `MissingByFile` case.
+   *
+   * @category models
+   */
+  export type MissingByFile = Extract<LateChecksFinding, { readonly _tag: "MissingByFile" }>
+  /**
+   * The `MissingByFile` case, encoded.
+   *
+   * @category models
+   */
+  export namespace MissingByFile {
+    /**
+     * The `MissingByFile` case of `LateChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "MissingByFile"
+      readonly law: string
+    }
+  }
+  /**
    * The `ListOnly` case.
    *
    * @category models
@@ -429,7 +456,10 @@ export const lateCheckFindings = (input: {
   const listOnly = A.map(absent({ from: input.editStage, held: HashSet.fromIterable(ran) }), (law) =>
     LateChecksFinding.cases.ListOnly.make({ law })
   )
-  const wrong = A.flatten([unlisted, unknown, hookOnly, listOnly])
+  const missing = A.map(absent({ from: ByFileLaw.literals, held: stage }), (law) =>
+    LateChecksFinding.cases.MissingByFile.make({ law })
+  )
+  const wrong = A.flatten([unlisted, unknown, hookOnly, listOnly, missing])
   return A.isReadonlyArrayNonEmpty(wrong)
     ? A.prepend<LateChecksFinding, LateChecksFinding>(wrong, LateChecksFinding.cases.Fail.make({}))
     : A.of<LateChecksFinding>(LateChecksFinding.cases.Held.make({ checks: found.length, laws: input.editStage.length }))
