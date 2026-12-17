@@ -16,6 +16,7 @@ import { SignInOutcome } from "@beep/better-auth/ClientSchema"
 
 import { codeStepOf } from "@inventory/access-web/SignIn/CodeStep.atoms"
 import * as CodeStepState from "@inventory/access-web/SignIn/CodeStep.state"
+import * as SignInState from "@inventory/access-web/SignIn/SignIn.state"
 import { signInCard } from "@inventory/access-web/SignIn/SignInCard.atoms"
 
 import { makeRegistry } from "../Fixtures.ts"
@@ -48,13 +49,13 @@ it.effect(
     registry.mount(destination)
     registry.set(current, send)
     registry.set(current, messages.Submit.make({ code, second: O.some(Redacted.make("typo@example.test")) }))
-    expect(registry.get(current)._tag).toBe("Done")
-    expect(registry.get(destination)._tag).toBe("Entering")
+    expect(CodeStepState.State.guards.Done(registry.get(current))).toBe(true)
+    expect(CodeStepState.State.guards.Entering(registry.get(destination))).toBe(true)
     registry.set(destination, messages.Back.make({}))
-    expect(registry.get(destination)._tag).toBe("Asking")
-    expect(registry.get(current)._tag).toBe("Asking")
+    expect(CodeStepState.State.guards.Asking(registry.get(destination))).toBe(true)
+    expect(CodeStepState.State.guards.Asking(registry.get(current))).toBe(true)
     registry.set(current, send)
-    expect(registry.get(current)._tag).toBe("Entering")
+    expect(CodeStepState.State.guards.Entering(registry.get(current))).toBe(true)
   })
 )
 
@@ -67,8 +68,10 @@ it.effect(
     registry.mount(signInCard)
     registry.set(step, send)
     registry.set(step, messages.Submit.make({ code, second: O.none() }))
-    expect(registry.get(signInCard)).toMatchObject({ _tag: "Proving", methods: ["totp"] })
-    expect(registry.get(step)._tag).toBe("Asking")
+    const card = registry.get(signInCard)
+    expect(SignInState.State.guards.Proving(card)).toBe(true)
+    expect(card).toMatchObject({ methods: ["totp"] })
+    expect(CodeStepState.State.guards.Asking(registry.get(step))).toBe(true)
     expect(refresh).not.toHaveBeenCalled()
   })
 )
