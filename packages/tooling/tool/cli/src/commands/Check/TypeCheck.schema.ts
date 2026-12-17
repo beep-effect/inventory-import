@@ -1,0 +1,115 @@
+/**
+ * One edit and the result of checking its exact bytes in its own checkout.
+ *
+ * @packageDocumentation
+ */
+
+import type * as A from "effect/Array"
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { RepoFile } from "../../Sync.schema.ts"
+import { $I } from "../../internal/identity.ts"
+import { Sha256Hex } from "../Ci/PrePushWorkflows.schema.ts"
+
+const checkoutRoot = S.String.check(
+  S.isPattern(/^(?:\/(?:[^/\0.][^/\0]*|\.[^/\0.][^/\0]*|\.\.[^/\0]+))+$/, {
+    expected: "an absolute checkout directory without dot segments"
+  })
+)
+
+/**
+ * One version of a file in one checkout
+ *
+ * @category models
+ */
+export class TypeCheckQuestion extends S.Opaque<TypeCheckQuestion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    root: checkoutRoot.pipe(S.annotateKey({ description: "The checkout's absolute physical directory" })),
+    file: RepoFile.pipe(S.annotateKey({ description: "The edited file relative to that directory" })),
+    sha256: Sha256Hex.pipe(S.annotateKey({ description: "The SHA-256 of the edited bytes" }))
+  }).pipe($I.annotate("TypeCheckQuestion", { description: "One version of a file in one checkout" }))
+) {}
+
+export declare namespace TypeCheckQuestion {
+  /**
+   * The question as sent to the checker.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly root: string
+    readonly file: RepoFile.Encoded
+    readonly sha256: Sha256Hex.Encoded
+  }
+}
+
+const positive = S.Int.check(S.isGreaterThan(0))
+
+/**
+ * One type error located in the edited file
+ *
+ * @category models
+ */
+export class FileDiagnostic extends S.Opaque<FileDiagnostic, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: positive.pipe(S.annotateKey({ description: "The line counting from one" })),
+    column: positive.pipe(S.annotateKey({ description: "The column counting from one in UTF-16 code units" })),
+    code: positive.pipe(S.annotateKey({ description: "The numeric diagnostic code" })),
+    message: S.NonEmptyString.pipe(S.annotateKey({ description: "The checker's explanation" }))
+  }).pipe($I.annotate("FileDiagnostic", { description: "One type error located in the edited file" }))
+) {}
+
+export declare namespace FileDiagnostic {
+  /**
+   * The location and explanation as sent by the checker.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly line: number
+    readonly column: number
+    readonly code: number
+    readonly message: string
+  }
+}
+
+const unansweredReason = LiteralKit(["NotRunning", "Busy", "UnknownFile", "TimedOut"]).pipe(
+  $I.annotate("UnansweredReason", { description: "Why the checker gave no verdict" })
+)
+
+/**
+ * The verdict on the requested bytes or why there is none
+ *
+ * **Details**
+ *
+ * Only Errors can refuse an edit. ContentChanged discards the request when the checker cannot match its bytes.
+ *
+ * @category models
+ */
+export const TypeCheckAnswer = S.TaggedUnion({
+  Clean: {},
+  Errors: {
+    diagnostics: S.NonEmptyArray(FileDiagnostic.pipe(S.annotateKey({ description: "One error in the file" }))).pipe(
+      S.annotateKey({ description: "All type errors found in the requested file" })
+    )
+  },
+  Unanswered: { reason: unansweredReason.pipe(S.annotateKey({ description: "What prevented the check" })) },
+  ContentChanged: {}
+}).pipe($I.annotate("TypeCheckAnswer", { description: "The verdict on the requested bytes or why there is none" }))
+
+export type TypeCheckAnswer = typeof TypeCheckAnswer.Type
+
+export declare namespace TypeCheckAnswer {
+  /**
+   * The reply to a single question as sent by the checker.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Clean" }
+    | { readonly _tag: "Errors"; readonly diagnostics: A.NonEmptyReadonlyArray<FileDiagnostic.Encoded> }
+    | { readonly _tag: "Unanswered"; readonly reason: "NotRunning" | "Busy" | "UnknownFile" | "TimedOut" }
+    | { readonly _tag: "ContentChanged" }
+}
