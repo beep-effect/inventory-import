@@ -6,6 +6,7 @@
 
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -22,6 +23,8 @@ export class NotPermitted extends Domain.Rejection(
   $I.named("NotPermitted", { description: "The acting member cannot perform this command." })
 ) {
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly is = S.is(this)
 }
 
 /**
@@ -256,4 +259,6 @@ export class EvidenceNotFound extends Domain.Rejection(
   $I.named("EvidenceNotFound", { description: "The cited evidence could not be read." })
 ) {
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  static readonly is = S.is(this)
 }

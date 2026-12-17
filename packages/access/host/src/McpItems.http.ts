@@ -28,6 +28,7 @@ import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirector
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { itemsReadScope, mcpResourceOf } from "./McpIssuer.config.ts"
@@ -36,6 +37,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * An MCP call was refused after the token was read
  *
+ * @see {@link McpRefused.Encoded} for the form it is read from.
  * @category errors
  */
 export class McpRefused extends S.TaggedError<McpRefused, { readonly brand: unique symbol }>($I.id("McpRefused"))(
@@ -54,6 +56,7 @@ export declare namespace McpRefused {
   /**
    * The refusal on the wire.
    *
+   * @see {@link McpRefused} for how the schema reads it.
    * @category models
    */
   export interface Encoded {
@@ -79,7 +82,17 @@ export interface McpItemSourceShape {
  */
 export class McpItemSource extends Context.Service<McpItemSource, McpItemSourceShape>()($I.id("McpItemSource")) {}
 
-class GrantClaims extends S.Opaque<GrantClaims, { readonly brand: unique symbol }>()(
+/**
+ * The claims an MCP access token carries for one organization
+ *
+ * **Details**
+ *
+ * Whose grant it is, for which client and organization, and the person's sign-in email.
+ *
+ * @see {@link GrantClaims.Encoded} for the claims on the wire.
+ * @category models
+ */
+export class GrantClaims extends S.Opaque<GrantClaims, { readonly brand: unique symbol }>()(
   S.Struct({
     sub: S.String.pipe(S.annotateKey({ description: "The consenting person's user id" })),
     client_id: S.String.pipe(S.annotateKey({ description: "The registered client" })),
@@ -88,6 +101,21 @@ class GrantClaims extends S.Opaque<GrantClaims, { readonly brand: unique symbol 
   }).pipe($I.annotate("GrantClaims", { description: "The claims an MCP access token carries for one organization" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+export declare namespace GrantClaims {
+  /**
+   * The claims as the token carries them.
+   *
+   * @see {@link GrantClaims} for how the schema reads it.
+   * @category models
+   */
+  export interface Encoded {
+    readonly sub: string
+    readonly client_id: string
+    readonly organization_id: string
+    readonly email: string
+  }
 }
 
 class RpcCall extends S.Opaque<RpcCall, { readonly brand: unique symbol }>()(
@@ -184,16 +212,25 @@ const listedAnswer = Effect.fn("mcp.listed")(function* (input: {
 })
 
 /**
- * The items of the organization the grant names, after the consent row and the current membership are both still there.
+ * The member a grant acts for, after the consent row and the current membership are both still there.
+ *
+ * **When to use**
+ *
+ * Behind any route a verified access token reaches: the items list here, the knowledge routes beside it.
+ *
+ * **Details**
+ *
+ * A revoked consent is refused `ConsentRevoked`, a grant whose ids do not read `UnreadableGrant`, and a member removed
+ * from the organization since the grant `MemberRemoved`.
  *
  * @category programs
  */
-export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (grant: {
+export const grantedMember = Effect.fn("mcp.grantedMember")(function* (grant: {
   readonly consent: boolean
   readonly userId: string
   readonly email: string
   readonly organizationId: string
-}): Effect.fn.Return<ReadonlyArray<S.Json>, McpRefused | StorageUnavailable, MemberDirectory | McpItemSource> {
+}): Effect.fn.Return<Member, McpRefused | StorageUnavailable, MemberDirectory> {
   if (!grant.consent) return yield* McpRefused.make({ reason: "ConsentRevoked" })
   const userId = yield* UserId.decodeEffect(grant.userId).pipe(
     Effect.mapError(() => McpRefused.make({ reason: "UnreadableGrant" }))
@@ -207,8 +244,23 @@ export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (gra
   const directory = yield* MemberDirectory
   const member = yield* directory.actorFor(SignedInUser.make({ userId, email, active: O.some(organizationId) }))
   if (O.isNone(member)) return yield* McpRefused.make({ reason: "MemberRemoved" })
+  return member.value
+})
+
+/**
+ * The items of the organization the grant names, after the consent row and the current membership are both still there.
+ *
+ * @category programs
+ */
+export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (grant: {
+  readonly consent: boolean
+  readonly userId: string
+  readonly email: string
+  readonly organizationId: string
+}): Effect.fn.Return<ReadonlyArray<S.Json>, McpRefused | StorageUnavailable, MemberDirectory | McpItemSource> {
+  const member = yield* grantedMember(grant)
   const source = yield* McpItemSource
-  return yield* source.list(member.value.organizationId)
+  return yield* source.list(member.organizationId)
 })
 
 const dispatch = Effect.fn("mcp.dispatch")(function* (input: {

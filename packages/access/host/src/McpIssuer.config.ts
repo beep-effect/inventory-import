@@ -1,6 +1,7 @@
 /**
- * The OAuth provider and JWT plugins Better Auth 1.7.29 composes for a read-only MCP client. `mcp()` is the provider:
- * a separate `oauthProvider()` would register the same routes twice. The JWT plugin signs the access tokens and
+ * The OAuth provider and JWT plugins Better Auth 1.7.29 composes for an MCP client or a device. `mcp()` is the provider:
+ * a separate `oauthProvider()` would register the same routes twice. It grants the scopes `McpScope` lists:
+ * reading items, proposing to the knowledge model and reading it; none of them rules on a proposal. The JWT plugin signs the access tokens and
  * publishes the key set. Its session-token route stays closed, so a browser session cannot be exchanged for a token.
  *
  * @packageDocumentation
@@ -22,14 +23,15 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { deviceGrantPlugins } from "./DeviceGrant.config.ts"
 import { mcpRegistration } from "./McpRegistration.config.ts"
+import { McpScope } from "./McpScopes.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The one scope a registered MCP client may be granted: read the items of the consenting member's organization.
+ * The scope that reads the items of the consenting member's organization, and nothing else.
  *
  * @category constants
  */
-export const itemsReadScope = "items:read"
+export const itemsReadScope = McpScope.Enum["items:read"]
 
 class McpIssuerOrigin extends S.Opaque<McpIssuerOrigin, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -78,7 +80,7 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
     loginPage: "/",
     consentPage: consentPath,
     resource,
-    scopes: [itemsReadScope],
+    scopes: [...McpScope.literals],
     refreshTokenReuseInterval: 0,
     postLogin: {
       page: consentPath,
@@ -97,7 +99,7 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
   return {
     id: "mcp",
     stores: PluginStores.Enum.Both,
-    plugins: [signing, provider, mcpRegistration, ...deviceGrantPlugins({ scope: itemsReadScope, resource })],
+    plugins: [signing, provider, mcpRegistration, ...deviceGrantPlugins({ scopes: McpScope.literals, resource })],
     disabledPaths: ["/token", "/device/token"]
   }
 }
