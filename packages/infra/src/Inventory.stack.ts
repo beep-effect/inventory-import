@@ -362,6 +362,9 @@ const seedOutputs = (input: {
     ? { seedSiteWorker: input.siteWorker, seedRosterId: input.rosterId, seedAuthStore: input.authStore }
     : {}
 
+const profileMailFor = (plan: StagePlan) =>
+  StagePlan.guards.Production(plan) ? secretOf("PROFILE_VERIFICATION_MAIL") : Effect.succeedNone
+
 /** Staging and production keep their database and the models' Durable Object classes: no deploy deletes them. */
 const keepsStorageOf = (plan: StagePlan) => StagePlan.guards.Staging(plan) || StagePlan.guards.Production(plan)
 
@@ -399,6 +402,7 @@ export const inventory = Effect.gen(function* () {
   )
   // decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
   const signUp = yield* signUpFrom(plan.signUp)
+  const profileMail = yield* profileMailFor(plan)
   // decision: 2026-11-26-preview-access-names-individual-emails
   const namedToOpen = yield* secretFrom(plan.access)
   const mayOpen = yield* Effect.fromResult(
@@ -633,6 +637,7 @@ export const inventory = Effect.gen(function* () {
       ...O.getSomesStruct({
         OPENROUTER_API_KEY: modelKey,
         TEST_ACCOUNT_PASSWORD: testPassword.secret,
+        PROFILE_VERIFICATION_MAIL: profileMail,
         SIGN_UP: signUp
       }),
       ...localSettings

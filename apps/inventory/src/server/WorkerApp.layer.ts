@@ -31,6 +31,7 @@ import { makeApp, toTracedServe } from "./App.layer.ts"
 import { demoMailbox } from "./DemoMail.layer.ts"
 import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
+import { profileMailbox } from "./ProfileMail.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
 import { turnstileFrame } from "./TurnstileFrame.rules.ts"
@@ -99,6 +100,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     onFailure: () => false,
     onSuccess: ({ testKeys, pluginRoutes }) => !testKeys && !pluginRoutes
   })
+  const profile = profileMailbox(env)
   const mailbox = demoMailbox(env)
   const demoEnabled = O.isSome(mailbox)
   const regularAuth = HttpClient.HttpClient.pipe(
@@ -109,6 +111,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
         backgroundTasks: O.some(waitUntil),
         rateLimit: true,
         signInCodes: O.none(),
+        profile: O.map(profile, (mail) => mail.open(http)),
         demo: O.map(mailbox, (open) => open(http)),
         // Better Auth's OpenAPI document is available only beside the development reference page.
         configureReference: import.meta.env.DEV ? withAuthReference : identity
@@ -135,7 +138,13 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
   const app = makeApp({
     access: (build) =>
       O.match(trial, {
-        onNone: () => AccessLive({ ...build, demoLinks: demoEnabled, passkey: demoEnabled }),
+        onNone: () =>
+          AccessLive({
+            ...build,
+            profile: O.map(profile, (mail) => mail.recipient),
+            demoLinks: demoEnabled,
+            passkey: demoEnabled
+          }),
         onSome: (site) =>
           site.pipe(
             Effect.map(({ access }) => access(build)),

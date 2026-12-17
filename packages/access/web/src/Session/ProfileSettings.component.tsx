@@ -28,6 +28,7 @@ export function ProfileSettings({ features }: ProfileSettingsProps) {
   const { email } = useAtomValue(sessionView)
   const say = useAtomValue(readerWording).say(profileSettingsBook)
   const emailCodes = O.exists(features, (site) => O.contains(site.emailCode, true))
+  const verification = O.exists(features, (site) => O.contains(site.profileVerification, true))
   return (
     <div className="grid gap-8">
       <UsernameSettings />
@@ -40,12 +41,8 @@ export function ProfileSettings({ features }: ProfileSettingsProps) {
             {O.match(email, { onNone: () => say("NoEmail"), onSome: Redacted.value })}
           </p>
         </div>
-        {emailCodes && O.isSome(email) ? (
-          <>
-            <ProfileVerifyAddress email={email.value} />
-            <ChangeEmailSettings email={email.value} />
-          </>
-        ) : null}
+        {(emailCodes || verification) && O.isSome(email) ? <ProfileVerifyAddress email={email.value} /> : null}
+        {emailCodes && O.isSome(email) ? <ChangeEmailSettings email={email.value} /> : null}
       </section>
     </div>
   )

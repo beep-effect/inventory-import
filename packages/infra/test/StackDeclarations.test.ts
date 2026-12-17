@@ -1101,7 +1101,12 @@ layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured au
 layer(
   declarationLayer({
     stage: "prod",
-    env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList, SEED_OPERATOR_EMAIL: "operator@example.test" }
+    env: {
+      OPENROUTER_API_KEY: modelKeyValue,
+      SIGN_UP: signUpList,
+      SEED_OPERATOR_EMAIL: "operator@example.test",
+      PROFILE_VERIFICATION_MAIL: "synthetic"
+    }
   })
 )("production inventory", (it) => {
   it.effect(
@@ -1127,6 +1132,8 @@ layer(
       const env = websiteEnv(stack)
       expect(env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
       expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      expect(yield* readSecret(env.PROFILE_VERIFICATION_MAIL)).toBe("synthetic")
+      expect(modelEnv(stack)).not.toHaveProperty("PROFILE_VERIFICATION_MAIL")
       const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
       expect(modelKey).toBe(modelKeyValue)
       const signUp = yield* readSecret(env.SIGN_UP)
