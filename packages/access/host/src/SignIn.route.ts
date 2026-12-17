@@ -35,12 +35,12 @@ import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authDatabaseOver } from "./AuthDatabase.config.ts"
+import type { ProfileVerification } from "./AuthOptions.config.ts"
 import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import type { WorkspaceLinks } from "./WorkspaceLinks.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
-import type { ProfileVerification } from "./internal/profileVerification.ts"
 import { profileVerification } from "./internal/profileVerification.ts"
 
 /**

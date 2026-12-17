@@ -17,31 +17,19 @@ import { emailOTP } from "better-auth/plugins/email-otp"
 
 import { hook } from "@beep/better-auth/Hooks"
 
-import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { CodeKind, SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 
 import type { AuthPluginDeclaration } from "../AuthComposition.config.ts"
 import { PluginStores } from "../AuthComposition.config.ts"
+import type { ProfileVerification } from "../AuthOptions.config.ts"
 import { VerifiedFlag } from "./authRead.ts"
-
-/**
- * The website supplies one pending account and a verification-only sender.
- *
- * @category models
- */
-export interface ProfileVerification {
-  readonly recipient: AccountEmail
-  readonly origin: string
-  readonly deliver: SignInCodeDeliveryShape["deliver"]
-}
 
 const send = "/email-otp/send-verification-otp"
 const verify = "/email-otp/verify-email"
 const refused = () => APIError.fromStatus("FORBIDDEN")
 const marker = (ctx: GenericEndpointContext) => ctx.context.createAuthCookie("profile_password", { maxAge: 600 })
 const unmarked = S.is(S.Struct({ impersonatedBy: S.optional(S.Null) }))
-const requested = S.decodeUnknownOption(S.Struct({ email: S.String, type: S.optional(S.String) }))
+const requested = S.decodeUnknownOption(S.Struct({ email: S.RedactedFromValue(S.String), type: S.optional(S.String) }))
 
 const rememberPassword = (recipient: string) =>
   createAuthMiddleware(
@@ -67,7 +55,8 @@ const matchesRequest = ({
   ctx.headers?.get("origin") === origin &&
   O.exists(
     requested(ctx.body),
-    (body) => body.email === recipient && (ctx.path === verify || CodeKind.is["email-verification"](body.type))
+    (body) =>
+      Redacted.value(body.email) === recipient && (ctx.path === verify || CodeKind.is["email-verification"](body.type))
   )
 
 const currentProof = ({ proof, id, age }: { readonly proof: unknown; readonly id: string; readonly age: number }) =>
