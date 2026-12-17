@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d253ead6ff888b761d959b68d136694ad1362502beb5b76a9340d32a5c57a855",
+  "review_key": "similar-code:review:v1:b997edb701a3d6130c4a1ba498f098d1f9091e122a6b2f0a66ef6b3a4d26f884",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both use authStartup and composeAuth. trialSignIn selects PostgreSQL browser and SCIM handlers with separate recovery and directory plugins. signIn builds a single D1 handler and restricts Profile verification to the configured website with general email codes disabled. Combining these constructors risks exposing verification on the directory handler."
+}
