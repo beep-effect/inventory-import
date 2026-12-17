@@ -19,7 +19,11 @@ import { Revision } from "./values/Revision.value.ts"
 import { WorkItemRef } from "./values/WorkItemRef.value.ts"
 
 /**
- * One cited source as a caller sends it: the pointer alone.
+ * One cited source as a caller sends it.
+ *
+ * **Details**
+ *
+ * It carries the pointer alone.
  *
  * **Gotchas**
  *
@@ -47,7 +51,11 @@ export declare namespace ProposedSource {
 }
 
 /**
- * The harness and session a proposing agent reports, as the CLI reads them from its environment.
+ * The harness and session a proposing agent reports.
+ *
+ * **Details**
+ *
+ * The CLI reads them from its environment.
  *
  * @see {@link ReportedSession.Encoded} for the two labels.
  * @category models
@@ -72,7 +80,7 @@ export declare namespace ReportedSession {
 }
 
 /**
- * The body of the `Propose` route.
+ * The body of the Propose route.
  *
  * **Details**
  *

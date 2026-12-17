@@ -10,12 +10,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../internal/identity.ts"
 
 /**
- * The knowledge scopes an access token may carry: `knowledge:propose` submits a proposal, `knowledge:read` reads.
+ * A scope an agent's token carries for the knowledge routes.
  *
  * **Details**
  *
- * Each is granted on its own, beside `items:read`; a token carries whichever its client asked for and its member
- * approved.
+ * `knowledge:propose` submits a proposal and `knowledge:read` reads. Each is granted on its own, beside `items:read`; a
+ * token carries whichever its client asked for and its member approved.
  *
  * @see {@link KnowledgeScope.Encoded} for the two scope words.
  * @category models

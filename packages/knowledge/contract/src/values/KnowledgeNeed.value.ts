@@ -15,7 +15,11 @@ import { $I } from "../internal/identity.ts"
 import { KnowledgeScope } from "./KnowledgeScope.value.ts"
 
 /**
- * What a knowledge route needs of its caller: to propose, to read, or to rule (accept, reject or withdraw).
+ * What a knowledge route needs of its caller.
+ *
+ * **Details**
+ *
+ * To propose, to read, or to rule (accept, reject or withdraw).
  *
  * @see {@link KnowledgeNeed.Encoded} for the three needs.
  * @category models

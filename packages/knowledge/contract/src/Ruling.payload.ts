@@ -24,7 +24,7 @@ const sealed = {
 }
 
 /**
- * The body of the `Accept` route.
+ * The body of the Accept route.
  *
  * **Details**
  *
@@ -67,7 +67,7 @@ export declare namespace AcceptPayload {
 }
 
 /**
- * The body of the `Reject` route.
+ * The body of the Reject route.
  *
  * @see {@link RejectPayload.Encoded} for the body on the wire.
  * @category models
@@ -102,8 +102,11 @@ export declare namespace RejectPayload {
 }
 
 /**
- * The body of the `Withdraw` route. The assertion's challenge is the digest of
- * `{ organizationId, item, head, ruling, commandId }`.
+ * The body of the Withdraw route.
+ *
+ * **Details**
+ *
+ * The assertion's challenge is the digest of `{ organizationId, item, head, ruling, commandId }`.
  *
  * @see {@link WithdrawPayload.Encoded} for the body on the wire.
  * @category models

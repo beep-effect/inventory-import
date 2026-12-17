@@ -81,8 +81,11 @@ export interface McpItemSourceShape {
 export class McpItemSource extends Context.Service<McpItemSource, McpItemSourceShape>()($I.id("McpItemSource")) {}
 
 /**
- * The claims an MCP access token carries for one organization: whose grant it is, for which client and organization,
- * and the person's sign-in email.
+ * The claims an MCP access token carries for one organization
+ *
+ * **Details**
+ *
+ * Whose grant it is, for which client and organization, and the person's sign-in email.
  *
  * @see {@link GrantClaims.Encoded} for the claims on the wire.
  * @category models

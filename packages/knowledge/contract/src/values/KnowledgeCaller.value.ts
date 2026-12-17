@@ -14,12 +14,13 @@ import { Role } from "@inventory/kernel/Role"
 import { $I } from "../internal/identity.ts"
 
 /**
- * Who called a knowledge route: a `Person` signed in with a session, or an `Agent` holding a member's access token.
+ * Who called a knowledge route, as its credential says.
  *
  * **Details**
  *
- * An `Agent`'s `run` names its OAuth client and caps it at the role its token's scope allows (`agentCapFor`), so the
- * model judges both the member's role and the cap.
+ * A `Person` is signed in with a session; an `Agent` holds a member's access token. An `Agent`'s `run` names its OAuth
+ * client and caps it at the role its token's scope allows (`agentCapFor`), so the model judges both the member's role
+ * and the cap.
  *
  * @see {@link KnowledgeCaller.Encoded} for the two cases on the wire.
  * @category models

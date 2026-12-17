@@ -16,7 +16,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Every scope this site grants an access token.
+ * A scope this site grants an access token.
  *
  * **Details**
  *
@@ -42,12 +42,13 @@ export declare namespace McpScope {
 }
 
 /**
- * A requested scope as OAuth writes it, space-separated, read as one or more scopes this site grants.
+ * A space-separated scope request of scopes this site grants.
  *
  * **Details**
  *
- * A word this site does not grant, an empty request or a doubled space does not decode, so a code asking for one is
- * refused whole rather than granted in part.
+ * OAuth writes a requested scope space-separated; it is read as one or more scopes this site grants. A word this site
+ * does not grant, an empty request or a doubled space does not decode, so a code asking for one is refused whole rather
+ * than granted in part.
  *
  * @see {@link ScopeText.Encoded} for the text on the wire.
  * @category models

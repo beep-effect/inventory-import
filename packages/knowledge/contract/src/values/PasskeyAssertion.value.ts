@@ -12,7 +12,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../internal/identity.ts"
 
 /**
- * The signed parts of an assertion, each base64url as the browser encodes it.
+ * The signed parts of a passkey assertion.
+ *
+ * **Details**
+ *
+ * Each is base64url, as the browser encodes it.
  *
  * @see {@link AssertionResponse.Encoded} for the three signed parts.
  * @category models
