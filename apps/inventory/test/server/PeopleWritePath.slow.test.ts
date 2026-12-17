@@ -46,6 +46,8 @@ const AccessRecordFixture = Layer.effect(
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
     const member: ModelsShape["member"] = real.member
     const accessMember: ModelsShape["accessMember"] = real.accessMember
+    const knowledgeServer: ModelsShape["knowledgeServer"] = real.knowledgeServer
+    const knowledgeMember: ModelsShape["knowledgeMember"] = real.knowledgeMember
     const found: ModelsShape["found"] = real.found
     const get: AccessServer["OrganizationRecord"]["get"] = (organization) =>
       Effect.suspend(() => {
@@ -62,7 +64,17 @@ const AccessRecordFixture = Layer.effect(
     const accessServer: ModelsShape["accessServer"] = Effect.map(real.accessServer, (client) =>
       Struct.assign(client, { OrganizationRecord: Struct.assign(client.OrganizationRecord, { get }) })
     )
-    return Models.of({ usageServer, catalogServer, catalogMember, member, accessMember, found, accessServer })
+    return Models.of({
+      usageServer,
+      catalogServer,
+      catalogMember,
+      member,
+      accessMember,
+      knowledgeServer,
+      knowledgeMember,
+      found,
+      accessServer
+    })
   })
 ).pipe(Layer.provide(ModelsInMemory))
 

@@ -28,7 +28,7 @@ import { KnowledgeCredentialsLive } from "@inventory/access-host/KnowledgeCreden
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
-import type { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
+import { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 import type { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import { StatedCaller, statedCallerHeader } from "@inventory/knowledge-contract/values/StatedCaller.value"
 import type { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
@@ -279,7 +279,8 @@ export const ProbeReaderOverModel = Layer.effect(
     ): Effect.fn.Return<O.Option<ProbeResult>, never, Scope.Scope> {
       const server = yield* models.knowledgeServer
       return yield* server.ObserveProbe({ probe }).pipe(
-        Effect.map((answer) => answer.observed),
+        // The query's key annotation reads the result as its plain struct; the port's result is the branded value.
+        Effect.map((answer) => O.map(answer.observed, ProbeResult.make)),
         Effect.catch(() =>
           Effect.logWarning("The knowledge model's Worker could not observe a probe").pipe(
             Effect.annotateLogs("app.step", "ProbeReader.observe"),

@@ -88,6 +88,12 @@ const RecordingModels = Layer.sync(Models, () => {
   const accessMember: ModelsShape["accessMember"] = Effect.die(
     Invariant.make({ message: "The route never builds an access client." })
   )
+  const knowledgeServer: ModelsShape["knowledgeServer"] = Effect.die(
+    Invariant.make({ message: "The route never builds a knowledge client." })
+  )
+  const knowledgeMember: ModelsShape["knowledgeMember"] = Effect.die(
+    Invariant.make({ message: "The route never builds a knowledge client." })
+  )
   const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(function* ({
     command,
     commandId
@@ -98,7 +104,17 @@ const RecordingModels = Layer.sync(Models, () => {
       return yield* StorageUnavailable.make({ during: "Write" })
     }
   })
-  return Models.of({ usageServer, catalogServer, catalogMember, member, accessServer, accessMember, found })
+  return Models.of({
+    usageServer,
+    catalogServer,
+    catalogMember,
+    member,
+    accessServer,
+    accessMember,
+    knowledgeServer,
+    knowledgeMember,
+    found
+  })
 })
 
 /** The header a test names the signed-in operator by: the lookup reads it as the operator list's answer. */
